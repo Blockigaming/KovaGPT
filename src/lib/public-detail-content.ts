@@ -1,4 +1,10 @@
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
+import {
+  WORKPLACE_REQUIREMENTS,
+  ENTERPRISE_REQUIREMENTS,
+  ENTERPRISE_API_CREDIT_COPY,
+  ENTERPRISE_API_CREDIT_RANGE,
+} from "@/lib/workplace-offerings.mjs";
 
 export type PublicDetailAction = Readonly<{ label: string; to: string }>;
 
@@ -588,11 +594,32 @@ export const PUBLIC_DETAIL_PAGES: readonly PublicDetailPage[] = [
       "Test accessibility and learning impact",
     ],
   ),
-  business(
+  detail(
+    "business",
     "enterprise",
-    "Enterprise AI deployment workflows",
-    "Scope identity, retention, security, procurement, support, and deployment requirements before representing a capability as ready.",
-    ["Map identity and access", "Document retention needs", "Verify contractual commitments"],
+    "KovaGPT Enterprise",
+    "Enterprise",
+    "Explore custom Enterprise agreements, workplace administration and planned monthly API credits.",
+    ENTERPRISE_API_CREDIT_COPY,
+    { label: "Contact sales", to: "/contact-sales" },
+    [
+      "Custom agreement",
+      `${ENTERPRISE_API_CREDIT_RANGE} monthly API credits (planned)`,
+      "No rollover",
+    ],
+    [
+      {
+        title: "Business and Enterprise workplace scope",
+        body: "These capabilities are the requested product scope, not a claim of completed implementation, certification or availability. Confirm supported features in writing before purchase.",
+        points: WORKPLACE_REQUIREMENTS,
+      },
+      {
+        title: "Additional Enterprise scope",
+        body: "Enterprise contracts can define a monthly API-credit allocation. Security, retention, capacity, regional deployment and contractual commitments require implementation, verification and approval before activation.",
+        points: ENTERPRISE_REQUIREMENTS,
+      },
+    ],
+    { label: "Compare Business and Enterprise", to: "/pricing" },
   ),
   app(
     "google-drive",

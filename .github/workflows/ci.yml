@@ -27,14 +27,16 @@ defaults:
     shell: bash
 
 jobs:
-  verify:
+  verify-source:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     env:
       HOME: /root
-    timeout-minutes: 35
+    # Keep the production artifact and source tests on one runner, separate
+    # from the resource-intensive Node browser preview build.
+    timeout-minutes: 95
     outputs:
       run_ci: ${{ steps.scope.outputs.run_ci }}
       run_database: ${{ steps.scope.outputs.run_database }}
@@ -199,23 +201,90 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      # Preserve the Cloudflare artifact through integration tests, then build
-      # a Node artifact for the prebuilt Playwright preview used below.
+  # Retain the existing required verify check and its scope outputs. A failed
+  # source job must fail verify, not cause the required check to be skipped.
+  verify:
+    needs: verify-source
+    if: always() && !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    env:
+      HOME: /root
+    # Use a fresh hosted runner after the production build and integration tests.
+    timeout-minutes: 95
+    outputs:
+      run_ci: ${{ needs.verify-source.outputs.run_ci }}
+      run_database: ${{ needs.verify-source.outputs.run_database }}
+      run_canonical_history: ${{ needs.verify-source.outputs.run_canonical_history }}
+    steps:
+      - name: Require successful source verification
+        env:
+          SOURCE_RESULT: ${{ needs.verify-source.result }}
+          RUN_CI: ${{ needs.verify-source.outputs.run_ci }}
+          RUN_DATABASE: ${{ needs.verify-source.outputs.run_database }}
+          RUN_CANONICAL_HISTORY: ${{ needs.verify-source.outputs.run_canonical_history }}
+        run: |
+          set -euo pipefail
+          test "$SOURCE_RESULT" = success
+          for flag in "$RUN_CI" "$RUN_DATABASE" "$RUN_CANONICAL_HISTORY"; do
+            [[ "$flag" == true || "$flag" == false ]]
+          done
+
+      - name: Checkout
+        if: needs.verify-source.outputs.run_ci == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Set up Node
+        if: needs.verify-source.outputs.run_ci == 'true'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        if: needs.verify-source.outputs.run_ci == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Install Playwright browsers
+        if: needs.verify-source.outputs.run_ci == 'true'
+        run: bash scripts/ci/install-playwright-browsers.sh chromium firefox webkit
+
+      # Build on a clean runner so prior test and build processes cannot
+      # contend with the Node preview. All browser checks remain mandatory.
       - name: Browser preview build
-        if: steps.scope.outputs.run_ci == 'true'
+        if: needs.verify-source.outputs.run_ci == 'true'
         env:
           KOVA_BROWSER_PREVIEW: node
         run: npm run build
+        timeout-minutes: 10
+
+      - name: Support focus and image navigation across browsers
+        if: needs.verify-source.outputs.run_ci == 'true'
+        run: |
+          for shard in 1 2; do
+            npx playwright test -c playwright.support.config.ts --shard="$shard/2"
+          done
+
+      - name: Support and image controls on phones, tablets and desktops with reduced motion
+        if: needs.verify-source.outputs.run_ci == 'true'
+        run: |
+          for shard in 1 2; do
+            npx playwright test -c playwright.support-devices.config.ts --shard="$shard/2"
+          done
 
       - name: Accessibility checks
-        if: steps.scope.outputs.run_ci == 'true'
+        if: needs.verify-source.outputs.run_ci == 'true'
         env:
           PLAYWRIGHT_PREBUILT: "1"
         run: npm run test:a11y
 
       - name: Visual checks
         id: candidate_visual
-        if: steps.scope.outputs.run_ci == 'true'
+        if: needs.verify-source.outputs.run_ci == 'true'
         env:
           KOVA_CANDIDATE_VISUAL_EVIDENCE_DIR: artifacts/ui-audit/candidate-visual
           PLAYWRIGHT_PREBUILT: "1"
@@ -231,19 +300,19 @@ jobs:
           retention-days: 7
 
       - name: Browser smoke checks
-        if: steps.scope.outputs.run_ci == 'true'
+        if: needs.verify-source.outputs.run_ci == 'true'
         run: npm run test:browser
 
       - name: Release checks
-        if: steps.scope.outputs.run_ci == 'true'
+        if: needs.verify-source.outputs.run_ci == 'true'
         run: npm run test:release
 
       - name: Clean tree check
-        if: steps.scope.outputs.run_ci == 'true'
+        if: needs.verify-source.outputs.run_ci == 'true'
         run: git diff --check
 
       - name: Upload Playwright report
-        if: failure() && steps.scope.outputs.run_ci == 'true'
+        if: failure() && needs.verify-source.outputs.run_ci == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: playwright-artifacts-verify
@@ -260,7 +329,8 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     # Each viewport traverses the complete public catalog in both themes.
-    timeout-minutes: 45
+    # Keep the 45-minute test allowance separate from slow image pulls.
+    timeout-minutes: 90
     env:
       HOME: /root
       KOVA_BROWSER_PREVIEW: "node"
@@ -286,12 +356,14 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
+        timeout-minutes: 10
       - run: |
           set -euo pipefail
           # Use Ubuntu's signed HTTPS archives before Playwright installs native packages.
           bash scripts/ci/install-playwright-browsers.sh chromium
       - name: Complete public route and detail checks
         run: npm run test:e2e -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}/3 --reporter=list,blob --workers=2
+        timeout-minutes: 45
       - name: Preserve public suite evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -309,7 +381,8 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     # Tablet and landscape projects run independently on fresh runners. The
     # combined job exhausted its 75-minute limit despite passing assertions.
-    timeout-minutes: ${{ startsWith(matrix.id, 'tablet') && 60 || 45 }}
+    # A slow container pull must not consume the browser execution budget.
+    timeout-minutes: ${{ (startsWith(matrix.id, 'tablet') || startsWith(matrix.id, 'phone-')) && 105 || 90 }}
     env:
       HOME: /root
       KOVA_BROWSER_PREVIEW: "node"
@@ -391,6 +464,7 @@ jobs:
 
       - name: Browser preview build
         run: npm run build
+        timeout-minutes: 10
 
       - name: Install Playwright browsers
         run: |
@@ -402,6 +476,9 @@ jobs:
         env:
           PLAYWRIGHT_PREBUILT: "1"
         run: npm run test:e2e -- ${{ matrix.projects }} --shard=${{ matrix.shard }} --workers=2
+        # Allow the four complete phone shards the same execution budget as tablets.
+        # The 45-minute limit canceled phone-a during passing tests after #831.
+        timeout-minutes: ${{ (startsWith(matrix.id, 'tablet') || startsWith(matrix.id, 'phone-')) && 60 || 45 }}
 
       - name: Upload Playwright report
         if: failure()
@@ -444,7 +521,8 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     # Keep all four release checks and allow the largest shard to finish and upload its report.
-    timeout-minutes: 60
+    # Keep 60 minutes for the entire release shard after container setup.
+    timeout-minutes: 105
     env:
       HOME: /root
       KOVA_BROWSER_PREVIEW: "node"
@@ -469,7 +547,16 @@ jobs:
           set -euo pipefail
           # Use Ubuntu's signed HTTPS archives before Playwright installs native packages.
           bash scripts/ci/install-playwright-browsers.sh chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/8 --reporter=list,blob --workers=2
+      # Compile outside Playwright's server-startup deadline, exactly as the
+      # public and browser jobs do. A failed build still blocks every shard.
+      - name: Browser preview build
+        run: npm run build
+        timeout-minutes: 10
+      - name: Release browser tests
+        env:
+          PLAYWRIGHT_PREBUILT: "1"
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/8 --reporter=list,blob --workers=2
+        timeout-minutes: 60
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:

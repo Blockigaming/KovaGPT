@@ -77,7 +77,14 @@ export default defineConfig(({ mode }) => {
           serverDir: "dist/server",
           publicDir: "dist/client",
         },
-        ...(useNodeBrowserPreview ? {} : { cloudflare: { nodeCompat: true, deployConfig: true } }),
+        ...(useNodeBrowserPreview
+          ? {
+              // Keep Apple's Node verification library intact and trace it into
+              // the standalone server. Re-bundling its crypto dependency graph
+              // exhausts build memory without changing verification behavior.
+              traceDeps: ["@apple/app-store-server-library"],
+            }
+          : { cloudflare: { nodeCompat: true, deployConfig: true } }),
       }),
       react(),
     ],
@@ -128,10 +135,23 @@ export default defineConfig(({ mode }) => {
               path.resolve(configDir, "src/lib/appearance-preferences.mjs").replaceAll("\\", "/")
             )
               return "appearance-preferences";
-            if (normalizedId === `${configDir.replaceAll("\\", "/")}/src/lib/localization.ts`)
-              return "localization";
-            if (normalizedId === `${configDir.replaceAll("\\", "/")}/src/lib/chat-send-next.ts`)
-              return "chat-send-next";
+            // Reuse stable directory data and home controls across navigation and deployments.
+            if (
+              /\/src\/lib\/(?:connectors-catalog|connector-page-profiles)\.ts$/.test(normalizedId)
+            )
+              return "connection-directory";
+            if (
+              /\/src\/(?:components\/HomeChatStarters|lib\/(?:use-home-greeting|chat-send-next|chat-edit-draft|response-completion))\.tsx?$/.test(
+                normalizedId,
+              )
+            )
+              return "chat-controls";
+            if (id.includes("/node_modules/zod/")) return "vendor-validation";
+            if (
+              id.includes("/node_modules/tailwind-merge/") ||
+              id.includes("/node_modules/sonner/")
+            )
+              return "vendor-presentation";
             if (!id.includes("node_modules")) return;
             if (
               id.includes("/react-markdown/") ||

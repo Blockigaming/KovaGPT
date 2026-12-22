@@ -211,19 +211,19 @@ test("pricing retains exact foundation access and effort choices with relative u
   assert.equal(registry.plans.free.features[0], "Argon Lite and Medium (Thinking)");
   assert.equal(
     registry.plans.plus.features[0],
-    "All seven models: Lite, Medium, High, Extra High, and Max",
+    "All models: Lite, Medium, High, Extra High, and Max",
   );
   assert.equal(
     registry.plans.pro.features[0],
-    "All seven models: Lite, Medium, High, Extra High, Max, and Ultra",
+    "All models: Lite, Medium, High, Extra High, Max, and Ultra",
   );
   assert.match(
     registry.plans.plus.description,
-    /^Expanded dynamic usage, with all seven models through Max\./,
+    /^Expanded dynamic usage, with all models through Max\./,
   );
   assert.match(
     registry.plans.pro.description,
-    /^Our highest dynamic usage, with all seven models through Ultra\./,
+    /^Our highest dynamic usage, with all models through Ultra\./,
   );
   assert.match(registry.plans.free.features[0], /Thinking/);
   assert.match(registry.plans.plus.features[0], /High/);

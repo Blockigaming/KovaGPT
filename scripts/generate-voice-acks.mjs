@@ -13,8 +13,25 @@ import {
 } from "../src/lib/voice/catalog.server.mjs";
 
 const args = process.argv.slice(2);
-if (args.some((arg) => arg !== "--generate")) throw new Error("Unknown argument");
+const voices = args.filter((arg) => arg.startsWith("--voice="));
+const limits = args.filter((arg) => arg.startsWith("--limit="));
+if (
+  new Set(args).size !== args.length ||
+  voices.length > 1 ||
+  limits.length > 1 ||
+  args.some((arg) => arg !== "--generate" && !voices.includes(arg) && !limits.includes(arg))
+)
+  throw new Error("Unknown or duplicate argument");
 const generate = args.includes("--generate");
+const selectedVoice = voices[0]?.slice("--voice=".length);
+const limitText = limits[0]?.slice("--limit=".length);
+const limit = limitText === undefined ? Infinity : Number(limitText);
+if (
+  (selectedVoice !== undefined && !/^[A-Za-z0-9_-]{1,64}$/u.test(selectedVoice)) ||
+  (limitText !== undefined &&
+    (!/^[1-9][0-9]*$/u.test(limitText) || !Number.isSafeInteger(limit) || limit > 1000))
+)
+  throw new Error("Invalid voice or batch limit");
 const env = (name) => process.env[name];
 const catalog = readVoiceCatalog(env, "pro");
 if (!catalog.valid || !catalog.entries.length)
@@ -35,10 +52,18 @@ const readOptional = async (path) => {
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const previous = await readOptional(manifestPath);
 const manifest = previous ? JSON.parse(previous.toString("utf8")) : {};
-const plan = [];
-for (const voice of catalog.entries) {
+const selected = catalog.entries.filter((voice) => !selectedVoice || voice.id === selectedVoice);
+if (!selected.length) throw new Error("Selected voice is not in the configured catalog");
+// Interleave categories so each small batch expands search, reasoning and
+// general feedback instead of generating every search clip first.
+const groups = Object.values(ACK_VARIANTS);
+const ordered = Array.from({ length: Math.max(...groups.map((group) => group.length)) }, (_, i) =>
+  groups.flatMap((group) => (group[i] ? [group[i]] : [])),
+).flat();
+const pending = [];
+for (const voice of selected) {
   manifest[voice.id] ??= {};
-  for (const entry of Object.values(ACK_VARIANTS).flat()) {
+  for (const entry of ordered) {
     const path = root + "/" + voice.id + "/" + entry.id + ".mp3";
     const bytes = await readOptional(path);
     const meta = manifest[voice.id][entry.id];
@@ -55,15 +80,17 @@ for (const voice of catalog.entries) {
       meta.sha256 === hash(bytes)
     )
       continue;
-    plan.push({ voice, entry, path, voiceFingerprint });
+    pending.push({ voice, entry, path, voiceFingerprint });
   }
 }
+const plan = pending.slice(0, limit);
 const characters = plan.reduce((sum, { entry }) => sum + entry.text.length, 0);
 console.log(
   JSON.stringify({
     provider: "elevenlabs",
     model,
     clipsToGenerate: plan.length,
+    remainingClips: pending.length - plan.length,
     characters,
     generate,
   }),

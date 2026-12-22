@@ -94,6 +94,7 @@ export const SETTINGS_SECTIONS = {
   "gift-cards": "gift-cards",
   billing: "billing",
   memory: "memory",
+  personalization: "memory",
   security: "security",
   storage: "storage",
   shortcuts: "shortcuts",

@@ -31,6 +31,8 @@ import type { Session, User as SupabaseUser } from "@supabase/supabase-js";
 import {
   getSupabaseClientConfigStatus,
   getLegacyAuthValidationClient,
+  resolveLegacyAuthContext,
+  cancelLegacyAuthMfa,
   signOutLegacySupabaseSession,
   supabase,
 } from "@/integrations/supabase/client";
@@ -117,14 +119,21 @@ function isActiveBan(bannedUntil: string | undefined) {
   return !Number.isFinite(timestamp) || timestamp > Date.now();
 }
 
-type AuthProviderProps = { children: ReactNode; phonePendingSurface?: ReactNode };
+type AuthProviderProps = {
+  children: ReactNode;
+  phonePendingSurface?: ReactNode;
+  pendingSurface?: ReactNode;
+  blockWhileCheckingAccount?: boolean;
+};
 
 function AuthAuthorityGate({
   pending,
   phonePendingSurface,
+  pendingSurface,
 }: {
   pending: boolean;
   phonePendingSurface?: ReactNode;
+  pendingSurface?: ReactNode;
 }) {
   const showPhonePending = pending && Boolean(phonePendingSurface);
   const dialog = useRef<HTMLDialogElement | null>(null);
@@ -146,6 +155,7 @@ function AuthAuthorityGate({
     <dialog
       ref={dialog}
       aria-label="Checking account"
+      data-kova-auth-pending={pending ? "" : undefined}
       data-kova-entry-pending={showPhonePending ? "" : undefined}
       className="kova-auth-authority-loading fixed inset-0 m-0 h-dvh w-screen max-h-none max-w-none border-0 bg-background p-0 text-foreground backdrop:bg-background"
       onCancel={(event) => event.preventDefault()}
@@ -156,21 +166,14 @@ function AuthAuthorityGate({
         aria-busy="true"
         aria-hidden="true"
       >
-        {showPhonePending ? (
+        {!pending ? null : showPhonePending ? (
           <div className="kova-home-startup-surface w-full">{phonePendingSurface}</div>
+        ) : pendingSurface ? (
+          <div className="w-full" data-kova-account-destination-loading>
+            {pendingSurface}
+          </div>
         ) : (
-          <>
-            <aside className="hidden w-64 shrink-0 rounded-r-3xl border-r border-border p-5 md:block">
-              <div className="mb-10 h-8 w-28 animate-pulse rounded-lg bg-muted" />
-              {[0, 1, 2, 3].map((item) => (
-                <div key={item} className="mb-4 h-9 animate-pulse rounded-xl bg-muted" />
-              ))}
-            </aside>
-            <section className="flex min-w-0 flex-1 flex-col gap-4 p-6">
-              <span className="kova-loading-bar w-40" />
-              <span className="kova-loading-bar w-64 max-w-full" />
-            </section>
-          </>
+          <section className="min-h-dvh w-full bg-background" />
         )}
       </div>
     </dialog>
@@ -181,6 +184,8 @@ function KovaClerkProvider({
   children,
   allowLegacyFallback,
   phonePendingSurface,
+  pendingSurface,
+  blockWhileCheckingAccount = true,
 }: AuthProviderProps & { allowLegacyFallback: boolean }) {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -386,6 +391,11 @@ function KovaClerkProvider({
   }, []);
 
   const signOut = useCallback(async () => {
+    if (typeof window !== "undefined") {
+      await import("@/lib/pwa/apple-device")
+        .then(({ clearAppleTaskPush }) => clearAppleTaskPush(session?.user.id ?? null))
+        .catch(() => undefined);
+    }
     if (typeof window !== "undefined" && "kovaNative" in window) {
       await import("@/lib/pwa/android-device")
         .then(({ clearAndroidTaskPush }) => clearAndroidTaskPush(session?.user.id ?? null))
@@ -433,6 +443,8 @@ function KovaClerkProvider({
     return (
       <SupabaseClerkProvider
         phonePendingSurface={phonePendingSurface}
+        pendingSurface={pendingSurface}
+        blockWhileCheckingAccount={blockWhileCheckingAccount}
         authorityPending={authorityPending}
         authorityRevision={authorityRevision}
         legacyValidationRequired={legacyValidationRequired}
@@ -451,14 +463,18 @@ function KovaClerkProvider({
       value={value}
     >
       <div
-        style={{ display: !isLoaded || authorityPending ? "none" : "contents" }}
-        inert={!isLoaded || authorityPending || undefined}
+        style={{
+          display:
+            blockWhileCheckingAccount && (!isLoaded || authorityPending) ? "none" : "contents",
+        }}
+        inert={(blockWhileCheckingAccount && (!isLoaded || authorityPending)) || undefined}
       >
         {children}
       </div>
       <AuthAuthorityGate
-        pending={!isLoaded || authorityPending}
+        pending={blockWhileCheckingAccount && (!isLoaded || authorityPending)}
         phonePendingSurface={phonePendingSurface}
+        pendingSurface={pendingSurface}
       />
       {authIssue ? (
         <div
@@ -490,6 +506,8 @@ function KovaClerkProvider({
 function SupabaseClerkProvider({
   children,
   phonePendingSurface,
+  pendingSurface,
+  blockWhileCheckingAccount = true,
   authorityPending = false,
   authorityRevision = 0,
   legacyValidationRequired = false,
@@ -505,6 +523,8 @@ function SupabaseClerkProvider({
   const authorityUnresolved = authorityPending || legacyValidationRequired;
   const [session, setSession] = useState<Session | null>(null);
   const [pendingMfaSession, setPendingMfaSession] = useState<Session | null>(null);
+  const pendingMfaSessionRef = useRef<Session | null>(null);
+  pendingMfaSessionRef.current = pendingMfaSession;
   const [isLoaded, setIsLoaded] = useState(false);
   const [authIssue, setAuthIssue] = useState<AuthIssue>(null);
   const [dialog, setDialog] = useState<AuthDialogState>({
@@ -919,6 +939,11 @@ function SupabaseClerkProvider({
     // sessions" remains a separate, explicit security action.
     const browserStorageUserId = browserStorageUserIdRef.current;
     const pendingValidationUserId = pendingValidationUserIdRef.current;
+    if (typeof window !== "undefined") {
+      await import("@/lib/pwa/apple-device")
+        .then(({ clearAppleTaskPush }) => clearAppleTaskPush(browserStorageUserId ?? null))
+        .catch(() => undefined);
+    }
     if (typeof window !== "undefined" && "kovaNative" in window) {
       await import("@/lib/pwa/android-device")
         .then(({ clearAndroidTaskPush }) => clearAndroidTaskPush(browserStorageUserId ?? null))
@@ -968,14 +993,18 @@ function SupabaseClerkProvider({
       value={value}
     >
       <div
-        style={{ display: !isLoaded || authorityUnresolved ? "none" : "contents" }}
-        inert={!isLoaded || authorityUnresolved || undefined}
+        style={{
+          display:
+            blockWhileCheckingAccount && (!isLoaded || authorityUnresolved) ? "none" : "contents",
+        }}
+        inert={(blockWhileCheckingAccount && (!isLoaded || authorityUnresolved)) || undefined}
       >
         {children}
       </div>
       <AuthAuthorityGate
-        pending={!isLoaded || authorityUnresolved}
+        pending={blockWhileCheckingAccount && (!isLoaded || authorityUnresolved)}
         phonePendingSurface={phonePendingSurface}
+        pendingSurface={pendingSurface}
       />
       {authIssue ? (
         <div
@@ -1005,9 +1034,54 @@ function SupabaseClerkProvider({
         onOpenChange={(open) => setDialog((d) => ({ ...d, open }))}
       />
       <MfaChallengeDialog
+        key={pendingMfaSession?.user.id ?? "no-mfa-owner"}
         open={Boolean(pendingMfaSession) && !authorityUnresolved}
-        onVerified={(verifiedSession) => void acceptSession(verifiedSession)}
-        onCancel={() => void signOut()}
+        session={pendingMfaSession}
+        onVerified={(verifiedSession) => {
+          const pending = pendingMfaSessionRef.current;
+          if (
+            pending &&
+            pending.user.id === verifiedSession.user.id &&
+            pending.access_token === pendingMfaSession?.access_token
+          )
+            void acceptSession(verifiedSession);
+        }}
+        onCancel={() => {
+          const pending = pendingMfaSessionRef.current;
+          if (
+            pending &&
+            pending.user.id === pendingMfaSession?.user.id &&
+            pending.access_token === pendingMfaSession.access_token
+          ) {
+            const stillPending = () =>
+              pendingMfaSessionRef.current?.user.id === pending.user.id &&
+              pendingMfaSessionRef.current.access_token === pending.access_token;
+            void (async () => {
+              try {
+                const context = await resolveLegacyAuthContext();
+                if (!stillPending()) return;
+                const removed = await cancelLegacyAuthMfa(context, {
+                  ownerId: pending.user.id,
+                  access_token: pending.access_token,
+                });
+                // The normal hosted listener owns cleanup after exact removal.
+                // If authority already changed, hydrate that current session
+                // instead of signing it out through an old dialog callback.
+                if (!removed && stillPending()) {
+                  const result = await context.auth.getSession();
+                  context.assertCurrent();
+                  if (result.error) throw result.error;
+                  if (stillPending()) void acceptSession(result.data.session);
+                }
+              } catch {
+                if (!stillPending()) return;
+                setPendingMfaSession(null);
+                setAuthIssue("temporarily_unavailable");
+                setIsLoaded(false);
+              }
+            })();
+          }
+        }}
       />
     </Ctx.Provider>
   );

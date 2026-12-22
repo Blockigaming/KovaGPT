@@ -129,13 +129,13 @@ test("hydrated UI specs wait after navigation and assert principal-scoped archiv
     ["tests/e2e/connected-reliability.spec.ts", 1, 1],
     ["tests/e2e/connectors-tasks-settings.spec.ts", 4, 4],
     ["tests/e2e/core-chat-experience.spec.ts", 2, 2],
-    ["tests/e2e/depth.spec.ts", 5, 5],
+    ["tests/e2e/depth.spec.ts", 3, 4, 3],
     ["tests/e2e/desktop-polish.spec.ts", 2, 2],
     ["tests/e2e/final-readiness.spec.ts", 2, 2, 2],
     ["tests/e2e/functional-reliability.spec.ts", 1, 1],
     ["tests/e2e/high-impact-chat.spec.ts", 11, 12, 11],
-    ["tests/e2e/mobile-quality.spec.ts", 13, 13, 12],
-    ["tests/e2e/mobile-shell-ui-truth.spec.ts", 7, 8, 7],
+    ["tests/e2e/mobile-quality.spec.ts", 13, 14, 12],
+    ["tests/e2e/mobile-shell-ui-truth.spec.ts", 11, 12, 11],
     ["tests/e2e/mobile-spec-matrix.spec.ts", 4, 4],
     ["tests/e2e/model-selector.spec.ts", 6, 6],
     ["tests/e2e/multimodal-canvas.spec.ts", 2, 2],
@@ -145,7 +145,7 @@ test("hydrated UI specs wait after navigation and assert principal-scoped archiv
     ["tests/e2e/responsive.spec.ts", 3, 3],
     ["tests/e2e/secondary-screens.spec.ts", 3, 3],
     ["tests/e2e/seo-indexing.spec.ts", 3, 2],
-    ["tests/e2e/ui-quality.spec.ts", 7, 9, 7],
+    ["tests/e2e/ui-quality.spec.ts", 9, 11, 9],
   ];
   const paths = contracts.map(([path]) => path);
   const [helper, guardSpec, home, ...specs] = await Promise.all([
@@ -182,6 +182,44 @@ test("hydrated UI specs wait after navigation and assert principal-scoped archiv
     assert.equal(adjacentWaitCount, expectedAdjacentWaits, `${path} post-goto wait placement`);
     specsByPath.set(path, specs[index]);
   }
+
+  const depth = specsByPath.get("tests/e2e/depth.spec.ts");
+  assert.match(
+    depth,
+    /const directRoutes = \["\/", "\/images", "\/projects", "\/library"\] as const;/,
+  );
+  assert.match(
+    depth,
+    /for \(const mode of \["dark", "light"\] as const\) \{\s*for \(const path of directRoutes\) \{\s*test\(`/,
+  );
+  assert.match(
+    depth,
+    /await seedGuestTheme\(page, mode\);\s*await page\.goto\(path\);\s*await waitForKovaHydration\(page\);/,
+  );
+  assert.match(depth, /\.toBe\(mode === "dark"\);\s*await expectTheme\(\);/);
+  assert.match(
+    depth,
+    /if \(path === "\/"\) \{\s*await page\.reload\(\);\s*await waitForKovaHydration\(page\);\s*await expectTheme\(\);/,
+  );
+
+  const desktop = specsByPath.get("tests/e2e/desktop-polish.spec.ts");
+  assert.match(
+    desktop,
+    /const desktopWorkspaceRoutes = \["\/projects", "\/library", "\/apps", "\/scheduled-tasks", "\/help"\];/,
+  );
+  assert.match(
+    desktop,
+    /for \(const route of desktopWorkspaceRoutes\) \{\s*test\(`desktop workspace \$\{route\} remains overflow-free`/,
+  );
+  assert.match(
+    desktop,
+    /test\.skip\(!desktopProjects\.has\(testInfo\.project\.name\)\);\s*await page\.goto\(route, \{ waitUntil: "domcontentloaded" \}\);\s*await waitForKovaHydration\(page\);/,
+  );
+  assert.match(
+    desktop,
+    /expect\(overflow\.scroll, `\$\{route\} should not overflow`\)\.toBeLessThanOrEqual\(\s*overflow\.client \+ 1,?\s*\);/,
+  );
+  assert.doesNotMatch(desktop, /test\.setTimeout\(/);
 
   const highImpact = specsByPath.get("tests/e2e/high-impact-chat.spec.ts");
   assert.match(highImpact, /kovagpt:archived:v2:user:22222222-2222-4222-8222-222222222222/);

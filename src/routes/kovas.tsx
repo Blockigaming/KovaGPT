@@ -599,7 +599,8 @@ function Workspace({ ownerId, initialId }: { ownerId: string | null; initialId?:
           </button>
         ))}
       </div>
-      {!cards.length && (
+      {/* After a failed load the error above says what happened; "No saved Kovas yet" would be wrong. */}
+      {!cards.length && !error && (
         <p className="text-sm text-muted-foreground">
           {scope === "owned"
             ? "No saved Kovas yet."

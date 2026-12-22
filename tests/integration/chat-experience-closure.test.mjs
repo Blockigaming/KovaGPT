@@ -15,11 +15,9 @@ test("Connections navigation and composer connector entry are truthful and reach
   const catalog = await read("src/lib/sidebar-layout.mjs");
   assert.match(catalog, /label: "Connections", to: "\/apps"/);
   assert.match(sidebar, /navLink\(item.to, item.label, SHORTCUT_ICONS\[id\]\)/);
-  assert.match(composer, /<ComposerPluginList/);
-  const plugins = await read("src/components/ComposerPluginList.tsx");
-  assert.match(plugins, /to="\/apps"/);
-  assert.match(plugins, /preload=\{false\}/);
-  assert.match(plugins, /navigationBlocked/);
+  assert.doesNotMatch(composer, /ComposerPluginList|Connect plugins/);
+  assert.match(await read("src/routes/api/chat.ts"), /connectionIntent\.connectorIds/);
+
   assert.doesNotMatch(palette, /Open Apps|href: "\/apps"/);
 });
 test("chat interaction primitives retain bounded input, Stop, copy and focus feedback", async () => {

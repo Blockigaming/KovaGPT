@@ -35,6 +35,10 @@ function fixture(rows, options = {}) {
           global: {
             fetch: async (input, request) => {
               const url = new URL(input);
+              if (url.pathname === "/rest/v1/rpc/finalize_ai_generation") {
+                requests.push({ rpc: "finalize_ai_generation", body: JSON.parse(request.body) });
+                return Response.json(true);
+              }
               if (url.pathname === "/rest/v1/rpc/kova_plan_cost_progress") {
                 requests.push({ rpc: "kova_plan_cost_progress" });
                 assert.deepEqual(JSON.parse(request.body), { _user_id: owner, _plan: "free" });
@@ -83,7 +87,10 @@ function fixture(rows, options = {}) {
     "@/lib/ai/config.server": {
       getAiRuntimeConfig: () => ({ maxTokensPerUserDay: 50_000, maxTokensPerUserMonth: 500_000 }),
     },
-    "@/lib/ai/model-catalog.server": {},
+    "@/lib/ai/model-catalog.server": {
+      actualCostUsd: (_model, usage) =>
+        (usage.input - usage.cachedInput + usage.output * 2) / 1_000_000,
+    },
     "@/lib/ai/billing-period.mjs": {},
     "@/lib/billing-plans": { BILLING_ENV: "test" },
     "@/lib/runtime-env.server": {
@@ -104,6 +111,7 @@ function fixture(rows, options = {}) {
   });
   return {
     requests,
+    finalize: (input) => exports.finalizeGeneration(input),
     read: () =>
       exports.getGenerationTokenHeadroom({
         userId: owner,
@@ -187,4 +195,36 @@ test("cost headroom uses the tightest private window and selected model pricing"
     /usage_headroom_unavailable/,
   );
   assert.equal((await fixture([], { model, costError: "PGRST202" }).read()).tokenLimit, 10000);
+});
+
+test("hosted tool budget fees survive settlement while ordinary chat keeps token-only accounting", async () => {
+  const f = fixture([]);
+  const input = {
+    eventId: "fixture-event",
+    status: "completed",
+    model: {},
+    inputTokens: 1000,
+    outputTokens: 500,
+    latencyMs: 100,
+    toolCalls: 1,
+  };
+  for (const [status, estimatedToolCostUsd] of [
+    ["completed", undefined],
+    ["completed", 0.03],
+    ["client_disconnected", 0.01],
+    ["provider_failed", 0.03],
+  ]) {
+    await f.finalize({ ...input, status, estimatedToolCostUsd });
+    const { body } = f.requests.at(-1);
+    assert.ok(Math.abs(body.p_actual_cost - (0.002 + (estimatedToolCostUsd ?? 0))) < 1e-10);
+    assert.equal(body.p_tools.estimated_tool_cost_usd, estimatedToolCostUsd);
+    assert.equal(body.p_status, status);
+  }
+  const before = f.requests.length;
+  for (const value of [-1, NaN, Infinity])
+    await assert.rejects(
+      f.finalize({ ...input, estimatedToolCostUsd: value }),
+      /invalid_estimated_tool_cost/,
+    );
+  assert.equal(f.requests.length, before);
 });

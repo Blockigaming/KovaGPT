@@ -48,9 +48,8 @@ test("the retired discovery API rejects GET and POST without caching or provider
   for (const method of ["GET", "POST"]) {
     const response = await request.fetch("/api/discovery", {
       method,
-      // The local retired route has no side effects. Do not reuse a stale
-      // keep-alive socket between independent GET and POST assertions.
-      headers: { Connection: "close" },
+      // Only ECONNRESET is retried. Every HTTP response must still satisfy the retirement contract.
+      maxRetries: 1,
       ...(method === "POST"
         ? { data: { mode: "local", query: "private-query", location: "private-place" } }
         : {}),

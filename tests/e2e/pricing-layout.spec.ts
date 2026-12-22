@@ -95,9 +95,9 @@ test("pricing is responsive, truthful, and keeps plan actions aligned", async ({
     }
   }
 
-  await page.getByRole("button", { name: "Teams & Enterprise" }).click();
+  await page.getByRole("button", { name: "Business & Enterprise" }).click();
   await expect(page.getByRole("heading", { name: "Plans that grow with you" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Team", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Business", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Enterprise", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Standard seat" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Premium seat" })).toBeVisible();

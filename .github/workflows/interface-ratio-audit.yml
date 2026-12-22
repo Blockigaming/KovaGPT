@@ -6,6 +6,9 @@ on:
     paths:
       - .github/workflows/interface-ratio-audit.yml
       - playwright.interface-ratio.config.ts
+      - scripts/ci/assert-playwright-native-runtime.mjs
+      - scripts/ci/install-playwright-browsers.sh
+      - tests/unit/playwright-ubuntu-mirrors.test.mjs
       - tests/interface-ratio/**
       - src/components/HomeChat*.tsx
       - src/components/ChatInput.tsx
@@ -15,6 +18,7 @@ on:
       - src/components/auth/ClerkSafe.tsx
       - src/routes/__root.tsx
       - src/routes/index.tsx
+      - src/routes/library.tsx
       - src/styles/app-finish.css
       - src/styles/phone-layout.css
       - src/styles/phone-equivalence.css
@@ -22,6 +26,7 @@ on:
       - src/styles.css
       - tests/e2e/mobile-shell-ui-truth.spec.ts
       - tests/e2e/ui-quality.spec.ts
+      - tests/e2e/workspace-select-controls.spec.ts
   workflow_dispatch:
 
 permissions:
@@ -112,9 +117,6 @@ jobs:
     name: Mobile combined states (${{ matrix.engine }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.56.0-noble@sha256:35246d87a7c88ea9b771c65d33171b2611b02a8253b4b12ce6f94376c55f99f2
-      options: --user 1001
     defaults:
       run:
         shell: bash
@@ -140,7 +142,6 @@ jobs:
       - name: Install the selected browser
         run: |
           set -euo pipefail
-          test "${PLAYWRIGHT_BROWSERS_PATH:-}" = "/ms-playwright"
           bash scripts/ci/install-playwright-browsers.sh "${{ matrix.engine }}"
           node scripts/ci/assert-playwright-native-runtime.mjs "${{ matrix.engine }}"
       - name: Build the isolated application

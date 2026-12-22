@@ -5,6 +5,76 @@
 	};
 	objectVersion = 56;
 	objects = {
+		CA00000000000000000000FA = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = KovaHostedOAuth.swift;
+			sourceTree = "<group>";
+		};
+		CA00000000000000000000FB = {
+			isa = PBXBuildFile;
+			fileRef = CA00000000000000000000FA;
+		};
+		CA00000000000000000000FC = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = KovaHostedOAuthPolicy.swift;
+			sourceTree = "<group>";
+		};
+		CA00000000000000000000FD = {
+			isa = PBXBuildFile;
+			fileRef = CA00000000000000000000FC;
+		};
+		CA00000000000000000000F8 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xml;
+			path = PrivacyInfo.xcprivacy;
+			sourceTree = "<group>";
+		};
+		CA00000000000000000000F9 = {
+			isa = PBXBuildFile;
+			fileRef = CA00000000000000000000F8;
+		};
+		CA00000000000000000000F2 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = KovaAppleSignIn.swift;
+			sourceTree = "<group>";
+		};
+		CA00000000000000000000F3 = {
+			isa = PBXBuildFile;
+			fileRef = CA00000000000000000000F2;
+		};
+		CA00000000000000000000F4 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = KovaNotifications.swift;
+			sourceTree = "<group>";
+		};
+		CA00000000000000000000F5 = {
+			isa = PBXBuildFile;
+			fileRef = CA00000000000000000000F4;
+		};
+		CA00000000000000000000F6 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = KovaStoreKit.swift;
+			sourceTree = "<group>";
+		};
+		CA00000000000000000000F7 = {
+			isa = PBXBuildFile;
+			fileRef = CA00000000000000000000F6;
+		};
+		CA00000000000000000000F0 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = KovaVoiceLifetime.swift;
+			sourceTree = "<group>";
+		};
+		CA00000000000000000000F1 = {
+			isa = PBXBuildFile;
+			fileRef = CA00000000000000000000F0;
+		};
 		CA0000000000000000000004 = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -63,7 +133,7 @@
 		};
 		CA000000000000000000000D = {
 			isa = PBXGroup;
-			children = (CA0000000000000000000004, CA0000000000000000000005, CA0000000000000000000006, CA0000000000000000000007, CA0000000000000000000008, CA000000000000000000000C);
+			children = (CA0000000000000000000004, CA0000000000000000000005, CA0000000000000000000006, CA0000000000000000000007, CA0000000000000000000008, CA000000000000000000000C, CA00000000000000000000F0, CA00000000000000000000F2, CA00000000000000000000F4, CA00000000000000000000F6, CA00000000000000000000F8, CA00000000000000000000FA, CA00000000000000000000FC);
 			path = KovaChat;
 			sourceTree = "<group>";
 		};
@@ -137,7 +207,7 @@
 		CA000000000000000000001A = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (CA0000000000000000000016, CA0000000000000000000017, CA0000000000000000000018, CA0000000000000000000019);
+			files = (CA0000000000000000000016, CA0000000000000000000017, CA0000000000000000000018, CA0000000000000000000019, CA00000000000000000000F1, CA00000000000000000000F3, CA00000000000000000000F5, CA00000000000000000000F7, CA00000000000000000000FB, CA00000000000000000000FD);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		CA000000000000000000001B = {
@@ -153,13 +223,13 @@
 		CA000000000000000000001D = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (CA000000000000000000001C);
+			files = (CA000000000000000000001C, CA00000000000000000000F9);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		CA000000000000000000001E = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 1.0.0;
 				CURRENT_PROJECT_VERSION = 1;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -167,7 +237,10 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = KovaChat/Info.plist;
-				CODE_SIGN_ENTITLEMENTS = "$(KOVA_CARPLAY_ENTITLEMENTS)";
+				CODE_SIGN_ENTITLEMENTS = "$(KOVA_APP_ENTITLEMENTS)";
+				KOVA_APP_ENTITLEMENTS = KovaChat/KovaChat.entitlements;
+				KOVA_APNS_ENVIRONMENT = development;
+				KOVA_CHAT_STAGING_HOST = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.kovagpt.chat;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
@@ -178,7 +251,7 @@
 		CA000000000000000000001F = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 1.0.0;
 				CURRENT_PROJECT_VERSION = 1;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -186,7 +259,10 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = KovaChat/Info.plist;
-				CODE_SIGN_ENTITLEMENTS = "$(KOVA_CARPLAY_ENTITLEMENTS)";
+				CODE_SIGN_ENTITLEMENTS = "$(KOVA_APP_ENTITLEMENTS)";
+				KOVA_APP_ENTITLEMENTS = KovaChat/KovaChat.entitlements;
+				KOVA_APNS_ENVIRONMENT = production;
+				KOVA_CHAT_STAGING_HOST = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.kovagpt.chat;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
@@ -240,7 +316,7 @@
 		CA0000000000000000000026 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 1.0.0;
 				CURRENT_PROJECT_VERSION = 1;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -259,7 +335,7 @@
 		CA0000000000000000000027 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 1.0.0;
 				CURRENT_PROJECT_VERSION = 1;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -298,6 +374,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
 			name = Debug;

@@ -430,13 +430,10 @@
 @media (max-width: 639px) {
   [role="dialog"].kova-voice-dialog,
   [role="dialog"].kova-voice-dialog:not([data-voice-availability="ready"]) {
-    bottom: 0;
-    width: 100%;
-    max-width: 100% !important;
-    height: calc(100dvh - max(16px, env(safe-area-inset-top)));
-    max-height: calc(100dvh - max(16px, env(safe-area-inset-top))) !important;
+    bottom: auto;
+    height: auto;
     border-radius: var(--kova-radius-panel);
-    border-bottom: 0;
+    border-bottom: 1px solid var(--border);
   }
   .kova-voice-topbar {
     min-height: 86px;
@@ -774,8 +771,9 @@
 }
 
 [role="dialog"].kova-voice-dialog[data-voice-mode="voice"] {
+  --voice-height-limit: 540px;
   height: auto;
-  max-height: min(540px, calc(100dvh - 24px)) !important;
+  max-height: min(var(--voice-height-limit), calc(100dvh - 24px)) !important;
   border-radius: 28px;
 }
 
@@ -818,6 +816,21 @@
   ):not([data-voice-compact="true"]) {
   height: 400px;
   animation: none;
+}
+
+/* Keep phone and landscape bounds after every Voice and Dictate size variant.
+   The surface selector also wins when shared mobile styles load afterward. */
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  body [role="dialog"].kova-voice-dialog[data-kova-dialog-surface] {
+    --voice-inline-inset: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --voice-block-inset: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+    width: min(480px, calc(100vw - 2 * var(--voice-inline-inset)));
+    max-width: calc(100vw - 2 * var(--voice-inline-inset)) !important;
+    max-height: min(
+      var(--voice-height-limit, 100dvh),
+      calc(var(--kova-visible-height, 100dvh) - 2 * var(--voice-block-inset))
+    ) !important;
+  }
 }
 
 .kova-voice-dialog[data-voice-starting="true"] .kova-voice-canvas {

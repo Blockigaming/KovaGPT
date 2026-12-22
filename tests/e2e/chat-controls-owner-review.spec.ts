@@ -10,6 +10,61 @@ import {
   usesSidebarDrawer,
 } from "./current-ui";
 
+for (const theme of ["light", "dark"] as const) {
+  test(`desktop sidebar header hover and spacing in ${theme}`, async ({ page }) => {
+    test.skip(page.viewportSize()!.width < 1024, "Desktop header geometry");
+    test.skip(
+      !(await page.evaluate(() => matchMedia("(hover: hover)").matches)),
+      "A hover-capable pointer is required",
+    );
+    await coreFixture(page, theme);
+    await page.goto("/");
+    await waitForKovaHydration(page);
+    const sidebar = await revealSidebar(page);
+    const header = sidebar.locator(".kova-sidebar-header-actions");
+    const search = header.getByRole("button", { name: "Search chats", exact: true });
+    const collapse = header.getByRole("button", { name: "Collapse sidebar", exact: true });
+    await expect(search).toBeVisible();
+    await expect(collapse).toBeVisible();
+    await expect(header).toHaveCSS("column-gap", "0px");
+    const bounds = await header.evaluate((element) => {
+      const buttons = [...element.querySelectorAll("button")].filter(
+        (button) => button.getBoundingClientRect().width > 0,
+      );
+      return buttons.map((button) => ({
+        button: button.getBoundingClientRect().toJSON(),
+        glyph: button.querySelector("svg")!.getBoundingClientRect().toJSON(),
+      }));
+    });
+    expect(bounds).toHaveLength(2);
+    for (const { button, glyph } of bounds) {
+      expect(button.width).toBeGreaterThanOrEqual(32);
+      expect(button.height).toBeGreaterThanOrEqual(32);
+      expect(Math.abs(button.x + button.width / 2 - glyph.x - glyph.width / 2)).toBeLessThan(1);
+      expect(Math.abs(button.y + button.height / 2 - glyph.y - glyph.height / 2)).toBeLessThan(1);
+    }
+    const gap = bounds[0].button.x + bounds[0].button.width - bounds[1].button.x;
+    expect(Math.abs(gap)).toBeLessThan(1);
+    for (const control of [search, collapse]) {
+      await control.hover();
+      await expect(control).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      expect(
+        await control.evaluate((button) => {
+          const rect = button.getBoundingClientRect();
+          return button.contains(
+            document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
+          );
+        }),
+      ).toBe(true);
+    }
+    await search.click();
+    await expect(page.getByRole("dialog", { name: "Search chats", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await collapse.click();
+    await expect(page.locator("#kova-primary-navigation")).toHaveAttribute("data-state", "closed");
+  });
+}
+
 test("response is unboxed with five ordered actions, public sharing, and a bookmark that saves and removes", async ({
   page,
 }) => {
@@ -222,9 +277,7 @@ test("chat deletion has a five second Undo window and never writes a Trash copy"
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
 });
 
-test("activity shows default sections and progress and recorded browser sessions", async ({
-  page,
-}) => {
+test("activity shows only populated sections and recorded browser sessions", async ({ page }) => {
   await coreFixture(page, "dark", "free", {
     preserveStorageOnReload: true,
     savedMessages: [
@@ -255,7 +308,8 @@ test("activity shows default sections and progress and recorded browser sessions
   await expect(panel).toBeHidden();
   await activity.click();
   await expect(panel).toHaveCSS("border-top-width", "0px");
-  await expect(panel.getByRole("button", { name: "Outputs", exact: true })).toBeVisible();
+  await expect(panel.getByRole("region", { name: "Outputs", exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("region", { name: "Inputs", exact: true })).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Sources", exact: true })).toBeVisible();
   const browser = panel
     .getByRole("region", { name: "Sources", exact: true })
@@ -276,24 +330,17 @@ test("activity shows default sections and progress and recorded browser sessions
         return rect.y + rect.height;
       })
       .toBeLessThanOrEqual(page.viewportSize()!.height + 1);
-    // The touch Activity panel is a bottom sheet, not a full-screen dialog.
-    await expect
-      .poll(async () => {
-        const rect = (await sheet.boundingBox())!;
-        return Math.abs(rect.y + rect.height - page.viewportSize()!.height);
-      })
-      .toBeLessThanOrEqual(1);
     const bounds = (await sheet.boundingBox())!;
-    expect(bounds.y).toBeGreaterThanOrEqual(0);
-    expect(bounds.x).toBe(0);
-    expect(bounds.width).toBe(page.viewportSize()!.width);
-    expect(bounds.y + bounds.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
-    await expect(sheet.getByRole("button", { name: "Close sheet", exact: true })).toBeVisible();
+    const viewport = page.viewportSize()!;
+    expect(Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(2);
+    expect(Math.abs(bounds.y + bounds.height / 2 - viewport.height / 2)).toBeLessThanOrEqual(2);
+    expect(bounds.width).toBeLessThan(viewport.width);
+    await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeVisible();
     await page.screenshot({
       path: test.info().outputPath("touch-activity.png"),
       animations: "disabled",
     });
-    await sheet.getByRole("button", { name: "Close sheet", exact: true }).click();
+    await sheet.getByRole("button", { name: "Close", exact: true }).click();
     await expect(sheet).toBeHidden();
     await expect(
       page.getByRole("button", { name: "Activity", exact: true }).filter({ visible: true }),
@@ -314,6 +361,112 @@ test("activity shows default sections and progress and recorded browser sessions
   } else {
     await expect(page.getByTestId("mobile-bottom-sheet")).toHaveCount(0);
   }
+});
+
+test("tablet composer keeps Library search and dismissal inside the keyboard viewport", async ({
+  page,
+}) => {
+  const viewport = page.viewportSize()!;
+  test.skip(
+    viewport.width < 768 || viewport.width >= 1024 || viewport.height <= 500,
+    "Tablet Activity keyboard viewport",
+  );
+  await coreFixture(page, "dark", "free", {
+    savedMessages: [
+      { id: "plugin-prompt", role: "user", content: "Review a release." },
+      { id: "plugin-answer", role: "assistant", content: "Here is the review." },
+    ],
+  });
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  const attach = page.getByRole("button", { name: "Attach", exact: true });
+  await attach.click();
+  const menu = page.getByRole("dialog", { name: "Attach files and tools" });
+  await expect(menu.getByRole("button", { name: "Connect plugins", exact: true })).toHaveCount(0);
+  await menu.getByRole("button", { name: "Add from Library", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add from Library", exact: true });
+  const search = dialog.getByPlaceholder("Search Library", { exact: true });
+  await search.focus();
+  const visible = { height: 420, top: 40 };
+  await page.evaluate(({ height, top }) => {
+    const visual = window.visualViewport!;
+    Object.defineProperties(visual, {
+      height: { configurable: true, value: height },
+      offsetTop: { configurable: true, value: top },
+    });
+    visual.dispatchEvent(new Event("resize"));
+    visual.dispatchEvent(new Event("scroll"));
+  }, visible);
+  await expect(page.locator("html")).toHaveAttribute("data-kova-keyboard");
+  await expect(search).toBeFocused();
+  await expect(async () => {
+    const bounds = (await dialog.boundingBox())!;
+    expect(bounds.y).toBeGreaterThanOrEqual(visible.top + 16);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(visible.top + visible.height - 16);
+    expect(
+      Math.abs(bounds.y + bounds.height / 2 - visible.top - visible.height / 2),
+    ).toBeLessThanOrEqual(2);
+    const searchBounds = (await search.boundingBox())!;
+    expect(searchBounds.y).toBeGreaterThanOrEqual(bounds.y);
+    expect(searchBounds.y + searchBounds.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+  }).toPass();
+  await search.fill("Drive");
+  await expect(search).toHaveValue("Drive");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeFocused();
+});
+
+test("tablet project dialog keeps its title and dismissal inside the keyboard viewport", async ({
+  page,
+}) => {
+  const viewport = page.viewportSize()!;
+  test.skip(
+    viewport.width < 768 || viewport.width >= 1024 || viewport.height <= 500,
+    "Tablet project keyboard viewport",
+  );
+  await coreFixture(page, "dark");
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  await revealSidebar(page);
+  await page.getByRole("button", { name: "Options for Composer review chat", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Move to project", exact: true }).click();
+  const project = page.getByRole("menuitem", { name: "Review project", exact: true });
+  await project.scrollIntoViewIfNeeded();
+  await project.click();
+  const dialog = page.getByRole("dialog", { name: "Move to project", exact: true });
+  const title = dialog.getByRole("textbox", { name: "Chat title", exact: true });
+  await title.focus();
+  const visible = { height: 420, top: 40 };
+  await page.evaluate(({ height, top }) => {
+    const visual = window.visualViewport!;
+    Object.defineProperties(visual, {
+      height: { configurable: true, value: height },
+      offsetTop: { configurable: true, value: top },
+    });
+    visual.dispatchEvent(new Event("resize"));
+    visual.dispatchEvent(new Event("scroll"));
+  }, visible);
+  await expect(page.locator("html")).toHaveAttribute("data-kova-keyboard");
+  await expect(title).toBeFocused();
+  const close = dialog.getByRole("button", { name: "Close", exact: true });
+  await expect(async () => {
+    const bounds = (await dialog.boundingBox())!;
+    expect(bounds.y).toBeGreaterThanOrEqual(visible.top + 16);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(visible.top + visible.height - 16);
+    expect(
+      Math.abs(bounds.y + bounds.height / 2 - visible.top - visible.height / 2),
+    ).toBeLessThanOrEqual(2);
+    for (const control of [title, close]) {
+      const controlBounds = (await control.boundingBox())!;
+      expect(controlBounds.y).toBeGreaterThanOrEqual(bounds.y);
+      expect(controlBounds.y + controlBounds.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+    }
+  }).toPass();
+  await title.fill("Tablet project title");
+  await expect(title).toHaveValue("Tablet project title");
+  await close.click();
+  await expect(dialog).toBeHidden();
 });
 
 test("Activity marks the running chat step blue and clears it when the stream ends", async ({

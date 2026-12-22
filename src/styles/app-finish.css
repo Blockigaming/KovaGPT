@@ -1115,10 +1115,12 @@
   outline: none !important;
   box-shadow: none !important;
 }
+/* The shared text-field rule removes the outline, so the border is the focus
+   cue: it darkens to half the text color, as plain fields already do. */
 .kova-page [data-slot="input"]:focus-visible,
-.kova-settings-reference input:focus-visible,
+.kova-settings-reference :is(input, textarea):focus-visible,
 [data-slot="dialog-content"] :is(input, textarea):focus-visible {
-  border-color: var(--input) !important;
+  border-color: color-mix(in srgb, var(--foreground) 50%, transparent) !important;
   box-shadow: none !important;
   outline: 2px solid var(--ring) !important;
   outline-offset: 2px;
@@ -1582,12 +1584,27 @@
   color: var(--muted-foreground);
   font-size: 0.875rem;
 }
+/* A chosen accent is used as text on the page, so each mode gets a version
+   adjusted to read at 4.5:1 (set by applyReadingPreferences). */
 :root {
   --kova-default-reading-accent: #245eaf;
-  --kova-reading-accent: var(--kova-message-accent, var(--kova-default-reading-accent));
+  --kova-reading-accent: var(--kova-reading-accent-light, var(--kova-default-reading-accent));
 }
 :root.dark {
   --kova-default-reading-accent: #7cc4ff;
+  --kova-reading-accent: var(--kova-reading-accent-dark, var(--kova-default-reading-accent));
+}
+/* With a chosen accent, accent-colored text, icons and links use a version
+   that reads at 4.5:1 on gray rows and accent-tinted chips (a yellow accent
+   would otherwise leave "Enable" or "Press keys…" yellow on white). */
+:root {
+  --kova-primary-text: var(--kova-primary-text-light);
+}
+:root.dark {
+  --kova-primary-text: var(--kova-primary-text-dark);
+}
+:root[data-kova-accent] .text-primary {
+  color: var(--kova-primary-text);
 }
 .prose-chat strong.kova-response-emphasis {
   color: var(--kova-reading-accent);
@@ -1600,10 +1617,16 @@
 }
 
 @media (min-width: 1024px) {
-  .kova-assistant :is(.kova-empty-composer .kova-composer-tray, .kova-desktop-recent-work button) {
+  .kova-assistant .kova-desktop-recent-work button {
     background: var(--assistant-canvas);
   }
   .kova-assistant .kova-desktop-recent-work button:hover {
     background: var(--accent);
   }
+}
+
+/* One pinned upstream glyph (MCP, used by the Cable icon) paints its shapes a fixed near-black,
+   which disappears in dark mode. Keep the pinned markup and let the shapes follow the text color. */
+svg[data-product-icon] [fill="#222326"] {
+  fill: currentColor;
 }

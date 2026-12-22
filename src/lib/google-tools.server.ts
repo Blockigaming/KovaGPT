@@ -17,6 +17,7 @@ import {
   GOOGLE_DOCS_MIME_TYPE,
   getGoogleConnection,
   getGoogleConnectionHealth,
+  getGoogleAccountsHealth,
   getGoogleExecutionBinding,
   type GoogleAccountBinding,
   logAudit,
@@ -28,8 +29,14 @@ import {
 } from "@/lib/google-write-validation.server.mjs";
 import { hasGoogleCapability, googleToolCapability } from "@/lib/google-account-policy.mjs";
 import { safeConnectorError } from "@/lib/connectors.server";
+import { countLabel, searchSummary } from "@/lib/activity-summary.mjs";
 import { LockdownPolicyError, assertLockdownAllows } from "@/lib/lockdown-policy.mjs";
 import { resolveEffectiveBillingTier } from "@/lib/billing-entitlement.server";
+import {
+  chatAccountQuestion,
+  chatConnectorMatches,
+  chooseChatAccount,
+} from "@/lib/chat-connection-routing.mjs";
 
 // OpenAI-compatible function tool schema.
 export type ToolDef = {
@@ -327,10 +334,61 @@ export async function getAvailableGoogleTools(
   );
 }
 
-export async function getGoogleToolContext(userId: string) {
+export async function getGoogleToolContext(
+  userId: string,
+  options?: { connectorIds: string[]; selectionText: string },
+) {
   try {
-    const binding = await getGoogleExecutionBinding(userId);
-    return { binding, tools: await getAvailableGoogleTools(userId, binding) };
+    let connectionId: string | undefined;
+    if (options) {
+      await assertLockdownAllows(admin(), userId, "connector_read");
+      let paid = false;
+      try {
+        paid = (await resolveEffectiveBillingTier(admin(), userId)) !== "free";
+      } catch {
+        paid = false;
+      }
+      const requested = options.connectorIds.filter((id) => paid || id !== "gmail");
+      if (!requested.length) return { binding: null, tools: [] as ToolDef[] };
+      const health = await getGoogleAccountsHealth(userId);
+      const accounts = health.accounts.filter(
+        (account) =>
+          account.id &&
+          account.connected &&
+          requested.some((id) =>
+            id === "gmail"
+              ? account.has.gmail || account.has.gmailWrite
+              : id === "google-calendar"
+                ? account.has.calendar || account.has.calendarWrite
+                : id === "google-drive" && account.has.drive,
+          ),
+      );
+      const eligible = accounts.map((account) => ({ ...account, id: account.id! }));
+      const choice = chooseChatAccount(
+        eligible,
+        options.selectionText,
+        health.selectedConnectionId,
+      );
+      if (choice.ambiguous)
+        return {
+          binding: null,
+          tools: [] as ToolDef[],
+          clarification: chatAccountQuestion("Google", eligible),
+          eligibleConnectorIds: requested,
+        };
+      if (!choice.account) return { binding: null, tools: [] as ToolDef[] };
+      connectionId = choice.account.id;
+    }
+    const binding = await getGoogleExecutionBinding(userId, connectionId);
+    const tools = await getAvailableGoogleTools(userId, binding);
+    return {
+      binding,
+      tools: options
+        ? tools.filter((tool) =>
+            options.connectorIds.some((id) => chatConnectorMatches(id, tool.function.name)),
+          )
+        : tools,
+    };
   } catch {
     return { binding: null, tools: [] as ToolDef[] };
   }
@@ -519,7 +577,7 @@ export async function runGoogleTool(
         userId,
         provider: "gmail",
         action: "search",
-        summary: `Searched Gmail: "${q}" (${messages.length} results)`,
+        summary: searchSummary("Gmail", q, messages.length, "result"),
       });
       return { _warning: UNTRUSTED_WARNING, messages };
     }
@@ -598,7 +656,7 @@ export async function runGoogleTool(
         userId,
         provider: "calendar",
         action: "list",
-        summary: `Listed ${events.length} calendar event(s)`,
+        summary: `Listed ${countLabel(events.length, "calendar event")}`,
       });
       return { _warning: UNTRUSTED_WARNING, events };
     }
@@ -640,7 +698,7 @@ export async function runGoogleTool(
         userId,
         provider: "drive",
         action: "search",
-        summary: `Searched Drive: "${q}" (${files.length} files)`,
+        summary: searchSummary("Drive", q, files.length, "file"),
       });
       return { _warning: UNTRUSTED_WARNING, files };
     }

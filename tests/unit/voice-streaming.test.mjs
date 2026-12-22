@@ -176,6 +176,8 @@ test("a spoken reply charges plan quota and provider buckets once, even with par
   ]);
   for (const r of responses) {
     assert.equal(r.status, 200);
+    assert.equal(r.headers.get("x-kova-speech-provider"), "elevenlabs");
+    assert.equal(r.headers.get("x-kova-speech-model"), "eleven_flash_v2_5");
     await r.arrayBuffer();
   }
   assert.equal(f.calls.quota, 1);
@@ -202,6 +204,29 @@ test("a different reply is a new quota charge and stream model is configurable b
   const b = await f.handler(post(other));
   await b.arrayBuffer();
   assert.equal(f.calls.quota, 2);
+  assert.equal(JSON.parse(f.calls.provider[0][1].body).model_id, "eleven_v4_turbo");
+  assert.equal(a.headers.get("x-kova-speech-model"), "eleven_v4_turbo");
+  assert.ok(f.calls.provider.every(([url]) => url.startsWith("https://api.elevenlabs.io/")));
+});
+
+test("signed whole-reply fallback uses the configured live ElevenLabs model", async () => {
+  const f = fixture({ streamModelId: "eleven_v4_turbo" });
+  const text = "Here is the complete reply.";
+  const response = await f.handler(
+    post({
+      ownerId: owner,
+      chatId: identity.chatId,
+      messageId: identity.messageId,
+      mode: "live-reply",
+      text,
+      contentSha256: digest(text),
+      voiceModelReceipt: issueVoiceModelReceipt(policy, { ...identity, content: text }),
+    }),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-kova-speech-provider"), "elevenlabs");
+  assert.equal(response.headers.get("x-kova-speech-model"), "eleven_v4_turbo");
+  await response.arrayBuffer();
   assert.equal(JSON.parse(f.calls.provider[0][1].body).model_id, "eleven_v4_turbo");
 });
 
