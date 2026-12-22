@@ -465,8 +465,14 @@ export function ChatInput({
   const ref = useRef<HTMLTextAreaElement>(null);
   const [formatSelection, setFormatSelection] = useState<ComposerSelection | null>(null);
   useEffect(() => setFormatSelection(null), [attachmentContext, attachmentAutoSave.scope]);
+  // Escape closes the controls but leaves the text selected. The key release
+  // that follows reports that same selection again, so ignore it until it changes.
+  const dismissedFormatSelection = useRef<ComposerSelection | null>(null);
   const readFormatSelection = useCallback((field: HTMLTextAreaElement) => {
     const { selectionStart: start, selectionEnd: end, value } = field;
+    const dismissed = dismissedFormatSelection.current;
+    if (dismissed?.start === start && dismissed.end === end && dismissed.draft === value) return;
+    dismissedFormatSelection.current = null;
     const selected = value.slice(start, end);
     // A collapsed link stands in for its full address, so leave it alone.
     setFormatSelection(
@@ -2637,6 +2643,7 @@ export function ChatInput({
               onKeyDown={(event) => {
                 if (event.key === "Escape" && formatSelection) {
                   event.preventDefault();
+                  dismissedFormatSelection.current = formatSelection;
                   setFormatSelection(null);
                   return;
                 }
