@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { authRetryDelay } from "@/lib/auth-retry-delay.mjs";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { isOwnedGoogleConfigured, startGoogleOAuth } from "@/lib/google-oauth-browser";
+import { isPublicThinkingAuthReturn } from "@/lib/public-model-launch.mjs";
 import { useAuthProviders } from "@/hooks/useAuthProviders";
 import githubLogo from "@/assets/plugins/github.svg";
 import { validateHostedGitHubLoginRedirect } from "@/lib/hosted-github-login-redirect.mjs";
@@ -48,7 +49,12 @@ export const Route = createFileRoute("/auth")({
     email: typeof search.email === "string" ? search.email.trim() : undefined,
     mode: search.mode === "sign-up" ? "sign-up" : "sign-in",
     googleMfa: search.google_mfa === "1",
-    returnTo: typeof search.return_to === "string" ? search.return_to : undefined,
+    returnTo:
+      typeof search.return_to === "string"
+        ? search.return_to
+        : isPublicThinkingAuthReturn(search.returnTo)
+          ? search.returnTo
+          : undefined,
   }),
   beforeLoad: ({ search }) => {
     if (search.email && isValidEmail(search.email)) return;
@@ -94,6 +100,15 @@ function AuthPage() {
   const search = useSearch({ from: "/auth" });
   const navigate = useNavigate();
   const isSignUp = search.mode === "sign-up";
+  const thinkingReturn = isPublicThinkingAuthReturn(search.returnTo) ? search.returnTo : undefined;
+  const finishSignIn = () => window.location.replace(getSafePostAuthRedirect(thinkingReturn));
+  const continueAfterVerification = () => {
+    if (thinkingReturn) {
+      window.location.replace(`/login?return_to=${encodeURIComponent(thinkingReturn)}`);
+      return;
+    }
+    void navigate({ to: "/" });
+  };
   const useKovaAuth = browserKovaAuthEnabled();
   const providers = useAuthProviders();
   const { isLoaded } = useUser();
@@ -307,6 +322,7 @@ function AuthPage() {
             email: normalizedEmail,
             password,
             ...(isSignUp && fullName.trim() ? { displayName: fullName.trim() } : {}),
+            ...(isSignUp && thinkingReturn ? { return_to: thinkingReturn } : {}),
           },
         );
         const payload = (await response.json().catch(() => ({}))) as {
@@ -325,7 +341,7 @@ function AuthPage() {
         }
         if (isSignUp) {
           toast.success("If this address can be registered, check your inbox to continue.");
-          void navigate({ to: "/" });
+          continueAfterVerification();
           return;
         }
         if (payload.mfaRequired === true && typeof payload.challengeToken === "string") {
@@ -335,7 +351,7 @@ function AuthPage() {
           return;
         }
         toast.success("Welcome back.");
-        window.location.replace(getSafePostAuthRedirect());
+        finishSignIn();
         return;
       }
       if (isSignUp) {
@@ -344,16 +360,16 @@ function AuthPage() {
         const { data, error } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { emailRedirectTo: getEmailAuthRedirectUri(), data: metadata },
+          options: { emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn), data: metadata },
         });
         if (error) throw error;
         if (data.session) {
           toast.success("Welcome to KovaGPT.");
-          window.location.replace(getSafePostAuthRedirect());
+          finishSignIn();
           return;
         }
         toast.success("If this address can be registered, check your inbox to continue.");
-        void navigate({ to: "/" });
+        continueAfterVerification();
         return;
       }
       const { error } = await supabase.auth.signInWithPassword({
@@ -368,7 +384,7 @@ function AuthPage() {
         return;
       }
       toast.success("Welcome back.");
-      window.location.replace(getSafePostAuthRedirect());
+      finishSignIn();
     } catch (err) {
       console.error("[KovaAuth] Email authentication failed", {
         error: err instanceof Error ? err.name : "unknown_error",
@@ -401,7 +417,7 @@ function AuthPage() {
       }
       toast.success("Welcome back.");
       window.location.replace(
-        getSafePostAuthRedirect(search.googleMfa ? search.returnTo : undefined),
+        getSafePostAuthRedirect(search.googleMfa ? search.returnTo : thinkingReturn),
       );
     } catch (error) {
       console.error("[KovaAuth] MFA authentication failed", {
@@ -428,8 +444,7 @@ function AuthPage() {
         if (request) {
           rememberPostAuthRedirect();
           const result = await startNativeHostedOAuth("google", request.signal);
-          if (current() && result.status === "signed-in")
-            window.location.replace(getSafePostAuthRedirect());
+          if (current() && result.status === "signed-in") finishSignIn();
           return;
         }
         const context = await resolveLegacyAuthContext();
@@ -445,13 +460,12 @@ function AuthPage() {
       } else {
         const result = await startGoogleOAuth(
           useKovaAuth,
-          useKovaAuth ? peekPostAuthRedirect() : undefined,
+          useKovaAuth ? (thinkingReturn ?? peekPostAuthRedirect()) : undefined,
           request?.signal,
         );
         if (!current()) return;
         if ("nativeResult" in result && result.nativeResult) {
-          if (result.nativeResult === "signed-in")
-            window.location.replace(getSafePostAuthRedirect());
+          if (result.nativeResult === "signed-in") finishSignIn();
           return;
         }
         if (!result.redirected) throw new Error("google_redirect_missing");
@@ -484,8 +498,7 @@ function AuthPage() {
       if (request) {
         rememberPostAuthRedirect();
         const result = await startNativeHostedOAuth("github", request.signal);
-        if (current() && result.status === "signed-in")
-          window.location.replace(getSafePostAuthRedirect());
+        if (current() && result.status === "signed-in") finishSignIn();
         return;
       }
       // Hosted GitHub authority is supported only while hosted auth is enabled.
@@ -526,7 +539,7 @@ function AuthPage() {
       setMfaCode("");
       setMfaChallengeToken(null);
       setMfaMethod("totp");
-      window.location.replace(getSafePostAuthRedirect());
+      finishSignIn();
     } catch {
       showAuthError("Passkey sign-in was cancelled or could not be completed.", feedbackRevision);
     } finally {
@@ -545,7 +558,7 @@ function AuthPage() {
     try {
       const { error } = await supabase.auth.signInWithOtp({
         email: email.trim().toLowerCase(),
-        options: { emailRedirectTo: getEmailAuthRedirectUri() },
+        options: { emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn) },
       });
       if (error) throw error;
       setMagicSent(true);

@@ -68,10 +68,27 @@ const PUBLIC_INFORMATION_PATHS = new Set([
   "/apps/spotify",
 ]);
 
+// Match the router's case-insensitive paths and accepted trailing slash aliases.
+// Ambiguous URL syntax never turns a protected destination into a public one.
+export function normalizeAppAccessPathname(pathname) {
+  if (typeof pathname !== "string" || !pathname.startsWith("/") || pathname.startsWith("//"))
+    return null;
+  let path = pathname.split(/[?#]/u, 1)[0];
+  try {
+    path = decodeURI(path);
+  } catch {
+    return null;
+  }
+  if (/[\\\u0000-\u0020\u007f]/u.test(path) || /%(?:2f|5c)/iu.test(path)) return null;
+  path = path.replace(/\/+$/u, "") || "/";
+  if (path.includes("//") || /(?:^|\/)\.{1,2}(?:\/|$)/u.test(path)) return null;
+  return path.toLowerCase();
+}
+
 /** Public information and shared read-only links remain reachable; using the app requires an account. */
 export function requiresAppAccount(pathname) {
-  if (typeof pathname !== "string" || !pathname.startsWith("/")) return true;
-  const path = pathname.split(/[?#]/u, 1)[0];
+  const path = normalizeAppAccessPathname(pathname);
+  if (path === null) return true;
   if (PUBLIC_INFORMATION_PATHS.has(path)) return false;
   return (
     path === "/" ||

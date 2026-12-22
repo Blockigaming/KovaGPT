@@ -54,6 +54,9 @@ export function focusReopenedSidebar(
   document.addEventListener("pointerdown", cancel, true);
   document.addEventListener("keydown", cancel, true);
   document.addEventListener("focusin", focusMoved, true);
-  frame = requestAnimationFrame(focus);
+  // The layout effect runs after the visible control is mounted. Try now so
+  // native keyboard activation does not depend on the next WebKit paint.
+  // If the control is still inert or hidden, the bounded frame loop takes over.
+  focus();
   return cancel;
 }

@@ -155,7 +155,9 @@ test("every information route and footer destination resolves with meaningful co
     ...extras,
   ]);
   for (const path of paths) {
-    const response = await request.get(path);
+    // The shared preview can reset an idle socket under concurrent browser load.
+    // Retry only the read-only transport reset; keep all HTTP/content checks strict.
+    const response = await request.get(path, { maxRetries: 1 });
     const body = await response.text();
     results.push({ path, status: response.status() });
     expect(response.ok(), path).toBe(true);
@@ -486,4 +488,25 @@ test("approved Chat showcase aligns cards and inherits both themes at every revi
       }
     }
   }
+});
+
+test("guest navigation does not post to authenticated server functions", async ({ page }) => {
+  const denied: string[] = [];
+  page.on("response", (response) => {
+    const path = new URL(response.url()).pathname;
+    if (
+      path.startsWith("/_serverFn/") &&
+      response.request().method() === "POST" &&
+      response.status() === 401
+    )
+      denied.push(path);
+  });
+  for (const path of ["/", "/pricing", "/connections/etoro"]) {
+    await page.goto(path);
+    await waitForKovaHydration(page);
+    await expect(page.locator("main").first()).toBeVisible();
+    // Let the one-second operational event batch flush while the page is open.
+    await page.waitForTimeout(1500);
+  }
+  expect(denied).toEqual([]);
 });

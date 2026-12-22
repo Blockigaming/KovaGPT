@@ -670,6 +670,10 @@
 
 [data-public-shell]:has(.public-overview) .kova-public-header {
   border-bottom: 0;
+  /* Available before the overview route chunk: pending and ready navigation
+     share the same surface as well as the same geometry. */
+  background: color-mix(in srgb, var(--background) 88%, transparent);
+  backdrop-filter: blur(24px) saturate(130%);
 }
 
 [data-public-shell]:has(.public-overview) .kova-footer-group-toggle svg {
@@ -806,7 +810,16 @@
   [data-public-shell]
     .kova-public-header[data-public-header-layout="edge"]
     .kova-public-desktop-links
-    > a:is(:hover, [data-current-section="true"])::before {
+    > a[data-current-section="true"]::before {
+    background: var(--muted);
+  }
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  [data-public-shell]
+    .kova-public-header[data-public-header-layout="edge"]
+    .kova-public-desktop-links
+    > a:hover::before {
     background: var(--muted);
   }
 }

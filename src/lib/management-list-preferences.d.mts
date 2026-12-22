@@ -28,6 +28,7 @@ export function parsePluginListPreferences(
   categories: readonly string[],
 ): PluginListPreferences;
 export function parseProjectListPreferences(raw: unknown): ProjectListPreferences;
+export function parseProjectDirectoryPreferences(raw: unknown): ProjectListPreferences;
 export function migrateProjectListPreferences(
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null,
   userKey: string | null | undefined,

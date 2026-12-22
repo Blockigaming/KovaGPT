@@ -170,7 +170,7 @@ test("workflow skills remain usable across durable chat, image requests, and ava
     planningContext,
     /let toolPlanningMessages[^=]*=\s*scheduleRequest\s*\?[\s\S]*?: workflowSkill\s*\?/u,
   );
-  assert.match(planningContext, /\{ role: "user", content: lastText \}/u);
+  assert.match(planningContext, /\{ role: "user", content: connectionIntent\.selectionText \}/u);
   assert.doesNotMatch(planningContext, /finalMessages\.map/u);
   assert.doesNotMatch(
     planningContext,

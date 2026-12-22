@@ -15,9 +15,11 @@ import {
   getEmailAuthRedirectUri,
   getOAuthRedirectUri,
   getSafePostAuthRedirect,
+  peekPostAuthRedirect,
   rememberPostAuthRedirect,
 } from "@/lib/oauth-session";
 import { useAuthProviders } from "@/hooks/useAuthProviders";
+import { isPublicThinkingAuthReturn } from "@/lib/public-model-launch.mjs";
 import { GOOGLE_UNCONFIGURED_MESSAGE } from "@/lib/auth-providers";
 import { cn } from "@/lib/utils";
 import { browserKovaAuthEnabled, browserKovaAuthMode } from "@/lib/kova-auth-browser";
@@ -164,10 +166,15 @@ export function AuthDialog({
       return;
     }
     rememberPostAuthRedirect();
+    const returnTo = peekPostAuthRedirect();
     onOpenChange(false);
     void navigate({
       to: "/auth",
-      search: { email: email.trim().toLowerCase(), mode },
+      search: {
+        email: email.trim().toLowerCase(),
+        mode,
+        ...(isPublicThinkingAuthReturn(returnTo) ? { returnTo } : {}),
+      },
     });
   };
 
@@ -181,7 +188,12 @@ export function AuthDialog({
     let redirecting = false;
     try {
       rememberPostAuthRedirect();
-      const result = await startGoogleOAuth(useKovaAuth, undefined, request?.signal);
+      const returnTo = peekPostAuthRedirect();
+      const result = await startGoogleOAuth(
+        useKovaAuth,
+        isPublicThinkingAuthReturn(returnTo) ? returnTo : undefined,
+        request?.signal,
+      );
       if (!nativeCurrent(request)) return;
       if ("nativeResult" in result && result.nativeResult) {
         if (result.nativeResult === "signed-in") acceptNative();

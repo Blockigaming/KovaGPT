@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { ResponseSourceIcon } from "./ResponseSourceIcon";
 import type { Activity } from "@/lib/chat-store";
+import { summarizeActivityGroup } from "@/lib/activity-groups.mjs";
 
 const STATUS_TEXT: Record<Activity["status"], string> = {
   running: "In progress",
@@ -25,9 +26,6 @@ const STATUS_TEXT: Record<Activity["status"], string> = {
   partial: "Partly completed",
   done: "Completed",
 };
-
-/** Settled histories longer than this support collapsing into one summary line. */
-const COLLAPSE_AFTER = 5;
 
 export function formatActivityDuration(ms: number) {
   if (ms < 1_000) return "under 1s";
@@ -152,7 +150,13 @@ export function orderRows(rows: Activity[]) {
   return ordered;
 }
 
-export function MessageActivityList({ activities }: { activities?: Activity[] }) {
+export function MessageActivityList({
+  activities,
+  collapsible = true,
+}: {
+  activities?: Activity[];
+  collapsible?: boolean;
+}) {
   const rows = activities?.filter((activity) => activity.tool !== "scheduled_task") ?? [];
   if (!rows.length) return null;
   const ordered = orderRows(rows);
@@ -173,16 +177,19 @@ export function MessageActivityList({ activities }: { activities?: Activity[] })
       )}
     </ol>
   );
-  if (live || rows.length <= COLLAPSE_AFTER) return list;
-  // A long finished history can collapse to one line that still names any problems.
-  const failed = rows.filter((row) => row.status === "failed" || row.status === "partial").length;
-  const total = rows.reduce((sum, row) => sum + (row.durationMs ?? 0), 0);
+  if (live || !collapsible) return list;
+  // Keep the observed steps above the answer without making the user scroll past
+  // a finished tool log. Failures remain named in the closed summary.
   return (
-    <details className="kova-activity-group" open>
+    <details className="kova-activity-group" aria-label="Response activity">
       <summary className="kova-activity-group-summary">
-        {rows.length} steps
-        {total > 0 ? ` · ${formatActivityDuration(total)}` : ""}
-        {failed ? ` · ${failed} need${failed === 1 ? "s" : ""} attention` : ""}
+        <ResponseSourceIcon
+          className="kova-step-group-icon"
+          hostname={rows[0].browser?.hostname}
+          tool={rows[0].tool.toLowerCase()}
+          fallback={Zap}
+        />
+        <span className="kova-step-group-text">{summarizeActivityGroup(rows)}</span>
       </summary>
       {list}
     </details>
