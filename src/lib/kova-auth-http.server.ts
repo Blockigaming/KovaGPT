@@ -77,6 +77,7 @@ import {
   safeRelativeRedirect,
 } from "@/lib/auth-security.mjs";
 import { resolveAnonymousClientKey } from "@/lib/chat-ingress.server.mjs";
+import { isPublicThinkingAuthReturn } from "@/lib/public-model-launch.mjs";
 import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server";
 import {
   BodyReadError,
@@ -447,6 +448,9 @@ export async function handleKovaSignup(request: Request): Promise<Response> {
     const origin = publicOrigin();
     const link = new URL("/api/auth/verify", origin);
     link.searchParams.set("token", verificationToken);
+    if (isPublicThinkingAuthReturn(body.return_to)) {
+      link.searchParams.set("return_to", body.return_to);
+    }
     const payload = emailPayload({
       to: email,
       label: "kova-auth-verification",
@@ -1366,7 +1370,12 @@ export async function handleKovaVerification(request: Request): Promise<Response
     });
   };
   if (request.method === "GET") {
-    const tokens = new URL(request.url).searchParams.getAll("token");
+    const params = new URL(request.url).searchParams;
+    const tokens = params.getAll("token");
+    const returns = params.getAll("return_to");
+    if (returns.length > 1 || (returns.length === 1 && !isPublicThinkingAuthReturn(returns[0])))
+      return invalid();
+    const returnTo = returns[0];
     if (tokens.length !== 1 || !/^[A-Za-z0-9_-]{43,128}$/u.test(tokens[0])) return invalid();
     // Mail scanners may follow GET links. The token remains unconsumed until
     // the recipient explicitly submits this form on the public origin.
@@ -1377,7 +1386,7 @@ export async function handleKovaVerification(request: Request): Promise<Response
       "X-Frame-Options": "DENY",
     });
     return new Response(
-      `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Verify your KovaGPT email</title><style>:root{color-scheme:light dark;--background:#ffffff;--foreground:#0d0d0d;--muted-foreground:#5d5d5d;--border:#00000014;--primary:#0d0d0d;--primary-foreground:#ffffff;--ring:#0285ff}*{box-sizing:border-box}body{font:16px/1.5 ui-sans-serif,-apple-system,system-ui,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;background:var(--background);color:var(--foreground);margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px}main{width:100%;max-width:420px;padding:32px;border:1px solid var(--border);border-radius:24px;background:var(--background);overflow-wrap:anywhere}h1{margin:0;font-size:32px;font-weight:600;line-height:38px;letter-spacing:-0.02em}p{margin:12px 0 24px;color:var(--muted-foreground);font-size:14px;line-height:20px}form{margin:0}button{display:flex;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:9999px;background:var(--primary);color:var(--primary-foreground);font:inherit;font-weight:500;line-height:24px;white-space:normal;overflow-wrap:anywhere;cursor:pointer;transition:background-color 150ms ease}button:hover{background:color-mix(in srgb,var(--primary) 90%,transparent)}a{color:inherit;text-underline-offset:3px}:is(a,button):focus-visible{outline:2px solid var(--ring);outline-offset:2px}@media(prefers-color-scheme:dark){:root{--background:#212121;--foreground:#ffffff;--muted-foreground:#afafaf;--border:#ffffff1f;--primary:#ffffff;--primary-foreground:#0d0d0d;--ring:#339cff}}@media(max-width:480px){main{padding:24px}h1{font-size:28px;line-height:34px}}@media(prefers-reduced-motion:reduce){button{transition:none}}</style><main><h1>Verify your email</h1><p>Confirm your KovaGPT email address to finish creating your account.</p><form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${tokens[0]}"><button type="submit">Verify email</button></form></main></html>`,
+      `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Verify your KovaGPT email</title><style>:root{color-scheme:light dark;--background:#ffffff;--foreground:#0d0d0d;--muted-foreground:#5d5d5d;--border:#00000014;--primary:#0d0d0d;--primary-foreground:#ffffff;--ring:#0285ff}*{box-sizing:border-box}body{font:16px/1.5 ui-sans-serif,-apple-system,system-ui,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;background:var(--background);color:var(--foreground);margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px}main{width:100%;max-width:420px;padding:32px;border:1px solid var(--border);border-radius:24px;background:var(--background);overflow-wrap:anywhere}h1{margin:0;font-size:32px;font-weight:600;line-height:38px;letter-spacing:-0.02em}p{margin:12px 0 24px;color:var(--muted-foreground);font-size:14px;line-height:20px}form{margin:0}button{display:flex;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:9999px;background:var(--primary);color:var(--primary-foreground);font:inherit;font-weight:500;line-height:24px;white-space:normal;overflow-wrap:anywhere;cursor:pointer;transition:background-color 150ms ease}button:hover{background:color-mix(in srgb,var(--primary) 90%,transparent)}a{color:inherit;text-underline-offset:3px}:is(a,button):focus-visible{outline:2px solid var(--ring);outline-offset:2px}@media(prefers-color-scheme:dark){:root{--background:#212121;--foreground:#ffffff;--muted-foreground:#afafaf;--border:#ffffff1f;--primary:#ffffff;--primary-foreground:#0d0d0d;--ring:#339cff}}@media(max-width:480px){main{padding:24px}h1{font-size:28px;line-height:34px}}@media(prefers-reduced-motion:reduce){button{transition:none}}</style><main><h1>Verify your email</h1><p>Confirm your KovaGPT email address to finish creating your account.</p><form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${tokens[0]}">${returnTo ? `<input type="hidden" name="return_to" value="${returnTo}">` : ""}<button type="submit">Verify email</button></form></main></html>`,
       { headers },
     );
   }
@@ -1390,11 +1399,20 @@ export async function handleKovaVerification(request: Request): Promise<Response
   )
     return jsonError("Invalid verification request.", 415);
   let rawToken: string;
+  let returnTo: string | undefined;
   try {
     const form = new URLSearchParams(await readUtf8BodyBounded(request, 512));
     const tokens = form.getAll("token");
-    if (tokens.length !== 1 || [...form.keys()].some((key) => key !== "token")) return invalid();
+    const returns = form.getAll("return_to");
+    if (
+      tokens.length !== 1 ||
+      returns.length > 1 ||
+      (returns.length === 1 && !isPublicThinkingAuthReturn(returns[0])) ||
+      [...form.keys()].some((key) => key !== "token" && key !== "return_to")
+    )
+      return invalid();
     rawToken = tokens[0];
+    returnTo = returns[0];
   } catch {
     return invalid();
   }
@@ -1422,7 +1440,12 @@ export async function handleKovaVerification(request: Request): Promise<Response
       });
     }
     target.searchParams.set("verified", "1");
-    target.searchParams.set("sign-in", "1");
+    if (returnTo) {
+      target.pathname = "/login";
+      target.searchParams.set("return_to", returnTo);
+    } else {
+      target.searchParams.set("sign-in", "1");
+    }
     return new Response(null, {
       status: 303,
       headers: noStoreHeaders({ Location: target.toString() }),
@@ -1443,7 +1466,7 @@ export async function handleKovaVerification(request: Request): Promise<Response
       "X-Frame-Options": "DENY",
     });
     return new Response(
-      `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirm your KovaGPT verification</title><style>:root{color-scheme:light dark;--background:#ffffff;--foreground:#0d0d0d;--muted-foreground:#5d5d5d;--border:#00000014;--primary:#0d0d0d;--primary-foreground:#ffffff;--ring:#0285ff}*{box-sizing:border-box}body{font:16px/1.5 ui-sans-serif,-apple-system,system-ui,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;background:var(--background);color:var(--foreground);margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px}main{width:100%;max-width:420px;padding:32px;border:1px solid var(--border);border-radius:24px;background:var(--background);overflow-wrap:anywhere}h1{margin:0;font-size:32px;font-weight:600;line-height:38px;letter-spacing:-0.02em}p{margin:12px 0 24px;color:var(--muted-foreground);font-size:14px;line-height:20px}form{margin:0}button{display:flex;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:9999px;background:var(--primary);color:var(--primary-foreground);font:inherit;font-weight:500;line-height:24px;white-space:normal;overflow-wrap:anywhere;cursor:pointer;transition:background-color 150ms ease}button:hover{background:color-mix(in srgb,var(--primary) 90%,transparent)}a{color:inherit;text-underline-offset:3px}:is(a,button):focus-visible{outline:2px solid var(--ring);outline-offset:2px}@media(prefers-color-scheme:dark){:root{--background:#212121;--foreground:#ffffff;--muted-foreground:#afafaf;--border:#ffffff1f;--primary:#ffffff;--primary-foreground:#0d0d0d;--ring:#339cff}}@media(max-width:480px){main{padding:24px}h1{font-size:28px;line-height:34px}}@media(prefers-reduced-motion:reduce){button{transition:none}}</style><main><h1>Verification could not be confirmed</h1><p>Your email may already be verified. <a href="/?sign-in=1">Try signing in</a>, or explicitly retry verification below. If this link was already used or expired, request a new one from the sign-in screen.</p><form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${rawToken}"><button type="submit">Retry verification</button></form></main></html>`,
+      `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirm your KovaGPT verification</title><style>:root{color-scheme:light dark;--background:#ffffff;--foreground:#0d0d0d;--muted-foreground:#5d5d5d;--border:#00000014;--primary:#0d0d0d;--primary-foreground:#ffffff;--ring:#0285ff}*{box-sizing:border-box}body{font:16px/1.5 ui-sans-serif,-apple-system,system-ui,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;background:var(--background);color:var(--foreground);margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px}main{width:100%;max-width:420px;padding:32px;border:1px solid var(--border);border-radius:24px;background:var(--background);overflow-wrap:anywhere}h1{margin:0;font-size:32px;font-weight:600;line-height:38px;letter-spacing:-0.02em}p{margin:12px 0 24px;color:var(--muted-foreground);font-size:14px;line-height:20px}form{margin:0}button{display:flex;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:9999px;background:var(--primary);color:var(--primary-foreground);font:inherit;font-weight:500;line-height:24px;white-space:normal;overflow-wrap:anywhere;cursor:pointer;transition:background-color 150ms ease}button:hover{background:color-mix(in srgb,var(--primary) 90%,transparent)}a{color:inherit;text-underline-offset:3px}:is(a,button):focus-visible{outline:2px solid var(--ring);outline-offset:2px}@media(prefers-color-scheme:dark){:root{--background:#212121;--foreground:#ffffff;--muted-foreground:#afafaf;--border:#ffffff1f;--primary:#ffffff;--primary-foreground:#0d0d0d;--ring:#339cff}}@media(max-width:480px){main{padding:24px}h1{font-size:28px;line-height:34px}}@media(prefers-reduced-motion:reduce){button{transition:none}}</style><main><h1>Verification could not be confirmed</h1><p>Your email may already be verified. <a href="/?sign-in=1">Try signing in</a>, or explicitly retry verification below. If this link was already used or expired, request a new one from the sign-in screen.</p><form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${rawToken}">${returnTo ? `<input type="hidden" name="return_to" value="${returnTo}">` : ""}<button type="submit">Retry verification</button></form></main></html>`,
       { status: 503, headers },
     );
   }

@@ -2,6 +2,11 @@ import { observeElementWidth } from "@/lib/observe-element-width";
 import type { HomeChatAction } from "@/lib/home-chat-history-actions";
 import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
 import { useRecentChatLibrary } from "@/hooks/use-recent-chat-library";
+import {
+  FRESH_CHAT_HANDOFF_KEY,
+  parseFreshChatContext,
+  type FreshChatContext,
+} from "@/lib/fresh-chat-handoff.mjs";
 import type { ComponentType, CSSProperties } from "react";
 import { ActiveChatTranscript } from "@/lib/preload-conversation-view";
 import { announceBackgroundChatReply } from "@/lib/chat-reply-activity";
@@ -119,6 +124,11 @@ const WorkspacePaneDivider = named(
   () => import("@/components/WorkspacePaneDivider"),
   "WorkspacePaneDivider",
 );
+// A failed optional chunk must not take down the workspace. The pending launch
+// still expires through the parent timer, without sending a request.
+const PublicModelLaunchController = lazy(() =>
+  import("@/components/PublicModelLaunchController").catch(() => ({ default: () => null })),
+);
 const DesktopChatToolbar = lazy(() => import("@/components/DesktopChatToolbar"));
 const NextChatPromptPanel = lazy(() => import("@/components/NextChatPromptPanel"));
 const ChatRequestStatus = lazy(() => import("@/components/ChatRequestStatus"));
@@ -202,6 +212,8 @@ import {
 } from "@/lib/chat-store";
 import { toast } from "sonner";
 import { useTier } from "@/hooks/useTier";
+import { consumePublicModelLaunch } from "@/lib/public-model-launch.mjs";
+import type { PublicModelLaunchState } from "@/components/PublicModelLaunchController";
 import {
   consumePrincipalHandoff,
   contextPackHandoffPrompt,
@@ -266,7 +278,7 @@ const EMPTY_PLUGIN_CONTEXTS: { id: string; label: string }[] = [];
 
 function KovaGPT() {
   const { isSignedIn, isLoaded, user } = useUser();
-  const { tier } = useTier();
+  const { tier, status: publicLaunchPlanStatus } = useTier();
   const navigate = useNavigate();
   const { openSignUp, openSignIn } = useClerkSafe();
   const userKey = user?.id ?? null;
@@ -278,8 +290,17 @@ function KovaGPT() {
     principal: string | null;
     items: Conversation[];
   }>({ principal: null, items: [] });
-  const principalReady = isLoaded && conversationState.principal === storagePrincipal;
+  // History sync may publish a principal before account initialization commits.
+  // Only accept input after both local workspace initialization and history
+  // identity agree with the current authenticated principal.
+  const [initializedPrincipal, setInitializedPrincipal] = useState<string | null>(null);
+  const principalReady =
+    isLoaded &&
+    initializedPrincipal === storagePrincipal &&
+    conversationState.principal === storagePrincipal;
   const historyReady = canSendChatHistory(userKey);
+  const [publicModelLaunch, setPublicModelLaunch] = useState<PublicModelLaunchState | null>(null);
+  const dispatchedPublicLaunch = useRef<number | null>(null);
   const conversations = principalReady ? conversationState.items : EMPTY_CONVERSATIONS;
   const setConversations = useCallback(
     (next: SetStateAction<Conversation[]>) => {
@@ -409,6 +430,22 @@ function KovaGPT() {
   const pluginContext = pluginContexts[0] ?? null;
   const [pendingWorkflowSkill, setPendingWorkflowSkill] =
     useState<ConversationWorkflowSkill | null>(null);
+  const freshChatIdentityRef = useRef({ principal: storagePrincipal, isLoaded, isSignedIn });
+  if (
+    freshChatIdentityRef.current.principal !== storagePrincipal ||
+    freshChatIdentityRef.current.isLoaded !== isLoaded ||
+    freshChatIdentityRef.current.isSignedIn !== isSignedIn
+  ) {
+    freshChatIdentityRef.current = { principal: storagePrincipal, isLoaded, isSignedIn };
+  }
+  const [freshChatContext, setFreshChatContext] = useState<{
+    principal: string;
+    identity: typeof freshChatIdentityRef.current;
+    payload: FreshChatContext;
+    clientId: string;
+  } | null>(null);
+  const freshChatContextRef = useRef(freshChatContext);
+  freshChatContextRef.current = freshChatContext;
   const [editingMessage, setEditingMessage] = useState<ChatEditDraft | null>(null);
   useEffect(() => {
     if (
@@ -638,6 +675,15 @@ function KovaGPT() {
   const hasActiveGeneration = useCallback(
     () => activeIdRef.current !== null && inFlightTargets.current.has(activeIdRef.current),
     [],
+  );
+  // The launch controller reads this between renders, for the visible chat only.
+  const activeInFlight = useMemo(
+    () => ({
+      get current() {
+        return hasActiveGeneration();
+      },
+    }),
+    [hasActiveGeneration],
   );
   const refreshStreamingIds = useCallback(
     () => setStreamingChatIds(new Set(inFlightTargets.current.keys())),
@@ -920,11 +966,16 @@ function KovaGPT() {
     scheduleResultFocus(origin, "conversation", null);
   };
 
-  // Load (or reload) settings whenever the signed-in user changes so each
-  // account gets its own personalization, behavior, appearance, etc.
-  useEffect(() => {
+  // Initialize the account and reset the outgoing draft before the browser
+  // can deliver input to the newly enabled composer or sidebar. A passive
+  // reset can otherwise race the first native interaction on startup.
+  useLayoutEffect(() => {
     readingPositionsRef.current = new Map();
+    setPublicModelLaunch(null);
+    freshChatContextRef.current = null;
+    setFreshChatContext(null);
     if (!isLoaded) {
+      setInitializedPrincipal(null);
       storageGenerationRef.current += 1;
       updateNextPrompt(null);
       abortAllGenerations();
@@ -982,6 +1033,7 @@ function KovaGPT() {
     } catch {
       /* ignore */
     }
+    setInitializedPrincipal(storagePrincipal);
   }, [
     isLoaded,
     userKey,
@@ -992,6 +1044,7 @@ function KovaGPT() {
     setInput,
     setAttachments,
     setSelectedTool,
+    resetRecentLibrary,
   ]);
 
   useEffect(() => {
@@ -1085,6 +1138,9 @@ function KovaGPT() {
     const handlePrincipalReset = (event: Event) => {
       if (!isPrincipalBrowserStorageClearedEvent(event, userKey)) return;
       readingPositionsRef.current = new Map();
+      setPublicModelLaunch(null);
+      freshChatContextRef.current = null;
+      setFreshChatContext(null);
       storageGenerationRef.current += 1;
       updateNextPrompt(null);
       abortAllGenerations();
@@ -1114,7 +1170,15 @@ function KovaGPT() {
     window.addEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, handlePrincipalReset);
     return () =>
       window.removeEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, handlePrincipalReset);
-  }, [isLoaded, userKey, updateNextPrompt, setInput, setAttachments, setSelectedTool]);
+  }, [
+    isLoaded,
+    userKey,
+    updateNextPrompt,
+    setInput,
+    setAttachments,
+    setSelectedTool,
+    resetRecentLibrary,
+  ]);
 
   useEffect(() => {
     if (!principalReady) return;
@@ -1137,6 +1201,44 @@ function KovaGPT() {
     // Consume every registered home handoff before choosing one. This makes
     // the newest valid handoff deterministic and prevents lower-priority
     // leftovers from replaying on the next render.
+    consume<unknown>(FRESH_CHAT_HANDOFF_KEY, (value) => {
+      const payload = parseFreshChatContext(value, userKey);
+      if (!payload) throw new Error();
+      return () => {
+        const text = payload.prompt ?? "";
+        // Explicitly start a fresh draft; a stored prior draft must not restore
+        // over the file as the active conversation changes to the new page.
+        try {
+          saveDraft(userKey, null, text);
+          clearPendingActive(userKey);
+        } catch {
+          // The selected item can still open in this page when browser draft
+          // persistence is disabled. Do not restore a different draft over it.
+        }
+        lastLoadedDraftRef.current = draftStorageKey(userKey, null);
+        pendingDraftLoadRef.current = null;
+        attachmentDraftsRef.current.delete(draftStorageKey(userKey, null));
+        setActiveId(null);
+        setInput(text);
+        setAttachments([]);
+        setSelectedTool(null);
+        setEditingMessage(null);
+        setPendingWorkflowSkill(null);
+        setPluginSelection(null);
+        setTempChat(false);
+        setProjectSelection(
+          payload.kind === "project"
+            ? { owner: userKey, chat: null, value: payload.project }
+            : null,
+        );
+        setFreshChatContext({
+          principal: storagePrincipal,
+          identity: freshChatIdentityRef.current,
+          payload,
+          clientId: crypto.randomUUID(),
+        });
+      };
+    });
     consume<{
       name: string;
       items: { title: string; content: string }[];
@@ -1211,10 +1313,82 @@ function KovaGPT() {
       return () => setInput(`${launch.prompt}${context}`);
     });
 
+    const modelLaunch = consumePublicModelLaunch(storage, userKey);
+    if (modelLaunch) {
+      candidates.push({
+        createdAt: modelLaunch.createdAt,
+        apply: () =>
+          setPublicModelLaunch({
+            principal: chatStoragePrincipal(userKey),
+            value: modelLaunch.value,
+            createdAt: modelLaunch.createdAt,
+            phase: "prepare",
+          }),
+      });
+    }
     const newest = candidates.sort((left, right) => right.createdAt - left.createdAt)[0];
     if (newest) newest.apply();
     if (rejectedHandoff) toast.error("Saved workspace context could not be attached");
-  }, [principalReady, userKey, setInput, setSelectedTool]);
+  }, [principalReady, userKey, storagePrincipal, setInput, setAttachments, setSelectedTool]);
+
+  useEffect(() => {
+    if (
+      !freshChatContext ||
+      freshChatContext.principal !== storagePrincipal ||
+      freshChatContext.identity !== freshChatIdentityRef.current ||
+      !principalReady
+    )
+      return;
+    if (freshChatContext.payload.kind === "project") return;
+    const context = freshChatContext;
+    const controller = new AbortController();
+    const current = () =>
+      !controller.signal.aborted &&
+      freshChatContextRef.current === context &&
+      freshChatIdentityRef.current === context.identity &&
+      storagePrincipalRef.current === context.principal;
+    const updateFreshAttachment = (change: (item: PendingAttachment) => PendingAttachment) => {
+      if (!current()) return;
+      const update = (items: PendingAttachment[]) =>
+        items.map((item) => (item.clientId === context.clientId ? change(item) : item));
+      if (activeIdRef.current === null) {
+        setAttachments(update);
+      } else {
+        // Finish only the original unsent draft when the user visits another
+        // chat, so returning cannot restore an endless attachment spinner.
+        const key = draftStorageKey(userKey, null);
+        const cached = attachmentDraftsRef.current.get(key);
+        if (cached) attachmentDraftsRef.current.set(key, update(cached));
+      }
+    };
+    const placeholder: PendingAttachment = {
+      clientId: context.clientId,
+      source: "library",
+      kind: context.payload.kind === "library" ? "library_file" : "text_file",
+      name: context.payload.kind === "text" ? context.payload.item.name : "Saved file",
+      dataUrl: "",
+      status: "uploading",
+      ...(context.payload.kind === "library" && { libraryItemId: context.payload.item.id }),
+    };
+    setAttachments([placeholder]);
+    void import("@/lib/fresh-chat-attachment")
+      .then(({ loadFreshChatAttachment }) => {
+        controller.signal.throwIfAborted();
+        if (!current()) throw new DOMException("The attachment was canceled.", "AbortError");
+        if (context.payload.kind === "project") throw new Error();
+        return loadFreshChatAttachment(context.payload, userKey, controller.signal);
+      })
+      .then((attachment) => {
+        updateFreshAttachment(() => ({ ...attachment, clientId: context.clientId }));
+      })
+      .catch((error: unknown) => {
+        if (!current()) return;
+        const message = error instanceof Error ? error.message : "This file could not be attached.";
+        updateFreshAttachment((item) => ({ ...item, status: "failed", error: message }));
+        toast.error(message);
+      });
+    return () => controller.abort();
+  }, [freshChatContext, storagePrincipal, principalReady, userKey, setAttachments]);
 
   // Memory is retained across sign-in/sign-out transitions per user request.
 
@@ -1563,6 +1737,8 @@ function KovaGPT() {
         (conversation) => !conversation.temporary || inFlightTargets.current.has(conversation.id),
       ),
     );
+    freshChatContextRef.current = null;
+    setFreshChatContext(null);
     setActiveId(null);
     setInput("");
     setAttachments([]);
@@ -1573,6 +1749,7 @@ function KovaGPT() {
   }, [setConversations, setInput, setAttachments]);
 
   const startNewChat = useCallback(() => {
+    setPublicModelLaunch(null);
     newChat();
     // A destination URL can update while this chat shell is still rendering.
     // A new-chat action must cancel that pending navigation as well as reset chat.
@@ -2186,7 +2363,6 @@ function KovaGPT() {
             hostedModel: requestHostedModel,
             clientTool: activeTool,
             projectId: tempChat ? undefined : projectContext?.id,
-            goal: goalForRequest(storagePrincipal, activeId, nextConvId),
             connectorIds: tempChat ? undefined : activePluginContexts.map((plugin) => plugin.id),
             chatId: nextConvId,
             temporary: tempChat,
@@ -2223,78 +2399,28 @@ function KovaGPT() {
         );
         await consumeChatSse(resp.body, {
           signal: controller.signal,
-          onEvent: async (parsed) => {
-            if (!isCurrentRequest()) {
-              throw new DOMException("A newer chat request replaced this one.", "AbortError");
-            }
-            const delta = (
-              parsed as {
-                choices?: Array<{ delta?: Record<string, unknown> }>;
-              }
-            ).choices?.[0]?.delta;
-            receiveMemorySources(delta);
-            if (
-              delta?.kind === "voice_model_receipt" &&
-              typeof delta.receipt === "string" &&
-              /^[A-Za-z0-9_-]{1,1800}\.[A-Za-z0-9_-]{43}$/u.test(delta.receipt)
-            ) {
-              receivedVoiceModelReceipt = delta.receipt;
-              updateAssistantMessage((message) => ({
-                ...message,
-                voiceModelReceipt: delta.receipt as string,
-              }));
-            }
-            voiceRequest?.onStream?.(delta);
-            if (delta?.kind === "web_sources") {
-              const sources = normalizeResponseSources(delta.sources);
-              updateAssistantMessage((message) => ({
-                ...message,
-                ...(sources ? { sources } : {}),
-              }));
-            }
-            if (delta?.kind === "image_pending") {
-              markPendingImage();
-            }
-
-            if (delta?.kind === "activity" && delta?.label) {
-              const { receiveMessageActivity } = await import("@/lib/message-activity-list.mjs");
-              if (!isCurrentRequest()) return;
-              const appendActivity = receiveMessageActivity(
-                delta,
-                userKey,
-                nextConvId,
-                assistantMsg.id,
-              );
-              // Remember how much reply text had arrived, so the step shows between paragraphs.
-              const at = assembledReply.length;
-              updateAssistantMessage((message) => ({
-                ...message,
-                activities: appendActivity(message.activities).map((activity) =>
-                  activity.at === undefined ? { ...activity, at } : activity,
-                ),
-              }));
-            }
-            if (delta?.kind === "tool_confirm" && delta?.action_id) {
+          onEvent: transport.createHomeChatStreamReceiver({
+            isCurrentRequest,
+            receiveMemorySources,
+            voiceRequest,
+            updateAssistantMessage,
+            normalizeResponseSources,
+            markPendingImage,
+            userKey,
+            nextConvId,
+            assistantMsg,
+            getReplyLength: () => assembledReply.length,
+            onVoiceReceipt: (receipt) => {
+              receivedVoiceModelReceipt = receipt;
+            },
+            onConfirmation: () => {
               waitingForConfirmation = true;
-              const confirmation = {
-                actionId: String(delta.action_id),
-                tool: String(delta.tool ?? ""),
-                summary: String(delta.summary ?? "Confirm action"),
-                argsPreview: (delta.args_preview ?? {}) as Record<string, unknown>,
-                status: "pending" as const,
-              };
-              updateAssistantMessage((message) => {
-                const pendingConfirms = message.pendingConfirms ?? [];
-                if (pendingConfirms.some((item) => item.actionId === confirmation.actionId))
-                  return message;
-                return { ...message, pendingConfirms: [...pendingConfirms, confirmation] };
-              }, false);
-            }
-            if (typeof delta?.content === "string" && delta.content) {
-              assembledReply += delta.content;
-              updateAssistant(delta.content);
-            }
-          },
+            },
+            onContent: (content) => {
+              assembledReply += content;
+              updateAssistant(content);
+            },
+          }),
         });
         if (assistantFrame !== null) cancelAnimationFrame(assistantFrame);
         flushAssistant();
@@ -2438,27 +2564,19 @@ function KovaGPT() {
           // Keep the partial response and require an explicit Retry action;
           // silently replaying with a new message ID can duplicate generation.
           const requestId = err.requestId;
-          const friendly = sessionExpired
-            ? isSignedIn
-              ? "Your session could not be verified. Sign in again to continue."
-              : "Sign in is required for this request."
-            : !canManualRetry
-              ? raw
-              : category === "rate_limit"
-                ? "You're going a bit fast — try again in a moment."
-                : category === "quota_exceeded"
-                  ? "You've hit your plan's limit. Try again later or upgrade."
-                  : category === "model_timeout"
-                    ? "The model took too long to respond. Tap retry."
-                    : category === "model_provider_failure"
-                      ? err.retryable === false
-                        ? raw
-                        : "KovaGPT is temporarily unavailable. Tap retry."
-                      : category === "streaming_interruption"
-                        ? "The connection dropped mid-response. Tap retry."
-                        : isNetwork
-                          ? "Connection lost while generating a response. Check your internet and tap retry."
-                          : raw;
+          const friendly =
+            transport?.homeChatFailureMessage(
+              raw,
+              category,
+              sessionExpired,
+              Boolean(isSignedIn),
+              canManualRetry,
+              err.retryable,
+              isNetwork,
+            ) ??
+            (isNetwork && canManualRetry
+              ? "Connection lost while generating a response. Check your internet and tap retry."
+              : raw);
           const detail = requestId ? `${friendly} (ref: ${requestId})` : friendly;
 
           const retryActionEpoch = retryActionEpochRef.current.get(nextConvId) ?? 0;
@@ -2597,6 +2715,17 @@ function KovaGPT() {
       setSelectedTool,
     ],
   );
+
+  // An interrupted or blocked navigation must not unexpectedly send later.
+  useEffect(() => {
+    if (!publicModelLaunch) return;
+    const remaining = Math.max(0, publicModelLaunch.createdAt + 30_000 - Date.now());
+    const timeout = window.setTimeout(() => {
+      setPublicModelLaunch(null);
+      toast.error("The automatic model send timed out. No additional request was sent.");
+    }, remaining);
+    return () => window.clearTimeout(timeout);
+  }, [publicModelLaunch]);
 
   const scheduleNextPromptFocus = useCallback(
     (
@@ -3190,11 +3319,8 @@ function KovaGPT() {
     ? {}
     : {
         projectContext,
-        pluginContexts,
         onProjectContext: (value: typeof projectContext) =>
           setProjectSelection(value && { owner: userKey, chat: activeId, value }),
-        onPluginContextsChange: (value: typeof pluginContexts) =>
-          setPluginSelection(value.length ? { owner: userKey, chat: activeId, value } : null),
       };
   const currentComposerSendRef = useRef(send);
   currentComposerSendRef.current = send;
@@ -3346,7 +3472,7 @@ function KovaGPT() {
   const showSidebar = sidebarOpen && !(sidebarIsDrawer && settingsOpen);
   return (
     <div
-      data-sidebar-ready={sidebarReady && isLoaded}
+      data-sidebar-ready={sidebarReady && principalReady}
       data-compact-chat-home={showEmptyChat || undefined}
       className="kova-assistant flex h-screen w-full overflow-hidden bg-[var(--surface-workspace)] text-foreground"
       data-ui="modern"
@@ -3354,6 +3480,77 @@ function KovaGPT() {
       <p className="sr-only" aria-live="polite">
         {streamAnnouncement}
       </p>
+      {publicModelLaunch && (
+        <Suspense fallback={null}>
+          <PublicModelLaunchController
+            launch={publicModelLaunch}
+            principal={isLoaded && principalReady ? storagePrincipal : null}
+            owner={isSignedIn ? userKey : null}
+            plan={
+              !settingsReady || publicLaunchPlanStatus === "loading"
+                ? undefined
+                : publicLaunchPlanStatus === "ready"
+                  ? tier
+                  : null
+            }
+            streaming={isStreaming}
+            inFlight={activeInFlight}
+            occupied={Boolean(
+              activeId !== null ||
+              tempChat ||
+              editingMessage ||
+              projectContext ||
+              pluginContexts.length ||
+              pendingWorkflowSkill,
+            )}
+            hasConversation={activeId !== null}
+            selected={
+              hostedModel === publicModelLaunch.value.modelId &&
+              mode === publicModelLaunch.value.modeId &&
+              selectedTool === (publicModelLaunch.value.tool ?? null)
+            }
+            draft={composerDraftRef}
+            revision={composerRevisionRef}
+            pendingDraft={pendingDraftLoadRef}
+            dispatched={dispatchedPublicLaunch}
+            historyReady={historyReady}
+            setLaunch={setPublicModelLaunch}
+            setInput={setInput}
+            reset={() => {
+              newChat();
+              setTempChat(false);
+              setTempChatConfirmed(false);
+              setSelectedTool(null);
+            }}
+            select={({ modelId, modeId, tool }) => {
+              setSelectedTool(tool ?? null);
+              setMode(modeId);
+              setModelChoice({
+                principal: storagePrincipal,
+                conversationId: null,
+                id: modelId,
+                recommended: false,
+              });
+            }}
+            dispatch={(prompt, tool, preserveDraft) => {
+              void send(
+                prompt,
+                [],
+                tool,
+                0,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                false,
+                tool === "web_search" ? true : undefined,
+                { preserveDraft },
+              );
+            }}
+          />
+        </Suspense>
+      )}
       <Sidebar
         conversations={historyConversations}
         trackBackgroundReplies={principalReady}
@@ -3362,6 +3559,14 @@ function KovaGPT() {
         onSelect={setActiveId}
         onNew={startNewChat}
         onDelete={(id) => historyAction({ kind: "delete", id })}
+        onMoved={(source) => {
+          // Storage has already committed the move. Preserve drafts and any newer edits.
+          setConversationState((previous) =>
+            previous.principal === storagePrincipal
+              ? { ...previous, items: previous.items.filter((item) => item !== source) }
+              : previous,
+          );
+        }}
         onArchived={(id) => {
           setConversations((items) => items.filter((item) => item.id !== id));
           if (id === activeIdRef.current) setActiveId(null);
@@ -3369,6 +3574,10 @@ function KovaGPT() {
         onRename={(id, title) => historyAction({ kind: "rename", id, title })}
         open={showSidebar}
         workspaceSearchOpen={commandOpen}
+        onExpand={() => {
+          readingAnchorControllerRef.current?.capture();
+          setSidebarOpen(true);
+        }}
         onToggle={() => {
           readingAnchorControllerRef.current?.capture();
           setSidebarOpen((v) => !v);
@@ -3397,6 +3606,8 @@ function KovaGPT() {
         data-sidebar={showSidebar ? "open" : "closed"}
         className="kova-chat-main flex min-w-0 flex-1 flex-col bg-background"
       >
+        {/* Phones already name the page with the top bar's title heading. */}
+        {!showEmptyChat && <h1 className="sr-only max-lg:hidden">Conversation</h1>}
         <div id="kova-browser-workspace" className="kova-browser-workspace-slot" />
         <MobileTopBar
           onOpenSidebar={() => {
@@ -3454,16 +3665,18 @@ function KovaGPT() {
           </Suspense>
         ) : null}
 
-        {Boolean(userKey || active?.messages.length) && (
-          <Suspense fallback={null}>
-            <ChatWorkspaceControls
-              ownerId={userKey}
-              active={active}
-              temporary={tempChat}
-              objective={input}
-            />
-          </Suspense>
-        )}
+        <div data-chat-notice-region="">
+          {Boolean(userKey || active?.messages.length) && (
+            <Suspense fallback={null}>
+              <ChatWorkspaceControls
+                ownerId={userKey}
+                active={active}
+                temporary={tempChat}
+                objective={input}
+              />
+            </Suspense>
+          )}
+        </div>
         <div
           ref={workspaceRef}
           className={`spec400-chat-workspace${result ? " has-result" : ""}`}
@@ -3635,6 +3848,7 @@ function KovaGPT() {
           <div id="chat-attachment-preview-dock" className="kova-attachment-preview-dock" />
         </div>
       </main>
+      <div id="chat-sources-preview-dock" className="kova-sources-preview-dock" />
 
       <Suspense fallback={null}>
         {settingsOpen && (

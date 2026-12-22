@@ -554,6 +554,44 @@ test("warming a voice fetches only the three original clips, not all 259 alterna
   ]);
 });
 
+test("manifest-aware playback skips unrecorded and unverified alternatives", async () => {
+  const urls = [];
+  const alternative = ACK_VARIANTS.search[1];
+  const meta = {
+    provider: "elevenlabs",
+    text: alternative.text,
+    bytes: 16000,
+    sha256: "a".repeat(64),
+    voiceFingerprint: "b".repeat(64),
+  };
+  const cache = createAckCache({
+    useManifest: true,
+    fetchImpl: async (url) => {
+      urls.push(url);
+      if (url.endsWith("/manifest.json")) {
+        return Response.json({
+          jessica: {
+            [alternative.id]: meta,
+            "check-details": { ...meta, provider: "openai" },
+          },
+        });
+      }
+      return new Response(new Uint8Array(16000), { headers: { "Content-Type": "audio/mpeg" } });
+    },
+  });
+  await cache.warm("jessica");
+  assert.equal((await cache.get("jessica", "search")).text, ACK_VARIANTS.search[0].text);
+  assert.equal((await cache.get("jessica", "search")).text, alternative.text);
+  assert.equal((await cache.get("jessica", "search")).text, ACK_VARIANTS.search[0].text);
+  assert.deepEqual(urls, [
+    "/voice-acks/manifest.json",
+    "/voice-acks/jessica/check.mp3",
+    "/voice-acks/jessica/think.mp3",
+    "/voice-acks/jessica/moment.mp3",
+    "/voice-acks/jessica/look-more.mp3",
+  ]);
+});
+
 test("a delayed TTS response can receive one acknowledgment after signed text arrives", async () => {
   let resolveSpeech;
   const h = harness({

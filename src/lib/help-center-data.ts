@@ -1,4 +1,5 @@
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
+import { HELP_EXPANSION } from "./help-center-expansion.mjs";
 
 export const HELP_CATEGORIES = [
   "Getting started",
@@ -320,7 +321,7 @@ const rows: Row[] = [
   [
     "Files & images",
     "How do I generate an image?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.",
   ],
   [
     "Files & images",
@@ -787,10 +788,13 @@ const rows: Row[] = [
   ],
 ];
 
-export const HELP_FAQS: HelpFaq[] = rows.map(([category, question, answer, aliases], index) => ({
-  id: `help-${index + 1}`,
-  category,
-  question,
-  answer,
-  keywords: aliases?.split(" ") ?? [],
-}));
+export const HELP_FAQS: HelpFaq[] = [
+  ...rows.map(([category, question, answer, aliases], index) => ({
+    id: `help-${index + 1}`,
+    category,
+    question,
+    answer,
+    keywords: aliases?.split(" ") ?? [],
+  })),
+  ...HELP_EXPANSION,
+];

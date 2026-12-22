@@ -18,7 +18,6 @@ test("Writing Workspace keeps bounded local versions and exports portable format
 test("destructive workspace actions use accessible application dialogs", () => {
   for (const path of [
     "src/routes/write.tsx",
-    "src/routes/memory.tsx",
     "src/routes/library.tsx",
     "src/routes/projects.tsx",
     "src/routes/apps.tsx",
@@ -27,6 +26,11 @@ test("destructive workspace actions use accessible application dialogs", () => {
     assert.match(source, /ConfirmActionDialog/);
     assert.doesNotMatch(source, /\bconfirm\(/);
   }
+  const memory = read("src/routes/memory.tsx");
+  assert.match(memory, /<AlertDialogTitle>Leave without saving memory\?<\/AlertDialogTitle>/);
+  assert.match(memory, /<AlertDialogCancel[\s\S]*?Stay here/);
+  assert.match(memory, /<AlertDialogAction[\s\S]*?Leave without saving/);
+  assert.doesNotMatch(memory, /\bconfirm\(/);
 });
 
 test("GitHub disconnect targets the selected account and withholds unsafe bulk removal", () => {

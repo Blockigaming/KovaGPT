@@ -96,7 +96,13 @@ export function PublicPageView({
   );
 }
 
-export function PublicDetailPageView({ item }: { item: PublicDetailPage }) {
+export function PublicDetailPageView({
+  item,
+  cover,
+}: {
+  item: PublicDetailPage;
+  cover?: ReactNode;
+}) {
   const slugSegments = item.slug.split("/");
   const currentPageSlug = slugSegments.at(-1) ?? item.slug;
   const categorySlugs = slugSegments.slice(0, -1);
@@ -169,10 +175,11 @@ export function PublicDetailPageView({ item }: { item: PublicDetailPage }) {
                 </Link>
               ) : null}
             </div>
+            {cover ? <div className="academy-reader-cover">{cover}</div> : null}
           </div>
         </section>
 
-        <section aria-label="Page highlights" className="border-b border-border bg-muted/25">
+        <section aria-label="Page highlights" className="border-b border-border bg-background">
           <div className="public-highlights-grid mx-auto grid max-w-7xl gap-px bg-border sm:grid-cols-3">
             {item.highlights.map((highlight) => (
               <div

@@ -22,7 +22,9 @@ export function useSidebarPreference() {
           // Keep the viewport default when storage is unavailable.
         }
       }
-      setPreference({ pinned, open });
+      // A delayed media notification for the same layout must not restore an
+      // older stored preference over a user's just-issued open/close action.
+      setPreference((current) => (current?.pinned === pinned ? current : { pinned, open }));
     };
     restore();
     mobile.addEventListener("change", restore);

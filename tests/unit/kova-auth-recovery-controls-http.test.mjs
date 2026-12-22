@@ -1,3 +1,4 @@
+import * as publicModelLaunch from "../../src/lib/public-model-launch.mjs";
 import assert from "node:assert/strict";
 import * as nodeCrypto from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
@@ -40,6 +41,7 @@ function fixture(options = {}) {
   const logs = [];
   const limits = [];
   const modules = {
+    "@/lib/public-model-launch.mjs": publicModelLaunch,
     "node:crypto": nodeCrypto,
     "@/lib/kova-auth-crypto.server.mjs": crypto,
     "@/integrations/supabase/client.server": {

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300">
+  <title>Teach - Kova learning artwork</title>
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#51166d"/><stop offset=".56" stop-color="#ea629a"/><stop offset="1" stop-color="#be75ed"/></linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#be75ed"/><stop offset=".36" stop-color="#ea629a"/><stop offset=".72" stop-color="#fdbb6b"/><stop offset="1" stop-color="#fff2bf"/></linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff2bf"/><stop offset=".42" stop-color="#fdbb6b"/><stop offset="1" stop-color="#ea629a"/></linearGradient>
+    <radialGradient id="orb" cx=".27" cy=".22" r=".85"><stop stop-color="#fff2bf"/><stop offset=".4" stop-color="#fdbb6b"/><stop offset="1" stop-color="#ea629a"/></radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="44"/></filter>
+    <clipPath id="canvas"><rect width="720" height="300"/></clipPath>
+  </defs>
+  <g clip-path="url(#canvas)">
+    <rect width="720" height="300" fill="url(#base)"/>
+    <g filter="url(#soft)" opacity=".75"><ellipse cx="110" cy="34" rx="190" ry="115" fill="#fdbb6b"/><ellipse cx="623" cy="244" rx="180" ry="125" fill="#be75ed"/><ellipse cx="425" cy="20" rx="155" ry="72" fill="#fff2bf" opacity=".55"/></g>
+    <path d="M-120 258 C74 15 217 -43 390 93 S695 324 840 36 L854 180 C678 432 503 329 339 196 S115 159 -42 369Z" fill="url(#ribbon)" opacity="0.98"/><path d="M-86 232 C95 45 236 20 385 124 S655 299 806 18 L830 48 C681 342 514 304 372 179 S107 111 -82 269Z" fill="#fff2bf" opacity="0.48"/><path d="M-35 329 C150 140 292 113 421 200 S654 339 790 154 L821 222 C668 414 524 365 388 289 S122 236 -29 396Z" fill="url(#fold)" opacity="0.92"/>
+    <path d="M-40 282Q170 349 373 267T765 208" fill="none" stroke="#fff2bf" stroke-width="1" opacity=".25"/>
+  </g>
+</svg>

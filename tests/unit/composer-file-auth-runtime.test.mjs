@@ -117,7 +117,13 @@ function fixture(
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
     "./ChatOutputTemplates": { ChatOutputTemplates: "ChatOutputTemplates" },
-    "@/lib/chat-output-templates": {},
+    "@/lib/chat-output-templates": {
+      chatOutputTypes: {
+        docx: { label: "document" },
+        pptx: { label: "presentation" },
+        xlsx: { label: "spreadsheet" },
+      },
+    },
     "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
     "./AttachmentPreviewMobile": Object.fromEntries(
       ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
@@ -125,6 +131,13 @@ function fixture(
       ),
     ),
     "@/lib/chat-image-actions": {},
+    "@/components/TypedFilePreview": {
+      TypedFilePreview: () => null,
+      FileAttachmentThumbnail: () => null,
+    },
+    "@/hooks/use-library-file-preview": {
+      useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
+    },
     "@/components/LinkPreviewChip": { LinkPreviewChip: "LinkPreviewChip" },
     "@/components/PastedTextCard": { PastedTextCard: "PastedTextCard" },
     "@/components/ChatGoalRow": { ChatGoalRow: "ChatGoalRow" },
@@ -434,8 +447,8 @@ test("guest attachment or image-tool submission is stopped before sending", asyn
   assert.deepEqual(f.toolChanges, []);
 });
 
-test("guest phone Photos and Camera require sign-in before the native chooser", async () => {
-  for (const action of ["Photos", "Camera", "Add photos & files"]) {
+test("guest phone attachment action requires sign-in before the native chooser", async () => {
+  for (const action of ["Add photos & files"]) {
     const f = fixture(
       {},
       { isLoaded: true, user: null },
@@ -540,6 +553,48 @@ test("historical PDF text without structured metadata never gains inferred count
   assert.equal(await inspect(f, "Historic.pdf.extracted.txt"), undefined);
   assert.match(text(f.nodes()), /Saved text-only records do not retain PDF page metadata/);
   assert.equal(f.attachmentChanges.length, 0);
+});
+
+test("an open file preview follows its completed read and hides after removal or an account transition", async () => {
+  const pending = {
+    clientId: "44444444-4444-4444-8444-444444444444",
+    kind: "text_file",
+    name: "pending.csv",
+    dataUrl: "",
+    status: "uploading",
+  };
+  const f = fixture({ attachments: [pending] }, { isLoaded: true, user: { id: "owner-a" } });
+  await f.click("Inspect pending.csv");
+  assert.equal(
+    f.nodes().some((node) => node.props.source?.text),
+    false,
+  );
+  const complete = {
+    ...pending,
+    status: "complete",
+    textContent: "product,quantity\nNotebook,4",
+    fileType: "text/csv",
+  };
+  await f.update({ attachments: [complete] });
+  const source = f.nodes().find((node) => node.props.scope && node.props.source)?.props.source;
+  assert.equal(source?.text, complete.textContent);
+  await f.account({ isLoaded: true, user: { id: "owner-b" } });
+  assert.equal(
+    f.nodes().some((node) => node.props.scope && node.props.source),
+    false,
+  );
+  await f.account({ isLoaded: true, user: { id: "owner-a" } });
+  assert.equal(
+    f.nodes().some((node) => node.props.scope && node.props.source),
+    false,
+    "A→B→A must not reopen the prior preview",
+  );
+  await f.click("Inspect pending.csv");
+  await f.update({ attachments: [] });
+  assert.equal(
+    f.nodes().some((node) => node.props.scope && node.props.source),
+    false,
+  );
 });
 
 test("signed-in PDF upload carries real page observations into preview and saves the unchanged original extraction once", async () => {
@@ -777,28 +832,19 @@ test("plus menus contain exactly the requested actions on each layout", () => {
     const labels = nodes(menu)
       .filter((node) => node.type === "button")
       .map((node) => node.props["aria-label"] ?? text(node.props.children));
-    assert.deepEqual(
-      labels,
-      mobile
-        ? [
-            "Add photos & files",
-            "Add from Library",
-            "Create an image",
-            "Web search",
-            "Work in a project",
-            "Drawing",
-            "Camera",
-            "Photos",
-          ]
-        : [
-            "Add photos & files",
-            "Add from Library",
-            "Create an image",
-            "Web search",
-            "Work in a project",
-            "Drawing",
-          ],
-    );
+    assert.deepEqual(labels, [
+      "Add photos & files",
+      "Add from Library",
+      "Create an image",
+      "Create document",
+      "Create presentation",
+      "Create spreadsheet",
+      "Web search",
+      "Work in a project",
+      "Drawing",
+    ]);
+    assert.equal(nodes(menu).filter((node) => node.type === "ComposerPluginList").length, 0);
+    assert.match(text(menu.props.children), /Explain with a more visual approach/);
     assert.deepEqual([f.submissions, f.saves, f.reads], [[], [], []]);
   }
 });

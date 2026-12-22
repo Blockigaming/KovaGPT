@@ -408,6 +408,41 @@ function branchHarness(mobile, messages = []) {
   });
 }
 
+test("ordinary chats never display a phantom Original branch while loading or after root creation", () => {
+  for (const mobile of [false, true]) {
+    const render = branchHarness(mobile);
+    const root = { ...branches(1)[0], label: "Original" };
+    const props = { onActivate: async () => true };
+    for (const loading of [false, true]) {
+      assert.equal(render({ ...props, branches: [], activeBranch: null, loading }), null);
+      assert.equal(render({ ...props, branches: [root], activeBranch: root, loading }), null);
+    }
+    let retried = 0;
+    const failure = render({
+      ...props,
+      branches: [],
+      activeBranch: null,
+      error: "Branches could not be loaded.",
+      onRetry: () => retried++,
+    });
+    assert.equal(find(failure, "span")[0].props.role, "alert");
+    assert.equal(find(failure, "button").length, 1);
+    find(failure, "button")[0].props.onClick();
+    assert.equal(retried, 1);
+    const realBranches = render({
+      ...props,
+      branches: [root, branches(2)[1]],
+      activeBranch: root,
+    });
+    const trigger = find(realBranches, "button").find(
+      (node) => node.props["aria-label"] === "Chat branch: Branches. Change branch",
+    );
+    assert.ok(trigger);
+    assert.equal(text(trigger).trim(), "Branches");
+    assert.match(text(realBranches), /Original/);
+  }
+});
+
 test("desktop and mobile branches search only above seven choices with original identities and active guards", () => {
   for (const mobile of [false, true]) {
     for (const count of [7, 8]) {
@@ -545,4 +580,35 @@ test("searchable selectors retain the reference row density and coarse-pointer t
   assert.match(picker, /className="min-h-8 \[@media\(pointer:coarse\)\]:min-h-11"/);
   const css = source("src/styles/spec400-system.css");
   assert.doesNotMatch(css, /body \[role="option"\][^{]*\{[^}]*min-height:\s*44px/s);
+});
+
+test("the searchable popup shrinks to the room left on screen so the list never runs off the bottom", () => {
+  const render = harness(pickerPath, "SearchablePicker");
+  const tree = render({
+    options: options(12),
+    value: "",
+    onValueChange: () => {},
+    placeholder: "Choose a topic",
+    searchLabel: "Search topics",
+    id: "topic-picker",
+  });
+  assert.equal(tree.type, "Popover");
+  const content = find(tree, "PopoverContent")[0];
+  const contentClass = String(content.props.className);
+  assert.match(contentClass, /max-h-\[var\(--radix-popover-content-available-height\)\]/);
+  assert.match(contentClass, /(^|\s)flex(\s|$)/);
+  assert.match(contentClass, /(^|\s)flex-col(\s|$)/);
+  assert.match(contentClass, /(^|\s)overflow-hidden(\s|$)/);
+  const listRender = harness(pickerPath, "SearchablePickerList");
+  const listTree = listRender({
+    options: options(12),
+    value: "",
+    onValueChange: () => {},
+    searchLabel: "Search topics",
+  });
+  assert.match(String(listTree.props.className), /(^|\s)min-h-0(\s|$)/);
+  assert.match(String(listTree.props.className), /(^|\s)flex-auto(\s|$)/);
+  const commandList = find(listTree, "CommandList")[0];
+  assert.match(String(commandList.props.className), /(^|\s)min-h-0(\s|$)/);
+  assert.match(String(commandList.props.className), /(^|\s)flex-auto(\s|$)/);
 });

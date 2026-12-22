@@ -53,6 +53,11 @@ test("metadata fields and reset live in the closed-by-default Filters popover wi
     /value=\{sourceFilter\} onValueChange=\{setSourceFilter\}/,
   );
   assert.match(metadata.getText(parsed), /value=\{dateFilter\} onValueChange=\{setDateFilter\}/);
+  assert.equal(
+    metadata.getText(parsed).match(/<SelectContent data-library-filter-menu nativeScroll>/g)
+      ?.length,
+    2,
+  );
   for (const reset of ['setSourceFilter("all")', 'setDateFilter("all")', 'setQuery("")'])
     assert.ok(panel.getText(parsed).includes(reset));
 });

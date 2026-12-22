@@ -27,6 +27,8 @@ import {
   writePrincipalHandoff,
 } from "@/lib/principal-browser-storage.mjs";
 import type { WorkspaceHandoff } from "@/lib/workspace-handoffs";
+import { displayLibraryTitle } from "@/lib/library-title";
+import { memoryHeading } from "@/lib/memory-title";
 import {
   createContextPack,
   deleteContextPack,
@@ -42,6 +44,19 @@ export const Route = createFileRoute("/context-packs")({
     meta: [{ title: "KovaGPT Context" }, { name: "robots", content: "noindex" }],
   }),
 });
+const CONTEXT_TYPE_LABELS: Record<WorkspaceHandoff["type"], string> = {
+  chat: "Chat",
+  memory: "Memory",
+  file: "File",
+  library: "Library item",
+  project: "Project",
+  artifact: "Saved item",
+  image: "Image",
+  research: "Research",
+  prompt: "Prompt",
+  work: "Work",
+};
+
 type Candidate = {
   key: string;
   type: WorkspaceHandoff["type"];
@@ -282,14 +297,14 @@ function ContextPacksPage() {
               ? "file"
               : "library") as Candidate["type"],
         id: item.id,
-        title: item.title,
+        title: displayLibraryTitle(item.title),
         content: (item.content_text ?? item.file_name ?? item.title).slice(0, 12000),
       })),
       ...memories.map((memory) => ({
         key: `memory:${memory.id}`,
         type: "memory" as const,
         id: memory.id,
-        title: memory.title,
+        title: memoryHeading(memory.title),
         content: memory.content.slice(0, 12000),
       })),
       ...projects.map((p) => ({
@@ -423,6 +438,8 @@ function ContextPacksPage() {
   return (
     <AppShell>
       <main
+        id="main-content"
+        tabIndex={-1}
         data-ui-reference="claude.project.knowledge"
         className={"kova-tool-page " + "mx-auto min-w-0 w-full max-w-5xl px-4 py-7 sm:px-6"}
       >
@@ -496,8 +513,8 @@ function ContextPacksPage() {
                           />
                           <span className="min-w-0">
                             <span className="block truncate text-sm font-medium">{item.title}</span>
-                            <span className="text-xs capitalize text-muted-foreground">
-                              {item.type}
+                            <span className="text-xs text-muted-foreground">
+                              {CONTEXT_TYPE_LABELS[item.type]}
                             </span>
                           </span>
                         </label>
@@ -511,7 +528,9 @@ function ContextPacksPage() {
                 </ul>
               </div>
               <p className="mt-3 text-sm text-muted-foreground" role="status">
-                {selected.length} context items selected
+                {selected.length === 1
+                  ? "1 context item selected"
+                  : `${selected.length} context items selected`}
               </p>
               <Button
                 variant="default"
@@ -542,7 +561,10 @@ function ContextPacksPage() {
                     <li key={pack.id} className="rounded-2xl border bg-card/40 p-4">
                       <h3 className="font-medium">{pack.name}</h3>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {pack.description || `${pack.items.length} context items`}
+                        {pack.description ||
+                          (pack.items.length === 1
+                            ? "1 context item"
+                            : `${pack.items.length} context items`)}
                       </p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Button
@@ -574,7 +596,7 @@ function ContextPacksPage() {
                           Use in Search
                         </Button>
                         <Button
-                          variant="destructive"
+                          variant="ghost"
                           size="icon"
                           aria-label={`Delete ${pack.name}`}
                           disabled={deleting}

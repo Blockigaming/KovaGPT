@@ -8,16 +8,22 @@ test("settings wait for an authenticated principal and never render stale accoun
   const [home, root, images, shell, hook] = await Promise.all([
     read("src/routes/index.tsx"),
     read("src/routes/__root.tsx"),
-    read("src/routes/images.tsx"),
+    read("src/components/ImageWorkspace.tsx"),
     read("src/components/AppShell.tsx"),
     read("src/lib/use-nova-settings.ts"),
   ]);
 
   assert.doesNotMatch(home, /useState\([^\n]*loadSettings\(null/);
-  assert.match(
-    home,
-    /if \(!isLoaded\) \{[\s\S]{0,240}setConversationState\(\{ principal: null, items: \[\] \}\)/,
+  const principalReset = home.slice(
+    home.indexOf("// Initialize the account and reset the outgoing draft"),
+    home.indexOf("const loaded = loadSettings(userKey, { migrateLegacyGuest:"),
   );
+  assert.match(principalReset, /setPublicModelLaunch\(null\)/);
+  const unresolved = principalReset.match(/if \(!isLoaded\) \{([\s\S]*?)\n\s*return;\n\s*\}/)?.[1];
+  assert.ok(unresolved, "unresolved auth must return before loading account data");
+  assert.match(unresolved, /setInitializedPrincipal\(null\)/);
+  assert.match(unresolved, /setConversationState\(\{ principal: null, items: \[\] \}\)/);
+  assert.match(unresolved, /setSettingsPrincipal\(null\)/);
   assert.match(home, /loadSettings\(userKey, \{ migrateLegacyGuest: userKey === null \}\)/);
 
   assert.match(root, /applyThemeMode\(loadThemeMode\(\)\)/);
@@ -64,7 +70,7 @@ test("account, memory, and local-device deletion keep their storage scopes disti
   const [settings, home, images, policy] = await Promise.all([
     read("src/components/SettingsDialog.tsx"),
     read("src/routes/index.tsx"),
-    read("src/routes/images.tsx"),
+    read("src/components/ImageWorkspace.tsx"),
     read("src/lib/account-lifecycle-policy.mjs"),
   ]);
 

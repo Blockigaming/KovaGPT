@@ -31,3 +31,9 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+.kova-settings-reference .kova-inbox-appearance .kova-settings-row {
+  border-bottom: 1px solid var(--border-subtle);
+}
+.kova-settings-reference .kova-inbox-appearance .kova-settings-row:last-child {
+  border-bottom: 0;
+}

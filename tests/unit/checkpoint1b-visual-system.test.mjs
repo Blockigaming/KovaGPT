@@ -239,7 +239,11 @@ test("public consumers split action, input, card, output and composer semantics"
   hasRadius(path, ".spec400-review-card", "card");
   hasRadius(path, ".spec400-review pre", "output");
   hasRadius(path, "[data-public-shell] .public-example-composer", "composer", true);
-  hasRadius(path, ".public-example-prompt", "message");
+  hasRadius(path, "[data-public-shell] .public-example-prompt", "message", true);
+  const overviewRadius = rules(path, "[data-public-shell] .public-overview .public-example-prompt")
+    .flatMap((rule) => declarations(rule, "border-radius"))
+    .map((decl) => decl.value);
+  assert.deepEqual(overviewRadius, ["20px"], "Preserve the approved overview-only message shape");
 });
 
 test("editable fields use quiet focus borders while forced colors retain an outline", () => {

@@ -346,6 +346,11 @@ function countFixture(overrides = {}) {
     filtered: [],
     ...overrides,
   };
+  if (!("providerListPending" in overrides))
+    deps.providerListPending = compile(
+      `return (${variable("providerListPending").getText(file)});`,
+      deps,
+    );
   for (const name of ["isGoogleConnected", "stateOf", "hasConnection"])
     deps[name] = compile(`return (${variable(name).getText(file)});`, deps);
   deps.catalog = [...ids, "slack"].map((id) => ({ id }));
@@ -482,4 +487,35 @@ test("a successful Google refresh retains the same focus region and enables Conn
     all(ready).find((node) => node.type === "button" && textOf(node) === "Connect").props.disabled,
     false,
   );
+});
+
+test("provider-backed connections read as being checked, not Coming soon, before the provider list arrives", () => {
+  const loading = countFixture({
+    otherConnections: { data: null, loading: false, error: false },
+  });
+  assert.equal(loading.providerListPending, true);
+  const configuredOf = compile(`return (${variable("configuredOf").getText(file)});`, {
+    ...loading,
+    notionKeyConfigured: false,
+    notionOAuthConfigured: false,
+    CONFIGURED_CONNECTORS: new Set(),
+  });
+  const stateOf = compile(`return (${variable("stateOf").getText(file)});`, {
+    ...loading,
+    configuredOf,
+    notionKeyConfigured: false,
+  });
+  for (const id of ["slack", "notion", "oura"]) {
+    assert.equal(configuredOf(id), true, id);
+    assert.equal(stateOf(id), "syncing", id);
+  }
+  const loaded = countFixture();
+  assert.equal(loaded.providerListPending, false);
+  const loadedConfiguredOf = compile(`return (${variable("configuredOf").getText(file)});`, {
+    ...loaded,
+    notionKeyConfigured: false,
+    notionOAuthConfigured: false,
+    CONFIGURED_CONNECTORS: new Set(),
+  });
+  assert.equal(loadedConfiguredOf("slack"), false);
 });

@@ -11,6 +11,10 @@ import {
   ACCEPTANCE_PROMPT,
   acceptanceDigest,
 } from "../../src/lib/generation-acceptance.server.mjs";
+import {
+  ACCOUNT_MEMORY_CHAT_ID,
+  ACCOUNT_MEMORY_TITLE,
+} from "../../src/lib/account-memory-summary.mjs";
 
 // Execute the actual route, context readers, pure request adapter and private
 // capture sink. Authentication and backend data are synthetic authority fixtures.
@@ -170,12 +174,14 @@ async function makeFixture(options = {}) {
           return {
             data: [
               {
-                id: "memory-fixture",
-                title: "Private fixture",
+                id: "55555555-5555-4555-8555-555555555555",
+                user_id: OWNER,
+                chat_id: ACCOUNT_MEMORY_CHAT_ID,
+                title: ACCOUNT_MEMORY_TITLE,
                 summary: "Speech test private-account-memory-fixture",
                 updated_at: "2026-10-20T00:00:00Z",
               },
-            ],
+            ].filter((row) => filters.every(([field, value]) => row[field] === value)),
             error: null,
           };
         return { data: null, error: null };
@@ -197,7 +203,13 @@ async function makeFixture(options = {}) {
         order: () => q,
         limit: () => q,
         abortSignal: () => q,
-        maybeSingle: async () => result(),
+        maybeSingle: async () => {
+          const value = result();
+          return {
+            ...value,
+            data: Array.isArray(value.data) ? (value.data[0] ?? null) : value.data,
+          };
+        },
         then: (resolve, reject) => Promise.resolve(result()).then(resolve, reject),
       };
       for (const method of ["insert", "upsert", "update", "delete"]) {
@@ -462,6 +474,14 @@ test("capture preserves actual entitled account memory context without invoking 
   assert.equal(response.status, 201, await response.text());
   const captured = await f.artifact();
   assert.match(captured.parsed.body.instructions, /private-account-memory-fixture/);
+  const memoryQuery = f.queries.find((query) => query.table === "chat_memories");
+  assert.ok(memoryQuery, "capture must use the actual canonical account memory reader");
+  assert.ok(memoryQuery.filters.some(([field, value]) => field === "user_id" && value === OWNER));
+  assert.ok(
+    memoryQuery.filters.some(
+      ([field, value]) => field === "chat_id" && value === ACCOUNT_MEMORY_CHAT_ID,
+    ),
+  );
   assertNoSideEffects(f);
 });
 

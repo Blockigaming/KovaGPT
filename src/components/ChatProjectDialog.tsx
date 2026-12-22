@@ -32,11 +32,13 @@ export function ChatProjectDialog({
   open,
   onOpenChange,
   conversation,
+  onMoved,
   initialProjectId = "",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   conversation: Conversation | null;
+  onMoved?: (source: Conversation) => void;
   initialProjectId?: string;
 }) {
   const { user, isLoaded, isSignedIn } = useUser();
@@ -237,6 +239,7 @@ export function ChatProjectDialog({
         /* The confirmed project copy remains available; keep the original on uncertainty. */
       }
       if (!isCurrent()) return;
+      if (moved) onMoved?.(conversation);
       setAdded({ id: result.id, projectId: selected.id, name: selected.name, moved });
     } catch {
       if (isCurrent()) {

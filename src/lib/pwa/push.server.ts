@@ -13,6 +13,11 @@ import {
   normalizeAndroidPushToken,
   sendAndroidTaskPush,
 } from "./android-push.server";
+import {
+  applePushConfiguration,
+  normalizeApplePushToken,
+  sendAppleTaskPush,
+} from "./apple-push.server.mjs";
 type Client = {
   rpc(
     name: string,
@@ -41,6 +46,15 @@ export async function pushConfiguration() {
     subject = runtimeEnv("WEB_PUSH_VAPID_SUBJECT") ?? "",
     vaultSecret = runtimeEnv("CONNECTOR_ENCRYPTION_KEY") ?? "";
   if (runtimeEnv("WEB_PUSH_ENABLED") !== "true" || vaultSecret.length < 16) return null;
+  const apple = applePushConfiguration({
+    enabled: runtimeEnv("APNS_ENABLED"),
+    teamId: runtimeEnv("APNS_TEAM_ID"),
+    keyId: runtimeEnv("APNS_KEY_ID"),
+    privateKeyPem: runtimeEnv("APNS_PRIVATE_KEY"),
+    environment: runtimeEnv("APNS_ENVIRONMENT"),
+  });
+  const androidReady = androidPushConfigured();
+  let webReady = true;
   try {
     await vapidAuthorization("https://fcm.googleapis.com/fcm/send/config-validation", {
       publicKey,
@@ -48,14 +62,20 @@ export async function pushConfiguration() {
       subject,
     });
   } catch {
-    return null;
+    webReady = false;
   }
+  if (!webReady && !androidReady && !apple) return null;
   return {
     publicKey,
     privateKey,
     subject,
     vaultSecret,
-    configId: await pushHash(`${publicKey}:${subject}`),
+    webReady,
+    androidReady,
+    apple,
+    configId: await pushHash(
+      `${webReady ? `${publicKey}:${subject}` : ""}:${androidReady ? runtimeEnv("FCM_PROJECT_ID") : ""}:${apple ? `${apple.teamId}:${apple.keyId}:${apple.environment}` : ""}`,
+    ),
   };
 }
 export async function pushStatus(userId: string) {
@@ -66,19 +86,38 @@ export async function pushStatus(userId: string) {
   >;
   return {
     ...value,
-    ready: config !== null && value.ready === true,
-    publicKey: config?.publicKey ?? null,
-    androidReady: config !== null && value.ready === true && androidPushConfigured(),
+    ready: config?.webReady === true && value.ready === true,
+    publicKey: config?.webReady ? config.publicKey : null,
+    androidReady: config?.androidReady === true && value.ready === true,
+    appleReady: config?.apple != null && value.ready === true,
   };
 }
-export async function subscribePush(userId: string, input: unknown, android = false) {
+export async function subscribePush(
+  userId: string,
+  input: unknown,
+  transport: "web" | "android" | "apple" = "web",
+) {
   const config = await pushConfiguration();
   if (!config) throw new Error("push_runtime_unavailable");
-  if (android && !androidPushConfigured()) throw new Error("android_push_unavailable");
-  const data = android
-    ? { transport: "android", token: normalizeAndroidPushToken(input) }
-    : normalizePushSubscription(input);
-  const endpointIdentity = "token" in data ? `fcm:${data.token}` : data.endpoint;
+  if (transport === "android" && !config.androidReady) throw new Error("android_push_unavailable");
+  if (transport === "apple" && !config.apple) throw new Error("apple_push_unavailable");
+  if (transport === "web" && !config.webReady) throw new Error("web_push_unavailable");
+  const data =
+    transport === "apple"
+      ? {
+          transport: "apple",
+          token: normalizeApplePushToken(input),
+          environment: config.apple!.environment,
+        }
+      : transport === "android"
+        ? { transport: "android", token: normalizeAndroidPushToken(input) }
+        : normalizePushSubscription(input);
+  const endpointIdentity =
+    transport === "apple" && "token" in data
+      ? `apns:com.kovagpt.chat:${config.apple!.environment}:${data.token}`
+      : "token" in data
+        ? `fcm:${data.token}`
+        : data.endpoint;
   const id = crypto.randomUUID(),
     deviceSecret = encodePushKey(crypto.getRandomValues(new Uint8Array(32)));
   const sealed = await sealPushSubscription(data, userId, id, config.vaultSecret);
@@ -152,11 +191,12 @@ export async function runWebPushBatch(signal: AbortSignal) {
       )) as {
         transport?: string;
         token?: unknown;
+        environment?: string;
         endpoint?: string;
         p256dh?: string;
         auth?: string;
       } | null;
-      if (decoded?.transport === "android") {
+      if (decoded?.transport === "android" || decoded?.transport === "apple") {
         if (row.eventSource !== "application") {
           outcome = "skip";
         } else {
@@ -191,14 +231,29 @@ export async function runWebPushBatch(signal: AbortSignal) {
             .maybeSingle()
             .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(5000)]));
           if (notification.error) throw new Error("push_event_unavailable");
-          outcome =
+          const taskEvent =
             (notification.data?.type === "task_result" ||
               notification.data?.type === "task_failure") &&
-            notification.data.source_entity?.startsWith("scheduled_task:")
-              ? await sendAndroidTaskPush(normalizeAndroidPushToken(decoded.token), signal, current)
-              : "skip";
+            notification.data.source_entity?.startsWith("scheduled_task:");
+          if (!taskEvent) outcome = "skip";
+          else if (decoded.transport === "apple") {
+            if (!config.apple || config.apple.environment !== decoded.environment)
+              throw new Error("apple_push_unavailable");
+            outcome = await sendAppleTaskPush(
+              normalizeApplePushToken(decoded.token),
+              config.apple,
+              { signal, assertCurrent: current },
+            );
+          } else {
+            outcome = await sendAndroidTaskPush(
+              normalizeAndroidPushToken(decoded.token),
+              signal,
+              current,
+            );
+          }
         }
       } else {
+        if (!config.webReady) throw new Error("web_push_unavailable");
         const subscription = normalizePushSubscription({
           ...(decoded as { endpoint: string }),
           keys: {

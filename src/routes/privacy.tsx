@@ -1,5 +1,5 @@
+import "./privacy.css";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { LegalArticle } from "@/components/LegalArticle";
 import { LegalDoc, LegalDocEndnote, LegalDocHero } from "@/components/public/LegalDoc";
 import type { LegalDocSection } from "@/components/public/LegalDoc";
 import { PublicShell } from "@/components/public/PublicShell";
@@ -36,22 +36,31 @@ export const Route = createFileRoute("/privacy")({
       { name: "twitter:card", content: "summary" },
       { property: "og:url", content: "https://kovagpt.com/privacy" },
     ],
-    links: [{ rel: "canonical", href: "https://kovagpt.com/privacy" }],
+    links: [
+      { rel: "canonical", href: "https://kovagpt.com/privacy" },
+      {
+        rel: "preload",
+        href: "/fonts/dm-sans-variable.woff2",
+        as: "font",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
+      },
+    ],
   }),
   component: PrivacyPage,
 });
 
 function PrivacyPage() {
   return (
-    <PublicShell>
-      <LegalArticle>
+    <PublicShell fullWidthHeader decorativeMotion={false}>
+      <main id="main-content" tabIndex={-1} className="kova-privacy-page min-w-0 flex-1">
         <LegalDocHero
           eyebrow="KovaGPT legal"
           title="Privacy Policy"
           meta="Last updated: November 5, 2026"
           description={DESCRIPTION}
         />
-        <LegalDoc sections={SECTIONS}>
+        <LegalDoc sections={SECTIONS} trackSectionOnScroll={true}>
           <section id="data" data-legal-section className="legal-section">
             <h2>Information KovaGPT Processes</h2>
             <p>
@@ -272,7 +281,7 @@ function PrivacyPage() {
           <Link to="/">Back to KovaGPT</Link>
           <Link to="/terms">Terms of Service</Link>
         </LegalDocEndnote>
-      </LegalArticle>
+      </main>
     </PublicShell>
   );
 }

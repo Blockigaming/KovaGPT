@@ -9,14 +9,16 @@ const directMainRoutes = [
   "src/routes/blog.ai-market-research-guide.tsx",
   "src/routes/blog.best-ai-assistants.tsx",
   "src/routes/blog.best-ai-market-research-tools.tsx",
-  "src/routes/changelog.tsx",
   "src/routes/connect.tsx",
   "src/routes/getting-started.tsx",
   "src/routes/help.tsx",
-  "src/routes/modes.tsx",
+  "src/components/public/ModelsPage.tsx",
   "src/routes/pricing.tsx",
   "src/routes/status.tsx",
   "src/routes/terms.tsx",
+  "src/routes/privacy.tsx",
+  "src/routes/contact-support.tsx",
+  "src/routes/refund.tsx",
 ];
 
 test("public navigation exposes mobile and current-page semantics", async () => {
@@ -71,7 +73,7 @@ test("public layouts provide a single skip-link destination", async () => {
   for (const [index, source] of routes.entries()) {
     assert.match(
       source,
-      /<PublicShell>|data-billing-page/,
+      /<PublicShell(?:\s|>)|data-billing-page/,
       `${directMainRoutes[index]} should expose public skip navigation`,
     );
     assert.match(
@@ -86,17 +88,25 @@ test("public layouts provide a single skip-link destination", async () => {
     );
   }
 
-  for (const path of [
-    "src/routes/privacy.tsx",
-    "src/routes/contact-support.tsx",
-    "src/routes/refund.tsx",
-  ]) {
-    const source = await read(path);
-    assert.match(source, /<PublicShell>/);
-    assert.match(source, /<LegalArticle>/);
-    assert.equal(source.match(/<LegalArticle>/g)?.length, 1, `${path} needs one legal wrapper`);
-    assert.doesNotMatch(source, /<main\b|id="main-content"/, `${path} must delegate its target`);
+  const changelog = await read("src/routes/changelog.tsx");
+  const editorial = await read("src/components/public/EditorialArchive.tsx");
+  assert.match(changelog, /<EditorialArchive\b/);
+  assert.doesNotMatch(changelog, /<main\b|id="main-content"/);
+  const reader = editorial.indexOf("export function EditorialArticle");
+  assert.ok(reader > editorial.indexOf("export function EditorialArchive"));
+  for (const surface of [editorial.slice(0, reader), editorial.slice(reader)]) {
+    assert.match(surface, /<PublicShell>/);
+    assert.equal(surface.match(/id="main-content"/g)?.length, 1);
+    assert.match(surface, /<main[^>]*id="main-content"[^>]*tabIndex=\{-1\}/);
   }
+  for (const path of ["src/routes/privacy.tsx", "src/routes/terms.tsx", "src/routes/refund.tsx"]) {
+    const source = await read(path);
+    assert.equal(source.match(/<LegalDoc\s/g)?.length, 1, `${path} needs one legal wrapper`);
+  }
+  assert.doesNotMatch(
+    await read("src/components/public/LegalDoc.tsx"),
+    /<main\b|id="main-content"/,
+  );
 });
 
 test("route metadata remains authoritative after hydration", async () => {

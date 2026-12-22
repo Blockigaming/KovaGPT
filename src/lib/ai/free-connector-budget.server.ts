@@ -63,6 +63,7 @@ export class FreeConnectorBudget {
   private finalUsage = zeroUsage();
   private planningStarted = false;
   private finalStarted = false;
+  private verifiedPlanningInputSurplus = 0;
 
   constructor(input: {
     planningMessages: unknown;
@@ -125,7 +126,18 @@ export class FreeConnectorBudget {
 
   reportPlanning(raw: Record<string, unknown>): boolean {
     const usage = reportedUsage(raw.usage);
-    if (usage) this.planningUsage = usage;
+    if (usage) {
+      this.planningUsage = usage;
+      // Once the provider has measured the completed planning call, its unused
+      // input reservation can cover mandatory tool envelopes in the final call.
+      // This moves input tokens only; the total reservation, cost ceiling and
+      // final answer floor are unchanged. Missing receipts release nothing.
+      this.verifiedPlanningInputSurplus =
+        usage.inputTokens <= this.planningInputTokens &&
+        usage.outputTokens <= this.planningOutputTokens
+          ? this.planningInputTokens - usage.inputTokens
+          : 0;
+    }
     return (
       this.planningUsage.inputTokens <= this.planningInputTokens &&
       this.planningUsage.outputTokens <= this.planningOutputTokens
@@ -153,14 +165,23 @@ export class FreeConnectorBudget {
         if (excerpt.length > 0 && (largest < 0 || excerpt.length > excerpts.get(largest)!.length))
           largest = index;
       }
-      if (largest < 0) return null;
+      if (largest < 0)
+        return estimateProviderInput({ messages: result }).tokens + 128 <=
+          this.finalInputTokenLimit + this.verifiedPlanningInputSurplus
+          ? result
+          : null;
       const excerpt = excerpts.get(largest)!;
       excerpt.length = Math.floor(excerpt.length / 2);
-      result[largest].content = JSON.stringify({
+      const excerptText = JSON.stringify({
         source_excerpt_truncated: true,
         content: excerpt.original.slice(0, excerpt.length),
         notice: "Only this excerpt is available. Do not claim to have read the omitted source.",
       });
+      // A truncation wrapper can be longer than an already tiny result. Keep
+      // the complete original result in that case rather than spending more
+      // tokens to discard it.
+      if (excerptText.length < String(result[largest].content).length)
+        result[largest].content = excerptText;
     }
     return null;
   }
@@ -168,7 +189,8 @@ export class FreeConnectorBudget {
   startFinal(messages: unknown): void {
     if (this.finalStarted) throw new Error("connector_call_budget_exceeded");
     const tokens = estimateProviderInput({ messages }).tokens + 128;
-    if (tokens > this.finalInputTokenLimit) throw new Error("connector_request_budget_exceeded");
+    if (tokens > this.finalInputTokenLimit + this.verifiedPlanningInputSurplus)
+      throw new Error("connector_request_budget_exceeded");
     this.finalStarted = true;
     this.finalUsage = {
       ...zeroUsage(),

@@ -671,7 +671,8 @@ function StudySession({ ownerId, temporary = false, source = "" }: Props) {
       )}
       <label className="grid gap-1 text-sm">
         Import an exported practice set
-        <input
+        <Input
+          className="h-auto min-h-9 py-1.5"
           type="file"
           accept="application/json,.json"
           disabled={busy || Boolean(pendingSave)}

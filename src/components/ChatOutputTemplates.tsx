@@ -42,7 +42,10 @@ export function ChatOutputTemplates({
       aria-label={`${chatOutputTypes[format].label} templates`}
     >
       <header>
-        <h2>Templates</h2>
+        <h2>
+          {chatOutputTypes[format].label[0].toUpperCase() + chatOutputTypes[format].label.slice(1)}{" "}
+          templates
+        </h2>
         <button
           type="button"
           className="kova-template-custom"
@@ -152,8 +155,35 @@ export function ChatOutputTemplates({
           >
             <span className="kova-template-frame" aria-hidden="true">
               <span className="kova-template-preview" data-format={format} data-style={index % 3}>
-                <strong>{template}</strong>
-                <i />
+                {format === "docx" ? (
+                  <>
+                    <span className="kova-preview-kicker">DOCUMENT</span>
+                    <strong>{template}</strong>
+                    <i />
+                    <i />
+                  </>
+                ) : format === "pptx" ? (
+                  <>
+                    <span className="kova-preview-kicker">PRESENTATION</span>
+                    <strong>{template}</strong>
+                    <span className="kova-preview-slide-art">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <strong>{template}</strong>
+                    <span className="kova-preview-sheet-head">
+                      <b>A</b>
+                      <b>B</b>
+                      <b>C</b>
+                      <b>D</b>
+                    </span>
+                    <i />
+                  </>
+                )}
               </span>
             </span>
             <span>{template}</span>

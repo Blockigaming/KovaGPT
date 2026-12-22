@@ -10,16 +10,24 @@ import { useAttachmentPreviewDock } from "./attachment-preview-dock";
 
 function Dialog({
   attachmentPreview,
+  sourcePreview,
   modal,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root> & {
   attachmentPreview?: boolean | "fullscreen" | "library";
+  sourcePreview?: boolean;
 }) {
   const dock = useAttachmentPreviewDock(
-    Boolean(attachmentPreview && attachmentPreview !== "fullscreen"),
+    Boolean(sourcePreview || (attachmentPreview && attachmentPreview !== "fullscreen")),
     attachmentPreview === "library",
+    sourcePreview,
   );
-  return <DialogPrimitive.Root {...props} modal={attachmentPreview && dock ? false : modal} />;
+  return (
+    <DialogPrimitive.Root
+      {...props}
+      modal={(attachmentPreview || sourcePreview) && dock ? false : modal}
+    />
+  );
 }
 
 const DialogTrigger = DialogPrimitive.Trigger;
@@ -51,6 +59,7 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<
   constrainToViewport?: boolean;
   closeLabel?: string;
   attachmentPreview?: boolean | "fullscreen" | "library";
+  sourcePreview?: boolean;
 }
 
 const DialogContent = React.forwardRef<
@@ -64,22 +73,25 @@ const DialogContent = React.forwardRef<
       constrainToViewport = true,
       closeLabel = "Close",
       attachmentPreview,
+      sourcePreview,
       ...props
     },
     ref,
   ) => {
     const dock = useAttachmentPreviewDock(
-      Boolean(attachmentPreview && attachmentPreview !== "fullscreen"),
+      Boolean(sourcePreview || (attachmentPreview && attachmentPreview !== "fullscreen")),
       attachmentPreview === "library",
+      sourcePreview,
     );
-    const panel = attachmentPreview ? dock : null;
+    const panel = attachmentPreview || sourcePreview ? dock : null;
     return (
       <DialogPortal container={panel ?? undefined}>
-        {!panel && <DialogOverlay />}
+        {!panel && !sourcePreview && <DialogOverlay />}
         <DialogPrimitive.Content
           data-slot="dialog-content"
           data-ui-reference="chatgpt.dialog.centered"
           data-kova-dialog-surface={constrainToViewport && !attachmentPreview ? "" : undefined}
+          data-source-preview={sourcePreview ? (panel ? "docked" : "full") : undefined}
           data-attachment-preview={
             attachmentPreview
               ? panel
@@ -101,10 +113,11 @@ const DialogContent = React.forwardRef<
             props.onInteractOutside?.(event);
             if (
               panel &&
-              !(
-                event.target instanceof Element &&
-                event.target.closest("[data-attachment-preview-trigger]")
-              )
+              (sourcePreview ||
+                !(
+                  event.target instanceof Element &&
+                  event.target.closest("[data-attachment-preview-trigger]")
+                ))
             )
               event.preventDefault();
           }}

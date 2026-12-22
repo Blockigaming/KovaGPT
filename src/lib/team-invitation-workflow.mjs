@@ -1,4 +1,8 @@
 import { teamInvitationUpdate, teamInvoicePaymentUrl } from "./team-invitation-policy.mjs";
+import {
+  findTeamSubscriptionPrice,
+  validateTeamSubscriptionPrice,
+} from "./team-billing-policy.mjs";
 
 /** Never called by GET/webhooks with dispatch=true. Retrying uses the same persisted Stripe key. */
 export async function settleTeamInvitation(
@@ -23,17 +27,18 @@ export async function settleTeamInvitation(
   const targetPresent = () => {
     const counts = { standard: 0, premium: 0 };
     for (const item of subscription.items.data) {
+      const match = findTeamSubscriptionPrice(item.price.lookup_key);
       if (
-        item.price.lookup_key ===
-        `kova_team_standard_${invite.quote.interval === "year" ? "annual" : "monthly"}`
+        !match ||
+        match.definition.interval !== invite.quote.interval ||
+        counts[match.kind] ||
+        !Number.isInteger(item.quantity) ||
+        item.quantity < 1 ||
+        item.quantity > 150
       )
-        counts.standard += item.quantity;
-      else if (
-        item.price.lookup_key ===
-        `kova_team_premium_${invite.quote.interval === "year" ? "annual" : "monthly"}`
-      )
-        counts.premium += item.quantity;
-      else return false;
+        return false;
+      validateTeamSubscriptionPrice(item.price, match.definition);
+      counts[match.kind] = item.quantity;
     }
     return (
       !subscription.items.has_more &&

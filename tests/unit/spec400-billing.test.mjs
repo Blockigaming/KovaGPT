@@ -351,6 +351,7 @@ test("the Settings portal ignores success and errors after switching Billing sub
     const busy = { current: false };
     const deps = {
       open: true,
+      nativeKovaPlatform: () => null,
       loggedIn: true,
       portalLoading: false,
       portalPendingRef: busy,

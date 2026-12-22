@@ -88,7 +88,8 @@ test("Settings commits shortcut state only after persistence succeeds", () => {
     shortcutPanel,
     /const visibleFailure = failure\?\.principal === principal \? failure : null/,
   );
-  assert.match(shortcutPanel, /Shortcuts stay in this browser when storage is available/);
+  assert.match(shortcutPanel, /Shortcuts stay in this browser when storage is available\.\s*</);
+  assert.doesNotMatch(shortcutPanel, /"Mod" is/);
 });
 
 test("shortcut controls expose loading state and canonical coarse 44px touch targets", async () => {

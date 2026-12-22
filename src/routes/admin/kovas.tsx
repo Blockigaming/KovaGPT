@@ -35,17 +35,19 @@ function Page() {
   const { isLoaded, user } = useUser();
   return (
     <AppShell>
-      {isLoaded ? (
-        user ? (
-          <Queue key={user.id} owner={user.id} />
+      <main id="main-content" tabIndex={-1} className="flex min-h-0 w-full flex-1 flex-col">
+        {isLoaded ? (
+          user ? (
+            <Queue key={user.id} owner={user.id} />
+          ) : (
+            <SignInButton mode="modal">
+              <Button variant="default">Sign in to moderation</Button>
+            </SignInButton>
+          )
         ) : (
-          <SignInButton mode="modal">
-            <Button variant="default">Sign in to moderation</Button>
-          </SignInButton>
-        )
-      ) : (
-        <p>Loading account…</p>
-      )}
+          <p>Loading account…</p>
+        )}
+      </main>
     </AppShell>
   );
 }
