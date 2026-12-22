@@ -155,6 +155,6 @@ test("explicit analysis keeps image-intent heuristics and automatic web search f
   );
   assert.match(
     source,
-    /if \(\s*!scheduleRequest &&\s*!explicitHostedTool &&\s*!lockdownBlocksNetwork &&/,
+    /if \(\s*!sensitiveProvider &&\s*!scheduleRequest &&\s*!explicitHostedTool &&\s*!lockdownBlocksNetwork &&/,
   );
 });
