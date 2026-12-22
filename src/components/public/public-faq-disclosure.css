@@ -1,0 +1,4 @@
+[data-public-shell] .public-faq-summary:focus-visible {
+  outline: 1px solid var(--foreground);
+  outline-offset: -1px;
+}

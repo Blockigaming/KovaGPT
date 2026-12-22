@@ -58,10 +58,8 @@
   outline: 2px solid var(--foreground);
   outline-offset: -2px;
 }
-.kova-composer-plugins {
-  border-top: 1px solid var(--border);
+.kova-composer-menu-group .kova-composer-plugins {
   margin-top: 0.375rem;
-  padding-top: 0.5rem;
 }
 .kova-composer-plugins h3 {
   margin: 0.25rem 0.75rem 0.375rem;
@@ -153,7 +151,7 @@
   padding-block: 6px;
   border-radius: var(--kova-radius-compact);
 }
-@media (any-pointer: coarse), (max-width: 1023px) {
+@media (width < 1024px) {
   .kova-model-trigger,
   .kova-composer-action,
   .kova-composer-plugin {
@@ -162,7 +160,7 @@
 }
 
 /* Two columns keep touch-sized attachment actions inside a short popup. */
-@media (any-pointer: coarse) and (min-width: 768px) {
+@media (768px <= width < 1024px) and (any-pointer: coarse) {
   .kova-composer-menu.spec400-attach-menu {
     width: 22rem;
   }
@@ -311,7 +309,7 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-@media (pointer: coarse) {
+@media (width < 1024px) and (pointer: coarse) {
   .kova-drawing-toolbar button,
   .kova-drawing-colors button,
   .kova-drawing-colors input {
@@ -329,6 +327,13 @@
 [data-slot="popover-content"].kova-composer-full-menu {
   width: var(--radix-popover-trigger-width);
   max-width: calc(100vw - 16px);
+}
+
+@media (hover: hover) {
+  .kova-composer-projects .kova-composer-project-action:not(:disabled):hover {
+    background: var(--kova-signed-in-sidebar-active);
+    color: var(--popover-foreground);
+  }
 }
 
 .kova-composer-menu-search {
@@ -401,5 +406,53 @@
   .kova-composer-full-menu .kova-composer-action small,
   .kova-composer-full-menu .kova-composer-plugin small {
     font-size: 0.75rem;
+  }
+}
+
+.kova-composer-menu-search input {
+  min-width: 0;
+  min-height: 36px;
+  font-size: 16px;
+  line-height: 24px;
+  caret-color: var(--foreground);
+}
+.kova-composer-menu-section {
+  display: grid;
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+}
+
+.kova-composer-action .kova-output-menu-icon[data-format="docx"] {
+  color: #4285f4;
+}
+.kova-composer-action .kova-output-menu-icon[data-format="pptx"] {
+  color: #d97706;
+}
+.kova-composer-action .kova-output-menu-icon[data-format="xlsx"] {
+  color: #2c9b65;
+}
+.kova-composer-full-menu {
+  max-height: min(var(--radix-popover-content-available-height, 100dvh), calc(100dvh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Plugin search now lives in the composer menu. While typing, position that
+   same menu inside the real keyboard-reduced viewport on phones and tablets. */
+@media (width < 1024px) {
+  :root[data-kova-keyboard] [data-radix-popper-content-wrapper]:has(> .kova-composer-full-menu) {
+    position: fixed !important;
+    inset: calc(var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2) auto auto 50% !important;
+    transform: translate(-50%, -50%) !important;
+    margin: 0 !important;
+    width: max-content !important;
+    height: max-content !important;
+    max-width: calc(100vw - 32px) !important;
+    max-height: calc(var(--kova-visible-height, 100dvh) - 32px) !important;
+  }
+  :root[data-kova-keyboard] [data-radix-popper-content-wrapper] > .kova-composer-full-menu {
+    max-width: calc(100vw - 32px) !important;
+    max-height: calc(var(--kova-visible-height, 100dvh) - 32px) !important;
   }
 }

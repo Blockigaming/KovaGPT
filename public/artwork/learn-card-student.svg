@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300">
+  <title>Student - Kova learning artwork</title>
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#20367a"/><stop offset=".56" stop-color="#5f74ef"/><stop offset="1" stop-color="#d3a2ff"/></linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#d3a2ff"/><stop offset=".36" stop-color="#5f74ef"/><stop offset=".72" stop-color="#70dbff"/><stop offset="1" stop-color="#fff0bf"/></linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0bf"/><stop offset=".42" stop-color="#70dbff"/><stop offset="1" stop-color="#5f74ef"/></linearGradient>
+    <radialGradient id="orb" cx=".27" cy=".22" r=".85"><stop stop-color="#fff0bf"/><stop offset=".4" stop-color="#70dbff"/><stop offset="1" stop-color="#5f74ef"/></radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="44"/></filter>
+    <clipPath id="canvas"><rect width="720" height="300"/></clipPath>
+  </defs>
+  <g clip-path="url(#canvas)">
+    <rect width="720" height="300" fill="url(#base)"/>
+    <g filter="url(#soft)" opacity=".75"><ellipse cx="110" cy="34" rx="190" ry="115" fill="#70dbff"/><ellipse cx="623" cy="244" rx="180" ry="125" fill="#d3a2ff"/><ellipse cx="425" cy="20" rx="155" ry="72" fill="#fff0bf" opacity=".55"/></g>
+    <g transform="translate(360 238) rotate(-10)"><path d="M0 36Q-50 -59 -37 -244Q0 -269 37 -244Q50 -59 0 36Z" transform="rotate(-66)" fill="url(#ribbon)" opacity=".82" stroke="#fff0bf" stroke-opacity=".22" stroke-width="1.2"/><path d="M0 36Q-50 -59 -37 -244Q0 -269 37 -244Q50 -59 0 36Z" transform="rotate(-47)" fill="#70dbff" opacity=".82" stroke="#fff0bf" stroke-opacity=".22" stroke-width="1.2"/><path d="M0 36Q-50 -59 -37 -244Q0 -269 37 -244Q50 -59 0 36Z" transform="rotate(-28)" fill="url(#fold)" opacity=".82" stroke="#fff0bf" stroke-opacity=".22" stroke-width="1.2"/><path d="M0 36Q-50 -59 -37 -244Q0 -269 37 -244Q50 -59 0 36Z" transform="rotate(-9)" fill="#d3a2ff" opacity=".82" stroke="#fff0bf" stroke-opacity=".22" stroke-width="1.2"/><path d="M0 36Q-50 -59 -37 -244Q0 -269 37 -244Q50 -59 0 36Z" transform="rotate(10)" fill="#fff0bf" opacity=".82" stroke="#fff0bf" stroke-opacity=".22" stroke-width="1.2"/><path d="M0 36Q-50 -59 -37 -244Q0 -269 37 -244Q50 -59 0 36Z" transform="rotate(29)" fill="#70dbff" opacity=".82" stroke="#fff0bf" stroke-opacity=".22" stroke-width="1.2"/><path d="M0 36Q-50 -59 -37 -244Q0 -269 37 -244Q50 -59 0 36Z" transform="rotate(48)" fill="url(#ribbon)" opacity=".82" stroke="#fff0bf" stroke-opacity=".22" stroke-width="1.2"/><path d="M0 36Q-50 -59 -37 -244Q0 -269 37 -244Q50 -59 0 36Z" transform="rotate(67)" fill="#d3a2ff" opacity=".82" stroke="#fff0bf" stroke-opacity=".22" stroke-width="1.2"/></g>
+    <path d="M-40 282Q170 349 373 267T765 208" fill="none" stroke="#fff0bf" stroke-width="1" opacity=".25"/>
+  </g>
+</svg>

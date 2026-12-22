@@ -4,7 +4,22 @@ export const TTS_MODEL_IDS = Object.freeze([
   "eleven_multilingual_v2",
   "eleven_v4",
 ]);
+// Models the live streaming path may use. Separate from catalog models so enabling
+// one never changes what a configured catalog voice can select.
+export const STREAM_TTS_MODEL_IDS = Object.freeze(["eleven_flash_v2_5", "eleven_v4_turbo"]);
 const PLANS = new Set(["free", "plus", "pro"]);
+// Product rule for which catalog voices each plan may use, keyed by catalog ID.
+// Free: Jessica only. Plus: Jarnathan, Jessica and Lauren. Pro: every voice.
+// An entry's own allowedPlans can only narrow this further, never widen it.
+export const VOICE_IDS_BY_PLAN = Object.freeze({
+  free: Object.freeze(["jessica"]),
+  plus: Object.freeze(["jarnathan", "jessica", "lauren"]),
+  pro: null,
+});
+export function planIncludesVoice(tier, catalogId) {
+  const ids = VOICE_IDS_BY_PLAN[tier];
+  return ids === null || (ids !== undefined && ids.includes(String(catalogId).toLowerCase()));
+}
 const ID = /^[a-zA-Z0-9_-]{1,64}$/;
 const PROVIDER_ID = /^[a-zA-Z0-9_-]{1,128}$/;
 export function readVoiceCatalog(env, tier) {
@@ -49,7 +64,7 @@ export function readVoiceCatalog(env, tier) {
           modelId: entry.modelId ?? "eleven_multilingual_v2",
           allowedPlans: [...entry.allowedPlans],
           showWhenLocked: entry.showWhenLocked === true,
-          available: entry.allowedPlans.includes(tier),
+          available: entry.allowedPlans.includes(tier) && planIncludesVoice(tier, entry.id),
         };
       });
     } catch {

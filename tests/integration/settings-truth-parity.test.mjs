@@ -141,7 +141,8 @@ test("Settings delegates connector lifecycle to the server-backed Apps surface",
   assert.match(settings, /to="\/apps"/);
   assert.match(settings, /onClick=\{\(\) => onOpenChange\(false\)\}/);
   assert.match(settings, /Manage apps and permissions/);
-  assert.match(settings, /verified from the server-backed Apps page/);
+  assert.match(settings, /reconnect, or\s+disconnect on the Connections page\./);
+  assert.doesNotMatch(settings, /server-backed Apps page/);
   for (const obsolete of [
     "linked-accounts",
     "getLinkedAccounts",

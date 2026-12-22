@@ -307,6 +307,7 @@ test("Google writes enforce scopes and only mutate on owner confirmation", async
   };
   let row;
   let status = 200;
+  let writeAllowed = true;
   const event = {
     id: "event123",
     summary: "Original",
@@ -374,6 +375,16 @@ test("Google writes enforce scopes and only mutate on owner confirmation", async
     "@/lib/connectors.server": {},
     "@/lib/lockdown-policy.mjs": { assertLockdownAllows: async () => {} },
     "@/lib/billing-entitlement.server": { resolveEffectiveBillingTier: async () => "plus" },
+    "@/lib/connector-write-policy.server": {
+      connectorWriteAllowed: async (userId, connector, accountId) => {
+        assert.deepEqual([userId, accountId], [owner, connection.id]);
+        assert.equal(
+          connector,
+          connection.scopes[0].endsWith("gmail.modify") ? "gmail" : "google-calendar",
+        );
+        return writeAllowed;
+      },
+    },
   };
   const exports = {};
   const source = readFileSync(
@@ -424,6 +435,11 @@ test("Google writes enforce scopes and only mutate on owner confirmation", async
   await assert.rejects(stage(), /Reconnect Google/);
   assert.equal(requests.length, 0);
   connection.scopes = [writeScope];
+  writeAllowed = false;
+  await assert.rejects(stage(), /Enable write access/);
+  assert.equal(requests.length, 0);
+  assert.equal(row, undefined);
+  writeAllowed = true;
 
   const action = await stage();
   assert.match(action.summary, /Original.*New title/);

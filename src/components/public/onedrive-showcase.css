@@ -1,0 +1,344 @@
+[data-public-shell] .onedrive-connection-showcase .about-intro .about-actions {
+  justify-content: center;
+}
+[data-public-shell] .onedrive-connection-example {
+  width: 100%;
+  margin-top: 48px;
+  text-align: left;
+}
+[data-public-shell] .onedrive-connection-options {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  gap: 4px;
+  margin: 0 auto 24px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+[data-public-shell] .onedrive-connection-options button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 16px;
+  cursor: pointer;
+}
+[data-public-shell] .onedrive-connection-options button[aria-pressed="true"] {
+  background: var(--surface-app, var(--background));
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell] .onedrive-connection-options button:hover:not([aria-pressed="true"]) {
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
+}
+[data-public-shell] .onedrive-connection-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+[data-public-shell] .onedrive-connection-panel {
+  min-width: 0;
+  min-height: 250px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: clamp(20px, 3vw, 36px);
+  border-radius: 24px;
+  background: var(--muted);
+}
+[data-public-shell] .public-about.onedrive-connection-showcase .onedrive-connection-panel h2 {
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+[data-public-shell] .onedrive-connection-panel p {
+  font-size: 18px;
+  line-height: 1.5;
+}
+[data-public-shell] .onedrive-connection-state {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+[data-public-shell] .onedrive-connection-answer {
+  max-width: 100%;
+}
+[data-public-shell] .public-about.onedrive-connection-showcase .onedrive-connection-caption {
+  font-size: 16px;
+  color: var(--muted-foreground);
+  text-align: center;
+  margin-top: 20px;
+}
+[data-public-shell] .onedrive-connection-faq {
+  padding-bottom: var(--about-space);
+}
+@media (max-width: 767px) {
+  [data-public-shell] .onedrive-connection-preview {
+    grid-template-columns: 1fr;
+  }
+  [data-public-shell] .onedrive-connection-panel {
+    min-height: 0;
+  }
+  [data-public-shell] .onedrive-connection-options button {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+}
+[data-public-shell] .onedrive-connection-preview {
+  align-items: center;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 80px);
+}
+[data-public-shell] .onedrive-connection-panel {
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+}
+[data-public-shell] .onedrive-connection-showcase .onedrive-connection-panel h2 {
+  font-size: clamp(26px, 3vw, 44px);
+  line-height: 1.1;
+}
+[data-public-shell] .onedrive-connection-panel .onedrive-connection-state {
+  font-size: 15px;
+  color: var(--muted-foreground);
+}
+[data-public-shell] .onedrive-connection-answer {
+  color: var(--muted-foreground);
+}
+[data-public-shell] .onedrive-connection-showcase .about-kicker {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 30%, transparent);
+  border-radius: 50%;
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+@keyframes onedrive-code-arrival {
+  from {
+    opacity: 0.2;
+    transform: translateY(44px) scale(0.82) rotate(var(--onedrive-tilt, -3deg));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes onedrive-copy-arrival {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (min-width: 768px) and (min-height: 500px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .onedrive-connection-preview:nth-child(even) {
+      --onedrive-tilt: 3deg;
+    }
+    .onedrive-connection-preview .onedrive-art {
+      animation: onedrive-code-arrival linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+    [data-public-shell] .onedrive-connection-preview .onedrive-connection-panel {
+      animation: onedrive-copy-arrival linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+  }
+}
+.onedrive-art {
+  min-width: 0;
+  border-radius: 26px;
+  padding: clamp(10px, 1.4vw, 20px);
+  background:
+    radial-gradient(ellipse at 90% 6%, #b2f6ff, transparent 65%),
+    linear-gradient(130deg, #478afa, #1947bc);
+}
+.onedrive-art[data-kind="1"] {
+  background:
+    radial-gradient(ellipse at 90% 6%, #d2ffad, transparent 60%),
+    linear-gradient(130deg, #38d4aa, #08715b);
+}
+.onedrive-art[data-kind="2"] {
+  background:
+    radial-gradient(ellipse at 90% 6%, #ffca95, transparent 60%),
+    linear-gradient(130deg, #ffb43e, #da3549);
+}
+.onedrive-file {
+  background: var(--background);
+  color: var(--foreground);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 8px 26px #14254135;
+  font-size: clamp(15px, 1.35vw, 19px);
+  line-height: 1.5;
+}
+.dark .onedrive-file {
+  background: #222;
+}
+.onedrive-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.onedrive-bar span {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.onedrive-body {
+  padding: clamp(16px, 2.3vw, 32px);
+  font-size: clamp(15px, 1.22vw, 18px);
+  line-height: 1.45;
+  --od-blue: color-mix(in srgb, #448aff 16%, transparent);
+  --od-green: color-mix(in srgb, #21be94 16%, transparent);
+  --od-gold: color-mix(in srgb, #f9a334 20%, transparent);
+}
+.onedrive-body > div > div {
+  display: grid;
+  gap: 12px;
+}
+.onedrive-body small {
+  font-size: 14px;
+  color: var(--muted-foreground);
+  display: block;
+}
+.onedrive-body b {
+  font-weight: 600;
+}
+.onedrive-body > div > div > b {
+  font-size: 1.2em;
+}
+.od-label {
+  font-size: 14px;
+  margin-bottom: -10px;
+  font-weight: 600;
+}
+
+.od-row,
+.od-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.od-row i {
+  flex: none;
+  background: #225dc0;
+  color: white;
+  font: 600 14px/40px system-ui;
+  text-align: center;
+  border-radius: 8px;
+  width: 40px;
+}
+.od-row i[data-type="PDF"] {
+  background: #b32c3a;
+}
+.od-row i[data-type="P"] {
+  background: #bc4719;
+}
+.od-row i[data-type="X"] {
+  background: #087451;
+}
+.od-warn,
+.od-ok,
+.od-ticket,
+.od-paper,
+.od-step {
+  background: var(--od-gold);
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+.od-ok {
+  background: var(--od-green);
+}
+.od-ticket,
+.od-step {
+  background: var(--od-blue);
+}
+.od-ticket b {
+  display: block;
+  font-size: 1.7em;
+}
+.od-paper {
+  background: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.od-paper > div {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 8px;
+}
+.od-paper > div:last-child {
+  border-top: 1px dashed currentColor;
+  margin-top: 8px;
+}
+.od-table {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 10px 5px;
+  font-variant-numeric: tabular-nums;
+}
+.od-table > * {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.od-bars i {
+  height: 9px;
+  display: block;
+  border-radius: 5px;
+  background: #9299a7;
+  margin-top: 5px;
+}
+.od-bars i + i {
+  background: #408aff;
+}
+@media (min-width: 961px) {
+  .onedrive-reverse {
+    order: -1;
+  }
+  [data-public-shell] .onedrive-connection-preview:nth-child(2) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+}
+@media (max-width: 960px) {
+  [data-public-shell] .onedrive-connection-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .onedrive-bar {
+    padding: 14px;
+    font-size: 14px;
+  }
+
+  .onedrive-art {
+    border-radius: 22px;
+    padding: 8px;
+  }
+}
+
+@media (max-width: 520px) {
+  [data-public-shell] .onedrive-connection-options {
+    width: 100%;
+  }
+  [data-public-shell] .onedrive-connection-options button {
+    flex: 1 1 0;
+    padding-inline: min(8px, 1.6vw);
+  }
+}

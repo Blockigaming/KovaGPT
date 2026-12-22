@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { SIDEBAR_DRAWER_QUERY } from "../../src/lib/sidebar-viewport";
 import { coreFixture } from "./core-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 import { revealSidebar } from "./current-ui";
@@ -21,7 +22,7 @@ test("selecting transcript text cancels a pending sidebar swipe", async ({ page 
       clientX,
       clientY: rect.top + 10,
     });
-    const start = touch(rect.right - 10);
+    const start = touch(24);
     paragraph.dispatchEvent(
       Object.assign(new Event("touchstart", { bubbles: true }), { touches: [start] }),
     );
@@ -30,7 +31,7 @@ test("selecting transcript text cancels a pending sidebar swipe", async ({ page 
     range.selectNodeContents(paragraph);
     selection.removeAllRanges();
     selection.addRange(range);
-    const end = touch(rect.right - 120);
+    const end = touch(134);
     paragraph.dispatchEvent(
       Object.assign(new Event("touchmove", { bubbles: true }), { touches: [end] }),
     );
@@ -47,7 +48,7 @@ test("selecting transcript text cancels a pending sidebar swipe", async ({ page 
     const touch = {
       identifier: 1,
       target: paragraph,
-      clientX: rect.right - 130,
+      clientX: 144,
       clientY: rect.top + 10,
     };
     paragraph.dispatchEvent(
@@ -63,8 +64,8 @@ test("selecting transcript text cancels a pending sidebar swipe", async ({ page 
     const paragraph = element.querySelector("p")!;
     const rect = paragraph.getBoundingClientRect();
     for (const [name, x] of [
-      ["touchstart", rect.right - 10],
-      ["touchmove", rect.right - 120],
+      ["touchstart", 24],
+      ["touchmove", 134],
     ] as const) {
       const touch = {
         identifier: 2,
@@ -80,15 +81,15 @@ test("selecting transcript text cancels a pending sidebar swipe", async ({ page 
       Object.assign(new Event("touchend", { bubbles: true }), { touches: [] }),
     );
   });
-  if (page.viewportSize()!.width < 1024) {
+  if (await page.evaluate((query) => matchMedia(query).matches, SIDEBAR_DRAWER_QUERY)) {
     await expect(sidebar).toHaveAttribute("data-state", "open");
     const drawer = page.getByRole("dialog", { name: "Primary navigation", exact: true });
     await expect(drawer).toBeVisible();
     await expect(drawer.getByRole("button", { name: "Close sidebar", exact: true })).toBeVisible();
     await drawer.evaluate((element) => {
       for (const [name, x] of [
-        ["touchstart", 40],
-        ["touchmove", 160],
+        ["touchstart", 160],
+        ["touchmove", 40],
       ] as const) {
         const touch = { identifier: 3, target: element, clientX: x, clientY: 100 };
         element.dispatchEvent(
@@ -109,7 +110,7 @@ test("workspace search cancels an in-progress drawer closing swipe", async ({ pa
   await waitForKovaHydration(page);
   const sidebar = await revealSidebar(page);
   await sidebar.evaluate((element) => {
-    const touch = { identifier: 1, target: element, clientX: 40, clientY: 100 };
+    const touch = { identifier: 1, target: element, clientX: 160, clientY: 100 };
     element.dispatchEvent(
       Object.assign(new Event("touchstart", { bubbles: true }), { touches: [touch] }),
     );
@@ -124,7 +125,7 @@ test("workspace search cancels an in-progress drawer closing swipe", async ({ pa
   const inactiveSidebar = page.locator(".kova-sidebar[data-kova-core-sidebar]");
   await expect(inactiveSidebar).toHaveJSProperty("inert", true);
   await inactiveSidebar.evaluate((element) => {
-    const touch = { identifier: 1, target: element, clientX: 160, clientY: 100 };
+    const touch = { identifier: 1, target: element, clientX: 40, clientY: 100 };
     element.dispatchEvent(
       Object.assign(new Event("touchmove", { bubbles: true }), { touches: [touch] }),
     );
@@ -135,6 +136,46 @@ test("workspace search cancels an in-progress drawer closing swipe", async ({ pa
   await expect(palette).toBeHidden();
   await expect(sidebar).toBeVisible();
   await expect(sidebar).toHaveAttribute("data-state", "open");
+});
+
+test("the 1024px rail opens on the first native activation", async ({ page }) => {
+  test.skip(page.viewportSize()?.width !== 1024, "Exact desktop/tablet breakpoint regression");
+  await coreFixture(page, "dark");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await expect(page.locator(".kova-assistant")).toHaveAttribute("data-sidebar-ready", "true");
+  await expect(page.locator(".kova-auth-authority-loading[open]")).toHaveCount(0);
+  const sidebar = page.locator("#kova-primary-navigation");
+  // WebKit can miss a nested role query during shell hydration even when the
+  // failure snapshot contains the named, visible rail and opener. Target the
+  // mounted native control and assert its accessibility and interactivity separately.
+  const rail = page.locator("nav[data-kova-core-rail]");
+  const expand = rail.locator("button.kova-sidebar-toggle");
+  const expectOpenRail = async () => {
+    await expect(rail).toHaveAttribute("data-state", "open");
+    await expect(rail).toBeVisible();
+    await expect(rail).not.toHaveAttribute("aria-hidden", "true");
+    await expect(rail).toHaveJSProperty("inert", false);
+    await expect(rail).toHaveRole("navigation");
+    await expect(rail).toHaveAccessibleName("Collapsed navigation");
+    await expect(expand).toHaveRole("button");
+    await expect(expand).toHaveAccessibleName("Expand sidebar");
+    await expect(expand).toBeVisible();
+    await expect(expand).toBeEnabled();
+  };
+  await expect(sidebar).toHaveAttribute("data-state", "closed");
+  await expectOpenRail();
+  await expand.click();
+  await expect(sidebar).toHaveAttribute("data-state", "open");
+  const collapse = sidebar.getByRole("button", { name: "Collapse sidebar", exact: true });
+  for (let index = 0; index < 3; index++) {
+    await collapse.click();
+    await expect(sidebar).toHaveAttribute("data-state", "closed");
+    await expectOpenRail();
+    await expand.press("Enter");
+    await expect(sidebar).toHaveAttribute("data-state", "open");
+    await expect(collapse).toBeFocused();
+  }
 });
 
 test("search takes keyboard focus before the next animation frame", async ({ page }) => {
@@ -232,7 +273,7 @@ for (const theme of ["dark", "light"] as const) {
       await trigger.focus();
       await page.keyboard.press("Control+K");
       const dialog = page.getByRole("dialog", { name: "Search chats", exact: true });
-      const query = dialog.getByRole("textbox", { name: "Search chats", exact: true });
+      const query = dialog.getByRole("searchbox", { name: "Search chats", exact: true });
       await expect(dialog).toBeVisible();
       await expect(query).toBeFocused();
       await page.keyboard.press("Control+K");
@@ -258,9 +299,13 @@ for (const theme of ["dark", "light"] as const) {
         await expect(
           page.locator("[data-chat-transcript]").getByRole("article", { name: "KovaGPT response" }),
         ).toContainText("A practical release checklist:", { timeout: 20_000 });
+        const drawer = await page.evaluate(
+          (query) => matchMedia(query).matches,
+          SIDEBAR_DRAWER_QUERY,
+        );
         await expect(page.locator(".kova-sidebar[data-kova-core-sidebar]")).toHaveAttribute(
           "data-state",
-          viewport.width < 1024 ? "closed" : "open",
+          drawer ? "closed" : "open",
         );
       } else {
         await page.keyboard.press("Escape");

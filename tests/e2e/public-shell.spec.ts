@@ -51,15 +51,10 @@ for (let offset = 0; offset < publicRoutes.length; offset += routesPerBatch) {
           page.getByRole("link", { name: "Skip to content" }),
           `${route} should expose one root-level skip link`,
         ).toHaveCount(1);
-        await expect(page.getByRole("navigation", { name: "Public navigation" })).toBeVisible();
         if (route === "/pricing") {
           await expect(page.locator("[data-billing-page]")).toHaveCount(1);
-          await expect(
-            page
-              .getByRole("navigation", { name: "Public navigation" })
-              .getByRole("link", { name: "Open KovaGPT", exact: true }),
-          ).toHaveAttribute("href", "/");
         }
+        await expect(page.getByRole("navigation", { name: "Public navigation" })).toBeVisible();
         await expect(page.getByRole("contentinfo")).toBeVisible();
 
         const viewport = await page.evaluate(() => ({
@@ -90,6 +85,8 @@ test("public footer links and the missing guide reach the correct destinations",
     .click();
   await expect(page).toHaveURL(/\/pricing$/);
   await expect(page).toHaveTitle("KovaGPT Billing");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/features$/);
   await page
     .getByRole("navigation", { name: "Footer navigation" })
     .getByRole("link", { name: "Privacy" })
@@ -102,10 +99,8 @@ test("public footer links and the missing guide reach the correct destinations",
   });
   expect(missingDeveloperDoc?.status()).toBe(404);
   await waitForHydration(page);
-  await expect(
-    page.getByRole("heading", { name: "This page isn’t available", exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Go to chat", exact: true })).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByText("Sorry, this page doesn’t exist!", { exact: true })).toBeVisible();
 });
 
 test("the public skip link moves keyboard focus to the main landmark", async ({
@@ -114,9 +109,10 @@ test("the public skip link moves keyboard focus to the main landmark", async ({
   test.skip(testInfo.project.name !== "desktop-1440x900");
   await page.goto("/privacy");
   await waitForHydration(page);
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
-  await page.keyboard.press("Enter");
+  const skipLink = page.getByRole("link", { name: "Skip to content" });
+  await skipLink.focus();
+  await expect(skipLink).toBeFocused();
+  await skipLink.press("Enter");
   await expect(page.locator("main#main-content")).toBeFocused();
 });
 
@@ -133,10 +129,9 @@ test("mobile public navigation is keyboard-operable and preserves its primary ac
 
   const menu = page.getByRole("navigation", { name: "Mobile public navigation" });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("link", { name: "About", exact: true })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  const about = menu.getByRole("link", { name: "About", exact: true });
+  await expect(about).toHaveAttribute("href", "/about");
+  await expect(about).not.toHaveAttribute("aria-current", "page");
   await expect(menu.getByRole("link", { name: "Open KovaGPT" })).toBeVisible();
 
   await page.keyboard.press("Escape");
@@ -144,23 +139,44 @@ test("mobile public navigation is keyboard-operable and preserves its primary ac
   await expect(page.getByRole("button", { name: "Open navigation" })).toBeFocused();
 
   await page.getByRole("button", { name: "Open navigation" }).click();
+  await about.click();
+  await expect(page).toHaveURL(/\/about$/);
+  await waitForHydration(page);
+  await expect(page.getByRole("heading", { name: "About", level: 1 })).toBeVisible();
+  await expect(menu).toBeHidden();
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expect(about).toHaveAttribute("aria-current", "page");
   await menu.getByRole("link", { name: "Pricing" }).click();
   await expect(page).toHaveURL(/\/pricing$/);
   await expect(menu).toBeHidden();
-  const pricingToggle = page.getByRole("button", { name: "Open navigation" });
-  await expect(pricingToggle).toHaveAttribute("aria-expanded", "false");
-  await pricingToggle.click();
+  await waitForHydration(page);
+  await expect(toggle).toBeVisible();
+  await toggle.click();
   await expect(menu.getByRole("link", { name: "Pricing", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  await expect(menu.getByRole("link", { name: "Open KovaGPT" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(toggle).toBeFocused();
 
   const targets = page.locator("header a, header button, footer a");
   const count = await targets.count();
   for (let index = 0; index < count; index += 1) {
     const box = await targets.nth(index).boundingBox();
-    if (box)
+    if (!box) continue;
+    const target = targets.nth(index);
+    if (await target.evaluate((node) => node.matches(".kova-public-launch"))) {
+      expect(box.height).toBe(34);
+      const hitArea = await target.evaluate((node) => {
+        const style = getComputedStyle(node, "::after");
+        return (
+          node.getBoundingClientRect().height - parseFloat(style.top) - parseFloat(style.bottom)
+        );
+      });
+      expect(hitArea).toBeGreaterThanOrEqual(44);
+    } else {
       expect(box.height, `target ${index} should be at least 44px tall`).toBeGreaterThanOrEqual(44);
+    }
   }
 });

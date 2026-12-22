@@ -112,6 +112,8 @@ export async function coreFixture(
           selectedConnectionId: null,
         },
       });
+    if (path === "/api/account/export" && route.request().method() === "GET" && !url.search)
+      return route.fulfill({ json: { job: null } });
     if (path === "/api/discovery") return route.fulfill({ json: { enabled: false } });
     if (path === "/api/library/folders") return route.fulfill({ json: { folders: [] } });
     if (path === "/api/library/items") {

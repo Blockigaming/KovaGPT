@@ -116,20 +116,20 @@ function fixture(storage = memoryStorage(), owner = "A", loaded = true) {
       "retryReturnRef",
       "pageCursor",
       "previewReturnFocusRef",
-      "versionReturnFocusRef",
       "bulkDeleteRef",
       "previewOriginRef",
       "detailHistoryRef",
+      "shareItemOriginRef",
     ].map((name) => [name, { current: 0 }]),
   );
   const noop = () => {};
   const setters = Object.fromEntries(
     [
       "setNextPage",
-      "setVersionItem",
       "setBulkDeleteBusy",
       "setUploadOpen",
       "setPreviewItem",
+      "setShareItemTarget",
       "setStorageDetailsOpen",
       "setSelected",
       "setLoadError",

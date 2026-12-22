@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { projectAppearance, type ProjectAppearance } from "@/lib/project-appearance";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 export function ProjectAppearanceEditor({
   value,
@@ -92,8 +93,8 @@ export function ProjectAppearanceEditor({
       </label>
       <label className="block text-sm">
         Upload logo
-        <input
-          className="mt-2 block w-full text-sm"
+        <Input
+          className="mt-2 h-auto min-h-9 py-1.5"
           type="file"
           accept="image/png,image/jpeg,image/webp"
           onChange={(event) => void upload(event.target.files?.[0], "logo")}
@@ -117,8 +118,8 @@ export function ProjectAppearanceEditor({
       </label>
       <label className="block text-sm">
         Upload background
-        <input
-          className="mt-2 block w-full text-sm"
+        <Input
+          className="mt-2 h-auto min-h-9 py-1.5"
           type="file"
           accept="image/png,image/jpeg,image/webp"
           onChange={(event) => void upload(event.target.files?.[0], "cover")}
@@ -152,7 +153,7 @@ export function ProjectAppearanceEditor({
 export function ProjectIcon({ appearance }: { appearance?: ProjectAppearance }) {
   const value = projectAppearance(appearance);
   return value.logo ? (
-    <img src={value.logo} alt="" className="h-10 w-10 rounded-xl object-cover" />
+    <img src={value.logo} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
   ) : (
     <span className="text-2xl" aria-hidden="true">
       {value.emoji || "📁"}

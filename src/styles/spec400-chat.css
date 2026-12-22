@@ -1,19 +1,23 @@
 /* Two-row composer: a clear writing area above a stable action row. */
 .spec400-chat-input {
+  container: chat-composer / inline-size;
   width: 100%;
   max-width: var(--kova-composer-width, 768px);
   margin-inline: auto;
   padding: 0 0 max(12px, env(safe-area-inset-bottom));
 }
 .spec400-composer {
-  --composer-compact-padding: 7px;
+  --composer-action-inset: 12px;
+  --composer-action-size: 36px;
+  --composer-action-gap: 8px;
   --composer-compact-gap: 8px;
+  --composer-text-inset: 10px;
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   min-height: 148px;
-  padding: 16px 12px 10px;
+  padding: 16px var(--composer-action-inset) var(--composer-action-inset);
   gap: 12px;
   border: 1px solid var(--composer-border, transparent);
   border-radius: var(--kova-radius-composer, 26px);
@@ -22,8 +26,8 @@
 }
 .spec400-chat-input[data-composer-surface="conversation"] .spec400-composer {
   min-height: 0;
-  padding: 6px 8px;
-  gap: 2px;
+  padding-block: 8px;
+  gap: 4px;
 }
 .spec400-chat-input[data-composer-surface="conversation"] .spec400-input-region {
   min-height: 26px;
@@ -31,45 +35,40 @@
 .spec400-chat-input[data-composer-surface="conversation"] {
   padding-bottom: max(6px, env(safe-area-inset-bottom));
 }
-@media (min-width: 1024px) and (pointer: fine) {
-  .spec400-chat-input[data-composer-surface="conversation"]
-    .spec400-composer:not(
-      :has(
-        .spec400-composer-input[data-multiline="true"],
-        .spec400-attachment-chips,
-        .spec400-selected-tool,
-        .kova-link-preview-composer
-      )
-    ) {
-    display: grid;
-    grid-template: "tools input trailing" auto / auto minmax(0, 1fr) auto;
-    align-items: center;
-    padding: 6px var(--composer-compact-padding);
-    gap: var(--composer-compact-gap);
-  }
-  .spec400-chat-input[data-composer-surface="conversation"]
-    .spec400-composer:not(
-      :has(
-        .spec400-composer-input[data-multiline="true"],
-        .spec400-attachment-chips,
-        .spec400-selected-tool,
-        .kova-link-preview-composer
-      )
-    )
-    .spec400-composer-toolbar {
-    display: contents;
-  }
-  .spec400-chat-input[data-composer-surface="conversation"]
-    .spec400-composer:not(
-      :has(
-        .spec400-composer-input[data-multiline="true"],
-        .spec400-attachment-chips,
-        .spec400-selected-tool,
-        .kova-link-preview-composer
-      )
-    )
-    .spec400-input-region {
-    padding-inline: 0;
+@media (width >= 1024px) {
+  @container chat-composer (min-width: 34rem) {
+    .spec400-chat-input[data-composer-surface="conversation"]
+      .spec400-composer:not(
+        :has(
+          .spec400-composer-input[data-multiline="true"],
+          .spec400-attachment-chip,
+          .spec400-plugin-tokens,
+          .spec400-selected-tool
+        )
+      ) {
+      --composer-text-inset: 0px;
+      display: grid;
+      grid-template: "tools input trailing" auto / auto minmax(0, 1fr) auto;
+      align-items: center;
+      padding-inline: 8px;
+      column-gap: var(--composer-compact-gap);
+      row-gap: 8px;
+
+      &:has(.spec400-composer-media) {
+        grid-template-areas:
+          "preview preview preview"
+          "tools input trailing";
+      }
+      .spec400-composer-toolbar {
+        display: contents;
+      }
+      .spec400-input-region {
+        padding-inline: 0;
+      }
+      .spec400-composer-tools {
+        align-self: center;
+      }
+    }
   }
 }
 .spec400-composer[data-focus-origin="keyboard"]:focus-within {
@@ -86,7 +85,7 @@
   flex: 1 1 auto;
   min-width: 0;
   min-height: 64px;
-  padding: 0 8px;
+  padding: 0 var(--composer-text-inset);
 }
 .spec400-composer-input {
   display: block;
@@ -113,7 +112,8 @@
 }
 .spec400-composer-toolbar,
 .spec400-composer-tools,
-.spec400-composer-trailing {
+.spec400-composer-trailing,
+.spec400-composer-speech-actions {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -122,71 +122,64 @@
 .spec400-composer-trailing .spec400-primary-voice,
 .spec400-composer-trailing [data-testid="stop-button"],
 .spec400-composer-trailing [data-testid="send-button"] {
-  width: 43px;
-  height: 43px;
-  min-width: 43px;
-  min-height: 43px;
+  width: var(--composer-action-size);
+  height: var(--composer-action-size);
+  min-width: var(--composer-action-size);
+  min-height: var(--composer-action-size);
   justify-content: center;
   padding: 0;
 }
 .spec400-composer-trailing .spec400-primary-voice svg,
 .spec400-composer-trailing [data-testid="stop-button"] svg,
 .spec400-composer-trailing [data-testid="send-button"] svg {
-  width: 22px;
-  height: 22px;
-}
-@media (pointer: coarse), (max-width: 1023px) {
-  .spec400-composer-trailing .spec400-primary-voice,
-  .spec400-composer-trailing [data-testid="stop-button"],
-  .spec400-composer-trailing [data-testid="send-button"] {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-  }
+  width: 20px;
+  height: 20px;
 }
 .spec400-composer-toolbar {
+  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  column-gap: var(--composer-action-gap);
   flex: none;
   margin-top: 0;
 }
 .spec400-composer-tools {
   grid-area: tools;
-  flex: 0 1 auto;
+  flex: none;
+  align-self: center;
   flex-wrap: nowrap;
 }
 .spec400-composer-trailing {
+  position: relative;
+  align-items: center;
   grid-area: trailing;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--composer-action-gap);
+  margin-inline-start: auto;
+}
+.spec400-composer-speech-actions {
   flex: none;
-  margin-left: auto;
+  gap: var(--composer-action-gap);
 }
 .spec400-composer:has(
   .spec400-composer-input[data-multiline="true"],
-  .spec400-attachment-chips,
-  .spec400-selected-tool,
-  .kova-link-preview-composer
+  .spec400-attachment-chip,
+  .spec400-plugin-tokens,
+  .spec400-selected-tool
 ) {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  padding: 12px;
+  padding-block-start: 12px;
 }
 .spec400-composer:has(
     .spec400-composer-input[data-multiline="true"],
-    .spec400-attachment-chips,
-    .spec400-selected-tool,
-    .kova-link-preview-composer
-  )
-  .spec400-composer-toolbar {
-  display: flex;
-}
-.spec400-composer:has(
-    .spec400-composer-input[data-multiline="true"],
-    .spec400-attachment-chips,
-    .spec400-selected-tool,
-    .kova-link-preview-composer
+    .spec400-composer-media,
+    .spec400-plugin-tokens,
+    .spec400-selected-tool
   )
   .spec400-input-region {
   min-height: 26px;
@@ -347,7 +340,7 @@
   gap: 8px;
   min-height: 44px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9999px;
   padding: 8px 12px;
   font-size: 0.8125rem;
 }
@@ -585,7 +578,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 .spec400-recent-work {
@@ -633,14 +626,21 @@
   color: var(--muted-foreground);
   font-size: 0.8125rem;
 }
-@media (max-width: 1023px), (any-pointer: coarse) {
+@media (width < 1024px) {
   .spec400-composer {
+    --composer-action-size: 44px;
     display: flex;
     flex-direction: column;
     align-items: stretch;
     min-height: 136px;
-    padding: 12px;
+    padding-block-start: 12px;
     gap: 8px;
+  }
+  .spec400-composer-trailing .spec400-primary-voice svg,
+  .spec400-composer-trailing [data-testid="stop-button"] svg,
+  .spec400-composer-trailing [data-testid="send-button"] svg {
+    width: 22px;
+    height: 22px;
   }
   .spec400-composer-toolbar {
     display: flex;
@@ -725,11 +725,21 @@
   min-width: 0;
 }
 .spec400-conversation-pane {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
   min-width: 0;
   flex-direction: column;
+}
+.spec400-conversation-pane:has(.kova-conversation-scroll)::before {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  height: clamp(12px, 4dvh, 32px);
+  background: linear-gradient(to bottom, var(--assistant-canvas, var(--background)), transparent);
+  pointer-events: none;
+  content: "";
 }
 .spec400-conversation-pane[hidden],
 .spec400-result-pane[hidden] {
@@ -787,8 +797,19 @@
   border-bottom-color: var(--foreground);
 }
 .spec400-composer-dock {
+  background: var(--assistant-canvas, var(--background));
   padding-inline: calc(max(var(--chat-gutter), var(--safe-left)) - 4px)
     calc(max(var(--chat-gutter), var(--safe-right)) - 4px);
+}
+.spec400-conversation-pane:has(.kova-conversation-scroll) .spec400-composer-dock {
+  --composer-overlap: 16px;
+  z-index: 3;
+  margin-block-start: calc(-1 * var(--composer-overlap));
+  background: linear-gradient(
+    to bottom,
+    transparent 0 var(--composer-overlap),
+    var(--assistant-canvas, var(--background)) var(--composer-overlap)
+  );
 }
 .spec400-composer-dock > .spec400-chat-input {
   max-width: none;
@@ -803,6 +824,9 @@
   margin-inline: auto;
 }
 @media (max-height: 500px) {
+  .spec400-conversation-pane:has(.kova-conversation-scroll) .spec400-composer-dock {
+    --composer-overlap: 0px;
+  }
   /* Oversized scroll insets can place a focused answer control behind the
      surrounding chrome when the transcript has only a short visible strip. */
   .kova-assistant .kova-conversation-scroll {
@@ -850,9 +874,6 @@
     gap: 4px;
   }
 }
-.spec400-chat-input {
-  container-type: inline-size;
-}
 /* Scoped overrides beat earlier high-specificity prototype geometry. */
 body .spec400-context-drawer[data-kova-dialog-surface] {
   border-radius: var(--kova-radius-panel);
@@ -871,38 +892,157 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
     animation: none;
   }
 }
-/* Compact file-style chips: metadata only, with no eager image/text preview. */
-.spec400-attachment-chips {
+/* Photos, files and pages share one wrapping area at the top of the composer. */
+.spec400-composer-media {
+  grid-area: preview;
+  container: composer-media / inline-size;
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
+  align-content: flex-start;
   gap: 8px;
   list-style: none;
   padding: 0;
-  margin: 0 0 4px;
+  margin: 0 0 8px;
   min-width: 0;
+  min-height: 0;
+  max-width: calc(var(--composer-card-width, 220px) * 3 + 32px);
+  max-height: min(42dvh, 384px);
+  overflow: hidden auto;
+  overscroll-behavior-block: contain;
+  scrollbar-width: thin;
+}
+.spec400-composer-card {
+  flex: none;
+  min-width: 0;
+  width: min(100%, var(--composer-card-width, 220px), max(120px, calc((100% - 8px) / 2)));
+  height: 53px;
+}
+.spec400-composer-media:not([data-photo-count="0"]):has(> .spec400-composer-card) {
+  /* Let successive card rows flow beside the photo while it overlaps their lines. */
+  display: flow-root;
+  font-size: 0;
+  line-height: 0;
+
+  > :is([data-kind="image"], [data-kind="pasted"]) {
+    float: inline-start;
+    margin-inline-end: 8px;
+  }
+
+  > .spec400-composer-card {
+    display: inline-flex;
+    vertical-align: top;
+    margin-inline-end: 8px;
+    margin-block-end: 8px;
+    width: min(
+      calc(100% - 8px),
+      var(--composer-card-width, 220px),
+      max(120px, calc((100% - 16px) / 2))
+    );
+  }
+
+  @media (width >= 1024px) {
+    > :is([data-kind="image"], [data-kind="pasted"]) {
+      margin-block-end: 8px;
+    }
+
+    /* Two 64px rows leave an 8px gap below the 120px photo. */
+    > .spec400-composer-card {
+      margin-block-end: 11px;
+    }
+  }
+}
+.spec400-pasted-item {
+  flex: none;
+  list-style: none;
+  font-size: initial;
+  line-height: normal;
 }
 .spec400-attachment-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  max-width: min(100%, 320px);
+  flex: none;
   min-width: 0;
-  min-height: 44px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
+  border-radius: 15px;
+  background: var(--surface-secondary, var(--muted));
   overflow: hidden;
+}
+.spec400-attachment-chip[data-kind="image"] {
+  width: min(calc((100% - 8px) / 2), var(--composer-photo-size, 120px));
+  min-height: 64px;
+  border-radius: 16px;
+  border: 0;
 }
 .spec400-chip-inspect {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex: 1;
   min-width: 0;
-  min-height: 44px;
-  padding: 8px 4px 8px 12px;
-  border-radius: var(--kova-radius-compact);
+  min-height: 50px;
+  padding: 8px 0 8px 8px;
+  border-radius: inherit;
   text-align: left;
-  font-size: 0.875rem;
+  font-size: 13px;
+  line-height: 19px;
+}
+.spec400-attachment-chip[data-kind="image"] .spec400-chip-inspect {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.spec400-attachment-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+  object-fit: contain;
+}
+.spec400-attachment-chip.spec400-file-preview-card {
+  height: auto;
+  min-height: 144px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface-secondary, var(--muted));
+}
+.spec400-file-preview-card .spec400-chip-inspect {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  padding: 0;
+}
+.spec400-file-preview-card .file-attachment-thumbnail {
+  width: 100%;
+  height: 108px;
+  border-radius: 0;
+}
+.spec400-file-preview-card .spec400-chip-labels {
+  width: 100%;
+  padding: 8px 10px;
+}
+.spec400-file-preview-card .spec400-chip-remove {
+  position: absolute;
+  inset: 5px 5px auto auto;
+  border-radius: 50%;
+  background: var(--surface-secondary, var(--muted));
+}
+.spec400-file-preview-card .spec400-chip-inspect > svg {
+  margin: 28px auto;
+}
+.spec400-attachment-image-state {
+  position: absolute;
+  inset: 8px auto auto 8px;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 999px;
+  color: white;
+  background: rgb(0 0 0 / 70%);
 }
 .spec400-chip-inspect > svg {
   width: 20px;
@@ -910,16 +1050,28 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   flex: none;
   color: var(--muted-foreground);
 }
-.spec400-chip-name {
+.spec400-attachment-chip:not([data-kind="image"]) .spec400-chip-inspect > svg {
+  width: 24px;
+  height: 24px;
+}
+.spec400-chip-labels {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.spec400-chip-name,
+.spec400-chip-labels small {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.spec400-chip-inspect small {
+.spec400-chip-labels small {
   color: var(--muted-foreground);
-  font-size: 0.75rem;
-  white-space: nowrap;
+  font-size: 11px;
+  line-height: 15px;
 }
 .spec400-chip-remove {
   display: inline-flex;
@@ -928,13 +1080,28 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   flex: none;
   width: 44px;
   min-height: 44px;
-  border-radius: var(--kova-radius-button);
+  border-radius: 10px;
 }
 .spec400-chip-remove > svg {
   width: 16px;
   height: 16px;
 }
-.spec400-chip-inspect:hover,
+.spec400-attachment-chip[data-kind="image"] .spec400-chip-remove {
+  position: absolute;
+  z-index: 1;
+  inset: 6px 6px auto auto;
+  width: 30px;
+  min-height: 30px;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 999px;
+  color: white;
+  background: rgb(0 0 0 / 68%);
+  backdrop-filter: blur(8px);
+}
+.spec400-attachment-chip[data-kind="image"] .spec400-chip-remove > svg {
+  width: 14px;
+  height: 14px;
+}
 .spec400-chip-remove:hover {
   background: var(--accent);
 }
@@ -945,6 +1112,73 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 }
 .spec400-attachment-chip[data-status="failed"] {
   border-color: var(--destructive);
+}
+.spec400-plugin-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  padding-inline: 8px;
+}
+.spec400-plugin-token {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 2px 4px;
+  border-radius: 7px;
+  color: #78aaff;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: background-color 120ms ease;
+}
+.spec400-plugin-token:hover,
+.spec400-plugin-token:focus-visible {
+  background: color-mix(in srgb, #3b82f6 16%, transparent);
+}
+.spec400-plugin-token:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 1px;
+}
+.spec400-plugin-token > img,
+.spec400-plugin-token > svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 4px;
+}
+.spec400-plugin-token > svg {
+  color: #8b9bb1;
+}
+.spec400-selected-project-icon {
+  color: #3b82f6;
+}
+.kova-composer-tray-remove {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  margin-left: -7px;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+}
+.kova-composer-tray-remove:hover,
+.kova-composer-tray-remove:focus-visible {
+  color: var(--foreground);
+  background: var(--accent);
+}
+.kova-composer-tray-remove:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.kova-composer-tray-remove svg {
+  width: 14px;
+  height: 14px;
 }
 .spec400-preview-range {
   font-size: 0.8125rem;
@@ -968,11 +1202,6 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   font-size: 0.875rem;
   line-height: 1.375rem;
   tab-size: 4;
-}
-@media (max-width: 767px) {
-  .spec400-attachment-chip {
-    max-width: 100%;
-  }
 }
 /* Empty chat: Grok's prompt-first whitespace, Claude's quiet serif greeting,
    and ChatGPT's observed vertical suggested-prompt rows. Each element has one
@@ -1084,19 +1313,22 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 
 /* The picker is part of the action row, aligned with Dictate and Voice/Send. */
 .spec400-composer-trailing .kova-model-trigger,
-.spec400-composer-trailing .kova-model-static {
-  min-height: 40px;
-  padding: 8px 10px;
-  border-radius: 12px;
+.spec400-composer-trailing .kova-model-static,
+.spec400-composer-trailing .kova-composer-model-status,
+.spec400-composer-trailing .kova-thinking-toggle {
+  min-width: 0;
+  min-height: var(--composer-action-size);
+  height: var(--composer-action-size);
+  padding: 6px 8px;
   font-size: 14px;
   font-weight: 500;
 }
+.spec400-composer-trailing :is(.kova-model-trigger, .kova-model-static) {
+  border-radius: 12px;
+}
 @media (max-width: 479px) {
   .spec400-composer {
-    padding: 14px 8px 8px;
-  }
-  .spec400-composer-toolbar {
-    gap: 2px;
+    padding-block-start: 14px;
   }
   .spec400-composer-tools {
     gap: 0;
@@ -1105,13 +1337,6 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
     width: 44px;
     min-width: 44px;
     padding: 8px;
-  }
-  .spec400-composer-trailing {
-    gap: 0;
-  }
-  .spec400-composer-trailing .kova-model-trigger {
-    gap: 4px;
-    padding-inline: 6px;
   }
 }
 
@@ -1204,6 +1429,9 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   padding-block: 16px 8px;
 }
 
+.kova-assistant[data-keyboard-open="true"] .spec400-conversation-pane .spec400-composer-dock {
+  --composer-overlap: 0px;
+}
 .kova-assistant[data-keyboard-open="true"] .spec400-composer-dock {
   display: flex;
   min-height: 0;
@@ -1607,7 +1835,7 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
     border: 0;
     padding: 20px 8px;
     font-family: inherit;
-    font-size: var(--kova-reading-size, 16px);
+    font-size: var(--kova-reading-size, 1rem);
     line-height: 1.7;
   }
 
@@ -1731,7 +1959,10 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   max-width: none;
   max-height: none;
   transform: none;
-  translate: none;
+  /* Keep the individual translate reset through production CSS optimization. */
+  --tw-translate-x: 0px;
+  --tw-translate-y: 0px;
+  translate: 0px 0px !important;
   animation: none;
   border: 0;
   border-radius: 0;
@@ -1803,9 +2034,328 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 }
 
 .kova-route-loading {
-  display: grid;
+  display: flex;
   min-height: 100dvh;
-  place-items: center;
   background: var(--background);
   color: var(--foreground);
+}
+.kova-auth-authority-loading:focus,
+.kova-auth-authority-loading:focus-visible {
+  outline: none;
+}
+/* A native dialog is hidden until showModal() runs. Before hydration, paint
+   only its public-safe destination skeleton; the protected subtree remains
+   hidden and inert. Once hydrated, native top-layer modality owns visibility. */
+:root[data-kova-hydration="pending"]
+  .kova-auth-authority-loading[data-kova-auth-pending]:not([open]) {
+  display: block;
+}
+.kova-loading-sidebar {
+  display: none;
+  flex: 0 0 var(--kova-sidebar-width, 260px);
+  padding: 20px 16px;
+  background: var(--sidebar, var(--background));
+}
+.kova-loading-bar {
+  display: block;
+  height: 20px;
+  max-width: 100%;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--foreground) 9%, var(--background));
+}
+.kova-loading-sidebar .kova-loading-bar {
+  margin-bottom: 18px;
+  width: 75%;
+}
+.kova-loading-sidebar .kova-loading-bar:nth-child(3n) {
+  width: 55%;
+}
+.kova-route-loading-content {
+  flex: 1;
+  min-width: 0;
+  padding: clamp(16px, 4vw, 48px);
+}
+.kova-route-placeholder-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.kova-route-placeholder-grid .kova-loading-bar {
+  height: 112px;
+}
+.kova-route-placeholder-list {
+  display: grid;
+  gap: 20px;
+  max-width: 768px;
+}
+.kova-route-placeholder-list .kova-loading-bar:nth-child(even) {
+  width: 65%;
+}
+/* Match the real sidebar, which stays a drawer below 1024px. */
+@media (min-width: 1024px) {
+  .kova-loading-sidebar {
+    display: block;
+  }
+}
+
+/* The home startup shell mirrors the public chrome, not a pending response. */
+.kova-startup-shell {
+  display: flex;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--foreground);
+  background: var(--background);
+}
+.kova-startup-sidebar {
+  display: none;
+  width: 280px;
+  min-width: 280px;
+  flex: 0 0 280px;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--sidebar, var(--background));
+}
+.kova-startup-shell .kova-startup-sidebar-rail[data-kova-core-rail] {
+  display: none;
+  transition: none;
+}
+:root[data-kova-startup-sidebar="closed"]
+  .kova-startup-sidebar:not([data-preference-ready="true"]) {
+  display: none;
+}
+.kova-startup-sidebar .kova-sidebar-header {
+  padding-inline: 16px 12px;
+}
+.kova-startup-destinations {
+  display: grid;
+  gap: 2px;
+  padding: 4px 12px;
+}
+.kova-startup-nav-row {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 8px;
+  font-size: 14px;
+}
+.kova-startup-history {
+  display: grid;
+  min-height: 0;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 0 20px;
+  overflow: hidden;
+}
+.kova-startup-history h2 {
+  margin: 0 0 4px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.kova-startup-history .kova-loading-bar {
+  height: 14px;
+}
+.kova-startup-account {
+  margin-top: auto;
+  padding: 16px 20px;
+}
+.kova-startup-account .kova-loading-bar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.kova-startup-workspace {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.kova-startup-header {
+  display: flex;
+  min-height: 48px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+}
+.kova-startup-compact-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.kova-startup-mobile-header,
+.kova-startup-prompt-bar {
+  display: none;
+}
+.kova-startup-shell .kova-home-composer-placeholder .spec400-composer-input {
+  display: flex;
+  align-items: center;
+}
+.kova-home-composer-placeholder .kova-startup-resource-tray {
+  display: none;
+}
+/* Use the same desktop home frame and top-aligned writing inset as the
+   interactive composer. Keep phone and touch-first loading geometry intact. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .kova-startup-shell .kova-home-composer-placeholder .spec400-composer-input {
+    align-items: flex-start;
+  }
+  .kova-home-composer-placeholder .kova-startup-resource-tray {
+    display: flex;
+  }
+}
+@media (min-width: 1024px) {
+  .kova-startup-sidebar {
+    display: flex;
+  }
+  .kova-startup-shell .kova-startup-sidebar-rail[data-preference-ready="true"][data-state="open"],
+  :root[data-kova-startup-sidebar="closed"]
+    .kova-startup-sidebar-rail:not([data-preference-ready="true"]) {
+    display: flex;
+  }
+  .kova-startup-compact-brand {
+    visibility: hidden;
+  }
+}
+
+/* Keep the loading lines aligned to the transcript reading column. */
+.kova-chat-loading[data-chat-transcript-loading] {
+  flex: 1;
+  min-height: 0;
+  padding: clamp(28px, 6dvh, 68px) 20px 16px;
+  overflow: hidden;
+}
+.kova-chat-loading-lines {
+  display: grid;
+  gap: 8px;
+  width: min(100%, var(--kova-reading-width, 768px));
+  margin-inline: auto;
+}
+.kova-chat-loading-lines::before,
+.kova-chat-loading-lines::after {
+  content: "";
+  width: min(53%, 328px);
+  height: 11px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 9%, var(--background));
+}
+.kova-chat-loading-lines::after {
+  width: min(46%, 286px);
+}
+@keyframes kova-chat-loading-shimmer {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -130% 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kova-chat-loading-lines::before,
+  .kova-chat-loading-lines::after {
+    background-image: linear-gradient(
+      100deg,
+      transparent 22%,
+      color-mix(in srgb, var(--foreground) 9%, transparent) 50%,
+      transparent 78%
+    );
+    background-size: 240% 100%;
+    animation: kova-chat-loading-shimmer 1.8s ease-in-out infinite;
+  }
+}
+
+.kova-inline-voice {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  padding: 0.25rem 0.875rem 0.5rem;
+  min-height: 2rem;
+  color: var(--foreground);
+  font-size: 0.875rem;
+}
+
+.kova-inline-voice-picker {
+  max-width: min(15rem, 100%);
+  width: auto;
+  margin-inline-start: auto;
+}
+
+.kova-inline-voice-glow {
+  --voice-level: 0;
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: auto 2% -0.75rem;
+  height: clamp(8rem, 29dvh, 17rem);
+  background:
+    radial-gradient(ellipse 37% 50% at 32% 84%, var(--voice-glow-a, #7974ec), transparent 100%),
+    radial-gradient(ellipse 37% 47% at 67% 84%, var(--voice-glow-b, #b060b0), transparent 100%),
+    radial-gradient(ellipse 49% 38% at 50% 89%, var(--voice-glow-c, #5966ec), transparent 100%);
+  filter: blur(clamp(1.1rem, 3vw, 2.5rem));
+  opacity: calc(0.13 + var(--voice-level) * 0.55);
+  transform-origin: center bottom;
+  transform: scale(calc(0.89 + var(--voice-level) * 0.11), calc(0.61 + var(--voice-level) * 0.46));
+  mask-image: radial-gradient(ellipse 51% 83% at 50% 83%, black 22%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kova-inline-voice-glow {
+    opacity: 0.35;
+    transform: none;
+  }
+}
+
+/* The glow extends into the conversation above the composer. */
+@media (min-height: 501px) {
+  .spec400-composer-dock > .spec400-chat-input[data-voice-active] {
+    overflow: visible;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .prose-chat[data-voice-reveal] {
+    animation: kova-voice-text-appear 240ms ease-out both;
+  }
+  @keyframes kova-voice-text-appear {
+    from {
+      opacity: 0;
+      translate: 0 0.12rem;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+}
+
+/* Keep recent-work rows stable even when a title exceeds the available width. */
+@media (min-width: 1024px) {
+  .kova-desktop-recent-work.spec400-recent-work li {
+    min-width: 0;
+  }
+  .kova-desktop-recent-work.spec400-recent-work button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: center;
+    min-width: 0;
+    height: 56px;
+    white-space: nowrap;
+  }
+  .kova-desktop-recent-work.spec400-recent-work strong {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kova-desktop-recent-work.spec400-recent-work time {
+    white-space: nowrap;
+  }
 }

@@ -1,5 +1,7 @@
 import {
   createContext,
+  lazy,
+  Suspense,
   memo,
   useContext,
   useEffect,
@@ -16,18 +18,29 @@ import type { Components, ExtraProps } from "react-markdown";
 import type { Element, Root, RootContent } from "hast";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
+import remarkInlineMarks from "@/lib/remark-inline-marks.mjs";
 import rehypeKatex from "rehype-katex";
 import { Check, Copy, Download } from "lucide-react";
 import type { ResponseSource } from "@/lib/response-sources";
 import "katex/dist/katex.min.css";
 import "./response-output-blocks.css";
 import { observeTableOverflow } from "@/lib/table-overflow";
+import { describeFile, type ResponseFile } from "@/lib/response-files.mjs";
+import { ResponseFileCard } from "./ResponseFileCard";
+import { tableModelFromHast } from "@/lib/response-table.mjs";
+
+// Code colours, table sorting, diagrams and media load together, after the reply renders.
+const ResponseEnhanced = lazy(() => import("./response-enhanced/ResponseEnhanced"));
+const MEDIA_LINK = /\.(mp3|wav|ogg|oga|m4a|aac|flac|mp4|webm|mov|m4v|ogv)(?:[?#]|$)/iu;
 
 declare module "hast" {
   interface ElementData {
     kovaTextOutput?: string;
+    kovaLinkedImage?: boolean;
     kovaOutputLabel?: string;
+    kovaWritingLabel?: string;
     kovaCodeFilename?: string;
+    kovaCodeComplete?: boolean;
   }
 }
 
@@ -82,6 +95,12 @@ export function ResponseContentBox({
 }) {
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const errorId = useId();
+  const contentId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [overflow, setOverflow] = useState(false);
+  const inner = useRef<HTMLDivElement>(null);
+  const expandable = text.split(/\r?\n/).length > 20 || overflow;
+  const collapsed = expandable && !expanded;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const attempt = useRef(0);
   const pending = useRef(false);
@@ -94,6 +113,19 @@ export function ResponseContentBox({
       if (timer.current) clearTimeout(timer.current);
     };
   }, [text]);
+  useEffect(() => {
+    const element = inner.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight) || 24;
+      const limit = lineHeight * 20;
+      setOverflow(kind === "text" && element.scrollHeight > limit + 1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [text, kind]);
   const copy = async () => {
     if (pending.current) return;
     pending.current = true;
@@ -113,6 +145,7 @@ export function ResponseContentBox({
   };
   const select = () => {
     if (!content.current) return;
+    setExpanded(true);
     const range = document.createRange();
     range.selectNodeContents(content.current);
     const selection = window.getSelection();
@@ -136,16 +169,41 @@ export function ResponseContentBox({
       aria-label={filename || label}
     >
       <header className="kova-response-output-header">
-        <span className="kova-response-output-label">{filename || label}</span>
-        {filename && <span className="kova-response-output-language">{label}</span>}
+        <span className="kova-response-output-label">{label}</span>
+        {filename && <span className="kova-response-output-language">{filename}</span>}
       </header>
       <div
         ref={content}
+        id={contentId}
         className="kova-response-output-content"
+        data-collapsed={collapsed || undefined}
+        onFocusCapture={() => setExpanded(true)}
         tabIndex={copyState === "error" ? 0 : undefined}
       >
-        {children}
+        <div ref={inner} className="kova-response-output-inner">
+          {children}
+        </div>
       </div>
+      {expandable && (
+        <button
+          type="button"
+          className="kova-response-output-toggle"
+          aria-expanded={!collapsed}
+          aria-controls={contentId}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {collapsed ? "Show more" : "Show less"}
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path
+              d={collapsed ? "M4 6l4 4 4-4" : "M4 10l4-4 4 4"}
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      )}
       <div className="kova-response-copy-panel">
         <button
           type="button"
@@ -234,8 +292,58 @@ const writingLanguages = new Set([
   "prompt",
   "letter",
   "document",
+  "essay",
+  "article",
+  "prose",
+  "paragraph",
+  "report",
+  "speech",
+  "text",
+  "plaintext",
+  "chemical-formulas",
+  "equations",
+  "poem",
+  "story",
+  "outline",
+  "checklist",
 ]);
+
+function outputLabel(language: string, custom?: string) {
+  const key = language.toLowerCase();
+  const aliases: Record<string, string> = {
+    bash: "Bash",
+    sh: "Shell",
+    shell: "Shell",
+    js: "JavaScript",
+    javascript: "JavaScript",
+    ts: "TypeScript",
+    typescript: "TypeScript",
+    jsx: "JSX",
+    tsx: "TSX",
+    python: "Python",
+    py: "Python",
+    html: "HTML",
+    css: "CSS",
+    sql: "SQL",
+    json: "JSON",
+    yaml: "YAML",
+    yml: "YAML",
+    xml: "XML",
+    cpp: "C++",
+    csharp: "C#",
+    powershell: "PowerShell",
+    "chemical-formulas": "Chemical Formulas",
+    plaintext: "Text",
+    text: "Text",
+  };
+  const validLabel = /^[\p{L}\p{N}+#.-]{1,24}(?: [\p{L}\p{N}+#.-]{1,24})?$/u;
+  if (custom && validLabel.test(custom)) return custom;
+  if (aliases[key]) return aliases[key];
+  if (!/^[a-z0-9+#.-]{1,24}$/i.test(language)) return "Code";
+  return language[0].toUpperCase() + language.slice(1);
+}
 function MarkdownPre({ node, children, ...props }: ComponentProps<"pre"> & ExtraProps) {
+  const { onOpenFile, activeFileName, fileInterrupted } = useContext(MarkdownActionsContext);
   const code = node?.children.length === 1 ? node.children[0] : undefined;
   if (
     code?.type !== "element" ||
@@ -256,30 +364,60 @@ function MarkdownPre({ node, children, ...props }: ComponentProps<"pre"> & Extra
     .map((child) => (child.type === "text" ? child.value : ""))
     .join("")
     .replace(/\n$/, "");
-  const writing = writingLanguages.has(language.toLowerCase());
+  const officeLabel = {
+    "kova-docx": "Document",
+    "kova-pptx": "Presentation",
+    "kova-xlsx": "Spreadsheet",
+  }[language];
+  const writing = Boolean(officeLabel) || writingLanguages.has(language.toLowerCase());
+  const filename = node?.data?.kovaCodeFilename;
+  if (language.toLowerCase() === "mermaid" && !filename)
+    return (
+      <Suspense
+        fallback={
+          <pre tabIndex={0} aria-label="Diagram source">
+            <code>{text}</code>
+          </pre>
+        }
+      >
+        <ResponseEnhanced kind="diagram" source={text} />
+      </Suspense>
+    );
+  if (filename && !officeLabel && onOpenFile) {
+    const file = describeFile(filename, language.toLowerCase(), text, node?.data?.kovaCodeComplete);
+    return (
+      <ResponseFileCard
+        file={file}
+        active={activeFileName === filename}
+        interrupted={fileInterrupted}
+        onOpen={onOpenFile}
+      />
+    );
+  }
   return (
     <ResponseContentBox
       text={text}
       kind={writing ? "text" : "code"}
-      label={writing ? `${language[0].toUpperCase()}${language.slice(1)}` : language}
+      label={
+        officeLabel ?? outputLabel(language, writing ? node?.data?.kovaWritingLabel : undefined)
+      }
       filename={node?.data?.kovaCodeFilename}
     >
       {writing ? (
         <ResponseMarkdown boxLongProse={false}>{text}</ResponseMarkdown>
       ) : (
-        <pre tabIndex={0} aria-label={`${language} code block`}>
-          <code className={className}>{text}</code>
-        </pre>
+        <Suspense
+          fallback={
+            <pre tabIndex={0} aria-label={`${language} code block`}>
+              <code className={className}>{text}</code>
+            </pre>
+          }
+        >
+          <ResponseEnhanced kind="code" language={language} text={text} />
+        </Suspense>
       )}
     </ResponseContentBox>
   );
-}
-
-// URL destinations and image payloads are attributes, not visible prose.
-function visibleProseLength(node: RootContent): number {
-  if (node.type === "text") return node.value.length;
-  if (node.type !== "element") return 0;
-  return node.children.reduce((length, child) => length + visibleProseLength(child), 0);
 }
 
 function isImageOnlyOutput(node: RootContent): boolean {
@@ -287,6 +425,20 @@ function isImageOnlyOutput(node: RootContent): boolean {
   if (node.tagName === "img") return true;
   const content = node.children.filter((child) => child.type !== "text" || child.value.trim());
   return content.length > 0 && content.every(isImageOnlyOutput);
+}
+
+function markLinkedImages() {
+  return (tree: Root) => {
+    const visit = (node: Root | Element, linked: boolean) => {
+      for (const child of node.children) {
+        if (child.type !== "element") continue;
+        if (linked && child.tagName === "img")
+          child.data = { ...child.data, kovaLinkedImage: true };
+        visit(child, linked || child.tagName === "a");
+      }
+    };
+    visit(tree, false);
+  };
 }
 
 /** Source positions, rather than rendered DOM text, keep Copy exact and exclude controls. */
@@ -299,82 +451,128 @@ function separateTextOutputs(options: { boxLongProse: boolean } = { boxLongProse
         if (child.tagName === "pre") {
           const start = child.position?.start.offset;
           const firstLine = start === undefined ? "" : source.slice(start).split("\n")[0];
+          const labelPattern = /^ {0,3}(?:`{3,}|~{3,})writing\s+label="([^"\r\n]{1,49})"\s*$/i;
+          const label = labelPattern.exec(firstLine)?.[1];
+          if (label) child.data = { ...child.data, kovaWritingLabel: label };
           const filename = /\b(?:filename|file)=(["'])(.*?)\1|\b(?:filename|file)=([^\s]+)/.exec(
             firstLine,
           );
-          if (filename)
+          if (filename) {
+            const end = child.position?.end.offset;
+            const raw = start === undefined || end === undefined ? "" : source.slice(start, end);
+            const fence = /^ {0,3}(`{3,}|~{3,})/.exec(raw)?.[1];
+            const lastLine = raw.trimEnd().split("\n").pop() ?? "";
             child.data = {
               ...child.data,
               kovaCodeFilename: safeOutputFilename(filename[2] || filename[3]),
+              // An unclosed fence is a file still being written by a streaming reply.
+              kovaCodeComplete: Boolean(
+                fence &&
+                raw.trimEnd().includes("\n") &&
+                new RegExp(`^ {0,3}${fence[0] === "`" ? "`" : "~"}{${fence.length},}\\s*$`).test(
+                  lastLine,
+                ),
+              ),
             };
+          }
         }
         visit(child);
       }
     };
     visit(tree);
-    const output: RootContent[] = [];
-    let section: RootContent[] = [];
-    const flush = () => {
-      const first = section.find((node) => node.type === "element");
-      const last = [...section].reverse().find((node) => node.type === "element");
-      const start = first?.position?.start.offset;
-      const end = last?.position?.end.offset;
-      const text = start === undefined || end === undefined ? "" : source.slice(start, end);
-      if (
-        options.boxLongProse &&
-        section.reduce((length, node) => length + visibleProseLength(node), 0) > 800
-      ) {
-        output.push({
-          type: "element",
-          tagName: "div",
-          properties: {},
-          data: { kovaTextOutput: text, kovaOutputLabel: "Text" },
-          children: section as Element["children"],
-        });
-      } else output.push(...section);
-      section = [];
-    };
+    if (!options.boxLongProse) return;
     for (const node of tree.children) {
-      if (node.type === "element" && node.tagName === "blockquote") {
-        flush();
-        const start = node.position?.start.offset;
-        const end = node.position?.end.offset;
-        if (start !== undefined && end !== undefined) {
-          node.data = {
-            ...node.data,
-            kovaTextOutput: source.slice(start, end).replace(/^ {0,3}>[ \t]?/gm, ""),
-            kovaOutputLabel: "Text",
-          };
-        }
-        output.push(node);
-      } else if (
-        (node.type === "element" && ["pre", "hr"].includes(node.tagName)) ||
-        isImageOnlyOutput(node)
-      ) {
-        flush();
-        output.push(node);
-      } else {
-        if (node.type === "element" && /^h[1-6]$/.test(node.tagName)) flush();
-        section.push(node);
+      if (node.type !== "element" || node.tagName !== "blockquote") continue;
+      if (isImageOnlyOutput(node)) continue;
+      const start = node.position?.start.offset;
+      const end = node.position?.end.offset;
+      if (start !== undefined && end !== undefined) {
+        node.data = {
+          ...node.data,
+          kovaTextOutput: source.slice(start, end).replace(/^ {0,3}>[ \t]?/gm, ""),
+          kovaOutputLabel: "Text",
+        };
       }
     }
-    flush();
-    tree.children = output;
   };
 }
 
 type MarkdownActions = {
+  /** Named files (```html filename="game.html") render as cards that open this preview. */
+  onOpenFile?: (file: ResponseFile, trigger: HTMLButtonElement) => void;
+  activeFileName?: string;
+  fileInterrupted?: boolean;
   sources?: ResponseSource[];
   onSourceClick?: (sourceId: string, trigger: HTMLButtonElement) => void;
   onSaveImage?: (src: string, title: string) => Promise<void>;
   imageActions?: ChatImageActions;
 };
 
+function labelTaskCheckboxes() {
+  const taskText = (node: RootContent): string => {
+    if (node.type === "text") return node.value;
+    if (node.type !== "element" || node.tagName === "ul" || node.tagName === "ol") return "";
+    return node.children.map(taskText).join("");
+  };
+
+  return (tree: Root) => {
+    const visit = (node: Root | Element) => {
+      if (node.type === "element" && node.tagName === "li") {
+        const paragraph = node.children.find(
+          (child) => child.type === "element" && child.tagName === "p",
+        );
+        const content = paragraph?.type === "element" ? paragraph.children : node.children;
+        const checkbox = content.find(
+          (child) =>
+            child.type === "element" &&
+            child.tagName === "input" &&
+            child.properties.type === "checkbox",
+        );
+        if (checkbox?.type === "element") {
+          checkbox.properties.ariaLabel = content.map(taskText).join("").trim() || "Checklist item";
+        }
+      }
+      for (const child of node.children) {
+        if (child.type === "element") visit(child);
+      }
+    };
+    visit(tree);
+  };
+}
+
 const MarkdownActionsContext = createContext<MarkdownActions>({});
 
 function MarkdownLink({ node: _node, children, href, ...props }: ComponentProps<"a"> & ExtraProps) {
   const { sources, onSourceClick } = useContext(MarkdownActionsContext);
   const source = sources?.find((item) => item.url === href || item.id === href?.replace(/^#/, ""));
+  if (!source && href && /^https:\/\//iu.test(href) && MEDIA_LINK.test(href)) {
+    const media = /\.(mp4|webm|mov|m4v|ogv)(?:[?#]|$)/iu.test(href) ? "video" : "audio";
+    const label = typeof children === "string" ? children : `${media} file`;
+    return (
+      <Suspense
+        fallback={
+          <a {...props} href={href} target="_blank" rel="noreferrer noopener">
+            {children}
+          </a>
+        }
+      >
+        <ResponseEnhanced
+          kind="media"
+          src={href}
+          media={media}
+          label={label}
+          title={typeof props.title === "string" ? props.title : undefined}
+        />
+      </Suspense>
+    );
+  }
+  // Footnote references and back-links stay on this page.
+  if (!source && href?.startsWith("#"))
+    return (
+      <a {...props} href={href}>
+        {children}
+      </a>
+    );
   return source && onSourceClick ? (
     <button
       type="button"
@@ -392,8 +590,38 @@ function MarkdownLink({ node: _node, children, href, ...props }: ComponentProps<
   );
 }
 
-function MarkdownImage({ src, alt }: ComponentProps<"img"> & ExtraProps) {
+/**
+ * Model output is untrusted, and loading an image sends its URL to that host. A
+ * prompt can place connector or chat data in the URL, so only inline data, blob
+ * URLs and this site's own images may load without the reader choosing to.
+ */
+function loadsWithoutLeaving(src: string) {
+  if (/^(?:data:image\/|blob:)/i.test(src)) return true;
+  const origin = typeof window === "undefined" ? undefined : window.location?.origin;
+  const base = origin && origin !== "null" ? origin : "https://kova.invalid";
+  try {
+    // URL parsing also catches protocol-relative and backslash forms.
+    return new URL(src, base).origin === new URL(base).origin;
+  } catch {
+    return false;
+  }
+}
+
+function MarkdownImage({ node, src, alt }: ComponentProps<"img"> & ExtraProps) {
   const { onSaveImage, imageActions } = useContext(MarkdownActionsContext);
+  if (typeof src === "string" && src && !loadsWithoutLeaving(src)) {
+    const host = /^(?:https?:)?[\\/]{2}([^\\/?#]+)/i.exec(src)?.[1]?.split("@").pop();
+    const label = `${alt || "External image"}${host ? ` (${host})` : ""}`;
+    // An image that is already inside a link must not add a second link.
+    return node?.data?.kovaLinkedImage ? (
+      <span>{label}</span>
+    ) : (
+      <a href={src} target="_blank" rel="noreferrer noopener">
+        {label}
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
+    );
+  }
   return typeof src === "string" && src ? (
     <ResponseImage
       key={src}
@@ -452,10 +680,14 @@ const markdownComponents: Components = {
     ) : (
       <blockquote {...props}>{children}</blockquote>
     ),
-  table: ({ children }) => <ResponseTable>{children}</ResponseTable>,
-  strong: ({ children }) => (
-    <strong className="font-semibold text-blue-600 dark:text-blue-400">{children}</strong>
+  table: ({ node, children }) => (
+    <Suspense fallback={<ResponseTable>{children}</ResponseTable>}>
+      <ResponseEnhanced kind="table" model={tableModelFromHast(node)}>
+        {children}
+      </ResponseEnhanced>
+    </Suspense>
   ),
+  strong: ({ children }) => <strong className="kova-response-emphasis">{children}</strong>,
   a: MarkdownLink,
   img: MarkdownImage,
   span: MarkdownSpan,
@@ -468,13 +700,32 @@ export const ResponseMarkdown = memo(function ResponseMarkdown({
   onSourceClick,
   onSaveImage,
   imageActions,
+  onOpenFile,
+  activeFileName,
+  fileInterrupted,
 }: MarkdownActions & {
   children: string;
   boxLongProse?: boolean;
 }) {
   const actions = useMemo(
-    () => ({ sources, onSourceClick, onSaveImage, imageActions }),
-    [sources, onSourceClick, onSaveImage, imageActions],
+    () => ({
+      sources,
+      onSourceClick,
+      onSaveImage,
+      imageActions,
+      onOpenFile,
+      activeFileName,
+      fileInterrupted,
+    }),
+    [
+      sources,
+      onSourceClick,
+      onSaveImage,
+      imageActions,
+      onOpenFile,
+      activeFileName,
+      fileInterrupted,
+    ],
   );
   return (
     <MarkdownActionsContext.Provider value={actions}>
@@ -484,10 +735,16 @@ export const ResponseMarkdown = memo(function ResponseMarkdown({
             ? url
             : defaultUrlTransform(url)
         }
-        remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: false }]]}
+        remarkPlugins={[
+          [remarkGfm, { singleTilde: false }],
+          [remarkMath, { singleDollarTextMath: false }],
+          remarkInlineMarks,
+        ]}
         rehypePlugins={[
+          markLinkedImages,
+          labelTaskCheckboxes,
           [separateTextOutputs, { boxLongProse }],
-          [rehypeKatex, { trust: false, maxExpand: 500, maxSize: 20 }],
+          [rehypeKatex, { trust: false, maxExpand: 300, maxSize: 20, strict: "ignore" }],
         ]}
         components={markdownComponents}
       >

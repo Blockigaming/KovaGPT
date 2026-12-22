@@ -1,4 +1,4 @@
-import { revealSidebar } from "./current-ui";
+import { confirmChatDeletionIfDrawer, revealContinueWorking, revealSidebar } from "./current-ui";
 import { test, expect, type Page } from "@playwright/test";
 import { coreFixture } from "./core-app-fixture";
 import { functionNames } from "./actual-app-fixture";
@@ -71,12 +71,19 @@ test("Scheduled task editor is compact and consistently rounded", async ({ page 
     return route.fallback();
   });
   await visit(page, "/scheduled-tasks");
-  const search = page.getByPlaceholder("Search tasks");
+  // The read-only loading shell shares the placeholder but has no accessible label.
+  const search = page.getByRole("textbox", { name: "Search scheduled tasks", exact: true });
   const filter = page.getByRole("tablist", { name: "Task filters" });
-  await expect(search).toBeVisible();
-  expect(
-    Math.abs((await search.boundingBox())!.height - (await filter.boundingBox())!.height),
-  ).toBeLessThanOrEqual(1);
+  await expect(search).toBeEditable();
+  await expect(filter).toBeVisible();
+  await expect
+    .poll(async () => {
+      const [field, tabs] = await Promise.all([search.boundingBox(), filter.boundingBox()]);
+      return field && tabs && field.height > 0 && tabs.height > 0
+        ? Math.abs(field.height - tabs.height)
+        : Infinity;
+    })
+    .toBeLessThanOrEqual(1);
   await page
     .getByRole("button", { name: /new task|create task|new scheduled task/i })
     .first()
@@ -93,30 +100,39 @@ test("Scheduled task editor is compact and consistently rounded", async ({ page 
 });
 test("Pricing offers direct Team entry and left-aligned seat prices", async ({ page }) => {
   await visit(page, "/pricing");
-  const organizationTab = page.getByRole("button", { name: "Teams & Enterprise", exact: true });
+  const organizationTab = page.getByRole("button", { name: "Business & Enterprise", exact: true });
   await organizationTab.click();
-  await expect(page.getByRole("link", { name: "Get Team", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Get Business", exact: true })).toHaveAttribute(
     "href",
     "/team",
   );
   await expect(page.getByText("Contact sales about Team", { exact: true })).toHaveCount(0);
   expect(
     await page
-      .getByText("Seat price + usage at API rates", { exact: true })
+      .getByText("Custom pricing", { exact: true })
       .evaluate((el) => getComputedStyle(el).textAlign),
   ).toBe("left");
   await contained(page);
 });
-test("Home shows two spaced recommendations and no Images sidebar shortcut", async ({ page }) => {
+test("Home distinguishes two recommendations and has no Images sidebar shortcut", async ({
+  page,
+}) => {
   await visit(page, "/");
   await page.getByRole("button", { name: "New chat", exact: true }).first().click();
-  const recommendations = page.locator(".spec400-recent-work li");
-  await expect(recommendations).toHaveCount(2);
-  expect(
-    await page
-      .locator(".spec400-recent-work ul")
-      .evaluate((el) => parseFloat(getComputedStyle(el).gap)),
-  ).toBeGreaterThanOrEqual(16);
+  const compact = await page.evaluate(
+    () => matchMedia("(max-width: 1023px), (hover: none) and (pointer: coarse)").matches,
+  );
+  if (compact) {
+    const drawer = await revealSidebar(page);
+    await expect(drawer.getByRole("region", { name: "Continue working" })).toHaveCount(0);
+  } else {
+    const recommendations = await revealContinueWorking(page);
+    await expect(recommendations.getByRole("button")).toHaveCount(2);
+    const gap = await recommendations
+      .getByRole("list")
+      .evaluate((list) => parseFloat(getComputedStyle(list).gap));
+    expect(gap).toBeGreaterThanOrEqual(16);
+  }
   await expect(page.locator('aside a[href="/images"]')).toHaveCount(0);
   await contained(page);
 });
@@ -137,7 +153,7 @@ test("Settings fits the viewport and has no Archived chats destination", async (
     );
   expect(oversized).toBe(0);
 });
-test("Team purchase offers the exact annual and monthly prices with a concrete total", async ({
+test("Business purchase offers the exact annual and monthly prices with a concrete total", async ({
   page,
 }) => {
   await page.route("**/_serverFn/**", async (route) => {
@@ -147,16 +163,30 @@ test("Team purchase offers the exact annual and monthly prices with a concrete t
     return route.fallback();
   });
   await visit(page, "/team");
-  await expect(page.getByRole("heading", { name: "Start a team", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Start a Business workspace", exact: true }),
+  ).toBeVisible();
   await page.getByRole("combobox", { name: "Billing period", exact: true }).selectOption("year");
   await page.getByRole("spinbutton", { name: "Premium seats", exact: true }).fill("1");
   const total = page.getByText("3 seats · Total before tax", { exact: true }).locator("..");
   await expect(total).toBeVisible();
   await expect(total).toContainText(/\$1,680(?:\.00)?\s*\/ year/);
   await page.getByRole("combobox", { name: "Billing period", exact: true }).selectOption("month");
-  await expect(total).toContainText(/\$175(?:\.00)?\s*\/ month/);
+  await expect(total).toContainText(/\$165(?:\.00)?\s*\/ month/);
+  await page.getByRole("button", { name: "Add member", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Member 1 email", exact: true })
+    .fill("member@example.invalid");
+  await page.getByRole("combobox", { name: "Member 1 seat", exact: true }).selectOption("standard");
+  await page.getByRole("button", { name: "Add member", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Member 2 email", exact: true })
+    .fill("premium@example.invalid");
+  await page.getByRole("combobox", { name: "Member 2 seat", exact: true }).selectOption("premium");
+  await expect(page.getByRole("button", { name: "Add member", exact: true })).toBeDisabled();
+  await expect(total).toContainText(/\$165(?:\.00)?\s*\/ month/);
   await expect(
-    page.getByRole("button", { name: "Continue to Team payment", exact: true }),
+    page.getByRole("button", { name: "Continue to Business payment", exact: true }),
   ).toBeEnabled();
   await contained(page);
 });
@@ -178,7 +208,10 @@ test("sidebar deletion from Library permanently removes a chat without Trash", a
   // Observe before clicking because the toast disappears after five seconds.
   await Promise.all([
     expect(page.getByText("Chat deleted", { exact: true })).toBeVisible({ timeout: 10000 }),
-    deleteAction.click(),
+    (async () => {
+      await deleteAction.click();
+      await confirmChatDeletionIfDrawer(page);
+    })(),
   ]);
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0, {
     timeout: 10000,

@@ -125,27 +125,6 @@ test("actual auth endpoint validates connector before starting an OAuth attempt"
   const gmailRequest = new Request("https://kova.test/api/google/auth?connector=gmail");
   assert.equal((await handler({ request: gmailRequest })).status, 403);
   assert.equal(calls.length, 0);
-  const account = "00000000-0000-4000-8000-000000000001";
-  const access = (connector, connectionId = account) =>
-    new Request(
-      `https://kova.test/api/google/auth?connector=${connector}&manageReadStatus=1&connectionId=${connectionId}`,
-    );
-  assert.equal((await handler({ request: access("gmail") })).status, 403);
-  assert.equal((await handler({ request: access("google-drive") })).status, 400);
-  assert.equal((await handler({ request: access("gmail", "") })).status, 400);
-  assert.equal(calls.length, 0);
-
-  paid = true;
-  const readStatus = await handler({ request: access("gmail") });
-  assert.equal(readStatus.status, 200);
-  assert.equal(calls[0][2], account);
-  const granted = new URL((await readStatus.json()).url).searchParams.get("scope");
-  assert.equal(policy.hasGoogleCapability(granted, "gmail.modify"), true);
-  assert.equal(
-    policy.hasGoogleCapability(policy.googleConnectorScopes("gmail"), "gmail.modify"),
-    false,
-  );
-
   for (const connector of ["google-calendar", "google-drive", "gmail"]) {
     paid = connector === "gmail";
     const result = await handler({
@@ -154,7 +133,7 @@ test("actual auth endpoint validates connector before starting an OAuth attempt"
     assert.equal(result.status, 200);
     assert.equal(
       new URL((await result.json()).url).searchParams.get("scope"),
-      policy.googleConnectorScopes(connector),
+      policy.googleConnectorScopes(connector, "read"),
     );
     assert.match(result.headers.get("set-cookie"), /HttpOnly; Secure; SameSite=Lax/);
   }
@@ -166,14 +145,30 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
     source.indexOf("const googleContext =") + "const googleContext =".length,
     source.indexOf("? ((await preflight.run", source.indexOf("const googleContext =")),
   );
-  const greeting = source.slice(
-    source.indexOf("const simpleGreeting ="),
-    source.indexOf("const selectedHostedTool =", source.indexOf("const simpleGreeting =")),
-  );
+  // Extract the real declarations, not unrelated statements between them and
+  // the connector gate. Prompt assembly can move independently of this policy.
+  const parsed = ts.createSourceFile("chat.ts", source, ts.ScriptTarget.Latest, true);
+  const declarations = new Map();
+  function visit(node) {
+    if (ts.isVariableDeclaration(node)) {
+      const name = node.name.getText(parsed);
+      if (name === "simpleGreeting" || name === "selfContainedTurn")
+        declarations.set(name, node.getText(parsed));
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(parsed);
+  assert.equal(declarations.size, 2);
+  const greeting = ["simpleGreeting", "selfContainedTurn"]
+    .map((name) => `const ${declarations.get(name)};`)
+    .join("\n");
   const enabled = (input) =>
     vm.runInNewContext(`${greeting} Boolean(${expression})`, {
       sensitiveTool: null,
       selectedHostedTool: null,
+      scheduleRequest: null,
+      explicitBrowser: false,
+      googleConnectorIds: ["gmail"],
       auth: { userId: "owner" },
       usesExistingContext: true,
       customKova: null,
@@ -183,7 +178,6 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
       ...input,
     });
   assert.equal(enabled({}), true);
-  assert.equal(enabled({ sensitiveTool: { function: { name: "oura_read_snapshot" } } }), false);
   assert.equal(enabled({ lastText: "Hi, find my latest email" }), true);
   for (const lastText of [
     "What is my bank balance?",
@@ -194,14 +188,18 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
   ])
     assert.equal(enabled({ lastText }), true);
   for (const input of [
-    { lastText: "Hi" },
-    { lastText: "  Hello there!  " },
-    { lastText: "Reply exactly: KovaGPT production chat verified." },
-    { lastText: "What is 2 + 2?" },
+    { lastText: "Hi", googleConnectorIds: [] },
+    { lastText: "  Hello there!  ", googleConnectorIds: [] },
+    { googleConnectorIds: [], lastText: "Reply exactly: KovaGPT production chat verified." },
+    { googleConnectorIds: [], lastText: "What is 2 + 2?" },
+    { googleConnectorIds: [] },
     { auth: null },
     { usesExistingContext: false },
     { hasAttachments: true },
     { selectedHostedTool: "web_search" },
+    { scheduleRequest: "Remind me tomorrow" },
+    { explicitBrowser: true },
+    { sensitiveTool: { function: { name: "oura_read_snapshot" } } },
     { customKova: { config: { apps: [] } } },
   ])
     assert.equal(enabled(input), false);

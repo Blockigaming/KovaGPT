@@ -33,6 +33,8 @@ export function createChatHistoryController({
     retryAt = 0,
     nextPullAt = 0,
     failures = 0;
+  let pendingLocal = null;
+  let localRetryAt = 0;
   let operations = Promise.resolve(),
     cloudCommit = null;
   const inputs = new WeakMap();
@@ -45,13 +47,19 @@ export function createChatHistoryController({
     operations = result.catch(() => {});
     return result;
   };
-  const summary = (phase, error = null) => {
+  const transientDeviceError = (error) =>
+    error?.message === "chat_history_device_unavailable" ||
+    ["InvalidStateError", "TransactionInactiveError", "UnknownError", "AbortError"].includes(
+      error?.name,
+    );
+  const summary = (phase, error = null, deviceSaved = false) => {
     if (!alive()) return;
     const rows = Object.values(state?.records ?? {});
     status({
       ownerId,
       retryAt,
       phase,
+      deviceSaved,
       error,
       pending: rows.filter((r) => r.dirty).length,
       migration: rows.filter((r) => r.migration).length,
@@ -66,6 +74,31 @@ export function createChatHistoryController({
         })),
     });
   };
+  async function commitLocal(next) {
+    const delays = [100, 300, 750];
+    for (let attempt = 0; ; attempt++) {
+      if (!alive()) throw new Error("chat_history_canceled");
+      try {
+        await commit(next, "local");
+        return;
+      } catch (error) {
+        // Retry actual device I/O, never validation, quota or account failures.
+        const delay = delays[attempt];
+        const transient = transientDeviceError(error);
+        if (!alive() || delay === undefined || !transient) throw error;
+        await new Promise((resolve) => {
+          const finish = () => {
+            clearTimeout(timer);
+            signal.removeEventListener("abort", finish);
+            resolve();
+          };
+          const timer = setTimeout(finish, delay);
+          signal.addEventListener("abort", finish, { once: true });
+          if (signal.aborted) finish();
+        });
+      }
+    }
+  }
   async function commit(next, source, commitSignal) {
     await commitDevice(state, next, { signal: commitSignal ?? signal });
     if (!alive() || commitSignal?.aborted) throw new Error("chat_history_canceled");
@@ -99,18 +132,20 @@ export function createChatHistoryController({
           !Number.isSafeInteger(stored.cursor))
       )
         throw new Error("chat_history_device_unavailable");
-      if (stored && !stored.cleared) state = await restoreChatHistoryState(stored, ownerId);
+      let next;
+      if (stored && !stored.cleared) next = await restoreChatHistoryState(stored, ownerId);
       else {
         const legacy = getLegacy();
-        state = await seedChatHistory(
+        next = await seedChatHistory(
           createChatHistoryState(ownerId, stored?.localEpoch),
           legacy.active,
           legacy.archived,
         );
       }
-      state = await normalizeArchives(state);
-      await commitDevice(null, state, { signal });
+      next = await normalizeArchives(next);
+      await commitDevice(null, next, { signal });
       if (!alive()) return;
+      state = next;
       changed({
         active: visibleChatHistory(state),
         archived: visibleChatHistory(state, true),
@@ -125,6 +160,14 @@ export function createChatHistoryController({
     dirtyGeneration++;
     cloudCommit?.abort();
   }
+  function finishLocalWrite(next, items, generation) {
+    pendingLocal = null;
+    localRetryAt = 0;
+    for (const item of items)
+      if (next.records[item.id]) inputs.set(item, next.records[item.id].localHash);
+    if (generation === dirtyGeneration) dirty = false;
+    summary("pending", null, !dirty);
+  }
   async function write(items, archived, automatic = false) {
     const generation = dirtyGeneration;
     try {
@@ -138,11 +181,20 @@ export function createChatHistoryController({
           (item, record) => inputs.get(item) === record.localHash || item === record.local,
           automatic,
         );
-        await commit(next, "local");
-        for (const item of items)
-          if (next.records[item.id]) inputs.set(item, next.records[item.id].localHash);
-        if (generation === dirtyGeneration) dirty = false;
-        summary("pending");
+        // Only background autosaves can be replayed after returning failure.
+        // Explicit actions retain their existing success/failure contract.
+        pendingLocal = null;
+        localRetryAt = 0;
+        try {
+          await commitLocal(next);
+        } catch (error) {
+          if (alive() && automatic && transientDeviceError(error)) {
+            pendingLocal = { next, items, generation, previous: state };
+            localRetryAt = now() + 3000;
+          }
+          throw error;
+        }
+        finishLocalWrite(next, items, generation);
       });
       return true;
     } catch (error) {
@@ -150,8 +202,31 @@ export function createChatHistoryController({
       return false;
     }
   }
+  async function recoverLocalWrite(force = false) {
+    if (!pendingLocal || (!force && now() < localRetryAt)) return;
+    await queue(async () => {
+      const pending = pendingLocal;
+      if (!pending) return;
+      // A new editor snapshot, archive, reset or owner must win over a stale
+      // autosave. Never replay its complete list against a changed state.
+      if (pending.generation !== dirtyGeneration || pending.previous !== state) {
+        pendingLocal = null;
+        localRetryAt = 0;
+        return;
+      }
+      try {
+        await commitLocal(pending.next);
+        finishLocalWrite(pending.next, pending.items, pending.generation);
+      } catch (error) {
+        localRetryAt = now() + 15000;
+        summary("device_error", error.message);
+      }
+    });
+  }
   async function pump() {
-    if (!alive() || !state || running || dirty || now() < Math.max(retryAt, nextPullAt)) return;
+    if (!alive() || !state || running) return;
+    if (pendingLocal) await recoverLocalWrite();
+    if (!alive() || running || dirty || now() < Math.max(retryAt, nextPullAt)) return;
     running = true;
     try {
       summary("syncing");
@@ -267,7 +342,7 @@ export function createChatHistoryController({
     pump,
     getState: () => state,
     get retryDelay() {
-      return Math.max(0, retryAt - now(), nextPullAt - now());
+      return Math.max(0, retryAt - now(), nextPullAt - now(), localRetryAt - now());
     },
     get dirty() {
       return dirty;
@@ -284,6 +359,8 @@ export function createChatHistoryController({
       summary("pending");
     },
     async retry() {
+      if (pendingLocal) await recoverLocalWrite(true);
+      if (dirty) return;
       await queue(() =>
         commit(
           {

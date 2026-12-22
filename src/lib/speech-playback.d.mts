@@ -6,13 +6,20 @@ export type SpeechInput = {
   contentSha256: string;
   /** Optional opaque server-catalog selection; never a provider voice ID. */
   voiceId?: string;
-};
+} & (
+  | { mode?: undefined }
+  | { mode: "read-aloud"; text: string }
+  | { mode: "live-reply"; text: string; voiceModelReceipt: string }
+);
 export function createBrowserSpeechSink(options: {
   signal: AbortSignal;
   onPlaying: () => void;
+  onLevel?: (level: number) => void;
+  onProgress?: (elapsed: number, duration: number) => void;
   onEnded: () => void;
   onError: () => void;
 }): { write(bytes: Uint8Array): Promise<void>; end(): Promise<void>; dispose(): void };
+export const createReadAloudSpeechSink: typeof createBrowserSpeechSink;
 export function createSpeechPlayback(options: {
   fetchImpl?: typeof fetch;
   createSink?: typeof createBrowserSpeechSink;

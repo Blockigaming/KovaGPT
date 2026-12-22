@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 
-const source = readFileSync("src/routes/images.tsx", "utf8");
+const source = readFileSync("src/components/ImageWorkspace.tsx", "utf8");
 const file = ts.createSourceFile(
   "images.tsx",
   source,

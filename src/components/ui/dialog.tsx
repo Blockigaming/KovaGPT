@@ -10,16 +10,24 @@ import { useAttachmentPreviewDock } from "./attachment-preview-dock";
 
 function Dialog({
   attachmentPreview,
+  sourcePreview,
   modal,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root> & {
   attachmentPreview?: boolean | "fullscreen" | "library";
+  sourcePreview?: boolean;
 }) {
   const dock = useAttachmentPreviewDock(
-    Boolean(attachmentPreview && attachmentPreview !== "fullscreen"),
+    Boolean(sourcePreview || (attachmentPreview && attachmentPreview !== "fullscreen")),
     attachmentPreview === "library",
+    sourcePreview,
   );
-  return <DialogPrimitive.Root {...props} modal={attachmentPreview && dock ? false : modal} />;
+  return (
+    <DialogPrimitive.Root
+      {...props}
+      modal={(attachmentPreview || sourcePreview) && dock ? false : modal}
+    />
+  );
 }
 
 const DialogTrigger = DialogPrimitive.Trigger;
@@ -37,7 +45,7 @@ const DialogOverlay = React.forwardRef<
     data-ui-reference="chatgpt.dialog.backdrop"
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-black/40 backdrop-blur-[3px] duration-[var(--kova-motion-standard)] ease-[var(--kova-ease)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:pointer-events-none",
+      "fixed inset-0 z-50 bg-[var(--modal-scrim,rgb(0_0_0_/_40%))] backdrop-blur-[3px] dark:backdrop-blur-none duration-[var(--kova-motion-standard)] ease-[var(--kova-ease)] data-[state=open]:animate-in data-[state=closed]:hidden data-[state=open]:fade-in-0 data-[state=closed]:pointer-events-none",
       className,
     )}
     {...props}
@@ -51,6 +59,7 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<
   constrainToViewport?: boolean;
   closeLabel?: string;
   attachmentPreview?: boolean | "fullscreen" | "library";
+  sourcePreview?: boolean;
 }
 
 const DialogContent = React.forwardRef<
@@ -64,22 +73,25 @@ const DialogContent = React.forwardRef<
       constrainToViewport = true,
       closeLabel = "Close",
       attachmentPreview,
+      sourcePreview,
       ...props
     },
     ref,
   ) => {
     const dock = useAttachmentPreviewDock(
-      Boolean(attachmentPreview && attachmentPreview !== "fullscreen"),
+      Boolean(sourcePreview || (attachmentPreview && attachmentPreview !== "fullscreen")),
       attachmentPreview === "library",
+      sourcePreview,
     );
-    const panel = attachmentPreview ? dock : null;
+    const panel = attachmentPreview || sourcePreview ? dock : null;
     return (
       <DialogPortal container={panel ?? undefined}>
-        {!panel && <DialogOverlay />}
+        {!panel && !sourcePreview && <DialogOverlay />}
         <DialogPrimitive.Content
           data-slot="dialog-content"
           data-ui-reference="chatgpt.dialog.centered"
           data-kova-dialog-surface={constrainToViewport && !attachmentPreview ? "" : undefined}
+          data-source-preview={sourcePreview ? (panel ? "docked" : "full") : undefined}
           data-attachment-preview={
             attachmentPreview
               ? panel
@@ -101,10 +113,11 @@ const DialogContent = React.forwardRef<
             props.onInteractOutside?.(event);
             if (
               panel &&
-              !(
-                event.target instanceof Element &&
-                event.target.closest("[data-attachment-preview-trigger]")
-              )
+              (sourcePreview ||
+                !(
+                  event.target instanceof Element &&
+                  event.target.closest("[data-attachment-preview-trigger]")
+                ))
             )
               event.preventDefault();
           }}
@@ -112,6 +125,15 @@ const DialogContent = React.forwardRef<
           {children}
           <DialogPrimitive.Close
             data-kova-dialog-close=""
+            onPointerDown={(event) => {
+              // Keep the keyboard viewport stable until the close click lands.
+              if (
+                event.button === 0 &&
+                event.currentTarget.ownerDocument.documentElement.hasAttribute("data-kova-keyboard")
+              ) {
+                event.preventDefault();
+              }
+            }}
             data-ui-reference="chatgpt.button.icon"
             className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground ring-offset-background cursor-pointer transition-colors duration-[var(--kova-motion-standard)] ease-[var(--kova-ease)] hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
           >

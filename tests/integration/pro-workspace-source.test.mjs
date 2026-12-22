@@ -13,18 +13,27 @@ test("workspace sources remain authorized while chat history stays searchable in
   assert.match(home, /loadConversations/);
   assert.match(sidebar, /searchConversations/);
   assert.match(sidebar, /aria-labelledby="sidebar-chats-heading"/);
-  assert.match(sidebar, /<h2\s+id="sidebar-chats-heading"[\s\S]*?>\s*Recent chats\s*<\/h2>/);
+  assert.match(
+    sidebar,
+    /<h2\s+id="sidebar-chats-heading"[\s\S]*?>\s*\{t\("Recent chats"\)\}\s*<\/h2>/,
+  );
   assert.match(palette, /searchConversations/);
 });
-test("Memory Center supports real edit delete merge and source explanations", () => {
+test("Memory Center autosaves the editable account summary and explains its scope", () => {
   const route = read("src/routes/memory.tsx"),
-    fn = read("src/lib/workspace.functions.ts");
+    fn = read("src/lib/workspace.functions.ts"),
+    layout = read("src/components/MemoryPageLayout.tsx"),
+    client = read("src/lib/account-memory-summary-client.ts"),
+    summary = read("src/lib/account-memory-summary.mjs");
   assert.match(fn, /chat_memories/);
   assert.match(fn, /project_memory/);
-  assert.match(route, /Merge duplicates/);
-  assert.match(route, /Temporary chats are never/);
-  assert.match(route, /updateMemoryRecord/);
-  assert.match(route, /deleteMemoryRecord/);
+  assert.match(route, /<textarea[\s\S]*?value=\{draft\}/);
+  assert.match(route, /saveAccountMemorySummary\(ownerId, text, base.version\)/);
+  assert.match(route, /window.setTimeout\(\(\) => void persist\(\), 750\)/);
+  assert.match(client, /operation: "save_account_summary", text, expectedVersion/);
+  assert.match(summary, /export function appendAccountMemory/);
+  assert.match(layout, /Temporary chats are never stored here/);
+  assert.match(layout, /How memory is used/);
 });
 test("Context Packs are owner scoped, persisted, and attach to chat", () => {
   const migration = read("supabase/migrations/20260727090000_context_packs.sql"),

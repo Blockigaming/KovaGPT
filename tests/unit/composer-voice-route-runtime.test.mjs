@@ -1,4 +1,15 @@
-import { extractResponseFollowups } from "../../src/lib/response-followups.mjs";
+import {
+  chatBrowserDestination,
+  CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
+} from "../../src/lib/chat-browser-policy.mjs";
+import {
+  browserAddressReply,
+  chatRequestHeaders,
+  createHomeChatStreamReceiver,
+  homeChatFailureMessage,
+} from "../../src/lib/chat-summary-snapshot.mjs";
+import { chatResponseError, cloudBrowserErrorKind } from "../../src/lib/chat-sse-client.mjs";
+import { completedChatReply, extractResponseFollowups } from "../../src/lib/response-followups.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -71,8 +82,17 @@ globalThis.setAttachments = ${arrow("setAttachments")};
 globalThis.setSelectedTool = ${arrow("setSelectedTool")};
 globalThis.startLifetime = () => () => undefined;`);
 const sendFixtureFactory = vm.runInNewContext(`(${fixtureSource})`, {
-  extractResponseFollowups,
   helpers,
+  completedChatReply,
+  extractResponseFollowups,
+  chatRequestHeaders,
+  browserAddressReply,
+  createHomeChatStreamReceiver,
+  homeChatFailureMessage,
+  chatBrowserDestination,
+  CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
+  chatResponseError,
+  cloudBrowserErrorKind,
   React,
   // This reused send fixture does not render controls; keep its transparent
   // shared Button dependency bound while exercising the actual chat callbacks.
@@ -88,9 +108,53 @@ const sendFixtureFactory = vm.runInNewContext(`(${fixtureSource})`, {
 });
 const sendFixture = () => {
   const f = sendFixtureFactory();
+  f.context.summaryModule = f.context.summaryModule.then((module) => ({
+    ...module,
+    chatRequestUser: (_settings, _temporary, _webSearch, _owner, _tier, voice) => ({
+      goalForRequest: () => undefined,
+      voice,
+      user: { responseLength: "medium", customInstructions: "Use simple examples." },
+    }),
+  }));
   f.context.stopComposerVoiceRequestRef = { current: f.context.stop };
   return f;
 };
+
+test("the first spoken turn creates the normal chat and carries its voice scope", async () => {
+  const f = sendFixture();
+  f.context.activeId = null;
+  f.context.nextPromptScopeRef.current = {
+    ...f.context.nextPromptScopeRef.current,
+    conversationId: null,
+  };
+  const session = { scope: f.context.nextPromptScopeRef.current };
+  f.context.composerVoiceSessionRef = { current: session };
+  f.context.lastLoadedDraftRef = { current: null };
+  f.context.pendingDraftLoadRef = { current: null };
+  f.context.attachmentDraftsRef = { current: new Map() };
+  f.context.draftStorageKey = (owner, chat) => owner + ":" + chat;
+  const audio = new AbortController();
+  const pending = f.context.send(
+    "my first voice prompt",
+    [],
+    null,
+    0,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { signal: audio.signal },
+  );
+  await settle();
+  assert.equal(f.requests.length, 1);
+  const payload = JSON.parse(f.requests[0].args.body);
+  assert.ok(payload.chatId);
+  assert.equal(session.scope.conversationId, payload.chatId);
+  assert.match(f.context.lastLoadedDraftRef.current, new RegExp(payload.chatId + "$"));
+  audio.abort();
+  f.requests[0].reject(new DOMException("cancelled", "AbortError"));
+  await pending;
+});
 
 test("voice uses actual chat submission and returns only its exact successful assistant identity while preserving typed draft and attachments", async () => {
   const f = sendFixture();
@@ -116,6 +180,10 @@ test("voice uses actual chat submission and returns only its exact successful as
   await settle();
   assert.equal(f.requests.length, 1);
   assert.equal(f.requests[0].url, "/api/chat");
+  const payload = JSON.parse(f.requests[0].args.body);
+  assert.equal(payload.voice, true);
+  assert.equal(payload.user.responseLength, "medium");
+  assert.match(payload.user.customInstructions, /Use simple examples/);
   // This UI fixture does not sign receipts: it simulates the authenticated
   // chat route emitting a receipt alongside the streamed assistant answer.
   const receipt = `${"a".repeat(16)}.${"b".repeat(43)}`;
@@ -213,6 +281,8 @@ function bridgeFixture({ active = null } = {}) {
     editingMessage: null,
     attachments: [],
     canWriteChatHistory: () => true,
+    canSendChatHistory: () => context.historyReady,
+    waitForChatHistoryWriter: async () => context.historyReady,
     historyReady: true,
     principalReady: true,
     isSignedIn: true,
@@ -224,6 +294,7 @@ function bridgeFixture({ active = null } = {}) {
     active,
     mode: "instant",
     hostedModel: "kova-argon-4.6",
+    recommendedModelSelection: true,
     pendingWorkflowSkill: { installationId: "skill-a" },
     composerVoiceSessionRef: { current: null },
     nextPromptScopeRef: {
@@ -262,7 +333,7 @@ function bridgeFixture({ active = null } = {}) {
       state.sends.push(args);
       return state.turn;
     },
-    awaitSavedComposerVoiceTurn: async (options) => {
+    finishComposerVoiceTurn: async (_realtime, _historyEvent, options) => {
       state.waits.push(options);
       return { ...options.turn, contentSha256: "a".repeat(64) };
     },
@@ -274,13 +345,15 @@ function bridgeFixture({ active = null } = {}) {
     CHAT_HISTORY_CHANGED_EVENT: "history-changed",
     scheduleDialogFocusReturn() {},
     window: {
+      requestAnimationFrame: (callback) => queueMicrotask(callback),
       location: { href: "https://local.invalid/" },
       addEventListener() {},
       removeEventListener() {},
     },
   };
+  context.currentComposerSendRef = { current: context.send };
   context.voiceTurnModule = Promise.resolve({
-    awaitSavedComposerVoiceTurn: context.awaitSavedComposerVoiceTurn,
+    finishComposerVoiceTurn: context.finishComposerVoiceTurn,
   });
   vm.runInNewContext(
     js(
@@ -291,22 +364,18 @@ function bridgeFixture({ active = null } = {}) {
   return { state, context };
 }
 
-test("opening voice precreates the stable conversation and carries the existing draft before microphone Start", () => {
+test("opening and stopping voice on Home leaves the chat list and draft untouched", () => {
   const f = bridgeFixture();
   f.context.change("voice");
   assert.equal(f.state.mode, "voice");
-  assert.equal(f.state.items.length, 1);
-  assert.equal(f.state.activeId, f.state.items[0].id);
-  assert.equal(f.state.items[0].messages.length, 0);
-  assert.equal(f.state.items[0].skill.installationId, "skill-a");
-  assert.equal(f.context.lastLoadedDraftRef.current, "owner-a:new-chat-1");
-  assert.equal(
-    f.context.attachmentDraftsRef.current.get("owner-a:new-chat-1"),
-    f.context.composerDraftRef.current.attachments,
-  );
+  assert.equal(f.state.items.length, 0);
+  assert.equal(f.state.activeId, undefined);
+  assert.equal(f.context.composerVoiceSessionRef.current.scope.conversationId, null);
   assert.equal(f.context.composerDraftRef.current.text, "existing typed draft");
   assert.equal(f.state.sends.length, 0);
-  assert.equal(f.context.composerVoiceSessionRef.current.scope.conversationId, f.state.activeId);
+  f.context.change(null);
+  assert.equal(f.state.items.length, 0);
+  assert.equal(f.context.composerVoiceSessionRef.current, null);
 });
 
 test("Dictate and an existing voice chat do not create or submit another conversation", () => {
@@ -433,27 +502,55 @@ test("the actual route eligibility refuses pending attachments and retains compl
   assert.equal(f.context.readEligible(), true);
 });
 
-test("Voice waits for the same initialized history boundary as Send before opening a session", () => {
+test("Voice opens immediately but waits for the durable writer before sending", async () => {
   const f = bridgeFixture();
-  // A not-yet-registered lazy controller can still report writable. It does not
-  // qualify an empty Voice session before the owner's device snapshot is ready.
   f.context.historyReady = false;
-  f.context.composerVoiceEligible = f.context.readEligible();
-  assert.equal(f.context.composerVoiceEligible, false);
-  f.context.change("voice");
-  assert.equal(f.state.mode, null);
-  assert.equal(f.state.items.length, 0);
-  assert.equal(f.state.sends.length, 0);
-  assert.equal(f.context.composerVoiceSessionRef.current, null);
-
-  f.context.historyReady = true;
   f.context.composerVoiceEligible = f.context.readEligible();
   assert.equal(f.context.composerVoiceEligible, true);
   f.context.change("voice");
   assert.equal(f.state.mode, "voice");
-  assert.equal(f.state.items.length, 1);
-  assert.equal(f.state.sends.length, 0, "Opening never submits a provider request");
-  assert.equal(f.context.composerVoiceSessionRef.current.ownerId, "owner-a");
+  assert.equal(f.state.items.length, 0);
+  assert.equal(f.state.sends.length, 0);
+  const writer = deferred();
+  f.context.waitForChatHistoryWriter = () => writer.promise;
+  f.state.turn = {
+    ownerId: "owner-a",
+    chatId: "chat-a",
+    messageId: "reply-a",
+    content: "Completed answer",
+  };
+  const pending = f.context.submit("spoken turn", new AbortController().signal);
+  assert.equal(f.state.sends.length, 0);
+  f.context.historyReady = true;
+  writer.resolve(true);
+  const reply = await pending;
+  assert.equal(reply.messageId, "reply-a");
+  assert.equal(f.state.sends.length, 1);
+});
+
+test("Voice never sends when acquiring the durable writer fails", async () => {
+  const f = bridgeFixture();
+  f.context.historyReady = false;
+  f.context.change("voice");
+  await assert.rejects(
+    f.context.submit("spoken turn", new AbortController().signal),
+    /voice_history_unavailable/,
+  );
+  assert.equal(f.state.sends.length, 0);
+});
+
+test("closing Voice while waiting for history prevents a late send", async () => {
+  const f = bridgeFixture();
+  f.context.historyReady = false;
+  f.context.change("voice");
+  const writer = deferred();
+  f.context.waitForChatHistoryWriter = () => writer.promise;
+  const pending = f.context.submit("spoken turn", new AbortController().signal);
+  f.context.change(null);
+  f.context.historyReady = true;
+  writer.resolve(true);
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(f.state.sends.length, 0);
 });
 
 test("stale chat voice cancellation disposes its own request without clearing destination tool, queue or notice", async () => {
@@ -513,7 +610,7 @@ for (const change of ["owner", "chat", "abort"]) {
         conversationId: "chat-b",
       };
     } else controller.abort();
-    loading.resolve({ awaitSavedComposerVoiceTurn: f.context.awaitSavedComposerVoiceTurn });
+    loading.resolve({ finishComposerVoiceTurn: f.context.finishComposerVoiceTurn });
     await assert.rejects(pending, (error) => error.name === "AbortError");
     assert.equal(f.state.waits.length, 0);
     assert.equal(f.state.saves.length, 0);

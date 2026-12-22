@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { PanelLeft, MessageCircleOff, Sliders, SquarePen } from "lucide-react";
+import { TemporaryChatIcon } from "./TemporaryChatIcon";
+import { PanelLeft, Sliders, SquarePen } from "lucide-react";
 import { useUser, SignInButton, SignUpButton, clerkEnabled } from "@/components/auth/ClerkSafe";
 import type { ModeId, Tier } from "@/lib/modes";
 
@@ -78,7 +79,7 @@ export function MobileTopBar({
             data-kova-navigation-heading=""
             className="spec400-mobile-page-title min-w-0 truncate text-sm font-medium"
           >
-            {title || "KovaGPT"}
+            {chatStarted && title ? title : "KovaGPT"}
           </span>
           {skill ? (
             <Button
@@ -120,7 +121,7 @@ export function MobileTopBar({
             className={
               chatStarted
                 ? "kova-mobile-conversation-tools flex items-center justify-end"
-                : "flex items-center justify-end gap-0.5"
+                : "kova-mobile-home-actions flex items-center justify-end gap-0.5"
             }
           >
             {conversationActions}
@@ -155,11 +156,12 @@ export function MobileTopBar({
                     : "text-foreground hover:bg-accent/70 active:bg-accent"
                 }`}
               >
-                <MessageCircleOff className="h-5 w-5" aria-hidden="true" />
+                <TemporaryChatIcon className="h-5 w-5" aria-hidden="true" />
               </Button>
             ) : null}
 
-            {newChatButton}
+            {/* Home has no chat to leave, so the hat is the last action on the right. */}
+            {chatStarted ? newChatButton : null}
           </div>
         )}
       </div>

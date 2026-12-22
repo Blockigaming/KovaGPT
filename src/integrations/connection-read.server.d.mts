@@ -3,38 +3,32 @@ export type ConnectionReadResult = {
   results: { id: string; title: string; url: string | null; snippet: string }[];
   limited: boolean;
 };
+type OutlookMessageResult = {
+  service: string;
+  id: string;
+  title: string;
+  from: string;
+  received_at: string;
+  url: string | null;
+  text: string;
+  limited: boolean;
+};
+type ConnectionReadOptions = {
+  recordType?: "accounts" | "contacts" | "opportunities";
+  calendlyUser?: string;
+  outlookMessage?: boolean;
+  beforeRequest?: () => Promise<void>;
+};
 export function connectionReadRequest(
   id: string,
   query: string,
   token: string,
-  options?: {
-    recordType?: "accounts" | "contacts" | "opportunities";
-    notionPage?: boolean;
-    outlookMessage?: boolean;
-  },
+  options?: ConnectionReadOptions,
 ): { url: string; init: RequestInit };
 export function readConnection(
   id: string,
   query: string,
   token: string,
   fetchImpl?: typeof fetch,
-  options?: {
-    recordType?: "accounts" | "contacts" | "opportunities";
-    notionPage?: boolean;
-    outlookMessage?: boolean;
-    ensureCurrent?: () => Promise<void>;
-  },
-): Promise<
-  | ConnectionReadResult
-  | {
-      service: string;
-      id: string;
-      title: string;
-      from: string;
-      received_at: string;
-      url: string | null;
-      text: string;
-      limited: boolean;
-    }
-  | { service: string; page_id: string; blocks: { type: string; text: string }[]; limited: boolean }
->;
+  options?: ConnectionReadOptions,
+): Promise<ConnectionReadResult | OutlookMessageResult>;

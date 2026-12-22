@@ -18,7 +18,9 @@ interface Props {
   email?: string;
   topic?: string;
   message?: string;
-  variant?: "help" | "bug";
+  variant?: "help" | "bug" | "enterprise";
+  company?: string;
+  teamSize?: string;
   url?: string;
   userAgent?: string;
 }
@@ -30,19 +32,30 @@ const Email = ({
   topic = "(no subject)",
   message = "",
   variant = "help",
+  company = "",
+  teamSize = "",
   url = "",
   userAgent = "",
 }: Props) => (
   <Html lang="en" dir="ltr">
     <EmailHead />
     <Preview>
-      {variant === "bug" ? "New bug report" : "New help request"} from {name}
+      {variant === "enterprise"
+        ? "New enterprise inquiry"
+        : variant === "bug"
+          ? "New bug report"
+          : "New help request"}{" "}
+      from {name}
     </Preview>
     <Body className="kova-email-body" style={styles.main}>
       <Container className="kova-email-container" style={styles.container}>
         <BrandHeader />
         <Heading className="kova-heading" style={styles.h1}>
-          {variant === "bug" ? "Bug report" : "Help request"}
+          {variant === "enterprise"
+            ? "Enterprise inquiry"
+            : variant === "bug"
+              ? "Bug report"
+              : "Help request"}
         </Heading>
         <Text className="kova-muted" style={{ ...styles.text, color: brandColors.muted }}>
           From {name} &lt;{email}&gt;
@@ -52,6 +65,22 @@ const Email = ({
           style={{ borderColor: brandColors.border, margin: "22px 0" }}
         />
         <Section>
+          {variant === "enterprise" && (
+            <>
+              <Text className="kova-muted" style={styles.label}>
+                Company
+              </Text>
+              <Text className="kova-text" style={styles.text}>
+                {company}
+              </Text>
+              <Text className="kova-muted" style={styles.label}>
+                Team size
+              </Text>
+              <Text className="kova-text" style={styles.text}>
+                {teamSize}
+              </Text>
+            </>
+          )}
           <Text className="kova-muted" style={styles.label}>
             Topic
           </Text>
@@ -95,5 +124,23 @@ export const template = {
     variant: "help",
     url: "https://example.com/",
     userAgent: "Mozilla/5.0",
+  },
+} satisfies TemplateEntry;
+
+// The server chooses the request template from an allowlisted request type.
+// A submitted topic, reply address, or arbitrary recipient cannot change it.
+export const enterpriseTemplate = {
+  component: Email,
+  subject: "KovaGPT Enterprise inquiry",
+  displayName: "Enterprise inquiry - internal notification",
+  to: "developer@kovagpt.com",
+  previewData: {
+    name: "Review User",
+    email: "review@example.invalid",
+    topic: "Enterprise subscription",
+    variant: "enterprise",
+    company: "Example organization",
+    teamSize: "50-249",
+    message: "Example organization requirements",
   },
 } satisfies TemplateEntry;
