@@ -28,6 +28,10 @@ test("modal is centered on desktop, bottom-aligned on phone and keyboard accessi
   const dialog = page.getByRole("dialog", { name: "Discover your tools" });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute("aria-modal", "true");
+  // Measure where the panel settles, not partway through its slide-in.
+  await dialog.evaluate((panel) =>
+    Promise.all(panel.getAnimations({ subtree: true }).map((item) => item.finished)),
+  );
   const box = await dialog.boundingBox();
   expect(box).not.toBeNull();
   const viewport = page.viewportSize()!;

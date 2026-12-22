@@ -621,8 +621,8 @@ test("[contract:privacy_updated] saving browser privacy rules uses the current a
     body: await page.screenshot(),
     contentType: "image/png",
   });
-  await toast.getByRole("button", { name: "Close toast" }).click();
-  await expect(toast).toBeHidden();
+  // Settings is a modal dialog, so its backdrop covers the toast; it leaves on its own.
+  await expect(toast).toBeHidden({ timeout: 15_000 });
   await page.goto(settings);
   await waitForKovaHydration(page);
   await expect(form.getByText("https://example.com", { exact: true })).toBeVisible();
