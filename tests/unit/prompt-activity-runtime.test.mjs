@@ -1,4 +1,5 @@
 import * as linkPreview from "../../src/lib/link-preview.mjs";
+import * as activityGroups from "../../src/lib/activity-groups.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -19,6 +20,7 @@ const menus = Object.fromEntries(
 const { MessageActivityList } = loadUiModule("src/components/MessageActivityList.tsx", {
   "lucide-react": icons,
   "./ResponseSourceIcon": { ResponseSourceIcon: "response-source-icon" },
+  "@/lib/activity-groups.mjs": activityGroups,
 });
 const { PromptMessage } = loadUiModule("src/components/PromptMessage.tsx", {
   "@/components/LinkPreviewChip": { LinkPreviewChip: () => null },
@@ -72,6 +74,31 @@ test("scheduled task receipts stay separate and empty lists do not render", () =
     }),
     null,
   );
+});
+
+test("a completed tool history stays above the response as one expandable provider summary", () => {
+  const tree = MessageActivityList({
+    activities: [
+      { tool: "github_read", label: "Read repository", status: "done" },
+      { tool: "onedrive_search", label: "Found document", status: "done" },
+    ],
+  });
+  assert.equal(tree.type, "details");
+  assert.notEqual(tree.props.open, true);
+  assert.match(
+    text(elements(tree, (node) => node.type === "summary")[0]),
+    /Used GitHub and OneDrive/,
+  );
+  assert.equal(rows(tree).length, 2);
+});
+
+test("collapsed failed tool history does not claim a successful provider read", () => {
+  const tree = MessageActivityList({
+    activities: [{ tool: "gmail_search", label: "Gmail request failed", status: "failed" }],
+  });
+  const summary = text(elements(tree, (node) => node.type === "summary")[0]);
+  assert.match(summary, /needs attention/);
+  assert.doesNotMatch(summary, /Used Gmail/);
 });
 
 test("activity labels are plain text, with no fetched favicon or injected site markup", () => {

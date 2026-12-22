@@ -152,7 +152,10 @@ test("live handoff producers and consumers use the tested principal envelope hel
     sources.home,
     /candidates\.sort\(\(left, right\) => right\.createdAt - left\.createdAt\)/,
   );
-  assert.match(sources.home, /\}, \[principalReady, userKey, setInput, setSelectedTool\]\);/);
+  assert.match(
+    sources.home,
+    /\}, \[principalReady, userKey, storagePrincipal, setInput, setAttachments, setSelectedTool\]\);/,
+  );
 });
 
 test("handoff helpers remove before parsing and retain no ownerless fallback", () => {

@@ -88,7 +88,7 @@ for (const [label, colors, expected] of [
   });
 }
 
-test("small multiples retain their series and accessible values without decorative cards or controls", () => {
+test("small multiples retain accessible values with borderless panels and collapsed chart options", () => {
   const html = render({
     type: "small-multiples",
     xKey: "month",
@@ -108,5 +108,9 @@ test("small multiples retain their series and accessible values without decorati
   assert.match(html, /<span[^>]*>Beta<\/span>/);
   assert.match(html, /<table/);
   for (const value of [1, 2, 4, 5]) assert.match(html, new RegExp(`<td[^>]*>${value}</td>`));
-  assert.doesNotMatch(html, /<button\b|<select\b/);
+  const figure = html.match(/<figure\b[\s\S]*?<\/figure>/)?.[0];
+  assert.ok(figure);
+  assert.doesNotMatch(figure, /<button\b|<select\b/);
+  assert.match(html, /<details class="kova-chart-options"><summary/);
+  assert.doesNotMatch(html, /<details[^>]*class="kova-chart-options"[^>]*\bopen/);
 });

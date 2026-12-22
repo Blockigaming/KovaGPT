@@ -79,7 +79,7 @@ import {
   PLUGIN_LIST_STORAGE_BASE,
 } from "@/lib/management-list-preferences.mjs";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
-import { ConnectionsLoadingDirectory } from "@/components/DestinationLoading";
+import { ConnectionsLoading, ConnectionsLoadingDirectory } from "@/components/DestinationLoading";
 import { toast } from "sonner";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import "@/styles/spec400-plugins.css";
@@ -1756,6 +1756,13 @@ function AppsPage() {
         ),
       ].slice(0, 4)
     : [];
+  if (!isLoaded || !activityReady)
+    return (
+      <AppShell hideUtilities>
+        <ConnectionsLoading search={searchString} />
+      </AppShell>
+    );
+
   const developerView = routeSearch.get("directory");
   if (developerView === "submissions" || developerView === "guide")
     return (

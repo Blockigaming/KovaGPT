@@ -1,11 +1,12 @@
 import { PLUGIN_BRAND_ASSET_URLS } from "@/lib/plugin-review-catalog";
 import { ResponseSourceIcon } from "./ResponseSourceIcon";
 import { browserActivityIsFresh } from "@/lib/browser-activity-contract.mjs";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import {
   BookOpen,
   Plug,
   ChevronRight,
+  CornerDownRight,
   File,
   Globe,
   Image,
@@ -110,6 +111,7 @@ export function ConversationSourcesView({
   separateInputs?: boolean;
   hideSourcesHeading?: boolean;
 }) {
+  const sourceGroupId = useId();
   const providers = inventory.providers ?? [];
   const latestBrowser = inventory.browser.at(-1);
   const browsers = activeBrowserOnly
@@ -217,7 +219,7 @@ export function ConversationSourcesView({
         );
       })}
       {inventory.web.length > 0 && (
-        <details className="kova-source-group">
+        <details className="kova-source-group" name={compactBrowser ? sourceGroupId : undefined}>
           <summary>
             <Globe aria-hidden="true" />
             <span>Web search</span>
@@ -227,6 +229,7 @@ export function ConversationSourcesView({
           <ol>
             {inventory.web.map(({ id, source }) => (
               <li key={id}>
+                <CornerDownRight className="kova-source-branch" aria-hidden="true" />
                 <a href={source.url} target="_blank" rel="noopener noreferrer">
                   <span className="flex min-w-0 items-center gap-2">
                     <ResponseSourceIcon
@@ -244,7 +247,7 @@ export function ConversationSourcesView({
         </details>
       )}
       {inventory.memory.length > 0 && (
-        <details className="kova-source-group">
+        <details className="kova-source-group" name={compactBrowser ? sourceGroupId : undefined}>
           <summary>
             <BookOpen aria-hidden="true" />
             <span>Memory</span>

@@ -417,7 +417,6 @@ const PUBLIC_ECOSYSTEM_PATHS = Object.freeze([
 const PUBLIC_SITEMAP_ENTRIES = Object.freeze(
   [
     { path: "/", changefreq: "weekly", priority: "1.0" },
-    { path: "/images", changefreq: "weekly", priority: "0.8" },
     { path: "/pricing", changefreq: "monthly", priority: "0.8" },
     { path: "/modes", changefreq: "monthly", priority: "0.6" },
     { path: "/status", changefreq: "weekly", priority: "0.3" },

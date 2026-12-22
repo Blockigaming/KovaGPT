@@ -355,9 +355,10 @@ test("the schema instruction stays in final API content across isolated workflow
     );
     assert.doesNotMatch(prompt, /Never punt with|web search block as ground truth/);
   }
+  assert.match(normalized, /content: connectionIntent\.selectionText/);
   assert.equal(
     createHash("sha256").update(normalized).digest("hex"),
-    "a7463adc934ab105c0528545e72a5b67a9400576a1de21493197c06f01745470",
+    "722cd21208e942eb833c9aa4b247b0f9497e18885ce4cf37de4619c0763c92e5",
   );
   assert.equal(
     declaration("workingMessages").initializer.getText(source),

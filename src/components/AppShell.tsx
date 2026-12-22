@@ -101,11 +101,24 @@ export function AppShell({
   const [conversationState, setConversationState] = useState<{
     principal: string | null;
     items: Conversation[];
-  }>({ principal: null, items: [] });
+  }>(() => ({
+    principal: isLoaded ? storagePrincipal : null,
+    items: isLoaded ? loadConversations(userKey) : [],
+  }));
   const principalReady = isLoaded && conversationState.principal === storagePrincipal;
   const deleteReady = principalReady && canSendChatHistory(userKey);
   const conversations = principalReady ? conversationState.items : [];
-  const [sidebarOpen, setSidebarOpen, , sidebarIsDrawer] = useSidebarPreference();
+  const [sidebarOpen, setSidebarOpen, sidebarReady, sidebarIsDrawer] = useSidebarPreference();
+  const [sidebarLayoutSettled, setSidebarLayoutSettled] = useState(false);
+  useEffect(() => {
+    if (!sidebarReady) return;
+    // Restore the saved layout before enabling user-initiated transitions. A
+    // newly mounted page must not replay the collapsed-to-expanded animation.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setSidebarLayoutSettled(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [sidebarReady]);
   const sidebarKeyboardFocusRef = useRef(false);
   useEffect(() => {
     if (!sidebarOpen || !sidebarKeyboardFocusRef.current) return;
@@ -176,9 +189,6 @@ export function AppShell({
         },
         "open-settings": () => {
           window.dispatchEvent(new CustomEvent("kova-open-settings"));
-        },
-        "generate-image": () => {
-          navigate({ to: "/images" });
         },
         "toggle-sidebar": () => {
           if (document.querySelector('.kova-settings-dialog[role="dialog"]')) return;
@@ -286,6 +296,7 @@ export function AppShell({
     <div
       className="kova-app-shell kova-phone-workspace relative flex h-[100dvh] w-full overflow-hidden bg-[var(--surface-workspace)] text-foreground"
       data-ui="modern"
+      data-sidebar-ready={sidebarReady && sidebarLayoutSettled}
     >
       <Sidebar
         conversations={conversations}

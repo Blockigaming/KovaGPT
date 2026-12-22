@@ -37,9 +37,12 @@ test("archived collaboration remains readable but cannot post or delete", () => 
   assert.match(collaboration, /!readOnly && role !== "viewer"/);
   assert.match(collaboration, /!readOnly && \(comment.author_id/);
 });
-test("More actions opens existing named deletion and leave confirmations with exact opener restoration", () => {
-  assert.match(project, /<DropdownMenuItem onSelect=\{\(\) => openProjectDelete\(\)\}/);
-  assert.match(project, /projectActionTriggerRef.current = projectMoreRef.current/);
+test("Delete menu and existing leave controls preserve their named confirmations and opener restoration", () => {
+  assert.match(
+    project,
+    /<DropdownMenuItem disabled=\{!isOwner\} onSelect=\{\(\) => openProjectDelete\(\)\}/,
+  );
+  assert.match(project, /projectActionTriggerRef.current = trigger \?\? projectMoreRef.current/);
   assert.match(
     project,
     /restoreDialogFocus\(projectActionTriggerRef.current, projectActionUrlRef.current\)/,

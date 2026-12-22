@@ -14,11 +14,11 @@ test("unresolved account state renders a neutral shell on home and protected rou
     "@/lib/app-access-policy.mjs": { requiresAppAccount },
     "@/components/RouteLoading": { RouteLoading: "RouteLoading" },
   });
-  for (const path of ["/", "/library", "/projects"]) {
+  for (const path of ["/", "/library", "/projects", "/apps", "/scheduled-tasks"]) {
     pathname = path;
     const result = AppAccountGate({ children: "account-page" });
-    assert.equal(result.type, path === "/" ? "div" : "RouteLoading");
-    if (path !== "/") assert.equal(result.props.pathname, path);
+    assert.equal(result.type, "div");
+    assert.equal(result.props["aria-busy"], "true");
     status = { isLoaded: true, isSignedIn: true };
     assert.equal(AppAccountGate({ children: "account-page" }), "account-page");
     status = { isLoaded: false, isSignedIn: false };

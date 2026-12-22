@@ -278,7 +278,7 @@ test("desktop and compact headers contain Share and Activity only", () => {
   }
 });
 
-test("Activity omits empty inventory sections and retains explicit actions", () => {
+test("Activity omits empty inventory sections and creation controls", () => {
   const empty = fixture();
   const root = empty.render();
   const activity = nodes(root).find((node) => node.type === "PopoverContent");
@@ -288,8 +288,8 @@ test("Activity omits empty inventory sections and retains explicit actions", () 
     nodes(activity).filter((node) => node.props.className === "kova-activity-inventory").length,
     0,
   );
-  assert.ok(nodes(activity).some((node) => node.props["aria-label"] === "Create an output"));
-  assert.ok(nodes(activity).some((node) => node.props["aria-label"] === "Add source"));
+  assert.ok(!nodes(activity).some((node) => node.props["aria-label"] === "Create an output"));
+  assert.ok(!nodes(activity).some((node) => node.props["aria-label"] === "Add source"));
   assert.equal(
     nodes(activity).filter((node) => node.props.className === "kova-output-row").length,
     0,
@@ -327,7 +327,7 @@ test("temporary and signed-out Share requests explain restrictions without publi
   }
 });
 
-test("Activity keeps a collapsed section discoverable and hands off Library and outputs", () => {
+test("Activity keeps a collapsed inventory section discoverable without add buttons", () => {
   const f = fixture({
     conversation: {
       ...chat,
@@ -348,13 +348,12 @@ test("Activity keeps a collapsed section discoverable and hands off Library and 
     getButton("Outputs").props.children[1].props.className,
     "kova-activity-chevron is-collapsed",
   );
-  getButton("Create an output").props.onClick();
-  assert.equal(getButton("Create site"), undefined);
-  getButton("Create spreadsheet").props.onClick();
-  assert.deepEqual(f.calls, [["output", "xlsx"]]);
-  getButton("Add source").props.onClick();
-  getButton("Add from Library").props.onClick();
-  assert.deepEqual(f.calls.at(-1), ["library", target]);
+  assert.equal(getButton("Create an output"), undefined);
+  assert.equal(getButton("Add source"), undefined);
+  assert.equal(getButton("Create spreadsheet"), undefined);
+  getButton("Outputs").props.onClick();
+  assert.equal(getButton("Outputs").props["aria-expanded"], true);
+  assert.deepEqual(f.calls, []);
   let prevented = false;
   nodes(f.render())
     .find((node) => node.type === "PopoverContent")
@@ -363,7 +362,7 @@ test("Activity keeps a collapsed section discoverable and hands off Library and 
         prevented = true;
       },
     });
-  assert.equal(prevented, true);
+  assert.equal(prevented, false);
 });
 
 test("each Office type has 100 distinct starters and a real export format", () => {
@@ -706,5 +705,5 @@ test("touch Activity uses its own centered dialog while desktop keeps the anchor
   );
   dialog.props.onOpenChange(false);
   assert.equal(findDialog(touch.render()).props.open, false);
-  assert.equal(nodes(fixture().render()).filter((node) => node.type === "Popover").length, 3);
+  assert.equal(nodes(fixture().render()).filter((node) => node.type === "Popover").length, 1);
 });
