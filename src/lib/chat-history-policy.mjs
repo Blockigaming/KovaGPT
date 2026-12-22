@@ -1,10 +1,12 @@
-import { normalizeResponseFollowups } from "./response-followups.mjs";
+import { normalizeVoiceAcknowledgment } from "./voice/acknowledgment-transcript.mjs";
+import { normalizeResponseFollowups, STORED_FOLLOWUP_LIMIT } from "./response-followups.mjs";
 import {
   normalizeTaskCreatedReceipt,
   normalizeTaskCreationFailureReceipt,
 } from "./task-created-receipt.mjs";
 import { normalizeMemorySources } from "./memory-sources.mjs";
 import { normalizeSourceRetrievedAt } from "./response-source-time.mjs";
+import { consumerModel } from "./consumer-model-selection.mjs";
 
 export const CHAT_HISTORY_LIMITS = Object.freeze({
   snapshotBytes: 4 * 1024 * 1024,
@@ -29,7 +31,8 @@ const MODES = new Set([
 const object = (v) => v && typeof v === "object" && !Array.isArray(v);
 const text = (v, max) => typeof v === "string" && v.length <= max;
 const time = (v) => Number.isSafeInteger(v) && v >= 0 && v <= 8_640_000_000_000_000;
-const TERMINAL_ACTIVITY_STATUSES = new Set(["done", "failed", "canceled"]);
+const TERMINAL_ACTIVITY_STATUSES = new Set(["done", "failed", "canceled", "skipped", "partial"]);
+const activityNumber = (v, max) => Number.isSafeInteger(v) && v >= 0 && v <= max;
 const COMPOSER_TOOL_IDS = new Set([
   "web_search",
   "image",
@@ -84,7 +87,12 @@ function attachment(value) {
     if (value.kind === "text_file") {
       if (!text(value.content, 262144)) throw new Error("chat_history_invalid");
       result.content = value.content;
-    } else result.libraryItemId = chatHistoryUuid(value.libraryItemId);
+      if (value.pasted === true) result.pasted = true;
+    } else {
+      result.libraryItemId = chatHistoryUuid(value.libraryItemId);
+      if (value.libraryContentGeneration !== undefined)
+        result.libraryContentGeneration = chatHistoryUuid(value.libraryContentGeneration);
+    }
     if (value.fileType != null) {
       if (!text(value.fileType, 100)) throw new Error("chat_history_invalid");
       result.fileType = value.fileType;
@@ -150,10 +158,14 @@ export function normalizeChatHistory(value, ownerId) {
   )
     throw new Error("chat_history_invalid");
   const seen = new Set();
+  if (value.hostedModel !== undefined && !consumerModel(value.hostedModel))
+    throw new Error("chat_history_invalid");
   const result = {
     id: chatHistoryId(value.id),
     title: value.title,
     mode: value.mode === "pro" ? "max" : value.mode,
+    ...(value.hostedModel !== undefined ? { hostedModel: value.hostedModel } : {}),
+    ...(value.recommendedModelSelection === true ? { recommendedModelSelection: true } : {}),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
     messages: value.messages.map((message) => {
@@ -167,6 +179,15 @@ export function normalizeChatHistory(value, ownerId) {
       if (seen.has(id)) throw new Error("chat_history_invalid");
       seen.add(id);
       const item = { id, role: message.role, content: message.content };
+      if (message.createdAt !== undefined) {
+        if (!time(message.createdAt)) throw new Error("chat_history_invalid");
+        item.createdAt = message.createdAt;
+      }
+      if (message.workedMs !== undefined) {
+        if (message.role !== "assistant" || !time(message.workedMs))
+          throw new Error("chat_history_invalid");
+        item.workedMs = message.workedMs;
+      }
       if (message.voiceModelReceipt !== undefined) {
         if (
           message.role !== "assistant" ||
@@ -176,8 +197,15 @@ export function normalizeChatHistory(value, ownerId) {
           throw new Error("chat_history_invalid");
         item.voiceModelReceipt = message.voiceModelReceipt;
       }
+      const spoken =
+        message.role === "assistant"
+          ? normalizeVoiceAcknowledgment(message.voiceAcknowledgment)
+          : undefined;
+      if (spoken) item.voiceAcknowledgment = spoken;
       const followups =
-        message.role === "assistant" ? normalizeResponseFollowups(message.followups) : [];
+        message.role === "assistant"
+          ? normalizeResponseFollowups(message.followups, STORED_FOLLOWUP_LIMIT)
+          : [];
       if (followups.length) item.followups = followups;
       if (message.attachments !== undefined) {
         if (!Array.isArray(message.attachments) || message.attachments.length > 20)
@@ -224,7 +252,7 @@ export function normalizeChatHistory(value, ownerId) {
               text(v.label, 200),
           )
           .slice(0, 30)
-          .map(({ tool, label, status, taskReceipt, taskFailure }) => {
+          .map(({ tool, label, status, taskReceipt, taskFailure, ...extra }) => {
             const receipt =
               tool === "scheduled_task" && status === "done"
                 ? normalizeTaskCreatedReceipt(taskReceipt)
@@ -237,6 +265,13 @@ export function normalizeChatHistory(value, ownerId) {
               tool,
               label,
               status,
+              ...(text(extra.activityId, 160) ? { activityId: extra.activityId } : {}),
+              ...(text(extra.detail, 200) ? { detail: extra.detail } : {}),
+              ...(activityNumber(extra.count, 1e9) ? { count: extra.count } : {}),
+              ...(activityNumber(extra.total, 1e9) ? { total: extra.total } : {}),
+              ...(text(extra.parentId, 160) ? { parentId: extra.parentId } : {}),
+              ...(activityNumber(extra.durationMs, 864e5) ? { durationMs: extra.durationMs } : {}),
+              ...(activityNumber(extra.at, 1e7) ? { at: extra.at } : {}),
               ...(receipt ? { taskReceipt: receipt } : {}),
               ...(failure ? { taskFailure: failure } : {}),
             };

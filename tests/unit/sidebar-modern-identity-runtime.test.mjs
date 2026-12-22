@@ -56,6 +56,7 @@ const renderSidebar = (node, dependencies) =>
 const emptyState = enclosingExpression(classElement("kova-sidebar-empty"));
 const footer = classElement("kova-sidebar-footer");
 const shared = {
+  t: (text) => text,
   hideGuestLogin: false,
   CircleHelp: "CircleHelp",
   CreditCard: "CreditCard",
@@ -67,51 +68,62 @@ const shared = {
 };
 
 test("empty chat history reports one accurate state without duplicate guest copy", () => {
-  for (const [isLoaded, signedIn, expected] of [
+  for (const [isLoaded, signedIn, expected, chatsSyncing = false] of [
     [false, false, "Loading chats…"],
     [true, false, "Log in to view saved chats."],
     [true, true, "No saved chats yet."],
+    // Saved chats still syncing from the server are not an empty history.
+    [true, true, "Loading chats…", true],
   ]) {
     const tree = compile(`return (${emptyState});`, {
+      t: (value) => value,
       savedConversations: [],
       isLoaded,
       signedIn,
+      chatsSyncing,
     });
     assert.equal(text(tree), expected);
   }
   assert.equal(
     compile(`return (${emptyState});`, {
+      t: (value) => value,
       savedConversations: [{ id: "saved" }],
       isLoaded: true,
       signedIn: true,
     }),
     null,
   );
+  const source = read("src/components/Sidebar.tsx");
+  assert.match(
+    source,
+    /const chatsSyncing = signedIn && chatHistoryView\(user\?\.id \?\? null\)\?\.ready !== true;/,
+  );
 });
 
-test("guest sidebar exposes one Help action, Subscriptions and concise login", () => {
+test("guest sidebar exposes Help and concise login without subscription navigation", () => {
   const calls = [];
   const dependencies = {
     ...shared,
     isLoaded: true,
     signedIn: false,
-    closeAfterMobileNavigation: () => calls.push("close"),
+    cancelPendingSelection: () => calls.push("cancel-selection"),
+    closeAfterMobileNavigation: () => calls.push("cancel-selection"),
     onOpenHelp: () => calls.push("help"),
     onOpenSettings: (tab) => calls.push(tab),
   };
+  // Guests retain Help, while signed-in Help is only in the account menu.
   assert.doesNotMatch(read("src/components/Sidebar.tsx"), /className="kova-sidebar-help"/);
   const tree = renderSidebar(footer, dependencies);
   const helpButtons = all(tree).filter((node) => node.type === "button" && text(node) === "Help");
   assert.equal(helpButtons.length, 1);
   helpButtons[0].props.onClick();
-  assert.deepEqual(calls, ["close", "help"]);
-  assert.equal(all(tree).find((node) => node.type === "a").props.href, "/pricing");
-  assert.ok(all(tree).some((node) => node.type === "a" && text(node) === "Subscriptions"));
+  assert.deepEqual(calls, ["cancel-selection", "help"]);
+  assert.ok(!all(tree).some((node) => node.type === "a" && text(node) === "Subscriptions"));
   assert.ok(all(tree).some((node) => node.type === "button" && text(node) === "Log in"));
   assert.ok(!all(tree).some((node) => node.props["aria-label"] === "Account menu"));
 });
 
-test("homepage can omit its duplicate guest login while preserving Help and Subscriptions", () => {
+test("homepage can omit duplicate guest login while preserving Help", () => {
   const tree = renderSidebar(footer, {
     ...shared,
     hideGuestLogin: true,
@@ -123,7 +135,7 @@ test("homepage can omit its duplicate guest login while preserving Help and Subs
   });
   assert.ok(!all(tree).some((node) => node.type === "button" && text(node) === "Log in"));
   assert.ok(all(tree).some((node) => node.type === "button" && text(node) === "Help"));
-  assert.ok(all(tree).some((node) => node.type === "a" && text(node) === "Subscriptions"));
+  assert.ok(!all(tree).some((node) => node.type === "a" && text(node) === "Subscriptions"));
 });
 
 const mobileDeclaration = findNode(
@@ -139,21 +151,24 @@ function renderTopbar(props = {}, user = { isLoaded: true, isSignedIn: false }) 
     useUser: () => user,
     clerkEnabled: true,
     ...Object.fromEntries(
-      ["PanelLeft", "MessageCircleOff", "Sliders", "SquarePen", "SignInButton", "SignUpButton"].map(
-        (name) => [name, name],
-      ),
+      [
+        "PanelLeft",
+        "List",
+        "MessageCircleOff",
+        "Sliders",
+        "SquarePen",
+        "SignInButton",
+        "SignUpButton",
+      ].map((name) => [name, name]),
     ),
   });
 }
 
-test("mobile home names KovaGPT and preserves specific destination and conversation titles", () => {
+test("mobile navigation uses the KovaGPT brand for every destination", () => {
   for (const [title, expected] of [
     [undefined, "KovaGPT"],
-    ["Projects", "Projects"],
-    [
-      "A saved conversation with a long descriptive title",
-      "A saved conversation with a long descriptive title",
-    ],
+    ["Projects", "KovaGPT"],
+    ["A saved conversation with a long descriptive title", "KovaGPT"],
   ]) {
     const tree = renderTopbar({ title });
     const heading = all(tree).find((node) => "data-kova-navigation-heading" in node.props);
@@ -165,7 +180,12 @@ test("mobile home names KovaGPT and preserves specific destination and conversat
 test("mobile menu and new-chat actions preserve callbacks and expose the controlled drawer", () => {
   const calls = [];
   const tree = renderTopbar(
-    { onOpenSidebar: () => calls.push("menu"), onNewChat: () => calls.push("new") },
+    {
+      onOpenSidebar: () => calls.push("menu"),
+      onNewChat: () => calls.push("new"),
+      // Home shows the temporary-chat hat instead; New chat appears inside a chat.
+      chatStarted: true,
+    },
     { isLoaded: true, isSignedIn: true },
   );
   const menu = all(tree).find((node) => node.props["aria-label"] === "Open menu");

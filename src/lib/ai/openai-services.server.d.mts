@@ -46,7 +46,8 @@ export function createOpenAiServices(input: {
     query: string,
     options?: ServiceOptions & {
       limit?: number;
-      onActivity?: (delta: Record<string, unknown>) => void;
+      wantsNews?: boolean;
+      onWebsite?: (activity: import("./provider-activity.mjs").WebsiteActivity) => void;
     },
   ): Promise<{
     sources: { url: string; title: string }[];

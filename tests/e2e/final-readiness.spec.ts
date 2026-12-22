@@ -39,12 +39,19 @@ test("keyboard users can dismiss menus and dialogs with focus restoration", asyn
   }
 
   const settings = await openCurrentSettings(page);
-  await expect(page).toHaveURL(/\/settings(?:\/[^?#]+)?(?:[?#]|$)/);
-  await expect(settings).toBeVisible();
+  await expect(settings).toHaveAttribute("role", "dialog");
+  await expect(page).toHaveURL(/\/$/);
   await page.keyboard.press("Escape");
-  await expect(settings).toBeVisible();
-  await page.goBack();
-  await waitForKovaHydration(page);
+  await expect(settings).toBeHidden();
+  if (width < 1024) {
+    const navigation = page.getByRole("dialog", { name: "Primary navigation" });
+    await expect(navigation).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(navigation).toBeHidden();
+    await expect(page.getByRole("button", { name: "Open menu", exact: true })).toBeFocused();
+  } else {
+    await expect(page.getByRole("button", { name: "Account menu", exact: true })).toBeFocused();
+  }
   const expand = page.getByRole("button", { name: "Expand input", exact: true });
   await expand.focus();
   await expand.press("Enter");

@@ -21,6 +21,7 @@ export type RouteInput = {
   task: RouterTask;
   utilityTask?: UtilityTask | string;
   mode?: string;
+  hostedModel?: import("../consumer-model-selection.mjs").ConsumerModelId;
   tier?: "free" | "plus" | "pro" | "business";
   deepMode?: boolean;
   hasImages?: boolean;
@@ -56,3 +57,5 @@ export function scoreComplexity(
 export function routeModel(input: RouteInput): RouteDecision;
 
 export function freeModeUpgradeRequired(tier: string, mode: string, deepMode?: boolean): boolean;
+
+export function modeUpgradeRequired(tier: string, mode: string, deepMode?: boolean): boolean;

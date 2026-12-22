@@ -5,7 +5,7 @@ import test from "node:test";
 const read = (path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8");
 
 const callerPaths = [
-  "src/components/ArchivedChatsDialog.tsx",
+  "src/components/SettingsDialog.tsx",
   "src/components/WorkspaceIntelligence.tsx",
   "src/routes/context-packs.tsx",
   "src/routes/knowledge-graph.tsx",
@@ -20,12 +20,9 @@ test("all remaining local chat callers carry the resolved principal", async () =
   );
 
   assert.match(archived, /loadArchivedConversations\(userKey\)/);
+  assert.match(archived, /saveConversations\(userKey, conversations\)/);
   assert.match(archived, /saveArchivedConversations\(userKey, \[\]\)/);
-  assert.equal(
-    (archived.match(/removeArchivedConversation\(userKey, chat\.id\)/g) ?? []).length,
-    2,
-  );
-  assert.match(archived, /archiveState\.principal === principal/);
+  assert.doesNotMatch(archived, /<ArchivedChatsPanel/);
 
   assert.match(intelligence, /loadConversations\(userKey\)/);
   assert.match(intelligence, /savePendingActive\(userKey, item\.id\)/);
@@ -41,9 +38,12 @@ test("all remaining local chat callers carry the resolved principal", async () =
   assert.match(graph, /graphState\.principal === principal/);
 
   assert.match(library, /loadConversations\(userKey\)/);
-  assert.match(library, /moveChatToTrash\(userKey, chat, chats, isCurrent\)/);
-  assert.match(library, /saveDraft\(userKey, null, context\)/);
-  assert.match(library, /clearPendingActive\(userKey\)/);
+  assert.match(library, /permanentlyDeleteChat\(userKey, chat, isCurrent\)/);
+  assert.match(library, /stageFreshChatContext\(userKey,/);
+  assert.match(
+    await read("src/routes/index.tsx"),
+    /parseFreshChatContext\(value, userKey\)[\s\S]*?clearPendingActive\(userKey\)/,
+  );
   assert.match(library, /itemState\.principal === principal/);
   assert.match(library, /principalRef\.current !== principal/);
   assert.match(
@@ -60,7 +60,7 @@ test("all remaining local chat callers carry the resolved principal", async () =
   assert.match(detail, /item: status === "ready" \? state!\.item : null/);
   assert.match(
     library,
-    /setPreviewItem\(null\);\s*setStorageDetailsOpen\(false\);\s*previewReturnFocusRef\.current = null;\s*previewOriginRef\.current = null;\s*detailHistoryRef\.current = null;\s*setSelected\(\[\]\);\s*setLoadError\(null\);[\s\S]*\}, \[favoritesKey, principal\]\)/,
+    /setPreviewItem\(null\);\s*setShareItemTarget\(null\);\s*shareItemOriginRef\.current = null;\s*setStorageDetailsOpen\(false\);\s*previewReturnFocusRef\.current = null;\s*previewOriginRef\.current = null;\s*detailHistoryRef\.current = null;\s*setSelected\(\[\]\);\s*setLoadError\(null\);[\s\S]*\}, \[favoritesKey, principal\]\)/,
   );
 
   assert.match(summary, /loadConversations\(userKey\)/);

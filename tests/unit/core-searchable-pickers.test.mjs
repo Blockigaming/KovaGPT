@@ -279,7 +279,7 @@ function renderElement(element, values) {
   return context.result;
 }
 
-test("Settings retains all primary sections and includes a legacy current section through selectTab", () => {
+test("Settings retains every destination and includes a legacy current section through selectTab", () => {
   const path = "src/components/SettingsDialog.tsx";
   const element = pickerElements(path)[0];
   const changes = [];
@@ -304,23 +304,32 @@ test("Settings retains all primary sections and includes a legacy current sectio
   });
   assert.equal(normal.props.options.length, 8);
   const pageGroups = source(path)
-    .split("const pageGroups: TabGroup[] = [")[1]
-    .split("const groups")[0];
+    .split("const destinationGroups: TabGroup[] = [")[1]
+    .split("const destinations")[0];
   assert.deepEqual(
     [...pageGroups.matchAll(/\bv: "([^"]+)"/g)].map((match) => match[1]),
     [
-      "personalization",
-      "appearance",
       "general",
-      "memory",
-      "security",
-      "storage",
+      "appearance",
       "notifications",
+      "personalization",
+      "security",
+      "email",
+      "parental",
+      "voice",
+      "storage",
+      "data",
+      "memory",
+      "shortcuts",
+      "usage",
       "linked",
       "cloud-browser",
-      "data",
-      "usage",
+      "family",
+      "location",
       "billing",
+      "report",
+      "help",
+      "logout",
     ],
   );
 });
@@ -370,66 +379,11 @@ test("Project and Work dynamic pickers retain ids, disabled state, placeholders 
   );
 });
 
-test("Scheduled Task dynamic pickers preserve file additions, consent reset, grant invalidation and source ids", () => {
-  const elements = pickerElements("src/components/ScheduledTaskEditor.tsx");
-  assert.equal(elements.length, 4);
-  const refs = [];
-  const fileValues = {
-    control: "field",
-    options: [{ id: "file-id", label: "Notes", projectId: "project-id" }],
-    refs,
-    kind: "project_file",
-    setRefs: (updater) => refs.push(...updater([])),
-  };
-  const file = renderElement(elements[0], fileValues);
-  assert.equal(file.props.value, "");
-  file.props.onValueChange("file-id");
-  assert.equal(refs[0].kind, "project_file");
-  assert.equal(refs[0].id, "file-id");
-  assert.equal(refs[0].projectId, "project-id");
-  const changes = [];
-  const connections = [{ id: "connection-id", provider: "gmail", label: "Work account" }];
-  const connection = renderElement(elements[1], {
-    control: "field",
-    connections,
-    connectionId: "",
-    setConnectionId: (value) => changes.push(["connection", value]),
-    setConnectionConsent: (value) => changes.push(["consent", value]),
-  });
-  connection.props.onValueChange("connection-id");
-  assert.deepEqual(changes, [
-    ["connection", "connection-id"],
-    ["consent", false],
-  ]);
-  const resourceRead = { current: 2 };
-  const approval = renderElement(elements[2], {
-    control: "field",
-    resourceRead,
-    connections,
-    grants: [{ id: "grant-id", provider: "gmail", connection_ref: "connection-id" }],
-    grantId: "",
-    setGrantId: (value) => changes.push(["grant", value]),
-    setResources: (value) => changes.push(["resources", value.length]),
-    setResource: (value) => changes.push(["resource", value]),
-    setResourceCursor: (value) => changes.push(["cursor", value]),
-  });
-  approval.props.onValueChange("grant-id");
-  assert.equal(resourceRead.current, 3);
-  assert.equal(approval.props.options[0].label, "gmail · Work account");
-  assert.deepEqual(changes.slice(2), [
-    ["grant", "grant-id"],
-    ["resources", 0],
-    ["resource", ""],
-    ["cursor", null],
-  ]);
-  const resource = renderElement(elements[3], {
-    control: "field",
-    resource: "",
-    resources: [{ id: "source-id", label: "Inbox" }],
-    setResource: (value) => changes.push(["resource", value]),
-  });
-  resource.props.onValueChange("source-id");
-  assert.deepEqual(changes.at(-1), ["resource", "source-id"]);
+test("Scheduled Task editor has no context or connection pickers", () => {
+  assert.equal(pickerElements("src/components/ScheduledTaskEditor.tsx").length, 0);
+  const editor = source("src/components/ScheduledTaskEditor.tsx");
+  assert.doesNotMatch(editor, /Saved chat or uploaded context|Connected sources and event filters/);
+  assert.match(editor, /contextRefs: refs/);
 });
 
 const branches = (count) =>
@@ -453,6 +407,41 @@ function branchHarness(mobile, messages = []) {
     },
   });
 }
+
+test("ordinary chats never display a phantom Original branch while loading or after root creation", () => {
+  for (const mobile of [false, true]) {
+    const render = branchHarness(mobile);
+    const root = { ...branches(1)[0], label: "Original" };
+    const props = { onActivate: async () => true };
+    for (const loading of [false, true]) {
+      assert.equal(render({ ...props, branches: [], activeBranch: null, loading }), null);
+      assert.equal(render({ ...props, branches: [root], activeBranch: root, loading }), null);
+    }
+    let retried = 0;
+    const failure = render({
+      ...props,
+      branches: [],
+      activeBranch: null,
+      error: "Branches could not be loaded.",
+      onRetry: () => retried++,
+    });
+    assert.equal(find(failure, "span")[0].props.role, "alert");
+    assert.equal(find(failure, "button").length, 1);
+    find(failure, "button")[0].props.onClick();
+    assert.equal(retried, 1);
+    const realBranches = render({
+      ...props,
+      branches: [root, branches(2)[1]],
+      activeBranch: root,
+    });
+    const trigger = find(realBranches, "button").find(
+      (node) => node.props["aria-label"] === "Chat branch: Branches. Change branch",
+    );
+    assert.ok(trigger);
+    assert.equal(text(trigger).trim(), "Branches");
+    assert.match(text(realBranches), /Original/);
+  }
+});
 
 test("desktop and mobile branches search only above seven choices with original identities and active guards", () => {
   for (const mobile of [false, true]) {
@@ -591,4 +580,35 @@ test("searchable selectors retain the reference row density and coarse-pointer t
   assert.match(picker, /className="min-h-8 \[@media\(pointer:coarse\)\]:min-h-11"/);
   const css = source("src/styles/spec400-system.css");
   assert.doesNotMatch(css, /body \[role="option"\][^{]*\{[^}]*min-height:\s*44px/s);
+});
+
+test("the searchable popup shrinks to the room left on screen so the list never runs off the bottom", () => {
+  const render = harness(pickerPath, "SearchablePicker");
+  const tree = render({
+    options: options(12),
+    value: "",
+    onValueChange: () => {},
+    placeholder: "Choose a topic",
+    searchLabel: "Search topics",
+    id: "topic-picker",
+  });
+  assert.equal(tree.type, "Popover");
+  const content = find(tree, "PopoverContent")[0];
+  const contentClass = String(content.props.className);
+  assert.match(contentClass, /max-h-\[var\(--radix-popover-content-available-height\)\]/);
+  assert.match(contentClass, /(^|\s)flex(\s|$)/);
+  assert.match(contentClass, /(^|\s)flex-col(\s|$)/);
+  assert.match(contentClass, /(^|\s)overflow-hidden(\s|$)/);
+  const listRender = harness(pickerPath, "SearchablePickerList");
+  const listTree = listRender({
+    options: options(12),
+    value: "",
+    onValueChange: () => {},
+    searchLabel: "Search topics",
+  });
+  assert.match(String(listTree.props.className), /(^|\s)min-h-0(\s|$)/);
+  assert.match(String(listTree.props.className), /(^|\s)flex-auto(\s|$)/);
+  const commandList = find(listTree, "CommandList")[0];
+  assert.match(String(commandList.props.className), /(^|\s)min-h-0(\s|$)/);
+  assert.match(String(commandList.props.className), /(^|\s)flex-auto(\s|$)/);
 });

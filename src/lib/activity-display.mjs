@@ -20,23 +20,3 @@ export function activityHostname(value) {
     return undefined;
   }
 }
-const services = [
-  ["gmail", "Gmail", "mail.google.com"],
-  ["calendar", "Google Calendar", "calendar.google.com"],
-  ["drive", "Google Drive", "drive.google.com"],
-  ["github", "GitHub", "github.com"],
-  ["notion", "Notion", "notion.so"],
-  ["slack", "Slack", "slack.com"],
-  ["outlook", "Outlook", "outlook.com"],
-  ["linear", "Linear", "linear.app"],
-  ["salesforce", "Salesforce", "salesforce.com"],
-  ["sharepoint", "SharePoint", "sharepoint.com"],
-  ["teams", "Microsoft Teams", "teams.microsoft.com"],
-];
-export function connectorActivity(name) {
-  const tool = String(name).toLowerCase();
-  const service = services.find(([key]) => tool.includes(key));
-  const title = service?.[1] ?? "connected service";
-  const verb = /search|list|find|query/.test(tool) ? "Searching" : "Reading";
-  return { label: `${verb} ${title}…`, done: `Checked ${title}`, hostname: service?.[2] };
-}

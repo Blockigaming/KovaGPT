@@ -11,7 +11,9 @@ import {
   applyChatHistoryPage,
   resolveChatHistoryConflict,
   restoreChatHistoryState,
+  chatHistoryHash,
 } from "../../src/lib/chat-history-state.mjs";
+import { normalizeResponseFollowups } from "../../src/lib/response-followups.mjs";
 import { createChatHistoryController } from "../../src/lib/chat-history-controller.mjs";
 import { normalizeChatHistory } from "../../src/lib/chat-history-policy.mjs";
 const OWNER = "123e4567-e89b-42d3-a456-426614174000",
@@ -95,6 +97,41 @@ test("legacy migration requires an explicit choice and Temporary chats have no o
 });
 test("legacy Pro history is accepted and normalized to Max", () => {
   assert.equal(normalizeChatHistory({ ...chat(), mode: "pro" }, OWNER).mode, "max");
+});
+test("Library generations remain attached across durable history without forcing them onto legacy references", () => {
+  const attachment = {
+    kind: "library_file",
+    name: "inventory.csv",
+    libraryItemId: OTHER,
+    libraryContentGeneration: EPOCH,
+  };
+  const value = { ...chat(), messages: [{ ...chat().messages[0], attachments: [attachment] }] };
+  assert.deepEqual(normalizeChatHistory(value, OWNER).messages[0].attachments[0], attachment);
+  const legacy = { ...attachment };
+  delete legacy.libraryContentGeneration;
+  assert.deepEqual(
+    normalizeChatHistory(
+      { ...value, messages: [{ ...value.messages[0], attachments: [legacy] }] },
+      OWNER,
+    ).messages[0].attachments[0],
+    legacy,
+  );
+  assert.throws(
+    () =>
+      normalizeChatHistory(
+        {
+          ...value,
+          messages: [
+            {
+              ...value.messages[0],
+              attachments: [{ ...attachment, libraryContentGeneration: "invalid" }],
+            },
+          ],
+        },
+        OWNER,
+      ),
+    /chat_history_invalid/,
+  );
 });
 test("history carries only bounded assistant voice receipts; speech must still verify their signature", () => {
   const receipt = `${"a".repeat(64)}.${"b".repeat(43)}`;
@@ -356,11 +393,13 @@ test("durable reload rejects foreign owner, altered body hashes and Temporary sn
   await assert.rejects(restoreChatHistoryState(temporary, OWNER), /invalid/);
 });
 function controllerHarness(transport, commitDevice = async () => {}) {
+  let clock = Date.now();
   const abort = new AbortController(),
     changes = [],
     statuses = [];
   const controller = createChatHistoryController({
     ownerId: OWNER,
+    now: () => clock,
     signal: abort.signal,
     loadDevice: async () => null,
     commitDevice,
@@ -369,7 +408,15 @@ function controllerHarness(transport, commitDevice = async () => {}) {
     changed: (value) => changes.push(value),
     status: (value) => statuses.push(value),
   });
-  return { controller, abort, changes, statuses };
+  return {
+    controller,
+    abort,
+    changes,
+    statuses,
+    advance: (ms = 61000) => {
+      clock += ms;
+    },
+  };
 }
 test("local editor dirtiness aborts a pending cloud commit before it can replace the draft", async () => {
   const begun = defer();
@@ -451,6 +498,8 @@ test("lost accepted response is reconciled by mutation identity without a duplic
   h.controller.markDirty();
   await h.controller.write([chat()], false);
   await h.controller.pump();
+  assert.ok(h.controller.retryDelay > 0);
+  h.advance();
   await h.controller.pump();
   assert.equal(writes, 1);
   assert.equal(h.controller.getState().records.chat.dirty, false);
@@ -535,4 +584,95 @@ test("delayed archive followed by an already-captured autosave cannot unarchive 
   await h.controller.write([], false, true);
   assert.ok(h.controller.getState().records.chat.local);
   assert.equal(h.controller.getState().records.chat.archived, true);
+});
+
+test("rate-limit responses respect Retry-After without discarding pending changes", async () => {
+  let calls = 0;
+  const h = controllerHarness(async () => {
+    calls++;
+    throw Object.assign(new Error("chat_history_rate_limited"), { status: 429, retryAfter: 60 });
+  });
+  await h.controller.initialize();
+  await h.controller.pump();
+  await h.controller.pump();
+  assert.equal(calls, 1);
+  assert.equal(h.controller.retryDelay, 60000);
+  assert.equal(h.statuses.at(-1).phase, "rate_limited");
+  h.advance(60001);
+  await h.controller.pump();
+  assert.equal(calls, 2);
+});
+
+test("confirmed permanent deletion rebases over concurrent cloud edits without restoring content", async () => {
+  let state = await applyChatHistoryPage(await loaded(), page([row(chat())]));
+  state = await updateChatHistoryList(state, [], false);
+  state = await applyChatHistoryPage(state, page([row(chat("chat", "new cloud edit"), 2, 2)]));
+  assert.equal(state.records.chat.local, null);
+  assert.equal(state.records.chat.conflict, null);
+  assert.equal(nextChatHistoryRequest(state).payload, null);
+  assert.equal(nextChatHistoryRequest(state).expectedRevision, 2);
+});
+
+test("large initial history pulls stay below the deployed per-minute read allowance", async () => {
+  let reads = 0;
+  const h = controllerHarness(async () => {
+    reads++;
+    return page([row(chat(`chat-${reads}`), 1, reads)], {
+      hasMore: reads < 100,
+      currentVersion: 100,
+    });
+  });
+  await h.controller.initialize();
+  await h.controller.pump();
+  assert.equal(reads, 12);
+  assert.equal(h.controller.retryDelay, 8000);
+  for (let i = 0; i < 7; i++) {
+    h.advance(7999);
+    await h.controller.pump();
+    assert.equal(reads, (i + 1) * 12);
+    h.advance(1);
+    await h.controller.pump();
+  }
+  assert.equal(reads, 96);
+  assert.equal(h.controller.getState().cursor, 96);
+  h.advance(8000);
+  await h.controller.pump();
+  assert.equal(reads, 100);
+  assert.equal(h.controller.getState().complete, true);
+  assert.equal(h.statuses.at(-1).phase, "saved");
+});
+
+test("chats saved with three follow-ups before the two-suggestion limit still restore", async () => {
+  const followups = ["Show an example", "Compare the options", "Explain the risks"];
+  // Exactly what earlier clients wrote to the device: the payload and its hash
+  // both include the third suggestion.
+  const payload = {
+    ...chat(),
+    messages: [{ id: "m", role: "assistant", content: "answer", followups }],
+  };
+  const localHash = await chatHistoryHash(payload);
+  const stored = {
+    ...createChatHistoryState(OWNER),
+    epoch: EPOCH,
+    cursor: 1,
+    records: {
+      chat: {
+        id: "chat",
+        revision: 1,
+        serverHash: localHash,
+        local: payload,
+        archived: false,
+        localHash,
+        dirty: false,
+        migration: false,
+        request: null,
+        conflict: null,
+      },
+    },
+  };
+  const restored = await restoreChatHistoryState(stored, OWNER);
+  assert.deepEqual(restored.records.chat.local.messages[0].followups, followups);
+  assert.equal(restored.records.chat.localHash, localHash);
+  // Screens and newly completed replies still offer only two.
+  assert.deepEqual(normalizeResponseFollowups(followups), followups.slice(0, 2));
 });

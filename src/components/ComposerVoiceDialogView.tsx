@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import type { ComponentPropsWithoutRef, CSSProperties, ReactNode } from "react";
 import { AudioLines, Info, Loader2, X } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -28,12 +28,18 @@ export interface ComposerVoiceDialogViewProps {
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus?: ComponentPropsWithoutRef<typeof DialogContent>["onCloseAutoFocus"];
   phase: ComposerVoicePhase;
+  startingVoice?: boolean;
+  glowStyle?: CSSProperties;
   mode?: "dictate" | "voice";
   voiceReply?: string;
   status: string;
   availability: ComposerVoiceAvailability;
   hasTranscript: boolean;
+  handsFreeListening?: boolean;
+  canFinishVoiceTurn?: boolean;
   microphoneAvailable?: boolean;
+  microphoneMuted?: boolean;
+  microphoneControl?: ReactNode;
   replyAvailable?: boolean;
   error?: string;
   voicePicker?: ReactNode;
@@ -53,12 +59,18 @@ export function ComposerVoiceDialogView({
   onOpenChange,
   onCloseAutoFocus,
   phase,
+  startingVoice = false,
+  glowStyle,
   mode = "dictate",
   voiceReply,
   status,
   availability,
   hasTranscript,
+  handsFreeListening = false,
+  canFinishVoiceTurn = true,
   microphoneAvailable = true,
+  microphoneMuted = false,
+  microphoneControl,
   replyAvailable = true,
   error,
   voicePicker,
@@ -81,7 +93,8 @@ export function ComposerVoiceDialogView({
     Boolean(voiceReply) ||
     phase === "speaking" ||
     hasError;
-  const compact = !ready || (hasError && !hasTranscript && !audioPlayer && !voiceReply);
+  const compact =
+    !startingVoice && (!ready || (hasError && !hasTranscript && !audioPlayer && !voiceReply));
   const title = hasError
     ? "Voice needs attention"
     : availability === "checking"
@@ -99,7 +112,9 @@ export function ComposerVoiceDialogView({
               : availability === "error"
                 ? "Voice couldn’t connect"
                 : phase === "recording"
-                  ? "Recording"
+                  ? microphoneMuted
+                    ? "Microphone muted"
+                    : "Recording"
                   : phase === "requesting"
                     ? "Allow microphone access"
                     : phase === "stopping" || phase === "transcribing"
@@ -142,15 +157,21 @@ export function ComposerVoiceDialogView({
                 : phase === "idle" && !hasTranscript && !audioPlayer
                   ? microphoneAvailable
                     ? mode === "voice"
-                      ? "Start a voice conversation. Finish each turn to send it, then hear the saved reply. Stop ends microphone access and playback."
+                      ? "Voice listens and responds turn by turn. Silence detection can finish a turn automatically; Stop ends the conversation."
                       : "Speak, review your words, then add them to chat."
                     : replyAvailable
                       ? "Listen to a completed reply using your selected voice."
                       : "Recording and reply playback are unavailable right now."
                   : phase === "recording"
-                    ? mode === "voice"
-                      ? "Finish turn sends this recording through transcription and your chat. Stop ends the session and discards the current recording."
-                      : "Stop when you’re ready to turn your recording into text."
+                    ? microphoneMuted
+                      ? "Unmute the microphone to keep talking."
+                      : mode === "voice"
+                        ? handsFreeListening
+                          ? canFinishVoiceTurn
+                            ? "Pause to send your turn, or press Finish turn."
+                            : "Pause after speaking to send your turn automatically."
+                          : "Listening now. Press Finish turn when you finish speaking; Stop ends the conversation."
+                        : "Stop when you’re ready to turn your recording into text."
                     : phase === "requesting"
                       ? "Your browser will ask before the microphone can start."
                       : phase === "stopping" || phase === "transcribing"
@@ -165,7 +186,7 @@ export function ComposerVoiceDialogView({
                               ? "Your completed reply is being prepared for playback."
                               : hasTranscript
                                 ? mode === "voice"
-                                  ? "Review the transcript and saved reply in chat. Start begins a new turn."
+                                  ? "Your previous turn is saved in chat. The microphone resumes after Kova finishes speaking, or you can restart manually."
                                   : "Make any changes before adding this to your chat."
                                 : "Press play to hear your completed reply.");
 
@@ -176,6 +197,8 @@ export function ComposerVoiceDialogView({
         data-ui-reference="chatgpt-separate-voice"
         data-voice-availability={availability}
         data-voice-phase={phase}
+        data-voice-starting={startingVoice || undefined}
+        data-voice-mode={mode}
         data-voice-review={hasTranscript || Boolean(audioPlayer) ? "true" : "false"}
         data-voice-content-first={contentFirst ? "true" : "false"}
         data-voice-compact={compact ? "true" : "false"}
@@ -186,29 +209,36 @@ export function ComposerVoiceDialogView({
           <DialogTitle className="kova-voice-title">
             <AudioLines aria-hidden="true" /> {mode === "voice" ? "Voice" : "Dictate"}
           </DialogTitle>
-          {voicePicker && <div className="kova-voice-picker">{voicePicker}</div>}
+          {!startingVoice && voicePicker && <div className="kova-voice-picker">{voicePicker}</div>}
         </div>
 
         <div className="kova-voice-body">
           <div className="kova-voice-canvas">
-            {ready && !contentFirst && (
+            {(startingVoice || (ready && !contentFirst)) && (
               <svg
                 className="kova-voice-mark"
+                style={glowStyle}
                 viewBox="0 0 200 200"
                 aria-hidden="true"
                 focusable="false"
               />
             )}
-            <h2 className="kova-voice-heading">{title}</h2>
+            <h2 className={startingVoice ? "kova-voice-heading sr-only" : "kova-voice-heading"}>
+              {startingVoice ? "Starting Voice…" : title}
+            </h2>
             <DialogDescription
               className={
-                hasError ? "kova-voice-description kova-voice-error" : "kova-voice-description"
+                startingVoice
+                  ? "sr-only"
+                  : hasError
+                    ? "kova-voice-description kova-voice-error"
+                    : "kova-voice-description"
               }
               role={hasError ? "alert" : undefined}
             >
-              {description}
+              {startingVoice ? "Connecting Voice and preparing your microphone." : description}
             </DialogDescription>
-            {(ready || availability === "checking") && !hasError && (
+            {!startingVoice && (ready || availability === "checking") && !hasError && (
               <p
                 className={
                   phase === "idle" && ready ? "kova-voice-status sr-only" : "kova-voice-status"
@@ -219,7 +249,7 @@ export function ComposerVoiceDialogView({
                 {(processing || availability === "checking") && (
                   <Loader2 className="animate-spin" aria-hidden="true" />
                 )}
-                {phase === "recording" && (
+                {phase === "recording" && !microphoneMuted && (
                   <span className="kova-voice-recording-dot" aria-hidden="true" />
                 )}
                 {ready ? status : "Checking voice availability…"}
@@ -227,13 +257,13 @@ export function ComposerVoiceDialogView({
             )}
           </div>
 
-          {ready && voiceReply && (
+          {ready && !startingVoice && voiceReply && (
             <div className="kova-voice-transcript">
               <h3>Latest saved reply</h3>
               <p className="whitespace-pre-wrap break-words">{voiceReply}</p>
             </div>
           )}
-          {ready && transcriptReview && (
+          {ready && !startingVoice && transcriptReview && (
             <div className="kova-voice-transcript">{transcriptReview}</div>
           )}
           {availabilityRetry && <div className="kova-voice-retry">{availabilityRetry}</div>}
@@ -242,9 +272,10 @@ export function ComposerVoiceDialogView({
         </div>
 
         <div className="kova-voice-bottom">
-          {ready && (retryControl || cancelControl) && (
+          {ready && (retryControl || cancelControl || microphoneControl) && (
             <div className="kova-voice-recovery">
               {retryControl && <div className="kova-voice-retry-control">{retryControl}</div>}
+              {microphoneControl}
               {cancelControl}
             </div>
           )}
@@ -252,11 +283,11 @@ export function ComposerVoiceDialogView({
             <div className="kova-voice-use-transcript">{useTranscriptControl}</div>
           )}
           <div className="kova-voice-dock">
-            {ready && recordingControl && (
+            {ready && !startingVoice && recordingControl && (
               <div className="kova-voice-record-control">{recordingControl}</div>
             )}
             <button type="button" className="kova-voice-close" onClick={() => onOpenChange(false)}>
-              {ready ? (
+              {ready || startingVoice ? (
                 <>
                   <X aria-hidden="true" />
                   <span className="sr-only">Close</span>
@@ -266,16 +297,16 @@ export function ComposerVoiceDialogView({
               )}
             </button>
           </div>
-          {ready && (
+          {ready && !startingVoice && (
             <p className="kova-voice-limit">
               {ready && microphoneAvailable
                 ? mode === "voice"
-                  ? "Up to 59 seconds per turn · Finish turn to send · Stop ends Voice"
+                  ? "Live conversation · Stop ends Voice"
                   : "Up to 59 seconds · Stop to transcribe"
                 : "Your conversation is here when you’re ready"}
             </p>
           )}
-          {ready && (
+          {ready && !startingVoice && (
             <div className="kova-voice-footnote">
               <div
                 className="kova-voice-model-control"
@@ -292,7 +323,7 @@ export function ComposerVoiceDialogView({
                 )}
               </div>
               <div className="kova-voice-secondary-control">
-                {ready && (
+                {ready && !startingVoice && (
                   <Popover>
                     <PopoverTrigger asChild>
                       <button
@@ -307,7 +338,7 @@ export function ComposerVoiceDialogView({
                       <p className="kova-voice-popover-title">How your audio is processed</p>
                       <p>
                         {mode === "voice"
-                          ? "After explicit Start, Finish turn or the 59-second limit sends your recording to ElevenLabs for transcription. The transcript is submitted through your chat and saved to history; the saved reply is then sent to ElevenLabs for speech. The microphone restarts after actual playback ends. Stop or Close ends the session. Recordings are limited to 8 MB."
+                          ? "After you start Voice, the microphone listens for speech and a pause. Each completed turn is sent to ElevenLabs for transcription, answered using your chat model, and spoken through ElevenLabs. The microphone resumes after playback finishes. You may manually Finish turn; Stop or Close ends the session. Recordings are limited to 8 MB and 59 seconds per turn."
                           : "When you stop or reach 59 seconds, your recording is sent to ElevenLabs for transcription. Reply text is sent there when you choose to hear it aloud. Cancel before stopping to discard audio. Recordings are limited to 8 MB."}
                       </p>
                       <p>

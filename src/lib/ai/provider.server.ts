@@ -4,6 +4,12 @@ import { meterProviderRequest } from "@/lib/pricing/developer-billing.server";
 
 import { responsesStreamToChatStream } from "@/lib/ai/responses-compat.server.mjs";
 import { getAiRuntimeConfig } from "@/lib/ai/config.server";
+import {
+  isKovaHostedModelId,
+  prepareKovaHostedRequest,
+  requestKovaHostedChat,
+  type FreeChatMode,
+} from "@/lib/ai/kova-hosted-inference.server.mjs";
 import { maximumServerOutputForModel, modelForPolicy } from "@/lib/ai/model-catalog.server";
 import {
   AZURE_COGNITIVE_SERVICES_MANAGED_IDENTITY_RESOURCE,
@@ -16,6 +22,8 @@ import {
   managedIdentityResourceForAzureBaseUrl,
   type DeadlineOutcome,
 } from "@/lib/ai/provider-transport.server.mjs";
+
+import type { HostedInternalUsage } from "@/lib/ai/hosted-effort.server.mjs";
 
 export type JsonObject = Record<string, unknown>;
 export type GenerationAcceptanceScope = { ownerId: string; operationId: string; chatId: string };
@@ -71,6 +79,7 @@ type SafeLogDetails = Record<string, SafeLogValue>;
 
 const OPENAI_API_BASE_URL = "https://api.openai.com/v1";
 const DEFAULT_TIMEOUT_MS = 45_000;
+const DEFAULT_IMAGE_TIMEOUT_MS = 120_000;
 const DEFAULT_MANAGED_IDENTITY_TIMEOUT_MS = 5_000;
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 const PROVIDER_FAILURE_CATEGORY = "model_provider_failure";
@@ -177,7 +186,10 @@ function providerTarget(capability?: ProviderCapability): ProviderTarget {
           : "invalid_text_provider_selection",
     );
   }
-  if (selection === "openai") {
+  if (
+    selection === "openai" ||
+    (imageCapability && selection === "auto" && env("OPENAI_API_KEY"))
+  ) {
     return {
       provider: "openai",
       baseUrl: OPENAI_API_BASE_URL,
@@ -316,7 +328,10 @@ export function getAiProviderConfig(capability?: ProviderCapability): ProviderCo
     deepModel: modelForPolicy("deep").id,
     imageModel: env("KOVA_IMAGE_MODEL") ?? "gpt-image-2.5-flare",
     embeddingModel: env("KOVA_EMBEDDING_MODEL") ?? "text-embedding-3-small",
-    timeoutMs: parseTimeout(env("KOVA_AI_TIMEOUT_MS")),
+    timeoutMs:
+      capability === "image_generation"
+        ? parseTimeout(env("KOVA_IMAGE_TIMEOUT_MS") ?? String(DEFAULT_IMAGE_TIMEOUT_MS))
+        : parseTimeout(env("KOVA_AI_TIMEOUT_MS")),
     capabilities: parseCapabilities(env("KOVA_AI_CAPABILITIES")),
     configured: target.auth !== "missing",
   };
@@ -468,7 +483,7 @@ export function utilityModel() {
 }
 
 export function imageModel() {
-  return getAiProviderConfig().imageModel;
+  return getAiProviderConfig("image_generation").imageModel;
 }
 
 export function embeddingModel() {
@@ -477,6 +492,13 @@ export function embeddingModel() {
 
 function normalizeProviderError(error: unknown): AiProviderError {
   if (error instanceof AiProviderError) return error;
+  if (error && typeof error === "object" && "status" in error && error.status === 429)
+    return new AiProviderError({
+      error: "KovaGPT is busy right now. Please try again shortly.",
+      code: "provider_rate_limited",
+      retryable: true,
+      status: 429,
+    });
   if (isAbortError(error)) {
     return new AiProviderError({
       error: "KovaGPT took too long to respond. Please try again.",
@@ -713,8 +735,52 @@ export async function chatCompletions(
   body: JsonObject,
   init?: RequestInit,
   acceptanceScope?: GenerationAcceptanceScope,
+  execution?: {
+    mode: string;
+    freeChat?: FreeChatMode;
+    onUsage?: (usage: HostedInternalUsage) => void;
+    beforeSend?: () => Promise<void>;
+  },
 ): Promise<Response> {
   const stream = body.stream === true;
+  if (isKovaHostedModelId(body.model)) {
+    // Owner-approved OpenAI backing; aliases and plan checks remain Kova-owned.
+    // Existing generation kill switch and capabilities remain authoritative.
+    const unavailable = providerUnavailableEnvelope(stream ? "streaming" : "chat");
+    if (unavailable) throw new AiProviderError(unavailable);
+    // Capture and acceptance sessions fail closed until hosted parity is verified.
+    const enabled = env("KOVA_HOSTED_INFERENCE_ENABLED") === "true";
+    const captured = env("KOVA_REQUEST_CAPTURE_ENABLED");
+    const accepted = env("KOVA_GENERATION_ACCEPTANCE_ENABLED");
+    if (!enabled || (captured && captured !== "false") || (accepted && accepted !== "false")) {
+      throw new AiProviderError({
+        error: "This Kova model is not yet available.",
+        code: "provider_unavailable",
+        retryable: false,
+        status: 503,
+      });
+    }
+    try {
+      if (!execution)
+        return await requestKovaHostedChat({
+          request: body,
+          token: env("OPENAI_API_KEY"),
+          signal: init?.signal ?? undefined,
+        });
+      const { requestHostedEffort } = await import("@/lib/ai/hosted-effort.server.mjs");
+      return await requestHostedEffort({
+        request: body,
+        mode: execution.mode,
+        freeChat: execution.freeChat,
+        onUsage: execution?.onUsage,
+        beforeSend: execution?.beforeSend,
+        token: env("OPENAI_API_KEY"),
+        signal: init?.signal ?? undefined,
+      });
+    } catch (error) {
+      throw normalizeProviderError(error);
+    }
+  }
   const response = await providerFetch(
     "/responses",
     stream ? "streaming" : "chat",
@@ -734,8 +800,10 @@ export async function streamingChatCompletions(
   return chatCompletions({ ...body, stream: true }, init);
 }
 
-/** Pure: the same conversion and final model mapping used by providerFetch. */
-export function prepareChatResponsesRequest(body: JsonObject): JsonObject {
+/** Pure: estimate the same wire body that the selected model's transport sends. */
+export function prepareChatResponsesRequest(body: JsonObject, freeChat?: FreeChatMode): JsonObject {
+  if (isKovaHostedModelId(body.model))
+    return JSON.parse(prepareKovaHostedRequest(body, { freeChat }).body) as JsonObject;
   return withProviderModel(toResponsesRequest(body), body.stream === true ? "streaming" : "chat");
 }
 

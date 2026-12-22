@@ -15,7 +15,7 @@
     --layout-page-gutter: 20px;
   }
 }
-@media (pointer: coarse), (max-width: 767px) {
+@media (width < 768px) {
   :root {
     --layout-control: 44px;
   }
@@ -380,7 +380,7 @@
   max-width: 100%;
   border-radius: var(--kova-radius-input);
 }
-@media (pointer: coarse), (max-width: 767px) {
+@media (width < 768px) {
   .kova-adapted-controls
     :is(
       button:not([role="switch"]),
@@ -748,10 +748,10 @@
   }
 }
 
-/* Project response controls retain desktop geometry and gain phone hit areas. */
+/* Keep full phone touch targets outside the compact Project response icons. */
 @media (max-width: 767px) {
-  .kova-project-chat .kova-message-actions button,
-  .kova-project-chat .kova-message-actions button.kova-message-icon-action {
+  .kova-project-chat .kova-message-actions:not(.kova-response-action-bar) button,
+  .kova-project-chat .kova-response-action-bar button:not(.kova-message-icon-action) {
     min-width: 44px !important;
     min-height: 44px !important;
     width: auto !important;
@@ -941,7 +941,7 @@ input.kova-image-adjustment-range:disabled {
   background: var(--background);
 }
 
-@media (pointer: coarse), (max-width: 767px) {
+@media (width < 768px) {
   .kova-core-page.kova-file-directory
     .kova-library-utilities.spec400-library-secondary
     > details

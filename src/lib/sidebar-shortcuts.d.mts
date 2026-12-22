@@ -4,11 +4,8 @@ export type SidebarShortcutId =
   | "projects"
   | "scheduled-tasks"
   | "apps"
-  | "work"
   | "maps"
-  | "usage"
   | "settings"
-  | "billing"
   | "memory"
   | "notifications";
 export const SIDEBAR_SHORTCUTS_KEY: string;

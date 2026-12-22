@@ -10,13 +10,28 @@ const compiled = await build({
   platform: "node",
   format: "esm",
 });
-const { FreeConnectorBudget } = await import(
+const { FreeConnectorBudget, connectedToolsUnavailableMessages } = await import(
   `data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString("base64")}`
 );
 const finalMessages = [
   { role: "system", content: "Complete final instructions." },
   { role: "user", content: "Read my README." },
 ];
+
+test("optional-access disclosure preserves every instruction and conversation message without mutating its input", () => {
+  const original = structuredClone(finalMessages);
+  const result = connectedToolsUnavailableMessages(finalMessages);
+  assert.deepEqual(finalMessages, original);
+  assert.deepEqual(result.slice(1), original.slice(1));
+  assert.ok(result[0].content.startsWith(original[0].content));
+  assert.match(result[0].content, /Connected tools were not run/);
+  assert.match(result[0].content, /Never invent retrieved data or claim an action succeeded/);
+  for (const invalid of [[], [{ role: "user", content: "Hi" }], [{ role: "system", content: [] }]])
+    assert.throws(
+      () => connectedToolsUnavailableMessages(invalid),
+      /invalid_connector_fallback_context/,
+    );
+});
 function budget(overrides = {}) {
   return new FreeConnectorBudget({
     planningMessages: [
@@ -56,13 +71,13 @@ test("remaining tokens can shorten marked source excerpts while preserving the f
     full.planningInputTokens +
     full.planningOutputTokens +
     full.finalInputTokenLimit -
-    1_536 +
-    512 +
-    1_024;
+    1_024 +
+    256 +
+    768;
   const tight = budget({ tokenLimit: floor });
   assert.equal(tight.reservedTokens, floor);
-  assert.equal(tight.finalOutputTokens, 1_024);
-  assert.equal(tight.finalInputTokenLimit, full.finalInputTokenLimit - 1_024);
+  assert.equal(tight.finalOutputTokens, 768);
+  assert.equal(tight.finalInputTokenLimit, full.finalInputTokenLimit - 768);
   assert.throws(() => budget({ tokenLimit: floor - 1 }), /budget/);
 });
 
@@ -153,4 +168,27 @@ test("a known client rejection releases only its own call; an uncertain server f
     cachedInputTokens: 0,
     reasoningTokens: 0,
   });
+});
+
+test("verified unused planning input can cover final envelopes inside the same total reservation", () => {
+  const b = budget({
+    planningMessages: [{ role: "system", content: "Planning instructions ".repeat(200) }],
+    tokenLimit: 6000,
+  });
+  const originalReservation = b.reservedTokens;
+  b.startPlanning();
+  const mandatory = [
+    ...finalMessages,
+    { role: "assistant", content: "Required tool envelope ".repeat(250) },
+  ];
+  assert.equal(b.boundFinalMessages(mandatory), null);
+  assert.equal(b.reportPlanning({ usage: {} }), true);
+  assert.equal(b.boundFinalMessages(mandatory), null, "Unknown usage cannot free a reservation");
+  assert.equal(b.reportPlanning({ usage: { prompt_tokens: 100, completion_tokens: 120 } }), true);
+  const bounded = b.boundFinalMessages(mandatory);
+  assert.ok(bounded);
+  assert.deepEqual(bounded, mandatory);
+  b.startFinal(bounded);
+  assert.equal(b.reservedTokens, originalReservation);
+  assert.ok(b.usage().inputTokens + b.usage().outputTokens <= originalReservation);
 });

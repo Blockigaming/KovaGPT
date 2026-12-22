@@ -1,3 +1,4 @@
+import { nativeKovaPlatform, sendNativeKovaMessage } from "@/lib/kova-native";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -14,21 +15,15 @@ import { ResultServerExportDialog } from "./ResultServerExportDialog";
 import { downloadBytes, safeDocumentFilename } from "@/lib/writing-export/common";
 import "./result-editor.css";
 import {
-  Copy,
-  Check,
-  Bookmark,
   X,
-  Wand2,
   Eye,
   Pencil,
   AlertTriangle,
   Download,
   History,
   ListTree,
-  Columns2,
   RotateCcw,
   GitCompare,
-  MessageSquare,
   Search,
   Undo2,
   Redo2,
@@ -39,7 +34,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { saveToLibrary } from "@/lib/library.functions";
 import { useUser, useClerkSafe } from "@/components/auth/ClerkSafe";
-import { addToContextPack, continueInChat, openInWork } from "@/lib/workspace-handoffs";
+import { openInWork } from "@/lib/workspace-handoffs";
 import { CollaborationStatus } from "@/components/CollaborationStatus";
 import { CanvasComments } from "@/components/CanvasComments";
 import {
@@ -340,14 +335,6 @@ function ArtifactEditorSession({
       setSaving(false);
       setDeleteCommentTarget(null);
       clearTimeout(savedTimerRef.current);
-      let preferred: string | undefined;
-
-      try {
-        preferred =
-          JSON.parse(localStorage.getItem("kova-workspace-defaults-v1") ?? "{}").artifact ?? "";
-      } catch {
-        /* Invalid local preferences fall back to the requested initial mode. */
-      }
       // Generated previews require an explicit Run preview action each session.
       setMode("edit");
       setSplitView(false);
@@ -1581,9 +1568,9 @@ function ArtifactEditorSession({
               className="border"
               onClick={async () => {
                 try {
-                  if (navigator.share)
+                  if (navigator.share) {
                     await navigator.share({ title: artifactTitle, text: shareSnapshot });
-                  else {
+                  } else if (!sendNativeKovaMessage({ action: "share", text: shareSnapshot })) {
                     await navigator.clipboard.writeText(shareSnapshot);
                     toast.success("Snapshot copied");
                   }
@@ -1594,7 +1581,8 @@ function ArtifactEditorSession({
                 }
               }}
             >
-              {typeof navigator !== "undefined" && typeof navigator.share === "function"
+              {(typeof navigator !== "undefined" && typeof navigator.share === "function") ||
+              nativeKovaPlatform()
                 ? "Share this snapshot"
                 : "Copy this snapshot"}
             </Button>

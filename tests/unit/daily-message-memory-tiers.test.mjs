@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { DAILY_PLAN_ALLOWANCES } from "../../src/lib/plan-usage-policy.mjs";
+import { chatUsageWindows, DAILY_PLAN_ALLOWANCES } from "../../src/lib/plan-usage-policy.mjs";
 import { MEMORY_TIERS, conversationMemoryNotes } from "../../src/lib/memory-tier-policy.mjs";
 import {
   HELP_STAGES,
@@ -38,6 +38,12 @@ async function fixture() {
       "utf8",
     ),
   );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20261106022315_kova_conversation_summary_short_chats.sql",
+      "utf8",
+    ),
+  );
   await db.exec("set role service_role");
   return db;
 }
@@ -52,7 +58,7 @@ test("Free caps are independent, atomic and retained across upgrade; callers can
     [3, 50, 10],
   );
   assert.equal(DAILY_PLAN_ALLOWANCES.plus.regularMessages, 250);
-  assert.equal(DAILY_PLAN_ALLOWANCES.pro.thinkingMessages, 750);
+  assert.equal(DAILY_PLAN_ALLOWANCES.pro.thinkingMessages, 1000);
   const db = await fixture();
   try {
     const send = async (thinking, regular = 50, limit = 10) =>
@@ -74,6 +80,50 @@ test("Free caps are independent, atomic and retained across upgrade; callers can
     assert.deepEqual(row, { chats: 61, thinking_chats: 10 });
     await db.exec("set role authenticated");
     await assert.rejects(send(false), /permission denied/);
+  } finally {
+    await db.close();
+  }
+});
+
+test("paid chat quotas honor the short and weekly windows and retain daily ledger counts", async () => {
+  const db = await fixture();
+  try {
+    await db.exec("reset role");
+    await db.exec(
+      readFileSync(
+        "supabase/migrations/20261104223000_kova_paid_message_usage_windows.sql",
+        "utf8",
+      ),
+    );
+    await db.exec("set role service_role");
+    const send = async (thinking, weekly, short) =>
+      (
+        await db.query("select public.try_consume_paid_message($1,$2,$3,$4) as result", [
+          owner,
+          thinking,
+          weekly,
+          short,
+        ])
+      ).rows[0].result;
+    assert.deepEqual(
+      chatUsageWindows("plus").map(({ id }) => id),
+      ["five_hour", "weekly"],
+    );
+    assert.deepEqual(
+      chatUsageWindows("pro").map(({ id }) => id),
+      ["weekly"],
+    );
+    assert.equal(await send(false, 3, 1), "allowed");
+    assert.equal(await send(false, 3, 1), "five_hour");
+    assert.equal(await send(true, 3, 1), "allowed");
+    assert.equal(await send(false, 3, null), "allowed");
+    assert.equal(await send(false, 3, null), "allowed");
+    assert.equal(await send(false, 3, null), "weekly");
+    assert.deepEqual((await db.query("select chats, thinking_chats from daily_usage")).rows, [
+      { chats: 4, thinking_chats: 1 },
+    ]);
+    await db.exec("set role authenticated");
+    await assert.rejects(send(false, 3, 1), /permission denied/);
   } finally {
     await db.close();
   }
@@ -191,4 +241,50 @@ test("scoped summary installation retains owner isolation and revoked-session fe
   } finally {
     await db.close();
   }
+});
+
+test("a first completed exchange saves and newer exchanges replace only its automatic summary", async () => {
+  const db = await fixture();
+  try {
+    const save = async (count, revision = 1) =>
+      (
+        await db.query(
+          "select public.persist_automatic_chat_memory($1,1,'chat',$2,'Calculation','Discussed: What is 17 × 23?',$3,25) saved",
+          [owner, revision, count],
+        )
+      ).rows[0].saved;
+    await assert.rejects(save(1), /invalid_automatic_memory/);
+    assert.equal(await save(2), true);
+    assert.equal(await save(2), false);
+    assert.equal(
+      (await db.query("select message_count from chat_memories")).rows[0].message_count,
+      2,
+    );
+    await db.exec("update chat_history_records set revision=2");
+    assert.equal(await save(4, 2), true);
+    assert.equal((await db.query("select count(*)::integer n from chat_memories")).rows[0].n, 1);
+    await db.exec(
+      "update chat_memories set automatic=false,summary='Reviewed summary';update chat_history_records set revision=3",
+    );
+    assert.equal(await save(6, 3), false);
+    assert.equal(
+      (await db.query("select summary from chat_memories")).rows[0].summary,
+      "Reviewed summary",
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("ordinary questions receive brief summaries without requiring first-person facts", () => {
+  const summary = conversationMemoryNotes(
+    [
+      { role: "user", content: "What is 17 × 23?" },
+      { role: "assistant", content: "391." },
+    ],
+    "free",
+  );
+  assert.match(summary, /17 × 23/);
+  assert.match(summary, /Kova replied: 391/);
+  assert.ok(summary.length < 100);
 });

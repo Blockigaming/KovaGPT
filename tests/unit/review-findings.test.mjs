@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import ts from "typescript";
 
 const read = (path) => readFileSync(path, "utf8");
 
@@ -19,9 +20,8 @@ test("retired compatibility email routes are absent and support delivery remains
   ]) {
     assert.equal(existsSync(path), false, path);
   }
-  assert.match(support, /KOVA_EMAIL_QUEUE_ENABLED/u);
-  assert.match(support, /Email delivery is not configured/u);
-  assert.match(support, /rpc\("enqueue_email"/u);
+  assert.match(support, /sendSupportEmail/u);
+  assert.match(read("src/lib/support-email.server.mjs"), /support_email_not_configured/u);
   assert.doesNotMatch(support, /\/lovable|legacyLovable/iu);
 });
 
@@ -85,11 +85,12 @@ test("study assistant only promises upload formats supported by the composer", (
 });
 
 test("model selectors only advertise backed intelligence modes", () => {
-  const desktop = read("src/components/ModelSelector.tsx");
+  const desktop = read("src/components/ChatInput.tsx");
   const responsive = read("src/components/ResponsiveModelSelector.tsx");
   const chat = read("src/routes/api/chat.ts");
   const shell = read("src/routes/index.tsx");
-  assert.match(desktop, /ResponsiveModelSelector/);
+  assert.match(desktop, /ResponsiveModelSelector as ModelSelector/);
+  assert.match(desktop, /<ModelSelector/);
   assert.match(responsive, /versionGroupsForTier\(userTier\)/);
   for (const selector of [desktop, responsive])
     assert.doesNotMatch(selector, /KOVA_VERSIONS|kova-version|KovaGPT version|Kova 3\.[345]/);
@@ -115,7 +116,12 @@ test("uploads retain authoritative tier quotas and reject invalid sizes before a
   );
   assert.match(
     chat,
-    /reserveUploads\(\s*auth,\s*currentAttachments,\s*DAILY_UPLOAD_LIMIT_BY_TIER\[callerTier\],\s*signal/,
+    /reserveUploads\(\s*auth,\s*uploadedAttachments,\s*DAILY_UPLOAD_LIMIT_BY_TIER\[callerTier\],\s*signal/,
+  );
+  // Only pasted cards (validated at ingress to the typed-message limit) skip the allowance.
+  assert.match(
+    chat,
+    /const uploadedAttachments = currentAttachments\.filter\(\s*\(attachment\) => !\(attachment\.kind === "text_file" && attachment\.pasted\),\s*\);/,
   );
   assert.match(chat, /if \(!uploadAllowed\)[\s\S]*?status: 429/);
   assert.match(quota, /try_reserve_daily_uploads/);
@@ -165,10 +171,80 @@ test("scheduled task surfaces stay truthful while the runner is disabled", () =>
   assert.match(sidebar, /const availableShortcuts = SIDEBAR_ITEMS.filter/);
   assert.match(route, /!executionAvailable[\s\S]*?aria-label="Scheduled Tasks Status"/);
   assert.match(route, /visibleAccess === "eligible" && \(/);
-  assert.match(
+  // Exercise the actual JSX creation gate rather than pinning one spelling of
+  // the disabled expression. Loading must retain the placeholder control while
+  // keeping creation unavailable even if an older readiness value was true.
+  const tree = ts.createSourceFile(
+    "scheduled-tasks.tsx",
     route,
-    /disabled=\{!executionAvailable\}[\s\S]*?openTaskEditor\("new", "settings", event\.currentTarget\)/,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
   );
+  const creationButtons = [];
+  const visit = (node) => {
+    if (
+      ts.isJsxElement(node) &&
+      node.openingElement.tagName.getText(tree) === "Button" &&
+      node.children.some(
+        (child) => ts.isJsxText(child) && child.text.includes("New scheduled task"),
+      )
+    ) {
+      creationButtons.push(node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  assert.equal(creationButtons.length, 1, "One new-task creation control");
+  const button = creationButtons[0];
+  const attribute = (name) =>
+    button.openingElement.attributes.properties.find(
+      (item) => ts.isJsxAttribute(item) && item.name.getText(tree) === name,
+    );
+  const disabled = attribute("disabled")?.initializer;
+  assert.ok(disabled && ts.isJsxExpression(disabled) && disabled.expression);
+  const creationDisabled = new Function(
+    "visibleAccess",
+    "executionAvailable",
+    `return (${disabled.expression.getText(tree)});`,
+  );
+  assert.match(
+    attribute("onClick")?.getText(tree) ?? "",
+    /openTaskEditor\("new", "settings", event\.currentTarget\)/,
+  );
+  let visibility = button.parent;
+  while (
+    visibility &&
+    !(
+      ts.isJsxExpression(visibility) &&
+      visibility.expression &&
+      ts.isBinaryExpression(visibility.expression) &&
+      visibility.expression.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+    )
+  ) {
+    visibility = visibility.parent;
+  }
+  assert.ok(visibility, "Creation remains inside its access-state gate");
+  const creationVisible = new Function(
+    "visibleAccess",
+    `return (${visibility.expression.left.getText(tree)});`,
+  );
+  for (const [access, ready, visible, isDisabled] of [
+    ["loading", false, true, true],
+    ["loading", true, true, true],
+    ["eligible", false, true, true],
+    ["eligible", true, true, false],
+    ["unavailable", false, false, true],
+    ["signed-out", false, false, true],
+    ["error", false, false, true],
+  ]) {
+    assert.equal(creationVisible(access), visible, `${access}: creation visibility`);
+    assert.equal(
+      creationDisabled(access, ready),
+      isDisabled,
+      `${access}, runner=${ready}: creation gate`,
+    );
+  }
   assert.match(route, /<AutomationBuilder[\s\S]*?open=\{executionAvailable && builderOpen\}/);
   assert.match(
     route,

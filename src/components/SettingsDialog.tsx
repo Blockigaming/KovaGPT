@@ -1,23 +1,35 @@
+import { SettingsFiles } from "@/components/SettingsFiles";
+import {
+  settingsSearchMatches,
+  settingsSearchParts,
+  settingsSearchHint,
+  VOICE_SETTINGS_SEARCH_TERMS,
+} from "@/lib/settings-search.mjs";
+import { effectiveDirection, t, useLocalization } from "@/lib/localization";
+import { EmailChangeForm } from "@/components/EmailChangeForm";
+import { VoiceConnectionStatus } from "@/components/VoiceConnectionStatus";
+import { SettingsNavigationResize } from "@/components/SettingsNavigationResize";
 import { MemoryOverview } from "@/components/MemoryOverview";
 import { PublicShareLinks } from "@/components/PublicShareLinks";
 import { PlanUsageBars } from "@/components/PlanUsageBars";
 import "@/styles/billing-surfaces.css";
 import { BillingWorkspace, BillingSubscriptionFacts } from "@/components/BillingWorkspace";
+import { IOSSubscriptionPanel } from "@/components/IOSSubscriptionPanel";
 import "@/styles/settings-reference.css";
 import "@/styles/settings-page-layout.css";
 import { WorkspacePageUtilities } from "@/components/WorkspacePageUtilities";
 import { AppearanceSettings } from "@/components/AppearanceSettings";
+import { LocalizationSettings } from "@/components/LocalizationSettings";
 import { ProfileSettings } from "@/components/ProfileSettings";
 import { formatDisplayDateTime } from "@/lib/time-format";
-import { useTimeFormatPreference } from "@/hooks/use-time-format-preference";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
 import { parseAccountDeletionStatus, requestAccountDeletion } from "@/lib/account-deletion-client";
 import { AccountEmailPreferences } from "@/components/AccountEmailPreferences";
 import { AccountExportPanel } from "@/components/AccountExportPanel";
-import { ChatTrashPanel } from "@/components/ChatTrashPanel";
-import { readChatTrash, writeChatTrash } from "@/lib/chat-trash";
 import { TRASH_RETENTION_OPTIONS } from "@/lib/chat-trash-policy.mjs";
 import { PwaSettings } from "@/components/PwaSettings";
+import { useIOSApp } from "@/hooks/use-ios-app";
+import { nativeKovaPlatform } from "@/lib/kova-native";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -36,15 +48,15 @@ import { SearchablePicker } from "@/components/ui/searchable-picker";
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Trash2,
+  Archive,
+  Mic,
   Palette,
   User2,
   ShieldCheck,
@@ -59,13 +71,11 @@ import {
   Bell,
   Baby,
   Database,
-  HardDrive,
+  Globe,
   Bug,
   LifeBuoy,
-  Info,
   LogOut,
   RefreshCw,
-  FolderOpen,
   Settings as Cog,
   Users,
   Keyboard,
@@ -78,6 +88,7 @@ import {
 import { useTier, tierRank } from "@/hooks/useTier";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
+import { MASTER_PLUGIN_REVIEW_CATALOG } from "@/lib/plugin-review-catalog";
 import {
   useEffect,
   useCallback,
@@ -90,7 +101,7 @@ import {
   type ComponentProps,
 } from "react";
 import { LogoutConfirmDialog } from "@/components/LogoutConfirmDialog";
-import { getMyDailyUsage, type DailyUsageDto } from "@/utils/usage.functions";
+import { getMyPlanUsage, type PlanUsageDto } from "@/utils/usage.functions";
 import {
   createPortalSession,
   getSubscriptionSummary,
@@ -132,7 +143,7 @@ import {
   mergeConversations,
   parseDeviceDataExport,
 } from "@/lib/device-data-portability";
-import { getUsage, DAILY_IMAGE_LIMIT, DAILY_UPLOAD_LIMIT } from "@/lib/limits";
+import { getUsage } from "@/lib/limits";
 import { useUser, clerkEnabled } from "@/components/auth/ClerkSafe";
 import { useClerkSafe as useClerk } from "@/components/auth/ClerkSafe";
 import { applyThemeMode, type ThemeMode } from "@/lib/theme";
@@ -158,6 +169,81 @@ const MOODS: { value: Mood; label: string; hint: string }[] = [
 
 type TabDef = { v: string; label: string; icon: typeof Cog; keywords?: string[] };
 type TabGroup = { title: string; hint?: string; tabs: TabDef[] };
+
+const SETTINGS_SEARCH_STOP_WORDS = new Set([
+  "a",
+  "an",
+  "can",
+  "change",
+  "do",
+  "find",
+  "for",
+  "get",
+  "how",
+  "i",
+  "is",
+  "my",
+  "off",
+  "on",
+  "please",
+  "the",
+  "to",
+  "turn",
+  "want",
+  "where",
+]);
+
+const SETTINGS_SEARCH_TOPICS: Record<string, string> = {
+  general:
+    "language locale send enter input chat preferences model thinking response tools web search",
+  appearance:
+    "dark light system theme color font text size layout contrast density animations reduced motion night mode",
+  notifications: "alerts push reminders email desktop sound scheduled tasks",
+  personalization: "profile name avatar photo picture display name",
+  security: "password passkey two factor 2fa mfa recovery devices sessions sign in sign out",
+  email: "email address verification change email account",
+  parental: "parental controls parent teen child restrictions family safety",
+  voice: VOICE_SETTINGS_SEARCH_TERMS,
+  storage: "disk cache files attachments library device storage offline",
+  data: "history delete clear chats archive download export privacy public shared links training",
+  memory: "remember forget saved memories instructions preferences personalization context",
+  shortcuts: "keyboard hotkeys commands enter send key bindings",
+  usage: "quota limits remaining tokens messages images uploads model allowance",
+  linked: "plugins apps connectors integrations gmail drive calendar github outlook notion slack",
+  "cloud-browser": "browser website allow block approvals automation permissions",
+  family: "family invite invitations members shared plan household",
+  location: "location city timezone region",
+  billing:
+    "upgrade downgrade cancel refund receipt credit card pricing plans free plus pro team subscription membership stop paying",
+  report: "bug broken error issue feedback",
+  help: "support documentation faq contact question",
+  about: "version credits legal terms privacy",
+  logout: "sign out log off",
+};
+
+const SETTINGS_DESCRIPTIONS: Record<string, string> = {
+  general: "Messages, response style, and chat defaults.",
+  appearance: "Theme, text size, and your reading experience.",
+  personalization: "Your profile and account details.",
+  memory: "Memories and preferences that make Kova feel like yours.",
+  notifications: "Choose what reaches you and when.",
+  data: "Manage your privacy, security, and saved data.",
+  linked: "Connected apps, browser access, and shared workspaces.",
+  billing: "Your plan, payments, and usage in one place.",
+  help: "Find answers, get support, or report a problem.",
+  security: "Sign-in methods, trusted devices, and account protection.",
+  email: "Your account email address.",
+  parental: "Where to set up parental controls for now.",
+  voice: "Choose how Live Voice looks and responds.",
+  storage: "Review and manage your stored files.",
+  shortcuts: "Keyboard shortcuts for working faster on desktop.",
+  usage: "Your current usage and plan allowances.",
+  "cloud-browser": "Browser permissions, websites, and saved rules.",
+  family: "Manage family access and shared plan settings.",
+  location: "How Kova uses your location.",
+  report: "Tell us what went wrong so we can help.",
+  about: "App information and important links.",
+};
 
 // Settings are grouped into clear sections with headers so it doesn't read as
 // one long stack of icons. Each group has a short caption describing what
@@ -204,11 +290,11 @@ const TAB_GROUPS: TabGroup[] = [
       {
         v: "cloud-browser",
         label: "Cloud Browser",
-        icon: ShieldCheck,
+        icon: Globe,
         keywords: ["permissions", "websites", "login", "rules"],
       },
       { v: "data", label: "Data control", icon: Database },
-      { v: "storage", label: "Storage", icon: HardDrive },
+      { v: "storage", label: "Storage", icon: Archive },
     ],
   },
   {
@@ -224,19 +310,18 @@ const TAB_GROUPS: TabGroup[] = [
     tabs: [
       { v: "report", label: "Report an issue", icon: Bug },
       { v: "help", label: "Help center", icon: LifeBuoy },
-      { v: "about", label: "About", icon: Info },
       { v: "logout", label: "Log out", icon: LogOut },
     ],
   },
 ];
 
-function SettingsPageContent({ children, className, style }: ComponentProps<typeof DialogContent>) {
+function SettingsPageContent({ children, className }: ComponentProps<typeof DialogContent>) {
   return (
     <section
       className={`kova-settings-page ${className ?? ""}`}
-      style={style}
       aria-label="Settings"
       data-ui-reference="chatgpt.settings"
+      data-settings-open="true"
     >
       {children}
     </section>
@@ -265,6 +350,7 @@ export function SettingsDialog({
   page?: boolean;
   onSectionChange?: (section: string) => void;
 }) {
+  useLocalization();
   const Surface = page ? SettingsPageContent : DialogContent;
   const currentSectionHeadingId = useId();
   const pageUtilities = useContext(WorkspacePageUtilities);
@@ -287,15 +373,18 @@ export function SettingsDialog({
   const [tab, setTab] = useState<string>(normalizedInitialTab ?? "general");
   const [settingsQuery, setSettingsQuery] = useState("");
   const [mobileHome, setMobileHome] = useState(!initialTab);
-  const [usage, setUsage] = useState<DailyUsageDto | null>(null);
+  const [usage, setUsage] = useState<PlanUsageDto | null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageLoaded, setUsageLoaded] = useState(false);
   const [usageRetry, setUsageRetry] = useState(0);
   const usageStatusRef = useRef<HTMLDivElement>(null);
   const settingsSearchRef = useRef<HTMLInputElement>(null);
+  const navigationHeadingRef = useRef<HTMLHeadingElement>(null);
   const contentHeadingRef = useRef<HTMLHeadingElement>(null);
+  const contentScrollRef = useRef<HTMLDivElement>(null);
   const pendingMobileFocusRef = useRef<"content" | "navigation" | null>(null);
   const [mobileFocusRequest, setMobileFocusRequest] = useState(0);
+  const isIOSApp = useIOSApp();
   const [subSummary, setSubSummary] = useState<SubscriptionSummary | null>(null);
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
   const [subscriptionError, setSubscriptionError] = useState<string | null>(null);
@@ -480,13 +569,13 @@ export function SettingsDialog({
   const [clearMemoryBusy, setClearMemoryBusy] = useState(false);
 
   useEffect(() => {
-    if (!open || (tab !== "billing" && tab !== "usage") || !loggedIn) return;
+    if (!open || (tab !== "billing" && tab !== "usage") || !loggedIn || !userKey) return;
     let cancelled = false;
     setUsageLoaded(false);
     setUsageLoading(true);
-    getMyDailyUsage()
+    getMyPlanUsage({ data: { ownerId: userKey } })
       .then((u) => {
-        if (!cancelled) setUsage(u);
+        if (!cancelled) setUsage(Array.isArray(u?.windows) && u.windows.length > 0 ? u : null);
       })
       .catch(() => {
         if (!cancelled) setUsage(null);
@@ -501,6 +590,18 @@ export function SettingsDialog({
       cancelled = true;
     };
   }, [open, tab, loggedIn, userKey, usageRetry]);
+
+  // An already-open Usage/Billing screen must refresh exactly when its current
+  // window expires. The server remains authoritative for the next percentage.
+  useEffect(() => {
+    if (!open || (tab !== "billing" && tab !== "usage") || !loggedIn || !userKey || !usage) return;
+    const resets = usage.windows.map(({ resetsAt }) => Date.parse(resetsAt));
+    if (resets.length === 0 || resets.some((time) => !Number.isFinite(time))) return;
+    const nextReset = Math.min(...resets);
+    const delay = Math.min(2_147_483_647, Math.max(1_000, nextReset - Date.now() + 500));
+    const timer = window.setTimeout(() => setUsageRetry((value) => value + 1), delay);
+    return () => window.clearTimeout(timer);
+  }, [open, tab, loggedIn, userKey, usage]);
 
   useEffect(() => {
     if (!open || (tab !== "billing" && tab !== "usage") || !loggedIn) return;
@@ -547,6 +648,7 @@ export function SettingsDialog({
   }, [open, loggedIn, tab, userKey]);
 
   const handleManageBilling = async () => {
+    if (nativeKovaPlatform() === "ios") return;
     if (
       !open ||
       !loggedIn ||
@@ -563,10 +665,7 @@ export function SettingsDialog({
     try {
       const res = await createPortalSession({ data: {} });
       if (!billingIsCurrent(epoch) || billingScopeRef.current.view !== view) return;
-      if ("error" in res) {
-        toast.error("The billing portal couldn't be opened. Try again.");
-        return;
-      }
+      if ("error" in res) throw new Error("billing_portal_unavailable");
       const portalUrl = parseAllowedBillingPortalUrl(res.url);
       if (!portalUrl) throw new Error("billing_portal_url_rejected");
       window.location.assign(portalUrl);
@@ -583,6 +682,7 @@ export function SettingsDialog({
   useEffect(() => {
     if (open && initialTab) {
       setTab(initialTab === "subscription" ? "billing" : initialTab);
+      if (initialTab === "logout") setLogoutConfirmOpen(true);
       setMobileHome(false);
     }
     if (!open) {
@@ -848,7 +948,7 @@ export function SettingsDialog({
           setDeleteAccountOpen(false);
           setDeleteConfirmation("");
           toast.success(
-            "Account deletion is scheduled after 30 days. Recover before the deadline in Data controls. Billing is unchanged; cancel separately in Billing if needed.",
+            "Account deletion is scheduled after 30 days. Recover before the deadline in Data controls. Billing is unchanged; cancel separately in Subscriptions if needed.",
           );
           if (body?.emailNotification === "unconfirmed")
             toast.warning(
@@ -1001,6 +1101,15 @@ export function SettingsDialog({
   const ownSubscriptionWithFamilyUpgrade =
     familyTierUpgrade && subSummary.activeSubscriptionCount > 0;
   const displayedSubscriptionTier = subSummary?.effectiveTier;
+  let nativePlanStatus = "Plan status is unavailable.";
+  if (!loggedIn) {
+    nativePlanStatus = "Sign in to view your plan.";
+  } else if (subscriptionLoading) {
+    nativePlanStatus = "Checking your plan…";
+  } else if (!subscriptionError && !subSummary?.billingConflict && displayedSubscriptionTier) {
+    const names = { free: "Free", plus: "Plus", pro: "Pro" };
+    nativePlanStatus = `KovaGPT ${names[displayedSubscriptionTier]}`;
+  }
 
   // "Saved" indicator: whenever settings change while the dialog is open, show
   // a subtle pill for ~1.5s. Skips the very first render so it doesn't fire on
@@ -1009,6 +1118,7 @@ export function SettingsDialog({
   const importFileRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!open) return;
+    setSavedPulse(false);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const saved = (event: Event) => {
       if ((event as CustomEvent<{ ownerId: string | null }>).detail?.ownerId !== userKey) return;
@@ -1023,89 +1133,103 @@ export function SettingsDialog({
     };
   }, [open, userKey]);
 
-  const pageGroups: TabGroup[] = [
+  // Full-page Settings uses the same page-first navigation hierarchy as the
+  // account Settings reference. Every destination is an existing functional tab.
+  const destinationGroups: TabGroup[] = [
     {
-      title: "Settings",
+      title: "Personal",
       tabs: [
-        { v: "personalization", label: "Profile", icon: User2 },
+        {
+          v: "general",
+          label: "General",
+          icon: Cog,
+          keywords: ["responses", "send", "shortcut"],
+        },
         { v: "appearance", label: "Appearance", icon: Palette },
-        { v: "general", label: "Responses", icon: Sparkles },
-        { v: "memory", label: "Memory", icon: Brain },
-        { v: "security", label: "Security", icon: ShieldCheck },
-        { v: "storage", label: "Storage", icon: HardDrive },
         { v: "notifications", label: "Notifications", icon: Bell },
+        { v: "personalization", label: "Profile", icon: User2 },
+        { v: "security", label: "Security and login", icon: ShieldCheck },
+        { v: "email", label: "Account", icon: Mail, keywords: ["email"] },
+        { v: "parental", label: "Parental controls", icon: Baby },
+        { v: "voice", label: "Live Voice", icon: Mic, keywords: ["microphone", "audio"] },
+        { v: "storage", label: "Storage", icon: Archive },
+        {
+          v: "data",
+          label: "Data controls",
+          icon: Database,
+          keywords: ["privacy", "export"],
+        },
+        { v: "memory", label: "Personalization", icon: Brain, keywords: ["memory"] },
+        { v: "shortcuts", label: "Keyboard", icon: Keyboard, keywords: ["keyboard shortcuts"] },
+        { v: "usage", label: "Usage", icon: BarChart3 },
+      ],
+    },
+    {
+      title: "Workspace",
+      tabs: [
         { v: "linked", label: "Connections", icon: Link2 },
         {
           v: "cloud-browser",
           label: "Cloud Browser",
-          icon: ShieldCheck,
+          icon: Globe,
           keywords: ["permissions", "websites", "login", "rules"],
         },
-        { v: "data", label: "Privacy", icon: ShieldCheck },
-        { v: "usage", label: "Usage", icon: BarChart3 },
+        { v: "family", label: "Family Center", icon: Users },
+        { v: "location", label: "Location", icon: MapPin },
+      ],
+    },
+    {
+      title: "Plan and support",
+      tabs: [
         {
           v: "billing",
           label: "Subscriptions",
           icon: CreditCard,
           keywords: ["subscription", "plan", "payment", "invoice"],
         },
+        { v: "report", label: "Report an issue", icon: Bug },
+        { v: "help", label: "Help center", icon: LifeBuoy },
+        { v: "logout", label: "Log out", icon: LogOut },
       ],
     },
   ];
-  const groups = pageGroups;
-  const secondaryParents: Record<string, string> = {
-    email: "personalization",
-    logout: "personalization",
-    report: "personalization",
-    help: "personalization",
-    about: "personalization",
-    shortcuts: "general",
-    memory: "data",
-    security: "data",
-    storage: "data",
-    location: "data",
-    parental: "data",
-    family: "linked",
-  };
-  const parentTab = pageGroups.some((group) => group.tabs.some((item) => item.v === tab))
-    ? undefined
-    : secondaryParents[tab];
-  const secondaryTabs = TAB_GROUPS.flatMap((group) => group.tabs).filter(
-    (item) =>
-      secondaryParents[item.v] === tab && !["memory", "security", "storage"].includes(item.v),
-  );
-  const allTabs = groups.flatMap((group) => group.tabs);
+  const destinations = destinationGroups.flatMap((group) => group.tabs);
+  // Every functional Settings destination belongs in the sidebar, including
+  // the entries previously relegated to "Also in..." cards in the content area.
+  const groups = destinationGroups;
+  const allTabs = destinations;
   const activeTab =
     allTabs.find((item) => item.v === tab) ??
-    TAB_GROUPS.flatMap((group) => group.tabs).find((item) => item.v === tab) ??
-    allTabs[0];
-  const normalizedQuery = settingsQuery.trim().toLocaleLowerCase();
+    (tab === "about" ? { v: "about", label: "About" } : allTabs[0]);
+  const queryTerms = settingsQuery.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const normalizedQuery = queryTerms.join(" ");
+  const meaningfulTerms = queryTerms.filter((term) => !SETTINGS_SEARCH_STOP_WORDS.has(term));
+  const searchQuery = (meaningfulTerms.length ? meaningfulTerms : queryTerms).join(" ");
   const matchesSettingsQuery = (item: TabDef) =>
-    [item.label, ...(item.keywords ?? [])].some((term) =>
-      term.toLocaleLowerCase().includes(normalizedQuery),
+    settingsSearchMatches(
+      item,
+      searchQuery,
+      `${SETTINGS_DESCRIPTIONS[item.v] ?? ""} ${SETTINGS_SEARCH_TOPICS[item.v] ?? ""}`,
     );
-  const matchingSecondaryTabs = normalizedQuery
-    ? TAB_GROUPS.flatMap((group) => group.tabs).filter(
-        (item) =>
-          secondaryParents[item.v] &&
-          !allTabs.some((primary) => primary.v === item.v) &&
-          matchesSettingsQuery(item),
-      )
-    : [];
-  const hasSettingsMatches =
-    !normalizedQuery ||
-    groups.some((group) => group.tabs.some(matchesSettingsQuery)) ||
-    matchingSecondaryTabs.length > 0;
   const filteredGroups = normalizedQuery
-    ? [
-        ...groups.map((group) => ({
+    ? groups
+        .map((group) => ({
           ...group,
-          tabs: group.tabs.filter((item) => item.v === tab || matchesSettingsQuery(item)),
-        })),
-        { title: "Related settings", tabs: matchingSecondaryTabs },
-      ].filter((group) => group.tabs.length > 0)
+          tabs: group.tabs.filter(matchesSettingsQuery),
+        }))
+        .filter((group) => group.tabs.length > 0)
     : groups;
+  const searchResults = normalizedQuery ? filteredGroups.flatMap((group) => group.tabs) : [];
+  const hasSettingsMatches = searchResults.length > 0;
+  const highlightedMatch = (value: string) =>
+    settingsSearchParts(value, normalizedQuery).map((part, index) =>
+      part.match ? <mark key={index}>{part.text}</mark> : part.text,
+    );
   const selectTab = (value: string) => {
+    if (value === "logout") {
+      setLogoutConfirmOpen(true);
+      return;
+    }
     pendingMobileFocusRef.current = "content";
     setTab(value);
     if (page) onSectionChange?.(settingsSectionForTab(value));
@@ -1118,32 +1242,54 @@ export function SettingsDialog({
     if (!pendingFocus) return;
     pendingMobileFocusRef.current = null;
     if (pendingFocus === "navigation" && mobileHome) {
-      settingsSearchRef.current?.focus();
+      // Returning to the phone menu must not summon the on-screen keyboard.
+      navigationHeadingRef.current?.focus({ preventScroll: true });
     } else if (pendingFocus === "content" && !mobileHome) {
-      contentHeadingRef.current?.focus();
+      contentHeadingRef.current?.focus({ preventScroll: true });
     }
   }, [mobileFocusRequest, mobileHome, tab]);
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+  useEffect(() => {
+    if (open && contentScrollRef.current) contentScrollRef.current.scrollTop = 0;
+  }, [open, tab, mobileHome]);
+
+  const closeForNavigation = () => {
+    if (!page) onOpenChange(false);
+  };
+
+  const pageBack = page && (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="kova-settings-page-control kova-settings-return"
+      aria-label="Back to app"
+      onClick={() => onOpenChange(false)}
+    >
+      <ArrowLeft aria-hidden="true" />
+      <span>Back to app</span>
+    </Button>
+  );
+  const pageClose = page && (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="kova-settings-page-control"
+      aria-label="Close settings"
+      onClick={() => onOpenChange(false)}
+    >
+      <X aria-hidden="true" />
+    </Button>
+  );
+
+  const content = (
+    <>
       <Surface
-        style={
-          tab === "billing"
-            ? {
-                width: "100vw",
-                maxWidth: "100vw",
-                height: "100dvh",
-                maxHeight: "100dvh",
-                inset: 0,
-                transform: "none",
-                translate: "none",
-                borderRadius: 0,
-              }
-            : undefined
-        }
         closeLabel="Close settings"
         data-ui-reference="chatgpt.settings"
-        className={`kova-settings-dialog kova-settings-reference ${loggedIn ? "is-authenticated" : "is-guest"} bg-[var(--surface-modal)] text-[var(--popover-foreground)] border border-border overflow-hidden flex flex-col gap-0 p-0`}
+        data-settings-open={open ? "true" : undefined}
+        className={`kova-settings-dialog kova-settings-reference ${loggedIn ? "is-authenticated" : "is-guest"} border border-border overflow-hidden flex flex-col gap-0 p-0`}
         onOpenAutoFocus={() => {
           // Capture once per opening, before the dialog moves focus. Navigating
           // Settings sections must not replace the original external invoker.
@@ -1197,12 +1343,12 @@ export function SettingsDialog({
             target.focus({ preventScroll: true });
             return document.activeElement === target;
           };
-          // A desktop menu item unmounts when Settings opens; its account
-          // trigger remains available. A closed mobile drawer instead restores
-          // its visible menu opener. Both fallbacks use the same focus guards.
+          // The sidebar can mount both account triggers. Skip the hidden one.
           if (
             !restore(previous) &&
-            !restore(document.querySelector<HTMLElement>('[aria-label="Account menu"]')) &&
+            !Array.from(document.querySelectorAll<HTMLElement>('[aria-label="Account menu"]')).some(
+              restore,
+            ) &&
             !restore(document.querySelector<HTMLElement>('[aria-label="Open menu"]')) &&
             !restore(document.querySelector<HTMLElement>('[aria-label="Toggle sidebar"]'))
           )
@@ -1212,20 +1358,21 @@ export function SettingsDialog({
         <DialogHeader
           className={
             loggedIn
-              ? page
-                ? "sr-only"
-                : "hidden"
+              ? "sr-only"
               : "kova-settings-page-header px-5 sm:px-7 pt-5 pb-4 border-b border-border"
           }
         >
           <div className="flex items-center justify-between gap-3">
             <div>
-              <DialogTitle
-                asChild={page}
-                className="kova-settings-main-title text-xl font-semibold tracking-tight font-display"
-              >
-                {page ? <h1>Settings</h1> : "Settings"}
-              </DialogTitle>
+              {page ? (
+                <h1 className="kova-settings-main-title text-xl font-semibold tracking-tight font-display">
+                  {t("Settings")}
+                </h1>
+              ) : (
+                <DialogTitle className="kova-settings-main-title text-xl font-semibold tracking-tight font-display">
+                  {t("Settings")}
+                </DialogTitle>
+              )}
               <p className="text-xs text-muted-foreground mt-1">
                 {loggedIn
                   ? "Preferences save automatically, except forms with Save changes."
@@ -1248,18 +1395,13 @@ export function SettingsDialog({
           </div>
         </DialogHeader>
 
-        {page ? (
-          <div className="kova-settings-page-actions">
-            {pageUtilities}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Close settings"
-              onClick={() => onOpenChange(false)}
-            >
-              <X aria-hidden="true" />
-            </Button>
+        {page && !loggedIn ? (
+          <div className="kova-settings-page-toolbar">
+            {pageBack}
+            <div className="kova-settings-page-actions">
+              {pageUtilities}
+              {pageClose}
+            </div>
           </div>
         ) : null}
 
@@ -1275,6 +1417,8 @@ export function SettingsDialog({
             value={tab}
             onValueChange={selectTab}
             orientation="vertical"
+            dir={effectiveDirection()}
+            activationMode="manual"
             className="flex-1 overflow-hidden flex flex-col md:flex-row"
           >
             {page ? (
@@ -1302,23 +1446,104 @@ export function SettingsDialog({
               aria-label="Settings navigation"
             >
               <div className="kova-settings-navigation-heading">
-                <h2>Settings</h2>
-                <p>Make Kova yours</p>
+                {pageBack}
+                <div className="kova-settings-nav-title">
+                  <h2 ref={navigationHeadingRef} tabIndex={-1}>
+                    {t("Settings")}
+                  </h2>
+                </div>
+                {page ? <div className="kova-settings-navigation-close">{pageClose}</div> : null}
               </div>
-              <label className="kova-settings-search">
-                <Search aria-hidden="true" />
-                <span className="sr-only">Search settings</span>
-                <input
-                  ref={settingsSearchRef}
-                  value={settingsQuery}
-                  onChange={(event) => setSettingsQuery(event.target.value)}
-                  placeholder="Search settings"
-                />
-              </label>
+              <div className="kova-settings-account-summary">
+                <span className="kova-settings-account-avatar" aria-hidden="true">
+                  <User2 />
+                </span>
+                <div>
+                  <strong>{user?.fullName || "Your account"}</strong>
+                  <span>
+                    {tier === "pro" ? "Kova Pro" : tier === "plus" ? "Kova Plus" : "Kova Free"}
+                  </span>
+                </div>
+              </div>
+              <div
+                className="kova-settings-search-wrap"
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setSettingsQuery("");
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && settingsQuery) {
+                    event.stopPropagation();
+                    setSettingsQuery("");
+                    settingsSearchRef.current?.focus();
+                  }
+                }}
+              >
+                <label className="kova-settings-search">
+                  <Search aria-hidden="true" />
+                  <span className="sr-only">{t("Search settings")}</span>
+                  <input
+                    ref={settingsSearchRef}
+                    value={settingsQuery}
+                    onChange={(event) => setSettingsQuery(event.target.value)}
+                    placeholder={t("Search settings")}
+                    aria-controls={normalizedQuery ? "kova-settings-search-results" : undefined}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && searchResults.length) {
+                        event.preventDefault();
+                        selectTab(searchResults[0].v);
+                      }
+                    }}
+                  />
+                </label>
+                {normalizedQuery && (
+                  <div
+                    id="kova-settings-search-results"
+                    className="kova-settings-search-results"
+                    role="group"
+                    aria-label="Matching settings"
+                  >
+                    {hasSettingsMatches ? (
+                      searchResults.map((item) => {
+                        const Icon = item.icon;
+                        const hint = settingsSearchHint(
+                          item,
+                          normalizedQuery,
+                          SETTINGS_DESCRIPTIONS[item.v],
+                          SETTINGS_SEARCH_TOPICS[item.v],
+                        );
+                        return (
+                          <button
+                            key={item.v}
+                            type="button"
+                            className="kova-settings-search-result"
+                            aria-label={item.label}
+                            onPointerDown={(event) => event.preventDefault()}
+                            onClick={() => selectTab(item.v)}
+                          >
+                            <Icon aria-hidden="true" />
+                            <span>
+                              <span>{highlightedMatch(t(item.label))}</span>
+                              {hint && <small>{highlightedMatch(hint)}</small>}
+                            </span>
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <p className="kova-settings-no-results" role="status">
+                        No settings found
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
               <TabsList className="kova-settings-nav" aria-orientation="vertical">
-                {filteredGroups.map((group) => (
-                  <section key={group.title} aria-label={group.title}>
-                    <p className="kova-settings-nav-group">{group.title}</p>
+                {groups.map((group) => (
+                  // The tablist must own its tabs directly, so the group wrapper and its
+                  // visible title are presentational; each tab keeps its own accessible name.
+                  <section key={group.title} role="presentation">
+                    <p className="kova-settings-nav-group" role="presentation">
+                      {t(group.title)}
+                    </p>
                     {group.tabs.map(({ v, icon: Icon, label }) => (
                       <TabsTrigger
                         key={v}
@@ -1330,22 +1555,30 @@ export function SettingsDialog({
                           if (mobileHome && v === tab) selectTab(v);
                         }}
                       >
-                        <Icon aria-hidden="true" />
-                        <span>{label}</span>
+                        <span className="kova-settings-nav-icon">
+                          <Icon aria-hidden="true" />
+                        </span>
+                        <span className="kova-settings-nav-copy">
+                          <span>{t(label)}</span>
+                        </span>
+                        <span className="kova-settings-nav-chevron" aria-hidden="true">
+                          ›
+                        </span>
                       </TabsTrigger>
                     ))}
                   </section>
                 ))}
-                {!hasSettingsMatches ? (
-                  <p className="kova-settings-no-results" role="status">
-                    No settings found
-                  </p>
-                ) : null}
               </TabsList>
             </aside>
 
+            <SettingsNavigationResize
+              width={settings.settingsNavigationWidth ?? 210}
+              onChange={(width) => onChange({ ...settings, settingsNavigationWidth: width })}
+            />
+
             <div
-              className={`kova-settings-content flex-1 overflow-hidden flex flex-col ${mobileHome ? "mobile-hidden" : "mobile-content"}`}
+              ref={contentScrollRef}
+              className={`kova-settings-content ${mobileHome ? "mobile-hidden" : "mobile-content"}`}
             >
               <header className="kova-settings-content-header">
                 <button
@@ -1360,53 +1593,110 @@ export function SettingsDialog({
                 >
                   <ArrowLeft aria-hidden="true" />
                 </button>
-                <div>
+                <div className="kova-settings-section-copy">
                   <h2 id={currentSectionHeadingId} ref={contentHeadingRef} tabIndex={-1}>
                     {activeTab.label}
                   </h2>
+                  <p>{SETTINGS_DESCRIPTIONS[tab]}</p>
                 </div>
-                <span
-                  aria-live="polite"
-                  className={savedPulse ? "kova-settings-saved visible" : "kova-settings-saved"}
-                >
-                  <Check aria-hidden="true" />
-                  Updated
+                <span role="status" className="kova-settings-saved">
+                  {savedPulse && (
+                    <>
+                      <Check aria-hidden="true" />
+                      Updated
+                    </>
+                  )}
                 </span>
-              </header>
-              {parentTab ? (
-                <div className="px-7 py-2">
-                  <Button variant="ghost" onClick={() => selectTab(parentTab)}>
-                    <ArrowLeft aria-hidden="true" />
-                    Back to {allTabs.find((item) => item.v === parentTab)?.label ?? "Settings"}
-                  </Button>
-                </div>
-              ) : secondaryTabs.length ? (
-                <details className="mx-7 my-2 rounded-[var(--kova-radius-card)] border border-border px-4">
-                  <summary className="min-h-11 cursor-pointer py-3 text-sm">
-                    More {activeTab.label.toLocaleLowerCase()} settings
-                  </summary>
-                  <div className="flex flex-wrap gap-2 pb-4">
-                    {secondaryTabs.map((item) => (
-                      <Button key={item.v} variant="outline" onClick={() => selectTab(item.v)}>
-                        {item.label}
-                      </Button>
-                    ))}
+                {page ? (
+                  <div className="kova-settings-page-actions">
+                    {pageUtilities}
+                    {pageClose}
                   </div>
-                </details>
-              ) : null}
+                ) : null}
+              </header>
+              <p className="kova-settings-mobile-intro">{SETTINGS_DESCRIPTIONS[tab]}</p>
+              {/* DIRECT ACCOUNT SETTINGS */}
+              <TabsContent value="voice" aria-labelledby={currentSectionHeadingId}>
+                <VoiceConnectionStatus />
+              </TabsContent>
               {/* GENERAL */}
-              <TabsContent
-                value="cloud-browser"
-                aria-labelledby={currentSectionHeadingId}
-                className="overflow-y-auto px-7 pb-8 py-5"
-              >
+              <TabsContent value="cloud-browser" aria-labelledby={currentSectionHeadingId}>
                 {userKey && <CloudBrowserSettings key={userKey} ownerId={userKey} />}
               </TabsContent>
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="general"
-                className="overflow-y-auto px-7 pb-8 space-y-6 py-5"
-              >
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="general">
+                <section className="kova-settings-general-overview">
+                  <h3 className="text-sm font-semibold">Chat behavior</h3>
+                  <div className="kova-settings-reference-group kova-settings-general-options">
+                    <div className="kova-settings-reference-row kova-desktop-only">
+                      <div>
+                        <label htmlFor="settings-send-shortcut" className="text-sm font-medium">
+                          Send shortcut
+                        </label>
+                        <p className="text-xs text-muted-foreground">
+                          Choose whether Enter sends a message or starts a new line.
+                        </p>
+                      </div>
+                      <Select
+                        value={sharedSendOnEnter ? "enter" : "modifier"}
+                        onValueChange={(value) => {
+                          const enabled = value === "enter";
+                          setSharedSendOnEnter(user?.id ?? null, enabled);
+                          onChange({ ...settings, sendOnEnter: enabled });
+                        }}
+                      >
+                        <SelectTrigger
+                          id="settings-send-shortcut"
+                          aria-label="Send shortcut"
+                          className="kova-settings-reference-select"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="enter">Enter</SelectItem>
+                          <SelectItem value="modifier">⌘/Ctrl + Enter</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="kova-settings-reference-row">
+                      <div>
+                        <label htmlFor="settings-response-length" className="text-sm font-medium">
+                          Response length
+                        </label>
+                        <p className="text-xs text-muted-foreground">
+                          Choose the default length for new responses.
+                        </p>
+                      </div>
+                      <Select
+                        value={settings.responseLength}
+                        onValueChange={(v) =>
+                          onChange({
+                            ...settings,
+                            responseLength: v as Settings["responseLength"],
+                          })
+                        }
+                      >
+                        <SelectTrigger
+                          id="settings-response-length"
+                          aria-label="Preferred response length"
+                          className="kova-settings-reference-select"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="short">Concise</SelectItem>
+                          <SelectItem value="medium">Standard (default)</SelectItem>
+                          <SelectItem value="long">Detailed</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <ToggleRow
+                      title="Live web search"
+                      hint="Allow fresh web results for time-sensitive questions."
+                      checked={settings.webSearch}
+                      onCheckedChange={(value) => onChange({ ...settings, webSearch: value })}
+                    />
+                  </div>
+                </section>
                 <section className="space-y-4">
                   <h3 className="text-sm font-semibold">Response defaults</h3>
                   <p className="text-sm text-muted-foreground">
@@ -1457,58 +1747,12 @@ export function SettingsDialog({
                       </Select>
                     </div>
                   </div>
-                  <div className="kova-settings-reference-group">
-                    <ToggleRow
-                      title="Live web search"
-                      hint="Fetch fresh results for time-sensitive questions."
-                      checked={settings.webSearch}
-                      onCheckedChange={(v) => onChange({ ...settings, webSearch: v })}
-                    />
-                    <ToggleRow
-                      title="Send on Enter"
-                      hint="On desktop, Enter sends when enabled. Shift+Enter always starts a new line; Ctrl/⌘+Enter sends either way. Mobile Enter starts a new line."
-                      checked={sharedSendOnEnter}
-                      onCheckedChange={(v) => {
-                        setSharedSendOnEnter(user?.id ?? null, v);
-                        onChange({ ...settings, sendOnEnter: v });
-                      }}
-                    />
-                    <div className="kova-settings-reference-row">
-                      <label htmlFor="settings-response-length" className="text-sm">
-                        Preferred response length
-                      </label>
-                      <Select
-                        value={settings.responseLength}
-                        onValueChange={(v) =>
-                          onChange({
-                            ...settings,
-                            responseLength: v as Settings["responseLength"],
-                          })
-                        }
-                      >
-                        <SelectTrigger
-                          id="settings-response-length"
-                          aria-label="Preferred response length"
-                          className="kova-settings-reference-select"
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="short">Concise</SelectItem>
-                          <SelectItem value="medium">Standard (default)</SelectItem>
-                          <SelectItem value="long">Detailed</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
                 </section>
 
                 <section className="space-y-3">
                   <h3 className="text-sm font-semibold">Custom instructions and personality</h3>
                   <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">
-                      Additional response style
-                    </label>
+                    <label className="mb-2 block">Additional response style</label>
                     <Select
                       value={settings.mood}
                       onValueChange={(v) => onChange({ ...settings, mood: v as Mood })}
@@ -1540,10 +1784,7 @@ export function SettingsDialog({
                     instructions in your current chat take precedence.
                   </p>
                   <div>
-                    <label
-                      htmlFor="settings-custom-instructions"
-                      className="text-xs text-muted-foreground mb-1 block"
-                    >
+                    <label htmlFor="settings-custom-instructions" className="mb-2 block">
                       Custom instructions for this account on this device
                     </label>
                     <textarea
@@ -1562,10 +1803,7 @@ export function SettingsDialog({
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="settings-extra-facts"
-                      className="text-xs text-muted-foreground mb-1 block"
-                    >
+                    <label htmlFor="settings-extra-facts" className="mb-2 block">
                       Anything KovaGPT should know about you
                     </label>
                     <textarea
@@ -1604,11 +1842,7 @@ export function SettingsDialog({
               </TabsContent>
 
               {/* PROFILE */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="personalization"
-                className="overflow-y-auto px-7 pb-8 space-y-6 py-5"
-              >
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="personalization">
                 <ProfileSettings
                   user={user}
                   principalResolved={isLoaded}
@@ -1618,11 +1852,7 @@ export function SettingsDialog({
               </TabsContent>
 
               {/* MEMORY */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="memory"
-                className="overflow-y-auto px-7 pb-8 space-y-6 py-5"
-              >
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="memory">
                 <section className="space-y-3">
                   <div className="flex items-center gap-2">
                     <Brain className="w-4 h-4" />
@@ -1653,7 +1883,7 @@ export function SettingsDialog({
                     />
                     <ToggleRow
                       title="Update memory from conversations"
-                      hint="Save explicit preferences and facts you share in synced chats. You can review, edit, or delete these notes. Editing a note prevents automatic replacement."
+                      hint="Save a brief summary of each synced conversation, starting with its first completed exchange. Temporary chats are excluded. You can review, edit, or delete summaries. Editing stops automatic replacement."
                       checked={settings.automaticMemory === true}
                       onCheckedChange={(value) => {
                         if (value) {
@@ -1668,6 +1898,13 @@ export function SettingsDialog({
                       }}
                     />
                     <p className="text-xs text-muted-foreground">
+                      Turning off Use saved memory stops Kova from reading saved memory or saving
+                      new summaries from chats sent in this browser. It does not delete summaries
+                      already saved to your account. Non-personalized Temporary Chat does not use
+                      saved memory. Personalized Temporary Chat can read saved context, but neither
+                      mode adds new saved memories.
+                    </p>
+                    <p className="text-xs text-muted-foreground">
                       {tier === "pro"
                         ? "Pro has the largest memory and brings more relevant notes into each chat."
                         : tier === "plus"
@@ -1678,12 +1915,6 @@ export function SettingsDialog({
                       ownerId={userKey}
                       automaticMemory={settings.rememberAcross && settings.automaticMemory === true}
                     />
-                    <p className="text-xs text-muted-foreground">
-                      Turning this off stops saved-memory reads and new summary POSTs from chats
-                      sent in this browser. It does not delete summaries already saved to your
-                      account. Temporary Chat never sends profile, custom-instruction, or
-                      personality settings and never reads or writes saved memory.
-                    </p>
                   </>
                 </section>
 
@@ -1700,7 +1931,7 @@ export function SettingsDialog({
                   <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                     <Link
                       to="/memory"
-                      onClick={() => onOpenChange(false)}
+                      onClick={closeForNavigation}
                       className="kova-button inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Open Memory Center
@@ -1718,24 +1949,62 @@ export function SettingsDialog({
                 </section>
               </TabsContent>
 
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="linked"
-                className="overflow-y-auto px-7 pb-8 space-y-5 py-5"
-              >
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="linked">
                 {!loggedIn ? (
-                  <SignInGate label="Apps" />
+                  <SignInGate label="Connections" />
                 ) : (
                   <section className="space-y-4">
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-semibold">Connected apps</h3>
-                      <p className="text-xs text-muted-foreground">
-                        Connection status, provider permissions, reconnection, and revocation are
-                        verified from the server-backed Apps page.
-                      </p>
-                    </div>
-                    <Button asChild variant="outline">
-                      <Link to="/apps" onClick={() => onOpenChange(false)}>
+                    <p className="text-xs text-muted-foreground">
+                      Open a connection to see its status, change permissions, reconnect, or
+                      disconnect on the Connections page.
+                    </p>
+                    <ul className="grid min-w-0 gap-2">
+                      {MASTER_PLUGIN_REVIEW_CATALOG.filter(
+                        (entry) => entry.availability === "implemented",
+                      ).map((entry) => (
+                        <li
+                          key={entry.connector.id}
+                          className="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-muted/40 px-3 py-3"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span
+                              className="spec400-plugin-logo"
+                              data-logo={entry.connector.id}
+                              aria-hidden="true"
+                            >
+                              {entry.brandAsset.src ? (
+                                <img src={entry.brandAsset.src} alt="" />
+                              ) : (
+                                <Link2 />
+                              )}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-medium">
+                                {entry.connector.label}
+                              </div>
+                              <div className="truncate text-xs text-muted-foreground">
+                                {entry.connector.category}
+                              </div>
+                            </div>
+                          </div>
+                          <Button asChild variant="outline" className="shrink-0 rounded-full">
+                            <Link
+                              to="/apps"
+                              search={{ plugin: entry.connector.id } as never}
+                              onClick={closeForNavigation}
+                            >
+                              Manage
+                            </Link>
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="h-auto min-h-11 max-w-full whitespace-normal rounded-full py-2 text-center"
+                    >
+                      <Link to="/apps" onClick={closeForNavigation}>
                         Manage apps and permissions
                       </Link>
                     </Button>
@@ -1747,35 +2016,20 @@ export function SettingsDialog({
               {/* Library and Finances tabs intentionally removed from Settings. */}
 
               {/* EMAIL */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="email"
-                className="overflow-y-auto px-7 pb-8 space-y-4 py-5"
-              >
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="email">
                 <h3 className="text-sm font-semibold">Email address</h3>
-                <div className="rounded-lg border border-border p-4">
-                  <div className="text-sm font-medium">Primary email</div>
+                <div className="rounded-2xl border border-border bg-card/60 p-5">
+                  <div className="text-sm font-semibold">Primary email</div>
                   <div className="text-sm text-muted-foreground mt-1">
                     {user?.primaryEmailAddress?.emailAddress ?? "No email on file"}
                   </div>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Verification and security emails are sent here. Email-address changes are not
-                  currently available in the app; contact support@kovagpt.com if you need help.
-                </p>
+                {userKey && <EmailChangeForm key={userKey} ownerId={userKey} />}
               </TabsContent>
 
               {/* USAGE */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="usage"
-                className="overflow-y-auto px-7 pb-8 space-y-7 py-6"
-              >
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="usage">
                 <section className="space-y-3">
-                  <h3>Plan limits</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Daily activity shared across KovaGPT chat, image generation, and file uploads.
-                  </p>
                   <div
                     ref={usageStatusRef}
                     className="kova-settings-usage-summary"
@@ -1785,34 +2039,25 @@ export function SettingsDialog({
                     aria-busy={usageLoading}
                   >
                     <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <p className="text-sm">Today's usage</p>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {usage
-                            ? `Resets ${formatDisplayDateTime(usage.resetsAt, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })} (device time zone). Accounting resets at midnight UTC.`
-                            : "Daily counters reset at midnight UTC."}
-                        </p>
-                      </div>
-                      {subSummary?.effectiveTier && (
-                        <span className="kova-settings-current-plan">
-                          {subSummary.effectiveTier === "free"
-                            ? "Free"
-                            : subSummary.effectiveTier === "plus"
-                              ? "Plus"
-                              : "Pro"}
+                      <h3>Current usage</h3>
+                      {(usage || subSummary) && (
+                        <span className="kova-settings-current-plan capitalize">
+                          {usage?.tier ?? subSummary?.effectiveTier}
                         </span>
                       )}
                     </div>
-                    {(!usageLoaded || usageLoading) && !usage ? (
-                      <div className="kova-settings-skeleton" role="status">
+                    {!userKey ? (
+                      <p className="text-sm text-muted-foreground">Sign in to see your usage.</p>
+                    ) : (!usageLoaded || usageLoading) && !usage ? (
+                      <div className="text-sm text-muted-foreground" role="status">
                         Loading usage…
                       </div>
                     ) : usage ? (
-                      <PlanUsageBars tier={tier} usage={usage} />
+                      <PlanUsageBars usage={usage} />
                     ) : (
                       <div className="kova-settings-inline-error" role="alert">
                         <p>Usage data isn't available right now.</p>
-                        <button type="button" className="min-h-11" onClick={retryUsage}>
+                        <button type="button" onClick={retryUsage}>
                           Retry usage
                         </button>
                       </div>
@@ -1821,19 +2066,19 @@ export function SettingsDialog({
                 </section>
                 <section className="kova-settings-section">
                   <h3>How limits work</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Free includes one fifth of the Plus allowance. Plus is the baseline; Pro
-                    includes 15 times the Plus allowance. These daily progress bars show messages,
-                    images, and uploads. Token limits also apply, so longer conversations can reach
-                    an allowance sooner.
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Free and Plus have a 5-hour chat limit and a weekly limit. Pro has a weekly chat
+                    limit. Each meter shows its next reset or refresh.
                   </p>
-                  <Link
-                    to="/pricing"
-                    onClick={() => onOpenChange(false)}
-                    className="mt-4 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
-                  >
-                    Compare Kova plans
-                  </Link>
+                  {!isIOSApp && (
+                    <Link
+                      to="/pricing"
+                      onClick={closeForNavigation}
+                      className="mt-4 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+                    >
+                      Compare Kova plans
+                    </Link>
+                  )}
                 </section>
               </TabsContent>
 
@@ -1841,9 +2086,22 @@ export function SettingsDialog({
               <TabsContent
                 aria-labelledby={currentSectionHeadingId}
                 value="billing"
-                className="kova-billing-details kova-adapted-controls overflow-y-auto px-7 pb-8 space-y-5 py-5"
+                className="kova-billing-details kova-adapted-controls"
               >
                 <BillingWorkspace
+                  nativeReadOnly={isIOSApp}
+                  nativeSummary={
+                    <section className="space-y-4" aria-label="iOS subscription status">
+                      <IOSSubscriptionPanel
+                        ownerId={loggedIn ? userKey : null}
+                        planStatus={nativePlanStatus}
+                        onPlanChanged={() => {
+                          void handleRestore();
+                        }}
+                      />
+                      {loggedIn && usage && <PlanUsageBars usage={usage} />}
+                    </section>
+                  }
                   key={`${userKey}:${open}`}
                   timeFormat={settings.timeFormat}
                   summary={subSummary}
@@ -1853,7 +2111,7 @@ export function SettingsDialog({
                   portalLoading={portalLoading}
                   inheritedSubscription={inheritedSubscription}
                   onManage={handleManageBilling}
-                  onNavigate={() => onOpenChange(false)}
+                  onNavigate={closeForNavigation}
                   onViewChange={() => {
                     billingScopeRef.current.view += 1;
                   }}
@@ -1926,11 +2184,13 @@ export function SettingsDialog({
                             ["active", "trialing"].includes(subSummary.status ?? "")) &&
                           !inheritedSubscription && (
                             <div className="kova-billing-copy kova-billing-plan-note">
-                              {subSummary.cancelAtPeriodEnd
-                                ? `Cancels on ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}. You keep access until then.`
-                                : subSummary.trialing
-                                  ? `Trial ends ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })} - billing starts then unless you cancel.`
-                                  : `Renews on ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}.`}
+                              {subSummary.managedByApple
+                                ? `Access through ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}. Renewal settings are managed by Apple.`
+                                : subSummary.cancelAtPeriodEnd
+                                  ? `Cancels on ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}. You keep access until then.`
+                                  : subSummary.trialing
+                                    ? `Trial ends ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })} - billing starts then unless you cancel.`
+                                    : `Renews on ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}.`}
                             </div>
                           )}
                       </div>
@@ -1938,10 +2198,11 @@ export function SettingsDialog({
                         !subscriptionError &&
                         displayedSubscriptionTier === "free" &&
                         !subSummary?.billingConflict &&
+                        !subSummary?.managedByApple &&
                         !subSummary?.hasBillingAccount && (
                           <Link
                             to="/pricing"
-                            onClick={() => onOpenChange(false)}
+                            onClick={closeForNavigation}
                             className="kova-billing-view-plans inline-flex items-center gap-2 text-sm"
                           >
                             View plans <ExternalLink className="w-4 h-4" aria-hidden="true" />
@@ -1966,23 +2227,14 @@ export function SettingsDialog({
                     aria-busy={usageLoading}
                   >
                     <div className="kova-billing-section-heading">
-                      <h3 id="billing-usage-heading">Usage today</h3>
-                      {usage && (
-                        <span className="kova-billing-reset">
-                          Resets{" "}
-                          {formatDisplayDateTime(usage.resetsAt, settings.timeFormat, {
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })}
-                        </span>
-                      )}
+                      <h3 id="billing-usage-heading">Current usage</h3>
                     </div>
                     {!loggedIn ? (
                       <p className="text-xs text-muted-foreground">Sign in to see your usage.</p>
-                    ) : usageLoading && !usage ? (
+                    ) : (!usageLoaded || usageLoading) && !usage ? (
                       <p className="text-xs text-muted-foreground">Loading usage…</p>
                     ) : usage ? (
-                      <PlanUsageBars tier={tier} usage={usage} />
+                      <PlanUsageBars usage={usage} />
                     ) : (
                       <p className="text-xs text-muted-foreground">
                         Usage data isn't available right now. If you need help understanding your
@@ -2016,34 +2268,49 @@ export function SettingsDialog({
                               ? "Checking the billing account linked to this KovaGPT account."
                               : subSummary?.billingConflict
                                 ? "A billing conflict was detected. Contact support@kovagpt.com so the subscriptions can be reconciled."
-                                : inheritedSubscription
-                                  ? "This shared plan is managed by the Family Sharing owner."
-                                  : subSummary?.hasBillingAccount &&
-                                      subSummary.billingPortalAvailable
-                                    ? "Manage payment methods, invoices, account details, and cancellation. Opens the external Stripe billing portal in this tab."
-                                    : subSummary?.hasBillingAccount
-                                      ? "A Stripe billing account is linked, but the self-service portal is not configured. Contact support@kovagpt.com for billing help."
-                                      : "No Stripe billing account is linked to this KovaGPT account."}
+                                : subSummary?.managedByApple
+                                  ? "Apple manages your subscription and renewal. Any previous Stripe receipts remain in Invoices."
+                                  : inheritedSubscription
+                                    ? "This shared plan is managed by the Family Sharing owner."
+                                    : subSummary?.hasBillingAccount &&
+                                        subSummary.billingPortalAvailable
+                                      ? "Manage payment methods, invoices, account details, and cancellation. Opens the external Stripe billing portal in this tab."
+                                      : subSummary?.hasBillingAccount
+                                        ? "A Stripe billing account is linked, but the self-service portal is not configured. Contact support@kovagpt.com for billing help."
+                                        : "No Stripe billing account is linked to this KovaGPT account."}
                         </p>
                       </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleManageBilling}
-                        className="kova-billing-manage-button"
-                        disabled={
-                          portalLoading ||
-                          subscriptionLoading ||
-                          !!subscriptionError ||
-                          !subSummary?.hasBillingAccount ||
-                          !subSummary.billingPortalAvailable ||
-                          inheritedSubscription
-                        }
-                        aria-describedby="billing-management-status"
-                      >
-                        <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                        {portalLoading ? "Opening…" : "Manage subscription"}
-                      </Button>
+                      {subSummary?.managedByApple ? (
+                        <a
+                          href="https://apps.apple.com/account/subscriptions"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-11 items-center gap-2 underline"
+                          onClick={closeForNavigation}
+                        >
+                          Manage Apple subscription{" "}
+                          <ExternalLink aria-hidden="true" className="h-4 w-4" />
+                        </a>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleManageBilling}
+                          className="kova-billing-manage-button"
+                          disabled={
+                            portalLoading ||
+                            subscriptionLoading ||
+                            !!subscriptionError ||
+                            !subSummary?.hasBillingAccount ||
+                            !subSummary.billingPortalAvailable ||
+                            inheritedSubscription
+                          }
+                          aria-describedby="billing-management-status"
+                        >
+                          <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                          {portalLoading ? "Opening…" : "Manage subscription"}
+                        </Button>
+                      )}
                     </div>
                     <div className="kova-billing-management-row">
                       <span className="kova-billing-row-label">Billing status</span>
@@ -2062,6 +2329,7 @@ export function SettingsDialog({
                   </section>
 
                   {subSummary?.hasBillingAccount &&
+                    !subSummary.managedByApple &&
                     !inheritedSubscription &&
                     displayedSubscriptionTier !== "free" && (
                       <section className="kova-billing-secondary-section">
@@ -2076,10 +2344,17 @@ export function SettingsDialog({
 
                   <section className="kova-billing-secondary-section">
                     <h3>Account and data deletion</h3>
+                    {subSummary?.managedByApple && (
+                      <p className="text-sm text-muted-foreground">
+                        Deleting your Kova account does not cancel your Apple subscription. Cancel
+                        renewal in Apple subscription settings to stop future charges.
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Use Privacy and data to schedule deletion after a 30-day recovery window.
-                      Scheduling and recovery keep your subscription and discount unchanged; use
-                      Billing to cancel separately. For help or a specific privacy request, contact{" "}
+                      Use Data controls to schedule deletion after a 30-day recovery window.
+                      Scheduling and recovery keep your subscription and discount unchanged, so
+                      cancel your plan here separately. For help or a specific privacy request,
+                      contact{" "}
                       <a
                         href="mailto:support@kovagpt.com"
                         className="underline hover:text-foreground"
@@ -2094,35 +2369,35 @@ export function SettingsDialog({
                   <nav className="kova-billing-help-links" aria-label="Billing help and policies">
                     <Link
                       to="/getting-started"
-                      onClick={() => onOpenChange(false)}
+                      onClick={closeForNavigation}
                       className="underline hover:text-foreground"
                     >
                       Getting started
                     </Link>
                     <Link
                       to="/contact-support"
-                      onClick={() => onOpenChange(false)}
+                      onClick={closeForNavigation}
                       className="underline hover:text-foreground"
                     >
                       Contact support
                     </Link>
                     <Link
                       to="/privacy"
-                      onClick={() => onOpenChange(false)}
+                      onClick={closeForNavigation}
                       className="underline hover:text-foreground"
                     >
                       Privacy policy
                     </Link>
                     <Link
                       to="/terms"
-                      onClick={() => onOpenChange(false)}
+                      onClick={closeForNavigation}
                       className="underline hover:text-foreground"
                     >
                       Terms of service
                     </Link>
                     <Link
                       to="/refund"
-                      onClick={() => onOpenChange(false)}
+                      onClick={closeForNavigation}
                       className="underline hover:text-foreground"
                     >
                       Refund policy
@@ -2137,84 +2412,91 @@ export function SettingsDialog({
               </TabsContent>
 
               {/* APPEARANCE */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="appearance"
-                className="overflow-y-auto px-7 pb-8 space-y-6 py-5"
-              >
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="appearance">
                 <AppearanceSettings settings={settings} onChange={onChange} />
+                <section
+                  className="kova-localization kova-inbox-appearance"
+                  aria-labelledby="inbox-appearance-heading"
+                >
+                  <h3 id="inbox-appearance-heading">Inbox appearance</h3>
+                  <div className="kova-preference-row">
+                    <label id="inbox-appearance-density" className="font-medium">
+                      Message density
+                    </label>
+                    <Select
+                      value={settings.inboxDensity === "compact" ? "compact" : "comfortable"}
+                      onValueChange={(value) =>
+                        onChange({
+                          ...settings,
+                          inboxDensity: value === "compact" ? "compact" : "comfortable",
+                        })
+                      }
+                    >
+                      <SelectTrigger aria-labelledby="inbox-appearance-density">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="comfortable">Comfortable</SelectItem>
+                        <SelectItem value="compact">Compact</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <ToggleRow
+                    title="Show message previews"
+                    checked={settings.inboxShowPreview !== false}
+                    onCheckedChange={(checked) =>
+                      onChange({ ...settings, inboxShowPreview: checked })
+                    }
+                  />
+                  <ToggleRow
+                    title="Show unread messages first"
+                    checked={settings.inboxUnreadFirst === true}
+                    onCheckedChange={(checked) =>
+                      onChange({ ...settings, inboxUnreadFirst: checked })
+                    }
+                  />
+                </section>
+                <LocalizationSettings />
               </TabsContent>
 
               {/* NOTIFICATIONS */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="notifications"
-                className="overflow-y-auto px-7 pb-8 space-y-6 py-5"
-              >
-                {!page ? <h3 className="text-sm font-semibold">Notifications</h3> : null}
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="notifications">
                 <PwaSettings ownerId={isLoaded ? userKey : null} />
                 <AccountEmailPreferences ownerId={isLoaded ? userKey : null} />
               </TabsContent>
 
               {/* PARENTAL */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="parental"
-                className="overflow-y-auto px-7 pb-8 space-y-5 py-5"
-              >
-                <h3 className="text-sm font-semibold">Parental controls</h3>
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="parental">
                 <FamilyControlsUnavailable />
-                <p className="text-xs text-muted-foreground">
-                  For full device-level parental controls (screen time, app restrictions), use your
-                  device's built-in settings.
-                </p>
               </TabsContent>
 
               {/* KEYBOARD SHORTCUTS */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="shortcuts"
-                className="overflow-y-auto px-7 pb-8 space-y-4 py-5"
-              >
-                <div>
-                  <h3 className="text-sm font-semibold">Keyboard shortcuts</h3>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Customize shortcuts for common actions. Click a combo to record a new one.
-                  </p>
-                </div>
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="shortcuts">
+                <p className="text-xs text-muted-foreground">
+                  Customize shortcuts for common actions. Click a combo to record a new one.
+                </p>
                 <ShortcutsEditor userKey={userKey} principalResolved={isLoaded} />
               </TabsContent>
 
               {/* LOCATION */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="location"
-                className="overflow-y-auto px-7 pb-8 space-y-5 py-5"
-              >
-                <div>
-                  <h3 className="text-sm font-semibold">Location</h3>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Location-based personalization is not connected to chat or Maps yet.
-                  </p>
-                </div>
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="location">
+                <p className="text-xs text-muted-foreground">
+                  Location-based personalization is not connected to chat or Maps yet.
+                </p>
                 <LocationControlsUnavailable />
               </TabsContent>
 
               {/* SAFETY & SECURITY */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="security"
-                className="overflow-y-auto px-7 pb-8 space-y-6 py-5"
-              >
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="security">
                 <Link
                   to="/trusted-contacts"
-                  onClick={() => onOpenChange(false)}
-                  className="block rounded-lg border p-4 text-sm hover:bg-accent"
+                  onClick={closeForNavigation}
+                  className="block rounded-2xl border border-border bg-card/60 p-5 text-sm font-semibold hover:bg-accent"
                 >
-                  Manage voluntary trusted contacts
+                  Manage trusted contacts
                 </Link>
-                <div className="rounded-lg border border-border p-4">
-                  <div className="text-sm font-medium">Signed in as</div>
+                <div className="rounded-2xl border border-border bg-card/60 p-5">
+                  <div className="text-sm font-semibold">Signed in as</div>
                   <div className="text-sm text-muted-foreground mt-1">
                     {user?.primaryEmailAddress?.emailAddress ?? user?.firstName ?? "your account"}
                   </div>
@@ -2232,7 +2514,7 @@ export function SettingsDialog({
               <TabsContent
                 aria-labelledby={currentSectionHeadingId}
                 value="data"
-                className="overflow-y-auto px-7 pb-8 space-y-4 py-5"
+                className="kova-settings-data-panel"
               >
                 <h3 className="text-sm font-semibold">Privacy and data</h3>
                 <div className="flex flex-wrap gap-2">
@@ -2246,8 +2528,7 @@ export function SettingsDialog({
                     Storage
                   </Button>
                 </div>
-                <ArchivedChatsPanel userKey={userKey} />
-                <ChatTrashPanel userKey={userKey} />
+
                 <PublicShareLinks />
                 <div
                   role="note"
@@ -2258,7 +2539,7 @@ export function SettingsDialog({
                     Model-training preferences are not available in Settings. Review the{" "}
                     <Link
                       to="/privacy"
-                      onClick={() => onOpenChange(false)}
+                      onClick={closeForNavigation}
                       className="underline underline-offset-2 hover:text-foreground"
                     >
                       Privacy Policy
@@ -2272,7 +2553,7 @@ export function SettingsDialog({
                 />
                 <SecurityRow
                   title="Export this device's data"
-                  body="Download chats, archived chats, and preferences stored on this device. Cloud account records are not included."
+                  body="Download chats and preferences stored on this device. Cloud account records are not included."
                   actionLabel="Download"
                   onAction={() => {
                     try {
@@ -2314,17 +2595,14 @@ export function SettingsDialog({
                     if (!file) return;
                     try {
                       const imported = parseDeviceDataExport(await file.text());
-                      const conversations = mergeConversations(
-                        loadConversations(userKey),
-                        imported.conversations,
-                      );
-                      const archived = mergeConversations(
-                        loadArchivedConversations(userKey),
-                        imported.archivedConversations,
-                      );
+                      const conversations = mergeConversations(loadConversations(userKey), [
+                        ...imported.conversations,
+                        ...imported.archivedConversations,
+                        ...loadArchivedConversations(userKey),
+                      ]);
                       if (
                         !(await saveConversations(userKey, conversations)) ||
-                        !(await saveArchivedConversations(userKey, archived))
+                        !(await saveArchivedConversations(userKey, []))
                       )
                         throw new Error(
                           "Chat import could not be saved. Check chat sync and retry.",
@@ -2342,7 +2620,7 @@ export function SettingsDialog({
                 />
                 <SecurityRow
                   title="Import chat history"
-                  body="Merge active and archived chats from a KovaGPT device-data export. Existing newer chats are kept."
+                  body="Merge chats from a KovaGPT device-data export. Existing newer chats are kept."
                   actionLabel="Choose file"
                   onAction={() => importFileRef.current?.click()}
                 />
@@ -2356,10 +2634,10 @@ export function SettingsDialog({
                   }
                   body={
                     deletionScheduled
-                      ? `Recovery deadline: ${deletionDeadline}. Your data remains intact during the 30-day recovery window. Billing continues unchanged; use Billing to cancel separately.`
+                      ? `Recovery deadline: ${deletionDeadline}. Your data remains intact during the 30-day recovery window. Billing continues unchanged; use Subscriptions to cancel separately.`
                       : deletionPending
                         ? "Deletion is pending or its status is unverified. Check its status before assuming recovery or final cleanup. No local data is removed by a status check."
-                        : "Schedule deletion after a 30-day recovery window. Your subscription and discount remain unchanged; use Billing to cancel separately. Final deletion removes your account and private data. Legally required billing, security, and backup records may be retained."
+                        : "Schedule deletion after a 30-day recovery window. Your subscription and discount remain unchanged; use Subscriptions to cancel separately. Final deletion removes your account and private data. Legally required billing, security, and backup records may be retained."
                   }
                   actionLabel={
                     deletionRecoverable
@@ -2391,20 +2669,17 @@ export function SettingsDialog({
               </TabsContent>
 
               {/* STORAGE */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="storage"
-                className="overflow-y-auto px-7 pb-8 space-y-4 py-5"
-              >
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="storage">
                 <StorageDashboard signedIn={loggedIn} />
+                {loggedIn && userKey && <SettingsFiles key={userKey} owner={userKey} />}
                 <div className="rounded-xl border border-border bg-card/60 p-5 space-y-3">
                   <h3 className="text-sm font-semibold">Local device data</h3>
                   <p className="text-xs text-muted-foreground">
-                    Resets chats, drafts, handoffs, work data, image history, and account
-                    preferences stored for this KovaGPT profile on this browser. Ownerless private
-                    data, including transitional values from older versions, is also removed so
-                    another profile cannot receive it. Other profiles' scoped data, device-wide
-                    display preferences, and cloud data are preserved.
+                    Removes this account's chats, drafts, handoffs, work data, image history, and
+                    preferences saved in this browser. Older saved data that isn't tied to any
+                    account is removed too, so no one else who signs in here can see it. Other
+                    accounts' data on this browser, display settings for this device, and your cloud
+                    data stay as they are.
                   </p>
                   <Button
                     variant="destructive"
@@ -2419,25 +2694,33 @@ export function SettingsDialog({
               </TabsContent>
 
               {/* FAMILY CENTER */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="family"
-                className="overflow-y-auto px-7 pb-8 space-y-5 py-5"
-              >
-                {!loggedIn ? <SignInGate label="Family Sharing" /> : <FamilySharingPanel />}
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="family">
+                {!loggedIn ? (
+                  <SignInGate label="Family Sharing" />
+                ) : (
+                  <FamilySharingPanel
+                    plansLink={
+                      isIOSApp ? null : (
+                        <Link
+                          to="/pricing"
+                          onClick={closeForNavigation}
+                          className="mt-2 inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
+                        >
+                          Compare Kova plans
+                        </Link>
+                      )
+                    }
+                  />
+                )}
               </TabsContent>
 
               {/* REPORT ISSUE */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="report"
-                className="overflow-y-auto px-7 pb-8 space-y-4 py-5"
-              >
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="report">
                 <p className="text-xs text-muted-foreground">
                   Found a bug or something off? Send it to our team and we'll take a look.
                 </p>
-                <Button size="sm" asChild className="kova-settings-support-link">
-                  <Link to="/help" hash="support-form" onClick={() => onOpenChange(false)}>
+                <Button size="sm" asChild className="kova-settings-support-link self-start">
+                  <Link to="/help" hash="support-form" onClick={closeForNavigation}>
                     <Bug className="w-4 h-4" />
                     Open bug report form
                   </Link>
@@ -2445,16 +2728,9 @@ export function SettingsDialog({
               </TabsContent>
 
               {/* HELP CENTER */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="help"
-                className="overflow-y-auto px-7 pb-8 space-y-4 py-5"
-              >
-                <p className="text-xs text-muted-foreground">
-                  Get help, contact support, or browse common questions.
-                </p>
-                <Button size="sm" asChild className="kova-settings-support-link">
-                  <Link to="/help" onClick={() => onOpenChange(false)}>
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="help">
+                <Button size="sm" asChild className="kova-settings-support-link self-start">
+                  <Link to="/help" onClick={closeForNavigation}>
                     <LifeBuoy className="w-4 h-4" />
                     Open help center
                   </Link>
@@ -2462,11 +2738,7 @@ export function SettingsDialog({
               </TabsContent>
 
               {/* ABOUT */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="about"
-                className="overflow-y-auto px-7 pb-8 space-y-3 py-5"
-              >
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="about">
                 <p className="text-sm text-muted-foreground">
                   KovaGPT is built by Zachary Block. Our mission is to make a helpful, kind, and
                   trustworthy AI available to everyone.
@@ -2474,11 +2746,11 @@ export function SettingsDialog({
                 <div className="text-xs text-muted-foreground space-y-1 pt-2">
                   <div>Version 1.0</div>
                   <div>
-                    <Link to="/privacy" onClick={() => onOpenChange(false)} className="underline">
+                    <Link to="/privacy" onClick={closeForNavigation} className="underline">
                       Privacy policy
                     </Link>
                     {" • "}
-                    <Link to="/terms" onClick={() => onOpenChange(false)} className="underline">
+                    <Link to="/terms" onClick={closeForNavigation} className="underline">
                       Terms of service
                     </Link>
                   </div>
@@ -2486,11 +2758,7 @@ export function SettingsDialog({
               </TabsContent>
 
               {/* LOG OUT */}
-              <TabsContent
-                aria-labelledby={currentSectionHeadingId}
-                value="logout"
-                className="overflow-y-auto px-7 pb-8 space-y-4 py-5"
-              >
+              <TabsContent aria-labelledby={currentSectionHeadingId} value="logout">
                 <p className="text-sm text-muted-foreground">
                   You'll be signed out of KovaGPT on this device.
                 </p>
@@ -2538,10 +2806,10 @@ export function SettingsDialog({
           <AlertDialogHeader>
             <AlertDialogTitle>Reset this profile's local data?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes this profile's chats, drafts, local handoffs, work data,
-              image history, and account preferences from this browser. Ownerless private data from
-              older versions is also removed. Other profiles' scoped data, device-wide display
-              preferences, and cloud data are preserved. This cannot be undone.
+              This permanently removes this account's chats, drafts, handoffs, work data, image
+              history, and preferences from this browser, along with older saved data that isn't
+              tied to any account. Other accounts' data on this browser, display settings for this
+              device, and your cloud data stay as they are. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -2622,7 +2890,7 @@ export function SettingsDialog({
                 ? `Recover before ${deletionDialogView.deadline} to keep the same account and data. Your subscription and discount are unchanged; recovery does not cancel billing.`
                 : deletionDialogView.pending
                   ? "The recovery deadline may have passed or deletion status needs verification. A status check does not recover the account, start cleanup or change billing."
-                  : "Your account and data stay recoverable for 30 days before final deletion. Scheduling does not cancel billing or change your discount; cancel separately in Billing if desired. Legally required billing, security, and backup records may be retained. Type DELETE to schedule."}
+                  : "Your account and data stay recoverable for 30 days before final deletion. Scheduling does not cancel billing or change your discount; cancel separately in Subscriptions if desired. Legally required billing, security, and backup records may be retained. Type DELETE to schedule."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {!deletionDialogView.pending && (
@@ -2667,6 +2935,14 @@ export function SettingsDialog({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </>
+  );
+
+  return page ? (
+    content
+  ) : (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {content}
     </Dialog>
   );
 }
@@ -2749,8 +3025,6 @@ function ToggleRow({
     </div>
   );
 }
-
-type LibItem = import("@/lib/library.functions").LibraryItem;
 
 type WorkspaceDefaultValues = {
   project: string;
@@ -2840,370 +3114,6 @@ function WorkspaceDefaults({
           </Select>
         </div>
       ))}
-    </section>
-  );
-}
-
-function LibraryItemViewer({
-  item,
-  onClose,
-  onDelete,
-}: {
-  item: LibItem | null;
-  onClose: () => void;
-  onDelete: (id: string) => void;
-}) {
-  const { user, isLoaded } = useUser();
-  const timeFormat = useTimeFormatPreference(user?.id ?? null, isLoaded);
-  const [imgUrl, setImgUrl] = useState<string | null>(null);
-  const [imgErr, setImgErr] = useState<string | null>(null);
-  const [imgRetry, setImgRetry] = useState(0);
-  const itemId = item?.id;
-  const itemType = item?.item_type;
-  useEffect(() => setImgRetry(0), [itemId]);
-  useEffect(() => {
-    let cancelled = false;
-    setImgUrl(null);
-    setImgErr(null);
-    if (!itemId || itemType !== "image") return;
-    (async () => {
-      try {
-        const { getLibraryImageUrl } = await import("@/lib/library-images.functions");
-        const { url } = await getLibraryImageUrl({ data: { id: itemId } });
-        if (!cancelled) setImgUrl(url);
-      } catch (e) {
-        if (!cancelled) setImgErr(e instanceof Error ? e.message : "Could not load image");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [imgRetry, itemId, itemType]);
-
-  const isImage = item?.item_type === "image";
-  return (
-    <Dialog open={!!item} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-2xl p-0 overflow-hidden">
-        <DialogHeader className="px-6 pt-5 pb-3 border-b border-border">
-          <DialogTitle className="text-base truncate">{item?.title ?? ""}</DialogTitle>
-          <div className="text-[11px] text-muted-foreground">
-            {item
-              ? `${item.item_type} · ${formatDisplayDateTime(item.created_at, timeFormat)}`
-              : ""}
-          </div>
-        </DialogHeader>
-        <div className="px-6 py-4 max-h-[60vh] overflow-y-auto">
-          {isImage ? (
-            imgErr ? (
-              <div className="text-sm text-destructive">{imgErr}</div>
-            ) : imgUrl ? (
-              <img
-                src={imgUrl}
-                alt={item?.title ?? ""}
-                className="max-h-[55vh] mx-auto rounded-lg"
-                onError={() => {
-                  if (imgRetry < 2) setImgRetry((attempt) => attempt + 1);
-                  else setImgErr("Image preview unavailable. Close and reopen this item to retry.");
-                }}
-              />
-            ) : (
-              <div className="text-sm text-muted-foreground">Loading image…</div>
-            )
-          ) : item?.content_text ? (
-            <pre className="whitespace-pre-wrap text-sm font-sans">{item.content_text}</pre>
-          ) : (
-            <div className="text-sm text-muted-foreground">No text content for this item.</div>
-          )}
-        </div>
-        <div className="px-6 py-3 border-t border-border flex items-center justify-end gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={async () => {
-              if (isImage && imgUrl) {
-                await navigator.clipboard.writeText(imgUrl);
-                toast.success("Short-lived link copied (expires in ~1 min).");
-                return;
-              }
-              if (!item?.content_text) return;
-              await navigator.clipboard.writeText(item.content_text);
-              toast.success("Copied.");
-            }}
-            disabled={isImage ? !imgUrl : !item?.content_text}
-          >
-            Copy
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              if (item) onDelete(item.id);
-            }}
-          >
-            Delete
-          </Button>
-          <Button size="sm" onClick={onClose}>
-            Close
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function LibraryPanel() {
-  const { user } = useUser();
-  return <LibraryPanelForOwner key={user?.id ?? "guest"} ownerId={user?.id ?? null} />;
-}
-function LibraryPanelForOwner({ ownerId }: { ownerId: string | null }) {
-  const active = useRef(true);
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-  const [items, setItems] = useState<LibItem[]>([]);
-  const [shared, setShared] = useState<import("@/lib/shared-chats.functions").SharedChatInbox[]>(
-    [],
-  );
-  const [mine, setMine] = useState<import("@/lib/shared-chats.functions").SharedChatSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [typeFilter, setTypeFilter] = useState<string>("all");
-  const [viewing, setViewing] = useState<LibItem | null>(null);
-
-  const load = async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const [lib, inbox, mineShares] = await Promise.all([
-        (await import("@/lib/library.functions")).listMyLibrary(),
-        (await import("@/lib/shared-chats.functions")).listSharedWithMe(),
-        (await import("@/lib/shared-chats.functions")).listMySharedChats(),
-      ]);
-      if (!active.current) return;
-      setItems(lib);
-      setShared(inbox);
-      setMine(mineShares);
-    } catch (e) {
-      console.error("[settings] library load failed");
-      setLoadError(e instanceof Error ? e.message : "Library data could not be loaded.");
-    } finally {
-      setLoading(false);
-    }
-  };
-  useEffect(() => {
-    load();
-  }, []);
-
-  const remove = async (id: string) => {
-    try {
-      const { deleteLibraryItem } = await import("@/lib/library.functions");
-      const item = items.find((value) => value.id === id);
-      if (!item || !ownerId || !active.current) return;
-      await deleteLibraryItem({
-        data: {
-          id,
-          expectedOwnerId: ownerId,
-          generation: item.original_generation,
-          contentGeneration: item.content_generation,
-          revision: item.content_revision,
-        },
-      });
-      if (!active.current) return;
-      setItems((prev) => prev.filter((i) => i.id !== id));
-      setViewing((v) => (v?.id === id ? null : v));
-      toast.success("Deleted.");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not delete.");
-    }
-  };
-
-  const revoke = async (id: string) => {
-    try {
-      const { revokeSharedChat } = await import("@/lib/shared-chats.functions");
-      await revokeSharedChat({ data: { id } });
-      setMine((prev) => prev.map((m) => (m.id === id ? { ...m, status: "revoked" } : m)));
-      toast.success("Share revoked.");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not revoke.");
-    }
-  };
-
-  const filtered = items.filter((it) => {
-    if (typeFilter !== "all") {
-      if (typeFilter === "chat" && !(it.item_type === "chat_artifact")) return false;
-      if (typeFilter === "document" && it.item_type !== "document") return false;
-      if (typeFilter === "code" && it.item_type !== "code") return false;
-      if (typeFilter === "image" && it.item_type !== "image") return false;
-      if (
-        typeFilter === "other" &&
-        ["chat_artifact", "document", "code", "image"].includes(it.item_type)
-      )
-        return false;
-    }
-    if (!query.trim()) return true;
-    const q = query.toLowerCase();
-    return it.title.toLowerCase().includes(q) || (it.content_text ?? "").toLowerCase().includes(q);
-  });
-
-  return (
-    <section className="space-y-6">
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <h3 className="text-sm font-semibold">My library</h3>
-          <Button size="sm" variant="ghost" onClick={load} disabled={loading}>
-            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-        </div>
-        <p className="text-xs text-muted-foreground mb-3">
-          Your saved files, drafts, and generated items will appear here.
-        </p>
-
-        <div className="flex flex-col sm:flex-row gap-2 mb-3">
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search title or content..."
-            className="h-8 text-xs"
-          />
-          <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger aria-label="Filter library by item type" className="h-8 text-xs sm:w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All types</SelectItem>
-              <SelectItem value="chat">Chat artifacts</SelectItem>
-              <SelectItem value="document">Documents</SelectItem>
-              <SelectItem value="code">Code</SelectItem>
-              <SelectItem value="image">Images</SelectItem>
-              <SelectItem value="other">Other</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {loadError ? (
-          <div
-            role="alert"
-            className="rounded-lg border border-destructive/30 bg-destructive/5 p-4"
-          >
-            <p className="text-sm font-medium text-destructive">Library data is unavailable</p>
-            <p className="mt-1 text-xs text-muted-foreground">{loadError}</p>
-            <Button size="sm" variant="outline" onClick={load} className="mt-3">
-              <RefreshCw className="h-3.5 w-3.5" /> Retry
-            </Button>
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            {loading
-              ? "Loading…"
-              : items.length === 0
-                ? "Nothing saved yet. Use the Save button on any AI response to add it here."
-                : "No items match your search."}
-          </div>
-        ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border">
-            {filtered.map((it) => (
-              <li key={it.id} className="p-3 flex items-start gap-3">
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium truncate">{it.title}</div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
-                    {it.item_type} · {new Date(it.created_at).toLocaleDateString()}
-                  </div>
-                  {it.content_text && (
-                    <div className="text-xs text-muted-foreground mt-1 line-clamp-2 whitespace-pre-wrap">
-                      {it.content_text.slice(0, 240)}
-                    </div>
-                  )}
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 text-xs"
-                    onClick={() => setViewing(it)}
-                  >
-                    Open
-                  </Button>
-                  {it.content_text && (
-                    <button
-                      onClick={async () => {
-                        await navigator.clipboard.writeText(it.content_text ?? "");
-                        toast.success("Copied.");
-                      }}
-                      className="p-1.5 rounded hover:bg-accent transition"
-                      title="Copy"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                  <button
-                    onClick={() => remove(it.id)}
-                    className="p-1.5 rounded hover:bg-accent transition"
-                    title="Delete"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <LibraryItemViewer item={viewing} onClose={() => setViewing(null)} onDelete={remove} />
-      </div>
-
-      <div>
-        <h3 className="text-sm font-semibold mb-2">Shared with me</h3>
-        {shared.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-            No chats shared with you yet.
-          </div>
-        ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border">
-            {shared.map((s) => (
-              <li key={s.id} className="p-3">
-                <div className="text-sm font-medium">{s.title}</div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">
-                  Shared {new Date(s.created_at).toLocaleDateString()} ·{" "}
-                  {s.snapshot.messages.length} messages
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div>
-        <h3 className="text-sm font-semibold mb-2">Chats I've shared</h3>
-        {mine.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-            You haven't shared any chats yet. Use the Share button next to any chat in the sidebar.
-          </div>
-        ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border">
-            {mine.map((s) => (
-              <li key={s.id} className="p-3 flex items-start gap-3">
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium truncate">{s.title}</div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
-                    To {s.recipient_email} · {s.status} ·{" "}
-                    {new Date(s.created_at).toLocaleDateString()}
-                  </div>
-                </div>
-                {s.status !== "revoked" && (
-                  <Button size="sm" variant="ghost" onClick={() => revoke(s.id)}>
-                    Revoke
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
     </section>
   );
 }
@@ -3299,8 +3209,7 @@ function SignedOutSettings({
         ) : section === "data" ? (
           <div className="space-y-5">
             <h3>Data controls</h3>
-            <ArchivedChatsPanel userKey={null} />
-            <ChatTrashPanel userKey={null} />
+
             <div className="rounded-xl border border-border/60 bg-card/40 p-4">
               <div className="text-sm font-medium">How signed-out data is stored</div>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -3344,413 +3253,6 @@ function SignedOutSettings({
     </div>
   );
 }
-
-function ArchivedChatsPanel({ userKey }: { userKey: string | null }) {
-  type Chat = ReturnType<typeof loadArchivedConversations>[number];
-  type Failure = {
-    userKey: string | null;
-    chat: Chat;
-    action: "restore" | "archive" | "delete" | "delete-cleanup";
-    message: string;
-  };
-  type DeleteTarget = {
-    chat: Chat;
-    userKey: string | null;
-    epoch: number;
-    trigger: HTMLElement;
-    url: string;
-    retentionMs: number;
-    expiresAt?: number;
-    transferComplete?: boolean;
-  };
-  const [revision, setRevision] = useState(0);
-  useEffect(
-    () => subscribeToConversationChanges(userKey, () => setRevision((value) => value + 1)),
-    [userKey],
-  );
-  const [failure, setFailure] = useState<Failure | null>(null);
-  const [pending, setPending] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
-  const contextRef = useRef({ userKey, epoch: 0, active: true });
-  if (contextRef.current.userKey !== userKey)
-    contextRef.current = { userKey, epoch: contextRef.current.epoch + 1, active: true };
-  const busyRef = useRef(false);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const deleteHeadingRef = useRef<HTMLHeadingElement>(null);
-  const deleteReturnRef = useRef<DeleteTarget | null>(null);
-  const deleteConfirmedRef = useRef(false);
-  const deleteTargetRef = useRef(deleteTarget);
-  deleteTargetRef.current = deleteTarget;
-  const archived = loadArchivedConversations(userKey);
-  const visibleFailure = failure?.userKey === userKey ? failure : null;
-  const visibleDelete =
-    deleteTarget?.userKey === userKey && deleteTarget.epoch === contextRef.current.epoch
-      ? deleteTarget
-      : null;
-  useEffect(() => {
-    const reset = () => {
-      contextRef.current.epoch += 1;
-      busyRef.current = false;
-      deleteReturnRef.current = null;
-      deleteConfirmedRef.current = false;
-      setPending(false);
-      setFailure(null);
-      deleteTargetRef.current = null;
-      setDeleteTarget(null);
-      setRevision((value) => value + 1);
-    };
-    contextRef.current.active = true;
-    reset();
-    const cleared = (event: Event) => {
-      if (isPrincipalBrowserStorageClearedEvent(event, userKey)) reset();
-    };
-    window.addEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, cleared);
-    return () => {
-      contextRef.current.active = false;
-      contextRef.current.epoch += 1;
-      deleteReturnRef.current = null;
-      window.removeEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, cleared);
-    };
-  }, [userKey]);
-  const run = async (chat: Chat, action: Failure["action"], target?: DeleteTarget) => {
-    const context = contextRef.current;
-    if (!context.active || context.userKey !== userKey || busyRef.current) return;
-    const deleting = action === "delete" || action === "delete-cleanup";
-    if (deleting && (!target || deleteTargetRef.current !== target)) return;
-    const epoch = context.epoch;
-    const current = () =>
-      contextRef.current.active &&
-      contextRef.current.userKey === userKey &&
-      contextRef.current.epoch === epoch;
-    busyRef.current = true;
-    (deleting ? deleteHeadingRef.current : headingRef.current)?.focus({
-      preventScroll: true,
-    });
-    setPending(true);
-    setFailure(null);
-    let stage = action;
-    try {
-      if (deleting && target && !target.transferComplete) {
-        const state = readChatTrash(userKey);
-        const existing = state.entries.find((entry) => entry.conversation.id === chat.id);
-        if (state.retentionMs !== target.retentionMs || existing?.expiresAt !== target.expiresAt) {
-          const next = {
-            ...target,
-            retentionMs: state.retentionMs,
-            expiresAt: existing?.expiresAt,
-          };
-          deleteTargetRef.current = next;
-          setDeleteTarget(next);
-          throw new Error(
-            `Trash retention changed for “${chat.title}”. Review the updated consequence and confirm again.`,
-          );
-        }
-        if (state.retentionMs !== 0 || existing) {
-          const deletedAt = Date.now();
-          const entry = existing ?? {
-            conversation: chat,
-            deletedAt,
-            expiresAt: deletedAt + state.retentionMs,
-          };
-          // Save a recoverable copy first. Reuse any previous transfer without extending its deadline.
-          if (!existing) writeChatTrash(userKey, { ...state, entries: [entry, ...state.entries] });
-          if (!current()) return;
-          const next = { ...target, expiresAt: entry.expiresAt, transferComplete: true };
-          deleteTargetRef.current = next;
-          setDeleteTarget(next);
-          stage = "delete-cleanup";
-        }
-      }
-      if (target?.transferComplete) stage = "delete-cleanup";
-      if (action === "restore") {
-        if (
-          !(await saveConversations(
-            userKey,
-            mergeConversations(loadConversations(userKey), [chat]),
-          ))
-        )
-          throw new Error(
-            `Could not restore “${chat.title}”. Retry restore when storage is available.`,
-          );
-        if (!current()) return;
-        stage = "archive";
-      }
-      if (
-        !(await saveArchivedConversations(
-          userKey,
-          loadArchivedConversations(userKey).filter((item) => item.id !== chat.id),
-        ))
-      )
-        throw new Error(
-          stage === "delete-cleanup"
-            ? `“${chat.title}” is in Trash, but removing it from Archived chats could not be confirmed. Retry archive cleanup; its Trash deadline is unchanged.`
-            : stage === "delete"
-              ? `Could not permanently delete archived chat “${chat.title}”. Retry deletion when storage is available.`
-              : `“${chat.title}” was restored, but the archive update could not be confirmed. Retry the archive update.`,
-        );
-      if (!current()) return;
-      setRevision((value) => value + 1);
-      if (deleting) {
-        deleteConfirmedRef.current = true;
-        deleteTargetRef.current = null;
-        setDeleteTarget(null);
-        toast.success(stage === "delete-cleanup" ? "Chat moved to Trash" : "Archived chat deleted");
-      } else {
-        window.dispatchEvent(new Event("kova:conversations-imported"));
-        toast.success("Chat restored");
-      }
-    } catch (cause) {
-      if (!current()) return;
-      setFailure({
-        userKey,
-        chat,
-        action: stage,
-        message:
-          cause instanceof Error && cause.message.includes(chat.title)
-            ? cause.message
-            : stage === "delete-cleanup"
-              ? `“${chat.title}” is in Trash, but removing it from Archived chats could not be confirmed. Retry archive cleanup; its Trash deadline is unchanged.`
-              : stage === "archive"
-                ? `“${chat.title}” was restored, but the archive update could not be confirmed. Retry the archive update.`
-                : stage === "delete"
-                  ? `Could not delete archived chat “${chat.title}”. Its archived copy is still available. Try again when Trash storage is available.`
-                  : `Could not restore “${chat.title}”. Try again.`,
-      });
-    } finally {
-      if (current()) {
-        busyRef.current = false;
-        setPending(false);
-      }
-    }
-  };
-  const reviewDelete = (chat: Chat, trigger: HTMLElement) => {
-    if (!contextRef.current.active || contextRef.current.userKey !== userKey || busyRef.current)
-      return;
-    try {
-      const state = readChatTrash(userKey);
-      const existing = state.entries.find((entry) => entry.conversation.id === chat.id);
-      const target = {
-        chat,
-        trigger,
-        userKey,
-        epoch: contextRef.current.epoch,
-        url: window.location.href,
-        retentionMs: state.retentionMs,
-        expiresAt: existing?.expiresAt,
-      };
-      if (failure && (failure.chat.id !== chat.id || !failure.action.startsWith("delete")))
-        setFailure(null);
-      deleteReturnRef.current = target;
-      deleteConfirmedRef.current = false;
-      deleteTargetRef.current = target;
-      setDeleteTarget(target);
-    } catch {
-      headingRef.current?.focus({ preventScroll: true });
-      setFailure({
-        userKey,
-        chat,
-        action: "delete",
-        message: `Could not review deletion of “${chat.title}” because Trash storage is unavailable. Its archived copy is unchanged. Try again.`,
-      });
-    }
-  };
-  const retentionLabel = visibleDelete
-    ? (TRASH_RETENTION_OPTIONS.find((option) => option.value === visibleDelete.retentionMs)
-        ?.label ?? `${visibleDelete.retentionMs / 60_000} minutes`)
-    : "";
-
-  const failureNotice = visibleFailure ? (
-    <div role="alert" className="space-y-2 rounded-lg border border-destructive/40 p-3 text-sm">
-      <p className="text-destructive">{visibleFailure.message}</p>
-      <div className="flex flex-wrap gap-2">
-        {!visibleDelete && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending}
-            onClick={(event) => {
-              if (visibleFailure.action.startsWith("delete"))
-                reviewDelete(visibleFailure.chat, event.currentTarget);
-              else void run(visibleFailure.chat, visibleFailure.action);
-            }}
-          >
-            {visibleFailure.action.startsWith("delete")
-              ? "Review delete"
-              : visibleFailure.action === "archive"
-                ? "Retry archive update"
-                : "Retry restore"}
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={pending}
-          onClick={() => {
-            if (!contextRef.current.active || contextRef.current.userKey !== userKey) return;
-            (visibleDelete ? deleteHeadingRef.current : headingRef.current)?.focus({
-              preventScroll: true,
-            });
-            setFailure(null);
-          }}
-        >
-          Dismiss error
-        </Button>
-      </div>
-    </div>
-  ) : null;
-  return (
-    <section
-      className="rounded-xl border border-border/70 bg-card/60 p-4"
-      aria-label="Archived chats"
-      aria-busy={pending}
-    >
-      <div className="mb-3">
-        <h4 ref={headingRef} tabIndex={-1} className="text-sm font-medium">
-          Archived chats
-        </h4>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Review or restore conversations you moved out of your sidebar.
-        </p>
-      </div>
-      {!visibleDelete && failureNotice}
-      <div className="space-y-1" key={revision}>
-        {archived.length ? (
-          archived.map((chat) => (
-            <div
-              key={chat.id}
-              className="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-accent/60"
-            >
-              <span className="min-w-0 flex-1 truncate text-sm">{chat.title}</span>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="rounded-full"
-                disabled={pending}
-                onClick={() => void run(chat, "restore")}
-              >
-                Restore
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="rounded-full text-muted-foreground hover:text-destructive"
-                disabled={pending}
-                aria-label={`Delete archived chat ${chat.title}`}
-                onClick={(event) => reviewDelete(chat, event.currentTarget)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
-          ))
-        ) : (
-          <p className="px-3 py-2 text-sm text-muted-foreground">No archived chats</p>
-        )}
-      </div>
-      <AlertDialog
-        open={Boolean(visibleDelete)}
-        onOpenChange={(next) => {
-          if (!next && !busyRef.current) {
-            deleteTargetRef.current = null;
-            setDeleteTarget(null);
-          }
-        }}
-      >
-        <AlertDialogContent
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            if (
-              visibleDelete &&
-              deleteTargetRef.current === visibleDelete &&
-              contextRef.current.active &&
-              visibleDelete.epoch === contextRef.current.epoch
-            )
-              cancelRef.current?.focus();
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            const origin = deleteReturnRef.current;
-            deleteReturnRef.current = null;
-            const active = document.activeElement;
-            const focusMoved =
-              active !== null &&
-              active !== document.body &&
-              active !== origin?.trigger &&
-              !(event.target instanceof HTMLElement && event.target.contains(active));
-            const trigger = origin?.trigger;
-            const canReturn =
-              trigger?.isConnected &&
-              trigger.getClientRects().length > 0 &&
-              !trigger.closest('[inert], [aria-hidden="true"]') &&
-              !trigger.matches(":disabled");
-            restoreDialogFocus(
-              !deleteConfirmedRef.current && canReturn ? trigger : headingRef.current,
-              origin?.url,
-              !contextRef.current.active ||
-                origin?.userKey !== contextRef.current.userKey ||
-                origin?.epoch !== contextRef.current.epoch ||
-                focusMoved,
-            );
-            deleteConfirmedRef.current = false;
-          }}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle ref={deleteHeadingRef} tabIndex={-1}>
-              {visibleDelete?.expiresAt !== undefined || visibleDelete?.retentionMs !== 0
-                ? `Move “${visibleDelete?.chat.title}” to Trash?`
-                : `Delete “${visibleDelete?.chat.title}” permanently?`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {visibleDelete?.expiresAt !== undefined
-                ? `The existing Trash copy keeps its original deadline: ${new Date(visibleDelete.expiresAt).toLocaleString()}. Only the archived copy will be removed; this will not extend recovery time.`
-                : visibleDelete?.retentionMs === 0
-                  ? `Trash retention is Instantly. This permanently removes “${visibleDelete.chat.title}” from Archived chats without a recoverable Trash copy. This cannot be undone.`
-                  : `“${visibleDelete?.chat.title}” will leave Archived chats and can be restored from this browser’s Trash for ${retentionLabel}. Archive itself has no Trash expiry.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {visibleDelete && failureNotice}
-          <AlertDialogFooter>
-            <AlertDialogCancel ref={cancelRef} disabled={pending}>
-              Cancel
-            </AlertDialogCancel>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={pending || !visibleDelete}
-              onClick={() => {
-                const target = visibleDelete;
-                if (
-                  !target ||
-                  deleteTargetRef.current !== target ||
-                  target.epoch !== contextRef.current.epoch ||
-                  target.userKey !== contextRef.current.userKey
-                )
-                  return;
-                void run(
-                  target.chat,
-                  target.transferComplete ? "delete-cleanup" : "delete",
-                  target,
-                );
-              }}
-            >
-              {pending
-                ? "Updating archived chat…"
-                : visibleDelete?.transferComplete
-                  ? "Retry archive cleanup"
-                  : visibleFailure?.action.startsWith("delete")
-                    ? "Retry delete"
-                    : visibleDelete?.expiresAt !== undefined || visibleDelete?.retentionMs !== 0
-                      ? "Move to Trash"
-                      : "Delete permanently"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
-  );
-}
-
-// ---------- Family safety availability ----------
 
 function FamilyControlsUnavailable() {
   return (
@@ -3957,7 +3459,11 @@ function ShortcutsEditor({
   };
   return (
     <div className="space-y-2" aria-busy={!ready || pending}>
-      <p ref={headingRef} tabIndex={-1} className="text-sm text-muted-foreground">
+      <p
+        ref={headingRef}
+        tabIndex={-1}
+        className={pending ? "text-sm text-muted-foreground" : "sr-only"}
+      >
         {pending ? "Saving keyboard shortcuts…" : "Keyboard shortcut preferences"}
       </p>
       {visibleFailure && (
@@ -4033,8 +3539,7 @@ function ShortcutsEditor({
         </Button>
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Shortcuts stay in this browser when storage is available. "Mod" is ⌘ on macOS, Ctrl
-        elsewhere.
+        Shortcuts stay in this browser when storage is available.
       </p>
     </div>
   );
@@ -4078,7 +3583,7 @@ function ShortcutRow({
         aria-label={`${recording ? "Stop recording" : "Change"} shortcut for ${label}`}
         aria-pressed={recording}
         onClick={recording ? onCancel : onRecord}
-        className={`min-h-11 text-xs px-3 py-1.5 rounded-md border font-mono min-w-[6rem] text-center transition ${
+        className={`min-h-11 text-xs px-3 py-1.5 rounded-md border font-mono min-w-[8rem] text-center transition ${
           recording
             ? "border-primary bg-primary/10 text-primary animate-pulse"
             : "border-border hover:bg-accent"

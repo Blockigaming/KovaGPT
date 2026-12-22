@@ -19,13 +19,15 @@ const expressions = {};
 const visit = (node) => {
   if (
     ts.isVariableDeclaration(node) &&
-    ["scheduleResultFocus", "openResult", "closeResult"].includes(node.name.getText(ast))
+    ["focusedElement", "scheduleResultFocus", "openResult", "closeResult"].includes(
+      node.name.getText(ast),
+    )
   )
     expressions[node.name.getText(ast)] = node.initializer.getText(ast);
   ts.forEachChild(node, visit);
 };
 visit(ast);
-assert.equal(Object.keys(expressions).length, 3);
+assert.equal(Object.keys(expressions).length, 4);
 const compiled = ts.transpileModule(
   `globalThis.renderCallbacks = (result, resultReturnOrigin, nextPromptScope) => {
   ${Object.entries(expressions)
@@ -229,6 +231,17 @@ for (const unavailable of [
   });
 }
 
+test("Result opening without an explicit trigger restores the previously focused element", () => {
+  const f = fixture();
+  f.document.activeElement = f.opener;
+  f.render().openResult(f.descriptor);
+  f.flush();
+  f.document.activeElement = f.close;
+  f.render().closeResult();
+  f.flush();
+  assert.equal(f.document.activeElement, f.opener);
+});
+
 test("a restored session draft without a mounted original opener closes to Conversation", () => {
   const f = fixture();
   f.context.resultRef.current = f.descriptor;
@@ -338,7 +351,7 @@ for (const boundary of ["account", "conversation", "lifetime", "reset", "navigat
 
 test("Result opener wiring carries the exact button; Conversation is a stable named focus fallback", () => {
   const message = readFileSync("src/components/ChatMessage.tsx", "utf8");
-  assert.match(message, /openResult\("edit", event\.currentTarget\)/);
+  assert.doesNotMatch(message, /Edit in Canvas|Compare versions/);
   assert.match(message, /onOpenResult\([\s\S]{0,750}trigger,\s*\)/);
   assert.match(source, /id="conversation-pane"\s+tabIndex=\{-1\}\s+aria-label="Conversation"/);
   const content = readFileSync("src/components/WorkspaceResultContent.tsx", "utf8");

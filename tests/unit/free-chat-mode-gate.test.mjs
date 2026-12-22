@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { freeModeUpgradeRequired } from "../../src/lib/ai/model-router.mjs";
+import { modeUpgradeRequired } from "../../src/lib/ai/model-router.mjs";
 
 const source = readFileSync(new URL("../../src/routes/api/chat.ts", import.meta.url), "utf8");
-const start = source.indexOf("            if (auth && freeModeUpgradeRequired(");
+const start = source.indexOf("            if (auth && modeUpgradeRequired(");
 const end = source.indexOf("            // A custom Kova supplies", start);
 assert.ok(start > 0 && end > start);
 // Execute the route's exact early-response block in isolation. Mode parsing,
@@ -14,14 +14,14 @@ const runGate = new Function(
   "callerTier",
   "mode",
   "getMode",
-  "freeModeUpgradeRequired",
+  "modeUpgradeRequired",
   source.slice(start, end),
 );
 const getMode = (mode) => ({ id: mode ?? "instant" });
 
 test("Free locked modes return a stable upgrade response before downstream work", async () => {
-  for (const mode of ["medium", "high", "extra_high", "max", "ultra"]) {
-    const response = runGate({}, "free", mode, getMode, freeModeUpgradeRequired);
+  for (const mode of ["high", "extra_high", "max", "ultra"]) {
+    const response = runGate({}, "free", mode, getMode, modeUpgradeRequired);
     assert.equal(response.status, 403);
     assert.equal(response.headers.get("Cache-Control"), "no-store");
     assert.deepEqual(await response.json(), {
@@ -34,13 +34,13 @@ test("Free locked modes return a stable upgrade response before downstream work"
 });
 
 test("Free Default and Thinking, guests and paid tiers retain their downstream behavior", () => {
-  for (const mode of [undefined, "instant", "thinking"]) {
-    assert.equal(runGate({}, "free", mode, getMode, freeModeUpgradeRequired), undefined);
+  for (const mode of [undefined, "instant", "medium", "thinking"]) {
+    assert.equal(runGate({}, "free", mode, getMode, modeUpgradeRequired), undefined);
   }
   for (const tier of ["plus", "pro"]) {
-    assert.equal(runGate({}, tier, "thinking", getMode, freeModeUpgradeRequired), undefined);
+    assert.equal(runGate({}, tier, "thinking", getMode, modeUpgradeRequired), undefined);
   }
-  assert.equal(runGate(null, "free", "thinking", getMode, freeModeUpgradeRequired), undefined);
+  assert.equal(runGate(null, "free", "thinking", getMode, modeUpgradeRequired), undefined);
 });
 
 test("legacy gate remains after the Models-v2 fail-closed gate and before all costly work", () => {
@@ -58,14 +58,14 @@ test("legacy gate remains after the Models-v2 fail-closed gate and before all co
   assert.match(source, /if \(missingProvider\) return missingProvider;/);
 });
 
-test("guest attachments are denied before custom context, provider or quota work", async () => {
-  const guestStart = source.indexOf("            if (!auth && currentAttachments.length > 0)");
+test("guest uploads are denied before custom context, provider or quota work; pasted text is not an upload", async () => {
+  const guestStart = source.indexOf("            if (!auth && uploadedAttachments.length > 0)");
   const guestEnd = source.indexOf(
     "            // Reject an explicitly locked Free mode",
     guestStart,
   );
   assert.ok(guestStart > 0 && guestEnd > guestStart && guestEnd < start);
-  const gate = new Function("auth", "currentAttachments", source.slice(guestStart, guestEnd));
+  const gate = new Function("auth", "uploadedAttachments", source.slice(guestStart, guestEnd));
   for (const attachments of [[{ type: "file" }], [{ type: "image" }]]) {
     const response = gate(null, attachments);
     assert.equal(response.status, 401);
@@ -73,4 +73,35 @@ test("guest attachments are denied before custom context, provider or quota work
   }
   assert.equal(gate(null, []), undefined);
   assert.equal(gate({}, [{ type: "file" }]), undefined);
+  // Pasted cards are filtered out of uploads before the guest gate runs.
+  const filterStart = source.indexOf(
+    "            const uploadedAttachments = currentAttachments.filter(",
+  );
+  assert.ok(filterStart > 0 && filterStart < guestStart);
+  const filterEnd = source.indexOf(");", filterStart) + 2;
+  const uploads = new Function(
+    "currentAttachments",
+    source.slice(filterStart, filterEnd) + "\nreturn uploadedAttachments;",
+  );
+  assert.deepEqual(
+    uploads([
+      { kind: "text_file", name: "pasted-text.txt", content: "x", pasted: true },
+      { kind: "text_file", name: "notes.txt", content: "y" },
+    ]).map((item) => item.name),
+    ["notes.txt"],
+  );
+});
+
+test("Plus permits through Max and rejects Ultra before provider work", async () => {
+  for (const mode of ["extra_high", "max"])
+    assert.equal(runGate({}, "plus", mode, getMode, modeUpgradeRequired), undefined);
+  for (const mode of ["ultra"]) {
+    const response = runGate({}, "plus", mode, getMode, modeUpgradeRequired);
+    assert.equal(response.status, 403);
+    assert.equal(
+      (await response.json()).error,
+      "This mode requires Pro. Upgrade to use this mode.",
+    );
+    assert.equal(runGate({}, "pro", mode, getMode, modeUpgradeRequired), undefined);
+  }
 });

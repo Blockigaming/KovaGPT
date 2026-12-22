@@ -16,13 +16,14 @@ function roleDialogSizeRules(styles) {
 }
 
 test("Temporary Chat is reachable and truthfully selected from the mobile top bar", async () => {
-  const [topBar, route, temporaryControls] = await Promise.all([
+  const [topBar, route, temporaryControls, desktopToolbar] = await Promise.all([
     read("src/components/MobileTopBar.tsx"),
     read("src/routes/index.tsx"),
     read("src/components/TemporaryChatStartDialog.tsx"),
+    read("src/components/DesktopChatToolbar.tsx"),
   ]);
 
-  assert.match(topBar, /MessageCircleOff/);
+  assert.match(topBar, /TemporaryChatIcon/);
   assert.match(topBar, /isSignedIn && !chatStarted && onTemporaryChatChange/);
   assert.match(topBar, /onTemporaryChatChange\(!temporaryChat, event.currentTarget\)/);
   assert.match(topBar, /aria-pressed=\{temporaryChat\}/);
@@ -34,10 +35,10 @@ test("Temporary Chat is reachable and truthfully selected from the mobile top ba
     route,
     /onTemporaryChatChange=\{\(enabled, trigger\) => \{\s+temporaryTriggerRef.current = trigger;\s+temporaryReturnUrlRef.current = window.location.href;\s+setTemporaryChatEnabled\(enabled\);/,
   );
-  assert.match(route, /isLoaded && isSignedIn && !chatStarted/);
+  assert.match(desktopToolbar, /isLoaded && isSignedIn && !chatStarted/);
   assert.match(
     route,
-    /onToggle=\{\(trigger\) => \{\s+temporaryTriggerRef.current = trigger;\s+temporaryReturnUrlRef.current = window.location.href;\s+setTemporaryChatEnabled\(!tempChat\);/,
+    /onToggleTemporaryChat=\{\(trigger\) => \{\s+temporaryTriggerRef.current = trigger;\s+temporaryReturnUrlRef.current = window.location.href;\s+setTemporaryChatEnabled\(!tempChat\);/,
   );
   assert.match(route, /if \(chatStarted \|\| enabled === tempChat\) return/);
   assert.match(temporaryControls, /onClick=\{\(event\) => onToggle\(event.currentTarget\)\}/);
@@ -66,20 +67,21 @@ test("header progress never invents activity", async () => {
 });
 
 test("narrow-phone constraints are scoped to real modal surfaces", async () => {
-  const [styles, dialog, alertDialog, sheet, drawer, images, shellOverlay] = await Promise.all([
+  const [styles, dialog, alertDialog, sheet, images, shellOverlay] = await Promise.all([
     read("src/styles.css"),
     read("src/components/ui/dialog.tsx"),
     read("src/components/ui/alert-dialog.tsx"),
     read("src/components/ui/sheet.tsx"),
-    read("src/components/ui/drawer.tsx"),
-    read("src/routes/images.tsx"),
+    read("src/components/ImageWorkspace.tsx"),
     read("src/components/CommandPalette.tsx"),
   ]);
 
-  assert.match(dialog, /data-kova-dialog-surface=\{constrainToViewport \? "" : undefined\}/);
+  assert.match(
+    dialog,
+    /data-kova-dialog-surface=\{constrainToViewport && !attachmentPreview \? "" : undefined\}/,
+  );
   assert.match(alertDialog, /data-kova-dialog-surface=""/);
   assert.doesNotMatch(sheet, /data-kova-dialog-surface/);
-  assert.doesNotMatch(drawer, /data-kova-dialog-surface/);
   assert.match(images, /constrainToViewport=\{false\}/);
   assert.doesNotMatch(images, /data-kova-dialog-surface/);
   assert.doesNotMatch(shellOverlay, /data-kova-dialog-surface/);
@@ -117,7 +119,7 @@ test("narrow-phone constraints are scoped to real modal surfaces", async () => {
     if (
       rule.parent.type === "atrule" &&
       rule.parent.name === "media" &&
-      rule.parent.params === "(pointer: coarse), (max-width: 1023px)"
+      rule.parent.params === "(width < 1024px)"
     )
       coarseOptions.push(
         Object.fromEntries(
@@ -146,7 +148,9 @@ test("command palette traps and restores focus with safe-area and reduced-motion
   assert.match(palette, /const closePalette = \(\) =>/);
   assert.match(palette, /queueMicrotask\(restoreFocus\)/);
   assert.match(palette, /document\.activeElement !== target/);
-  assert.match(palette, /searchInputRef\.current\?\.focus\(\)/);
+  assert.match(palette, /useLayoutEffect\(\(\) => \{\s*if \(!open\) return;/);
+  assert.match(palette, /searchInputRef\.current\?\.focus\(\{ preventScroll: true \}\)/);
+  assert.doesNotMatch(palette, /requestAnimationFrame\(\(\) => searchInputRef\.current\?\.focus/);
   assert.doesNotMatch(palette, /<input\s+autoFocus/);
   assert.match(palette, /event\.key === "Tab"/);
   assert.match(

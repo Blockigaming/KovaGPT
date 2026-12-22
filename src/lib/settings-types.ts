@@ -7,6 +7,11 @@ import { APPEARANCE_DEFAULTS } from "@/lib/appearance-preferences.mjs";
 export type Mood = "neutral" | "friendly" | "professional" | "concise";
 
 export type Settings = {
+  interfaceColors?: Record<string, string>;
+  interfaceFont?: "system" | "serif" | "mono";
+  interfaceSize?: number;
+  settingsNavigationWidth?: number;
+  interfaceAccent?: string;
   displayName: string;
   email: string;
   extraFacts: string;
@@ -18,7 +23,11 @@ export type Settings = {
   readingSize: 16 | 18 | 20;
   readingWidth: 680 | 760 | 900;
   density: "comfortable" | "compact";
+  inboxDensity?: "comfortable" | "compact";
+  inboxShowPreview?: boolean;
+  inboxUnreadFirst?: boolean;
   motion: "full" | "reduced";
+  contrast?: "system" | "high";
   rememberAcross: boolean;
   automaticMemory?: boolean;
   webSearch: boolean;
@@ -71,15 +80,20 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export const SETTINGS_SECTIONS = {
   profile: "personalization",
+  voice: "voice",
   appearance: "appearance",
   responses: "general",
+  general: "general",
   notifications: "notifications",
   connections: "linked",
   "cloud-browser": "cloud-browser",
   privacy: "data",
+  data: "data",
+  archived: "data",
   usage: "usage",
   billing: "billing",
   memory: "memory",
+  personalization: "memory",
   security: "security",
   storage: "storage",
   shortcuts: "shortcuts",
@@ -92,6 +106,13 @@ export const SETTINGS_SECTIONS = {
   family: "family",
   logout: "logout",
 } as const;
+
+export function settingsTabForSection(section: string) {
+  return Object.hasOwn(SETTINGS_SECTIONS, section)
+    ? SETTINGS_SECTIONS[section as keyof typeof SETTINGS_SECTIONS]
+    : "general";
+}
+
 export function settingsSectionForTab(tab?: string) {
-  return Object.entries(SETTINGS_SECTIONS).find(([, value]) => value === tab)?.[0] ?? "profile";
+  return Object.entries(SETTINGS_SECTIONS).find(([, value]) => value === tab)?.[0] ?? "responses";
 }

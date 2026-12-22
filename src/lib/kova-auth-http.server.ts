@@ -42,6 +42,7 @@ import {
   beginTotpEnrollment,
   bindMfaLoginFactor,
   changePassword,
+  changeKovaEmail,
   createCompatibilityPrincipal,
   createOAuthState,
   createPasswordAccount,
@@ -76,6 +77,7 @@ import {
   safeRelativeRedirect,
 } from "@/lib/auth-security.mjs";
 import { resolveAnonymousClientKey } from "@/lib/chat-ingress.server.mjs";
+import { isPublicThinkingAuthReturn } from "@/lib/public-model-launch.mjs";
 import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server";
 import {
   BodyReadError,
@@ -187,13 +189,17 @@ type GoogleBrowserBinding = {
   expiresAt: number;
   verifier?: string;
   handoffDigest?: string;
+  nativeDigest?: string;
   returnTo?: string;
 };
 
 function sealGoogleBinding(
   kind: GoogleBrowserBinding["kind"],
   browserDigest: string,
-  extra: Pick<GoogleBrowserBinding, "verifier" | "handoffDigest" | "returnTo"> = {},
+  extra: Pick<
+    GoogleBrowserBinding,
+    "verifier" | "handoffDigest" | "nativeDigest" | "returnTo"
+  > = {},
 ): string {
   const issuedAt = Date.now();
   return encryptKovaSecret(
@@ -442,6 +448,9 @@ export async function handleKovaSignup(request: Request): Promise<Response> {
     const origin = publicOrigin();
     const link = new URL("/api/auth/verify", origin);
     link.searchParams.set("token", verificationToken);
+    if (isPublicThinkingAuthReturn(body.return_to)) {
+      link.searchParams.set("return_to", body.return_to);
+    }
     const payload = emailPayload({
       to: email,
       label: "kova-auth-verification",
@@ -734,7 +743,12 @@ export async function handleKovaLogout(request: Request): Promise<Response> {
 
 export async function handleKovaSession(request: Request): Promise<Response> {
   const unavailable = kovaModeAvailable();
-  if (unavailable) return unavailable;
+  if (unavailable) {
+    // Old dual-mode clients can discover that owned authority is disabled.
+    // Do not inspect cookies, access the store or issue credentials here.
+    if (unavailable.status === 404 && request.method === "GET") return json({ session: null });
+    return unavailable;
+  }
   const credential = readKovaSessionToken(request);
   if (!credential) return json({ session: null });
   if (!credential.ok) return jsonError("Invalid or expired session.", 401);
@@ -1356,7 +1370,12 @@ export async function handleKovaVerification(request: Request): Promise<Response
     });
   };
   if (request.method === "GET") {
-    const tokens = new URL(request.url).searchParams.getAll("token");
+    const params = new URL(request.url).searchParams;
+    const tokens = params.getAll("token");
+    const returns = params.getAll("return_to");
+    if (returns.length > 1 || (returns.length === 1 && !isPublicThinkingAuthReturn(returns[0])))
+      return invalid();
+    const returnTo = returns[0];
     if (tokens.length !== 1 || !/^[A-Za-z0-9_-]{43,128}$/u.test(tokens[0])) return invalid();
     // Mail scanners may follow GET links. The token remains unconsumed until
     // the recipient explicitly submits this form on the public origin.
@@ -1367,7 +1386,7 @@ export async function handleKovaVerification(request: Request): Promise<Response
       "X-Frame-Options": "DENY",
     });
     return new Response(
-      `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Verify your KovaGPT email</title><style>:root{color-scheme:light dark;--background:#ffffff;--foreground:#0d0d0d;--muted-foreground:#5d5d5d;--border:#00000014;--primary:#0d0d0d;--primary-foreground:#ffffff;--ring:#0285ff}*{box-sizing:border-box}body{font:16px/1.5 ui-sans-serif,-apple-system,system-ui,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;background:var(--background);color:var(--foreground);margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px}main{width:100%;max-width:420px;padding:32px;border:1px solid var(--border);border-radius:24px;background:var(--background);overflow-wrap:anywhere}h1{margin:0;font-size:32px;font-weight:600;line-height:38px;letter-spacing:-0.02em}p{margin:12px 0 24px;color:var(--muted-foreground);font-size:14px;line-height:20px}form{margin:0}button{display:flex;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:9999px;background:var(--primary);color:var(--primary-foreground);font:inherit;font-weight:500;line-height:24px;white-space:normal;overflow-wrap:anywhere;cursor:pointer;transition:background-color 150ms ease}button:hover{background:color-mix(in srgb,var(--primary) 90%,transparent)}a{color:inherit;text-underline-offset:3px}:is(a,button):focus-visible{outline:2px solid var(--ring);outline-offset:2px}@media(prefers-color-scheme:dark){:root{--background:#212121;--foreground:#ffffff;--muted-foreground:#afafaf;--border:#ffffff1f;--primary:#ffffff;--primary-foreground:#0d0d0d;--ring:#339cff}}@media(max-width:480px){main{padding:24px}h1{font-size:28px;line-height:34px}}@media(prefers-reduced-motion:reduce){button{transition:none}}</style><main><h1>Verify your email</h1><p>Confirm your KovaGPT email address to finish creating your account.</p><form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${tokens[0]}"><button type="submit">Verify email</button></form></main></html>`,
+      `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Verify your KovaGPT email</title><style>:root{color-scheme:light dark;--background:#ffffff;--foreground:#0d0d0d;--muted-foreground:#5d5d5d;--border:#00000014;--primary:#0d0d0d;--primary-foreground:#ffffff;--ring:#0285ff}*{box-sizing:border-box}body{font:16px/1.5 ui-sans-serif,-apple-system,system-ui,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;background:var(--background);color:var(--foreground);margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px}main{width:100%;max-width:420px;padding:32px;border:1px solid var(--border);border-radius:24px;background:var(--background);overflow-wrap:anywhere}h1{margin:0;font-size:32px;font-weight:600;line-height:38px;letter-spacing:-0.02em}p{margin:12px 0 24px;color:var(--muted-foreground);font-size:14px;line-height:20px}form{margin:0}button{display:flex;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:9999px;background:var(--primary);color:var(--primary-foreground);font:inherit;font-weight:500;line-height:24px;white-space:normal;overflow-wrap:anywhere;cursor:pointer;transition:background-color 150ms ease}button:hover{background:color-mix(in srgb,var(--primary) 90%,transparent)}a{color:inherit;text-underline-offset:3px}:is(a,button):focus-visible{outline:2px solid var(--ring);outline-offset:2px}@media(prefers-color-scheme:dark){:root{--background:#212121;--foreground:#ffffff;--muted-foreground:#afafaf;--border:#ffffff1f;--primary:#ffffff;--primary-foreground:#0d0d0d;--ring:#339cff}}@media(max-width:480px){main{padding:24px}h1{font-size:28px;line-height:34px}}@media(prefers-reduced-motion:reduce){button{transition:none}}</style><main><h1>Verify your email</h1><p>Confirm your KovaGPT email address to finish creating your account.</p><form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${tokens[0]}">${returnTo ? `<input type="hidden" name="return_to" value="${returnTo}">` : ""}<button type="submit">Verify email</button></form></main></html>`,
       { headers },
     );
   }
@@ -1380,11 +1399,20 @@ export async function handleKovaVerification(request: Request): Promise<Response
   )
     return jsonError("Invalid verification request.", 415);
   let rawToken: string;
+  let returnTo: string | undefined;
   try {
     const form = new URLSearchParams(await readUtf8BodyBounded(request, 512));
     const tokens = form.getAll("token");
-    if (tokens.length !== 1 || [...form.keys()].some((key) => key !== "token")) return invalid();
+    const returns = form.getAll("return_to");
+    if (
+      tokens.length !== 1 ||
+      returns.length > 1 ||
+      (returns.length === 1 && !isPublicThinkingAuthReturn(returns[0])) ||
+      [...form.keys()].some((key) => key !== "token" && key !== "return_to")
+    )
+      return invalid();
     rawToken = tokens[0];
+    returnTo = returns[0];
   } catch {
     return invalid();
   }
@@ -1412,7 +1440,12 @@ export async function handleKovaVerification(request: Request): Promise<Response
       });
     }
     target.searchParams.set("verified", "1");
-    target.searchParams.set("sign-in", "1");
+    if (returnTo) {
+      target.pathname = "/login";
+      target.searchParams.set("return_to", returnTo);
+    } else {
+      target.searchParams.set("sign-in", "1");
+    }
     return new Response(null, {
       status: 303,
       headers: noStoreHeaders({ Location: target.toString() }),
@@ -1433,7 +1466,7 @@ export async function handleKovaVerification(request: Request): Promise<Response
       "X-Frame-Options": "DENY",
     });
     return new Response(
-      `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirm your KovaGPT verification</title><style>:root{color-scheme:light dark;--background:#ffffff;--foreground:#0d0d0d;--muted-foreground:#5d5d5d;--border:#00000014;--primary:#0d0d0d;--primary-foreground:#ffffff;--ring:#0285ff}*{box-sizing:border-box}body{font:16px/1.5 ui-sans-serif,-apple-system,system-ui,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;background:var(--background);color:var(--foreground);margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px}main{width:100%;max-width:420px;padding:32px;border:1px solid var(--border);border-radius:24px;background:var(--background);overflow-wrap:anywhere}h1{margin:0;font-size:32px;font-weight:600;line-height:38px;letter-spacing:-0.02em}p{margin:12px 0 24px;color:var(--muted-foreground);font-size:14px;line-height:20px}form{margin:0}button{display:flex;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:9999px;background:var(--primary);color:var(--primary-foreground);font:inherit;font-weight:500;line-height:24px;white-space:normal;overflow-wrap:anywhere;cursor:pointer;transition:background-color 150ms ease}button:hover{background:color-mix(in srgb,var(--primary) 90%,transparent)}a{color:inherit;text-underline-offset:3px}:is(a,button):focus-visible{outline:2px solid var(--ring);outline-offset:2px}@media(prefers-color-scheme:dark){:root{--background:#212121;--foreground:#ffffff;--muted-foreground:#afafaf;--border:#ffffff1f;--primary:#ffffff;--primary-foreground:#0d0d0d;--ring:#339cff}}@media(max-width:480px){main{padding:24px}h1{font-size:28px;line-height:34px}}@media(prefers-reduced-motion:reduce){button{transition:none}}</style><main><h1>Verification could not be confirmed</h1><p>Your email may already be verified. <a href="/?sign-in=1">Try signing in</a>, or explicitly retry verification below. If this link was already used or expired, request a new one from the sign-in screen.</p><form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${rawToken}"><button type="submit">Retry verification</button></form></main></html>`,
+      `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirm your KovaGPT verification</title><style>:root{color-scheme:light dark;--background:#ffffff;--foreground:#0d0d0d;--muted-foreground:#5d5d5d;--border:#00000014;--primary:#0d0d0d;--primary-foreground:#ffffff;--ring:#0285ff}*{box-sizing:border-box}body{font:16px/1.5 ui-sans-serif,-apple-system,system-ui,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;background:var(--background);color:var(--foreground);margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px}main{width:100%;max-width:420px;padding:32px;border:1px solid var(--border);border-radius:24px;background:var(--background);overflow-wrap:anywhere}h1{margin:0;font-size:32px;font-weight:600;line-height:38px;letter-spacing:-0.02em}p{margin:12px 0 24px;color:var(--muted-foreground);font-size:14px;line-height:20px}form{margin:0}button{display:flex;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:9999px;background:var(--primary);color:var(--primary-foreground);font:inherit;font-weight:500;line-height:24px;white-space:normal;overflow-wrap:anywhere;cursor:pointer;transition:background-color 150ms ease}button:hover{background:color-mix(in srgb,var(--primary) 90%,transparent)}a{color:inherit;text-underline-offset:3px}:is(a,button):focus-visible{outline:2px solid var(--ring);outline-offset:2px}@media(prefers-color-scheme:dark){:root{--background:#212121;--foreground:#ffffff;--muted-foreground:#afafaf;--border:#ffffff1f;--primary:#ffffff;--primary-foreground:#0d0d0d;--ring:#339cff}}@media(max-width:480px){main{padding:24px}h1{font-size:28px;line-height:34px}}@media(prefers-reduced-motion:reduce){button{transition:none}}</style><main><h1>Verification could not be confirmed</h1><p>Your email may already be verified. <a href="/?sign-in=1">Try signing in</a>, or explicitly retry verification below. If this link was already used or expired, request a new one from the sign-in screen.</p><form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${rawToken}">${returnTo ? `<input type="hidden" name="return_to" value="${returnTo}">` : ""}<button type="submit">Retry verification</button></form></main></html>`,
       { status: 503, headers },
     );
   }
@@ -1553,12 +1586,26 @@ export async function handleKovaRecoveryReset(request: Request): Promise<Respons
 export async function handleKovaGoogleStart(request: Request): Promise<Response> {
   const unavailable = kovaModeAvailable();
   if (unavailable) return unavailable;
-  const requestOrigin = new URL(request.url).origin;
+  const requestUrl = new URL(request.url);
+  const requestOrigin = requestUrl.origin;
+  const nativeDigest = requestUrl.searchParams.get("native_challenge") ?? undefined;
+  if (
+    nativeDigest !== undefined &&
+    (requestOrigin !== publicOrigin() ||
+      requestUrl.searchParams.getAll("native_challenge").length !== 1 ||
+      !/^[a-f0-9]{64}$/u.test(nativeDigest))
+  )
+    return jsonError("Invalid native Google sign in.", 400);
   if (requestOrigin !== publicOrigin() && requestOrigin !== authOrigin())
     return jsonError("Not found", 404);
   if (
     requestOrigin === publicOrigin() &&
-    (request.headers.get("sec-fetch-site") !== "same-origin" ||
+    ((request.headers.get("sec-fetch-site") !== "same-origin" &&
+      !(
+        nativeDigest &&
+        !request.headers.has("origin") &&
+        [null, "none"].includes(request.headers.get("sec-fetch-site"))
+      )) ||
       (request.headers.has("origin") && request.headers.get("origin") !== requestOrigin))
   )
     return jsonError("Cross-origin request rejected", 403);
@@ -1593,6 +1640,7 @@ export async function handleKovaGoogleStart(request: Request): Promise<Response>
     if (!clientId) throw new Error("Google OAuth is not configured");
     const headers = noStoreHeaders();
     let browserDigest: string;
+    let appDigest = nativeDigest;
     let returnTo: string;
     if (url.origin === configuredPublicOrigin) {
       // The eventual session host must set its own host-only proof. Never
@@ -1610,7 +1658,7 @@ export async function handleKovaGoogleStart(request: Request): Promise<Response>
         const target = new URL("/api/auth/google/start", configuredAuthOrigin);
         target.searchParams.set(
           "init",
-          sealGoogleBinding("google-init", browserDigest, { returnTo }),
+          sealGoogleBinding("google-init", browserDigest, { returnTo, nativeDigest: appDigest }),
         );
         headers.set("Location", target.toString());
         return new Response(null, { status: 303, headers });
@@ -1633,6 +1681,7 @@ export async function handleKovaGoogleStart(request: Request): Promise<Response>
         return jsonError("Invalid Google sign in.", 400);
       const binding = readGoogleBinding(url.searchParams.get("init")!, "google-init");
       browserDigest = binding.browserDigest;
+      appDigest = binding.nativeDigest;
       returnTo = safeRelativeRedirect(binding.returnTo, configuredPublicOrigin, "/api/auth/google");
     }
     const state = generateKovaToken();
@@ -1642,7 +1691,10 @@ export async function handleKovaGoogleStart(request: Request): Promise<Response>
     await createOAuthState({
       stateDigest: digestKovaToken(state),
       nonceDigest: createHash("sha256").update(nonce, "utf8").digest("hex"),
-      pkceVerifierCiphertext: sealGoogleBinding("google-state", browserDigest, { verifier }),
+      pkceVerifierCiphertext: sealGoogleBinding("google-state", browserDigest, {
+        verifier,
+        nativeDigest: appDigest,
+      }),
       returnTo,
       expiresAt: futureIso(600),
     });
@@ -1744,16 +1796,19 @@ export async function handleKovaGoogleCallback(request: Request): Promise<Respon
     if (!result.candidateUsed) {
       await cleanupCandidate(candidateAccountId);
     }
-    const target = new URL("/api/auth/google/exchange", publicOrigin());
+    const target = binding.nativeDigest
+      ? new URL("kovagpt-native://google/exchange")
+      : new URL("/api/auth/google/exchange", publicOrigin());
     target.searchParams.set("handoff", handoff);
     target.searchParams.set(
       "binding",
       sealGoogleBinding("google-handoff", binding.browserDigest, {
         handoffDigest: digestKovaToken(handoff),
+        nativeDigest: binding.nativeDigest,
         returnTo: stateRecord.returnTo,
       }),
     );
-    target.searchParams.set("return_to", stateRecord.returnTo);
+    if (!binding.nativeDigest) target.searchParams.set("return_to", stateRecord.returnTo);
     return new Response(null, {
       status: 303,
       headers: noStoreHeaders({
@@ -1795,18 +1850,21 @@ export async function handleKovaGoogleExchange(request: Request): Promise<Respon
     }
     const handoff = url.searchParams.get("handoff") ?? "";
     const binding = readGoogleBinding(url.searchParams.get("binding")!, "google-handoff");
+    const cookies = parseCookieHeader(request.headers.get("cookie"));
     const browser =
-      parseCookieHeader(request.headers.get("cookie")).get(GOOGLE_BROWSER_COOKIE) ?? "";
+      cookies.get(binding.nativeDigest ? "__Host-kova_native_google" : GOOGLE_BROWSER_COOKIE) ?? "";
+    const expectedDigest = binding.nativeDigest ?? binding.browserDigest;
     // Authenticate both proofs BEFORE consuming the handoff, issuing MFA
     // authority, or replacing a session. A transferred link has neither right.
     if (
       binding.handoffDigest !== digestKovaToken(handoff) ||
       !timingSafeEqual(
-        Buffer.from(binding.browserDigest, "hex"),
+        Buffer.from(expectedDigest, "hex"),
         Buffer.from(digestKovaToken(browser), "hex"),
       )
     )
       return googleFailureRedirect("google_handoff_invalid");
+    const clearNativeCookie = "__Host-kova_native_google=; Path=/; Secure; SameSite=Lax; Max-Age=0";
     const sessionToken = generateKovaToken();
     const challengeToken = generateKovaToken();
     const exchanged = await exchangeGoogleHandoff({
@@ -1832,6 +1890,7 @@ export async function handleKovaGoogleExchange(request: Request): Promise<Respon
         "Set-Cookie": googleMfaCookie(challengeToken),
       });
       headers.append("Set-Cookie", googleBrowserCookie(""));
+      if (binding.nativeDigest) headers.append("Set-Cookie", clearNativeCookie);
       return new Response(null, {
         status: 303,
         headers,
@@ -1844,8 +1903,90 @@ export async function handleKovaGoogleExchange(request: Request): Promise<Respon
       }),
     });
     headers.append("Set-Cookie", googleBrowserCookie(""));
+    if (binding.nativeDigest) headers.append("Set-Cookie", clearNativeCookie);
     return new Response(null, { status: 303, headers });
   } catch {
     return googleFailureRedirect("google_handoff_invalid");
+  }
+}
+
+export async function handleKovaEmailChange(request: Request): Promise<Response> {
+  const unavailable = kovaModeAvailable();
+  if (unavailable) return unavailable;
+  if (isKovaCrossSiteMutation(request)) return jsonError("Forbidden.", 403);
+  const session = requireSessionDigest(request);
+  if (session instanceof Response) return session;
+  const body = await readJsonObject(request);
+  if (body instanceof Response) return body;
+  const confirm = body.action === "confirm";
+  if (!confirm && body.action !== "start") return jsonError("Invalid request.", 400);
+  try {
+    const principal = await resolveSession(session);
+    if (!principal || !matchesCapturedPrincipal(request, principal) || !principal.emailVerified)
+      return jsonError("Sign in with a verified account to change your email.", 401);
+    const limited = await rateLimit(
+      request,
+      confirm ? "kova_email_change_confirm" : "kova_email_change_start",
+      confirm ? 12 : 3,
+      3600,
+      `user:${principal.accountId}`,
+    );
+    if (limited) return limited;
+    let email: string;
+    try {
+      email = normalizeKovaEmail(typeof body.email === "string" ? body.email : "");
+    } catch {
+      return jsonError("Enter a valid email address.", 400);
+    }
+    const oldCode = confirm ? body.oldCode : generateKovaToken();
+    const newCode = confirm ? body.newCode : generateKovaToken();
+    if (
+      typeof oldCode !== "string" ||
+      typeof newCode !== "string" ||
+      !/^[A-Za-z0-9_-]{43}$/u.test(oldCode) ||
+      !/^[A-Za-z0-9_-]{43}$/u.test(newCode)
+    )
+      return jsonError("Enter both confirmation codes.", 400);
+    const oldProof = digestKovaToken(oldCode);
+    const newProof = digestKovaToken(newCode);
+    const mail = (to: string, code: string, digest: string) => {
+      const issuedAt = new Date().toISOString();
+      const base = emailPayload({
+        to,
+        label: "kova-auth-verification",
+        link: new URL("/settings", publicOrigin()).toString(),
+        tokenDigest: digest,
+        issuedAt,
+        expiresAt: futureIso(1200),
+      });
+      const text = `Your KovaGPT email-change code is ${code}. Paste it into the matching field in Settings. The code expires in 20 minutes. If you did not request this change, do not share the code.`;
+      return {
+        ...base,
+        subject: "Confirm your KovaGPT email change",
+        text,
+        html: `<p>${text}</p>`,
+      };
+    };
+    const result = await changeKovaEmail({
+      p_session: session,
+      p_owner: principal.accountId,
+      p_email: email,
+      p_old_proof: oldProof,
+      p_new_proof: newProof,
+      ...(!confirm && {
+        p_old_mail: mail(principal.email, oldCode, oldProof),
+        p_new_mail: mail(email, newCode, newProof),
+      }),
+    });
+    if (result === "sent") return json({ sent: true });
+    if (result === "changed")
+      return json({ changed: true }, { headers: { "Set-Cookie": clearKovaSessionCookie() } });
+    if (result === "provider")
+      return jsonError("Manage your sign-in email with your sign-in provider.", 400);
+    if (result === "session") return jsonError("Your session changed. Sign in and try again.", 401);
+    if (result === "unavailable") return jsonError("Choose a different email address.", 400);
+    return jsonError("The confirmation codes are invalid or expired. Request new codes.", 400);
+  } catch {
+    return jsonError("Email changes are temporarily unavailable. Try again.", 503);
   }
 }

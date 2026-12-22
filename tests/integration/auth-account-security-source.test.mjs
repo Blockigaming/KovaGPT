@@ -62,11 +62,12 @@ test("both server auth boundaries revalidate the user and enforce MFA before pri
 });
 
 test("browser auth gates aal1 sessions and keeps normal sign-out device-local", async () => {
-  const [provider, browserAuth, challenge, panel] = await Promise.all([
+  const [provider, browserAuth, challenge, panel, client] = await Promise.all([
     read("src/components/auth/ClerkSafe.tsx"),
     read("src/lib/kova-auth-browser.ts"),
     read("src/components/auth/MfaChallengeDialog.tsx"),
     read("src/components/MfaPanel.tsx"),
+    read("src/integrations/supabase/client.ts"),
   ]);
   assert.match(provider, /getAuthenticatorAssuranceLevel\(\s*candidate\.access_token/);
   assert.match(provider, /nextLevel === "aal2"/);
@@ -77,17 +78,20 @@ test("browser auth gates aal1 sessions and keeps normal sign-out device-local", 
     provider,
     /isKovaSessionRejectedError\(error\)[\s\S]*setKovaSessionActive\(true\)[\s\S]*setUseLegacy\(false\)[\s\S]*setIsLoaded\(true\)/,
   );
-  assert.match(challenge, /challengeAndVerify/);
+  assert.match(challenge, /verifyLegacyAuthMfa\(/);
+  assert.match(client, /verifyLegacyAuthMfa[\s\S]*challengeAndVerify\(/);
   assert.match(challenge, /\^\\d\{6\}\$/);
   assert.match(challenge, /expires_at: Math\.round\(Date\.now\(\) \/ 1000\) \+ data\.expires_in/);
-  assert.doesNotMatch(challenge, /data\.session/);
+  // The challenge result itself remains the session, while separate getSession
+  // calls now prove the pending owner before listing its factors.
+  assert.doesNotMatch(challenge.slice(challenge.indexOf("async function verify")), /data\.session/);
   assert.match(panel, /signOut\(\{ scope: "others" \}\)/);
   assert.match(panel, /const useKovaAuth = isKovaSessionActive\(\)/);
   assert.match(panel, /!useKovaAuth \? <PasskeyPanel \/> : null/);
   assert.match(panel, /kovaAuthJson\("\/api\/auth\/sessions\/revoke-others", \{\}\)/);
 });
 
-test("GitHub stays Coming Soon and passkey credential management retains its capability gates", async () => {
+test("GitHub modal sign-in and passkey credential management retain their own capability gates", async () => {
   const [client, providers, support, dialog, panel] = await Promise.all([
     read("src/integrations/supabase/client.ts"),
     read("src/lib/auth-providers.ts"),
@@ -101,14 +105,12 @@ test("GitHub stays Coming Soon and passkey credential management retains its cap
   assert.match(providers, /bool\(data\.passkey_enabled\)/);
   assert.match(support, /typeof navigator\.credentials\?\.create === "function"/);
   assert.match(support, /typeof navigator\.credentials\?\.get === "function"/);
-  assert.match(dialog, /browserKovaAuthMode\(\) === "dual" && !isSignUp/);
+  assert.match(dialog, /providers\.resolved && providers\.github/);
+  assert.match(dialog, /browserKovaAuthMode\(\) !== "kova"/);
   assert.match(dialog, /resolveLegacyAuthContext\(\)/);
   assert.match(dialog, /context\.assertCurrent\(\)/);
-  assert.match(dialog, /disabled=\{true\}[\s\S]*aria-label="GitHub · Coming Soon"/);
-  assert.match(dialog, /src=\{githubLogo\}/);
-  assert.match(dialog, /Coming Soon[\s\S]*onClick=\{handleGoogle\}/);
-  assert.match(dialog, /disabled=\{loading \|\| !googleAvailable\}/);
-  assert.doesNotMatch(dialog, /provider: "github"|handleGithub/);
+  assert.match(dialog, /provider: "github"/);
+  assert.match(dialog, /disabled=\{loading \|\| !githubAvailable\}/);
   assert.doesNotMatch(dialog, /signInWithPasskey|Continue with a passkey/);
   assert.match(panel, /auth\.registerPasskey\(\)/);
   assert.match(panel, /auth\.passkey\.list\(\)/);
@@ -200,11 +202,12 @@ test("account and memory mutations are bounded, no-store, and cross-site guarded
 });
 
 test("auth UI does not enumerate duplicate signups or expose raw provider errors", async () => {
-  const [dialog, forgot, mfa, settings] = await Promise.all([
+  const [dialog, forgot, mfa, settings, emailChange] = await Promise.all([
     read("src/components/auth/AuthDialog.tsx"),
     read("src/components/auth/ForgotPasswordDialog.tsx"),
     read("src/components/MfaPanel.tsx"),
     read("src/components/SettingsDialog.tsx"),
+    read("src/components/EmailChangeForm.tsx"),
   ]);
   assert.doesNotMatch(dialog, /Already registered/);
   assert.doesNotMatch(dialog, /error\.message/);
@@ -213,7 +216,10 @@ test("auth UI does not enumerate duplicate signups or expose raw provider errors
   assert.doesNotMatch(forgot, /toast\.error\(msg\)/);
   assert.doesNotMatch(mfa, /toast\.error\(\(e as Error\)\.message/);
   assert.doesNotMatch(settings, /onClick=\{\(\) => clerk\?\.openUserProfile\(\)\}/);
-  assert.match(settings, /Email-address\s+changes are not\s+currently available in the app/);
+  assert.match(settings, /<EmailChangeForm key=\{userKey\} ownerId=\{userKey\}/);
+  assert.match(emailChange, /principal\?\.accountId !== ownerId/);
+  assert.match(emailChange, /"\/api\/auth\/change-email"/);
+  assert.match(emailChange, /oldCode: oldCode\.trim\(\),\s*newCode: newCode\.trim\(\)/);
 });
 
 test("account deletion disclosures preserve the recovery window and retention exceptions", async () => {
@@ -278,4 +284,16 @@ test("RLS-facing library and project functions retain explicit ownership boundar
     /project_id uuid NOT NULL REFERENCES public\.projects\(id\) ON DELETE CASCADE/,
   );
   assert.match(migration, /project_files_delete[\s\S]*can_edit_project/);
+});
+
+test("hosted recovery keeps the reset subtree mounted without changing ordinary principal keys", async () => {
+  const provider = await read("src/components/auth/ClerkSafe.tsx");
+  const hosted = provider.slice(provider.indexOf("function SupabaseClerkProvider("));
+  assert.match(
+    hosted,
+    /window\.location\.pathname === "\/reset-password"\s*\? "hosted-password-recovery"\s*:\s*\(session\?\.user\.id \?\? "guest"\)/u,
+  );
+  const reset = await read("src/routes/reset-password.tsx");
+  assert.match(reset, /current\.data\.session\?\.user\.id !== boundary\.userId/u);
+  assert.match(reset, /boundary\.context\.assertCurrent\(\)/u);
 });

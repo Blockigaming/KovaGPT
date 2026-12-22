@@ -119,13 +119,12 @@ export function selectedLibraryDownloadSnapshot(
       file_size > (kind === "image" ? IMAGE_MAX_BYTES : FILE_MAX_BYTES)
     ) {
       kind = null;
-      reason =
-        "This file exceeds the selected-download size limit. Use its individual Actions menu.";
+      reason = "This file exceeds the supported download size limit.";
     }
     if (!kind && !reason)
       reason = safeNavigationUrl(file_url)
-        ? "Use Actions → Open or download for this linked file. It has no verified stored-file download here."
-        : "Preview or Reuse in chat is available. This item has no stored file to download.";
+        ? "Preview this linked item to see its available content. It has no stored file to download."
+        : "Preview or Use in chat is available. This item has no stored file to download.";
     return { item, kind, reason };
   });
   const eligibleCount = entries.filter((entry) => entry.kind !== null).length;

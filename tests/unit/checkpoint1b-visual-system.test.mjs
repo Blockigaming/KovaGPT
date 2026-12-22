@@ -41,7 +41,7 @@ const expected = {
   menu: "16px",
   panel: "24px",
   composer: "26px",
-  message: "20px",
+  message: "26px",
   output: "16px",
 };
 const rules = (path, fragment) => {
@@ -111,11 +111,11 @@ test("late consumers keep ordinary actions and compact transcript icons distinct
     ["src/styles/spec400-chat.css", ".spec400-toolbar-button"],
   ])
     hasRadius(path, selector, "button");
-  hasRadius(
+  const actionRadii = rules(
     "src/components/response-action-refinement.css",
     "button.kova-message-icon-action",
-    "compact",
-  );
+  ).flatMap((rule) => declarations(rule, "border-radius").map((decl) => decl.value));
+  assert.deepEqual(actionRadii, ["8px"]);
 });
 
 test("shared buttons retain the pinned reference hierarchy and larger coarse-pointer targets", () => {
@@ -168,16 +168,13 @@ test("sidebar geometry has one owner and keeps compact desktop rows separate fro
   assert.match(css, /max-width: calc\(100vw - 24px\)/);
   assert.match(tokens, /--kova-sidebar-width: 260px/);
   assert.match(tokens, /--kova-sidebar-rail-width: 60px/);
-  assert.match(tokens, /--kova-sidebar-drawer-width: min\(320px, calc\(100vw - 32px\)\)/);
+  assert.match(tokens, /--kova-sidebar-drawer-width: 260px/);
   const row = rules("src/styles/sidebar-core.css", ".kova-sidebar .kova-nav-row").find(
     (rule) => rule.selector === ".kova-sidebar .kova-nav-row",
   );
   assert.equal(declarations(row, "border-radius")[0].value, "8px");
   assert.match(css, /--sidebar-row-height: 36px/);
-  assert.match(
-    css,
-    /@media \(pointer: coarse\), \(max-width: 1023px\)[\s\S]*--sidebar-row-height: 44px/,
-  );
+  assert.match(css, /@media \(width < 1024px\)[\s\S]*--sidebar-row-height: 44px/);
   assert.match(css, /\.kova-sidebar-primary[\s\S]*?padding: 8px/);
 });
 
@@ -191,20 +188,24 @@ test("reading preferences retain bounds while all reading consumers use one toke
     assert.match(read(path), /var\(--kova-reading-width\)/);
 });
 
-test("mobile output actions are inset pills and table cue remains ordinary flow", () => {
-  const sheet = postcss.parse(read("src/components/response-output-blocks.css"));
-  const mobile = sheet.nodes.find(
-    (node) => node.type === "atrule" && node.params === "(max-width: 767px)",
-  );
-  const footer = mobile.nodes.find(
-    (node) => node.type === "rule" && node.selector === ".kova-response-copy-panel",
-  );
-  for (const prop of ["padding", "gap"]) assert.equal(declarations(footer, prop)[0].value, "8px");
-  const button = mobile.nodes.find(
-    (node) => node.type === "rule" && node.selector === ".kova-response-copy-panel button",
-  );
+test("output actions share a borderless header and table cue remains ordinary flow", () => {
+  const path = "src/components/response-output-blocks.css";
+  const exactRule = (selector) => rules(path, selector).find((rule) => rule.selector === selector);
+  const frame = exactRule(".kova-response-output");
+  assert.equal(declarations(frame, "border")[0].value, "0");
+  const layout = '"header actions" "body body" "toggle toggle" "error error"';
+  assert.equal(declarations(frame, "grid-template-areas")[0].value, layout);
+  const actions = exactRule(".kova-response-copy-panel");
+  assert.equal(declarations(actions, "grid-area")[0].value, "actions");
+  const buttonRules = rules(path, ".kova-response-copy-button");
+  const button = buttonRules.find((rule) => declarations(rule, "min-height").length);
   assert.equal(declarations(button, "border-radius")[0].value, "var(--kova-radius-button)");
   assert.equal(declarations(button, "min-height")[0].value, "44px");
+  assert.equal(declarations(button, "min-width")[0].value, "44px");
+  const toggle = exactRule(".kova-response-output-toggle");
+  assert.equal(declarations(toggle, "grid-area")[0].value, "toggle");
+  assert.equal(declarations(toggle, "min-height")[0].value, "44px");
+  assert.equal(declarations(toggle, "border")[0].value, "0");
   const cue = rules("src/components/response-output-blocks.css", ".kova-table-overflow-cue")[0];
   assert.equal(declarations(cue, "font-size")[0].value, "13px");
   assert.equal(declarations(cue, "padding")[0].value, "8px");
@@ -238,7 +239,11 @@ test("public consumers split action, input, card, output and composer semantics"
   hasRadius(path, ".spec400-review-card", "card");
   hasRadius(path, ".spec400-review pre", "output");
   hasRadius(path, "[data-public-shell] .public-example-composer", "composer", true);
-  hasRadius(path, ".public-example-prompt", "message");
+  hasRadius(path, "[data-public-shell] .public-example-prompt", "message", true);
+  const overviewRadius = rules(path, "[data-public-shell] .public-overview .public-example-prompt")
+    .flatMap((rule) => declarations(rule, "border-radius"))
+    .map((decl) => decl.value);
+  assert.deepEqual(overviewRadius, ["20px"], "Preserve the approved overview-only message shape");
 });
 
 test("editable fields use quiet focus borders while forced colors retain an outline", () => {
@@ -322,7 +327,7 @@ test("control samples own viewport scrolling and expose the same top-level revie
   );
 });
 
-test("composer sample uses production inner-input and keyboard outer-focus roles", () => {
+test("composer sample uses production input without a keyboard focus bezel", () => {
   const source = read("review-kit/components/ControlSheet.tsx");
   assert.match(source, /className="spec400-composer"/);
   assert.match(source, /data-focus-origin=\{composerFocusOrigin\}/);
@@ -333,8 +338,8 @@ test("composer sample uses production inner-input and keyboard outer-focus roles
     "src/styles/spec400-chat.css",
     '.spec400-composer[data-focus-origin="keyboard"]:focus-within',
   )[0];
-  assert.equal(declarations(composer, "outline")[0].value, "2px solid var(--ring)");
-  assert.equal(declarations(composer, "outline-offset")[0].value, "2px");
+  assert.equal(declarations(composer, "outline")[0].value, "none");
+  assert.equal(declarations(composer, "outline-offset")[0].value, "0");
   const inner = rules("src/styles/spec400-chat.css", ".spec400-composer-input").find(
     (rule) => rule.selector === ".spec400-composer-input",
   );

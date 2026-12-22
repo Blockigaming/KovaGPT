@@ -1,15 +1,5 @@
-import {
-  DAILY_IMAGE_LIMIT_BY_TIER,
-  DAILY_UPLOAD_LIMIT_BY_TIER,
-  MODES,
-  STORAGE_LIMITS_BYTES,
-  modesForTier,
-  type ModeId,
-  type Tier,
-} from "@/lib/modes";
-import { DAILY_PLAN_ALLOWANCES } from "@/lib/plan-usage-policy.mjs";
+import { MODES, modesForTier, type ModeId, type Tier } from "@/lib/modes";
 import { BILLING_PLANS, type BillingLookupKey } from "@/lib/billing-plans";
-import { modeDisplayLabel } from "@/lib/mode-display-label";
 
 export type CapabilityAvailability =
   "available" | "limited" | "provider-dependent" | "unavailable" | "excluded";
@@ -113,55 +103,49 @@ const modesByTier: Record<Tier, readonly PublishedMode[]> = {
   pro: publishedModesForTier("pro"),
 };
 
-function formatStorage(bytes: number): string {
-  const gib = bytes / 1024 ** 3;
-  if (gib >= 1) return `${Number.isInteger(gib) ? gib : gib.toFixed(1)} GB`;
-  return `${Math.round(bytes / 1024 ** 2)} MB`;
-}
-
 export const PLAN_ALLOWANCE_COPY = {
   free: {
-    chat: `${DAILY_PLAN_ALLOWANCES.free.regularMessages} regular + ${DAILY_PLAN_ALLOWANCES.free.thinkingMessages} Thinking messages per day · one fifth of Plus usage`,
-    image: `${DAILY_IMAGE_LIMIT_BY_TIER.free} image generations per day`,
-    upload: `${DAILY_UPLOAD_LIMIT_BY_TIER.free} file uploads per day`,
-    storage: "Small published storage allowance",
+    chat: "Very limited chat usage",
+    image: "Limited image generation",
+    upload: "Limited file uploads",
+    storage: "Cloud storage included",
   },
   plus: {
-    chat: `${DAILY_PLAN_ALLOWANCES.plus.regularMessages} regular + ${DAILY_PLAN_ALLOWANCES.plus.thinkingMessages} Thinking messages per day · baseline usage`,
-    image: `${DAILY_IMAGE_LIMIT_BY_TIER.plus} image generations per day`,
-    upload: `${DAILY_UPLOAD_LIMIT_BY_TIER.plus} file uploads per day`,
-    storage: "Higher published storage allowance",
+    chat: "Expanded dynamic chat usage",
+    image: "Expanded image generation",
+    upload: "Expanded file uploads",
+    storage: "Cloud storage included",
   },
   pro: {
-    chat: `${DAILY_PLAN_ALLOWANCES.pro.regularMessages} regular + ${DAILY_PLAN_ALLOWANCES.pro.thinkingMessages} Thinking messages per day · 15× Plus usage`,
-    image: `${DAILY_IMAGE_LIMIT_BY_TIER.pro} image generations per day`,
-    upload: `${DAILY_UPLOAD_LIMIT_BY_TIER.pro} file uploads per day`,
-    storage: "Highest published storage allowance",
+    chat: "Highest dynamic chat allowance",
+    image: "Expanded image generation",
+    upload: "Expanded file uploads",
+    storage: "Cloud storage included",
   },
 } as const;
 
 function planFeatures(tier: Tier): readonly string[] {
   const allowance = PLAN_ALLOWANCE_COPY[tier];
-  // Public plan wording uses Instant; compatibility mode labels and routing stay intact.
-  const modeLabels = modesByTier[tier].map(modeDisplayLabel);
-  const features = [
-    `${modeLabels
-      .join(modeLabels.length === 2 ? " and " : ", ")
-      .replace(/, ([^,]+)$/, ", and $1")} ${modeLabels.length === 1 ? "mode" : "modes"}`,
+  return [
+    tier === "free"
+      ? "Argon Lite and Medium (Thinking)"
+      : tier === "plus"
+        ? "All models: Lite, Medium, High, Extra High, and Max"
+        : "All models: Lite, Medium, High, Extra High, Max, and Ultra",
+    "Organize related chats in Projects",
+    "Find saved files and images in Library",
     allowance.chat,
+    "Usage limits apply to all chat models",
     allowance.image,
     allowance.upload,
     allowance.storage,
     "Search and image generation when their configured providers are available",
-  ];
-  features.push(
     tier === "free"
       ? "Basic memory when enabled"
       : tier === "plus"
         ? "Enhanced memory when enabled"
         : "Extended memory when enabled",
-  );
-  return features;
+  ];
 }
 
 export const CAPABILITY_REGISTRY = Object.freeze({
@@ -279,7 +263,7 @@ export const CAPABILITY_REGISTRY = Object.freeze({
       monthlyPriceUsd: 0,
       lookupKey: null,
       trialPeriodDays: 0,
-      description: "Core KovaGPT chat with published daily allowances.",
+      description: "Try KovaGPT with very limited usage.",
       features: planFeatures("free"),
     },
     plus: {
@@ -289,7 +273,7 @@ export const CAPABILITY_REGISTRY = Object.freeze({
       lookupKey: BILLING_PLANS.plus_monthly.lookupKey,
       trialPeriodDays: BILLING_PLANS.plus_monthly.trialPeriodDays,
       description:
-        "Default, Medium, Thinking, High, and Adaptive Memory. Operational usage limits still apply.",
+        "Expanded dynamic usage, with all models through Max. Usage limits apply to all chat models.",
       features: planFeatures("plus"),
     },
     pro: {
@@ -299,7 +283,7 @@ export const CAPABILITY_REGISTRY = Object.freeze({
       lookupKey: BILLING_PLANS.pro_monthly.lookupKey,
       trialPeriodDays: BILLING_PLANS.pro_monthly.trialPeriodDays,
       description:
-        "Default, Medium, Thinking, High, Extra high, Max, and Ultra. Operational token and premium-request limits still apply.",
+        "Our highest dynamic usage, with all models through Ultra. Usage limits apply to all chat models.",
       features: planFeatures("pro"),
     },
   },
@@ -308,7 +292,7 @@ export const CAPABILITY_REGISTRY = Object.freeze({
     name: "Enterprise",
     priceLabel: "Custom",
     description:
-      "Discuss organizational requirements with Kova. Availability and commercial terms are confirmed in writing before purchase.",
+      "Plan organizational access, security requirements, deployment and support with Kova. Scope, availability and commercial terms are confirmed in writing before purchase.",
     features: [
       "Custom access determined through sales",
       "Requirements and security review",

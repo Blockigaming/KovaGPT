@@ -2,6 +2,7 @@
 
 ARG KOVA_SOURCE_SHA=unknown
 ARG KOVA_SOURCE_TREE=unknown
+ARG KOVA_SOURCE_CONTEXT=acr-git
 ARG KOVA_EXPECTED_SUPABASE_PROJECT_REF=unverified
 ARG KOVA_VERIFY_BROWSER_CONFIG=false
 
@@ -9,9 +10,11 @@ FROM node:24-bookworm-slim AS deps
 WORKDIR /app
 ENV NODE_ENV=development
 COPY package.json package-lock.json ./
+COPY vendor/picomatch ./vendor/picomatch
 RUN npm ci
 
 FROM node:24-bookworm-slim AS build
+ARG KOVA_SOURCE_CONTEXT
 ARG KOVA_SOURCE_SHA
 ARG KOVA_SOURCE_TREE
 ARG KOVA_EXPECTED_SUPABASE_PROJECT_REF
@@ -39,7 +42,7 @@ RUN case "$VITE_KOVA_AUTH_MODE" in \
       *) echo 'VITE_KOVA_GOOGLE_AUTH_ENABLED must be true or false' >&2; exit 1 ;; \
     esac
 
-RUN SHA="$KOVA_SOURCE_SHA" TREE="$KOVA_SOURCE_TREE" node -e "require('fs').writeFileSync('/app/.kova-source-attestation.json', JSON.stringify({schemaVersion:1,context:'acr-git',sourceSha:process.env.SHA,sourceTree:process.env.TREE}))"
+RUN SHA="$KOVA_SOURCE_SHA" TREE="$KOVA_SOURCE_TREE" SOURCE_CONTEXT="$KOVA_SOURCE_CONTEXT" node -e "require('fs').writeFileSync('/app/.kova-source-attestation.json', JSON.stringify({schemaVersion:1,context:process.env.SOURCE_CONTEXT,sourceSha:process.env.SHA,sourceTree:process.env.TREE}))"
 RUN VITE_PAYMENTS_CLIENT_TOKEN="$VITE_PAYMENTS_CLIENT_TOKEN" NODE_OPTIONS=--max-old-space-size=5120 KOVA_BUILD_SHA="$KOVA_SOURCE_SHA" npm run build \
     && find dist -name '*.map' -type f -delete \
     && if [ "$KOVA_VERIFY_BROWSER_CONFIG" = "true" ]; then \
@@ -80,9 +83,12 @@ RUN groupadd --system --gid 10001 kova && \
 
 COPY --from=build --chown=kova:kova /app/dist ./dist
 COPY --from=build --chown=kova:kova /app/package.json ./package.json
+COPY --from=deps --chown=kova:kova /app/node_modules/playwright ./node_modules/playwright
+COPY --from=deps --chown=kova:kova /app/node_modules/playwright-core ./node_modules/playwright-core
 COPY --from=build --chown=kova:kova /app/scripts/auth-email/dispatch.mjs ./scripts/auth-email/dispatch.mjs
 COPY --from=build --chown=kova:kova /app/scripts/auth-email/notification-dispatch.mjs ./scripts/auth-email/notification-dispatch.mjs
 COPY --from=build --chown=kova:kova /app/scripts/auth-email/production-worker.mjs ./scripts/auth-email/production-worker.mjs
+COPY --from=build --chown=kova:kova /app/scripts/scheduled-tasks/production-worker.mjs ./scripts/scheduled-tasks/production-worker.mjs
 COPY --from=build --chown=kova:kova /app/src/lib/kova-email-worker-auth.server.mjs ./src/lib/kova-email-worker-auth.server.mjs
 COPY --from=build --chown=kova:kova /app/src/lib/azure-direct-origin.server.mjs ./src/lib/azure-direct-origin.server.mjs
 COPY --from=build --chown=kova:kova /app/src/lib/kova-auth-email.server.mjs ./src/lib/kova-auth-email.server.mjs

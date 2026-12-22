@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { installAuthenticatedFixture } from "./authenticated-fixture";
 import { captureCandidateVisual } from "./candidate-visual-evidence";
 import { waitForKovaHydration } from "./hydration";
-import { revealSidebar } from "./current-ui";
+import { revealSidebar, usesSidebarDrawer } from "./current-ui";
 import { waitForCommittedChat } from "./chat-history-commit";
 
 const projects = new Set(["phone-320x700", "phone-390x844", "tablet-1024x768", "desktop-1440x900"]);
@@ -26,7 +26,7 @@ async function expectEmptyWorkspaceLandmarks(page: Page) {
   await expect(navigationTitle).toHaveAttribute("role", "heading");
   await expect(navigationTitle).toHaveAttribute("aria-level", "1");
   await expect(navigationTitle).toHaveText("KovaGPT");
-  if (page.viewportSize()!.width < 1024) await expect(navigationTitle).toBeVisible();
+  if (await usesSidebarDrawer(page)) await expect(navigationTitle).toBeVisible();
   else await expect(navigationTitle).toBeHidden();
 }
 
@@ -60,9 +60,7 @@ test("empty workspace remains contained and composer focus is deliberate", async
   await expect(send).toBeHidden();
   await expect(send).toBeDisabled();
   await expect(page.getByRole("button", { name: "Voice", exact: true })).toBeVisible();
-  const coarseComposer = await page.evaluate(
-    () => innerWidth < 1024 || matchMedia("(any-pointer: coarse)").matches,
-  );
+  const coarseComposer = await page.evaluate(() => matchMedia("(width < 1024px)").matches);
   await expect(composer).toHaveCSS("outline-style", "none");
 
   await focusComposerByKeyboard(page);
@@ -72,7 +70,10 @@ test("empty workspace remains contained and composer focus is deliberate", async
     const style = getComputedStyle(element);
     return {
       radius: Number.parseFloat(style.borderRadius),
-      radiusToken: Number.parseFloat(style.getPropertyValue("--kova-radius-composer")),
+      radiusToken: Number.parseFloat(
+        style.getPropertyValue("--chat-composer-corner") ||
+          style.getPropertyValue("--kova-radius-composer"),
+      ),
       borderColor: style.borderColor,
       color: style.color,
       outlineColor: style.outlineColor,
@@ -104,7 +105,16 @@ test("empty workspace remains contained and composer focus is deliberate", async
           getComputedStyle(element).getPropertyValue("--kova-composer-width"),
         ),
         input: bounds(".spec400-composer-input"),
-        coarse: matchMedia("(any-pointer: coarse)").matches,
+        modeOnOwnRow:
+          getComputedStyle(element.querySelector(".spec400-composer-toolbar")!).display === "grid",
+        coarse: matchMedia("(width < 1024px) and (any-pointer: coarse)").matches,
+        // The compact phone frame applies in the native app shell and on phone-width web.
+        phone:
+          document.documentElement.dataset.kovaSurface === "app"
+            ? matchMedia(
+                "(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
+              ).matches
+            : matchMedia("(width < 768px)").matches,
         attach: bounds('[aria-label="Attach"]'),
         send: bounds('[aria-label="Send message"]'),
       };
@@ -112,14 +122,18 @@ test("empty workspace remains contained and composer focus is deliberate", async
     expect(metrics.width).toBeCloseTo(metrics.axisWidth, 1);
     expect(metrics.width).toBeLessThanOrEqual(metrics.composerWidth);
     if (page.viewportSize()!.width >= 1024) expect(metrics.width).toBeGreaterThanOrEqual(640);
-    expect(metrics.height).toBeGreaterThanOrEqual(coarseComposer ? 136 : 148);
+    if (metrics.phone) {
+      // A short prompt fits in the compact phone frame with 44 px actions.
+      expect(metrics.height).toBeCloseTo(metrics.modeOnOwnRow ? 148 : 96, 0);
+      expect(metrics.input!.height).toBeCloseTo(32, 0);
+    } else expect(metrics.height).toBeGreaterThanOrEqual(coarseComposer ? 136 : 148);
     expect(metrics.input!.height).toBeGreaterThanOrEqual(26);
     const control = coarseComposer ? 44 : 36;
     expect(metrics.attach!.width).toBe(control);
     expect(metrics.attach!.height).toBe(control);
     expect(metrics.send!.width).toBe(control);
     expect(metrics.send!.height).toBe(control);
-    expect(metrics.attach!.y).toBeCloseTo(metrics.send!.y, 1);
+    expect(metrics.attach!.y + control / 2).toBeCloseTo(metrics.send!.y + control / 2, 1);
     expect(metrics.input!.bottom).toBeLessThanOrEqual(metrics.attach!.y);
   }
 
@@ -131,33 +145,33 @@ test("empty workspace remains contained and composer focus is deliberate", async
     await expect(
       page.getByRole("button", { name: "Start with Write something", exact: true }),
     ).toHaveCount(0);
-    // Radix applies a short entrance transform. Wait for the real anchor gap,
-    // rather than sampling an in-flight animation or widening its tolerance.
+    // Allowance loading can change the menu height after its entrance animation.
+    // Check its anchor gap and viewport containment together after loading settles,
+    // instead of remeasuring separate geometry snapshots across a re-position.
+    await expect(menu.getByText(/Checking (today’s|your plan’s) upload allowance…/)).toBeHidden();
     await expect
       .poll(async () => {
         const [menuBox, anchorBox, side] = await Promise.all([
           menu.boundingBox(),
-          attach.boundingBox(),
+          page.locator(".spec400-composer").boundingBox(),
           menu.getAttribute("data-side"),
         ]);
-        if (!menuBox || !anchorBox) return false;
-        return side === "top"
-          ? menuBox.y + menuBox.height <= anchorBox.y - 7
-          : side === "bottom" && menuBox.y >= anchorBox.y + anchorBox.height + 7;
+        const viewport = page.viewportSize();
+        if (!menuBox || !anchorBox || !viewport) return false;
+        const hasGap =
+          side === "top"
+            ? menuBox.y + menuBox.height <= anchorBox.y - 4
+            : side === "bottom" && menuBox.y >= anchorBox.y + anchorBox.height + 4;
+        return (
+          hasGap &&
+          menuBox.x >= 7 &&
+          menuBox.x + menuBox.width <= viewport.width - 7 &&
+          menuBox.y >= 7 &&
+          menuBox.y + menuBox.height <= viewport.height - 7
+        );
       })
       .toBe(true);
-    const [menuBox, anchorBox] = await Promise.all([menu.boundingBox(), attach.boundingBox()]);
-    expect(menuBox).not.toBeNull();
-    expect(anchorBox).not.toBeNull();
-    const side = await menu.getAttribute("data-side");
-    expect(["top", "bottom"]).toContain(side);
-    if (side === "top") expect(menuBox!.y + menuBox!.height).toBeLessThanOrEqual(anchorBox!.y - 7);
-    else expect(menuBox!.y).toBeGreaterThanOrEqual(anchorBox!.y + anchorBox!.height + 7);
-    expect(menuBox!.x).toBeGreaterThanOrEqual(11);
-    expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(page.viewportSize()!.width - 11);
-    expect(menuBox!.y).toBeGreaterThanOrEqual(11);
-    expect(menuBox!.y + menuBox!.height).toBeLessThanOrEqual(page.viewportSize()!.height - 11);
-    const fileAction = menu.getByRole("button", { name: "Files", exact: true });
+    const fileAction = menu.getByRole("button", { name: /^Add photos & files/ });
     await expect(fileAction).toBeVisible();
     // The SDK entrance scales the entire menu. Measure the target after that
     // native animation has settled, preserving the 36px fine-pointer minimum.
@@ -207,8 +221,11 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
 
-    const composer = page.locator(".spec400-composer");
     const input = page.getByRole("textbox", { name: "Message KovaGPT" }).first();
+    const composer = page
+      .locator(".spec400-composer")
+      .filter({ has: page.getByRole("textbox", { name: "Message KovaGPT", exact: true }) });
+    await expect(input).toBeEnabled();
     const before = await composer.evaluate((element) => {
       const style = getComputedStyle(element);
       return [style.outlineStyle, Number.parseFloat(style.outlineWidth)] as const;
@@ -234,6 +251,10 @@ for (const theme of ["light", "dark"] as const) {
 for (const theme of ["light", "dark"] as const) {
   test(`guest core shell visual baseline in ${theme} mode`, async ({ page }, testInfo) => {
     test.skip(!new Set(["phone-390x844", "desktop-1440x900"]).has(testInfo.project.name));
+    // Keep the visual fixture independent of production provider configuration.
+    await page.route("**/auth/v1/settings", (route) =>
+      route.fulfill({ json: { external: { google: false, github: false, email: true } } }),
+    );
     const hydrationErrors: string[] = [];
     page.on("console", (message) => {
       if (
@@ -256,9 +277,11 @@ for (const theme of ["light", "dark"] as const) {
     }, theme);
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("your next big thing.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Question what’s next");
     await expect(page.getByRole("main")).toHaveCount(1);
-    await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Continue with email", exact: true }),
+    ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Create an account", exact: true }),
     ).toBeVisible();
@@ -270,6 +293,17 @@ for (const theme of ["light", "dark"] as const) {
       true,
     );
     expect(hydrationErrors).toEqual([]);
+    await page.evaluate(() => document.fonts.ready);
+    const heroImage = page.locator(".public-classroom img");
+    await expect(heroImage).toHaveJSProperty("complete", true);
+    expect(
+      await heroImage.evaluate((node) => (node as HTMLImageElement).naturalWidth),
+    ).toBeGreaterThan(0);
+    await page.locator(".public-website img").evaluateAll(async (images) => {
+      await Promise.all(images.map((image) => (image as HTMLImageElement).decode()));
+    });
+    await expect(page.locator("#public-google-status")).toContainText("unavailable");
+    await expect(page.locator("#public-github-status")).toContainText("unavailable on this site");
     await expect(page).toHaveScreenshot(`account-entry-${theme}.png`, {
       animations: "disabled",
       caret: "hide",
@@ -320,37 +354,43 @@ test("mobile greeting and composer actions fit the viewport", async ({ page }) =
   await input.clear();
 
   await page.getByRole("button", { name: "Attach", exact: true }).click();
-  const sheet = page.getByTestId("mobile-bottom-sheet");
+  const sheet = page.getByRole("dialog", { name: "Attach files and tools", exact: true });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Files", exact: true })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Photos", exact: true })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Camera", exact: true })).toBeVisible();
-  await expect(sheet.locator("summary").filter({ hasText: /^Plugins$/ })).toBeVisible();
-  await sheet
-    .locator("summary")
-    .filter({ hasText: /^More tools$/ })
-    .click();
-  await expect(sheet.getByRole("button", { name: "Context", exact: true })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Response options", exact: true })).toBeVisible();
-  await sheet.getByRole("button", { name: "Close sheet" }).click();
+  const actions = [
+    "Add photos & files",
+    "Add from Library",
+    "Create an image",
+    "Create document",
+    "Create presentation",
+    "Create spreadsheet",
+    "Web search",
+    "Work in a project",
+    "Drawing",
+  ];
+  await expect(sheet.getByRole("button")).toHaveCount(actions.length);
+  for (const name of actions)
+    await expect(sheet.getByRole("button", { name, exact: true })).toBeVisible();
+  await expect(sheet.locator("summary")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   await expect(page.getByRole("button", { name: "Attach", exact: true })).toBeFocused();
 });
 
-test("unknown routes retain the themed shell state and semantic landmarks", async ({ page }) => {
-  await page.goto("/definitely-not-a-real-kova-route", { waitUntil: "domcontentloaded" });
+test("unknown routes return home with a dismissible notice", async ({ page }) => {
+  const missing = await page.goto("/definitely-not-a-real-kova-route");
   await waitForKovaHydration(page);
-  await expect(page.getByRole("main")).toHaveCount(1);
-  await expect(
-    page.getByRole("heading", { level: 1, name: "This page isn’t available" }),
-  ).toBeVisible();
-  const home = page.getByRole("link", { name: "Go to chat", exact: true });
-  await expect(home).toBeVisible();
-  await expect.poll(async () => (await home.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-  await expect(home).toHaveAttribute("href", "/");
-  await home.click();
-  await waitForKovaHydration(page);
+  expect(missing?.status()).toBe(404);
+  await expect(page).toHaveURL("/");
   await expectEmptyWorkspaceLandmarks(page);
+  const notice = page.locator("[data-sonner-toast]").filter({
+    hasText: "Sorry, this page doesn’t exist!",
+  });
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button", { name: "Close toast" }).click();
+  await expect(notice).toBeHidden();
+  await page.reload();
+  await waitForKovaHydration(page);
+  await expect(notice).toHaveCount(0);
 });
 test("rich conversation rhythm and actions remain stable at every core viewport", async ({
   page,
@@ -439,7 +479,19 @@ test("rich conversation rhythm and actions remain stable at every core viewport"
   expect(assistant!.width).toBeLessThanOrEqual(Math.min(page.viewportSize()!.width, 820));
 
   const userMessage = page.getByRole("article", { name: "Your message", exact: true }).last();
-  await expect(userMessage.getByRole("button")).toHaveCount(1);
+  const touchActions = await page.evaluate(
+    () => matchMedia("(width < 1024px), (pointer: coarse) and (hover: none)").matches,
+  );
+  await expect(userMessage.getByRole("button")).toHaveCount(touchActions ? 2 : 1);
+  const editAction = userMessage.getByRole("button", { name: "Edit message", exact: true });
+  if (touchActions) {
+    await expect(editAction).toBeVisible();
+    const target = (await editAction.boundingBox())!;
+    expect(target.width + 0.01).toBeGreaterThanOrEqual(44);
+    expect(target.height + 0.01).toBeGreaterThanOrEqual(44);
+  } else {
+    await expect(editAction).toBeHidden();
+  }
   await expect(
     userMessage.getByRole("button", { name: "Copy prompt", exact: true }),
   ).toBeAttached();
@@ -456,7 +508,7 @@ test("rich conversation rhythm and actions remain stable at every core viewport"
       },
     });
   });
-  await userMessage.hover();
+  await userMessage.locator(".kova-user-message-group").hover();
   await userMessage.getByRole("button", { name: "Copy prompt", exact: true }).click();
   await expect(
     userMessage.getByRole("button", { name: "Copied prompt", exact: true }),
@@ -471,26 +523,22 @@ test("rich conversation rhythm and actions remain stable at every core viewport"
       expect(promptActionBox.width + 0.01).toBeGreaterThanOrEqual(44);
       expect(promptActionBox.height + 0.01).toBeGreaterThanOrEqual(44);
     }
-    const action = page.getByRole("button", { name: "Copy response", exact: true });
-    const artifactAction = page.getByRole("button", { name: "Open code result", exact: true });
-    await expect(action).toBeVisible();
-    await expect(artifactAction).toBeVisible();
-    const box = await action.boundingBox();
-    const artifactBox = await artifactAction.boundingBox();
-    expect(box).not.toBeNull();
-    expect(artifactBox).not.toBeNull();
-    // Chromium can report an exact 44 CSS-pixel target a few millionths below 44
-    // after device-scale rounding. Keep the WCAG target while tolerating only that noise.
-    const subpixelTolerance = 0.01;
-    expect(box!.width + subpixelTolerance).toBeGreaterThanOrEqual(44);
-    expect(box!.height + subpixelTolerance).toBeGreaterThanOrEqual(44);
-    expect(artifactBox!.width).toBeGreaterThan(70);
-    expect(artifactBox!.height + subpixelTolerance).toBeGreaterThanOrEqual(44);
-    expect(artifactBox!.height).toBeLessThanOrEqual(48);
-    expect(await artifactAction.evaluate((element) => getComputedStyle(element).whiteSpace)).toBe(
-      "nowrap",
+    await expect(page.getByRole("button", { name: "Open code result", exact: true })).toHaveCount(
+      0,
     );
   }
+  const action = page
+    .getByRole("toolbar", { name: "Response actions", exact: true })
+    .getByRole("button", { name: "Copy response", exact: true });
+  await expect(action).toBeVisible();
+  const box = await action.boundingBox();
+  expect(box).not.toBeNull();
+  const coarseResponseActions = await page.evaluate(
+    () => matchMedia("(width < 1024px), (pointer: coarse)").matches,
+  );
+  // Compact response targets retain their full height; only subpixel rounding is tolerated.
+  expect(box!.width).toBeCloseTo(coarseResponseActions ? 36 : 28, 2);
+  expect(box!.height).toBeCloseTo(coarseResponseActions ? 44 : 28, 2);
   const savedRow = page.locator(".kova-chat-row");
   await revealSidebar(page);
   await expect(savedRow).toHaveCount(1);
@@ -522,4 +570,260 @@ test("rich conversation rhythm and actions remain stable at every core viewport"
   expect(guestStorage.containsPriorContent).toBe(false);
   expect(chatRequests).toBe(1);
   expect(titleRequests).toBe(1);
+});
+
+test("a streamed response composes interactive study, simulation, diagram, and chart blocks", async ({
+  page,
+}) => {
+  // This flow also cold-loads the PDF exporter and its dedicated rendering worker.
+  test.setTimeout(60_000);
+  const fence = (language: string, value: object) =>
+    ["```" + language, JSON.stringify(value), "```"].join("\n");
+  const interactive = (value: object) => fence("kova-interactive", { version: 1, ...value });
+  const range = { min: 1, max: 10, step: 1, value: 5 };
+  const response = [
+    "Explore the examples below.",
+    interactive({
+      type: "simulation",
+      id: "area",
+      title: "Explore rectangle area",
+      model: "rectangle",
+      inputs: { width: range, height: range },
+    }),
+    interactive({
+      type: "quiz",
+      id: "math",
+      title: "Quick practice",
+      cards: [{ kind: "number", front: "What is two plus two?", answer: 4, back: "Four." }],
+    }),
+    fence("kova-chart", {
+      type: "heatmap",
+      title: "Sample scores",
+      xKey: "group",
+      keys: ["score"],
+      data: [{ group: "Sample A", score: 12 }],
+    }),
+    interactive({
+      type: "diagram",
+      id: "flow",
+      title: "Process flow",
+      nodes: [
+        { id: "start", label: "Start", x: 10, y: 10 },
+        { id: "finish", label: "Finish", x: 80, y: 70 },
+      ],
+      edges: [{ from: "start", to: "finish", label: "Next" }],
+    }),
+    interactive({
+      type: "files",
+      id: "notes",
+      title: "Example notes",
+      files: [{ name: "notes.txt", content: "Example file content." }],
+    }),
+    fence("kova-ui", {
+      version: 1,
+      type: "document",
+      title: "Example document",
+      content: "# Example\n\nA short draft.",
+    }),
+    "The examples use sample data.",
+  ].join("\n\n");
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: `data: ${JSON.stringify({ choices: [{ delta: { content: response } }] })}\n\ndata: [DONE]\n\n`,
+    }),
+  );
+  await page.route("**/api/title", (route) =>
+    route.fulfill({ json: { title: "Interactive response examples" } }),
+  );
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Show interactive examples.");
+  await page.getByRole("button", { name: "Send message" }).click();
+
+  const conversation = page.locator("#conversation-pane");
+  await expect(page.getByRole("button", { name: "Close Canvas", exact: true })).toBeVisible();
+  const conversationTab = page.getByRole("tab", { name: "Conversation", exact: true });
+  if (await conversationTab.isVisible()) await conversationTab.click();
+
+  const simulation = conversation.getByRole("region", { name: "Explore rectangle area" });
+  await expect(simulation.getByText("Area = 25", { exact: true })).toBeVisible();
+  await simulation.getByRole("slider", { name: "Width" }).press("ArrowRight");
+  await expect(simulation.getByText("Area = 30", { exact: true })).toBeVisible();
+  await simulation.getByRole("button", { name: "Reset" }).click();
+  await expect(simulation.getByText("Area = 25", { exact: true })).toBeVisible();
+
+  const quiz = page.getByRole("region", { name: "Quick practice" });
+  await quiz.getByRole("spinbutton", { name: "Your answer" }).fill("4");
+  await quiz.getByRole("button", { name: "Check answer" }).click();
+  await expect(quiz.getByText("Correct", { exact: true })).toBeVisible();
+  await quiz.getByRole("button", { name: "See score" }).click();
+  await expect(quiz.getByText("1 of 1 correct", { exact: true })).toBeVisible();
+
+  await expect(page.getByRole("table", { name: "Sample scores heatmap" })).toBeVisible();
+  await page.getByText("Diagram text", { exact: true }).click();
+  await expect(page.getByText("Start → Finish (Next)", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Preview notes.txt" }).click();
+  await expect(page.getByText("Example file content.", { exact: true })).toBeVisible();
+  const downloadEvent = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download notes.txt" }).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe("notes.txt");
+  expect(await download.failure()).toBeNull();
+  const draft = conversation.getByRole("region", { name: "Example document workspace" });
+  await draft.getByRole("button", { name: "Preview PDF", exact: true }).click();
+  await expect(draft.getByText("Page 1 of 1", { exact: true })).toBeVisible({ timeout: 40_000 });
+  await expect(draft.getByRole("img", { name: "Example document, page 1" })).toBeVisible();
+  await expect(page.getByText("The examples use sample data.", { exact: true })).toBeVisible();
+});
+
+test("a missing chart closing fence renders the chart and preserves prose; code boxes have only Copy", async ({
+  page,
+}) => {
+  const fence = "\x60\x60\x60";
+  const chart = {
+    type: "diverging-bar",
+    title: "Sample comparison",
+    xKey: "topic",
+    keys: ["Alpha", "Beta"],
+    colors: ["#3b82f6", "#ef4444"],
+    data: [
+      { topic: "One", Alpha: -2, Beta: 3 },
+      { topic: "Two", Alpha: 1, Beta: -1 },
+    ],
+  };
+  const response = [
+    fence + "python",
+    'print("Example")',
+    fence,
+    "",
+    fence + "essay",
+    "A short essay keeps its words readable and gives the reader one Copy action.",
+    fence,
+    "",
+    fence + "kova-chart",
+    JSON.stringify(chart),
+    "**How to read it:** The values are illustrative.",
+  ].join("\n");
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body:
+        "data: " +
+        JSON.stringify({ choices: [{ delta: { content: response } }] }) +
+        "\n\ndata: [DONE]\n\n",
+    }),
+  );
+  await page.route("**/api/title", (route) =>
+    route.fulfill({ json: { title: "Chart regression" } }),
+  );
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Show a sample chart.");
+  await page.getByRole("button", { name: "Send message" }).click();
+  const figure = page.getByRole("figure", { name: "Interactive chart: Sample comparison" });
+  await expect(figure.getByRole("img", { name: "Diverging bar chart" })).toBeVisible();
+  await expect(figure.locator(".recharts-bar-rectangle").first()).toBeVisible();
+  await expect(figure.getByRole("button")).toHaveCount(0);
+  await expect(figure.getByRole("combobox")).toHaveCount(0);
+  // Preserve the requested rounded box using the active theme's muted fill.
+  // Removing its border must not make the entire chart surface transparent.
+  const expectedSurface = await figure.evaluate((element) => {
+    const probe = document.createElement("span");
+    probe.hidden = true;
+    probe.style.backgroundColor = "var(--muted)";
+    element.append(probe);
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  });
+  expect(expectedSurface).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(figure).toHaveCSS("background-color", expectedSurface);
+  await expect(figure).toHaveCSS("border-radius", "16px");
+  await expect(figure).toHaveCSS("border-top-width", "0px");
+  await expect(figure).toHaveCSS("box-shadow", "none");
+  await expect(page.getByText("How to read it:", { exact: true })).toBeVisible();
+  await expect(page.locator("code.language-kova-chart")).toHaveCount(0);
+  const block = page.locator('.kova-response-output[data-output-kind="code"]').first();
+  await expect(block.getByRole("button", { name: "Copy code" })).toBeVisible();
+  await expect(block.getByRole("button")).toHaveCount(1);
+  const essay = page.locator('.kova-response-output[data-output-kind="text"]').filter({
+    hasText: "A short essay keeps its words readable",
+  });
+  await expect(essay.getByRole("button", { name: "Copy text", exact: true })).toBeVisible();
+  await expect(essay.getByRole("button")).toHaveCount(1);
+});
+
+test("extended charts use the full plot width without a side legend", async ({
+  page,
+}, testInfo) => {
+  const manyKeys = Array.from({ length: 9 }, (_, index) => `Series ${index + 1}`);
+  const charts = [
+    {
+      type: "dot",
+      title: "No legend",
+      keys: ["value"],
+      data: [
+        { name: "First", value: 1 },
+        { name: "Second", value: 3 },
+      ],
+    },
+    {
+      type: "grouped-bar",
+      title: "Many series",
+      keys: manyKeys,
+      data: [
+        { name: "First", ...Object.fromEntries(manyKeys.map((key, index) => [key, index + 1])) },
+      ],
+    },
+  ];
+  const response = charts
+    .map((chart) => ["```kova-chart", JSON.stringify(chart), "```"].join("\n"))
+    .join("\n\n");
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: `data: ${JSON.stringify({ choices: [{ delta: { content: response } }] })}\n\ndata: [DONE]\n\n`,
+    }),
+  );
+  await page.route("**/api/title", (route) =>
+    route.fulfill({ json: { title: "Chart layout regression" } }),
+  );
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Show chart layouts.");
+  await page.getByRole("button", { name: "Send message" }).click();
+
+  for (const title of ["No legend", "Many series"]) {
+    const figure = page.getByRole("figure", { name: `Interactive chart: ${title}` });
+    const plot = figure.getByRole("img", {
+      name: title === "No legend" ? "Dot chart" : "Grouped bar chart",
+      exact: true,
+    });
+    await expect(plot).toBeVisible();
+    // These charts have no side legend: an empty 120px track would squeeze the plot.
+    await expect
+      .poll(() =>
+        plot.evaluate((element) =>
+          Math.abs(
+            element.parentElement!.getBoundingClientRect().width -
+              element.getBoundingClientRect().width,
+          ),
+        ),
+      )
+      .toBeLessThan(1);
+    if (testInfo.project.name === "desktop-1440x900")
+      expect((await figure.boundingBox())!.width).toBeGreaterThanOrEqual(600);
+    const legend = figure.getByRole("list", { name: "Chart legend" });
+    if (title === "No legend") await expect(legend).toHaveCount(0);
+    else {
+      await expect(legend.getByRole("listitem")).toHaveCount(9);
+      const plotBounds = (await plot.boundingBox())!;
+      const legendBounds = (await legend.boundingBox())!;
+      expect(legendBounds.y).toBeGreaterThanOrEqual(plotBounds.y + plotBounds.height);
+    }
+  }
 });

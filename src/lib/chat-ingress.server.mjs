@@ -1,6 +1,9 @@
 import { BoundedJsonError, readBoundedJsonObject } from "./bounded-json.server.mjs";
 import { normalizeWorkflowSkillSelection } from "./workflow-skills-policy.mjs";
 import { parseKovaChatSelection } from "./kova-chat-policy.mjs";
+import { READ_ONLY_PLUGIN_TOOLS } from "./composer-plugin-usage.mjs";
+import { CONNECTION_FLOWS } from "../integrations/connection-flows.mjs";
+import { consumerModel } from "./consumer-model-selection.mjs";
 
 export const CHAT_BODY_LIMIT_BYTES = 8 * 1024 * 1024;
 export const CHAT_MAX_MESSAGES = 100;
@@ -8,12 +11,13 @@ export const CHAT_MAX_MESSAGE_CHARS = 32 * 1024;
 export const CHAT_MAX_ATTACHMENTS_PER_MESSAGE = 2;
 export const CHAT_MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 export const CHAT_MAX_TEXT_ATTACHMENT_CHARS = 256 * 1024;
+export const CHAT_MAX_PASTED_TEXT_PER_MESSAGE = 4;
 export const CHAT_MAX_ANON_BUCKETS = 4096;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SINGLE_LINE_PATTERN = /^[^\u0000-\u001f\u007f]*$/u;
 const MULTILINE_PATTERN = /^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]*$/u;
-const MIME_PATTERN = /^(?:text\/[a-z0-9!#$&^_.+-]+|application\/json)$/i;
+const MIME_PATTERN = /^(?:text\/[a-z0-9!#$&^_.+-]+|application\/(?:json|vnd\.excalidraw\+json))$/i;
 const IMAGE_DATA_URL_PATTERN = /^data:image\/(png|jpe?g|webp|gif);base64,([a-z0-9+/]*={0,2})$/i;
 
 const MODE_ALIASES = Object.freeze({
@@ -35,6 +39,10 @@ const MODE_ALIASES = Object.freeze({
   kova_o3: "medium",
 });
 const MODE_IDS = new Set(["instant", "medium", "thinking", "high", "extra_high", "max", "ultra"]);
+const CONNECTOR_IDS = new Set([
+  ...Object.values(READ_ONLY_PLUGIN_TOOLS),
+  ...Object.keys(CONNECTION_FLOWS),
+]);
 const CLIENT_TOOLS = new Set(["web_search", "image", "study", "data_analysis", "file_analysis"]);
 const RESPONSE_LENGTHS = new Set(["short", "medium", "long"]);
 const TEMPORARY_CONTEXTS = new Set(["clean", "personalized"]);
@@ -230,6 +238,12 @@ function normalizeAttachment(value) {
     const size = optionalFiniteSize(value.size, "attachment_size", CHAT_MAX_TEXT_ATTACHMENT_CHARS);
     if (fileType !== undefined) result.fileType = fileType;
     if (size !== undefined) result.size = size;
+    // A pasted card is message text: it is only exempt from upload rules while it
+    // stays within the typed-message limit. Larger pastes remain ordinary uploads.
+    if (value.pasted === true && value.content.length <= CHAT_MAX_MESSAGE_CHARS)
+      result.pasted = true;
+    else if (value.pasted !== undefined && value.pasted !== false && value.pasted !== true)
+      invalid("invalid_text_attachment", "Invalid text file attachment.");
     return result;
   }
 
@@ -238,6 +252,8 @@ function normalizeAttachment(value) {
     const name = optionalTrimmedString(value.name, "attachment_name", 255);
     if (!libraryItemId || !name) invalid("invalid_library_attachment");
     const result = { kind: "library_file", libraryItemId, name };
+    const generation = optionalUuid(value.libraryContentGeneration, "library_content_generation");
+    if (generation !== undefined) result.libraryContentGeneration = generation;
     const fileType = normalizeFileType(value.fileType, "attachment_file_type");
     const size = optionalFiniteSize(value.size, "attachment_size", 512 * 1024 * 1024);
     const sourceProject = optionalTrimmedString(value.sourceProject, "source_project", 255);
@@ -264,10 +280,20 @@ function normalizeMessage(value) {
   const message = { role: value.role, content: value.content };
   if (value.attachments !== undefined && value.attachments !== null) {
     if (!Array.isArray(value.attachments)) invalid("invalid_attachments");
-    if (value.attachments.length > CHAT_MAX_ATTACHMENTS_PER_MESSAGE) {
+    const pasted = value.attachments.filter(
+      (attachment) => isRecord(attachment) && attachment.pasted === true,
+    ).length;
+    // Pasted cards are message text and have their own small cap; files keep theirs.
+    if (value.attachments.length - pasted > CHAT_MAX_ATTACHMENTS_PER_MESSAGE) {
       invalid(
         "too_many_attachments",
         `A message can include at most ${CHAT_MAX_ATTACHMENTS_PER_MESSAGE} attachments.`,
+      );
+    }
+    if (pasted > CHAT_MAX_PASTED_TEXT_PER_MESSAGE) {
+      invalid(
+        "too_many_pasted_texts",
+        `A message can include at most ${CHAT_MAX_PASTED_TEXT_PER_MESSAGE} pasted texts.`,
       );
     }
     message.attachments = value.attachments.map(normalizeAttachment);
@@ -313,6 +339,12 @@ export function normalizeChatPayload(value) {
   }
 
   const payload = { messages };
+  if (value.hostedModel !== undefined) {
+    const selected = consumerModel(value.hostedModel);
+    if (!selected || value.kovaModel !== undefined || value.kova !== undefined)
+      invalid("invalid_hosted_model", "Choose a valid Kova model.");
+    payload.hostedModel = selected.id;
+  }
   if (value.kovaModel !== undefined) {
     try {
       const selection = parseKovaChatSelection(value.kovaModel);
@@ -352,6 +384,8 @@ export function normalizeChatPayload(value) {
     multiline: true,
   });
   const projectId = optionalUuid(value.projectId, "project_id");
+  // A short goal the user set for this conversation; it steers each reply while active.
+  const goal = optionalTrimmedString(value.goal, "goal", 500, { multiline: true });
   const memoryStartIndex = value.memoryStartIndex;
   const historyOffset = value.historyOffset ?? 0;
   if (!Number.isSafeInteger(historyOffset) || historyOffset < 0 || historyOffset > 1000000)
@@ -399,9 +433,26 @@ export function normalizeChatPayload(value) {
   if (value.historyOffset !== undefined) payload.historyOffset = historyOffset;
   if (personality !== undefined) payload.personality = personality;
   if (projectId !== undefined) payload.projectId = projectId;
+  if (goal) payload.goal = goal;
+  const voice = optionalBoolean(value.voice, "voice");
+  if (voice === true) payload.voice = true;
   if (temporary !== undefined) payload.temporary = temporary;
   if (temporaryContext !== undefined) payload.temporaryContext = temporaryContext;
   if (clientTool !== undefined) payload.clientTool = clientTool;
+  if (value.connectorId !== undefined) {
+    if (typeof value.connectorId !== "string" || !CONNECTOR_IDS.has(value.connectorId))
+      invalid("invalid_connector", "Invalid chat connection.");
+    payload.connectorId = value.connectorId;
+  }
+  if (value.connectorIds !== undefined) {
+    if (
+      !Array.isArray(value.connectorIds) ||
+      value.connectorIds.length > CONNECTOR_IDS.size ||
+      value.connectorIds.some((id) => typeof id !== "string" || !CONNECTOR_IDS.has(id))
+    )
+      invalid("invalid_connector", "Invalid chat connection.");
+    payload.connectorIds = [...new Set(value.connectorIds)];
+  }
   return payload;
 }
 

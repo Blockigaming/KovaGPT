@@ -15,7 +15,7 @@ test("task editor has ordered task, timing, and review headings without changing
   assert.match(task, /Selected zone:/);
   assert.doesNotMatch(task, /Saved zone:/);
   assert.match(task, /<h3>Next confirmed run<\/h3>/);
-  assert.match(task, /three-run preview is not available/);
+  assert.match(task, /task\?\.next_run_at && !dirty/);
 });
 test("archived project has a restore header and read-only content capabilities", () => {
   assert.match(
@@ -37,9 +37,12 @@ test("archived collaboration remains readable but cannot post or delete", () => 
   assert.match(collaboration, /!readOnly && role !== "viewer"/);
   assert.match(collaboration, /!readOnly && \(comment.author_id/);
 });
-test("More actions opens existing named deletion and leave confirmations with exact opener restoration", () => {
-  assert.match(project, /<DropdownMenuItem onSelect=\{\(\) => openProjectDelete\(\)\}/);
-  assert.match(project, /projectActionTriggerRef.current = projectMoreRef.current/);
+test("Delete menu and existing leave controls preserve their named confirmations and opener restoration", () => {
+  assert.match(
+    project,
+    /<DropdownMenuItem disabled=\{!isOwner\} onSelect=\{\(\) => openProjectDelete\(\)\}/,
+  );
+  assert.match(project, /projectActionTriggerRef.current = trigger \?\? projectMoreRef.current/);
   assert.match(
     project,
     /restoreDialogFocus\(projectActionTriggerRef.current, projectActionUrlRef.current\)/,

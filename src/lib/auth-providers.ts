@@ -1,3 +1,5 @@
+import { SUPABASE_BROWSER_CONFIG } from "@/integrations/supabase/config";
+
 /**
  * Truthful auth-provider availability diagnostic.
  *
@@ -9,8 +11,6 @@
  *
  * No secrets are involved: only the publishable anon/publishable key is sent.
  */
-
-import { SUPABASE_BROWSER_CONFIG } from "@/integrations/supabase/config";
 
 export type AuthProviderAvailability = {
   /** Provider probe completed and the answer is trustworthy. */
@@ -120,8 +120,8 @@ export async function fetchAuthProviderAvailability(
 ): Promise<AuthProviderAvailability> {
   if (signal?.aborted) return unavailable();
 
-  // Probe the same public deployment as the client, including its checked-in
-  // public configuration fallback when no VITE_SUPABASE_* override is supplied.
+  // Probe the exact public configuration used by the sign-in client, including
+  // its committed publishable fallback when a build has no VITE overrides.
   const { url, publishableKey: key } = SUPABASE_BROWSER_CONFIG;
   if (!url || !key) {
     return unavailable();

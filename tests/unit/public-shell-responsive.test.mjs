@@ -1,3 +1,7 @@
+import * as publicCatalog from "../../src/lib/public-website-catalog.mjs";
+import * as seoPolicy from "../../src/lib/seo-policy.mjs";
+import * as appAccess from "../../src/lib/app-access-policy.mjs";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHookHarness, elements, loadUiModule, text } from "../helpers/ui-state-harness.mjs";
@@ -8,13 +12,18 @@ function fixture(initialPath = "/features") {
   const listeners = new Map();
   let focusCount = 0;
   const dependencies = {
-    react: hooks.react,
+    "./public/public-website.css": {},
+    "@/lib/public-website-footer.mjs": publicCatalog,
+    "@/lib/seo-policy.mjs": seoPolicy,
+    "@/lib/app-access-policy.mjs": appAccess,
+    react: { ...hooks.react, useMemo: (factory) => factory() },
     "@tanstack/react-router": {
       Link: "Link",
       useRouterState: ({ select }) => select({ location: { pathname } }),
     },
-    "lucide-react": { Menu: "Menu", X: "X" },
+    "lucide-react": { Menu: "Menu", X: "X", ChevronDown: "ChevronDown" },
     "@/components/NovaLogo": { NovaLogo: "NovaLogo" },
+    "@/hooks/use-ios-app": { useIOSApp: () => false },
     "@/lib/drawer-navigation-focus": { requestDrawerNavigationFocus: () => true },
   };
   const { PublicFooter } = loadUiModule("src/components/PublicFooter.tsx", dependencies);
@@ -24,7 +33,9 @@ function fixture(initialPath = "/features") {
       ...dependencies,
       "@/components/PublicFooter": { PublicFooter },
       "./public-foundation.css": {},
+      "./public-language-fonts.css": {},
       "./spec400-public.css": {},
+      "./public-size-normalization.css": {},
     },
     {
       document: {
@@ -50,7 +61,7 @@ function fixture(initialPath = "/features") {
       pathname = value;
     },
     header: () => expand(hooks.render(PublicHeader)),
-    footer: () => expand(PublicFooter()),
+    footer: () => expand(hooks.render(PublicFooter)),
     attachToggle: (tree) => {
       const toggle = elements(tree, (node) => node.type === "button")[0];
       toggle.props.ref.current = {
@@ -90,7 +101,7 @@ test("public header wraps without losing navigation destinations or bounded cont
   const links = elements(desktop, (node) => node.type === "Link");
   assert.deepEqual(
     links.map((node) => node.props.to),
-    ["/overview", "/features", "/use-cases", "/business", "/pricing", "/download", "/review"],
+    ["/about", "/features", "/use-cases", "/business", "/pricing", "/download", "/review"],
   );
   for (const link of links) {
     assert.ok(text(link).trim());
@@ -156,23 +167,33 @@ test("public navigation closes after route changes and names only the exact curr
 test("footer columns adapt to available text width while preserving legal and help links", () => {
   const f = fixture("/help");
   const tree = f.footer();
-  includesClasses(tree, ["min-w-0", "[overflow-wrap:anywhere]"]);
-  const layout = elements(tree, (node) => node.props.className?.includes("lg:grid-cols-"))[0];
-  includesClasses(layout, ["lg:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)]"]);
+  includesClasses(tree, ["kova-public-footer"]);
+  const css = readFileSync("src/components/public/public-website.css", "utf8");
+  assert.match(css, /overflow-wrap: anywhere/);
+  assert.match(css, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(css, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   const nav = elements(tree, (node) => node.props["aria-label"] === "Footer navigation")[0];
-  includesClasses(nav, ["min-w-0", "grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))]"]);
+  includesClasses(nav, ["kova-footer-nav"]);
   const links = elements(nav, (node) => node.type === "Link");
-  assert.equal(links.length, 17);
+  const expected = publicCatalog.PUBLIC_WEBSITE_FOOTER.flatMap((group) => group.links);
+  assert.equal(links.length, expected.length);
+  assert.deepEqual(
+    links.map((link) => ({ label: text(link).trim(), to: link.props.to })),
+    expected,
+  );
   for (const link of links) {
     assert.ok(text(link).trim());
-    includesClasses(link, ["min-h-11", "min-w-0", "max-w-full", "py-2.5"]);
+    includesClasses(link, ["min-h-11"]);
   }
   const paths = new Set(links.map((node) => node.props.to));
   for (const required of [
     "/help",
     "/contact-support",
+    "/legal",
     "/privacy",
     "/terms",
+    "/refund",
+    "/features/reasoning",
     "/security",
     "/accessibility",
   ]) {
@@ -181,4 +202,78 @@ test("footer columns adapt to available text width while preserving legal and he
   const current = links.filter((node) => node.props["aria-current"] === "page");
   assert.equal(current.length, 1);
   assert.equal(current[0].props.to, "/help");
+});
+
+test("advertising destinations retain the borderless desktop treatment and current links", () => {
+  const destinations = [
+    "/about",
+    "/features",
+    "/use-cases",
+    "/business",
+    "/pricing",
+    "/download",
+    "/review",
+  ];
+  for (const pathname of destinations) {
+    const tree = fixture(pathname).header();
+    assert.equal(tree.props["data-marketing-header"], "true");
+    const desktop = elements(tree, (node) =>
+      node.props.className?.includes("kova-public-desktop-links"),
+    )[0];
+    const selected = elements(desktop, (node) => node.props["data-current-section"] === "true");
+    assert.equal(selected.length, 1);
+    assert.equal(selected[0].props.to, pathname);
+  }
+  for (const pathname of [
+    "/help",
+    "/contact-support",
+    "/status",
+    "/privacy",
+    "/terms",
+    "/refund",
+    "/legal",
+  ]) {
+    assert.equal(fixture(pathname).header().props["data-marketing-header"], undefined);
+  }
+});
+
+test("product overview retains the marketing header without marking About current", () => {
+  const tree = fixture("/overview").header();
+  assert.equal(tree.props["data-marketing-header"], "true");
+  const about = elements(tree, (node) => node.type === "Link" && node.props.to === "/about")[0];
+  assert.equal(about.props["aria-current"], undefined);
+  assert.equal(about.props["data-current-section"], undefined);
+});
+
+test("every public header uses the shared logo and compact mobile launch control", () => {
+  for (const pathname of [
+    "/about",
+    "/features",
+    "/use-cases",
+    "/getting-started",
+    "/pricing",
+    "/download",
+    "/help",
+    "/contact-support",
+    "/privacy",
+    "/developers",
+    "/legal/acceptable-use",
+    "/blog/ai-market-research-guide",
+  ]) {
+    const tree = fixture(pathname).header();
+    assert.equal(tree.props["data-public-header-layout"], "edge", pathname);
+    assert.equal(tree.props["data-compact-launch"], "true", pathname);
+    const logo = elements(tree, (node) => node.type === "NovaLogo")[0];
+    assert.ok(logo, pathname);
+    includesClasses(logo, ["h-6", "w-6"]);
+  }
+  const css = readFileSync("src/components/public/spec400-public.css", "utf8");
+  assert.match(
+    css,
+    /data-public-header-layout="edge"\] > nav:first-child\s*\{[^}]*max-width: none/,
+  );
+  assert.match(
+    css,
+    /data-public-header-layout="edge"\] \.kova-public-launch\s*\{[^}]*justify-self: end/,
+  );
 });

@@ -10,6 +10,7 @@ import {
 import { PublicFixture } from "./public-pages";
 import { NativeControlsFixture } from "./native-controls";
 import { BenchmarkReview } from "./benchmark-review";
+import { IntelligentInterfaceFixture } from "./intelligent-interface";
 import { EnterpriseContactDialog } from "@/components/EnterpriseContactDialog";
 import { Button } from "@/components/ui/button";
 import { MobileBottomSheet } from "@/components/MobileBottomSheet";
@@ -82,6 +83,7 @@ function Fixture() {
   const onConfirm = () => setResult("Confirmed once");
   const side = surface.replace("sheet-", "") as "top" | "bottom" | "left" | "right";
   if (surface === "native-controls") return <NativeControlsFixture />;
+  if (surface === "intelligent-interface") return <IntelligentInterfaceFixture />;
   if (
     surface.startsWith("public-") &&
     (standaloneReview || new URLSearchParams(location.search).get("review") === "1")
@@ -239,6 +241,7 @@ function Fixture() {
 const rootRoute = createRootRoute({ component: Fixture });
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/" });
 const overviewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/overview" });
+const aboutRoute = createRoute({ getParentRoute: () => rootRoute, path: "/about" });
 const pricingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/pricing" });
 const initialSurface = new URLSearchParams(location.search).get("surface");
 const initialRoute =
@@ -246,9 +249,11 @@ const initialRoute =
     ? "/pricing"
     : initialSurface === "public-overview"
       ? "/overview"
-      : "/";
+      : initialSurface === "public-about"
+        ? "/about"
+        : "/";
 const router = createRouter({
-  routeTree: rootRoute.addChildren([indexRoute, overviewRoute, pricingRoute]),
+  routeTree: rootRoute.addChildren([indexRoute, overviewRoute, aboutRoute, pricingRoute]),
   history: createMemoryHistory({ initialEntries: [initialRoute] }),
 });
 

@@ -1,3 +1,4 @@
+import { subscriptionPortalFlow } from "@/lib/subscription-portal-flow.mjs";
 import { createServerFn } from "@tanstack/react-start";
 import { loose } from "@/lib/supabase-loose";
 import {
@@ -11,13 +12,17 @@ import { parseCheckoutRequest } from "@/lib/checkout-request.mjs";
 import { BILLING_ENV, BILLING_PLANS, resolveBillingPlan } from "@/lib/billing-plans";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { appleStoreSubscriptionSummary } from "@/lib/apple-store.server";
 import {
   BillingPolicyError,
   createMonthlyIntroCheckout,
   requireMonthlyIntroReadiness,
 } from "@/lib/billing-policy.mjs";
 
-type CheckoutSessionResult = { clientSecret: string } | { error: string; code?: string };
+const ACTIVE_SUBSCRIPTION_ERROR_MESSAGE =
+  "You already have an active subscription. Manage your plan from the billing portal before starting a new one.";
+
+type CheckoutSessionResult = { url: string } | { error: string };
 // Customer-facing billing is production-only. The environment supplied by a
 // browser is never trusted to select Stripe credentials or subscription rows.
 
@@ -34,18 +39,18 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
     return parsed;
   })
   .handler(async ({ data, context }): Promise<CheckoutSessionResult> => {
-    if (!monthlyIntroBillingEnabled())
-      return {
-        error: "Billing is awaiting its verified rollout. Contact support.",
-        code: "billing_rollout_pending",
-      };
     try {
       const plan = resolveBillingPlan(data.priceId);
       if (!plan) throw new Error("Invalid priceId");
       const userId = context.userId;
+      if (await appleStoreSubscriptionSummary(supabaseAdmin, userId)) {
+        return {
+          error:
+            "This subscription is billed by Apple. Manage it in the Kova iPhone app or your Apple subscription settings.",
+        };
+      }
       const customerEmail =
         typeof context.claims.email === "string" ? context.claims.email : undefined;
-      const stripe = createStripeClient(BILLING_ENV);
 
       // Read every row for an early user-facing check. The adapter also scans
       // authoritative Stripe subscriptions; its durable per-account claim is
@@ -62,11 +67,11 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
       // Keep ambiguous periods fail-closed; expired local status must reach the
       // authoritative Stripe scan instead of becoming a permanent stale block.
       if (hasStillActiveSubscription(subscriptionHistory ?? [])) {
-        return {
-          error: "You already have an active subscription. Manage it from Billing.",
-          code: "active_subscription",
-        };
+        return { error: ACTIVE_SUBSCRIPTION_ERROR_MESSAGE };
       }
+      if (!monthlyIntroBillingEnabled())
+        return { error: "Billing is awaiting its verified rollout. Contact support." };
+      const stripe = createStripeClient(BILLING_ENV);
 
       const session = await createMonthlyIntroCheckout({
         stripe,
@@ -79,16 +84,12 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         returnUrl: billingReturnUrls(process.env.KOVA_BILLING_RETURN_ORIGIN).checkout,
       });
 
-      if (!session.client_secret) {
-        throw new Error("Checkout Session client secret missing");
-      }
-      return { clientSecret: session.client_secret };
+      if (!session.url || new URL(session.url).origin !== "https://checkout.stripe.com")
+        throw new Error("Secure checkout URL missing");
+      return { url: session.url };
     } catch (error) {
       if (error instanceof BillingPolicyError && error.code.includes("active_subscription")) {
-        return {
-          error: "You already have an open subscription. Manage it from Billing.",
-          code: "active_subscription",
-        };
+        return { error: ACTIVE_SUBSCRIPTION_ERROR_MESSAGE };
       }
       if (error instanceof BillingPolicyError && error.code.includes("reconciliation")) {
         return {
@@ -109,26 +110,44 @@ type PortalResult = { url: string } | { error: string };
 // not an email or browser-provided value, is the customer identity authority.
 export const createPortalSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((data: Record<string, never>) => data)
-  .handler(async ({ context }): Promise<PortalResult> => {
+  .validator((data: { priceId?: string }) => {
+    if (data.priceId !== undefined && !resolveBillingPlan(data.priceId))
+      throw new Error("Invalid priceId");
+    return { priceId: data.priceId };
+  })
+  .handler(async ({ data, context }): Promise<PortalResult> => {
     let customerId: string | null;
     try {
+      if (data.priceId && (await appleStoreSubscriptionSummary(supabaseAdmin, context.userId))) {
+        return {
+          error:
+            "This subscription is billed by Apple. Manage plan changes in the Kova iPhone app or your Apple subscription settings.",
+        };
+      }
       customerId = await resolvePortalCustomer(context.userId);
     } catch {
       return { error: "Billing account couldn't be verified. Try again." };
     }
     if (!customerId) return { error: "No billing account found. Choose a plan to get started." };
     const configuration = billingPortalConfigurationId();
-    if (!configuration) {
+    if (process.env.STRIPE_BILLING_PORTAL_CONFIGURATION_ID && !configuration) {
       return {
-        error: "The billing portal is not configured. Contact support for billing help.",
+        error: "The billing portal configuration is invalid. Contact support for billing help.",
       };
     }
     try {
       const stripe = createStripeClient(BILLING_ENV);
+      const plan = data.priceId ? resolveBillingPlan(data.priceId) : null;
+      const flow = plan
+        ? await subscriptionPortalFlow(stripe, customerId, plan, [
+            "prod_VB1Crlvg4utbCe",
+            "prod_VB1Cbp01TZ8hOI",
+          ])
+        : undefined;
       const portal = await stripe.billingPortal.sessions.create({
         customer: customerId,
-        configuration,
+        ...(configuration ? { configuration } : {}),
+        ...(flow ? { flow_data: flow } : {}),
         // The browser cannot choose an arbitrary post-portal redirect.
         return_url: billingReturnUrls(process.env.KOVA_BILLING_RETURN_ORIGIN).portal,
       });
@@ -151,6 +170,7 @@ export const createPortalSession = createServerFn({ method: "POST" })
   });
 
 export type SubscriptionSummary = {
+  managedByApple?: boolean;
   tier: "free" | "plus" | "pro";
   effectiveTier: "free" | "plus" | "pro";
   inherited: boolean;
@@ -173,6 +193,7 @@ export const getSubscriptionSummary = createServerFn({ method: "GET" })
   .validator((data: { environment: StripeEnv }) => data)
   .handler(async ({ context }): Promise<SubscriptionSummary> => {
     const { userId } = context;
+    const appleSubscription = await appleStoreSubscriptionSummary(supabaseAdmin, userId);
     // The narrow monthly adapter delegates the existing personal AND shared
     // tier authorities. It never installs the future billing-tier registry or
     // substitutes a personal-price entitlement when shared authority is absent.
@@ -222,17 +243,22 @@ export const getSubscriptionSummary = createServerFn({ method: "GET" })
     if (activeSubscriptionCount === null) {
       throw new Error("Billing details couldn't be verified.");
     }
-    const billingConflict = summary.billingConflict === true;
-    const status = typeof summary.status === "string" ? summary.status : null;
+    const billingConflict =
+      summary.billingConflict === true ||
+      (appleSubscription !== null && activeSubscriptionCount > 0);
+    const status =
+      appleSubscription?.status ?? (typeof summary.status === "string" ? summary.status : null);
     const priceId = typeof summary.priceId === "string" ? summary.priceId : null;
     const currentPeriodEnd =
-      typeof summary.currentPeriodEnd === "string" ? summary.currentPeriodEnd : null;
+      appleSubscription?.currentPeriodEnd ??
+      (typeof summary.currentPeriodEnd === "string" ? summary.currentPeriodEnd : null);
     const cancelAtPeriodEnd = summary.cancelAtPeriodEnd === true;
     const trialing = summary.trialing === true;
 
     const customerId = await resolvePortalCustomer(userId);
     const hasBillingAccount = customerId !== null;
     return {
+      managedByApple: appleSubscription !== null,
       tier,
       effectiveTier,
       inherited,
@@ -246,7 +272,7 @@ export const getSubscriptionSummary = createServerFn({ method: "GET" })
       hasBillingAccount,
       billingPortalAvailable:
         hasBillingAccount &&
-        !!billingPortalConfigurationId() &&
+        (!process.env.STRIPE_BILLING_PORTAL_CONFIGURATION_ID || !!billingPortalConfigurationId()) &&
         billingReturnOriginConfigured(process.env.KOVA_BILLING_RETURN_ORIGIN),
     };
   });
@@ -356,3 +382,10 @@ function selectSubscriptionSummaryRow(
     rows.find((subscription) => hasVerifiedSubscriptionAccess(subscription, now)) ?? rows[0] ?? null
   );
 }
+
+// Publishable keys are public configuration, never secret Stripe credentials.
+// Runtime fallback keeps existing Azure images usable when Vite was built without the key.
+export const getBillingClientConfiguration = createServerFn({ method: "GET" }).handler(async () => {
+  const value = process.env.VITE_PAYMENTS_CLIENT_TOKEN || process.env.STRIPE_PUBLISHABLE_KEY || "";
+  return { publishableKey: /^pk_live_[A-Za-z0-9]+$/.test(value) ? value : "" };
+});

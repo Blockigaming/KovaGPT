@@ -15,7 +15,7 @@ test("ChatGPT-parity verification covers every required width, theme, and auth s
   }
   assert.match(spec, /const themes = \["light", "dark"\]/u);
   assert.match(spec, /signed-out account entry/u);
-  assert.match(spec, /name: "Log in", exact: true/u);
+  assert.match(spec, /name: "Continue with email", exact: true/u);
   assert.match(spec, /name: "Create an account", exact: true/u);
   assert.match(spec, /expect\(page\.locator\("textarea:visible"\)\)\.toHaveCount\(0\)/u);
   assert.match(spec, /signed-in shell/u);
@@ -38,9 +38,10 @@ test("required model-selector coverage uses an isolated authenticated fixture an
       `model controls must exercise the ${tier} subscription independently`,
     );
   }
-  assert.match(modelSelectorSpec, /model-option-thinking/u);
-  assert.match(modelSelectorSpec, /Choose model: KovaGPT Thinking/u);
-  assert.match(modelSelectorSpec, /model-option-high/u);
+  assert.match(modelSelectorSpec, /getByRole\("slider", \{ name: "Response effort"/u);
+  assert.match(modelSelectorSpec, /"aria-valuetext", "Medium"/u);
+  assert.match(modelSelectorSpec, /"aria-valuetext", "High"/u);
+  assert.match(modelSelectorSpec, /Input\.dispatchTouchEvent/u);
   assert.match(modelSelectorSpec, /expect\(chatRequests\)\.toBe\(0\)/u);
   assert.doesNotMatch(modelSelectorSpec, /test(?:Info)?\.(?:skip|fixme)/u);
   assert.doesNotMatch(modelSelectorSpec, /Model selector not present/u);

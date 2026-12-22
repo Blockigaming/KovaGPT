@@ -2,6 +2,7 @@ import * as authRetry from "../../src/lib/auth-retry-delay.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import * as publicModelLaunch from "../../src/lib/public-model-launch.mjs";
 import vm from "node:vm";
 import ts from "typescript";
 
@@ -24,6 +25,10 @@ function fixture() {
   let cursor = 0;
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
+    "@/lib/breached-password.mjs": { BREACHED_PASSWORD_MESSAGE: "breached" },
+    "@/lib/breached-password-client": {
+      checkPasswordAgainstBreaches: async () => ({ status: "clear", count: 0 }),
+    },
     react: {
       useState(initial) {
         const index = cursor++;
@@ -53,12 +58,27 @@ function fixture() {
     "@/components/ui/button": { Button: "button" },
     "@/components/ui/input": { Input: "input" },
     "@/components/ui/label": { Label: "label" },
+    "@/components/auth/GoogleIcon": { GoogleIcon: "google-icon" },
+    "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
+    "@/lib/hosted-native-oauth": { usesNativeHostedOAuth: () => false },
+    "@/lib/google-oauth-browser": { isOwnedGoogleConfigured: () => false },
     "@/components/NovaLogo": { NovaLogo: "logo" },
+    "@/integrations/supabase/config": {
+      SUPABASE_BROWSER_CONFIG: { url: "https://auth.example.invalid" },
+    },
+    "@/components/auth/ClerkSafe": { useUser: () => ({ isLoaded: true }) },
+    "@/hooks/useAuthProviders": { useAuthProviders: () => ({ resolved: true, github: false }) },
+    "@/assets/plugins/github.svg": { default: "/github.svg" },
+    "@/lib/hosted-github-login-redirect.mjs": { validateHostedGitHubLoginRedirect: (url) => url },
     "@/components/auth/ForgotPasswordDialog": { ForgotPasswordDialog: "recovery-dialog" },
     "@/integrations/supabase/client": {},
     "@/lib/oauth-session": {},
+    "@/lib/public-model-launch.mjs": publicModelLaunch,
     "@/lib/auth-retry-delay.mjs": authRetry,
-    "@/lib/kova-auth-browser": { browserKovaAuthEnabled: () => true },
+    "@/lib/kova-auth-browser": {
+      browserKovaAuthEnabled: () => true,
+      browserKovaAuthMode: () => "kova",
+    },
     "@/lib/kova-auth-passkey-browser": {},
     "@/lib/passkey-support": {},
     "@/lib/utils": { cn: (...values) => values.filter(Boolean).join(" ") },

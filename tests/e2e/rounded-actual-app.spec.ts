@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { installAuthenticatedFixture } from "./authenticated-fixture";
 import { openCurrentSettings, chooseSettingsSection } from "./current-ui";
+import { planUsageFixture } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 
 const origin = "http://127.0.0.1:4189";
@@ -17,6 +18,16 @@ const project = {
   file_count: 1,
   updated_at: "2026-10-16T10:00:00Z",
   created_at: "2026-10-01T10:00:00Z",
+};
+// A 2 by 3 blue PNG, so a squeezed logo would show as a tall pill.
+const logoProject = {
+  ...project,
+  id: "55555555-5555-4555-8555-555555555555",
+  name: "Logo project",
+  description: null,
+  appearance: {
+    logo: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGNQTX4NRAwoFABWvgiz7NeClAAAAABJRU5ErkJggg==",
+  },
 };
 const items = ["Release notes", "Long filename that wraps naturally on a small phone screen"].map(
   (title, i) => ({
@@ -66,18 +77,20 @@ async function fixture(page: Page, theme: "light" | "dark") {
     const result = name.startsWith("getMyPlanTier_")
       ? { ownerId: owner, tier: "free" }
       : name.startsWith("listProjects_")
-        ? [project]
-        : name.startsWith("getMyDailyUsage_")
-          ? { chats: 3, images: 1, uploads: 2, resetsAt: "2026-10-17T00:00:00Z" }
-          : name.startsWith("getSubscriptionSummary_")
-            ? {
-                effectiveTier: "free",
-                tier: "free",
-                hasBillingAccount: false,
-                billingPortalAvailable: false,
-                activeSubscriptionCount: 0,
-              }
-            : [];
+        ? [project, logoProject]
+        : name.startsWith("getMyPlanUsage_")
+          ? planUsageFixture("free")
+          : name.startsWith("getMyDailyUsage_")
+            ? { chats: 3, images: 1, uploads: 2, resetsAt: "2026-10-17T00:00:00Z" }
+            : name.startsWith("getSubscriptionSummary_")
+              ? {
+                  effectiveTier: "free",
+                  tier: "free",
+                  hasBillingAccount: false,
+                  billingPortalAvailable: false,
+                  activeSubscriptionCount: 0,
+                }
+              : [];
     return route.fulfill({ json: { result, context: {} } });
   });
   await page.route("**/api/library/folders**", (route) => route.fulfill({ json: { folders: [] } }));
@@ -131,6 +144,15 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/projects");
     await waitForKovaHydration(page);
     await expect(page.getByRole("heading", { name: project.name })).toBeVisible();
+    const logo = page
+      .locator(".kova-project-file-row")
+      .filter({ hasText: logoProject.name })
+      .locator(".kova-project-folder-icon");
+    await expect(logo.locator("img")).toBeVisible();
+    const [box, image] = await Promise.all([logo.boundingBox(), logo.locator("img").boundingBox()]);
+    expect(Math.abs(image!.width - image!.height)).toBeLessThan(1);
+    expect(image!.width).toBeLessThanOrEqual(box!.width + 0.5);
+    expect(image!.height).toBeLessThanOrEqual(box!.height + 0.5);
     await page.screenshot({
       path: info.outputPath(`projects-${theme}.png`),
       fullPage: true,
@@ -179,10 +201,12 @@ for (const theme of ["light", "dark"] as const) {
         contained: target.left >= group.left && target.right <= group.right,
         width: target.width,
         height: target.height,
-        coarsePointer: matchMedia("(pointer: coarse)").matches,
+        coarsePointer: matchMedia("(width < 1024px) and (pointer: coarse)").matches,
       };
     });
-    expect(alignment.rightGap).toBe(0);
+    // The screenshot-style General card has intentional horizontal padding.
+    expect(alignment.rightGap).toBeGreaterThanOrEqual(0);
+    expect(alignment.rightGap).toBeLessThanOrEqual(28);
     expect(alignment.contained).toBe(true);
     const minimumSwitchTarget = alignment.coarsePointer ? 44 : 32;
     expect(alignment.width).toBeGreaterThanOrEqual(minimumSwitchTarget);

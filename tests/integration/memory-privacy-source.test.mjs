@@ -42,7 +42,7 @@ test("Temporary Chat enforces clean or personalized context without new memory",
   assert.ok(requestStart >= 0 && requestEnd > requestStart);
   const chatRequest = page.slice(requestStart, requestEnd);
   const toolGateStart = chatApi.indexOf("const googleContext");
-  const toolGateEnd = chatApi.indexOf("const enableTools", toolGateStart);
+  const toolGateEnd = chatApi.indexOf("let enableTools", toolGateStart);
   assert.ok(toolGateStart >= 0 && toolGateEnd > toolGateStart);
   const toolGate = chatApi.slice(toolGateStart, toolGateEnd);
 
@@ -51,17 +51,27 @@ test("Temporary Chat enforces clean or personalized context without new memory",
     /No history or memory\. Profile, instructions, personality and connected apps stay off\./,
   );
   assert.match(page, /temporaryContext: tempChat \? tempChatContext : undefined/);
-  assert.match(chatRequest, /user:\s*tempChat && tempChatContext === "clean"[\s\S]*?\? undefined/);
   assert.match(
     chatRequest,
-    /personality:\s*tempChat && tempChatContext === "clean"[\s\S]*?\? undefined/,
+    /chatRequestUser\(\s*settings,\s*tempChat && tempChatContext === "clean"/,
+  );
+  const profileBuilder = read("src/lib/chat-summary-snapshot.mjs").split(
+    "export async function chatRequestUser",
+  )[1];
+  assert.match(
+    profileBuilder,
+    /^.*?\{\s*if \(cleanTemporaryChat\) return \{ user: webSearch === undefined \? undefined : \{ webSearch \} \};/,
   );
   assert.match(chatApi, /temporaryContext === "personalized"/);
   assert.match(chatApi, /const personalContext = usesExistingContext \? user : undefined/);
   assert.match(chatApi, /usesExistingContext && personality/);
-  assert.match(chatApi, /temporary: !usesExistingContext/);
+  assert.match(
+    chatApi,
+    /if \(auth && personalContext\?\.rememberAcross === true && usesExistingContext\) \{[\s\S]*?readAccountMemorySummary\(auth, signal\)/,
+  );
+  assert.match(chatApi, /formatAccountMemoryBlock\(summary\.text, true, usesExistingContext\)/);
   assert.match(toolGate, /auth &&\s*usesExistingContext/);
-  assert.match(toolGate, /getGoogleToolContext\(auth\.userId\)/);
+  assert.match(toolGate, /getGoogleToolContext\(auth\.userId,\s*\{/);
   assert.match(chatApi, /buildUserContextBlock\(personalContext \?\? \{\}\)/);
   assert.match(page, /if \(!active \|\| active\.temporary\) return/);
   assert.match(chatStore, /memoryStartIndex: active\.messages\.length/);

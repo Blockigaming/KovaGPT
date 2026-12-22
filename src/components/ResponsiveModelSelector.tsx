@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { Brain, ChevronDown, Check } from "lucide-react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { Brain, ChevronDown, RotateCcw } from "lucide-react";
 import {
   MODES,
   isModeAllowedForTier,
@@ -13,31 +13,27 @@ import { MobileBottomSheet } from "@/components/MobileBottomSheet";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-/**
- * Adaptive model selector with a stable trigger element.
- *
- * The interaction mode is detected after hydration. Keeping the trigger in
- * the same React position prevents a keyboard-focused desktop trigger from
- * being replaced when a touch-capable 1024px device is detected.
- */
+/** Select the sheet or popover from layout width and keep its trigger stable. */
 export function ResponsiveModelSelector({
   mode,
   onChange,
   userTier = "free",
   compact = false,
+  modelLabel,
   placement = "composer",
 }: {
   mode: ModeId;
   onChange: (m: ModeId) => void;
   userTier?: Tier;
   compact?: boolean;
+  modelLabel?: string;
   placement?: "composer" | "topbar";
 }) {
-  const { isDesktop, interaction } = useLayout();
+  const { isDesktop } = useLayout();
   const { isSignedIn, isLoaded } = useUser();
   // Guests remain on Default; every signed-in plan has its exact server-enforced choices.
   const locked = !isLoaded || !isSignedIn;
-  const useSheet = !isDesktop || interaction === "touch";
+  const useSheet = !isDesktop;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -46,6 +42,11 @@ export function ResponsiveModelSelector({
   const current =
     groups.flatMap((group) => group.modes).find((item) => item.id === mode) ?? MODES[0];
   const topbar = placement === "topbar";
+  const availableModes = groups.flatMap((group) => group.modes);
+  const effortIndex = Math.max(
+    0,
+    availableModes.findIndex((item) => item.id === mode),
+  );
 
   // Reset stale or disallowed choices after authentication or plan changes.
   useEffect(() => {
@@ -94,54 +95,73 @@ export function ResponsiveModelSelector({
         (useSheet ? "active:bg-accent " : "hover:bg-accent ") +
         (compact ? "px-3 text-sm" : "px-4 text-[15px]"));
 
-  const renderOption = (availableMode: (typeof MODES)[number]) => {
-    const selected = availableMode.id === mode;
-    return (
-      <button
-        key={availableMode.id}
-        type="button"
-        data-slot="model-selector-option"
-        data-kova-button-shape="preserve"
-        aria-pressed={selected}
-        onClick={() => {
-          onChange(availableMode.id);
-          closeAndRestoreFocus();
-        }}
-        className="min-h-11 w-full rounded-[var(--kova-radius-compact)] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring [font-family:var(--font-ui,var(--font-sans))]"
-        data-testid={"model-option-" + availableMode.id}
-      >
-        <div
-          className={
-            useSheet
-              ? "flex min-h-11 w-full items-center gap-3 rounded-[var(--kova-radius-compact)] px-4 py-3 text-left " +
-                (selected ? "bg-accent" : "hover:bg-accent/60 active:bg-accent")
-              : "flex min-h-11 w-full items-center gap-2 rounded-[var(--kova-radius-compact)] px-3 py-2.5 text-left transition-colors duration-100 " +
-                (selected ? "bg-accent" : "hover:bg-accent/60")
-          }
-        >
-          {availableMode.id === "thinking" && (
-            <Brain aria-hidden="true" className="h-4 w-4 shrink-0" />
-          )}
-          <span className="flex-1 text-[15px] font-medium">{modeDisplayLabel(availableMode)}</span>
-          {selected && (
-            <Check
-              className={useSheet ? "h-5 w-5" : "h-4 w-4 text-foreground"}
-              aria-label={useSheet ? "Selected" : undefined}
-            />
-          )}
+  const options = (
+    <div className="kova-effort-picker">
+      <div className="kova-effort-header">
+        <span aria-hidden="true" />
+        <div className="min-w-0 text-center">
+          <div className="text-sm font-semibold leading-5">{modeDisplayLabel(current)}</div>
+          {modelLabel && <div className="truncate text-xs text-muted-foreground">{modelLabel}</div>}
         </div>
-      </button>
-    );
-  };
-
-  const options = groups.map((group) => (
-    <div key={group.id} className="pb-2">
-      <div className="px-3 pb-1 pt-2 text-xs font-medium text-muted-foreground">
-        {group.label.replace(/^KovaGPT(?=\s|$)/u, "KovaGPT")}
+        <button
+          type="button"
+          className="kova-effort-reset"
+          aria-label="Reset response effort to Lite"
+          title="Reset to Lite"
+          onClick={() => onChange("instant")}
+        >
+          <RotateCcw aria-hidden="true" className="size-3.5" />
+        </button>
       </div>
-      {group.modes.map(renderOption)}
+      <div
+        className="kova-effort-control"
+        style={
+          {
+            "--effort-position": `${(effortIndex / (availableModes.length - 1)) * 100}%`,
+          } as CSSProperties
+        }
+      >
+        <div className="kova-effort-track" aria-hidden="true">
+          <div className="kova-effort-fill" data-slot="effort-fill" />
+        </div>
+        <input
+          id={menuId + "-effort"}
+          className="kova-effort-range"
+          type="range"
+          min={0}
+          max={availableModes.length - 1}
+          step={1}
+          value={effortIndex}
+          aria-label="Response effort"
+          aria-valuetext={modeDisplayLabel(current)}
+          onChange={(event) => {
+            const next = availableModes[event.currentTarget.valueAsNumber];
+            if (next) onChange(next.id);
+          }}
+        />
+        <div className="kova-effort-stops">
+          {availableModes.map((availableMode, index) => (
+            <button
+              key={availableMode.id}
+              type="button"
+              data-slot="model-selector-option"
+              data-testid={`model-option-${availableMode.id}`}
+              data-filled={index <= effortIndex}
+              aria-pressed={index === effortIndex}
+              title={modeDisplayLabel(availableMode)}
+              className="kova-effort-stop"
+              onClick={() => {
+                onChange(availableMode.id);
+                closeAndRestoreFocus();
+              }}
+            >
+              <span className="sr-only">{modeDisplayLabel(availableMode)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
-  ));
+  );
 
   // Guests see the brand in the header and Default inside the composer.
   if (locked)
@@ -164,9 +184,7 @@ export function ResponsiveModelSelector({
         aria-label="Thinking"
         aria-pressed={mode === "thinking"}
         title={
-          mode === "thinking"
-            ? "Thinking is on. Click for Default."
-            : "Use Thinking for a more considered answer."
+          modelLabel ? `${modelLabel} ${modeDisplayLabel(current)}` : modeDisplayLabel(current)
         }
         className="kova-thinking-toggle"
         onClick={() => onChange(mode === "thinking" ? "instant" : "thinking")}
@@ -192,7 +210,7 @@ export function ResponsiveModelSelector({
                 : undefined
             }
             aria-haspopup="dialog"
-            aria-label={"Choose model: KovaGPT " + modeDisplayLabel(current)}
+            aria-label={"Choose response effort: " + modeDisplayLabel(current)}
             aria-expanded={open}
             aria-controls={!useSheet && open ? menuId : undefined}
             data-testid="model-selector-trigger"
@@ -203,7 +221,7 @@ export function ResponsiveModelSelector({
             {current.id === "thinking" && <Brain aria-hidden="true" className="h-4 w-4 shrink-0" />}
             <span className={(useSheet ? "truncate " : "") + "leading-none text-foreground"}>
               {compact ? (
-                modeDisplayLabel(current)
+                [modelLabel, modeDisplayLabel(current)].filter(Boolean).join(" ")
               ) : (
                 <>
                   KovaGPT<span className="ml-1 font-normal">· {modeDisplayLabel(current)}</span>
@@ -227,31 +245,23 @@ export function ResponsiveModelSelector({
               if (next) setOpen(true);
               else closeAndRestoreFocus();
             }}
-            title="Models"
-            ariaLabel="Choose model"
+            title="Response effort"
+            ariaLabel="Choose response effort"
           >
-            <div className="flex flex-col gap-1">{options}</div>
+            {options}
           </MobileBottomSheet>
         ) : (
           <PopoverContent
             ref={contentRef}
             id={menuId}
             role="dialog"
-            aria-label="Choose model"
+            aria-label="Choose response effort"
             data-slot="model-selector-content"
-            side={topbar ? "bottom" : "top"}
-            align="start"
+            side="bottom"
+            align={topbar ? "start" : "end"}
             sideOffset={8}
             collisionPadding={12}
-            className="kova-model-menu flex w-72 max-w-[calc(100vw-24px)] flex-col rounded-[var(--kova-radius-menu)] border border-border bg-popover p-2 shadow-[var(--shadow-floating)] [font-family:var(--font-ui,var(--font-sans))]"
-            style={{
-              overflow: "hidden",
-              // A composer trigger sits near mid-screen. Keep this menu short
-              // enough for either side so Radix does not flip it after scrolling.
-              maxHeight: topbar
-                ? undefined
-                : "min(36dvh, var(--radix-popover-content-available-height, 36dvh))",
-            }}
+            className="kova-model-menu kova-effort-popover"
             onOpenAutoFocus={(event) => {
               // The menu is portalled out of the Options scroll container.
               // Begin at the selected option without replacing the trigger.
@@ -262,15 +272,7 @@ export function ResponsiveModelSelector({
               selected.focus({ preventScroll: true });
             }}
           >
-            <div className="shrink-0 px-3 pb-1.5 pt-2 text-xs font-medium text-muted-foreground">
-              Models
-            </div>
-            <div
-              data-testid="model-options-scroll"
-              className="min-h-0 overflow-y-auto overscroll-contain"
-            >
-              {options}
-            </div>
+            {options}
           </PopoverContent>
         )}
       </div>

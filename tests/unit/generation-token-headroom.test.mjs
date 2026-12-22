@@ -35,6 +35,18 @@ function fixture(rows, options = {}) {
           global: {
             fetch: async (input, request) => {
               const url = new URL(input);
+              if (url.pathname === "/rest/v1/rpc/finalize_ai_generation") {
+                requests.push({ rpc: "finalize_ai_generation", body: JSON.parse(request.body) });
+                return Response.json(true);
+              }
+              if (url.pathname === "/rest/v1/rpc/kova_plan_cost_progress") {
+                requests.push({ rpc: "kova_plan_cost_progress" });
+                assert.deepEqual(JSON.parse(request.body), { _user_id: owner, _plan: "free" });
+                assert.ok(request.signal);
+                return options.costError
+                  ? Response.json({ code: options.costError }, { status: 404 })
+                  : Response.json(options.costRows);
+              }
               assert.equal(url.pathname, "/rest/v1/ai_usage_events");
               assert.equal(
                 url.searchParams.get("select"),
@@ -45,6 +57,10 @@ function fixture(rows, options = {}) {
               assert.equal(
                 url.searchParams.get("status"),
                 "not.in.(quota_rejected,provider_rejected,provider_failed,accounting_failed)",
+              );
+              assert.equal(
+                url.searchParams.get("or"),
+                "(plan_tier.neq.pro,provider_model.neq.kova-argon-4.6,kova_mode.neq.instant,premium.eq.true)",
               );
               assert.equal(url.searchParams.get("order"), "id.asc");
               assert.equal(request.method, "GET");
@@ -71,7 +87,10 @@ function fixture(rows, options = {}) {
     "@/lib/ai/config.server": {
       getAiRuntimeConfig: () => ({ maxTokensPerUserDay: 50_000, maxTokensPerUserMonth: 500_000 }),
     },
-    "@/lib/ai/model-catalog.server": {},
+    "@/lib/ai/model-catalog.server": {
+      actualCostUsd: (_model, usage) =>
+        (usage.input - usage.cachedInput + usage.output * 2) / 1_000_000,
+    },
     "@/lib/ai/billing-period.mjs": {},
     "@/lib/billing-plans": { BILLING_ENV: "test" },
     "@/lib/runtime-env.server": {
@@ -92,7 +111,14 @@ function fixture(rows, options = {}) {
   });
   return {
     requests,
-    read: () => exports.getGenerationTokenHeadroom({ userId: owner, plan: "free", signal }),
+    finalize: (input) => exports.finalizeGeneration(input),
+    read: () =>
+      exports.getGenerationTokenHeadroom({
+        userId: owner,
+        plan: "free",
+        model: options.model,
+        signal,
+      }),
   };
 }
 
@@ -138,4 +164,67 @@ test("failed, unbounded, inconsistent or malformed ledger reads fail closed", as
     [Array.from({ length: 501 }, () => event(1)), { changingCount: true }],
   ])
     await assert.rejects(fixture(rows, options).read(), /usage_headroom_unavailable/);
+});
+
+test("cost headroom uses the tightest private window and selected model pricing", async () => {
+  const model = { pricePerMillion: { input: 0.5, cachedInput: 0.05, output: 2 } };
+  const row = {
+    month_used: "0.25",
+    monthly_allowance: "2.13",
+    weekly_used: "0.05",
+    weekly_allowance: "0.50",
+    five_hour_used: "0.01",
+    five_hour_allowance: "0.03",
+  };
+  const f = fixture([event(500_000)], { model, costRows: [row] });
+  const result = await f.read();
+  assert.ok(result.tokenLimit >= 9999 && result.tokenLimit <= 10000);
+  assert.equal(result.limitingQuota, "five_hour_cost");
+  assert.deepEqual(f.requests, [{ rpc: "kova_plan_cost_progress" }]);
+  const exhausted = await fixture([], { model, costRows: [{ ...row, month_used: "2.13" }] }).read();
+  assert.equal(exhausted.tokenLimit, 0);
+  assert.equal(exhausted.limitingQuota, "monthly_cost");
+  for (const costRows of [
+    [],
+    [{ ...row, weekly_allowance: null }],
+    [{ ...row, month_used: "NaN" }],
+  ])
+    await assert.rejects(fixture([], { model, costRows }).read(), /usage_headroom_unavailable/);
+  await assert.rejects(
+    fixture([], { model, costError: "PGRST000" }).read(),
+    /usage_headroom_unavailable/,
+  );
+  assert.equal((await fixture([], { model, costError: "PGRST202" }).read()).tokenLimit, 10000);
+});
+
+test("hosted tool budget fees survive settlement while ordinary chat keeps token-only accounting", async () => {
+  const f = fixture([]);
+  const input = {
+    eventId: "fixture-event",
+    status: "completed",
+    model: {},
+    inputTokens: 1000,
+    outputTokens: 500,
+    latencyMs: 100,
+    toolCalls: 1,
+  };
+  for (const [status, estimatedToolCostUsd] of [
+    ["completed", undefined],
+    ["completed", 0.03],
+    ["client_disconnected", 0.01],
+    ["provider_failed", 0.03],
+  ]) {
+    await f.finalize({ ...input, status, estimatedToolCostUsd });
+    const { body } = f.requests.at(-1);
+    assert.ok(Math.abs(body.p_actual_cost - (0.002 + (estimatedToolCostUsd ?? 0))) < 1e-10);
+    assert.equal(body.p_tools.estimated_tool_cost_usd, estimatedToolCostUsd);
+    assert.equal(body.p_status, status);
+  }
+  const before = f.requests.length;
+  for (const value of [-1, NaN, Infinity])
+    await assert.rejects(
+      f.finalize({ ...input, estimatedToolCostUsd: value }),
+      /invalid_estimated_tool_cost/,
+    );
+  assert.equal(f.requests.length, before);
 });

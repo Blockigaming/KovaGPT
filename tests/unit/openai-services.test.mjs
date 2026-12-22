@@ -75,6 +75,35 @@ test("web search requires a completed search and keeps only actual safe citation
   assert.equal(result.sources.length, 1);
 });
 
+test("news research carries dated evidence instructions without extra provider calls", async () => {
+  const requests = [];
+  const signal = new AbortController().signal;
+  const result = await services({
+    responses: {
+      create: async (body, options) => {
+        requests.push({ body, options });
+        return completed([
+          {
+            type: "web_search_call",
+            status: "completed",
+            action: {
+              type: "search",
+              sources: [{ type: "url", url: "https://example.com/news" }],
+            },
+          },
+        ]);
+      },
+    },
+  }).search("latest apple news", { wantsNews: true, signal });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].options.signal, signal);
+  assert.equal(requests[0].body.tool_choice, "required");
+  assert.equal(requests[0].body.store, false);
+  assert.match(requests[0].body.instructions, /most recent relevant verified developments/);
+  assert.match(requests[0].body.instructions, /publication and event dates/);
+  assert.equal(result.sources[0].url, "https://example.com/news");
+});
+
 test("web search uses completed action sources when a short answer has no inline citations", async () => {
   const response = completed([
     {
@@ -661,6 +690,52 @@ test("transient Agent deletion reconciles the same idle session through the inst
   }
 });
 
+test("a second cleanup conflict is reconciled once without repeating the Agent task", async () => {
+  for (const finalState of ["deleted", "conflict", "busy", "wrong_owner", "wrong_receipt"]) {
+    const f = agentClient([
+      { type: "agent.session.created", session: { id: "session_owned" } },
+      { type: "agent.session.turn.completed", turn: { id: "turn_owned", subagent_id: null } },
+    ]);
+    let deletes = 0,
+      reads = 0;
+    f.client.beta.agents.sessions.delete = async (id) => {
+      assert.equal(id, "session_owned");
+      if (++deletes <= 2 || finalState === "conflict")
+        throw Object.assign(new Error("Synthetic cleanup conflict"), { status: 409 });
+      return {
+        id: finalState === "wrong_receipt" ? "session_other" : id,
+        deleted: true,
+        object: "agent.session.deleted",
+      };
+    };
+    f.client.beta.agents.sessions.retrieve = async (id) => {
+      assert.equal(id, "session_owned");
+      reads++;
+      return {
+        id: reads === 2 && finalState === "wrong_owner" ? "session_other" : id,
+        object: "agent.session",
+        status: reads === 2 && finalState === "busy" ? "running" : "idle",
+      };
+    };
+    const pending = [];
+    const provider = createOpenAiServices({
+      client: f.client,
+      model: "gpt-5.6-luna",
+      reportCleanupFailure: (resources) => pending.push(...resources),
+    });
+    if (finalState === "deleted") {
+      assert.equal((await provider.agent("Compute one result")).text, "Actual answer");
+      assert.deepEqual(pending, []);
+    } else {
+      await assert.rejects(provider.agent("Compute one result"), /provider_cleanup_unconfirmed/);
+      assert.equal(pending.length, 1);
+    }
+    assert.equal(reads, 2);
+    assert.equal(deletes, ["busy", "wrong_owner"].includes(finalState) ? 2 : 3);
+    assert.equal(f.calls.filter(([kind]) => kind === "create").length, 1);
+  }
+});
+
 test("a lost deletion response is reconciled by a confirmed SDK not-found read", async () => {
   const f = agentClient([
     { type: "agent.session.created", session: { id: "session_owned" } },
@@ -1193,10 +1268,10 @@ test("streamed search delivers each observed site before the completed search re
         return stream;
       },
     },
-  }).search("Find evidence", { onActivity: (delta) => observed.push(delta) });
+  }).search("Find evidence", { onWebsite: (activity) => observed.push(activity) });
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(
-    observed.filter((row) => row.hostname).map((row) => row.hostname),
+    observed.map((row) => row.hostname),
     ["github.com", "example.com"],
   );
   assert.equal(aborted, false);

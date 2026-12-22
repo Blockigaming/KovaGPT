@@ -215,8 +215,8 @@ test("mobile sheet isolates background, respects a nested Escape, and resets can
   await expect(nested).toBeFocused();
 
   const handle = sheet.locator("[data-kova-sheet-handle]");
-  await dispatchSheetTouch(handle, "touchstart", [100]);
-  await dispatchSheetTouch(handle, "touchmove", [160]);
+  await dispatchSheetTouch(handle, "touchstart", [160]);
+  await dispatchSheetTouch(handle, "touchmove", [220]);
   await expect(sheet).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 60)");
   await dispatchSheetTouch(handle, "touchcancel", []);
   await expect(sheet).toHaveCSS("transform", "none");
@@ -230,8 +230,8 @@ test("mobile sheet isolates background, respects a nested Escape, and resets can
 
   await page.getByTestId("trigger").click();
   await expect(sheet).toHaveCSS("transform", "none");
-  await dispatchSheetTouch(handle, "touchstart", [100]);
-  await dispatchSheetTouch(handle, "touchmove", [210]);
+  await dispatchSheetTouch(handle, "touchstart", [160]);
+  await dispatchSheetTouch(handle, "touchmove", [270]);
   await dispatchSheetTouch(handle, "touchend", []);
   await expect(sheet).toBeHidden();
   await expect(page.getByTestId("trigger")).toBeFocused();

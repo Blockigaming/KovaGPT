@@ -67,7 +67,14 @@ test("guest account entry requires login and restores focus after dismissing aut
   await page.goto("/");
   await waitForKovaHydration(page);
   await expect(page.getByRole("textbox", { name: /message kovagpt/i })).toHaveCount(0);
-  const login = page.getByRole("button", { name: "Log in", exact: true });
+  await expect(
+    page.getByRole("button", { name: "Continue with email", exact: true }),
+  ).toBeVisible();
+  await page.goto("/pricing");
+  await waitForKovaHydration(page);
+  await page.getByRole("button", { name: "Upgrade to Plus", exact: true }).click();
+  await expect(page).toHaveURL(/\/subscribe\?plan=plus_monthly/);
+  const login = page.getByRole("button", { name: "Sign in to continue", exact: true });
   await login.click();
   const auth = page.getByRole("dialog", { name: "Log in to Kova", exact: true });
   await expect(auth).toBeVisible();
@@ -75,6 +82,8 @@ test("guest account entry requires login and restores focus after dismissing aut
   await page.keyboard.press("Escape");
   await expect(auth).toBeHidden();
   await expect(login).toBeFocused();
+  await page.goto("/");
+  await waitForKovaHydration(page);
   await expect(page.getByRole("button", { name: "Create an account", exact: true })).toBeVisible();
 });
 

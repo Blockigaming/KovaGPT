@@ -1,5 +1,5 @@
 type TextReadingAnchor = {
-  node: Text;
+  node?: Text;
   offset: number;
   signature: string;
   viewportOffset: number;
@@ -133,6 +133,7 @@ export function captureTranscriptReadingAnchor(
 
 function currentTextRect(message: HTMLElement, anchor: TextReadingAnchor) {
   if (
+    anchor.node &&
     message.contains(anchor.node) &&
     anchor.node.data.slice(anchor.offset, anchor.offset + anchor.signature.length) ===
       anchor.signature
@@ -194,16 +195,24 @@ export function restoreTranscriptReadingAnchor(
 
 export function createTranscriptReadingAnchorController(
   element: HTMLElement,
-  options: { isCurrent: () => boolean; isFollowingBottom: () => boolean },
+  options: {
+    isCurrent: () => boolean;
+    isFollowingBottom: () => boolean;
+    initialAnchor?: TranscriptReadingAnchor;
+  },
 ) {
   const window = element.ownerDocument.defaultView;
   let disposed = false;
-  let anchor = captureTranscriptReadingAnchor(element, options.isFollowingBottom());
+  if (options.initialAnchor) restoreTranscriptReadingAnchor(element, options.initialAnchor);
+  let anchor =
+    options.initialAnchor ?? captureTranscriptReadingAnchor(element, options.isFollowingBottom());
   let captureFrame: number | null = null;
+  let compensationFrame: number | null = null;
   let intentFrame: number | null = null;
   let knownTop = element.scrollTop;
   let userIntentPending = false;
   let gestureActive = false;
+  let controlGestureActive = false;
   const sizes = new Map<Element, [number, number]>();
   const previousOverflowAnchor = element.style.overflowAnchor;
   // This controller coordinates all observed transcript/message reflows, avoiding
@@ -236,10 +245,26 @@ export function createTranscriptReadingAnchorController(
       }) ?? null;
   };
   const compensate = () => {
-    if (!current() || captureFrame !== null || !anchor) return;
+    if (!current() || captureFrame !== null || controlGestureActive || !anchor) return;
     const result = restoreTranscriptReadingAnchor(element, anchor);
     knownTop = result.top;
     if (result.clamped || result.reason === "message-removed") capture();
+  };
+  const queueCompensation = () => {
+    if (!current() || captureFrame !== null || controlGestureActive || compensationFrame !== null)
+      return;
+    compensationFrame =
+      window?.requestAnimationFrame(() => {
+        compensationFrame = null;
+        if (!current()) return;
+        let changed = false;
+        for (const [target, previous] of sizes) {
+          const rect = target.getBoundingClientRect();
+          if (previous[0] !== rect.width || previous[1] !== rect.height) changed = true;
+          sizes.set(target, [rect.width, rect.height]);
+        }
+        if (changed) compensate();
+      }) ?? null;
   };
   const layoutChanged = () => {
     for (const [target, previous] of sizes) {
@@ -255,8 +280,13 @@ export function createTranscriptReadingAnchorController(
     // pre-reflow passage rather than capturing the already shifted viewport.
     // Other changed scroll positions remain real navigation, including momentum.
     const maximum = Math.max(0, element.scrollHeight - element.clientHeight);
-    if (!userIntentPending && !gestureActive && knownTop > maximum && layoutChanged()) {
-      compensate();
+    if (
+      !userIntentPending &&
+      !gestureActive &&
+      knownTop > maximum &&
+      (layoutChanged() || compensationFrame !== null)
+    ) {
+      queueCompensation();
       return;
     }
     knownTop = element.scrollTop;
@@ -270,8 +300,16 @@ export function createTranscriptReadingAnchorController(
       )
     )
       return;
-    if (event.type === "touchstart" || event.type === "pointerdown") gestureActive = true;
-    else {
+    if (event.type === "touchstart" || event.type === "pointerdown") {
+      gestureActive = true;
+      const target = event.target as Element | null;
+      controlGestureActive = Boolean(
+        target?.closest?.(
+          "button, input, textarea, select, label, a[href], [role=slider], [contenteditable=true]",
+        ),
+      );
+      if (controlGestureActive) queueCapture();
+    } else {
       userIntentPending = true;
       if (intentFrame === null)
         intentFrame =
@@ -281,22 +319,18 @@ export function createTranscriptReadingAnchorController(
           }) ?? null;
     }
   };
+  const onFocusIn = (event: Event) => {
+    // Native focus navigation wins over a cached reading position.
+    if (event.target !== element) queueCapture();
+  };
   const onGestureEnd = () => {
     gestureActive = false;
+    if (controlGestureActive) {
+      controlGestureActive = false;
+      queueCapture();
+    }
   };
-  const observer = window?.ResizeObserver
-    ? new window.ResizeObserver((entries) => {
-        let changed = false;
-        for (const entry of entries) {
-          const rect = entry.target.getBoundingClientRect();
-          const previous = sizes.get(entry.target);
-          if (previous && (previous[0] !== rect.width || previous[1] !== rect.height))
-            changed = true;
-          sizes.set(entry.target, [rect.width, rect.height]);
-        }
-        if (changed) compensate();
-      })
-    : null;
+  const observer = window?.ResizeObserver ? new window.ResizeObserver(queueCompensation) : null;
   const observe = (target: HTMLElement) => {
     if (sizes.has(target)) return;
     const rect = target.getBoundingClientRect();
@@ -318,16 +352,24 @@ export function createTranscriptReadingAnchorController(
     ? new window.MutationObserver(() => {
         if (!current()) return;
         syncMessages();
-        compensate();
+        // Focus and scrollIntoView can move a control into view before the browser
+        // delivers its scroll event. An unrelated control mutation must not undo
+        // that navigation when the transcript and message sizes are unchanged.
+        if (Math.abs(element.scrollTop - knownTop) > EPSILON && !layoutChanged()) {
+          queueCapture();
+        } else {
+          queueCompensation();
+        }
       })
     : null;
   mutations?.observe(element, { childList: true, subtree: true });
   element.addEventListener("scroll", onScroll, { passive: true });
+  element.addEventListener("focusin", onFocusIn);
   for (const type of ["wheel", "touchstart", "pointerdown", "keydown"])
     element.addEventListener(type, onIntent, { passive: true });
   for (const type of ["touchend", "touchcancel", "pointerup", "pointercancel"])
     window?.addEventListener(type, onGestureEnd, { passive: true });
-  window?.addEventListener("resize", compensate);
+  window?.addEventListener("resize", queueCompensation);
   return {
     capture() {
       // Keep the same character across successive reflows. Recapturing a new
@@ -337,20 +379,32 @@ export function createTranscriptReadingAnchorController(
         capture(options.isFollowingBottom());
     },
     followEnd: () => capture(true),
+    snapshot() {
+      const latest =
+        captureFrame !== null || Math.abs(element.scrollTop - knownTop) > EPSILON
+          ? (captureTranscriptReadingAnchor(element, options.isFollowingBottom()) ?? anchor)
+          : anchor;
+      if (latest?.kind !== "content" || !latest.text) return latest;
+      const { offset, signature, viewportOffset } = latest.text;
+      return { ...latest, text: { offset, signature, viewportOffset } };
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
       cancelCapture();
       cancelIntent();
+      if (compensationFrame !== null) window?.cancelAnimationFrame(compensationFrame);
+      compensationFrame = null;
       observer?.disconnect();
       mutations?.disconnect();
       sizes.clear();
       element.removeEventListener("scroll", onScroll);
+      element.removeEventListener("focusin", onFocusIn);
       for (const type of ["wheel", "touchstart", "pointerdown", "keydown"])
         element.removeEventListener(type, onIntent);
       for (const type of ["touchend", "touchcancel", "pointerup", "pointercancel"])
         window?.removeEventListener(type, onGestureEnd);
-      window?.removeEventListener("resize", compensate);
+      window?.removeEventListener("resize", queueCompensation);
       element.style.overflowAnchor = previousOverflowAnchor;
     },
   };

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { fixture, functionNames, owner } from "./actual-app-fixture";
+import { fixture, owner, planUsageFixture } from "./actual-app-fixture";
+import { resolveFixtureFunctionName } from "./server-function-fixture";
 
 export const reviewProject = {
   id: "33333333-3333-4333-8333-333333333333",
@@ -46,14 +47,14 @@ export async function coreFixture(
   page: Page,
   theme: "light" | "dark" = "light",
   tier: "free" | "plus" | "pro" = "free",
-  options: { preserveStorageOnReload?: boolean } = {},
+  options: NonNullable<Parameters<typeof fixture>[5]> = {},
 ) {
   await fixture(page, theme, true, true, tier, options);
   // Use a defined returning-user sidebar preference before hydration.
   await page.addInitScript(() => localStorage.setItem("kova-sidebar-open", "0"));
   await page.route("**/_serverFn/**", (route) => {
     const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
-    const name = (functionNames.get(id) ?? "").split("_")[0];
+    const name = (resolveFixtureFunctionName(id) ?? "").split("_")[0];
     const reads: Record<string, unknown> = {
       getMyPlanTier: { ownerId: owner, tier },
       listProjects: [reviewProject],
@@ -75,6 +76,7 @@ export async function coreFixture(
       },
       isScheduledTasksEligible: { eligible: true, executionAvailable: false },
       listScheduledTaskOffers: { sent: [], received: [] },
+      getMyPlanUsage: planUsageFixture(tier),
       getMyDailyUsage: { chats: 3, images: 0, uploads: 0, resetsAt: "2026-10-17T00:00:00Z" },
       getSubscriptionSummary: {
         effectiveTier: tier,
@@ -95,6 +97,10 @@ export async function coreFixture(
   await page.route("**/api/**", (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
+    // The base authenticated fixture owns valid chat-history reads. Do not
+    // replace them with the generic disconnected-service fallback: doing so
+    // prevents the chat controller from ever becoming writable in UI tests.
+    if (path === "/api/chat/history") return route.fallback();
     if (path === "/api/google/status")
       return route.fulfill({
         json: {
@@ -106,6 +112,8 @@ export async function coreFixture(
           selectedConnectionId: null,
         },
       });
+    if (path === "/api/account/export" && route.request().method() === "GET" && !url.search)
+      return route.fulfill({ json: { job: null } });
     if (path === "/api/discovery") return route.fulfill({ json: { enabled: false } });
     if (path === "/api/library/folders") return route.fulfill({ json: { folders: [] } });
     if (path === "/api/library/items") {

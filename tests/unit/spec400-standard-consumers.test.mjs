@@ -27,11 +27,15 @@ test("temporary-chat context uses a semantic book rather than sparkle decoration
   assert.doesNotMatch(dialog, /Sparkles/);
   assert.match(dialog, /BookOpen className="h-5 w-5"/);
 });
-test("phone toasts occupy the safe top region clear of expanded composers", () => {
+test("phone toasts sit below the header, clear of expanded composers", () => {
   const toaster = read("ui/sonner");
-  assert.match(toaster, /mobile \? "top-center" : "bottom-right"/);
-  assert.match(toaster, /top: "calc\(72px \+ env\(safe-area-inset-top\)\)"/);
-  assert.match(toaster, /left: 16, right: 16/);
+  assert.match(toaster, /isDesktop \? "top-right" : "top-center"/);
+  assert.match(
+    toaster,
+    /"calc\(var\(--kova-header, 56px\) \+ var\(--safe-top, 0px\) \+ 24px \+ var\(--kova-visible-top, 0px\)\)"/,
+  );
+  assert.match(toaster, /top: mobileTopOffset/);
+  assert.match(toaster, /left: "max\(24px, env\(safe-area-inset-left\)\)"/);
   assert.match(toaster, /duration=\{4_000\}/);
 });
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as principal from "../../src/lib/principal-browser-storage.mjs";
 import {
@@ -117,10 +118,31 @@ test("guest browser estimates include the local chat workspace without reading a
 function storageServer({
   bytes = { data: { bytes_used: 128 }, error: null },
   library = { count: 2, error: null },
-  subscription = { data: { effectiveTier: "plus" }, error: null },
+  subscription = { data: "plus", error: null },
 } = {}) {
   const queries = [];
   const auth = Symbol("auth");
+  const admin = {
+    rpc(name, args) {
+      assert.equal(name, "effective_user_plan_tier");
+      assert.deepEqual(JSON.parse(JSON.stringify(args)), { _user_id: "current-owner" });
+      return { abortSignal: async () => subscription };
+    },
+  };
+  const entitlement = loadUiModule(
+    "src/lib/billing-entitlement.server.ts",
+    {
+      "@/lib/supabase-loose": { loose: (client) => client },
+      "@/lib/apple-store.server": {
+        refreshAppleEntitlements: async (client, userId) => {
+          assert.equal(client, admin);
+          assert.equal(userId, "current-owner");
+          // There are no Apple subscriptions to refresh in these storage cases.
+        },
+      },
+    },
+    { AbortSignal },
+  );
   const module = loadUiModule("src/utils/storage.functions.ts", {
     "@tanstack/react-start": {
       createServerFn({ method }) {
@@ -135,6 +157,8 @@ function storageServer({
       },
     },
     "@/integrations/supabase/auth-middleware": { requireSupabaseAuth: auth },
+    "@/lib/billing-entitlement.server": entitlement,
+    "@/integrations/supabase/client.server": { supabaseAdmin: admin },
     "@/lib/supabase-loose": { loose: (client) => client },
     "@/lib/modes": { STORAGE_LIMITS_BYTES: { free: 500, plus: 25000, pro: 25000 } },
   });
@@ -210,8 +234,8 @@ test("query errors and malformed counts never masquerade as empty cloud storage"
 
 test("unknown billing cannot invent a free or paid storage quota", async () => {
   for (const subscription of [
-    { data: { effectiveTier: "professional" }, error: null },
-    { data: { effectiveTier: "pro" }, error: { message: "unavailable" } },
+    { data: "professional", error: null },
+    { data: "pro", error: { message: "unavailable" } },
     { data: [{ effectiveTier: "pro" }], error: null },
     { data: null, error: null },
   ]) {
@@ -311,4 +335,14 @@ test("shared Progress passes its actual value and accessible label to the Radix 
   assert.equal(root.props["aria-valuetext"], "37 of 100");
   assert.equal(root.props.children.props.style.transform, "translateX(-63%)");
   assert.equal(Progress({ value: 0 }).props.value, 0);
+});
+
+test("Storage usage heading and its refresh button share one center line", () => {
+  const dashboard = readFileSync(
+    new URL("../../src/components/StorageDashboard.tsx", import.meta.url),
+    "utf8",
+  );
+  const header = dashboard.slice(0, dashboard.indexOf("Storage usage</h3>"));
+  const row = header.slice(header.lastIndexOf('<div className="mb-4'));
+  assert.match(row, /^<div className="mb-4 flex flex-wrap items-center justify-between gap-3">/);
 });

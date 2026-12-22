@@ -23,7 +23,9 @@ export type ConnectorCategory =
   | "Communication"
   | "Notes & Docs"
   | "Social & Media"
-  | "Development";
+  | "Development"
+  | "Finance"
+  | "Health & Fitness";
 
 export type ConnectorItem = {
   id: string;
@@ -37,6 +39,144 @@ export type ConnectorItem = {
 };
 
 export const CONNECTOR_CATALOG: ConnectorItem[] = [
+  {
+    id: "granola",
+    label: "Granola",
+    description: "Search recent meeting note titles and dates allowed by your Granola API key.",
+    category: "Notes & Docs",
+    status: "setup_required",
+    domain: "granola.ai",
+  },
+  {
+    id: "tana",
+    label: "Tana",
+    description: "Search notes and workspace items using your Tana authorization.",
+    category: "Notes & Docs",
+    status: "setup_required",
+    domain: "tana.inc",
+  },
+  {
+    id: "etoro",
+    label: "eToro",
+    description: "Read real-account portfolio value, cash balance, and unrealized P&L.",
+    category: "Finance",
+    status: "setup_required",
+    domain: "etoro.com",
+  },
+  {
+    id: "excalidraw",
+    label: "Excalidraw",
+    description:
+      "Attach an Excalidraw scene to chat or export a Kova sketch for editing in Excalidraw.",
+    category: "Productivity",
+    status: "planned",
+    domain: "excalidraw.com",
+  },
+  {
+    id: "gamma",
+    label: "Gamma",
+    description: "Find document titles and links in the Gamma workspace you authorize.",
+    category: "Productivity",
+    status: "setup_required",
+    domain: "gamma.app",
+  },
+  {
+    id: "google-bigquery",
+    label: "Google Cloud BigQuery",
+    description: "List dataset metadata in an authorized Google Cloud project.",
+    category: "Development",
+    status: "setup_required",
+    domain: "cloud.google.com",
+  },
+  {
+    id: "hubspot",
+    label: "HubSpot",
+    description: "Search authorized CRM company names and domains.",
+    category: "Productivity",
+    status: "setup_required",
+    domain: "hubspot.com",
+  },
+  {
+    id: "hyperframes-heygen",
+    label: "HyperFrames by HeyGen",
+    description: "Read recent HyperFrames render titles and statuses from HeyGen.",
+    category: "Social & Media",
+    status: "setup_required",
+    domain: "heygen.com",
+  },
+  {
+    id: "interactive-brokers",
+    label: "Interactive Brokers (IBKR)",
+    description: "Read open positions from your selected Activity Flex report.",
+    category: "Finance",
+    status: "setup_required",
+    domain: "interactivebrokers.com",
+  },
+  {
+    id: "meltwater",
+    label: "Meltwater",
+    description: "Find saved media searches by name.",
+    category: "Social & Media",
+    status: "setup_required",
+    domain: "meltwater.com",
+  },
+  {
+    id: "sp-global",
+    label: "S&P Global",
+    description: "Find companies by name with licensed S&P Capital IQ API access.",
+    category: "Finance",
+    status: "setup_required",
+    domain: "spglobal.com",
+  },
+  {
+    id: "sharepoint",
+    label: "SharePoint",
+    description: "Find SharePoint sites you can access. Requires a work or school account.",
+    category: "Storage & Files",
+    status: "setup_required",
+    domain: "sharepoint.com",
+  },
+  {
+    id: "webull",
+    label: "Webull",
+    description: "List account types available to your Webull OpenAPI app.",
+    category: "Finance",
+    status: "setup_required",
+    domain: "webull.com",
+  },
+  {
+    id: "custom-mcp",
+    label: "Custom MCP connectors",
+    description: "Connect an approved MCP server and query its reviewed read tool.",
+    category: "Development",
+    status: "setup_required",
+    domain: "",
+  },
+  {
+    id: "oura",
+    label: "Oura",
+    description: "Read sleep, readiness, activity, and stress trends from your Oura Ring.",
+    category: "Health & Fitness",
+    status: "setup_required",
+    domain: "ouraring.com",
+  },
+  {
+    id: "apple-health",
+    label: "Apple Health",
+    description: "Read approved HealthKit trends on the KovaGPT Health iOS app.",
+    category: "Health & Fitness",
+    status: "planned",
+    domain: "apple.com",
+  },
+  {
+    id: "android-health-connect",
+    label: "Android Health Connect",
+    description:
+      "Read approved steps, sleep, and heart-rate trends on the KovaGPT Health Android app.",
+    category: "Health & Fitness",
+    status: "planned",
+    domain: "android.com",
+  },
   {
     id: "google",
     label: "Google",
@@ -141,9 +281,9 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
   {
     id: "box",
     label: "Box",
-    description: "Reference files from Box.",
+    description: "Search files you can access in Box.",
     category: "Storage & Files",
-    status: "planned",
+    status: "setup_required",
     domain: "box.com",
   },
   {
@@ -157,9 +297,9 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
   {
     id: "outlook-calendar",
     label: "Outlook Calendar",
-    description: "Read and create events.",
+    description: "Find event titles and times in your default Outlook calendar.",
     category: "Calendar",
-    status: "planned",
+    status: "setup_required",
     domain: "outlook.com",
   },
   {
@@ -173,7 +313,7 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
   {
     id: "notion",
     label: "Notion",
-    description: "Read and update Notion pages.",
+    description: "Search and read Notion pages you share with Kova.",
     category: "Notes & Docs",
     status: "setup_required",
     domain: "notion.so",
@@ -245,7 +385,7 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
   {
     id: "ms-teams",
     label: "Microsoft Teams",
-    description: "Read Teams chats.",
+    description: "Find joined teams and search chat messages with separate permission.",
     category: "Communication",
     status: "setup_required",
     domain: "teams.microsoft.com",
@@ -477,17 +617,17 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
   {
     id: "vercel",
     label: "Vercel",
-    description: "Read deployments.",
+    description: "Read deployment names and statuses in a linked Vercel team.",
     category: "Development",
-    status: "planned",
+    status: "setup_required",
     domain: "vercel.com",
   },
   {
     id: "stripe",
     label: "Stripe",
-    description: "Read payment summaries.",
+    description: "Read recent Stripe payment amounts, currencies, and statuses.",
     category: "Development",
-    status: "planned",
+    status: "setup_required",
     domain: "stripe.com",
   },
   {
@@ -1309,9 +1449,9 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
   {
     id: "figma",
     label: "Figma",
-    description: "Reference design files, comments, and prototypes.",
+    description: "Read design metadata from a Figma link or file key.",
     category: "Productivity",
-    status: "planned",
+    status: "setup_required",
     domain: "figma.com",
   },
   {
@@ -1325,9 +1465,9 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
   {
     id: "canva",
     label: "Canva",
-    description: "Reference designs, brand assets, and presentations.",
+    description: "Search and reference Canva design metadata.",
     category: "Productivity",
-    status: "planned",
+    status: "setup_required",
     domain: "canva.com",
   },
   {
@@ -1510,8 +1650,8 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
     id: "plaid",
     label: "Plaid",
     description: "Reference connected financial account summaries.",
-    category: "Productivity",
-    status: "planned",
+    category: "Finance",
+    status: "setup_required",
     domain: "plaid.com",
   },
   {
@@ -1549,9 +1689,9 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
   {
     id: "calendly",
     label: "Calendly",
-    description: "Reference scheduled meetings and event links.",
+    description: "Find upcoming meetings and their times in your Calendly account.",
     category: "Calendar",
-    status: "planned",
+    status: "setup_required",
     domain: "calendly.com",
   },
   {
@@ -1933,9 +2073,9 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
   {
     id: "mixpanel",
     label: "Mixpanel",
-    description: "Reference analytics events, cohorts, and funnels.",
+    description: "Find saved cohort names and aggregate counts in an authorized project.",
     category: "Productivity",
-    status: "planned",
+    status: "setup_required",
     domain: "mixpanel.com",
   },
   {
@@ -2581,9 +2721,9 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
   {
     id: "wix",
     label: "Wix",
-    description: "Reference messages, labels, and mailbox context.",
-    category: "Email",
-    status: "planned",
+    description: "Read the business name and locale from your Wix Headless project.",
+    category: "Productivity",
+    status: "setup_required",
     domain: "wix.com",
   },
   {
@@ -2961,10 +3101,11 @@ export const GOOGLE_CONNECT_IDS: ReadonlySet<string> = new Set([
 /** The connect mechanism actually implemented for an entry, if any. */
 export function connectorConnectFlow(
   item: ConnectorItem,
-): "google-oauth" | "github-app" | "provider-oauth" | null {
+): "google-oauth" | "github-app" | "provider-oauth" | "provider-key" | null {
   if (item.status !== "live" && item.status !== "setup_required") return null;
   if (GOOGLE_CONNECT_IDS.has(item.id)) return "google-oauth";
   if (item.id === "github") return "github-app";
+  if (CONNECTION_FLOWS[item.id]?.authentication === "api-key") return "provider-key";
   if (CONNECTION_FLOWS[item.id]) return "provider-oauth";
   return null;
 }

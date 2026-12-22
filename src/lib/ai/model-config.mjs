@@ -51,6 +51,15 @@ export const MODEL_COST_PER_MTOK = Object.freeze({
   "gpt-5.6-luna": { input: 0.2, output: 1.2 },
   "gpt-5.6-terra": { input: 2, output: 12 },
   "gpt-5.6-sol": { input: 4, output: 20 },
+  // Conservative ceiling for OpenAI-backed Kova models (cache-write input ceiling), 2026-11-08.
+  "kova-argon-4.6": { input: 0.125, output: 0.5 },
+  "kova-neon-4.6": { input: 1.25, output: 5 },
+  "kova-xenon-5": { input: 2.5, output: 10 },
+  "kova-argon-4.5": { input: 0.25, output: 1.2 },
+  "kova-neon-4.5": { input: 2.5, output: 12 },
+  "kova-xenon-4.6": { input: 2.5, output: 10 },
+  "kova-xenon-6.1": { input: 12.5, output: 50 },
+
   "gpt-image-1": { input: 5, output: 40 },
   // Current replacement; text input and image output estimates, checked 2026-10-24.
   "gpt-image-2.5-flare": { input: 5, output: 30 },
@@ -60,12 +69,12 @@ export const MODEL_COST_PER_MTOK = Object.freeze({
 // Cost controls. Output caps are the dominant lever on spend.
 export const MODE_MAX_OUTPUT_TOKENS = Object.freeze({
   instant: 700,
-  medium: 1200,
-  thinking: 2200,
-  high: 2300,
-  extra_high: 2400,
-  max: 2500,
-  ultra: 2700,
+  medium: 1400,
+  thinking: 1400,
+  high: 2400,
+  extra_high: 3200,
+  max: 4000,
+  ultra: 4800,
   kova_5_5: 1600,
   kova_5_4: 1200,
   kova_o3: 1200,

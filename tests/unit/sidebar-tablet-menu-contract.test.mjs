@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { SIDEBAR_DRAWER_QUERY } from "../../src/lib/sidebar-viewport.ts";
 
 const read = (path) => readFileSync(path, "utf8");
 const topbar = read("src/components/MobileTopBar.tsx");
@@ -31,7 +32,7 @@ test("chat and shared-shell Open menu callbacks open the sidebar across tablet b
   assert.match(topbar, /onClick=\{onOpenSidebar\}\s*aria-label="Open menu"/);
   for (const path of ["src/routes/index.tsx", "src/components/AppShell.tsx"]) {
     const callback = menuCallback(path);
-    for (const width of [375, 767, 768, 769, 820, 1023]) {
+    for (const width of [375, 767, 768, 769, 820, 1023, 1024, 1366]) {
       for (const controllerPresent of [false, true]) {
         let open = false;
         const events = [];
@@ -69,12 +70,15 @@ test("chat and shared-shell Open menu callbacks open the sidebar across tablet b
   }
 });
 
-test("mobile menu, sidebar geometry, and modal behavior share the 1024px desktop boundary", () => {
+test("sidebar geometry and modal behavior share the touch and narrow viewport query", () => {
   assert.match(topbar, /<header[\s\S]*?className="[^"]*lg:hidden"/);
-  assert.match(sidebar, /matchMedia\("\(max-width: 1023px\)"\)/);
+  assert.match(sidebar, /matchMedia\(SIDEBAR_DRAWER_QUERY\)/);
   const geometry = read("src/styles/sidebar-core.css");
-  assert.match(geometry, /@media \(max-width: 1023px\)/);
-  assert.match(geometry, /position: fixed;/);
+  assert.ok(
+    geometry.includes(
+      `@media ${SIDEBAR_DRAWER_QUERY} {\n  .kova-sidebar[data-kova-core-sidebar] {\n    position: fixed;`,
+    ),
+  );
   assert.match(geometry, /transform: translateX\(-100%\)/);
   assert.doesNotMatch(sidebar, /max-md:|md:!w-0|max-width: 767px/);
 });
@@ -87,35 +91,20 @@ function workspaceSearchCallback(deps) {
     true,
     ts.ScriptKind.TSX,
   );
-  let viewport;
-  let close;
-  const searches = [];
+  let search;
   function visit(node) {
-    if (ts.isFunctionDeclaration(node) && node.name?.text === "isMobileViewport")
-      viewport = node.getText(file);
-    if (ts.isVariableDeclaration(node) && node.name.getText(file) === "closeAfterMobileNavigation")
-      close = node.initializer.getText(file);
-    if (ts.isJsxOpeningElement(node) && node.tagName.getText(file) === "button") {
-      const attributes = node.attributes.properties;
-      const click = attributes.find((attribute) => attribute.name?.getText(file) === "onClick");
-      const label = attributes.find((attribute) => attribute.name?.getText(file) === "aria-label");
-      if (
-        label?.initializer?.text === "Search chats" &&
-        click?.initializer?.expression?.getText(file).includes("onOpenWorkspaceSearch()")
-      )
-        searches.push(click.initializer.expression.getText(file));
-    }
+    if (ts.isVariableDeclaration(node) && node.name.getText(file) === "openChatSearch")
+      search = node.initializer.getText(file);
     ts.forEachChild(node, visit);
   }
   visit(file);
-  assert.ok(viewport && close, "Compile the actual drawer Search handler and viewport helper");
-  assert.equal(searches.length, 1, "Only the header Search action matches the runtime fixture");
+  assert.ok(search, "Compile the actual shared Search handler");
+  assert.match(sidebar, /onClick=\{openChatSearch\}/);
   return new Function(
     ...Object.keys(deps),
-    ts.transpileModule(
-      `${viewport}\nconst closeAfterMobileNavigation = ${close};\nreturn (${searches[0]});`,
-      { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
-    ).outputText,
+    ts.transpileModule(`return (${search});`, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    }).outputText,
   )(...Object.values(deps));
 }
 
@@ -130,6 +119,8 @@ for (const [width, mobileViewport, open] of [
   test(`workspace Search uses the actual ${width}px viewport with stale mobile=${mobileViewport}, open=${open}`, () => {
     const events = [];
     const toggle = () => events.push("close");
+    const searchReturnFocusRef = { current: null };
+    const trigger = { id: "sidebar-search" };
     const activate = workspaceSearchCallback({
       window: {
         matchMedia: (query) => {
@@ -142,13 +133,15 @@ for (const [width, mobileViewport, open] of [
       onToggle: toggle,
       swipeToggleRef: { current: toggle },
       cancelPendingSelection: () => events.push("cancel-pending-selection"),
-      onOpenWorkspaceSearch: () => events.push("search"),
+      searchReturnFocusRef,
+      setSearchOpen: (value) => events.push(["search", value]),
     });
-    activate();
+    activate({ currentTarget: trigger });
+    assert.equal(searchReturnFocusRef.current, trigger);
     assert.deepEqual(
       events,
-      ["cancel-pending-selection", ...(open && width < 1024 ? ["close"] : []), "search"],
-      "Close an open mobile drawer before Search, without toggling a desktop or closed drawer",
+      ["cancel-pending-selection", ["search", true]],
+      "Search preserves the chosen sidebar state at every breakpoint",
     );
   });
 }

@@ -16,13 +16,14 @@ function readRouteTree(directory) {
 }
 
 const registry = read("src/lib/capability-registry.ts");
-const modes = read("src/routes/modes.tsx");
+const modesRoute = read("src/routes/modes.tsx");
+const modes = read("src/components/public/ModelsPage.tsx");
 const pricing = read("src/routes/pricing.tsx");
 const helpRoute = read("src/routes/help.tsx");
 const helpData = read("src/lib/help-center-data.ts");
 const help = [helpRoute, helpData].join("\n");
 const aiWriter = read("src/routes/ai-writer.tsx");
-const publicRoutes = [modes, pricing, help].join("\n");
+const publicRoutes = [modes, pricing.split("const teamTopics")[0], help].join("\n");
 const publishedSources = [registry, publicRoutes, aiWriter].join("\n");
 const allRouteCopy = readRouteTree(resolve(root, "src/routes")).join("\n");
 
@@ -34,15 +35,18 @@ test("Modes, Pricing, and Help consume one typed capability registry", () => {
   assert.match(registry, /satisfies CapabilityRegistry/);
   assert.match(registry, /MODES/);
   assert.match(registry, /modesForTier/);
-  assert.match(registry, /DAILY_PLAN_ALLOWANCES/);
-  assert.match(registry, /DAILY_IMAGE_LIMIT_BY_TIER/);
-  assert.match(registry, /DAILY_UPLOAD_LIMIT_BY_TIER/);
-  assert.match(registry, /STORAGE_LIMITS_BYTES/);
+  assert.match(registry, /Expanded dynamic chat usage/);
+  assert.match(registry, /Highest dynamic chat allowance/);
+  assert.doesNotMatch(registry, /unlimited basic chat|\d+× the usage/i);
+  assert.match(registry, /const allowance = PLAN_ALLOWANCE_COPY\[tier\]/);
+  assert.match(registry, /allowance\.storage/);
   assert.match(registry, /BILLING_PLANS\.plus_monthly\.trialPeriodDays/);
 });
 
 test("published mode and plan copy is derived from enforced source data", () => {
-  assert.match(modes, /CAPABILITY_REGISTRY\.modes\.map/);
+  assert.match(modesRoute, /component: ModelsPage/);
+  assert.match(modes, /CONSUMER_MODELS\.filter/);
+  assert.match(modes, /CAPABILITY_REGISTRY\.modesByTier\.pro/);
   assert.match(modes, /CAPABILITY_REGISTRY\.modesByTier\[tier\]/);
   assert.match(pricing, /features=\{CAPABILITY_REGISTRY\.plans\.free\.features\}/);
   assert.match(pricing, /features=\{CAPABILITY_REGISTRY\.plans\.plus\.features\}/);
@@ -63,8 +67,8 @@ test("published mode and plan copy is derived from enforced source data", () => 
   assert.doesNotMatch(params, /trial_period_days:|trial_end:|price_data:/);
   assert.match(policy, /price\.id !== plan\.livePriceId/);
   assert.match(policy, /price\.lookup_key !== plan\.lookupKey/);
-  assert.match(pricing, /introductoryOfferForTier\("plus"\)/);
-  assert.match(pricing, /introductoryOfferForTier\("pro"\)/);
+  assert.doesNotMatch(pricing, /introductoryOfferForTier\("plus"\)/);
+  assert.doesNotMatch(pricing, /introductoryOfferForTier\("pro"\)/);
   assert.match(read("src/lib/introductory-offer.ts"), /CAPABILITY_REGISTRY\.plans\[tier\]/);
   assert.doesNotMatch(pricing, /30-day trial for eligible first-time subscribers/);
 });
@@ -99,6 +103,8 @@ test("retired modes and unsupported product promises stay off public routes", ()
     /Deepest reasoning/i,
   ];
 
+  assert.match(pricing, /Get Business/);
+  assert.doesNotMatch(pricing, /Contact sales about Team/);
   for (const claim of forbiddenClaims) {
     assert.doesNotMatch(publishedSources, claim);
   }

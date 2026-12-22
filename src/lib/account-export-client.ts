@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getCapturedKovaPrincipal, isKovaSessionActive } from "@/lib/kova-auth-browser";
 import { SUPABASE_BROWSER_CONFIG } from "@/integrations/supabase/config";
 import { readResponseBytesBounded } from "@/lib/endpoint-reliability.mjs";
 import { isUuid } from "@/lib/account-export-policy.mjs";
@@ -43,18 +44,28 @@ export async function requestAccountExport(
   let dispatched = false;
   let abort: () => void = () => {};
   try {
-    const sessionResult = await Promise.race([
-      supabase.auth.getSession(),
-      new Promise<never>((_, reject) => {
-        abort = () => reject(new Error("export_request_aborted"));
-        if (bounded.aborted) abort();
-        else bounded.addEventListener("abort", abort, { once: true });
-      }),
-    ]);
+    let authorization: Record<string, string> = {};
     bounded.throwIfAborted();
-    const session = sessionResult.data.session;
-    if (sessionResult.error || session?.user.id !== owner || !session.access_token)
-      throw new AccountExportRequestError("export_identity_changed", false, 401);
+    if (isKovaSessionActive()) {
+      if (getCapturedKovaPrincipal()?.accountId !== owner)
+        throw new AccountExportRequestError("export_identity_changed", false, 401);
+    } else {
+      const sessionResult = await Promise.race([
+        supabase.auth.getSession(),
+        new Promise<never>((_, reject) => {
+          abort = () => reject(new Error("export_request_aborted"));
+          if (bounded.aborted) abort();
+          else bounded.addEventListener("abort", abort, { once: true });
+        }),
+      ]);
+      bounded.throwIfAborted();
+      const session = sessionResult.data.session;
+      if (sessionResult.error || session?.user.id !== owner || !session.access_token)
+        throw new AccountExportRequestError("export_identity_changed", false, 401);
+      if (isKovaSessionActive())
+        throw new AccountExportRequestError("export_identity_changed", false, 401);
+      authorization = { Authorization: `Bearer ${session.access_token}` };
+    }
     const method = operation === "request" ? "POST" : operation === "cancel" ? "DELETE" : "GET";
     dispatched = true;
     const response = await fetch(
@@ -67,7 +78,7 @@ export async function requestAccountExport(
         cache: "no-store",
         signal: bounded,
         headers: {
-          Authorization: `Bearer ${session.access_token}`,
+          ...authorization,
           "X-Kova-Owner": owner,
           Accept: "application/json",
           ...(method !== "GET" ? { "Content-Type": "application/json" } : {}),

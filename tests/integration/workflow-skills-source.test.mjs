@@ -22,6 +22,7 @@ const [
   retryPolicy,
   home,
   mobileTopBar,
+  desktopToolbar,
   storage,
   exportServer,
   exportPolicy,
@@ -40,6 +41,7 @@ const [
   read("src/lib/workflow-skills-retry.mjs"),
   read("src/routes/index.tsx"),
   read("src/components/MobileTopBar.tsx"),
+  read("src/components/DesktopChatToolbar.tsx"),
   read("src/lib/principal-browser-storage.mjs"),
   read("src/lib/account-export.server.ts"),
   read("src/lib/account-export-policy.mjs"),
@@ -76,7 +78,7 @@ test("workflow skill selection is principal-scoped and retained as IDs rather th
   assert.match(home, /installationId: selectedWorkflowSkill\.installationId/u);
   assert.match(home, /versionId: selectedWorkflowSkill\.versionId/u);
   const principalReset = home.slice(
-    home.indexOf("// Load (or reload) settings"),
+    home.indexOf("// Initialize the account and reset the outgoing draft"),
     home.indexOf("const loaded = loadSettings"),
   );
   assert.match(principalReset, /setPendingWorkflowSkill\(null\)/u);
@@ -106,7 +108,10 @@ test("workflow skills remain usable across durable chat, image requests, and ava
     chat.indexOf("if (isImageRequest && auth)"),
     chat.indexOf("if (auth && !isOwner)"),
   );
-  assert.match(imageBranch, /handleImageRequest\(imagePrompt, logContext, request\.signal\)/u);
+  assert.match(
+    imageBranch,
+    /handleImageRequest\(imagePrompt, logContext, request\.signal, sheet\)/u,
+  );
   assert.ok(
     imageBranch.indexOf("boundedImageProviderPrompt") < imageBranch.indexOf("enforceQuota"),
   );
@@ -114,8 +119,8 @@ test("workflow skills remain usable across durable chat, image requests, and ava
   assert.ok(imageBranch.indexOf("assertSelectedContextsCurrent") < imageQuota);
   assert.ok(imageQuota < imageBranch.lastIndexOf("assertSelectedContextsCurrent"));
   const chatQuotaBranch = chat.slice(
-    chat.indexOf("if (auth && !isOwner)"),
-    chat.indexOf("const MAX_ATTACHMENTS_PER_REQUEST"),
+    chat.indexOf("if (auth && !isOwner && !capture)"),
+    chat.indexOf("const modelIdentityInstructions"),
   );
   const contextBeforeChatQuota = chatQuotaBranch.indexOf("assertSelectedContextsCurrent");
   const chatQuota = chatQuotaBranch.search(/enforceDailyMessageQuota\(\s*auth,/u);
@@ -156,13 +161,16 @@ test("workflow skills remain usable across durable chat, image requests, and ava
   assert.match(connectorGate, /!hasAttachments/u);
   assert.doesNotMatch(connectorGate, /!hasImages/u);
   const planningContext = chat.slice(
-    chat.indexOf("const toolPlanningMessages"),
-    chat.indexOf(": freeConnectorRequest", chat.indexOf("const toolPlanningMessages")),
+    chat.indexOf("let toolPlanningMessages"),
+    chat.indexOf(": freeConnectorRequest", chat.indexOf("let toolPlanningMessages")),
   );
   // Selected packages take precedence over the ordinary Free planner, whose
   // owner-scoped preferences and history must remain available without a package.
-  assert.match(planningContext, /const toolPlanningMessages[^=]*=\s*workflowSkill\s*\?/u);
-  assert.match(planningContext, /\{ role: "user", content: lastText \}/u);
+  assert.match(
+    planningContext,
+    /let toolPlanningMessages[^=]*=\s*scheduleRequest\s*\?[\s\S]*?: workflowSkill\s*\?/u,
+  );
+  assert.match(planningContext, /\{ role: "user", content: connectionIntent\.selectionText \}/u);
   assert.doesNotMatch(planningContext, /finalMessages\.map/u);
   assert.doesNotMatch(
     planningContext,
@@ -188,7 +196,7 @@ test("workflow skills remain usable across durable chat, image requests, and ava
   assert.match(clearSkill, /clearRetryTimer\(retryTimerRef\)/u);
   assert.match(clearSkill, /retryGenerationRef\.current \+= 1/u);
   assert.match(clearSkill, /retryActionEpochRef\.current\.set/u);
-  assert.match(home, /aria-label=\{`Clear workflow skill/u);
+  assert.match(desktopToolbar, /aria-label=\{`Clear workflow skill/u);
   assert.match(home, /skill=\{/u);
   assert.match(mobileTopBar, /aria-label=\{`Clear workflow skill/u);
   assert.match(panel, /\{skill\.installationId \? \(\s*<Button[\s\S]*?Uninstall/u);
@@ -396,7 +404,7 @@ test("workflow skill lifecycle is immutable replay-safe exportable and visible i
   );
   assert.match(apps, /primaryEmailAddress\?\.verification\?\.status === "verified"/u);
   assert.match(apps, /supabase\.auth\.resend\(\{ type: "signup", email \}\)/u);
-  assert.match(apps, /Resend verification email/u);
+  assert.doesNotMatch(apps, /<WorkflowSkillsPanel/u);
   assert.match(auth, /u\.email_confirmed_at \? "verified" : "unverified"/u);
   assert.match(
     migration,

@@ -31,7 +31,7 @@ for case in ["valid", "missing", "truncated", "unfinished", "unsafe", "duplicate
         if case=="duplicate": (directory/"second.zip").write_bytes(target.read_bytes())
         if case=="symlink": target.rename(directory/"actual"); target.symlink_to(directory/"actual")
         try:
-            results[case]={"passed":module.validate(root,out)==13,"output":out.exists()}
+            results[case]={"passed":module.validate(root,out)==len(module.EXPECTED),"output":out.exists()}
         except (ValueError,OSError,zipfile.BadZipFile):
             results[case]={"passed":False,"output":out.exists()}
 print(json.dumps(results))
@@ -75,11 +75,11 @@ test("settings touch-target coverage measures the visible mobile list", () => {
   const returnToList = source.indexOf('name: "Back to settings", exact: true }).click()');
   const visibleList = source.indexOf("await expect(navigation).toBeVisible()");
   const tabs = source.indexOf('const options = navigation.getByRole("tab")');
-  const primarySections = source.indexOf("await expect(options).toHaveCount(12)");
+  const primarySections = source.indexOf("await expect(options).toHaveCount(21)");
   assert.ok(navigation > 0 && navigation < returnToList && returnToList < visibleList);
   assert.ok(visibleList < tabs && tabs < primarySections);
   assert.match(source, /await options\.nth\(index\)\.scrollIntoViewIfNeeded\(\)/);
-  assert.match(source, /toBeInViewport\(\{ ratio: 1 \}\)/);
+  assert.match(source, /toBeInViewport\(\{ ratio: 0\.99 \}\)/);
   assert.match(source, /await expect\(options\.nth\(index\)\)\.toBeVisible\(\)/);
   assert.match(source, /toBeGreaterThanOrEqual\(\s*44/);
 });

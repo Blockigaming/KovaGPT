@@ -1,37 +1,21 @@
-import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
+import { browserActivityIsFresh } from "@/lib/browser-activity-contract.mjs";
+import { CloudBrowserTakeover } from "./CloudBrowserTakeover";
+import { useLayout } from "@/hooks/use-mobile";
 import {
-  Archive,
-  File,
-  FileText,
-  Image,
-  MoreHorizontal,
-  Pencil,
-  Pin,
-  PinOff,
-  Share,
-  Trash2,
-  Download,
-  Search,
-  Paperclip,
-  ArrowLeft,
-  Files,
-  SlidersHorizontal,
-} from "lucide-react";
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { Check, CircleAlert, FileText, Image, Share, Download, ChevronDown } from "lucide-react";
+import { type ChatOutputFormat } from "@/lib/chat-output-templates";
 import { Link } from "@tanstack/react-router";
-import { exportConversationMarkdown, type Conversation } from "@/lib/chat-store";
+import { type Conversation } from "@/lib/chat-store";
 import { conversationOutputs, type ConversationOutput } from "@/lib/conversation-outputs";
-import { downloadBytes, safeDocumentFilename } from "@/lib/writing-export/common";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Dialog,
@@ -45,31 +29,51 @@ import { MemorySourcesDialog } from "./MemorySourcesDialog";
 import type { MemorySources } from "@/lib/memory-sources.mjs";
 import { conversationSources, type ConversationBrowserSource } from "@/lib/conversation-sources";
 import { useUser } from "@/components/auth/ClerkSafe";
-import { ConversationSourcesPanel, ConversationActivitySummary } from "./ConversationSourcesPanel";
-import { PluginsGlyph, LibraryGlyph, ProjectsGlyph } from "./SidebarIcons";
+import { ConversationSourcesPanel } from "./ConversationSourcesPanel";
+import { ConversationInputRows } from "./ConversationSourcesView";
+import {
+  conversationWithLiveBrowserActivity,
+  getLiveBrowserActivity,
+  subscribeToLiveBrowserActivity,
+} from "@/lib/message-activity-list.mjs";
 import "./conversation-header.css";
 
-const ChatProjectDialog = lazy(() =>
-  import("@/components/ChatProjectDialog").then((module) => ({
-    default: module.ChatProjectDialog,
-  })),
-);
-
-function focusAfterRemoval() {
-  window.requestAnimationFrame(() => {
-    if (document.activeElement === document.body || !document.activeElement?.isConnected)
-      document
-        .querySelector<HTMLTextAreaElement>('textarea[aria-label="Message KovaGPT"]')
-        ?.focus();
-  });
-}
+const stepStatusLabels = {
+  done: "Completed",
+  running: "In progress",
+  failed: "Failed",
+  canceled: "Canceled",
+  interrupted: "Interrupted",
+  queued: "Queued",
+  paused: "Paused",
+  skipped: "Skipped",
+  partial: "Partly completed",
+};
 
 function OutputsIcon() {
-  return <SlidersHorizontal aria-hidden="true" />;
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.55"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <circle cx="6" cy="7" r="2.8" />
+      <circle cx="6" cy="17" r="2.8" />
+      <path d="M13 7h7M13 17h7" />
+    </svg>
+  );
 }
 
 function downloadOutput(output: ConversationOutput) {
-  if (output.kind === "library" || (output.kind === "image" && !output.source)) return;
+  if (
+    output.kind === "office" ||
+    output.kind === "library" ||
+    (output.kind === "image" && !output.source)
+  )
+    return;
   const local = output.kind !== "image";
   const url = local
     ? URL.createObjectURL(new Blob([output.content], { type: "text/plain;charset=utf-8" }))
@@ -85,22 +89,16 @@ function downloadOutput(output: ConversationOutput) {
 }
 
 export function ConversationHeaderActions({
-  conversation,
+  conversation: savedConversation,
   signedIn,
-  userTier = "free",
   compact = false,
   navigationBlocked = false,
-  isStreaming = false,
+  streamingMessageId,
   onShare,
-  onRename,
-  onTogglePin,
-  onArchive,
-  onDelete,
-  onManagePlugins,
-  onOpenContext,
   browserPresentation,
 }: {
   browserPresentation?: {
+    active?: boolean;
     thumbnail: ReactNode;
     tabCount?: number;
     renderDialog: (props: {
@@ -115,46 +113,45 @@ export function ConversationHeaderActions({
   compact?: boolean;
   navigationBlocked?: boolean;
   isStreaming?: boolean;
+  streamingMessageId?: string;
   onShare: (trigger: HTMLButtonElement | null) => void;
-  onRename: (title: string) => void;
-  onTogglePin: () => void;
-  onArchive: () => void | Promise<void>;
-  onDelete: () => void | Promise<void>;
-  onManagePlugins: (trigger: HTMLButtonElement | null) => void;
-  onOpenContext?: (trigger: HTMLButtonElement) => void;
+  onCreateOutput: (format: ChatOutputFormat) => void;
+  onAddFiles: (trigger: HTMLElement | null) => void;
+  onOpenLibrary: (trigger: HTMLElement | null) => void;
+  onSelectPlugin?: (plugin: { id: string; label: string }) => void;
 }) {
   const { user, isLoaded, isSignedIn } = useUser();
-  const sourceInventory = useMemo(
-    () => conversationSources(conversation, isLoaded && isSignedIn ? (user?.id ?? null) : null),
-    [conversation, isLoaded, isSignedIn, user?.id],
+  const { isDesktop } = useLayout();
+  const ownerId = isLoaded && isSignedIn ? (user?.id ?? null) : null;
+  const liveBrowserActivity = useSyncExternalStore(
+    subscribeToLiveBrowserActivity,
+    getLiveBrowserActivity,
+    () => null,
   );
-  const hasSources =
-    (sourceInventory.providers?.length ?? 0) +
-      sourceInventory.web.length +
-      sourceInventory.memory.length +
-      sourceInventory.attachments.length +
-      sourceInventory.browser.length >
-    0;
+  const conversation = useMemo(
+    () => conversationWithLiveBrowserActivity(savedConversation, liveBrowserActivity, ownerId),
+    [savedConversation, liveBrowserActivity, ownerId],
+  );
+  const sourceInventory = useMemo(
+    () => conversationSources(conversation, ownerId),
+    [conversation, ownerId],
+  );
   const [selectedBrowser, setSelectedBrowser] = useState<ConversationBrowserSource | null>(null);
   const [selectedMemory, setSelectedMemory] = useState<MemorySources | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [phoneMoreOpen, setPhoneMoreOpen] = useState(false);
-  const phoneBackRef = useRef<HTMLDivElement>(null);
-  const phoneMoreRef = useRef<HTMLDivElement>(null);
-  const [findOpen, setFindOpen] = useState(false);
-  const [findQuery, setFindQuery] = useState("");
-  const findMatches = findQuery.trim()
-    ? conversation.messages.filter((message) =>
-        message.content.toLocaleLowerCase().includes(findQuery.trim().toLocaleLowerCase()),
-      )
-    : [];
+  const activityId = useId();
+  const [inputsCollapsed, setInputsCollapsed] = useState(false);
   const [outputsOpen, setOutputsOpen] = useState(false);
-  const outputsHandoffRef = useRef(false);
-  const [dialog, setDialog] = useState<"rename" | "delete" | "share-restricted" | null>(null);
-  const [projectOpen, setProjectOpen] = useState(false);
-  const [renameTitle, setRenameTitle] = useState(conversation.title);
+  const [outputsCollapsed, setOutputsCollapsed] = useState(false);
+  const [sourcesCollapsed, setSourcesCollapsed] = useState(false);
+  const [progressCollapsed, setProgressCollapsed] = useState(false);
+  const [downloadError, setDownloadError] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [dialog, setDialog] = useState<"share-restricted" | null>(null);
   const [selectedOutput, setSelectedOutput] = useState<ConversationOutput | null>(null);
-  const menuRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    setDownloadError(false);
+    setDownloading(false);
+  }, [selectedOutput]);
   const outputsRef = useRef<HTMLButtonElement>(null);
   const shareRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -179,34 +176,214 @@ export function ConversationHeaderActions({
     event.preventDefault();
     restoreDialogFocus(returnFocusRef.current, returnUrlRef.current);
   };
-  const openDialog = (value: typeof dialog) => {
-    rememberFocus(menuRef.current);
-    if (value === "rename") setRenameTitle(conversation.title);
-    setDialog(value);
-  };
-  const openOutputs = () => {
-    outputsHandoffRef.current = true;
-    setMenuOpen(false);
-  };
   const restrictedTemporary = Boolean(conversation.temporary);
+  const steps = useMemo(() => {
+    const rows = conversation.messages.flatMap((message) =>
+      (message.activities ?? [])
+        .filter((step) => step.tool !== "scheduled_task")
+        .map((step, index) => ({
+          key: `${message.id}:${step.activityId ?? index}`,
+          label: step.label,
+          status:
+            step.status === "running" && message.id !== streamingMessageId
+              ? ("interrupted" as const)
+              : step.status,
+        })),
+    );
+    if (streamingMessageId && !rows.some((step) => step.status === "running")) {
+      rows.push({ key: streamingMessageId, label: "Generating a response", status: "running" });
+    }
+    return rows;
+  }, [conversation.messages, streamingMessageId]);
+  const hasSources = Boolean(
+    sourceInventory.web.length ||
+    sourceInventory.memory.length ||
+    sourceInventory.providers?.length ||
+    (signedIn && sourceInventory.browser.length),
+  );
+  const openAttachment = (outputId: string) => {
+    const output = outputs.find((item) => item.id === outputId);
+    if (!output) return;
+    rememberFocus(outputsRef.current);
+    setSelectedOutput(output);
+    setOutputsOpen(false);
+  };
+  const hasActivity = Boolean(
+    steps.length || generatedOutputs.length || sourceInventory.attachments.length || hasSources,
+  );
+  const activityContent = (
+    <>
+      {!hasActivity ? <p className="kova-activity-progress-empty">No activity yet.</p> : null}
+      {steps.length ? (
+        <section className="kova-activity-inventory" aria-label="Progress">
+          <button
+            type="button"
+            className="kova-activity-section-toggle"
+            aria-expanded={!progressCollapsed}
+            aria-controls={`${activityId}-progress`}
+            onClick={() => setProgressCollapsed(!progressCollapsed)}
+          >
+            <span>Progress</span>
+            <ChevronDown
+              className={`kova-activity-chevron${progressCollapsed ? " is-collapsed" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+          <div id={`${activityId}-progress`} hidden={progressCollapsed} aria-live="polite">
+            {steps.length ? (
+              <ol className="kova-activity-progress">
+                {steps.map((step) => (
+                  <li key={step.key} data-status={step.status}>
+                    {step.status === "done" && (
+                      <Check className="kova-activity-step-icon" aria-hidden="true" />
+                    )}
+                    {step.status !== "done" && step.status !== "running" && (
+                      <CircleAlert className="kova-activity-step-icon" aria-hidden="true" />
+                    )}
+                    <span>{step.label}</span>
+                    <span
+                      className={
+                        step.status === "done" || step.status === "running"
+                          ? "sr-only"
+                          : "kova-activity-step-status"
+                      }
+                    >
+                      {stepStatusLabels[step.status]}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="kova-activity-progress-empty">No steps recorded</p>
+            )}
+          </div>
+        </section>
+      ) : null}
+      {generatedOutputs.length ? (
+        <section className="kova-activity-inventory" aria-label="Outputs">
+          <button
+            type="button"
+            className="kova-activity-section-toggle"
+            aria-expanded={!outputsCollapsed}
+            aria-controls={`${activityId}-outputs`}
+            onClick={() => setOutputsCollapsed(!outputsCollapsed)}
+          >
+            <span>Outputs</span>
+            <ChevronDown
+              className={`kova-activity-chevron${outputsCollapsed ? " is-collapsed" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+          <div id={`${activityId}-outputs`} hidden={outputsCollapsed || !generatedOutputs.length}>
+            {generatedOutputs.length ? (
+              <div className="kova-output-list">
+                {generatedOutputs.map((output) => (
+                  <button
+                    key={output.id}
+                    type="button"
+                    className="kova-output-row"
+                    title={output.name}
+                    onClick={() => {
+                      rememberFocus(outputsRef.current);
+                      setSelectedOutput(output);
+                      setOutputsOpen(false);
+                    }}
+                  >
+                    {output.kind === "image" ? (
+                      <Image aria-hidden="true" />
+                    ) : (
+                      <FileText aria-hidden="true" />
+                    )}
+                    <span className="kova-output-name">{output.name}</span>
+                    <span className="kova-output-label">{output.label}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+      {sourceInventory.attachments.length ? (
+        <section className="kova-activity-inventory" aria-label="Inputs">
+          <button
+            type="button"
+            className="kova-activity-section-toggle"
+            aria-expanded={!inputsCollapsed}
+            aria-controls={`${activityId}-inputs`}
+            onClick={() => setInputsCollapsed(!inputsCollapsed)}
+          >
+            <span>Inputs</span>
+            <ChevronDown
+              className={`kova-activity-chevron${inputsCollapsed ? " is-collapsed" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+          <div id={`${activityId}-inputs`} hidden={inputsCollapsed}>
+            {sourceInventory.attachments.length ? (
+              <ConversationInputRows
+                attachments={sourceInventory.attachments}
+                onOpenAttachment={openAttachment}
+              />
+            ) : (
+              <p className="kova-activity-progress-empty">No files attached</p>
+            )}
+          </div>
+        </section>
+      ) : null}
+      {hasSources ? (
+        <section className="kova-activity-inventory" aria-label="Sources">
+          <button
+            type="button"
+            className="kova-activity-section-toggle"
+            aria-expanded={!sourcesCollapsed}
+            aria-controls={`${activityId}-sources`}
+            onClick={() => setSourcesCollapsed(!sourcesCollapsed)}
+          >
+            <span>Sources</span>
+            <ChevronDown
+              className={`kova-activity-chevron${sourcesCollapsed ? " is-collapsed" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+          <div id={`${activityId}-sources`} hidden={sourcesCollapsed || !hasSources}>
+            {hasSources ? (
+              <ConversationSourcesPanel
+                hideBrowser={!signedIn}
+                compactBrowser
+                hideSourcesHeading
+                hideAttachments
+                showActivity={false}
+                conversation={conversation}
+                browserTabCount={
+                  browserPresentation?.active ? browserPresentation.tabCount : undefined
+                }
+                browserPreview={
+                  browserPresentation?.active ? browserPresentation.thumbnail : undefined
+                }
+                onOpenBrowser={(activity) => {
+                  rememberFocus(outputsRef.current);
+                  setOutputsOpen(false);
+                  setSelectedBrowser(activity);
+                }}
+                onOpenMemory={(sources) => {
+                  rememberFocus(outputsRef.current);
+                  setOutputsOpen(false);
+                  setSelectedMemory(sources);
+                }}
+                onOpenAttachment={openAttachment}
+              />
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+    </>
+  );
   return (
     <>
       <div
         className={`kova-conversation-actions${compact ? " kova-conversation-actions-compact" : ""}`}
         aria-label="Conversation actions"
       >
-        {onOpenContext && (
-          <button
-            type="button"
-            className="spec400-toolbar-button spec400-header-context"
-            aria-label="Open Context"
-            title="Context"
-            onClick={(event) => onOpenContext(event.currentTarget)}
-          >
-            <Files aria-hidden="true" />
-            <span>Context</span>
-          </button>
-        )}
         <button
           ref={shareRef}
           type="button"
@@ -222,462 +399,95 @@ export function ConversationHeaderActions({
           }}
         >
           <Share aria-hidden="true" />
-          <span>Share</span>
         </button>
-        <Popover open={outputsOpen} onOpenChange={setOutputsOpen}>
-          <PopoverTrigger asChild>
+        {!isDesktop ? (
+          <>
             <button
               ref={outputsRef}
               type="button"
               className="kova-conversation-icon"
-              aria-label="Outputs"
-              title="Outputs"
+              aria-label="Activity"
+              title="Activity"
+              aria-haspopup="dialog"
+              aria-expanded={outputsOpen}
+              onClick={() => {
+                dialogOpeningRef.current = false;
+                setOutputsOpen(true);
+              }}
             >
               <OutputsIcon />
             </button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            sideOffset={10}
-            className="kova-conversation-outputs"
-            aria-label="Outputs"
-            onCloseAutoFocus={(event) => {
-              if (!dialogOpeningRef.current) return;
-              event.preventDefault();
-              dialogOpeningRef.current = false;
-            }}
-          >
-            <ConversationActivitySummary
-              inventory={sourceInventory}
-              browserTabCount={
-                signedIn && userTier !== "free" ? browserPresentation?.tabCount : undefined
-              }
-            />
-            {!hasSources && generatedOutputs.length === 0 && (
-              <p className="kova-header-note">No recorded outputs or sources yet.</p>
-            )}
-            {generatedOutputs.length > 0 && (
-              <>
-                <h2>Outputs</h2>
-                <div className="kova-output-list">
-                  {generatedOutputs.map((output) => (
-                    <button
-                      key={output.id}
-                      type="button"
-                      className="kova-output-row"
-                      onClick={() => {
-                        rememberFocus(outputsRef.current);
-                        setSelectedOutput(output);
-                        setOutputsOpen(false);
-                      }}
-                      title={output.name}
-                    >
-                      {output.kind === "image" ? (
-                        <Image aria-hidden="true" />
-                      ) : output.kind === "artifact" ? (
-                        <FileText aria-hidden="true" />
-                      ) : (
-                        <File aria-hidden="true" />
-                      )}
-                      <span className="kova-output-name">{output.name}</span>
-                      <span className="kova-output-label">{output.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            <ConversationSourcesPanel
-              showActivity={false}
-              browserTabCount={
-                signedIn && userTier !== "free" ? browserPresentation?.tabCount : undefined
-              }
-              browserPreview={
-                signedIn && userTier !== "free" ? browserPresentation?.thumbnail : undefined
-              }
-              conversation={conversation}
-              onOpenBrowser={(activity) => {
-                rememberFocus(outputsRef.current);
-                setOutputsOpen(false);
-                setSelectedBrowser(activity);
-              }}
-              onOpenMemory={(sources) => {
-                rememberFocus(outputsRef.current);
-                setOutputsOpen(false);
-                setSelectedMemory(sources);
-              }}
-              onOpenAttachment={(outputId) => {
-                const output = outputs.find((item) => item.id === outputId);
-                if (!output) return;
-                rememberFocus(outputsRef.current);
-                setSelectedOutput(output);
-                setOutputsOpen(false);
-              }}
-            />
-            {isStreaming ? (
-              <p className="kova-header-note">
-                A response is still being generated. Its output may change.
-              </p>
-            ) : null}
-          </PopoverContent>
-        </Popover>
-        <DropdownMenu
-          open={menuOpen}
-          onOpenChange={(open) => {
-            setMenuOpen(open);
-            if (!open) setPhoneMoreOpen(false);
-          }}
-        >
-          <DropdownMenuTrigger asChild>
-            <button
-              ref={menuRef}
-              type="button"
-              className="kova-conversation-icon"
-              aria-label="More chat actions"
-              title="More chat actions"
-            >
-              <MoreHorizontal aria-hidden="true" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            alignOffset={compact ? -36 : 0}
-            collisionPadding={16}
-            sideOffset={6}
-            className={`kova-conversation-menu${compact ? " kova-conversation-menu-phone" : ""}`}
-            onCloseAutoFocus={(event) => {
-              if (outputsHandoffRef.current) {
-                event.preventDefault();
-                outputsHandoffRef.current = false;
-                requestAnimationFrame(() => {
-                  if (outputsRef.current?.isConnected) setOutputsOpen(true);
-                });
-                return;
-              }
-              if (!dialogOpeningRef.current) return;
-              event.preventDefault();
-              dialogOpeningRef.current = false;
-            }}
-          >
-            {compact && <div className="kova-conversation-menu-title">{conversation.title}</div>}
-            {compact && phoneMoreOpen ? (
-              <>
-                <DropdownMenuItem
-                  ref={phoneBackRef}
-                  onSelect={(event) => {
-                    event.preventDefault();
-                    setPhoneMoreOpen(false);
-                    requestAnimationFrame(() => phoneMoreRef.current?.focus());
-                  }}
-                >
-                  <ArrowLeft aria-hidden="true" />
-                  Back
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-
-                <DropdownMenuItem onSelect={() => openDialog("rename")}>
-                  <Pencil aria-hidden="true" />
-                  Rename
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => {
-                    rememberFocus(menuRef.current);
-                    onManagePlugins(menuRef.current);
-                  }}
-                >
-                  <PluginsGlyph aria-hidden="true" />
-                  Plugins
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={restrictedTemporary || !signedIn || isStreaming}
-                  onSelect={() => {
-                    rememberFocus(menuRef.current);
-                    setProjectOpen(true);
-                  }}
-                >
-                  <ProjectsGlyph aria-hidden="true" />
-                  Add copy to project
-                </DropdownMenuItem>
-              </>
-            ) : (
-              <>
-                {compact && (
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      rememberFocus(menuRef.current);
-                      if (restrictedTemporary || !signedIn) setDialog("share-restricted");
-                      else onShare(menuRef.current);
-                    }}
-                  >
-                    <Share aria-hidden="true" />
-                    Share
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  className={compact ? "kova-mobile-secondary" : undefined}
-                  onSelect={() => openDialog("rename")}
-                >
-                  <Pencil aria-hidden="true" />
-                  Rename
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={restrictedTemporary} onSelect={onTogglePin}>
-                  {conversation.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
-                  {conversation.pinned ? "Unpin" : "Pin"}
-                </DropdownMenuItem>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger className={compact ? "kova-mobile-secondary" : undefined}>
-                    <PluginsGlyph aria-hidden="true" />
-                    Plugins
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="kova-conversation-submenu">
-                    <p className="kova-header-note">
-                      {restrictedTemporary && conversation.temporaryContext !== "personalized"
-                        ? "Connected apps are off for this temporary chat."
-                        : "Review your connected apps and their permissions."}
-                    </p>
-                    <DropdownMenuItem
-                      onSelect={() => {
-                        rememberFocus(menuRef.current);
-                        onManagePlugins(menuRef.current);
-                      }}
-                    >
-                      <PluginsGlyph aria-hidden="true" />
-                      Manage plugins
-                    </DropdownMenuItem>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                {!compact && <DropdownMenuSeparator />}
-                {(!compact || sourceInventory.attachments.length > 0) && (
-                  <DropdownMenuItem onSelect={openOutputs}>
-                    {compact ? (
-                      <Paperclip aria-hidden="true" />
-                    ) : (
-                      <LibraryGlyph aria-hidden="true" />
-                    )}
-                    {compact ? "Uploaded files" : "View files in chat"}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  disabled={isStreaming}
-                  onSelect={() =>
-                    downloadBytes(
-                      new TextEncoder().encode(exportConversationMarkdown(conversation)),
-                      "text/markdown;charset=utf-8",
-                      safeDocumentFilename(conversation.title, "md"),
-                    )
+            <Dialog open={outputsOpen} onOpenChange={setOutputsOpen}>
+              <DialogContent
+                className="kova-activity-dialog sm:max-w-lg"
+                aria-describedby={undefined}
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  if (dialogOpeningRef.current) {
+                    dialogOpeningRef.current = false;
+                    return;
                   }
-                >
-                  <Download aria-hidden="true" />
-                  Export chat
-                </DropdownMenuItem>
-                {compact && (
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      rememberFocus(menuRef.current);
-                      setFindQuery("");
-                      setFindOpen(true);
-                    }}
-                  >
-                    <Search aria-hidden="true" />
-                    Find in chat
-                  </DropdownMenuItem>
-                )}
-
-                {compact && (
-                  <DropdownMenuItem
-                    ref={phoneMoreRef}
-                    onSelect={(event) => {
-                      event.preventDefault();
-                      setPhoneMoreOpen(true);
-                      requestAnimationFrame(() => phoneBackRef.current?.focus());
-                    }}
-                  >
-                    <MoreHorizontal aria-hidden="true" />
-                    More options
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  disabled={restrictedTemporary || isStreaming}
-                  onSelect={() => {
-                    void Promise.resolve(onArchive()).then(focusAfterRemoval);
-                  }}
-                >
-                  <Archive aria-hidden="true" />
-                  Archive
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={isStreaming}
-                  className="kova-conversation-delete"
-                  onSelect={() => openDialog("delete")}
-                >
-                  <Trash2 aria-hidden="true" />
-                  Delete
-                </DropdownMenuItem>
-                {!compact && <DropdownMenuSeparator />}
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger className={compact ? "kova-mobile-secondary" : undefined}>
-                    <ProjectsGlyph aria-hidden="true" />
-                    Move to project
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="kova-conversation-submenu">
-                    <p className="kova-header-note">
-                      {restrictedTemporary
-                        ? "Temporary chats cannot be moved or copied to a project."
-                        : !signedIn
-                          ? "Sign in to copy chat text to one of your projects."
-                          : "Moving chats isn’t supported. You can copy this chat’s text to a project; attachments stay here."}
-                    </p>
-                    <DropdownMenuItem
-                      disabled={restrictedTemporary || !signedIn || isStreaming}
-                      onSelect={() => {
-                        rememberFocus(menuRef.current);
-                        setProjectOpen(true);
-                      }}
-                    >
-                      <ProjectsGlyph aria-hidden="true" />
-                      Add copy to project
-                    </DropdownMenuItem>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                {restrictedTemporary ? (
-                  <p className="kova-header-note">Temporary chats cannot be pinned or archived.</p>
-                ) : isStreaming ? (
-                  <p className="kova-header-note">
-                    Finish the response before archiving, deleting, or copying this chat.
-                  </p>
-                ) : null}
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <Dialog open={findOpen} onOpenChange={setFindOpen}>
-        <DialogContent className="sm:max-w-md kova-find-chat" onCloseAutoFocus={restoreFocus}>
-          <DialogTitle>Find in chat</DialogTitle>
-          <DialogDescription>Search text in this conversation.</DialogDescription>
-          <input
-            autoFocus
-            type="search"
-            aria-label="Find in chat"
-            className="kova-header-title-input"
-            value={findQuery}
-            onChange={(event) => setFindQuery(event.target.value)}
-          />
-          <p role="status" className="kova-header-note">
-            {findQuery.trim()
-              ? `${findMatches.length} matching message${findMatches.length === 1 ? "" : "s"}`
-              : "Enter a word or phrase."}
-          </p>
-          <div className="kova-find-results">
-            {findMatches.map((message) => (
-              <button
-                key={message.id}
-                className="kova-find-result"
-                onClick={() => {
-                  const target = document.getElementById(`message-${message.id}`);
-                  if (target) {
-                    target.tabIndex = -1;
-                    rememberFocus(target);
-                    target.scrollIntoView({ block: "center", behavior: "smooth" });
-                  }
-                  setFindOpen(false);
+                  outputsRef.current?.focus({ preventScroll: true });
                 }}
               >
-                <span>{message.role === "user" ? "You" : "KovaGPT"}</span>
-                <p>
-                  {message.content.slice(
-                    Math.max(
-                      0,
-                      message.content
-                        .toLocaleLowerCase()
-                        .indexOf(findQuery.trim().toLocaleLowerCase()) - 50,
-                    ),
-                    Math.max(
-                      0,
-                      message.content
-                        .toLocaleLowerCase()
-                        .indexOf(findQuery.trim().toLocaleLowerCase()) - 50,
-                    ) + 180,
-                  )}
-                </p>
+                <DialogTitle>Activity</DialogTitle>
+                <div className="kova-conversation-outputs kova-conversation-outputs-touch">
+                  {activityContent}
+                </div>
+              </DialogContent>
+            </Dialog>
+          </>
+        ) : (
+          <Popover
+            open={outputsOpen}
+            onOpenChange={(open) => {
+              if (open) dialogOpeningRef.current = false;
+              setOutputsOpen(open);
+            }}
+          >
+            <PopoverTrigger asChild>
+              <button
+                ref={outputsRef}
+                type="button"
+                className="kova-conversation-icon"
+                aria-label="Activity"
+                title="Activity"
+              >
+                <OutputsIcon />
               </button>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              sideOffset={10}
+              className="kova-conversation-outputs"
+              aria-label="Activity"
+              onCloseAutoFocus={(event) => {
+                if (!dialogOpeningRef.current) return;
+                event.preventDefault();
+                dialogOpeningRef.current = false;
+              }}
+            >
+              {activityContent}
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
       <Dialog
-        open={dialog !== null}
+        open={dialog === "share-restricted"}
         onOpenChange={(open) => {
           if (!open) setDialog(null);
         }}
       >
         <DialogContent className="sm:max-w-md" onCloseAutoFocus={restoreFocus}>
-          <DialogTitle>
-            {dialog === "rename"
-              ? "Rename chat"
-              : dialog === "delete"
-                ? "Delete chat?"
-                : "Sharing unavailable"}
-          </DialogTitle>
+          <DialogTitle>Sharing unavailable</DialogTitle>
           <DialogDescription>
-            {dialog === "rename"
-              ? "Choose a title for this conversation."
-              : dialog === "delete"
-                ? "Remove this chat from your history. You can undo immediately after deleting."
-                : restrictedTemporary
-                  ? "Temporary chats cannot be shared. Start a regular chat to share a conversation."
-                  : "Sign in to share this conversation."}
+            {restrictedTemporary
+              ? "Temporary chats cannot be shared. Start a regular chat to share a conversation."
+              : "Sign in to share this conversation."}
           </DialogDescription>
-          {dialog === "rename" ? (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!renameTitle.trim()) return;
-                onRename(renameTitle.trim());
-                setDialog(null);
-              }}
-            >
-              <label
-                className="sr-only"
-                htmlFor={`header-rename-${compact ? "mobile" : "desktop"}`}
-              >
-                Chat title
-              </label>
-              <input
-                id={`header-rename-${compact ? "mobile" : "desktop"}`}
-                autoFocus
-                maxLength={160}
-                className="kova-header-title-input"
-                value={renameTitle}
-                onChange={(event) => setRenameTitle(event.target.value)}
-              />
-              <div className="kova-header-dialog-buttons">
-                <Button type="button" variant="outline" onClick={() => setDialog(null)}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={!renameTitle.trim()}>
-                  Save
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <div className="kova-header-dialog-buttons">
-              <Button variant="outline" onClick={() => setDialog(null)}>
-                {dialog === "delete" ? "Cancel" : "Close"}
-              </Button>
-              {dialog === "delete" ? (
-                <Button
-                  variant="destructive"
-                  onClick={() => {
-                    setDialog(null);
-                    void Promise.resolve(onDelete()).then(focusAfterRemoval);
-                  }}
-                >
-                  Delete
-                </Button>
-              ) : null}
-            </div>
-          )}
+          <Button variant="outline" onClick={() => setDialog(null)}>
+            Close
+          </Button>
         </DialogContent>
       </Dialog>
       <Dialog
@@ -693,7 +503,7 @@ export function ConversationHeaderActions({
               ? "This chat keeps a Library reference. Open Library to access the original file."
               : selectedOutput?.kind === "text" && selectedOutput.extracted
                 ? "Extracted text from the attachment. The original file is not stored in this chat."
-                : selectedOutput?.kind === "artifact"
+                : selectedOutput?.kind === "artifact" || selectedOutput?.kind === "office"
                   ? "Generated content from this conversation."
                   : "Attachment in this conversation."}
           </DialogDescription>
@@ -738,24 +548,63 @@ export function ConversationHeaderActions({
             <Button
               variant="outline"
               className="min-h-11"
-              disabled={selectedOutput.kind === "image" && !selectedOutput.source}
-              onClick={() => downloadOutput(selectedOutput)}
+              disabled={downloading || (selectedOutput.kind === "image" && !selectedOutput.source)}
+              onClick={async () => {
+                if (selectedOutput.kind !== "office") {
+                  downloadOutput(selectedOutput);
+                  return;
+                }
+                setDownloadError(false);
+                setDownloading(true);
+                try {
+                  const { downloadDocument } = await import("@/lib/writing-export/export");
+                  await downloadDocument(
+                    selectedOutput.format,
+                    selectedOutput.name,
+                    selectedOutput.content,
+                  );
+                } catch {
+                  setDownloadError(true);
+                } finally {
+                  setDownloading(false);
+                }
+              }}
             >
               <Download className="mr-2 h-4 w-4" />
-              {selectedOutput.kind === "text" && selectedOutput.extracted
-                ? "Download extracted text"
-                : "Download"}
+              {selectedOutput.kind === "office"
+                ? `Download ${selectedOutput.label}`
+                : selectedOutput.kind === "text" && selectedOutput.extracted
+                  ? "Download extracted text"
+                  : "Download"}
             </Button>
           ) : null}
+          {downloadError && (
+            <p role="alert" className="text-sm text-destructive">
+              Could not export this file. Try downloading again.
+            </p>
+          )}
         </DialogContent>
       </Dialog>
       {selectedBrowser &&
-        (browserPresentation && signedIn && userTier !== "free" ? (
+        (browserPresentation?.active && signedIn && selectedBrowser.status === "active" ? (
           browserPresentation.renderDialog({
             activity: selectedBrowser,
             onClose: () => setSelectedBrowser(null),
             onCloseAutoFocus: restoreFocus,
           })
+        ) : signedIn &&
+          user?.id &&
+          selectedBrowser.status === "active" &&
+          selectedBrowser.browser?.previewPath &&
+          browserActivityIsFresh(selectedBrowser.browser) ? (
+          <CloudBrowserTakeover
+            key={selectedBrowser.browser.sessionId}
+            browser={selectedBrowser.browser}
+            ownerId={user.id}
+            description={selectedBrowser.label}
+            onClose={() => setSelectedBrowser(null)}
+            onCloseAutoFocus={restoreFocus}
+          />
         ) : (
           <Dialog
             open={Boolean(selectedBrowser)}
@@ -769,8 +618,8 @@ export function ConversationHeaderActions({
                 <DialogDescription>{selectedBrowser?.label}</DialogDescription>
               </DialogHeader>
               <p className="text-sm text-muted-foreground">
-                This is a recorded browser event. No live session is connected. A live preview and
-                controls appear here when a verified browser session is active.
+                This is a recorded browser event. No live session is connected. A live preview
+                appears here when a verified browser session is active.
               </p>
               <Button
                 variant="outline"
@@ -789,27 +638,6 @@ export function ConversationHeaderActions({
           onCloseAutoFocus={restoreFocus}
         />
       )}
-      {projectOpen ? (
-        <Suspense
-          fallback={
-            <p role="status" className="sr-only">
-              Loading project picker…
-            </p>
-          }
-        >
-          <ChatProjectDialog
-            open
-            conversation={conversation}
-            onOpenChange={(open) => {
-              setProjectOpen(open);
-              if (!open)
-                window.requestAnimationFrame(() =>
-                  restoreDialogFocus(returnFocusRef.current, returnUrlRef.current),
-                );
-            }}
-          />
-        </Suspense>
-      ) : null}
     </>
   );
 }

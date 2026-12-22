@@ -75,7 +75,15 @@ function helperFixture() {
 
 function clientFixture(helper = helperFixture()) {
   const calls = [];
-  const state = { owner, result: { job: null }, status: 200, retryAfter: null, fail: false };
+  const state = {
+    owner,
+    result: { job: null },
+    status: 200,
+    retryAfter: null,
+    fail: false,
+    kova: false,
+    kovaOwner: owner,
+  };
   const client = loadUiModule(
     "src/lib/account-export-client.ts",
     {
@@ -87,6 +95,10 @@ function clientFixture(helper = helperFixture()) {
             }),
           },
         },
+      },
+      "@/lib/kova-auth-browser": {
+        isKovaSessionActive: () => state.kova,
+        getCapturedKovaPrincipal: () => ({ accountId: state.kovaOwner }),
       },
       "@/integrations/supabase/config": {
         SUPABASE_BROWSER_CONFIG: { url: "https://storage.example.test" },
@@ -267,6 +279,23 @@ test("the client pins the initiating account and bounds same-origin status/reque
   aborted.abort();
   await assert.rejects(f.client.requestAccountExport(owner, "status", aborted.signal));
   assert.equal(f.calls.length, 3);
+});
+
+test("Kova-owned sessions use same-origin cookies and reject changed owners before dispatch", async () => {
+  const f = clientFixture();
+  const signal = new AbortController().signal;
+  f.state.kova = true;
+  f.state.owner = other;
+  await f.client.requestAccountExport(owner, "status", signal);
+  assert.equal(f.calls[0].init.headers["X-Kova-Owner"], owner);
+  assert.equal(f.calls[0].init.headers.Authorization, undefined);
+  assert.equal(f.calls[0].init.credentials, "same-origin");
+  f.state.kovaOwner = other;
+  await assert.rejects(
+    f.client.requestAccountExport(owner, "request", signal),
+    (error) => error.definitelyRejected && !error.dispatched,
+  );
+  assert.equal(f.calls.length, 1);
 });
 
 test("network/5xx POST outcomes remain indeterminate; auth/verification/rate rejection remains actionable", async () => {

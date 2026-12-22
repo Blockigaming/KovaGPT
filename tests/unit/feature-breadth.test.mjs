@@ -48,12 +48,13 @@ test("conversation outline derives only real prompts and headings", () => {
   assert.match(outline, /Conversation outline/);
 });
 
-test("structured charts support inspection, switching, and export without code execution", () => {
+test("structured charts support inline visualization without code execution", () => {
   const chart = read("src/components/ChatChart.tsx");
   const chartUtils = read("src/components/chat-chart-utils.ts");
   for (const type of ["bar", "line", "pie", "donut", "scatter"])
     assert.match(chartUtils, new RegExp(`\\"${type}\\"`));
-  assert.match(chart, /chartToCsv/);
+  assert.match(chartUtils, /chartToCsv/);
+  assert.doesNotMatch(chart, /<button\b|<Select\b/);
   assert.match(chart, /<table/);
   assert.doesNotMatch(chart, /eval\(|dangerouslySetInnerHTML/);
 });
@@ -67,8 +68,7 @@ test("heavy chart and artifact workspaces are loaded only when a response needs 
 
 test("eligible assistant outputs open the Result workspace with their original context", () => {
   const message = read("src/components/ChatMessage.tsx");
-  assert.match(message, /Open code result/);
-  assert.match(message, /Open writing result/);
+  assert.doesNotMatch(message, /Edit in Canvas|Compare versions/);
   assert.match(message, /<ArtifactEditor/);
   const opener = message.slice(
     message.indexOf("const openResult ="),

@@ -2,27 +2,19 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { requiresAppAccount } from "@/lib/app-access-policy.mjs";
+import { RouteLoading } from "@/components/RouteLoading";
 
 const AccountWelcome = lazy(() => import("./AccountWelcome"));
-function SessionLoading() {
-  return (
-    <main id="main-content" className="kova-session-loading" aria-busy="true">
-      <strong>KovaGPT</strong>
-      <span role="status">
-        <i className="kova-session-spinner" aria-hidden="true" />
-        Getting your space ready…
-      </span>
-    </main>
-  );
-}
 export function AppAccountGate({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { isLoaded, isSignedIn } = useUser();
   if (!requiresAppAccount(pathname) || (isLoaded && isSignedIn)) return children;
-  if (!isLoaded) return <SessionLoading />;
+  // The account dialog already renders the destination while authentication is pending.
+  if (!isLoaded) return <div aria-busy="true" className="min-h-dvh bg-background" />;
+  const fallback = <RouteLoading pathname={pathname} />;
   return (
-    <Suspense fallback={<SessionLoading />}>
-      <AccountWelcome />
+    <Suspense fallback={fallback}>
+      <AccountWelcome pending={false} />
     </Suspense>
   );
 }

@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-const source = readFileSync(new URL("../../src/routes/index.tsx", import.meta.url), "utf8");
-test("jump control anchors above the growing composer instead of viewport coordinates", () => {
-  assert.match(source, /relative shrink-0 lg:pb-2 lg:pt-2[\s\S]*?showJumpToLatest &&/);
-  const button = source.slice(
-    source.indexOf("{showJumpToLatest && ("),
-    source.indexOf("{editingMessage?.conversationId"),
-  );
-  assert.match(button, /absolute bottom-full/);
-  assert.match(button, /<Button\s+variant="ghost"\s+size="sm"/);
-  assert.match(button, /z-20 mb-2 -translate-x-1\/2/);
-  assert.doesNotMatch(button, /fixed|bottom-28/);
-  assert.match(button, /el.scrollTo\(\{ top: el.scrollHeight, behavior: "smooth" \}\)/);
+
+const route = readFileSync(new URL("../../src/routes/index.tsx", import.meta.url), "utf8");
+const transcript = readFileSync(
+  new URL("../../src/components/ActiveChatTranscript.tsx", import.meta.url),
+  "utf8",
+);
+
+test("the transcript remains keyboard-scrollable and follows replies near the bottom", () => {
+  assert.doesNotMatch(route, /jumpToLatestButton|Jump to latest message/);
+  assert.doesNotMatch(transcript, /showJumpToLatest|Jump to latest message/);
+  assert.match(transcript, /data-chat-transcript="true"\s+tabIndex=\{-1\}/);
+  assert.match(transcript, /if \(nearBottomRef.current\)/);
+  assert.match(transcript, /scrollTo\(\{ top: el.scrollHeight, behavior: "auto" \}\)/);
 });

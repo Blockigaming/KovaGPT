@@ -1,32 +1,20 @@
-import { getSubscriptionSummary, createPortalSession } from "@/utils/payments.functions";
-import { BILLING_ENV } from "@/lib/billing-plans";
-import { parseAllowedBillingPortalUrl } from "@/lib/billing-portal-url.mjs";
-import { createFileRoute } from "@tanstack/react-router";
+import "@/components/public/public-foundation.css";
+import "@/components/public/pricing-review.css";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Check } from "lucide-react";
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { useUser, useClerkSafe as useClerk } from "@/components/auth/ClerkSafe";
-import { useStripeCheckout } from "@/hooks/useStripeCheckout";
+import { useState, type MouseEvent as ReactMouseEvent } from "react";
 import { EnterpriseContactDialog } from "@/components/EnterpriseContactDialog";
-import { PublicShell } from "@/components/public/PublicShell";
 import { PlanComparison } from "@/components/public/PlanComparison";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { PublicShell } from "@/components/public/PublicShell";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
+import { TEAM_PRICES } from "@/lib/team-billing-policy.mjs";
 import {
-  INTRODUCTORY_OFFER_CHECKOUT_REVIEW,
-  INTRODUCTORY_OFFER_HISTORY,
-  INTRODUCTORY_OFFER_EXISTING,
-  introductoryOfferForTier,
-} from "@/lib/introductory-offer";
+  WORKPLACE_REQUIREMENTS,
+  ENTERPRISE_REQUIREMENTS,
+  ENTERPRISE_API_CREDIT_COPY,
+} from "@/lib/workplace-offerings.mjs";
 
 const PRICING_TIERS = ["free", "plus", "pro"] as const;
-const MONTHLY_INTRO_NOTE =
-  "Eligible accounts: 50% off the first paid month, once per account. Regular monthly pricing follows.";
 
 function displayPrice(monthlyPriceUsd: number): string {
   return monthlyPriceUsd === 0 ? "$0" : `$${monthlyPriceUsd}`;
@@ -96,7 +84,7 @@ export const Route = createFileRoute("/pricing")({
               name: "Can I cancel anytime?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "Open Billing in Settings to see the available subscription-management options and their effective dates.",
+                text: "Open Subscriptions in Settings to review cancellation and subscription-management options in Stripe.",
               },
             },
             {
@@ -112,7 +100,7 @@ export const Route = createFileRoute("/pricing")({
               name: "Can I switch plans?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "If plan switching is supported, you can manage your subscription from your account settings.",
+                text: "Choose a plan on Pricing, then review the supported plan change and renewal details securely in Stripe.",
               },
             },
             {
@@ -120,7 +108,7 @@ export const Route = createFileRoute("/pricing")({
               name: "Do unused credits roll over?",
               acceptedAnswer: {
                 "@type": "Answer",
-                text: "Published daily allowances reset rather than rolling over.",
+                text: "Unused allowances do not roll over. Reset schedules appear in Usage.",
               },
             },
           ],
@@ -131,110 +119,11 @@ export const Route = createFileRoute("/pricing")({
 });
 
 function PricingPage() {
-  const starting = useRef(false);
-  const currentOwner = useRef<string | null>(null);
-  const [startError, setStartError] = useState<string | null>(null);
-  const [startingCheckout, setStartingCheckout] = useState(false);
+  const [planType, setPlanType] = useState<"individual" | "organizations">("individual");
   const [enterpriseOpen, setEnterpriseOpen] = useState(false);
-  const [checkoutStatus, setCheckoutStatus] = useState<"idle" | "loading" | "loaded" | "error">(
-    "idle",
-  );
-  const checkoutRegionRef = useRef<HTMLDivElement>(null);
-  const checkoutReturnFocusRef = useRef<HTMLButtonElement | null>(null);
-  const { user, isSignedIn, isLoaded } = useUser();
-  const { openSignIn } = useClerk();
-  const { openCheckout, closeCheckout, isOpen, checkoutElement } = useStripeCheckout();
-
-  currentOwner.current = isLoaded && isSignedIn ? (user?.id ?? null) : null;
-  useEffect(
-    () => () => {
-      currentOwner.current = null;
-    },
-    [],
-  );
-  useEffect(() => {
-    closeCheckout();
-    setStartError(null);
-  }, [user?.id, isSignedIn, closeCheckout]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      setCheckoutStatus("idle");
-      return;
-    }
-
-    const region = checkoutRegionRef.current;
-    if (!region) return;
-
-    const updateStatus = () => {
-      const state = region
-        .querySelector<HTMLElement>("[data-checkout-state]")
-        ?.getAttribute("data-checkout-state");
-      if (state === "error") {
-        setCheckoutStatus("error");
-      } else if (state === "loaded") {
-        setCheckoutStatus("loaded");
-      } else {
-        setCheckoutStatus("loading");
-      }
-    };
-
-    updateStatus();
-    const observer = new MutationObserver(updateStatus);
-    observer.observe(region, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["data-checkout-state"],
-    });
-    return () => observer.disconnect();
-  }, [isOpen]);
-
-  const startCheckout = async (priceId: string, trigger: HTMLButtonElement) => {
-    if (!isLoaded || starting.current) return;
-    if (!isSignedIn || !user?.id) {
-      openSignIn();
-      return;
-    }
-    const capturedOwner = user.id;
-    starting.current = true;
-    setStartingCheckout(true);
-    setStartError(null);
-    checkoutReturnFocusRef.current = trigger;
-    try {
-      const summary = await getSubscriptionSummary({ data: { environment: BILLING_ENV } });
-      if (currentOwner.current !== capturedOwner) return;
-      if (summary.billingConflict || summary.inherited) {
-        setStartError(
-          "Review your current subscription in Settings → Billing before changing plans.",
-        );
-        return;
-      }
-      if (summary.activeSubscriptionCount > 0) {
-        if (!summary.billingPortalAvailable) {
-          setStartError("Plan management is temporarily unavailable. Please contact support.");
-          return;
-        }
-        const result = await createPortalSession({ data: {} });
-        if (currentOwner.current !== capturedOwner) return;
-        if ("error" in result) {
-          setStartError(result.error);
-          return;
-        }
-        const url = parseAllowedBillingPortalUrl(result.url);
-        if (!url) throw new Error("Invalid portal URL");
-        window.location.assign(url);
-        return;
-      }
-      setCheckoutStatus("loading");
-      openCheckout({ priceId, customerEmail: user.email, userId: capturedOwner });
-    } catch {
-      if (currentOwner.current === capturedOwner)
-        setStartError("Billing status couldn’t be verified. Try again before starting checkout.");
-    } finally {
-      starting.current = false;
-      setStartingCheckout(false);
-    }
+  const navigate = useNavigate();
+  const startCheckout = (priceId: string) => {
+    void navigate({ to: "/subscribe" as never, search: { plan: priceId } as never });
   };
 
   return (
@@ -242,15 +131,11 @@ function PricingPage() {
       <main
         id="main-content"
         tabIndex={-1}
+        data-billing-page
         data-ui-reference="chatgpt-pricing"
-        className="kova-secondary-page kova-pricing-page mx-auto w-full max-w-6xl flex-1 px-5 py-14 sm:px-6 sm:py-20"
+        className="kova-secondary-page kova-pricing-page pricing-review"
       >
-        {(startError || startingCheckout) && (
-          <p role={startError ? "alert" : "status"} className="mx-auto mb-6 max-w-2xl text-center">
-            {startError ?? "Checking your current plan…"}
-          </p>
-        )}
-        <section aria-labelledby="pricing-title" className="mx-auto max-w-3xl text-center">
+        <section aria-labelledby="pricing-title" className="pricing-intro">
           <p className="mb-4 text-sm font-semibold text-muted-foreground">Plans and pricing</p>
           <h1
             id="pricing-title"
@@ -261,188 +146,139 @@ function PricingPage() {
           <p className="mx-auto max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
             Choose the plan that fits how you work. Some features depend on connected services.
           </p>
+          <div role="group" aria-label="Plan types" className="pricing-plan-switch">
+            {(
+              [
+                ["individual", "Individual"],
+                ["organizations", "Business & Enterprise"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={planType === value}
+                onClick={() => setPlanType(value)}
+                className="rounded-full px-4 py-2 text-sm font-medium transition-colors hover:bg-background/60 aria-pressed:bg-background sm:px-6"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </section>
 
-        <section
-          aria-label="First-month offer"
-          className="kova-pricing-offer mx-auto mt-8 max-w-3xl space-y-2 border-y border-border py-4 text-sm leading-6"
-        >
-          <h2 className="font-semibold">First-month offer</h2>
-          <p>{MONTHLY_INTRO_NOTE}</p>
-          <details className="text-muted-foreground">
-            <summary className="cursor-pointer py-2 text-sm">Offer details and eligibility</summary>
-            <div className="space-y-3 pt-2">
-              <p>{INTRODUCTORY_OFFER_CHECKOUT_REVIEW}</p>
-              <p>{INTRODUCTORY_OFFER_HISTORY}</p>
-              <p>{INTRODUCTORY_OFFER_EXISTING}</p>
-            </div>
-          </details>
-        </section>
+        {planType === "individual" ? (
+          <>
+            <section
+              aria-label="KovaGPT plans"
+              className="pricing-plan-grid grid items-stretch md:grid-cols-3"
+            >
+              <PlanCard
+                name="Kova Free"
+                planId="free"
+                price={displayPrice(CAPABILITY_REGISTRY.plans.free.monthlyPriceUsd)}
+                period="forever"
+                taxNotice="+ no applicable tax"
+                description={CAPABILITY_REGISTRY.plans.free.description}
+                cta="Free plan"
+                ctaDisabled
+                features={CAPABILITY_REGISTRY.plans.free.features}
+              />
 
-        <section
-          aria-label="KovaGPT plans"
-          className="mt-12 grid items-stretch gap-5 md:grid-cols-2 xl:grid-cols-4"
-        >
-          <PlanCard
-            name={CAPABILITY_REGISTRY.plans.free.name}
-            price={displayPrice(CAPABILITY_REGISTRY.plans.free.monthlyPriceUsd)}
-            period="forever"
-            description={CAPABILITY_REGISTRY.plans.free.description}
-            cta="Free plan"
-            ctaDisabled
-            features={CAPABILITY_REGISTRY.plans.free.features}
-          />
+              <PlanCard
+                name="Kova Plus"
+                planId="plus"
+                price={displayPrice(CAPABILITY_REGISTRY.plans.plus.monthlyPriceUsd)}
+                period="/ month"
+                taxNotice="+ applicable tax"
+                description={CAPABILITY_REGISTRY.plans.plus.description}
+                cta="Upgrade to Plus"
+                highlight
+                onCta={() => startCheckout(CAPABILITY_REGISTRY.plans.plus.lookupKey!)}
+                features={CAPABILITY_REGISTRY.plans.plus.features}
+              />
 
-          <PlanCard
-            name={CAPABILITY_REGISTRY.plans.plus.name}
-            price={displayPrice(CAPABILITY_REGISTRY.plans.plus.monthlyPriceUsd)}
-            period="/ month"
-            taxNotice
-            description={CAPABILITY_REGISTRY.plans.plus.description}
-            cta="Start Plus"
-            highlight
-            note={MONTHLY_INTRO_NOTE}
-            paymentNote={`If eligible: ${introductoryOfferForTier("plus")!.paymentCopy}`}
-            onCta={(event) =>
-              startCheckout(CAPABILITY_REGISTRY.plans.plus.lookupKey!, event.currentTarget)
-            }
-            features={CAPABILITY_REGISTRY.plans.plus.features}
-          />
+              <PlanCard
+                name="Kova Pro"
+                planId="pro"
+                price={displayPrice(CAPABILITY_REGISTRY.plans.pro.monthlyPriceUsd)}
+                period="/ month"
+                taxNotice="+ applicable tax"
+                description={CAPABILITY_REGISTRY.plans.pro.description}
+                cta="Upgrade to Pro"
+                onCta={() => startCheckout(CAPABILITY_REGISTRY.plans.pro.lookupKey!)}
+                features={CAPABILITY_REGISTRY.plans.pro.features}
+              />
+            </section>
+            <p className="pricing-checkout-note">
+              Stripe hosts checkout. Review your payment, renewal price, tax, and available payment
+              methods before purchase.
+            </p>
+            <PlanComparison detailed />
+          </>
+        ) : (
+          <OrganizationPlans onContact={() => setEnterpriseOpen(true)} />
+        )}
 
-          <PlanCard
-            name={CAPABILITY_REGISTRY.plans.pro.name}
-            price={displayPrice(CAPABILITY_REGISTRY.plans.pro.monthlyPriceUsd)}
-            period="/ month"
-            taxNotice
-            description={CAPABILITY_REGISTRY.plans.pro.description}
-            cta="Upgrade to Pro"
-            note={MONTHLY_INTRO_NOTE}
-            paymentNote={`If eligible: ${introductoryOfferForTier("pro")!.paymentCopy}`}
-            onCta={(event) =>
-              startCheckout(CAPABILITY_REGISTRY.plans.pro.lookupKey!, event.currentTarget)
-            }
-            features={CAPABILITY_REGISTRY.plans.pro.features}
-          />
-
-          <PlanCard
-            name={CAPABILITY_REGISTRY.enterprise.name}
-            price={CAPABILITY_REGISTRY.enterprise.priceLabel}
-            period="annual agreement"
-            description={CAPABILITY_REGISTRY.enterprise.description}
-            cta="Contact sales"
-            enterprise
-            onCta={() => setEnterpriseOpen(true)}
-            features={CAPABILITY_REGISTRY.enterprise.features}
-          />
-        </section>
-
-        <p className="mx-auto mt-8 max-w-2xl text-center text-sm leading-6 text-muted-foreground">
-          Plus and Pro are eligible for one-shot hosted Agent and approved-public-page Browser tasks
-          in Work when the OpenAI service is configured and available. Usage limits apply.
-          Interactive Work browser runs are currently unavailable. Paying OpenAI separately does not
-          change your Kova plan.
-        </p>
-
-        <p className="mx-auto mt-8 max-w-2xl text-center text-xs leading-5 text-muted-foreground">
-          Stripe hosts checkout. Confirm the introductory discount eligibility, first-month amount,
-          regular renewal price and date, tax, and available payment methods before purchase.
-        </p>
-
-        <p className="mx-auto mt-5 max-w-2xl text-center text-xs leading-5 text-muted-foreground">
-          Published daily allowances are listed above. Provider outages, maintenance, and account
-          eligibility can still limit a feature.
-        </p>
-
-        <PlanComparison />
-
-        <section aria-labelledby="pricing-faq-title" className="mt-20 border-t border-border pt-12">
+        <section aria-labelledby="pricing-faq-title" className="pricing-faq">
           <h2 id="pricing-faq-title" className="text-2xl font-semibold tracking-[-0.02em]">
             Pricing FAQ
           </h2>
-          <div className="mt-7 grid gap-x-10 gap-y-8 text-sm sm:grid-cols-2">
-            <article className="border-t border-border pt-5">
-              <h3 className="font-medium mb-1">Can I cancel anytime?</h3>
+          <div className="pricing-faq-grid">
+            <details className="pricing-faq-item">
+              <summary>
+                Can I cancel anytime?
+                <span aria-hidden="true" />
+              </summary>
               <p className="leading-6 text-muted-foreground">
                 Open Billing in Settings to see the options available for your subscription and when
                 a change takes effect.
               </p>
-            </article>
-            <article className="border-t border-border pt-5">
-              <h3 className="font-medium mb-1">What happens if I hit my limit?</h3>
+            </details>
+            <details className="pricing-faq-item">
+              <summary>
+                What happens if I hit my limit?
+                <span aria-hidden="true" />
+              </summary>
               <p className="leading-6 text-muted-foreground">
-                You can wait until your limit resets or upgrade to a higher plan for more usage.
+                Chat pauses when your plan allowance is used. Usage varies with the model and task.
+                Check Usage for your next refresh, or choose an eligible plan for more capacity.
               </p>
-            </article>
-            <article className="border-t border-border pt-5">
-              <h3 className="font-medium mb-1">Can I switch plans?</h3>
+            </details>
+            <details className="pricing-faq-item">
+              <summary>
+                Can I switch plans?
+                <span aria-hidden="true" />
+              </summary>
               <p className="leading-6 text-muted-foreground">
                 Available plan changes appear in Billing. Review the portal or checkout confirmation
                 for timing and price before accepting.
               </p>
-            </article>
-            <article className="border-t border-border pt-5">
-              <h3 className="font-medium mb-1">Do unused credits roll over?</h3>
+            </details>
+            <details className="pricing-faq-item">
+              <summary>
+                Do unused credits roll over?
+                <span aria-hidden="true" />
+              </summary>
               <p className="leading-6 text-muted-foreground">
-                Published daily allowances reset rather than rolling over.
+                Unused allowances do not roll over. Reset schedules appear in Usage.
               </p>
-            </article>
+            </details>
           </div>
         </section>
       </main>
 
-      <EnterpriseContactDialog open={enterpriseOpen} onOpenChange={setEnterpriseOpen} />
-
-      <Dialog open={isOpen} onOpenChange={(open) => !open && closeCheckout()}>
-        <DialogContent
-          constrainToViewport={false}
-          style={{
-            inset: 0,
-            width: "100vw",
-            maxWidth: "100vw",
-            height: "100dvh",
-            maxHeight: "100dvh",
-            transform: "none",
-            translate: "none",
-            borderRadius: 0,
-          }}
-          className="gap-0 overflow-hidden p-0 sm:p-0 [&>button]:h-11 [&>button]:w-11"
-          onCloseAutoFocus={(event) => {
-            const trigger = checkoutReturnFocusRef.current;
-            if (!trigger?.isConnected) return;
-            event.preventDefault();
-            requestAnimationFrame(() => trigger.focus());
-          }}
-        >
-          <DialogHeader className="border-b border-border px-6 py-5 pr-16">
-            <DialogTitle>Secure checkout</DialogTitle>
-            <DialogDescription>
-              Checkout is hosted by Stripe. Review the final terms before purchase.
-            </DialogDescription>
-          </DialogHeader>
-          <p className="sr-only" role="status" aria-live="polite">
-            {checkoutStatus === "loading"
-              ? "Loading secure checkout"
-              : checkoutStatus === "loaded"
-                ? "Secure checkout loaded"
-                : checkoutStatus === "error"
-                  ? "Checkout unavailable"
-                  : ""}
-          </p>
-          <div
-            ref={checkoutRegionRef}
-            aria-busy={checkoutStatus === "loading"}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-          >
-            {checkoutElement}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <EnterpriseContactDialog
+        open={enterpriseOpen}
+        onOpenChange={setEnterpriseOpen}
+        layout="pricing"
+      />
     </PublicShell>
   );
 }
 
 type CardProps = {
   name: string;
+  planId: string;
   price: string;
   period: string;
   description: string;
@@ -453,12 +289,13 @@ type CardProps = {
   highlight?: boolean;
   enterprise?: boolean;
   ctaDisabled?: boolean;
-  taxNotice?: boolean;
+  taxNotice?: string;
   onCta?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
 };
 
 function PlanCard({
   name,
+  planId,
   price,
   period,
   description,
@@ -474,8 +311,8 @@ function PlanCard({
 }: CardProps) {
   return (
     <article
-      id={name.toLowerCase()}
-      data-pricing-plan={name.toLowerCase()}
+      id={planId}
+      data-pricing-plan={planId}
       data-ui-reference="chatgpt-pricing-plan-card"
       className={`kova-plan-card relative grid rounded-2xl md:row-span-6 md:h-full md:grid-rows-subgrid border p-6 ${
         enterprise
@@ -490,11 +327,11 @@ function PlanCard({
       </div>
       <div className="flex flex-col justify-start md:min-h-[3.25rem]">
         <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-          <span className="text-[40px] font-medium leading-[48px]">{price}</span>
+          <span className="pricing-price-value">{price}</span>
           <span className="text-sm leading-5 text-muted-foreground">{period}</span>
         </div>
         {taxNotice ? (
-          <span className="mt-1 text-xs leading-4 text-muted-foreground">+ applicable tax</span>
+          <span className="mt-1 text-xs leading-4 text-muted-foreground">{taxNotice}</span>
         ) : null}
       </div>
       <p className="text-sm leading-6 text-muted-foreground md:pt-2">
@@ -506,7 +343,7 @@ function PlanCard({
         type="button"
         onClick={onCta}
         disabled={ctaDisabled}
-        className={`inline-flex h-11 w-full items-center justify-center rounded-full border px-4 text-sm font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+        className={`inline-flex min-h-[45px] w-full items-center justify-center rounded-full border px-4 text-sm font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
           highlight
             ? "border-foreground bg-foreground text-background hover:opacity-90"
             : enterprise
@@ -517,7 +354,7 @@ function PlanCard({
         {cta}
       </button>
       <div className="my-auto h-px bg-border" aria-hidden="true" />
-      <ul className="flex min-h-0 flex-col gap-3 text-sm md:justify-around md:pt-4">
+      <ul className="flex min-h-0 flex-col gap-3 rounded-[18px] border border-border bg-muted/25 p-4 text-sm">
         {features.map((f) => (
           <li key={f} className="flex items-start gap-2">
             <Check className="mt-0.5 h-4 w-4 shrink-0 text-foreground" aria-hidden="true" />
@@ -526,5 +363,107 @@ function PlanCard({
         ))}
       </ul>
     </article>
+  );
+}
+
+const teamTopics = WORKPLACE_REQUIREMENTS;
+const enterpriseTopics = ENTERPRISE_REQUIREMENTS;
+
+function OrganizationPlans({ onContact }: { onContact: () => void }) {
+  return (
+    <section className="pricing-organization" aria-labelledby="organization-plans-title">
+      <h2 id="organization-plans-title" className="text-center text-3xl font-semibold">
+        Plans that grow with you
+      </h2>
+      <p className="mx-auto mt-3 max-w-xl text-center text-sm text-muted-foreground">
+        Choose Business seats, or contact sales for a custom Enterprise agreement.
+      </p>
+      <div className="pricing-organization-grid">
+        <article className="pricing-organization-card">
+          <div>
+            <p className="text-sm text-muted-foreground">1+ members (planned)</p>
+            <h3 className="mt-1 text-2xl font-semibold">Business</h3>
+            <p className="mt-1 text-muted-foreground">Predictable usage per seat</p>
+          </div>
+          <div className="pricing-seat-grid">
+            {[
+              {
+                name: "Standard seat",
+                annual: TEAM_PRICES.standard_year.amount / 1200,
+                monthly: TEAM_PRICES.standard_month.amount / 100,
+                description: "All Kova models with shared team billing",
+              },
+              {
+                name: "Premium seat",
+                annual: TEAM_PRICES.premium_year.amount / 1200,
+                monthly: TEAM_PRICES.premium_month.amount / 100,
+                description: "5× Standard metered usage",
+              },
+            ].map(({ name, annual, monthly, description }) => (
+              <div key={name} className="pricing-seat-box text-left">
+                <h4 className="font-medium">{name}</h4>
+                <p className="mt-2">
+                  <strong className="text-2xl">${annual}</strong> / seat / mo
+                </p>
+                <p className="text-xs text-muted-foreground">Billed annually</p>
+                <p className="mt-2 text-sm">${monthly} / seat / mo when billed monthly</p>
+                <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+              </div>
+            ))}
+          </div>
+          <p className="text-left text-sm text-muted-foreground">
+            Choose seats and member email addresses at checkout, then manage invitations and billing
+            in your Business workspace.
+          </p>
+          <p className="pricing-policy-note">
+            Current self-service checkout supports 2–150 seats. Single-member workspaces and removal
+            of the fixed membership cap are planned.
+          </p>
+          <OrganizationTopics topics={teamTopics} />
+          <Link
+            to="/team"
+            className="mt-auto inline-flex min-h-11 items-center justify-center rounded-full border border-border px-5 font-medium hover:bg-accent"
+          >
+            Get Business
+          </Link>
+        </article>
+        <article className="pricing-organization-card">
+          <div>
+            <p className="text-sm text-muted-foreground">1+ members</p>
+            <h3 className="mt-1 text-2xl font-semibold">Enterprise</h3>
+            <p className="mt-1 text-muted-foreground">Flexible pooled usage</p>
+          </div>
+          <div className="pricing-seat-box text-left">
+            <p className="text-lg font-semibold">Custom pricing</p>
+            <p className="mt-2 text-sm text-muted-foreground">{ENTERPRISE_API_CREDIT_COPY}</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              One agreed workspace price includes member invitations within the contracted capacity.
+              Everything planned for Business, plus the Enterprise scope below.
+            </p>
+          </div>
+          <OrganizationTopics topics={enterpriseTopics} />
+          <button
+            type="button"
+            onClick={onContact}
+            className="mt-auto min-h-11 rounded-full border border-border px-5 font-medium hover:bg-accent"
+          >
+            Contact sales about Enterprise
+          </button>
+        </article>
+      </div>
+    </section>
+  );
+}
+
+function OrganizationTopics({ topics }: { topics: readonly string[] }) {
+  return (
+    <div>
+      <h4 className="text-sm font-semibold">Planned capabilities</h4>
+      <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+        {topics.map((topic) => (
+          <li key={topic}>{topic}</li>
+        ))}
+      </ul>
+    </div>
   );
 }

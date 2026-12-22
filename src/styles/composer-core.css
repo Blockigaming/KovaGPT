@@ -58,10 +58,8 @@
   outline: 2px solid var(--foreground);
   outline-offset: -2px;
 }
-.kova-composer-plugins {
-  border-top: 1px solid var(--border);
+.kova-composer-menu-group .kova-composer-plugins {
   margin-top: 0.375rem;
-  padding-top: 0.5rem;
 }
 .kova-composer-plugins h3 {
   margin: 0.25rem 0.75rem 0.375rem;
@@ -153,7 +151,7 @@
   padding-block: 6px;
   border-radius: var(--kova-radius-compact);
 }
-@media (any-pointer: coarse), (max-width: 1023px) {
+@media (width < 1024px) {
   .kova-model-trigger,
   .kova-composer-action,
   .kova-composer-plugin {
@@ -162,7 +160,7 @@
 }
 
 /* Two columns keep touch-sized attachment actions inside a short popup. */
-@media (any-pointer: coarse) and (min-width: 768px) {
+@media (768px <= width < 1024px) and (any-pointer: coarse) {
   .kova-composer-menu.spec400-attach-menu {
     width: 22rem;
   }
@@ -251,4 +249,210 @@
 }
 .dark .kova-composer-plugin small[data-coming-soon] {
   color: #fcd34d;
+}
+
+.kova-drawing-dialog {
+  gap: 12px;
+}
+.kova-drawing-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.kova-drawing-toolbar button {
+  min-width: 40px;
+  min-height: 40px;
+}
+.kova-drawing-toolbar button[aria-pressed="true"] {
+  background: var(--accent);
+}
+.kova-drawing-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 13px;
+}
+.kova-drawing-size input {
+  width: 100px;
+}
+.kova-drawing-canvas {
+  background: #202020;
+  width: min(100%, calc(48dvh * 1.5));
+  margin-inline: auto;
+  max-height: none;
+  aspect-ratio: 3 / 2;
+}
+.kova-drawing-colors {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.kova-drawing-colors button,
+.kova-drawing-colors input {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--ink-color);
+}
+.kova-drawing-colors button[aria-pressed="true"] {
+  border-color: var(--ring);
+  outline: 2px solid var(--background);
+  outline-offset: -4px;
+}
+.kova-drawing-colors button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (width < 1024px) and (pointer: coarse) {
+  .kova-drawing-toolbar button,
+  .kova-drawing-colors button,
+  .kova-drawing-colors input {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+[data-slot="popover-content"].kova-composer-menu {
+  border: 0;
+  border-radius: 18px;
+  background: var(--popover);
+}
+
+[data-slot="popover-content"].kova-composer-full-menu {
+  width: var(--radix-popover-trigger-width);
+  max-width: calc(100vw - 16px);
+}
+
+@media (hover: hover) {
+  .kova-composer-projects .kova-composer-project-action:not(:disabled):hover {
+    background: var(--kova-signed-in-sidebar-active);
+    color: var(--popover-foreground);
+  }
+}
+
+.kova-composer-menu-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding-inline: 10px;
+}
+
+.kova-composer-menu-search svg,
+.kova-composer-image-glyph,
+.kova-composer-library-glyph {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.kova-composer-menu-search svg {
+  color: var(--muted-foreground);
+}
+
+.kova-composer-image-glyph {
+  color: #ffdc78;
+  background: #167d9f;
+  border-radius: 5px;
+}
+
+.kova-composer-image-glyph svg,
+.kova-composer-library-glyph svg {
+  width: 100%;
+  height: 100%;
+}
+
+.kova-composer-library-glyph {
+  color: var(--muted-foreground);
+  filter: drop-shadow(2px -2px 0 color-mix(in srgb, currentColor 45%, transparent));
+}
+
+.kova-composer-web-glyph {
+  color: #27b9ed;
+}
+
+.kova-composer-full-menu .kova-composer-action small,
+.kova-composer-full-menu .kova-composer-plugin small {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.kova-composer-full-menu .kova-composer-action[data-highlighted="true"] {
+  background: var(--accent);
+}
+
+.spec400-composer[data-long-draft="true"] .spec400-composer-plus {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-start: 6px;
+}
+
+.spec400-composer[data-long-draft="true"] .spec400-input-region {
+  padding-inline-start: 42px;
+}
+
+@media (max-width: 480px) {
+  .kova-composer-full-menu .kova-composer-action,
+  .kova-composer-full-menu .kova-composer-plugin {
+    column-gap: 8px;
+  }
+
+  .kova-composer-full-menu .kova-composer-action small,
+  .kova-composer-full-menu .kova-composer-plugin small {
+    font-size: 0.75rem;
+  }
+}
+
+.kova-composer-menu-search input {
+  min-width: 0;
+  min-height: 36px;
+  font-size: 16px;
+  line-height: 24px;
+  caret-color: var(--foreground);
+}
+.kova-composer-menu-section {
+  display: grid;
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+}
+
+.kova-composer-action .kova-output-menu-icon[data-format="docx"] {
+  color: #4285f4;
+}
+.kova-composer-action .kova-output-menu-icon[data-format="pptx"] {
+  color: #d97706;
+}
+.kova-composer-action .kova-output-menu-icon[data-format="xlsx"] {
+  color: #2c9b65;
+}
+.kova-composer-full-menu {
+  max-height: min(var(--radix-popover-content-available-height, 100dvh), calc(100dvh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Plugin search now lives in the composer menu. While typing, position that
+   same menu inside the real keyboard-reduced viewport on phones and tablets. */
+@media (width < 1024px) {
+  :root[data-kova-keyboard] [data-radix-popper-content-wrapper]:has(> .kova-composer-full-menu) {
+    position: fixed !important;
+    inset: calc(var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2) auto auto 50% !important;
+    transform: translate(-50%, -50%) !important;
+    margin: 0 !important;
+    width: max-content !important;
+    height: max-content !important;
+    max-width: calc(100vw - 32px) !important;
+    max-height: calc(var(--kova-visible-height, 100dvh) - 32px) !important;
+  }
+  :root[data-kova-keyboard] [data-radix-popper-content-wrapper] > .kova-composer-full-menu {
+    max-width: calc(100vw - 32px) !important;
+    max-height: calc(var(--kova-visible-height, 100dvh) - 32px) !important;
+  }
 }

@@ -1,3 +1,4 @@
+import { validateHostedGitHubLoginRedirect } from "../../src/lib/hosted-github-login-redirect.mjs";
 import assert from "node:assert/strict";
 import { authRetryDelay } from "../../src/lib/auth-retry-delay.mjs";
 import test from "node:test";
@@ -233,6 +234,10 @@ function loginSurface(dialog, options = {}) {
   const events = [];
   const owned = options.owned !== false;
   const modules = {
+    "@/lib/hosted-github-login-redirect.mjs": { validateHostedGitHubLoginRedirect },
+    "@/integrations/supabase/config": {
+      SUPABASE_BROWSER_CONFIG: { url: "https://fixture.supabase.co" },
+    },
     "@/lib/kova-auth-browser": {
       browserKovaAuthEnabled: () => owned,
       browserKovaAuthMode: () => (owned ? "kova" : "supabase"),
@@ -269,8 +274,13 @@ function loginSurface(dialog, options = {}) {
     "@/lib/auth-retry-delay.mjs": { authRetryDelay },
     "@/lib/utils": { cn: (...args) => args.filter(Boolean).join(" ") },
     "@/assets/plugins/github.svg": { default: "github.svg" },
+    "@/components/auth/GoogleIcon": { GoogleIcon: "google-icon" },
+    "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
+    "@/lib/hosted-native-oauth": { usesNativeHostedOAuth: () => false },
+    "@/lib/google-oauth-browser": { isOwnedGoogleConfigured: () => false },
     "@/components/NovaLogo": { NovaLogo: "logo" },
     "@/components/auth/ForgotPasswordDialog": { ForgotPasswordDialog: "forgot" },
+    "@/components/auth/ClerkSafe": { useUser: () => ({ isLoaded: true }) },
     "@/hooks/useAuthProviders": {
       useAuthProviders: () => ({ resolved: !owned, passkeys: !owned, google: false }),
     },
@@ -297,7 +307,11 @@ function loginSurface(dialog, options = {}) {
     {
       modules,
       globals: {
+        requestAnimationFrame: () => 0,
+        cancelAnimationFrame() {},
         window: {
+          addEventListener() {},
+          removeEventListener() {},
           location: { reload: () => events.push("reload"), replace: (path) => events.push(path) },
         },
       },
@@ -353,14 +367,12 @@ test("account-page passkey capability appears only after hydration and requires 
   }
 });
 
-test("the identity modal shows GitHub Coming Soon without attempting WebAuthn", async () => {
+test("the identity modal replaces passkeys with GitHub without attempting WebAuthn", async () => {
   for (const owned of [true, false]) {
     const modal = loginSurface(true, { owned });
     await modal.flush();
     assert.ok(!modal.text().includes("Continue with a passkey"));
-    const github = modal.find("button", (n) => n.props["aria-label"] === "GitHub · Coming Soon");
-    assert.equal(github.props.disabled, true);
-    assert.equal(github.props.onClick, undefined);
+    assert.ok(modal.text().includes("Continue with GitHub"));
     assert.deepEqual(modal.events, []);
   }
 });

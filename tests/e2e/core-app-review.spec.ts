@@ -1,10 +1,13 @@
 import { expect, test, type Page, type TestInfo, type Locator } from "@playwright/test";
 import { coreFixture, reviewProject } from "./core-app-fixture";
 import {
+  closeCurrentSettings,
   openResponseOptions,
   openCurrentSettings,
   chooseSettingsSection,
   revealSidebar,
+  dismissMobileSidebar,
+  usesSidebarDrawer,
 } from "./current-ui";
 import { waitForKovaHydration } from "./hydration";
 
@@ -55,58 +58,60 @@ async function capture(page: Page, info: TestInfo, name: string) {
 test("sidebar search and all main destinations keep honest service states", async ({
   page,
 }, info) => {
+  test.setTimeout(60_000);
+  const confirmSidebarState = async () => {
+    if (await usesSidebarDrawer(page)) {
+      const drawer = page.getByRole("dialog", { name: "Primary navigation", exact: true });
+      // Navigation can already dismiss the drawer before the destination mounts.
+      if (await drawer.isVisible()) await dismissMobileSidebar(page);
+      await expect(drawer).toBeHidden();
+    } else {
+      await expect(
+        page.getByRole("navigation", { name: "Primary navigation", exact: true }),
+      ).toBeVisible();
+    }
+  };
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await coreFixture(page, "light", "plus");
+  // This case exercises Gmail. Give the separate bank status read its normal
+  // empty response so its error toast does not cover the Gmail button on phones.
+  await page.route("**/api/finances/manage", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { connections: [], configured: false, planEligible: true } })
+      : route.fallback(),
+  );
   await page.goto("/");
   await waitForKovaHydration(page);
   await openResponseOptions(page);
-  await expect(page.getByTestId("model-selector-trigger").filter({ visible: true })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("combobox", { name: "Format", exact: true })).toBeVisible();
+  await closeCurrentSettings(page);
   const sidebar = await openSidebar(page);
   await sidebar.getByRole("button", { name: "Search chats", exact: true }).click();
-  const search = page.getByRole("combobox", {
-    name: "Search workspace, commands, and chats",
-    exact: true,
-  });
-  await search.fill("Second review");
-  const results = page.getByRole("dialog", {
-    name: "Search workspace, chats, and actions",
-    exact: true,
-  });
-  await expect(results.getByRole("option").filter({ hasText: "Second review chat" })).toBeVisible();
-  await expect(results.getByRole("option").filter({ hasText: "Composer review chat" })).toHaveCount(
-    0,
-  );
+  const results = page.getByRole("dialog", { name: "Search chats", exact: true });
+  const search = results.getByRole("searchbox", { name: "Search chats", exact: true });
+  await search.fill("Second");
+  await expect(
+    results.getByRole("button", { name: "Open chat Second review chat", exact: true }),
+  ).toBeVisible();
+  await expect(
+    results.getByRole("button", { name: "Open chat Composer review chat", exact: true }),
+  ).toHaveCount(0);
   await capture(page, info, "sidebar-search");
   await search.fill("");
   await page.keyboard.press("Escape");
 
   await openSidebar(page);
-  await page.getByRole("link", { name: "Images", exact: true }).click();
-  await expect(
-    page.getByRole("main").getByRole("heading", { name: "Images", exact: true }),
-  ).toBeVisible();
-  const imagePrompt = page.getByRole("textbox", { name: "Describe the image to generate" });
-  await imagePrompt.fill("A rounded paper sculpture in morning light");
-  await page.getByRole("combobox", { name: "Output image shape", exact: true }).click();
-  await page.getByRole("option", { name: /Portrait.*2:3/ }).click();
-  await expect(
-    page.getByRole("combobox", { name: "Output image shape", exact: true }),
-  ).toContainText("2:3");
-  await page.getByRole("button", { name: "Generate", exact: true }).click();
-  await expect(
-    page.getByRole("alert").filter({ hasText: "Image generation is temporarily unavailable" }),
-  ).toBeVisible();
-  await expect(imagePrompt).toHaveValue("A rounded paper sculpture in morning light");
-  await capture(page, info, "images");
+  await expect(page.getByRole("link", { name: "Images", exact: true })).toHaveCount(0);
 
   for (const [name, heading] of [
     ["Library", "Library"],
     ["Projects", "Projects"],
   ]) {
-    await openSidebar(page);
-    await page.getByRole("link", { name, exact: true }).click();
+    const navigation = await openSidebar(page);
+    await navigation.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/${name.toLowerCase()}$`));
+    await confirmSidebarState();
     await expect(
       page.getByRole("main").getByRole("heading", { name: heading, exact: true }),
     ).toBeVisible();
@@ -114,7 +119,7 @@ test("sidebar search and all main destinations keep honest service states", asyn
       await page.getByPlaceholder("Search Library", { exact: true }).fill("Release notes");
       await page.getByRole("button", { name: /^Release notes(?:\s|$)/ }).click();
       const preview = page.getByRole("dialog", { name: "Release notes", exact: true });
-      await preview.getByRole("button", { name: "Extracted text", exact: true }).click();
+      await expect(preview).toBeVisible();
       await expect(preview).toContainText(
         "Synthetic review content. No account records are included.",
       );
@@ -123,8 +128,10 @@ test("sidebar search and all main destinations keep honest service states", asyn
       await expect(page.getByRole("button", { name: /^Release notes(?:\s|$)/ })).toBeFocused();
     }
   }
-  await openSidebar(page);
-  await page.getByRole("link", { name: "Scheduled tasks", exact: true }).click();
+  const tasksNavigation = await openSidebar(page);
+  await tasksNavigation.getByRole("link", { name: "Scheduled tasks", exact: true }).click();
+  await expect(page).toHaveURL(/\/scheduled-tasks$/);
+  await confirmSidebarState();
   await expect(page.getByRole("status", { name: "Scheduled Tasks Status" })).toContainText(
     "Scheduled execution is not available yet",
   );
@@ -138,8 +145,10 @@ test("sidebar search and all main destinations keep honest service states", asyn
   await expectReadableFilter(page.getByRole("tab", { name: /^paused\b/i }));
   await capture(page, info, "tasks");
 
-  await openSidebar(page);
-  await page.getByRole("link", { name: "Plugins", exact: true }).click();
+  const connectionsNavigation = await openSidebar(page);
+  await connectionsNavigation.getByRole("link", { name: "Connections", exact: true }).click();
+  await expect(page).toHaveURL(/\/apps$/);
+  await confirmSidebarState();
   await expect(
     page.getByRole("main").getByRole("heading", { name: "Connections", exact: true }),
   ).toBeVisible();
@@ -147,11 +156,11 @@ test("sidebar search and all main destinations keep honest service states", asyn
     page.getByRole("main").getByRole("heading", { name: "Connections", exact: true }),
   ).toBeVisible();
   await page.getByPlaceholder("Search connections").fill("Gmail");
-  await page.getByRole("button", { name: "Connect Gmail", exact: true }).click();
-  const plugin = page.getByRole("dialog", { name: "Gmail", exact: true });
-  await expect(plugin).toContainText("Capabilities and permissions");
+  await page.getByRole("link", { name: "Gmail", exact: true }).click();
+  const plugin = page.getByRole("article", { name: "Gmail", exact: true });
+  await expect(plugin.getByRole("tabpanel", { name: "Permissions" })).toBeVisible();
   await capture(page, info, "plugins-details");
-  await page.keyboard.press("Escape");
+  await plugin.getByRole("button", { name: "Back to Connections" }).click();
   await page.getByPlaceholder("Search connections").fill("");
   await capture(page, info, "plugins");
 
@@ -160,7 +169,15 @@ test("sidebar search and all main destinations keep honest service states", asyn
     .locator("summary")
     .filter({ hasText: /^More$/ })
     .click();
+  // Work remains a direct feature but is deliberately absent from sidebar and More.
   await expect(page.getByRole("link", { name: "Work", exact: true })).toHaveCount(0);
+  await page.goto("/work");
+  await waitForKovaHydration(page);
+  await expect(page).toHaveURL(/\/work$/);
+  await expect(
+    page.getByRole("main").getByRole("heading", { name: "Work", exact: true }),
+  ).toBeVisible();
+  await openSidebar(page);
   await expect(page.getByRole("link", { name: "Discover", exact: true })).toHaveCount(0);
   await page.goto("/discovery");
   await expect(page).toHaveURL(/\/$/u);
@@ -169,12 +186,33 @@ test("sidebar search and all main destinations keep honest service states", asyn
 
   await openSidebar(page);
   await page.getByRole("button", { name: "Account menu", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: "Subscriptions", exact: true })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Help", exact: true }).click();
+  // Account controls follow the new seven-option menu, not the retired
+  // standalone Subscriptions item. Billing remains reachable via Upgrade plan.
+  const accountMenu = page.locator(".kova-profile-menu");
+  await expect(accountMenu.getByText("Plus", { exact: true })).toBeVisible();
+  for (const label of [
+    "Upgrade plan",
+    "Personalization",
+    "Profile",
+    "Settings",
+    "Help",
+    "Log out",
+  ]) {
+    await expect(accountMenu.getByRole("menuitem", { name: label, exact: true })).toBeVisible();
+  }
+  const help = accountMenu.getByRole("menuitem", { name: "Help", exact: true });
+  // Read the item's role before activating it: a direct Help link closes the menu.
+  const helpOpensSubmenu = (await help.getAttribute("aria-haspopup")) === "menu";
+  await help.click();
+  if (helpOpensSubmenu) {
+    await page.getByRole("menuitem", { name: "Help center", exact: true }).click();
+  }
+  await expect(page).toHaveURL(/\/help$/);
   await expect(
-    page.getByRole("main").getByRole("heading", { name: "How can we help?" }),
+    page.getByRole("main").getByRole("heading", { name: "Help Center", level: 1, exact: true }),
   ).toBeVisible();
-  await page.getByRole("textbox", { name: "Search help", exact: true }).fill("cancel subscription");
+  const searchHelp = page.getByRole("searchbox", { name: "Search help", exact: true });
+  await searchHelp.fill("cancel subscription");
   await expect(
     page.getByRole("main").getByRole("heading", { name: "Search results", exact: true }),
   ).toBeVisible();
@@ -234,6 +272,9 @@ test("project sections and account settings remain navigable and cancel safely",
     await expect(page.getByRole("tabpanel")).toBeVisible();
   }
   await capture(page, info, "project-workspace");
+  const workspace = page.locator(".kova-app-content");
+  await openSidebar(page);
+  await expect(workspace).toHaveAttribute("data-sidebar", "open");
   const settings = await openCurrentSettings(page);
   for (const name of [
     "General",
@@ -251,7 +292,6 @@ test("project sections and account settings remain navigable and cancel safely",
     "Storage",
     "Apps",
     "Family Center",
-    "About",
     "Data control",
   ]) {
     await chooseSettingsSection(page, name);
@@ -274,8 +314,10 @@ test("project sections and account settings remain navigable and cancel safely",
   const searchSettings = settings.getByRole("textbox", { name: "Search settings", exact: true });
   if (await searchSettings.isVisible()) {
     await searchSettings.fill("subscription");
-    await expect(settings.getByRole("tab", { name: "Subscriptions", exact: true })).toBeVisible();
-    await expect(settings.getByRole("tab", { name: "Responses", exact: true })).toHaveCount(0);
+    const results = settings.getByRole("group", { name: "Matching settings" });
+    await expect(results.getByRole("button", { name: "Subscriptions", exact: true })).toBeVisible();
+    await expect(settings.getByRole("tab", { name: "General", exact: true })).toHaveCount(1);
+    await searchSettings.fill("");
   } else {
     await settings.getByRole("button", { name: "Section", exact: true }).click();
     await page
@@ -285,11 +327,11 @@ test("project sections and account settings remain navigable and cancel safely",
     await expect(page.getByRole("option", { name: "Responses", exact: true })).toHaveCount(0);
     await page.keyboard.press("Escape");
   }
-  await expect(
-    page.getByRole("navigation", { name: "Primary navigation", exact: true }),
-  ).toBeHidden();
+  const drawer = await usesSidebarDrawer(page);
+  await expect(workspace).toHaveAttribute("data-sidebar", drawer ? "closed" : "open");
   await page.getByRole("button", { name: "Close settings", exact: true }).click();
   await expect(settings).toBeHidden();
+  await expect(workspace).toHaveAttribute("data-sidebar", "open");
   const sidebar = await openSidebar(page);
   await sidebar
     .getByRole("navigation", { name: "KovaGPT features", exact: true })

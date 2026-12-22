@@ -11,7 +11,9 @@ test.describe("Signed-out gating", () => {
   test("/projects requires an account before exposing the workspace", async ({ page }) => {
     await page.goto("/projects");
     await waitForKovaHydration(page);
-    await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Continue with email", exact: true }),
+    ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Create an account", exact: true }),
     ).toBeVisible();
@@ -24,7 +26,9 @@ test.describe("Signed-out gating", () => {
     // No redirect off "/"; some KovaGPT branded element must be visible.
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator("body")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Continue with email", exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toHaveCount(
       0,
     );
@@ -36,40 +40,33 @@ const seedGuestTheme = async (page: import("@playwright/test").Page, mode: "dark
     localStorage.clear();
     localStorage.setItem("kova-theme-mode", selectedMode);
     localStorage.setItem("nova-gpt-settings-v1:guest", JSON.stringify({ mode: selectedMode }));
-    document.documentElement.classList.toggle("dark", selectedMode === "dark");
   }, mode);
-  await page.goto("/");
-  await waitForKovaHydration(page);
 };
 
 test.describe("Theme handling", () => {
   const directRoutes = ["/", "/images", "/projects", "/library"] as const;
 
-  test("dark guest theme hydrates on direct app-route navigation", async ({ page }) => {
-    await seedGuestTheme(page, "dark");
-
+  for (const mode of ["dark", "light"] as const) {
     for (const path of directRoutes) {
-      if (path === "/") await page.reload();
-      else await page.goto(path);
-      await waitForKovaHydration(page);
-      await expect
-        .poll(() => page.evaluate(() => document.documentElement.classList.contains("dark")))
-        .toBe(true);
-    }
-  });
+      test(`${mode} guest theme hydrates on direct navigation to ${path}`, async ({ page }) => {
+        await seedGuestTheme(page, mode);
+        await page.goto(path);
+        await waitForKovaHydration(page);
 
-  test("light guest theme hydrates on direct app-route navigation", async ({ page }) => {
-    await seedGuestTheme(page, "light");
+        const expectTheme = () =>
+          expect
+            .poll(() => page.evaluate(() => document.documentElement.classList.contains("dark")))
+            .toBe(mode === "dark");
+        await expectTheme();
 
-    for (const path of directRoutes) {
-      if (path === "/") await page.reload();
-      else await page.goto(path);
-      await waitForKovaHydration(page);
-      await expect
-        .poll(() => page.evaluate(() => document.documentElement.classList.contains("dark")))
-        .toBe(false);
+        if (path === "/") {
+          await page.reload();
+          await waitForKovaHydration(page);
+          await expectTheme();
+        }
+      });
     }
-  });
+  }
 });
 
 test.describe("Request-id contract", () => {

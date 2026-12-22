@@ -15,7 +15,7 @@ permissions:
 jobs:
   validate:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
       AI_GENERATION_ENABLED: "false"
@@ -39,7 +39,7 @@ jobs:
 
           files="$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)"
           printf '%s\n' "$files"
-          if grep -Eq '^(\.github/workflows/(azure-container-ci|ca-kovagpt-dev-AutoDeployTrigger-1724b7ba-d38e-4fd3-95e8-bef7f7fbc290|validate-azure-production)\.yml$|\.dockerignore$|Dockerfile$|\.env\.example$|package(-lock)?\.json$|playwright\.azure\.config\.ts$|tests/e2e/(azure-node-runtime\.spec|authenticated-fixture|hydration)\.ts$|tests/fixtures/azure-local-network-guard\.mjs$|tests/unit/azure-(build-entry|local-isolation)\.test\.mjs$|sites-server/|src/lib/sites-[^/]+$|infra/azure/|scripts/azure/|src/lib/azure-runtime-env\.server\.ts$|src/lib/readiness\.server\.ts$|src/routes/api/health\.ts$|src/server\.ts$|src/start\.ts$|vite\.config\.ts$)' <<< "$files"; then
+          if grep -Eq '^(\.github/workflows/(azure-container-ci|ca-kovagpt-dev-AutoDeployTrigger-1724b7ba-d38e-4fd3-95e8-bef7f7fbc290|validate-azure-production)\.yml$|\.dockerignore$|Dockerfile$|\.env\.example$|package(-lock)?\.json$|playwright\.azure\.config\.ts$|tests/e2e/(azure-node-runtime\.spec|authenticated-fixture|hydration)\.ts$|tests/fixtures/azure-local-network-guard\.mjs$|tests/unit/(azure-(build-entry|local-isolation)|playwright-ubuntu-mirrors)\.test\.mjs$|sites-server/|src/lib/sites-[^/]+$|infra/azure/|scripts/azure/|scripts/ci/(install-playwright-browsers\.sh|install-playwright-with-mirror-fallback\.sh|assert-playwright-native-runtime\.mjs)$|src/lib/azure-runtime-env\.server\.ts$|src/lib/readiness\.server\.ts$|src/routes/api/health\.ts$|src/server\.ts$|src/start\.ts$|vite\.config\.ts$)' <<< "$files"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -95,7 +95,7 @@ jobs:
 
       - name: Install pinned test browser
         if: steps.scope.outputs.run == 'true'
-        run: npx --no-install playwright install --with-deps chromium
+        run: bash scripts/azure/install-ci-test-browser.sh
 
       - name: Verify Node routes and core flows without external services
         if: steps.scope.outputs.run == 'true'

@@ -74,10 +74,56 @@ export type Acquisition = { eventId: string } | { rejection: string };
 export async function getGenerationTokenHeadroom(input: {
   userId: string;
   plan: "free";
+  model?: CatalogModel;
   signal?: AbortSignal;
-}): Promise<{ tokenLimit: number; limitingQuota: "daily_tokens" | "monthly_tokens" }> {
+}): Promise<{
+  tokenLimit: number;
+  limitingQuota:
+    "daily_tokens" | "monthly_tokens" | "monthly_cost" | "weekly_cost" | "five_hour_cost";
+}> {
   const config = getAiRuntimeConfig();
   const db = client();
+  if (input.model) {
+    let query = db.rpc("kova_plan_cost_progress", { _user_id: input.userId, _plan: input.plan });
+    if (input.signal) query = query.abortSignal(input.signal);
+    const { data, error } = await query;
+    // Only a missing migration permits the older token-ledger fallback.
+    if (error && !["PGRST202", "42883"].includes(error.code))
+      throw new Error("usage_headroom_unavailable");
+    if (!error) {
+      if (!Array.isArray(data) || data.length !== 1) throw new Error("usage_headroom_unavailable");
+      const row = data[0];
+      const remaining = [
+        ["monthly_cost", row.month_used, row.monthly_allowance],
+        ["weekly_cost", row.weekly_used, row.weekly_allowance],
+        ["five_hour_cost", row.five_hour_used, row.five_hour_allowance],
+      ]
+        .map(([quota, used, allowance]) => {
+          if (
+            used == null ||
+            allowance == null ||
+            !Number.isFinite(Number(used)) ||
+            !Number.isFinite(Number(allowance)) ||
+            Number(used) < 0 ||
+            Number(allowance) < 0
+          )
+            throw new Error("usage_headroom_unavailable");
+          return { quota, available: Math.max(0, Number(allowance) - Number(used)) };
+        })
+        .sort((a, b) => a.available - b.available);
+      const rate = Math.max(...Object.values(input.model.pricePerMillion));
+      if (!Number.isFinite(rate) || rate <= 0) throw new Error("usage_headroom_unavailable");
+      // Conservatively size the complete request at the highest token rate.
+      // The atomic cost reservation still checks the actual input/output estimate.
+      return {
+        tokenLimit: Math.min(
+          Number.MAX_SAFE_INTEGER,
+          Math.floor((remaining[0].available * 1_000_000) / rate),
+        ),
+        limitingQuota: remaining[0].quota as "monthly_cost" | "weekly_cost" | "five_hour_cost",
+      };
+    }
+  }
   const now = new Date();
   const dayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
@@ -92,6 +138,10 @@ export async function getGenerationTokenHeadroom(input: {
       .eq("user_id", input.userId)
       .gte("created_at", monthStart)
       .not("status", "in", "(quota_rejected,provider_rejected,provider_failed,accounting_failed)")
+      // Included Pro basic chat never spends a capped advanced allowance.
+      .or(
+        "plan_tier.neq.pro,provider_model.neq.kova-argon-4.6,kova_mode.neq.instant,premium.eq.true",
+      )
       .order("id")
       .range(offset, offset + pageSize - 1);
     if (input.signal) query = query.abortSignal(input.signal);
@@ -198,6 +248,7 @@ export async function finalizeGeneration(input: {
   cachedInputTokens?: number;
   outputTokens?: number;
   reasoningTokens?: number;
+  estimatedToolCostUsd?: number;
   latencyMs: number;
   toolCalls: number;
   error?: string;
@@ -207,6 +258,11 @@ export async function finalizeGeneration(input: {
     cachedInput: Math.max(0, input.cachedInputTokens ?? 0),
     output: Math.max(0, input.outputTokens ?? 0),
   };
+  // Retain the server-reserved non-token fee after a hosted tool is dispatched.
+  // This is a conservative budget charge, not an external invoice receipt.
+  const estimatedToolCostUsd = input.estimatedToolCostUsd ?? 0;
+  if (!Number.isFinite(estimatedToolCostUsd) || estimatedToolCostUsd < 0)
+    throw new Error("invalid_estimated_tool_cost");
   const { data, error } = await client().rpc("finalize_ai_generation", {
     p_event_id: input.eventId,
     p_status: input.status,
@@ -214,9 +270,12 @@ export async function finalizeGeneration(input: {
     p_cached: usage.cachedInput,
     p_output: usage.output,
     p_reasoning: Math.max(0, input.reasoningTokens ?? 0),
-    p_actual_cost: actualCostUsd(input.model, usage),
+    p_actual_cost: actualCostUsd(input.model, usage) + estimatedToolCostUsd,
     p_latency: Math.max(0, input.latencyMs),
-    p_tools: { calls: input.toolCalls },
+    p_tools: {
+      calls: input.toolCalls,
+      ...(estimatedToolCostUsd > 0 ? { estimated_tool_cost_usd: estimatedToolCostUsd } : {}),
+    },
     p_error: input.error ?? null,
   });
   if (error || data !== true) throw new Error("ai_accounting_finalize_failed");

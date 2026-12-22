@@ -1,6 +1,6 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
-import { ArrowUp, Lock, Mic, Square, Volume2 } from "lucide-react";
+import type { ComponentPropsWithoutRef, CSSProperties, ReactNode } from "react";
+import { ArrowUp, Mic, Square, Volume2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { DialogContent } from "@/components/ui/dialog";
@@ -8,26 +8,74 @@ import { ComposerVoiceDialogView } from "@/components/ComposerVoiceDialogView";
 import { ComposerDictationView } from "@/components/ComposerDictationView";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT,
   isPrincipalBrowserStorageClearedEvent,
-  principalScopedStorageKey,
-  safeBrowserStorage,
 } from "@/lib/principal-browser-storage.mjs";
 import { authFetch } from "@/lib/auth-fetch";
+import {
+  KOVA_NATIVE_AUDIO_INTERRUPTION,
+  nativeDictationHandler,
+  nativeKovaPlatform,
+  sendNativeKovaMessage,
+} from "@/lib/kova-native";
+import { canonicalizeNativeVoiceWav } from "@/lib/voice-pcm.mjs";
 import { prepareVoiceRecording } from "@/lib/voice-recording";
 import {
+  preferredVoice,
+  preferredVoiceGlow,
+  readVoiceChoices,
+  type VoiceChoice,
+} from "@/lib/voice/preference";
+import { listenForVoiceTurn } from "@/lib/voice/realtime-client";
+import { createVoiceSilenceGate } from "@/lib/voice/speech-pause.mjs";
+import {
   createBrowserSpeechSink,
+  createReadAloudSpeechSink,
   createSpeechPlayback,
   stopActiveSpeechPlayback,
 } from "@/lib/speech-playback.mjs";
-import type { ComposerVoiceTurn } from "@/lib/composer-voice-turn";
+import type { ComposerVoiceSubmit, ComposerVoiceTurn } from "@/lib/composer-voice-turn";
+import { classifyVoiceDelay, createAckCache } from "@/lib/voice/acknowledgments.mjs";
+import { createBargeInDetector } from "@/lib/voice/barge-in.mjs";
+import {
+  createStreamingVoicePlayback,
+  parseVoiceSegment,
+  predictedDelay,
+} from "@/lib/voice/streaming-playback.mjs";
+import { createVoiceLatencyTracker } from "@/lib/voice/voice-latency.mjs";
+import {
+  createWebAudioSegmentSink,
+  primeVoiceAudio,
+  supportsStreamingMp3,
+} from "@/lib/voice/webaudio-sink.mjs";
+
+// In-memory only: no text, audio or identifiers. Read it from the console with
+// window.__kovaVoiceLatency.summary() to get p50/p95 on a real device.
+const ackCache = createAckCache({ useManifest: true });
+const latencyTracker = createVoiceLatencyTracker();
+if (typeof window !== "undefined")
+  (window as unknown as { __kovaVoiceLatency?: unknown }).__kovaVoiceLatency = {
+    summary: () => latencyTracker.summary(),
+    records: () => latencyTracker.records(),
+  };
+
+function speechErrorMessage(code: string | undefined) {
+  const messages: Record<string, string> = {
+    speech_message_not_synced:
+      "The reply is not available in saved history. Use chat to review it before trying Voice again.",
+    speech_not_eligible:
+      "This reply is not from a voice-enabled model. Your reply remains in chat.",
+    speech_text_too_long:
+      "This reply is too long to speak. Read it in chat, then start a new voice turn.",
+    speech_unauthorized: "Your voice session ended. Sign in again before starting Voice.",
+    speech_not_available: "Read aloud is not configured. Your reply remains in chat.",
+    speech_limit_reached: "Your Read aloud limit has been reached. Your reply remains in chat.",
+  };
+  return (
+    messages[code ?? ""] ??
+    "The reply could not be played. Your reply remains in chat. Start Voice again when you are ready."
+  );
+}
 
 // Leave room for codec finalization beneath the server's hard 60-second limit.
 const MAX_RECORDING_MS = 59_000;
@@ -35,43 +83,16 @@ const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 const MAX_REPLY_CHARACTERS = 4_000;
 const REQUEST_TIMEOUT_MS = 60_000;
 
-const VOICE_PREFERENCE_KEY = "kova-voice-selection-v1";
-type VoiceChoice = { id: string; label: string; available: boolean };
 type VoiceCapabilities = {
   configured: boolean;
   stt: boolean;
   tts: boolean;
   sts: boolean;
   conversation: boolean;
+  realtime?: boolean;
   voices: VoiceChoice[];
   defaultVoiceId: string | null;
 };
-
-function readVoiceChoices(value: unknown): VoiceChoice[] {
-  if (!Array.isArray(value) || value.length > 32) return [];
-  const choices: VoiceChoice[] = [];
-  const ids = new Set<string>();
-  for (const choice of value) {
-    if (
-      !choice ||
-      typeof choice !== "object" ||
-      typeof choice.id !== "string" ||
-      !/^[a-zA-Z0-9_-]{1,64}$/.test(choice.id) ||
-      ids.has(choice.id) ||
-      typeof choice.label !== "string" ||
-      !choice.label.trim() ||
-      choice.label.length > 80 ||
-      Array.from(choice.label as string).some(
-        (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
-      ) ||
-      typeof choice.available !== "boolean"
-    )
-      return [];
-    ids.add(choice.id);
-    choices.push({ id: choice.id, label: choice.label.trim(), available: choice.available });
-  }
-  return choices;
-}
 
 function conversationAvailable(capabilities: VoiceCapabilities | null, voiceId: string): boolean {
   return Boolean(
@@ -80,23 +101,6 @@ function conversationAvailable(capabilities: VoiceCapabilities | null, voiceId: 
   );
 }
 
-function preferredVoice(userId: string, voices: VoiceChoice[], defaultId: string | null): string {
-  const fallback =
-    voices.find((voice) => voice.available && voice.id === defaultId)?.id ??
-    voices.find((voice) => voice.available)?.id ??
-    "";
-  const storage = safeBrowserStorage("localStorage");
-  const key = principalScopedStorageKey(VOICE_PREFERENCE_KEY, userId);
-  if (!storage || !key) return fallback;
-  try {
-    const saved = storage.getItem(key);
-    if (saved && voices.some((voice) => voice.id === saved && voice.available)) return saved;
-    if (saved !== null) storage.removeItem(key);
-  } catch {
-    // Sandboxed or full storage must not prevent using the server's catalog.
-  }
-  return fallback;
-}
 type Phase =
   | "idle"
   | "requesting"
@@ -122,7 +126,11 @@ export interface ComposerVoiceDialogProps {
   onTranscript: (text: string) => void;
   mode?: "dictate" | "voice";
   inlineDictation?: boolean;
-  onVoiceSubmit?: (text: string, signal: AbortSignal) => Promise<ComposerVoiceTurn>;
+  autoStartVoice?: boolean;
+  onVoiceSubmit?: ComposerVoiceSubmit;
+  onVoicePlaybackProgress?: (fraction: number | null) => void;
+  /** Selected chat reasoning mode; only predicts which acknowledgment may play. */
+  chatMode?: string;
   latestAssistantText?: string;
   latestAssistantReply?: { chatId: string; messageId: string; content: string };
   isStreaming: boolean;
@@ -166,6 +174,10 @@ async function voiceError(response: Response, fallback: string): Promise<string>
   return fallback;
 }
 
+function canListenInRealtime() {
+  return typeof AudioWorkletNode !== "undefined" && typeof AudioContext !== "undefined";
+}
+
 function stopTracks(stream: MediaStream | null) {
   stream?.getTracks().forEach((track) => track.stop());
 }
@@ -179,30 +191,73 @@ export function ComposerVoiceDialog({
   onTranscript,
   mode = "dictate",
   inlineDictation = false,
+  autoStartVoice = false,
   onVoiceSubmit,
+  onVoicePlaybackProgress,
   latestAssistantText = "",
   latestAssistantReply,
   isStreaming,
   conversationModelControl,
   onCloseAutoFocus,
+  chatMode,
 }: ComposerVoiceDialogProps) {
   const transcriptId = useId();
-  const voicePickerId = useId();
-  const voiceHelpId = useId();
+  const voiceGlow = useRef<HTMLDivElement>(null);
+  const glowTarget = useRef(0);
+  const updateGlow = (level: number) => {
+    glowTarget.current = 1 - Math.exp(-9 * Math.max(0, level - 0.002));
+  };
+
+  const [realtimeFailed, setRealtimeFailed] = useState(false);
   const [capabilities, setCapabilities] = useState<VoiceCapabilities | null>(null);
   const [checking, setChecking] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
+  useLayoutEffect(() => {
+    if (
+      typeof requestAnimationFrame === "undefined" ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+    )
+      return;
+    let smoothed = 0;
+    let previous = performance.now();
+    let frame: number;
+    const animate = (now: number) => {
+      const elapsed = Math.max(0, Math.min(64, now - previous));
+      previous = now;
+      // Listening and speaking are driven by audio levels. While Kova is thinking,
+      // searching or connecting, a slow breath keeps the glow alive and calm.
+      const active = phaseRef.current;
+      const target =
+        active === "recording" || active === "speaking"
+          ? glowTarget.current
+          : Math.max(glowTarget.current, 0.2 + 0.08 * Math.sin(now / 700));
+      const response = target > smoothed ? 85 : 250;
+      smoothed += (target - smoothed) * (1 - Math.exp(-elapsed / response));
+      // The glow mounts and unmounts across phases; always use the live element.
+      voiceGlow.current?.style.setProperty("--voice-level", smoothed.toFixed(3));
+      frame = requestAnimationFrame(animate);
+    };
+    frame = requestAnimationFrame(animate);
+    return () => {
+      cancelAnimationFrame(frame);
+      glowTarget.current = 0;
+    };
+  }, [open, phase]);
   const [error, setError] = useState("");
   const [transcript, setTranscript] = useState("");
+  /** This voice session's turns with speaker and time; cleared when the dialog closes. */
+  const [voiceLog, setVoiceLog] = useState<{ speaker: "You" | "Kova"; text: string; at: number }[]>(
+    [],
+  );
   const [hasTranscript, setHasTranscript] = useState(false);
   const [canRetryRecording, setCanRetryRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [audioUrl, setAudioUrl] = useState("");
   const [capabilityAttempt, setCapabilityAttempt] = useState(0);
   const [selectedVoiceId, setSelectedVoiceId] = useState("");
-  const [preferenceNotice, setPreferenceNotice] = useState("");
   const [lastVoiceReply, setLastVoiceReply] = useState("");
   const dictationStartScope = useRef<string | null>(null);
+  const voiceStartScope = useRef<string | null>(null);
   const inlineWasOpen = useRef(false);
 
   useLayoutEffect(() => {
@@ -221,7 +276,9 @@ export function ComposerVoiceDialog({
     latestAssistantReply,
     mode,
     onVoiceSubmit,
+    onVoicePlaybackProgress,
     onOpenChange,
+    chatMode,
   });
   current.current = {
     open,
@@ -233,14 +290,19 @@ export function ComposerVoiceDialog({
     latestAssistantReply,
     mode,
     onVoiceSubmit,
+    onVoicePlaybackProgress,
     onOpenChange,
+    chatMode,
   };
   const streamingBlocked = mode !== "voice" && isStreaming;
   const mounted = useRef(false);
   const closing = useRef(false);
   const generation = useRef(0);
   const phaseRef = useRef<Phase>("idle");
+  const nativeBackgrounded = useRef(false);
   const recorder = useRef<MediaRecorder | null>(null);
+  const androidVoice = useRef<{ id: string; running: boolean } | null>(null);
+  const nativeRecording = useRef<{ id: string; listeners: AbortController } | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const chunks = useRef<Blob[]>([]);
   const audioBytes = useRef(0);
@@ -249,6 +311,19 @@ export function ComposerVoiceDialog({
   const configRequest = useRef<AbortController | null>(null);
   const recordingDeadline = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recordingClock = useRef<ReturnType<typeof setInterval> | null>(null);
+  const silenceMonitor = useRef<{
+    context: AudioContext;
+    source: MediaStreamAudioSourceNode;
+    interval: ReturnType<typeof setInterval>;
+    gate: ReturnType<typeof createVoiceSilenceGate>;
+  } | null>(null);
+  const [handsFreeListening, setHandsFreeListening] = useState(false);
+  const [microphoneMuted, setMicrophoneMuted] = useState(false);
+  const microphoneMutedRef = useRef(false);
+  const resetMute = useCallback(() => {
+    microphoneMutedRef.current = false;
+    setMicrophoneMuted(false);
+  }, []);
   const requestDeadline = useRef<ReturnType<typeof setTimeout> | null>(null);
   const player = useRef<HTMLAudioElement | null>(null);
   const objectUrl = useRef("");
@@ -256,7 +331,15 @@ export function ComposerVoiceDialog({
   const selectedVoice = useRef("");
   const defaultVoice = useRef("");
   const voiceSessionActive = useRef(false);
-  const voicePlayback = useRef<ReturnType<typeof createSpeechPlayback> | null>(null);
+  // The owned chat request and audio playback may overlap. A UI phase is not
+  // a request-ownership boundary.
+  const voiceChatRequest = useRef<AbortController | null>(null);
+  const voicePlayback = useRef<{ stop(): void } | null>(null);
+  const bargeIn = useRef<{ stop(keepStream?: boolean): void } | null>(null);
+  const interruptionPending = useRef(false);
+  const bargeInGeneration = useRef(0);
+  const playbackLevel = useRef(0);
+  const playbackLevelSeen = useRef(false);
   const resumeRecording = useRef<((continuing?: boolean) => Promise<void>) | null>(null);
   const billingAfterClose = useRef<{
     userId: string;
@@ -274,10 +357,18 @@ export function ComposerVoiceDialog({
     if (recordingClock.current !== null) clearInterval(recordingClock.current);
     recordingDeadline.current = null;
     recordingClock.current = null;
+    const monitor = silenceMonitor.current;
+    silenceMonitor.current = null;
+    if (monitor) {
+      clearInterval(monitor.interval);
+      monitor.source.disconnect();
+      void monitor.context.close().catch(() => undefined);
+    }
   }, []);
 
   const releasePlayback = useCallback(() => {
     if (player.current) {
+      player.current.onended = player.current.onerror = null;
       player.current.pause();
       player.current.removeAttribute("src");
       player.current.load();
@@ -291,8 +382,14 @@ export function ComposerVoiceDialog({
     // resources. A late getUserMedia result must immediately stop its own tracks.
     generation.current += 1;
     voiceSessionActive.current = false;
+    voiceChatRequest.current = null;
+    interruptionPending.current = false;
+    if (current.current.mode === "voice") current.current.onVoicePlaybackProgress?.(null);
     const activePlayback = voicePlayback.current;
     voicePlayback.current = null;
+    bargeInGeneration.current += 1;
+    bargeIn.current?.stop();
+    bargeIn.current = null;
     activePlayback?.stop();
     request.current?.abort();
     configRequest.current?.abort();
@@ -301,6 +398,17 @@ export function ComposerVoiceDialog({
     if (requestDeadline.current !== null) clearTimeout(requestDeadline.current);
     requestDeadline.current = null;
     clearRecordingTimers();
+    const android = androidVoice.current;
+    androidVoice.current = null;
+    if (android) sendNativeKovaMessage({ action: "android-voice-stop", id: android.id });
+    const native = nativeRecording.current;
+    nativeRecording.current = null;
+    if (native) {
+      native.listeners.abort();
+      void nativeDictationHandler()
+        ?.postMessage({ action: "cancel", id: native.id })
+        .catch(() => {});
+    }
     const activeRecorder = recorder.current;
     recorder.current = null;
     if (activeRecorder) {
@@ -315,12 +423,13 @@ export function ComposerVoiceDialog({
     }
     stopTracks(stream.current);
     stream.current = null;
+    resetMute();
     chunks.current = [];
     audioBytes.current = 0;
     retainedRecording.current = null;
     phaseRef.current = "idle";
     releasePlayback();
-  }, [clearRecordingTimers, releasePlayback]);
+  }, [clearRecordingTimers, releasePlayback, resetMute]);
 
   const isCurrent = useCallback((scope: OperationScope) => {
     const value = current.current;
@@ -332,7 +441,10 @@ export function ComposerVoiceDialog({
       value.open &&
       !value.disabled &&
       (!value.isStreaming ||
-        (value.mode === "voice" && voiceSessionActive.current && phaseRef.current === "chat")) &&
+        (value.mode === "voice" &&
+          voiceSessionActive.current &&
+          voiceChatRequest.current !== null &&
+          !voiceChatRequest.current.signal.aborted)) &&
       value.userId === scope.userId &&
       value.contextKey === scope.contextKey
     );
@@ -343,12 +455,13 @@ export function ComposerVoiceDialog({
     closing.current = !open;
     releaseResources();
     setCapabilities(null);
+    setRealtimeFailed(false);
     voiceCatalog.current = [];
     selectedVoice.current = "";
     defaultVoice.current = "";
     setSelectedVoiceId("");
-    setPreferenceNotice("");
     setLastVoiceReply("");
+    setVoiceLog([]);
     if (open) billingAfterClose.current = null;
     setChecking(false);
     setError("");
@@ -357,6 +470,7 @@ export function ComposerVoiceDialog({
     setCanRetryRecording(false);
     setElapsed(0);
     setAudioUrl("");
+    setHandsFreeListening(false);
     updatePhase("idle");
     let timeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -368,10 +482,19 @@ export function ComposerVoiceDialog({
       timeout = setTimeout(() => controller.abort(), 15_000);
       void (async () => {
         try {
-          const response = await authFetch("/api/voice", {
-            signal: controller.signal,
-            headers: { "X-Kova-Voice-Owner": scope.userId },
-          });
+          const requestCapabilities = () =>
+            authFetch("/api/voice", {
+              signal: controller.signal,
+              headers: { "X-Kova-Voice-Owner": scope.userId },
+            });
+          let response = await requestCapabilities();
+          if (!isCurrent(scope)) return;
+          // This read-only probe can retry a transient gateway failure within
+          // the same startup deadline without re-opening the screen.
+          if (mode === "voice" && (response.status === 502 || response.status === 504)) {
+            void response.body?.cancel().catch(() => undefined);
+            response = await requestCapabilities();
+          }
           if (!isCurrent(scope)) return;
           if (!response.ok)
             throw new Error(await voiceError(response, "Voice is unavailable right now."));
@@ -388,6 +511,10 @@ export function ComposerVoiceDialog({
           const selection = preferredVoice(scope.userId, voices, defaultId);
           selectedVoice.current = selection;
           setSelectedVoiceId(selection);
+          // Warm only static, same-voice acknowledgment assets in parallel
+          // with microphone startup. No paid provider request is made here.
+          if (mode === "voice" && selection && result.conversation === true)
+            void ackCache.warm(selection).catch(() => undefined);
           setCapabilities({
             voices,
             defaultVoiceId: defaultId,
@@ -396,6 +523,7 @@ export function ComposerVoiceDialog({
             tts: result.tts === true,
             sts: result.sts === true,
             conversation: result.conversation === true,
+            realtime: result.realtime === true,
           });
         } catch (cause) {
           if (isCurrent(scope)) {
@@ -458,6 +586,69 @@ export function ComposerVoiceDialog({
   );
 
   useLayoutEffect(() => {
+    if (!navigator.userAgent?.includes("KovaGPTNative/CarPlay") || mode !== "voice") return;
+    const state = error
+      ? "ended"
+      : phase === "recording"
+        ? "listening"
+        : phase === "speaking"
+          ? "speaking"
+          : phase === "stopping" || phase === "transcribing" || phase === "chat"
+            ? "working"
+            : null;
+    if (state) sendNativeKovaMessage({ action: "carplay-voice-state", state });
+  }, [mode, phase, error]);
+
+  useLayoutEffect(() => {
+    if (!open || !nativeKovaPlatform()) return;
+    const interrupt = () => {
+      if (phaseRef.current !== "idle")
+        failOperation("Audio was interrupted. Start again when your microphone is available.");
+    };
+    const stopHiddenCapture = () => {
+      if (nativeRecording.current || androidVoice.current?.running) return;
+      if (phaseRef.current === "requesting" || phaseRef.current === "recording") {
+        failOperation("Microphone capture stopped when you left the app. Start again to continue.");
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") stopHiddenCapture();
+    };
+    const onBackground = () => {
+      nativeBackgrounded.current = true;
+      stopHiddenCapture();
+    };
+    const onForeground = () => {
+      nativeBackgrounded.current = false;
+    };
+    const onAndroidVoiceService = (event: Event) => {
+      const service = androidVoice.current;
+      const detail = (event as CustomEvent<{ id?: string; running?: boolean }>).detail;
+      if (!service || detail?.id !== service.id) return;
+      if (detail.running) {
+        service.running = true;
+      } else if (service.running) {
+        cancelOperation();
+      } else {
+        androidVoice.current = null;
+      }
+    };
+    window.addEventListener("kova-android-voice-service", onAndroidVoiceService);
+    window.addEventListener(KOVA_NATIVE_AUDIO_INTERRUPTION, interrupt);
+    window.addEventListener("kova-native-background", onBackground);
+    window.addEventListener("kova-native-foreground", onForeground);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      nativeBackgrounded.current = false;
+      window.removeEventListener("kova-android-voice-service", onAndroidVoiceService);
+      window.removeEventListener(KOVA_NATIVE_AUDIO_INTERRUPTION, interrupt);
+      window.removeEventListener("kova-native-background", onBackground);
+      window.removeEventListener("kova-native-foreground", onForeground);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [open, cancelOperation, failOperation]);
+
+  useLayoutEffect(() => {
     if (mode === "voice") return;
     if (phaseRef.current === "synthesizing" || phaseRef.current === "speaking") cancelOperation();
     else {
@@ -500,7 +691,6 @@ export function ComposerVoiceDialog({
       setLastVoiceReply("");
       selectedVoice.current = defaultVoice.current;
       setSelectedVoiceId(defaultVoice.current);
-      setPreferenceNotice("");
       current.current.onOpenChange(false);
     };
     window.addEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, resetPreference);
@@ -520,10 +710,20 @@ export function ComposerVoiceDialog({
   }, [open, cancelOperation]);
 
   useLayoutEffect(() => {
+    if (mode === "voice" && interruptionPending.current) {
+      // Wait for the cancelled chat state to settle before listening again.
+      if (!isStreaming) {
+        interruptionPending.current = false;
+        if (voiceSessionActive.current) void resumeRecording.current?.(true);
+      }
+      return;
+    }
     if (
       mode === "voice" &&
       isStreaming &&
-      (!voiceSessionActive.current || phaseRef.current !== "chat")
+      (!voiceSessionActive.current ||
+        !voiceChatRequest.current ||
+        voiceChatRequest.current.signal.aborted)
     )
       cancelOperation();
   }, [mode, isStreaming, cancelOperation]);
@@ -542,19 +742,214 @@ export function ComposerVoiceDialog({
     requestDeadline.current = null;
   };
 
-  const submitVoiceTurn = async (scope: OperationScope, text: string) => {
+  const stopBargeInMonitor = (keepStream = false) => {
+    bargeInGeneration.current += 1;
+    bargeIn.current?.stop(keepStream);
+    bargeIn.current = null;
+  };
+
+  // Lets the user simply talk over Kova. Compares the microphone against Kova's own
+  // playback level so speaker echo does not interrupt; needs sustained speech.
+  const startBargeInMonitor = (
+    scope: OperationScope,
+    playback: { stop(): void; interrupt?(): void },
+  ) => {
+    stopBargeInMonitor();
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof AudioContext === "undefined"
+    )
+      return;
+    const monitorGeneration = bargeInGeneration.current;
+    void navigator.mediaDevices
+      .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } })
+      .then((micStream) => {
+        if (
+          bargeInGeneration.current !== monitorGeneration ||
+          !isCurrent(scope) ||
+          voicePlayback.current !== playback
+        ) {
+          stopTracks(micStream);
+          return;
+        }
+        const context = new AudioContext();
+        void context.resume?.().catch(() => undefined);
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 512;
+        context.createMediaStreamSource(micStream).connect(analyser);
+        const samples = new Float32Array(analyser.fftSize);
+        // Without a playback level reading, echo cannot be told from speech: be stricter.
+        const detector = createBargeInDetector({
+          floor: playbackLevelSeen.current ? 0.035 : 0.08,
+        });
+        detector.reset(performance.now());
+        const interval = setInterval(() => {
+          analyser.getFloatTimeDomainData(samples);
+          let energy = 0;
+          for (const value of samples) energy += value * value;
+          const mic = Math.sqrt(energy / samples.length);
+          if (
+            !detector.feed({ mic, playback: playbackLevel.current, now: performance.now() }) ||
+            voicePlayback.current !== playback ||
+            !isCurrent(scope)
+          )
+            return;
+          // Invalidate the old turn before aborting; transfer the active mic.
+          generation.current += 1;
+          interruptionPending.current = true;
+          stopBargeInMonitor(true);
+          stream.current = micStream;
+          voicePlayback.current = null;
+          const oldChat = voiceChatRequest.current;
+          voiceChatRequest.current = null;
+          oldChat?.abort();
+          if (oldChat) finishRequest(oldChat);
+          current.current.onVoicePlaybackProgress?.(null);
+          if (playback.interrupt) playback.interrupt();
+          else playback.stop();
+          updatePhase("idle");
+          if (!current.current.isStreaming) {
+            interruptionPending.current = false;
+            void resumeRecording.current?.(true);
+          }
+        }, 40);
+        bargeIn.current = {
+          stop(keepStream = false) {
+            clearInterval(interval);
+            if (!keepStream) stopTracks(micStream);
+            void context.close().catch(() => undefined);
+          },
+        };
+      })
+      .catch(() => undefined);
+  };
+
+  // Starts speaking as soon as the first signed segment arrives, in parallel with
+  // generation. The exact model, reasoning effort and limits are decided by the chat
+  // request and server; nothing here selects or downgrades them.
+  const startStreamingSpeech = (scope: OperationScope) => {
+    let words = 0;
+    let recordAcknowledgment: ((text: string) => void) | undefined;
+    const playback = createStreamingVoicePlayback({
+      ownerId: scope.userId,
+      voiceId: scope.voiceId,
+      fetchImpl: authFetch,
+      // Every turn can receive a delayed acknowledgment, including greetings.
+      // The playback engine suppresses it if actual answer audio is ready.
+      ackCache,
+      tracker: latencyTracker,
+      onAcknowledgment: (text) => {
+        if (!isCurrent(scope) || voicePlayback.current !== playback) return;
+        setVoiceLog((log) => [...log.slice(-49), { speaker: "Kova", text, at: Date.now() }]);
+        recordAcknowledgment?.(text);
+      },
+      // MediaSource streams MP3 where available; otherwise (iPhone) segments are
+      // decoded and scheduled with Web Audio on a context unlocked by the tap.
+      createSink: (options) =>
+        (supportsStreamingMp3() ? createBrowserSpeechSink : createWebAudioSegmentSink)({
+          ...options,
+          onLevel: (level: number) => {
+            playbackLevelSeen.current = true;
+            playbackLevel.current = level;
+            updateGlow(level);
+          },
+          onProgress: (elapsed, duration) => {
+            if (!isCurrent(scope) || voicePlayback.current !== playback) return;
+            const total =
+              Number.isFinite(duration) && duration > 0
+                ? duration
+                : Math.max(words / 2.7, elapsed + 0.5);
+            current.current.onVoicePlaybackProgress?.(Math.min(0.99, (elapsed + 0.18) / total));
+          },
+        }),
+      onState: (state, code) => {
+        if (!isCurrent(scope) || voicePlayback.current !== playback) return;
+        if (state === "playing") {
+          updatePhase("speaking");
+          startBargeInMonitor(scope, playback);
+        } else if (state === "error") {
+          stopBargeInMonitor();
+          if (playback.recoverableFailure) {
+            // Keep the owned chat alive: its signed completed reply can still
+            // be spoken once, even if the first streaming request failed.
+            current.current.onVoicePlaybackProgress?.(null);
+            updatePhase("chat");
+          } else {
+            failOperation(speechErrorMessage(code));
+          }
+        }
+      },
+      onEnded: () => {
+        if (!isCurrent(scope) || voicePlayback.current !== playback || !voiceSessionActive.current)
+          return;
+        stopBargeInMonitor();
+        current.current.onVoicePlaybackProgress?.(null);
+        voicePlayback.current = null;
+        updatePhase("idle");
+        // Natural end of a spoken reply: listen again automatically.
+        void resumeRecording.current?.(true);
+      },
+    });
+    voicePlayback.current = playback;
+    playback.begin();
+    // Hint only: a reasoning mode predicts a delay. Never changes model or effort.
+    const predicted = predictedDelay(current.current.chatMode);
+    if (predicted) playback.delay(predicted);
+    return {
+      playback,
+      events: {
+        onAcknowledgmentTarget: (record: (text: string) => void) => {
+          recordAcknowledgment = record;
+        },
+        onStream: (delta: Record<string, unknown> | undefined) => {
+          const segment = parseVoiceSegment(delta);
+          if (segment) {
+            words += segment.text.trim().split(/\s+/u).length;
+            playback.segment(segment);
+          } else {
+            const delay = classifyVoiceDelay(delta);
+            if (delay) playback.delay(delay);
+          }
+        },
+      },
+    };
+  };
+
+  const submitVoiceTurn = async (
+    scope: OperationScope,
+    text: string,
+    realtime = false,
+    nativeRecordedTurn = false,
+  ) => {
     const submit = current.current.onVoiceSubmit;
     if (!isCurrent(scope) || !voiceSessionActive.current || !submit) return;
     updatePhase("chat");
+    setVoiceLog((log) => [...log.slice(-49), { speaker: "You", text, at: Date.now() }]);
     const controller = beginRequest(120_000);
+    voiceChatRequest.current = controller;
+    const backgroundReplyID =
+      nativeKovaPlatform() === "ios" && !nativeRecordedTurn ? crypto.randomUUID() : null;
+    if (backgroundReplyID)
+      sendNativeKovaMessage({ action: "voice-reply-begin", id: backgroundReplyID });
     let abortListener: (() => void) | undefined;
+    let streaming: ReturnType<typeof startStreamingSpeech> | null = null;
+    let handedOff = false;
     try {
       const aborted = new Promise<never>((_resolve, reject) => {
         abortListener = () => reject(new Error("voice_turn_cancelled"));
         controller.signal.addEventListener("abort", abortListener, { once: true });
         if (controller.signal.aborted) abortListener();
       });
-      const reply = await Promise.race([submit(text, controller.signal), aborted]);
+      // Live (hands-free) turns speak while the reply is still being generated.
+      // Native playback uses the OS audio handoff and background lifecycle.
+      // Web streaming must not bypass that path in the installed apps.
+      if (realtime && scope.userId && !nativeKovaPlatform())
+        streaming = startStreamingSpeech(scope);
+      const reply = await Promise.race([
+        submit(text, controller.signal, realtime, streaming?.events),
+        aborted,
+      ]);
       if (!isCurrent(scope) || controller.signal.aborted || !voiceSessionActive.current) return;
       if (
         !reply ||
@@ -573,12 +968,61 @@ export function ComposerVoiceDialog({
       if (reply.content.length > 4000) throw new Error("voice_reply_too_long");
       finishRequest(controller);
       setLastVoiceReply(reply.content);
-      updatePhase("speaking");
+      setVoiceLog((log) => [
+        ...log.slice(-49),
+        { speaker: "Kova", text: reply.content, at: Date.now() },
+      ]);
+      if (streaming) {
+        await streaming.playback.finishAcknowledgment();
+        if (!isCurrent(scope) || controller.signal.aborted || !voiceSessionActive.current) return;
+      }
+      if (streaming?.playback.finish()) {
+        // A segment receipt alone is not audio. Wait for the first actual bytes
+        // or failure so a late transport failure can still use the signed reply.
+        const hasAudio = await streaming.playback.waitForFirstAudio();
+        if (!isCurrent(scope) || controller.signal.aborted || !voiceSessionActive.current) return;
+        if (hasAudio) {
+          handedOff = true;
+          return;
+        }
+        if (!streaming.playback.recoverableFailure) return;
+      }
+      // Stop the acknowledgment's monitor before starting the fallback.
+      // It must never interrupt or restart listening during the actual reply.
+      if (streaming) {
+        stopBargeInMonitor();
+        if (voicePlayback.current === streaming.playback) voicePlayback.current = null;
+      }
+      streaming = null;
+      updatePhase("synthesizing");
       let ended = false;
       let started = false;
+      const wordCount = reply.content.trim().split(/\s+/u).length;
+      // Recorded Voice can be the fallback after realtime STT fails on Safari.
+      // It needs the same gesture-unlocked output as a hands-free reply.
+      const useWebAudio =
+        !nativeKovaPlatform() &&
+        !supportsStreamingMp3() &&
+        typeof window !== "undefined" &&
+        (typeof window.AudioContext !== "undefined" || "webkitAudioContext" in window);
       const playback = createSpeechPlayback({
         fetchImpl: authFetch,
-        createSink: createBrowserSpeechSink,
+        createSink: (options) =>
+          (useWebAudio ? createWebAudioSegmentSink : createReadAloudSpeechSink)({
+            ...options,
+            onLevel: (level: number) => {
+              playbackLevel.current = level;
+              playbackLevelSeen.current = true;
+              updateGlow(level);
+            },
+            onProgress: (elapsed, duration) => {
+              if (!isCurrent(scope) || voicePlayback.current !== playback) return;
+              // MP3 streams may initially report an infinite duration. Start
+              // with a speech-rate estimate and refine it as metadata arrives.
+              const total = Number.isFinite(duration) && duration > 0 ? duration : wordCount / 2.7;
+              current.current.onVoicePlaybackProgress?.(Math.min(0.99, (elapsed + 0.18) / total));
+            },
+          }),
         onEnded: (completed) => {
           if (
             !isCurrent(scope) ||
@@ -591,33 +1035,33 @@ export function ComposerVoiceDialog({
           )
             return;
           ended = true;
+          stopBargeInMonitor();
+          current.current.onVoicePlaybackProgress?.(null);
           voicePlayback.current = null;
           updatePhase("idle");
           // Only the shared manager's current natural-ended receipt advances
           // the explicit session. Stop, stale sink callbacks and byte completion
           // cannot request another microphone turn.
+          if (
+            nativeKovaPlatform() &&
+            !nativeRecordedTurn &&
+            !androidVoice.current?.running &&
+            (nativeBackgrounded.current || document.visibilityState !== "visible")
+          ) {
+            voiceSessionActive.current = false;
+            return;
+          }
           void resumeRecording.current?.(true);
         },
         onState: (state, code) => {
           if (!isCurrent(scope) || voicePlayback.current !== playback) return;
           if (state === "loading") started = true;
+          if (state === "playing") {
+            updatePhase("speaking");
+            if (!nativeKovaPlatform()) startBargeInMonitor(scope, playback);
+          }
           if (state === "error") {
-            const messages: Record<string, string> = {
-              speech_message_not_synced:
-                "The reply is not available in saved history. Use chat to review it before trying Voice again.",
-              speech_not_eligible:
-                "This reply is not from an approved OpenAI model. Your reply remains in chat.",
-              speech_text_too_long:
-                "This reply is too long to speak. Read it in chat, then start a new voice turn.",
-              speech_unauthorized: "Your voice session ended. Sign in again before starting Voice.",
-              speech_not_available: "Read aloud is not configured. Your reply remains in chat.",
-              speech_limit_reached:
-                "Your Read aloud limit has been reached. Your reply remains in chat.",
-            };
-            failOperation(
-              messages[code ?? ""] ??
-                "The reply could not be played. Your reply remains in chat. Start Voice again when you are ready.",
-            );
+            failOperation(speechErrorMessage(code));
           } else if (state === "idle" && started && !ended) {
             // The shared player emits idle immediately before an error. Let
             // its error notification run before treating an external Stop as
@@ -625,6 +1069,8 @@ export function ComposerVoiceDialog({
             void Promise.resolve().then(() => {
               if (!isCurrent(scope) || voicePlayback.current !== playback || ended) return;
               voicePlayback.current = null;
+              stopBargeInMonitor();
+              current.current.onVoicePlaybackProgress?.(null);
               voiceSessionActive.current = false;
               updatePhase("idle");
             });
@@ -632,15 +1078,83 @@ export function ComposerVoiceDialog({
         },
       });
       voicePlayback.current = playback;
-      await playback.start({
+      const speechInput = {
         ownerId: reply.ownerId,
         chatId: reply.chatId,
         messageId: reply.messageId,
         contentSha256: reply.contentSha256,
         ...(scope.voiceId ? { voiceId: scope.voiceId } : {}),
-      });
+      };
+      await playback.start(
+        realtime
+          ? {
+              ...speechInput,
+              mode: "live-reply",
+              text: reply.content,
+              voiceModelReceipt: reply.voiceModelReceipt,
+            }
+          : speechInput,
+      );
     } catch (cause) {
       if (!isCurrent(scope)) return;
+      const limit = cause as { code?: string; resetsAt?: string } | null;
+      if (limit?.code === "message_window_limit" && typeof limit.resetsAt === "string") {
+        const remaining = Math.ceil((Date.parse(limit.resetsAt) - Date.now()) / 60_000);
+        if (Number.isFinite(remaining) && remaining > 0 && remaining <= 7 * 24 * 60) {
+          const hours = Math.floor(remaining / 60);
+          const minutes = remaining % 60;
+          const duration = [
+            hours ? `${hours} ${hours === 1 ? "hour" : "hours"}` : "",
+            minutes ? `${minutes} ${minutes === 1 ? "minute" : "minutes"}` : "",
+          ]
+            .filter(Boolean)
+            .join(" and ");
+          const notice = `Whoops! You've hit your usage limit, although we can talk again in ${duration}.`;
+          finishRequest(controller);
+          current.current.onVoicePlaybackProgress?.(null);
+          setError(notice);
+          updatePhase("synthesizing");
+          const noticeRequest = beginRequest(20_000);
+          try {
+            const response = await authFetch("/api/voice", {
+              method: "POST",
+              signal: noticeRequest.signal,
+              headers: {
+                "Content-Type": "application/json",
+                "X-Kova-Voice-Owner": scope.userId,
+              },
+              // The server picks the plan's default ElevenLabs voice.
+              body: JSON.stringify({ action: "tts", text: notice }),
+            });
+            if (!response.ok) throw new Error("voice_notice_unavailable", { cause });
+            const audio = await response.blob();
+            if (!isCurrent(scope) || noticeRequest.signal.aborted) return;
+            const output = new Audio();
+            player.current = output;
+            objectUrl.current = URL.createObjectURL(audio);
+            output.src = objectUrl.current;
+            const finishNotice = () => {
+              if (!isCurrent(scope) || player.current !== output) return;
+              releasePlayback();
+              voiceSessionActive.current = false;
+              updatePhase("idle");
+            };
+            output.onended = output.onerror = finishNotice;
+            await output.play();
+            if (!isCurrent(scope) || player.current !== output) return;
+            updatePhase("speaking");
+          } catch {
+            if (isCurrent(scope)) {
+              releasePlayback();
+              voiceSessionActive.current = false;
+              updatePhase("idle");
+            }
+          } finally {
+            finishRequest(noticeRequest);
+          }
+          return;
+        }
+      }
       const code = cause instanceof Error ? cause.message : "";
       failOperation(
         controller.signal.aborted
@@ -648,23 +1162,42 @@ export function ComposerVoiceDialog({
           : code === "voice_reply_too_long"
             ? "This reply is too long to speak. Read it in chat, then start a new voice turn."
             : code === "voice_model_not_eligible"
-              ? "This model is not approved for Voice. Your reply remains in chat; choose an approved OpenAI model."
+              ? "This model is not approved for Voice. Your reply remains in chat; select a voice-enabled model."
               : "This voice turn could not be completed and saved. Review the conversation in chat before trying again.",
       );
     } finally {
+      if (backgroundReplyID)
+        sendNativeKovaMessage({ action: "voice-reply-end", id: backgroundReplyID });
       if (abortListener) controller.signal.removeEventListener("abort", abortListener);
+      if (voiceChatRequest.current === controller) voiceChatRequest.current = null;
       finishRequest(controller);
+      if (!handedOff && streaming) {
+        if (voicePlayback.current === streaming.playback) {
+          voicePlayback.current = null;
+          stopBargeInMonitor();
+        }
+        streaming.playback.stop();
+      }
     }
   };
 
-  const transcribeRecording = async (scope: OperationScope, original: Blob) => {
+  const transcribeRecording = async (
+    scope: OperationScope,
+    original: Blob,
+    nativeRecordedTurn = false,
+  ) => {
     if (!isCurrent(scope)) return;
     retainedRecording.current = original;
     setCanRetryRecording(false);
     updatePhase("transcribing");
     const controller = beginRequest();
     try {
-      const audio = await prepareVoiceRecording(original, { signal: controller.signal });
+      const audio =
+        original.type === "audio/wav"
+          ? new Blob([canonicalizeNativeVoiceWav(new Uint8Array(await original.arrayBuffer()))], {
+              type: "audio/wav",
+            })
+          : await prepareVoiceRecording(original, { signal: controller.signal });
       if (!isCurrent(scope)) return;
       const body = new FormData();
       body.append("action", "stt");
@@ -685,12 +1218,20 @@ export function ComposerVoiceDialog({
       }
       retainedRecording.current = null;
       setCanRetryRecording(false);
-      setTranscript(result.text.trim());
-      setHasTranscript(true);
       finishRequest(controller);
-      if (current.current.mode === "voice" && voiceSessionActive.current)
-        await submitVoiceTurn(scope, result.text.trim());
-      else updatePhase("idle");
+      if (current.current.mode === "voice" && voiceSessionActive.current) {
+        setTranscript(result.text.trim());
+        setHasTranscript(true);
+        await submitVoiceTurn(scope, result.text.trim(), false, nativeRecordedTurn);
+      } else if (current.current.mode === "dictate") {
+        // Dictation behaves like typing: insert into the current composer draft
+        // without a second transcript review or an automatic Send action.
+        closing.current = true;
+        onTranscript(result.text.trim());
+        closeDialog(false);
+      } else {
+        updatePhase("idle");
+      }
     } catch (cause) {
       if (isCurrent(scope)) {
         failOperation(
@@ -740,16 +1281,66 @@ export function ComposerVoiceDialog({
     void transcribeRecording(scope, retainedRecording.current);
   };
 
+  const toggleMicrophone = () => {
+    const native = nativeRecording.current;
+    if (native && phaseRef.current === "recording") {
+      const muted = !microphoneMutedRef.current;
+      microphoneMutedRef.current = muted;
+      setMicrophoneMuted(muted);
+      void nativeDictationHandler()
+        ?.postMessage({ action: muted ? "mute" : "unmute", id: native.id })
+        .then((ok) => {
+          if (!ok && nativeRecording.current === native)
+            failOperation("The microphone could not change state. Start Voice again.");
+        })
+        .catch(() => {
+          if (nativeRecording.current === native)
+            failOperation("The microphone could not change state. Start Voice again.");
+        });
+      return;
+    }
+    const capture = stream.current;
+    if (!capture || phaseRef.current !== "recording") return;
+    const muted = !microphoneMutedRef.current;
+    const activeRecorder = recorder.current;
+    for (const track of capture.getAudioTracks()) track.enabled = !muted;
+    if (muted && activeRecorder?.state === "recording") activeRecorder.pause();
+    if (!muted && activeRecorder?.state === "paused") activeRecorder.resume();
+    microphoneMutedRef.current = muted;
+    setMicrophoneMuted(muted);
+  };
+
   const stopRecording = () => {
-    if (phaseRef.current !== "recording" || recorder.current?.state !== "recording") return;
+    const native = nativeRecording.current;
+    if (native && phaseRef.current === "recording") {
+      updatePhase("stopping");
+      clearRecordingTimers();
+      void nativeDictationHandler()
+        ?.postMessage({ action: "finish", id: native.id })
+        .then((finished) => {
+          if (!finished && nativeRecording.current === native)
+            failOperation("The microphone recording ended. Please try again.");
+        })
+        .catch(() => {
+          if (nativeRecording.current === native)
+            failOperation("The microphone recording ended. Please try again.");
+        });
+      return;
+    }
+    const activeRecorder = recorder.current;
+    if (phaseRef.current !== "recording" || !activeRecorder || activeRecorder.state === "inactive")
+      return;
     updatePhase("stopping");
     clearRecordingTimers();
-    recorder.current.stop();
+    setHandsFreeListening(false);
+    activeRecorder.stop();
     stopTracks(stream.current);
     stream.current = null;
+    resetMute();
   };
 
   const startRecording = async (continuing = false) => {
+    if (!continuing) primeVoiceAudio();
     if (!userId || !capabilities?.configured || !capabilities.stt || phaseRef.current !== "idle")
       return;
     if (
@@ -766,7 +1357,37 @@ export function ComposerVoiceDialog({
       voiceId: selectedVoice.current,
     };
     if (!isCurrent(scope)) return;
-    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+    const watchMicrophone = (capture: MediaStream) => {
+      stream.current = capture;
+      if (mode === "voice" && nativeKovaPlatform() === "android" && !androidVoice.current) {
+        const id = crypto.randomUUID();
+        androidVoice.current = { id, running: false };
+        sendNativeKovaMessage({ action: "android-voice-start", id });
+      }
+      for (const track of capture.getAudioTracks()) {
+        track.addEventListener(
+          "ended",
+          () => {
+            if (isCurrent(scope) && stream.current === capture)
+              failOperation(
+                "The microphone disconnected. Select an available microphone and start again.",
+              );
+          },
+          { once: true },
+        );
+      }
+    };
+    const native = nativeDictationHandler();
+    const realtime =
+      mode === "voice" &&
+      !navigator.userAgent?.includes("KovaGPTNative/CarPlay") &&
+      !(native && continuing && document.visibilityState === "hidden") &&
+      capabilities.realtime &&
+      !realtimeFailed &&
+      canListenInRealtime();
+    const canRecord =
+      typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+    if (!native && !realtime && !canRecord) {
       setError(
         "This browser does not support microphone recording. Try a supported browser on a secure connection, or keep typing.",
       );
@@ -781,16 +1402,158 @@ export function ComposerVoiceDialog({
     setError("");
     setElapsed(0);
     updatePhase("requesting");
+    let inheritedStream = stream.current;
+    stream.current = null;
+    if (realtime) {
+      const controller = new AbortController();
+      request.current = controller;
+      let startedListening = false;
+      let fallbackAllowed = true;
+      try {
+        const transferred = inheritedStream;
+        inheritedStream = null;
+        const text = await listenForVoiceTurn({
+          signal: controller.signal,
+          ...(transferred ? { stream: transferred } : {}),
+          getToken: async () => {
+            const response = await authFetch("/api/voice", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-Kova-Voice-Owner": scope.userId,
+              },
+              body: JSON.stringify({ action: "realtime" }),
+              signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+            });
+            if (!response.ok) {
+              // Preserve account, feature and quota denials. Only provider
+              // transport failures can fall back to recorded transcription.
+              fallbackAllowed = response.status === 502 || response.status === 504;
+              throw new Error(await voiceError(response, "Live Voice could not connect."));
+            }
+            const { token } = await response.json();
+            if (typeof token !== "string" || !token)
+              throw new Error("Live Voice could not connect.");
+            return token;
+          },
+          onMicrophone: watchMicrophone,
+          onLevel: updateGlow,
+          onListening: () => {
+            startedListening = true;
+            if (isCurrent(scope)) {
+              setHandsFreeListening(true);
+              updatePhase("recording");
+            }
+          },
+        });
+        finishRequest(controller);
+        if (!isCurrent(scope)) return;
+        stream.current = null;
+        resetMute();
+        await submitVoiceTurn(scope, text, true);
+        return;
+      } catch (cause) {
+        if (!isCurrent(scope) || controller.signal.aborted) return;
+        const mediaError = cause instanceof Error ? cause.name : "";
+        const permissionDenied = mediaError === "NotAllowedError" || mediaError === "SecurityError";
+        const canUseRecordedVoice =
+          (canRecord || !!native) &&
+          !permissionDenied &&
+          mediaError !== "NotFoundError" &&
+          fallbackAllowed;
+        setHandsFreeListening(false);
+        stream.current = null;
+        resetMute();
+        if (canUseRecordedVoice) setRealtimeFailed(true);
+        if (!canUseRecordedVoice || startedListening) {
+          failOperation(
+            permissionDenied
+              ? "Allow microphone access in your browser to use Voice."
+              : canUseRecordedVoice
+                ? "Live Voice disconnected. Start again to use recorded Voice."
+                : cause instanceof Error && cause.name === "Error"
+                  ? cause.message
+                  : "Live Voice could not connect. Try again.",
+          );
+          return;
+        }
+        // The waveform button starts both ElevenLabs modes. If realtime never
+        // began listening, continue the same requested turn with recorded STT.
+      } finally {
+        finishRequest(controller);
+      }
+    }
+    if (native) {
+      stopTracks(inheritedStream);
+      const active = { id: crypto.randomUUID(), listeners: new AbortController() };
+      nativeRecording.current = active;
+      const { signal } = active.listeners;
+      let completed = false;
+      window.addEventListener(
+        "kova-native-dictation",
+        (event) => {
+          const result = (
+            event as CustomEvent<{ id?: string; audio?: string; backgroundProcessing?: boolean }>
+          ).detail;
+          if (result?.id !== active.id || nativeRecording.current !== active || !isCurrent(scope))
+            return;
+          completed = true;
+          resetMute();
+          clearRecordingTimers();
+          updatePhase("stopping");
+          const deliver = () => {
+            if (!result.backgroundProcessing && document.visibilityState === "hidden") return;
+            active.listeners.abort();
+            nativeRecording.current = null;
+            if (!result.audio) {
+              failOperation("No audio was recorded. Check your microphone and try again.");
+              return;
+            }
+            const bytes = Uint8Array.from(atob(result.audio), (character) =>
+              character.charCodeAt(0),
+            );
+            void transcribeRecording(
+              scope,
+              new Blob([bytes], { type: "audio/wav" }),
+              result.backgroundProcessing === true,
+            ).finally(() => {
+              if (result.backgroundProcessing)
+                sendNativeKovaMessage({ action: "voice-reply-end", id: active.id });
+            });
+          };
+          document.addEventListener("visibilitychange", deliver, { signal });
+          deliver();
+        },
+        { signal },
+      );
+      const started = await native
+        .postMessage({ action: mode === "voice" ? "start-voice" : "start", id: active.id })
+        .catch(() => false);
+      if (!isCurrent(scope) || nativeRecording.current !== active || completed) return;
+      if (!started) {
+        failOperation(
+          "The microphone could not start. Check KovaGPT’s microphone permission in Settings.",
+        );
+        return;
+      }
+      updatePhase("recording");
+      const began = Date.now();
+      recordingClock.current = setInterval(
+        () => setElapsed(Math.min(59, Math.floor((Date.now() - began) / 1000))),
+        250,
+      );
+      return;
+    }
     let acquired: MediaStream | null = null;
     try {
       // Capture starts only after explicit Start, or after actual playback ends
       // within that same still-active Voice session.
-      acquired = await navigator.mediaDevices.getUserMedia({ audio: true });
+      acquired = inheritedStream ?? (await navigator.mediaDevices.getUserMedia({ audio: true }));
       if (!isCurrent(scope)) {
         stopTracks(acquired);
         return;
       }
-      stream.current = acquired;
+      watchMicrophone(acquired);
       const mimeType = [
         "audio/webm;codecs=opus",
         "audio/mp4",
@@ -830,7 +1593,61 @@ export function ComposerVoiceDialog({
       recordingClock.current = setInterval(() => {
         if (isCurrent(scope)) setElapsed(Math.min(59, Math.floor((Date.now() - started) / 1000)));
       }, 250);
-      recordingDeadline.current = setTimeout(stopRecording, MAX_RECORDING_MS);
+
+      // Only Voice conversation uses local audio energy to detect when a
+      // person finishes a turn. No raw samples or analysis leave the device.
+      // If Web Audio is unavailable, manual Finish turn remains functional.
+      if (mode === "voice" && typeof AudioContext !== "undefined") {
+        let context: AudioContext | null = null;
+        try {
+          context = new AudioContext();
+          const source = context.createMediaStreamSource(acquired);
+          const analyser = context.createAnalyser();
+          analyser.fftSize = 1024;
+          source.connect(analyser);
+          const samples = new Float32Array(analyser.fftSize);
+          const gate = createVoiceSilenceGate();
+          const interval = setInterval(() => {
+            if (!isCurrent(scope) || phaseRef.current !== "recording" || microphoneMutedRef.current)
+              return;
+            analyser.getFloatTimeDomainData(samples);
+            let total = 0;
+            for (const sample of samples) total += sample * sample;
+            const level = Math.sqrt(total / samples.length);
+            updateGlow(level);
+            if (gate.sample(level, Date.now())) stopRecording();
+          }, 100);
+          silenceMonitor.current = { context, source, interval, gate };
+          setHandsFreeListening(true);
+          if (context.state === "suspended")
+            void context.resume().catch(() => {
+              // Unsupported or suspended analysis must not interfere with the
+              // user's manual Finish turn control.
+              setHandsFreeListening(false);
+            });
+        } catch {
+          // Recording is still usable in manual mode without Web Audio.
+          void context?.close().catch(() => undefined);
+          setHandsFreeListening(false);
+        }
+      }
+      recordingDeadline.current = setTimeout(() => {
+        if (microphoneMutedRef.current) {
+          cancelOperation();
+          setError("The listening limit was reached while muted. Press Start to continue.");
+          return;
+        }
+        if (
+          mode === "voice" &&
+          silenceMonitor.current &&
+          !silenceMonitor.current.gate.hasSpeech()
+        ) {
+          cancelOperation();
+          setError("No speech detected before the listening limit. Press Start to try again.");
+          return;
+        }
+        stopRecording();
+      }, MAX_RECORDING_MS);
     } catch (cause) {
       stopTracks(acquired);
       if (!isCurrent(scope)) return;
@@ -889,7 +1706,7 @@ export function ComposerVoiceDialog({
       let started = false;
       const playback = createSpeechPlayback({
         fetchImpl: authFetch,
-        createSink: createBrowserSpeechSink,
+        createSink: createReadAloudSpeechSink,
         onEnded: (completed) => {
           if (
             !isCurrent(scope) ||
@@ -909,7 +1726,7 @@ export function ComposerVoiceDialog({
           if (state === "playing") updatePhase("speaking");
           if (state === "error") {
             const messages: Record<string, string> = {
-              speech_not_eligible: "This reply is not from an approved OpenAI model.",
+              speech_not_eligible: "This reply is not from a voice-enabled model.",
               speech_voice_plan_required: "This voice requires a different plan.",
               speech_forbidden: "Read aloud is not available for this account right now.",
               speech_unauthorized: "Sign in again before reading aloud.",
@@ -951,34 +1768,6 @@ export function ComposerVoiceDialog({
     }
     onOpenChange(next);
   };
-  const changeVoice = (id: string) => {
-    if (!userId || (phaseRef.current !== "idle" && phaseRef.current !== "synthesizing")) return;
-    const scope = { generation: generation.current, userId, contextKey };
-    if (!isCurrent(scope)) return;
-    const choice = voiceCatalog.current.find((voice) => voice.id === id);
-    if (!choice) return;
-    if (!choice.available) {
-      billingAfterClose.current = { userId, contextKey };
-      closeDialog(false);
-      return;
-    }
-    stopReplyPlayback();
-    selectedVoice.current = choice.id;
-    setSelectedVoiceId(choice.id);
-    setError("");
-    setPreferenceNotice("");
-    const key = principalScopedStorageKey(VOICE_PREFERENCE_KEY, scope.userId);
-    const storage = safeBrowserStorage("localStorage");
-    try {
-      if (!key || !storage) throw new Error("storage_unavailable");
-      storage.setItem(key, choice.id);
-    } catch {
-      setPreferenceNotice(
-        "Your voice choice applies for this session, but could not be saved on this device.",
-      );
-    }
-  };
-
   const handleCloseAutoFocus: NonNullable<ComposerVoiceDialogProps["onCloseAutoFocus"]> = (
     event,
   ) => {
@@ -1020,7 +1809,9 @@ export function ComposerVoiceDialog({
         : phase === "requesting"
           ? "Waiting for microphone permission…"
           : phase === "recording"
-            ? `Recording · ${elapsed}s of 59s`
+            ? microphoneMuted
+              ? "Microphone muted"
+              : `Recording · ${elapsed}s of 59s`
             : phase === "stopping"
               ? "Finishing recording…"
               : phase === "transcribing"
@@ -1054,8 +1845,119 @@ export function ComposerVoiceDialog({
     void resumeRecording.current?.();
   }, [open, inlineDictation, mode, ready, capabilities?.stt, userId, contextKey]);
 
+  // The empty-composer Voice button is an explicit user request. After the
+  // authenticated server capability check succeeds, begin one voice turn
+  // without making the user press a second Start button. No microphone access
+  // occurs for unconfigured, unverified, disabled, or stale account scopes.
+  useLayoutEffect(() => {
+    if (!open) {
+      voiceStartScope.current = null;
+      return;
+    }
+    if (!autoStartVoice || mode !== "voice" || !ready || !onVoiceSubmit) return;
+    const scope = JSON.stringify([userId, contextKey]);
+    if (voiceStartScope.current === scope) return;
+    voiceStartScope.current = scope;
+    void resumeRecording.current?.();
+  }, [open, autoStartVoice, mode, ready, onVoiceSubmit, userId, contextKey]);
+
   const VoiceView =
     inlineDictation && mode === "dictate" ? ComposerDictationView : ComposerVoiceDialogView;
+
+  const startingVoice =
+    open &&
+    mode === "voice" &&
+    !unavailable &&
+    !error &&
+    (checking || !capabilities || phase === "requesting");
+  const { colors } = mode === "voice" ? preferredVoiceGlow(userId) : { colors: [] };
+  const glowStyle = colors.length
+    ? ({
+        "--voice-glow-a": colors[0],
+        "--voice-glow-b": colors[1],
+        "--voice-glow-c": colors[2],
+      } as CSSProperties)
+    : undefined;
+  const realtimeListening =
+    !nativeRecording.current &&
+    phase === "recording" &&
+    mode === "voice" &&
+    capabilities?.realtime &&
+    !realtimeFailed &&
+    canListenInRealtime();
+
+  if (mode === "voice" && autoStartVoice) {
+    if (!open) return null;
+    const liveStatus =
+      error ||
+      (startingVoice
+        ? "Starting Voice…"
+        : phase === "recording"
+          ? "Listening…"
+          : phase === "speaking"
+            ? "Kova is speaking…"
+            : busy
+              ? "Kova is responding…"
+              : ready
+                ? "Voice paused"
+                : "Voice is unavailable right now.");
+    return (
+      <div id="kova-inline-voice" className="kova-inline-voice" data-phase={phase}>
+        {/* One continuous glow for the whole active session: connecting, listening,
+            thinking, searching and speaking. Hidden only when paused or on error. */}
+        {!error && (startingVoice || phase !== "idle") && (
+          <div
+            ref={voiceGlow}
+            style={glowStyle}
+            className="kova-inline-voice-glow"
+            aria-hidden="true"
+          />
+        )}
+        {/* Status stays announced to assistive technology; only errors are visible. */}
+        <span role="status" aria-live="polite" className={error ? undefined : "sr-only"}>
+          {liveStatus}
+        </span>
+        {ready && phase === "recording" && !realtimeListening && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Finish turn"
+            title="Finish turn"
+            onClick={stopRecording}
+          >
+            <ArrowUp aria-hidden="true" />
+          </Button>
+        )}
+        {/* Discreet recovery only when Voice is paused; no visible text label. */}
+        {ready && !busy && phase === "idle" && !startingVoice && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Resume Voice"
+            title="Resume Voice"
+            onClick={() => void startRecording()}
+          >
+            <Mic aria-hidden="true" />
+          </Button>
+        )}
+        {!checking && !capabilities && error && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              voiceStartScope.current = null;
+              setCapabilityAttempt((value) => value + 1);
+            }}
+          >
+            Try again
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <VoiceView
@@ -1063,8 +1965,26 @@ export function ComposerVoiceDialog({
       onOpenChange={closeDialog}
       onCloseAutoFocus={handleCloseAutoFocus}
       phase={phase}
+      startingVoice={startingVoice}
+      glowStyle={glowStyle}
       mode={mode}
       status={status}
+      microphoneMuted={microphoneMuted}
+      microphoneControl={
+        mode === "voice" && phase === "recording" ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="kova-mobile-voice-mute"
+            onClick={toggleMicrophone}
+            aria-pressed={microphoneMuted}
+          >
+            {microphoneMuted ? "Unmute microphone" : "Mute microphone"}
+          </Button>
+        ) : undefined
+      }
+      handsFreeListening={mode === "voice" && handsFreeListening}
+      canFinishVoiceTurn={!realtimeListening}
       availability={
         !userId
           ? "guest"
@@ -1080,67 +2000,13 @@ export function ComposerVoiceDialog({
                     : "unconfigured"
                   : "error"
       }
-      hasTranscript={hasTranscript}
+      hasTranscript={hasTranscript && !(mode === "voice" && autoStartVoice)}
       microphoneAvailable={capabilities?.stt ?? false}
       replyAvailable={mode === "voice" ? false : (capabilities?.tts ?? false)}
       error={error}
       conversationModelControl={conversationModelControl}
-      voicePicker={
-        !unavailable && !checking && capabilities && capabilities.voices.length > 0 ? (
-          <>
-            <label htmlFor={voicePickerId} className="sr-only">
-              Reply voice
-            </label>
-            <Select
-              value={selectedVoiceId}
-              onValueChange={changeVoice}
-              disabled={busy && phase !== "synthesizing"}
-            >
-              <SelectTrigger
-                id={voicePickerId}
-                aria-describedby={voiceHelpId}
-                className="kova-voice-picker-trigger min-h-11"
-              >
-                <SelectValue placeholder="Choose a voice" />
-              </SelectTrigger>
-              <SelectContent
-                className="max-h-64"
-                onCloseAutoFocus={(event) => {
-                  if (closing.current) event.preventDefault();
-                }}
-              >
-                {capabilities.voices.map((voice) => (
-                  <SelectItem
-                    key={voice.id}
-                    value={voice.id}
-                    className="min-h-11 whitespace-normal"
-                  >
-                    <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
-                      <span>{voice.label}</span>
-                      {!voice.available && (
-                        <>
-                          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span className="text-xs text-muted-foreground">View plans</span>
-                        </>
-                      )}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p id={voiceHelpId} className="sr-only">
-              Choose a sound. Available voices depend on your plan.
-            </p>
-            {preferenceNotice && (
-              <p role="status" className="kova-voice-preference-notice">
-                {preferenceNotice}
-              </p>
-            )}
-          </>
-        ) : undefined
-      }
       recordingControl={
-        ready ? (
+        ready && !realtimeListening ? (
           phase === "recording" ? (
             <Button
               type="button"
@@ -1189,24 +2055,49 @@ export function ComposerVoiceDialog({
         ) : undefined
       }
       transcriptReview={
-        ready && hasTranscript ? (
+        ready &&
+        ((hasTranscript && !(mode === "voice" && autoStartVoice)) ||
+          (mode === "voice" && voiceLog.length > 0)) ? (
           <>
-            <label htmlFor={transcriptId}>
-              {mode === "voice" ? "Transcript" : "Review transcript"}
-            </label>
-            <Textarea
-              id={transcriptId}
-              value={transcript}
-              onChange={(event) => setTranscript(event.target.value)}
-              disabled={busy}
-              readOnly={mode === "voice"}
-              rows={4}
-            />
-            <p>
-              {mode === "voice"
-                ? "Transcript for this voice turn. Your composer draft stays separate; review chat for send and save status."
-                : "Use in chat adds this text to your draft. It does not send a message."}
-            </p>
+            {mode === "voice" && voiceLog.length > 0 && (
+              <ol className="kova-voice-log" aria-label="Conversation transcript">
+                {voiceLog.map((turn, index) => (
+                  <li key={index} data-speaker={turn.speaker}>
+                    <span className="kova-voice-log-meta">
+                      <strong>{turn.speaker}</strong>
+                      <time dateTime={new Date(turn.at).toISOString()}>
+                        {new Date(turn.at).toLocaleTimeString([], {
+                          hour: "numeric",
+                          minute: "2-digit",
+                          second: "2-digit",
+                        })}
+                      </time>
+                    </span>
+                    <span>{turn.text}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {hasTranscript && !(mode === "voice" && autoStartVoice) && (
+              <>
+                <label htmlFor={transcriptId}>
+                  {mode === "voice" ? "Transcript" : "Review transcript"}
+                </label>
+                <Textarea
+                  id={transcriptId}
+                  value={transcript}
+                  onChange={(event) => setTranscript(event.target.value)}
+                  disabled={busy}
+                  readOnly={mode === "voice"}
+                  rows={4}
+                />
+                <p>
+                  {mode === "voice"
+                    ? "Transcript for this voice turn. Your composer draft stays separate; review chat for send and save status."
+                    : "Use in chat adds this text to your draft. It does not send a message."}
+                </p>
+              </>
+            )}
           </>
         ) : undefined
       }
@@ -1250,7 +2141,9 @@ export function ComposerVoiceDialog({
           </>
         ) : undefined
       }
-      voiceReply={mode === "voice" && lastVoiceReply ? lastVoiceReply : undefined}
+      voiceReply={
+        mode === "voice" && !autoStartVoice && lastVoiceReply ? lastVoiceReply : undefined
+      }
       audioPlayer={
         ready && audioUrl ? (
           <audio

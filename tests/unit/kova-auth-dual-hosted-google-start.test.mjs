@@ -1,3 +1,6 @@
+import * as publicModelLaunch from "../../src/lib/public-model-launch.mjs";
+import { validateHostedGitHubLoginRedirect } from "../../src/lib/hosted-github-login-redirect.mjs";
+import * as kovaNative from "../../src/lib/kova-native.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -15,6 +18,7 @@ const compile = (path) =>
 const sources = {
   browser: compile("src/lib/kova-auth-browser.ts"),
   client: compile("src/integrations/supabase/client.ts"),
+  google: compile("src/lib/google-oauth-browser.ts"),
   dialog: compile("src/components/auth/AuthDialog.tsx"),
 };
 const jsx = (type, props) => ({ type, props: props ?? {} });
@@ -35,6 +39,7 @@ function buttons(node, result = []) {
 function fixture({
   mode = "dual",
   dialogMode = "sign-in",
+  inline = false,
   ownedGoogle = false,
   providers = { resolved: true, google: true },
   probe = () => Response.json({ session: null }),
@@ -52,6 +57,9 @@ function fixture({
       throw new Error("navigation_failed");
   };
   const modules = {
+    "@/lib/public-model-launch.mjs": publicModelLaunch,
+    "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
+    "@/lib/hosted-native-oauth": { usesNativeHostedOAuth: () => false },
     react: {
       useState: (initial) => [initial, () => {}],
       useEffect: () => {},
@@ -69,6 +77,9 @@ function fixture({
     "@/components/ui/input": { Input: "input" },
     "@/components/ui/button": { Button: "button" },
     "@/assets/plugins/github.svg": { default: "github.svg" },
+    "@/lib/hosted-github-login-redirect.mjs": { validateHostedGitHubLoginRedirect },
+    "@/lib/kova-native": kovaNative,
+    "@/components/auth/GoogleIcon": { GoogleIcon: "google-icon" },
     "@/components/NovaLogo": { NovaLogo: "logo" },
     "lucide-react": Object.fromEntries(
       ["AlertTriangle", "ArrowLeft", "KeyRound", "Loader2"].map((name) => [name, name]),
@@ -82,6 +93,7 @@ function fixture({
     "@/lib/oauth-session": {
       getOAuthRedirectUri: () => "https://kova.test/~oauth/callback",
       getEmailAuthRedirectUri: () => "https://kova.test/auth",
+      peekPostAuthRedirect: () => null,
       rememberPostAuthRedirect: () => events.push({ type: "remember" }),
     },
     "@/hooks/useAuthProviders": { useAuthProviders: () => providers },
@@ -94,6 +106,12 @@ function fixture({
     },
     "@/lib/utils": { cn: (...values) => values.join(" ") },
     "./config": {
+      SUPABASE_BROWSER_CONFIG: {
+        url: "https://fixture.supabase.co",
+        publishableKey: "fixture-publishable",
+      },
+    },
+    "@/integrations/supabase/config": {
       SUPABASE_BROWSER_CONFIG: {
         url: "https://fixture.supabase.co",
         publishableKey: "fixture-publishable",
@@ -163,8 +181,9 @@ function fixture({
   const browser = load(sources.browser);
   modules["@/lib/kova-auth-browser"] = browser;
   modules["@/integrations/supabase/client"] = load(sources.client);
+  modules["@/lib/google-oauth-browser"] = load(sources.google);
   const dialog = load(sources.dialog).AuthDialog;
-  const tree = dialog({ open: true, mode: dialogMode, onOpenChange: () => {} });
+  const tree = dialog({ open: true, mode: dialogMode, onOpenChange: () => {}, inline });
   const renderedButtons = buttons(tree);
   return {
     events,
@@ -172,6 +191,7 @@ function fixture({
     tree,
     hosted: renderedButtons.find((node) => text(node) === "Log in with existing Google"),
     owned: renderedButtons.find((node) => text(node) === "Continue with Google"),
+    github: renderedButtons.find((node) => text(node) === "Continue with GitHub"),
     count: (type) => events.filter((event) => event.type === type).length,
   };
 }
@@ -193,6 +213,72 @@ test("dual offers an explicit hosted Google login when owned Google is disabled"
     "https://accounts.example.invalid/authorize",
   );
   assert.equal(f.browser.isKovaSessionActive(), false);
+});
+
+test("inline dual login presents its working explicit Google action without an unavailable duplicate", async () => {
+  const f = fixture({ inline: true });
+  assert.ok(f.hosted);
+  assert.equal(f.hosted.props.disabled, false);
+  assert.equal(f.owned, undefined);
+  assert.doesNotMatch(text(f.tree), /Google sign-in is unavailable/);
+  await f.hosted.props.onClick();
+  assert.equal(f.count("cookie-probe"), 1);
+  assert.equal(f.count("hosted-start"), 1);
+});
+
+test("inline dual login waits for provider verification without falsely reporting unavailability", async () => {
+  const f = fixture({ inline: true, providers: { resolved: false, google: false } });
+  assert.ok(f.hosted);
+  assert.equal(f.hosted.props.disabled, true);
+  assert.equal(f.owned, undefined);
+  assert.match(text(f.tree), /Checking Google availability/);
+  assert.doesNotMatch(text(f.tree), /Google sign-in is unavailable/);
+  await f.hosted.props.onClick();
+  assert.equal(f.count("hosted-start"), 0);
+  assert.equal(f.count("cookie-probe"), 0);
+});
+
+test("inline provider controls are disabled while pending and enabled only after verification", () => {
+  const pending = fixture({
+    mode: "supabase",
+    inline: true,
+    providers: { resolved: false, google: false, github: false },
+  });
+  for (const button of [pending.owned, pending.github]) {
+    assert.equal(button.props.disabled, true);
+    assert.equal(button.props["data-provider-state"], "pending");
+    assert.equal(button.props["aria-busy"], true);
+  }
+  const statuses = JSON.stringify(pending.tree);
+  assert.match(statuses, /"id":"public-google-status","className":"sr-only"/);
+  assert.match(statuses, /"id":"public-github-status","className":"sr-only"/);
+  const ready = fixture({
+    mode: "supabase",
+    inline: true,
+    providers: { resolved: true, google: true, github: true },
+  });
+  for (const button of [ready.owned, ready.github]) {
+    assert.equal(button.props.disabled, false);
+    assert.equal(button.props["data-provider-state"], "available");
+    assert.equal(button.props["aria-busy"], false);
+  }
+  const unavailable = fixture({
+    mode: "supabase",
+    inline: true,
+    providers: { resolved: true, google: false, github: false },
+  });
+  for (const button of [unavailable.owned, unavailable.github]) {
+    assert.equal(button.props.disabled, true);
+    assert.equal(button.props["data-provider-state"], "unavailable");
+  }
+  assert.match(JSON.stringify(unavailable.tree), /"className":"public-provider-status"/);
+});
+
+test("inline dual signup does not turn existing Google login into hosted signup", () => {
+  const f = fixture({ inline: true, dialogMode: "sign-up" });
+  assert.equal(f.hosted, undefined);
+  assert.ok(f.owned);
+  assert.equal(f.owned.props.disabled, true);
 });
 
 for (const mode of ["kova", "supabase"])

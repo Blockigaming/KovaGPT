@@ -1,3 +1,9 @@
+import {
+  chatBrowserDestination,
+  CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
+} from "../../src/lib/chat-browser-policy.mjs";
+import { chatResponseError, cloudBrowserErrorKind } from "../../src/lib/chat-sse-client.mjs";
+import { extractResponseFollowups } from "../../src/lib/response-followups.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -27,6 +33,7 @@ const names = [
   "AppShell",
   "ChatInput",
   "ChatMessage",
+  "ChatLoadingIndicator",
   "Button",
   "Input",
   "Link",
@@ -102,6 +109,7 @@ function baseHarness() {
     dependencies: {
       React,
       PROJECT_CHAT_DELETE_UNAVAILABLE,
+      confirmPermanentChat: async () => false,
       ...h.react,
       ...components,
       useUser: () => auth,
@@ -146,12 +154,18 @@ function chatFixture(storage = new Map()) {
       getProject: b.request("project"),
       saveProjectChat: b.request("save"),
       deleteProjectChat: b.request("delete"),
+      extractResponseFollowups,
       authFetch: (url, args) => {
         assert.equal(url, "/api/chat");
         return fetchRequest(args);
       },
       consumeChatSse: (body, options) => consumeRequest(options),
-      chatResponseError: async () => new Error("request failed"),
+      extractResponseFollowups,
+      chatResponseError,
+      cloudBrowserErrorKind,
+      chatBrowserDestination,
+      CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
+      LimitReachedNotice: "LimitReachedNotice",
       normalizeResponseSources: (value) => value,
       AbortController,
       crypto: { randomUUID: () => "fixture-request" },
@@ -167,19 +181,23 @@ function chatFixture(storage = new Map()) {
   const find = (predicate) => elements(tree, predicate);
   const composer = () => find((node) => node.type === "ChatInput")[0];
   async function finishLoad(
-    { role = "owner", chatProject = params.projectId, project = true } = {},
+    {
+      role = "owner",
+      chatProject = params.projectId,
+      project = true,
+      archivedAt = null,
+      messages = [
+        { role: "system", content: "hidden system" },
+        { role: "user", content: "Earlier question" },
+      ],
+    } = {},
     index = b.requests.chat.length - 1,
   ) {
     b.requests.chat[index].resolve({
       id: params.chatId,
       project_id: chatProject,
       title: `Title ${params.chatId}`,
-      snapshot: {
-        messages: [
-          { role: "system", content: "hidden system" },
-          { role: "user", content: "Earlier question" },
-        ],
-      },
+      snapshot: { messages },
     });
     b.requests.project[index].resolve(
       project
@@ -187,6 +205,7 @@ function chatFixture(storage = new Map()) {
             id: params.projectId,
             name: `Name ${params.projectId}`,
             role,
+            archived_at: archivedAt,
             system_prompt: "Actual loaded project instructions",
           }
         : null,
@@ -331,6 +350,106 @@ for (const outcome of ["success", "generation failure", "save failure", "new typ
   });
 }
 
+test("project chat shows the Cloud Browser limit and saves the matching assistant reply", async () => {
+  const f = chatFixture();
+  await f.finishLoad({ messages: [] });
+  const prompt = "Open https://en.wikipedia.org/ in Cloud Browser.";
+  const message = CLOUD_BROWSER_DAILY_LIMIT_MESSAGE;
+  f.type(prompt);
+  const sending = f.composer().props.onSubmit();
+  f.requests.generate[0].resolve(
+    Response.json({ error: message, code: "cloud_browser_daily_limit" }, { status: 429 }),
+  );
+  await settle();
+  f.render();
+  const dialog = f.find((node) => node.type === "LimitReachedNotice")[0];
+  assert.equal(dialog.props.kind, "browser_limit");
+  assert.equal(dialog.props.message, message);
+  assert.equal(f.errors.length, 0);
+  assert.equal(f.requests.stream.length, 0);
+  assert.deepEqual(f.requests.save[0].args.data.messages, [
+    { role: "user", content: prompt },
+    { role: "assistant", content: message },
+  ]);
+  f.requests.save[0].resolve({ ok: true });
+  await sending;
+  f.render();
+  assert.equal(f.composer().props.value, "");
+  dialog.props.onOpenChange(false);
+  f.render();
+  assert.equal(f.find((node) => node.type === "LimitReachedNotice").length, 0);
+});
+
+const interactiveHistory = [
+  { role: "user", content: "Help me choose" },
+  { role: "assistant", content: "Earlier options" },
+  { role: "user", content: "Show the next step" },
+  { role: "assistant", content: "Choose your next step" },
+];
+
+for (const fail of [false, true]) {
+  test(`project Intelligent Interface sends once and preserves the composer on ${fail ? "failure" : "success"}`, async () => {
+    const f = chatFixture();
+    await f.finishLoad({ messages: interactiveHistory });
+    f.type("My unfinished draft");
+    const messages = f.find((node) => node.type === "ChatMessage");
+    assert.equal(messages[1].props.onFollowUp, undefined, "older controls are read-only");
+    const submit = messages.at(-1).props.onFollowUp;
+    const followUp = "Choose your next step\nSelected: Build my launch plan";
+    assert.equal(submit(followUp), true);
+    assert.equal(submit(followUp), false, "a rapid second click cannot start a paid request");
+    f.render();
+    assert.equal(f.requests.generate.length, 1);
+    assert.equal(f.composer().props.value, "My unfinished draft");
+    assert.equal(f.storage.get(f.draftKey()), "My unfinished draft");
+    assert.ok(
+      f.find((node) => node.type === "ChatMessage").every((node) => !node.props.onFollowUp),
+    );
+    const payload = JSON.parse(f.requests.generate[0].args.body);
+    assert.equal(payload.projectId, "project-a");
+    assert.deepEqual(payload.messages, [
+      ...interactiveHistory,
+      { role: "user", content: followUp },
+    ]);
+    await f.streamResponse({ fail });
+    const save = f.requests.save.at(-1);
+    assert.deepEqual(save.args.data.messages.at(fail ? -1 : -2), {
+      role: "user",
+      content: followUp,
+    });
+    save.resolve({ ok: true });
+    await settle();
+    f.render();
+    assert.equal(f.composer().props.isStreaming, false);
+    assert.equal(f.composer().props.value, "My unfinished draft");
+    assert.equal(f.storage.get(f.draftKey()), "My unfinished draft");
+  });
+}
+
+test("project Intelligent Interface honors permissions, archive state and stale-account callbacks", async () => {
+  for (const options of [
+    { role: "owner", allowed: true },
+    { role: "editor", allowed: true },
+    { role: "viewer", allowed: false },
+    { role: "owner", archivedAt: "2026-11-06T00:00:00Z", allowed: false },
+  ]) {
+    const f = chatFixture();
+    await f.finishLoad({ ...options, messages: interactiveHistory });
+    const message = f.find((node) => node.type === "ChatMessage").at(-1);
+    assert.equal(typeof message.props.onFollowUp === "function", options.allowed);
+    if (!options.allowed)
+      assert.equal(message.props.interactiveDisabledReason, "This project is read-only.");
+    else {
+      const submit = message.props.onFollowUp;
+      f.auth.isSignedIn = false;
+      f.auth.user = null;
+      f.render();
+      assert.equal(submit("Choose the next step"), false);
+      assert.equal(f.requests.generate.length, 0);
+    }
+  }
+});
+
 for (const boundary of ["account", "project", "chat", "sign-out", "unmount"]) {
   test(`pending project-chat generation cannot save or update after ${boundary}`, async () => {
     const f = chatFixture();
@@ -438,6 +557,7 @@ function moveFixture() {
   );
   const component = compile(`${source}\nreturn ChatsTab;`, {
     ...b.dependencies,
+    extractResponseFollowups,
     createProjectChat: b.request("create"),
     deleteProjectChat: b.request("delete"),
     listProjects: b.request("list"),
@@ -662,22 +782,15 @@ test("viewers have no move control and cancellation invalidates destination resu
 });
 
 for (const role of ["owner", "editor"]) {
-  test(`project-chat ${role} sees disabled deletion with a visible accessible recovery explanation`, async () => {
+  test(`project-chat ${role} cancels permanent deletion without changing drafts or calling the server`, async () => {
     const f = chatFixture();
     await f.finishLoad({ role });
     f.type("Keep my draft");
     const button = f.find(
-      (node) => node.props["aria-label"] === "Delete Title chat-a unavailable",
+      (node) => node.props["aria-label"] === "Delete Title chat-a permanently",
     )[0];
-    assert.equal(button.props.disabled, true);
-    assert.equal(button.props.onClick, undefined);
-    const description = f.find((node) => node.props.id === button.props["aria-describedby"])[0];
-    assert.equal(text(description), PROJECT_CHAT_DELETE_UNAVAILABLE);
-    assert.equal(button.props.title, PROJECT_CHAT_DELETE_UNAVAILABLE);
-    assert.equal(
-      f.find((node) => node.type === "AlertDialog" && text(node).includes("Delete “")).length,
-      0,
-    );
+    assert.equal(button.props.disabled, false);
+    await button.props.onClick();
     assert.equal(f.requests.delete.length, 0);
     assert.equal(f.composer().props.value, "Keep my draft");
     assert.equal(f.storage.get(f.draftKey()), "Keep my draft");
@@ -685,24 +798,16 @@ for (const role of ["owner", "editor"]) {
   });
 }
 
-test("project chat list deletion is unavailable without a delete callback or misleading confirmation", () => {
+test("project chat list exposes confirmed permanent deletion only to editors", async () => {
   const f = moveFixture();
-  const originalChats = JSON.stringify(f.props.chats);
-  const button = f.find((node) => node.props["aria-label"] === "Delete Shared chat unavailable")[0];
-  assert.equal(button.props.disabled, true);
-  assert.equal(button.props.onClick, undefined);
-  assert.equal(
-    text(f.find((node) => node.props.id === button.props["aria-describedby"])[0]),
-    PROJECT_CHAT_DELETE_UNAVAILABLE,
-  );
-  assert.equal(f.find((node) => node.type === "ConfirmDialog").length, 0);
+  const button = f.find((node) => node.props["aria-label"] === "Delete Shared chat permanently")[0];
+  assert.equal(button.props.disabled, false);
+  await button.props.onClick();
   assert.equal(f.requests.delete.length, 0);
-  assert.equal(JSON.stringify(f.props.chats), originalChats);
-  assert.equal(f.refreshes(), 0);
   f.props.canEdit = false;
   f.render();
   assert.equal(
-    f.find((node) => node.props["aria-label"] === "Delete Shared chat unavailable").length,
+    f.find((node) => node.props["aria-label"] === "Delete Shared chat permanently").length,
     0,
   );
 });

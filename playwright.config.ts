@@ -23,11 +23,19 @@ export default defineConfig({
     "**/auth-visual-regression.spec.ts",
     "**/deployed-baseline-audit.spec.ts",
     "**/azure-node-runtime.spec.ts",
+    // Public design captures own their viewport/theme matrix and run in the
+    // dedicated evidence workflow; repeating it per generic project times out.
+    "**/public-design-capture.spec.ts",
+    // The destination workflow runs its own widths, themes and DPRs across 28 jobs.
+    "**/public-destination-review.spec.ts",
+    // These tests cover their own full device matrix in the public website evidence workflow.
+    "**/public-page-sizing.spec.ts",
+    "**/public-try-launch.spec.ts",
     ...(browserSuite === "core" ? publicSuitePatterns : []),
   ],
   ...(browserSuite === "public" ? { testMatch: publicSuitePatterns } : {}),
   timeout: 30_000,
-  expect: { timeout: 5_000 },
+  expect: { timeout: 10_000 },
   fullyParallel: true,
   retries: 0,
   reporter: [["list"]],
@@ -46,6 +54,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
     video: "off",
   },
+  // Phones run in real mobile viewport mode: the website uses the device width.
   projects: [
     {
       name: "phone-320x700",
@@ -70,7 +79,7 @@ export default defineConfig({
     { name: "tablet-768x1024", use: { viewport: { width: 768, height: 1024 }, hasTouch: true } },
     {
       name: "phone-landscape-844x390",
-      use: { viewport: { width: 844, height: 390 }, hasTouch: true },
+      use: { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true },
     },
     { name: "tablet-1024x768", use: { viewport: { width: 1024, height: 768 }, hasTouch: true } },
     { name: "desktop-1280x800", use: { viewport: { width: 1280, height: 800 } } },

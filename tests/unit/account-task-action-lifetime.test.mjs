@@ -51,6 +51,7 @@ function billingFixture(kind) {
   let calls = 0;
   const dependencies = {
     open: true,
+    nativeKovaPlatform: () => null,
     loggedIn: true,
     portalLoading: false,
     subscriptionLoading: false,
@@ -376,6 +377,8 @@ function taskLoadFixture() {
     accessState: "eligible",
     pendingTaskIdsRef,
     listRequestRef,
+    checkEligible: async () => ({ executionAvailable: true }),
+    setExecutionAvailable: (value) => events.push(["executionAvailable", value]),
     taskListLoaded: { current: false },
     useCallback: (fn) => fn,
     list: () => {

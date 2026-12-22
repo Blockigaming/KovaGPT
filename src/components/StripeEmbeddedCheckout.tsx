@@ -1,130 +1,125 @@
-import { EmbeddedCheckoutProvider, EmbeddedCheckout } from "@stripe/react-stripe-js";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
-import type { Stripe } from "@stripe/stripe-js";
-import { Loader2 } from "lucide-react";
-import { getStripe } from "@/lib/stripe";
-import { createCheckoutSession } from "@/utils/payments.functions";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { useUser } from "@/components/auth/ClerkSafe";
+import { Button } from "@/components/ui/button";
+import { BillingPortalButton } from "@/components/BillingPortalButton";
+import { parseAllowedBillingPortalUrl } from "@/lib/billing-portal-url.mjs";
+import { createCheckoutSession, createPortalSession } from "@/utils/payments.functions";
+const CHECKOUT_ERROR_MESSAGE = "Secure checkout could not open. Try again.";
+const ACTIVE_SUBSCRIPTION_ERROR_MESSAGE =
+  "You already have an active subscription. Manage your plan from the billing portal before starting a new one.";
+const SAFE_CHECKOUT_ERRORS = new Set([
+  ACTIVE_SUBSCRIPTION_ERROR_MESSAGE,
+  "Billing status couldn't be verified. Try again.",
+  "Checkout is being reconciled. Retry shortly or contact support; no second payment attempt was started.",
+  "Checkout is unavailable right now. Try again.",
+  "Billing is awaiting its verified rollout. Contact support.",
+  "Your subscription is active. Open Manage subscription to continue.",
+]);
 
-interface Props {
+// Kept as an export for existing callers; payments now use Stripe's full-page hosted checkout.
+export function StripeEmbeddedCheckout({
+  priceId,
+  quantity,
+  userId,
+  autoStart = false,
+}: {
   priceId: string;
   quantity?: number;
   customerEmail?: string;
   userId?: string;
-}
-
-const CHECKOUT_ERROR_MESSAGE =
-  "Secure checkout couldn't load. Close this window and try again. If the problem continues, contact support.";
-const ACTIVE_SUBSCRIPTION_ERROR_MESSAGE =
-  "You already have an active subscription. Manage your plan from the billing portal before starting a new one.";
-
-function safeErrorName(error: unknown) {
-  const name = error instanceof Error ? error.name : "UnknownError";
-  return /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(name) ? name : "UnknownError";
-}
-
-export function StripeEmbeddedCheckout({ priceId, quantity, customerEmail, userId }: Props) {
-  const [stripe, setStripe] = useState<Stripe | null>(null);
-  const [activeSubscription, setActiveSubscription] = useState(false);
-  const alive = useRef(true);
-  const owner = useRef(userId);
-  owner.current = userId;
+  autoStart?: boolean;
+}) {
+  const { user, isLoaded, isSignedIn } = useUser();
+  const owner = isLoaded && isSignedIn ? user?.id : null;
+  const scope = JSON.stringify([owner, priceId, quantity]);
+  const current = useRef(scope);
+  current.current = scope;
+  const pending = useRef(false);
+  const generation = useRef(0);
   useEffect(() => {
-    alive.current = true;
-    let current = true;
-    void Promise.resolve()
-      .then(() => getStripe())
-      .then((client) => {
-        if (!current) return;
-        if (!client) throw new Error("Stripe unavailable");
-        setStripe(client);
-      })
-      .catch(() => {
-        if (current) setCheckoutErrorMessage(CHECKOUT_ERROR_MESSAGE);
-      });
+    pending.current = false;
     return () => {
-      current = false;
-      alive.current = false;
+      generation.current++;
     };
-  }, []);
-  const [checkoutErrorMessage, setCheckoutErrorMessage] = useState<string | null>(null);
-  const [checkoutFrameLoaded, setCheckoutFrameLoaded] = useState(false);
-
-  const fetchClientSecret = useMemo(() => {
-    let pending: Promise<string> | null = null;
-    const create = async (): Promise<string> => {
-      let publicErrorMessage = CHECKOUT_ERROR_MESSAGE;
-      try {
-        const result = await createCheckoutSession({
-          data: {
-            priceId,
-            quantity,
-          },
-        });
-        if (!alive.current || owner.current !== userId) throw new Error("Checkout account changed");
-        if ("error" in result) {
-          if (result.code === "active_subscription") {
-            setActiveSubscription(true);
-            publicErrorMessage = ACTIVE_SUBSCRIPTION_ERROR_MESSAGE;
-          }
-          throw new Error(result.error);
-        }
-        if (!result.clientSecret) throw new Error("Stripe did not return a client secret");
-        return result.clientSecret;
-      } catch (error) {
-        console.error("[KovaGPT checkout] Unable to initialize Stripe checkout", {
-          errorName: safeErrorName(error),
-        });
-        if (alive.current && owner.current === userId) setCheckoutErrorMessage(publicErrorMessage);
-        throw new Error(publicErrorMessage, { cause: error });
+  }, [scope]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const checkout = useCallback(async () => {
+    if (!owner || (userId && owner !== userId) || pending.current) return;
+    pending.current = true;
+    const token = ++generation.current;
+    const active = () => current.current === scope && generation.current === token;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await createCheckoutSession({ data: { priceId, quantity } });
+      if (!active()) return;
+      if ("error" in result && result.error === ACTIVE_SUBSCRIPTION_ERROR_MESSAGE) {
+        const portal = await createPortalSession({ data: { priceId } });
+        if (!active()) return;
+        if ("error" in portal)
+          throw new Error("Your subscription is active. Open Manage subscription to continue.");
+        const portalUrl = parseAllowedBillingPortalUrl(portal.url);
+        if (!portalUrl) throw new Error(CHECKOUT_ERROR_MESSAGE);
+        window.location.assign(portalUrl);
+        return;
       }
+      if ("error" in result) throw new Error(result.error);
+      const url = new URL(result.url);
+      if (url.origin !== "https://checkout.stripe.com")
+        throw new Error("Secure checkout could not open.");
+      window.location.assign(url.href);
+    } catch (reason) {
+      if (active())
+        setError(
+          reason instanceof Error && SAFE_CHECKOUT_ERRORS.has(reason.message)
+            ? reason.message
+            : CHECKOUT_ERROR_MESSAGE,
+        );
+    } finally {
+      if (generation.current === token) pending.current = false;
+      if (active()) setBusy(false);
+    }
+  }, [owner, userId, priceId, quantity, scope]);
+  useEffect(() => {
+    if (!autoStart || !owner) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void checkout();
+    });
+    return () => {
+      cancelled = true;
     };
-    // Stripe can request initialization more than once across React renders.
-    // Reuse this one attempt; a rerender must never create another subscription.
-    return () => (pending ??= create());
-  }, [priceId, quantity, userId]);
-
-  if (checkoutErrorMessage) {
-    const errorTitle =
-      checkoutErrorMessage === ACTIVE_SUBSCRIPTION_ERROR_MESSAGE
-        ? "Manage your current plan"
-        : "Checkout couldn't load";
-    return (
-      <div data-checkout-state="error" className="p-8 text-center text-sm">
-        <p className="font-medium mb-2">{errorTitle}</p>
-        <p className="text-muted-foreground">{checkoutErrorMessage}</p>
-        {activeSubscription && (
-          <Link
-            to="/settings/$section"
-            params={{ section: "billing" }}
-            className="mt-4 inline-block underline"
-          >
-            Manage current plan
-          </Link>
-        )}
-      </div>
-    );
-  }
-
+  }, [autoStart, owner, checkout]);
   return (
     <div
-      id="checkout"
-      data-checkout-state={checkoutFrameLoaded ? "loaded" : "loading"}
-      className="relative min-h-[480px]"
-      onLoadCapture={(event) => {
-        if (event.target instanceof HTMLIFrameElement) setCheckoutFrameLoaded(true);
-      }}
+      className="space-y-4"
+      data-stripe-experience="kova-stripe-checkout:hosted-v1"
+      data-checkout-state={error ? "error" : busy ? "loading" : "ready"}
     >
-      {!checkoutFrameLoaded && (
-        <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-          Loading secure checkout…
-        </div>
+      {!autoStart || error ? (
+        <Button
+          className="min-h-11 rounded-full"
+          disabled={busy || !owner || Boolean(userId && owner !== userId)}
+          onClick={() => void checkout()}
+        >
+          {busy ? "Opening checkout…" : error ? "Retry checkout" : "Continue to payment"}
+        </Button>
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">
+          Redirecting to secure checkout…
+        </p>
       )}
-      {stripe && (
-        <EmbeddedCheckoutProvider stripe={stripe} options={{ fetchClientSecret }}>
-          <EmbeddedCheckout />
-        </EmbeddedCheckoutProvider>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {error?.includes("subscription") && <BillingPortalButton />}
+      {!autoStart && (
+        <p className="text-sm text-muted-foreground">
+          Payment opens full-screen in Stripe. Review the total and renewal terms before paying.
+        </p>
       )}
     </div>
   );

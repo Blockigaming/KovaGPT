@@ -33,6 +33,10 @@ function harness(extra = {}, models = {}) {
     AbortController,
     console: { info() {}, warn() {}, error() {} },
     runtimeEnv: (name) => environment[name],
+    isKovaHostedModelId: () => false,
+    requestKovaHostedChat: () => {
+      throw new Error("hosted disabled in fixture");
+    },
     maximumServerOutputForModel: () => 700,
     modelForPolicy: (policy) =>
       models[policy] ?? { id: policy === "instant" ? "gpt-5.6-luna" : "gpt-5.6-sol" },
@@ -199,10 +203,13 @@ test("Azure canonical text selects Azure and receives no OpenAI service-tier fie
 
 test("explicit OpenAI text selection preserves dedicated Azure image and primary embedding selection", () => {
   const { actual } = harness({
+    KOVA_IMAGE_PROVIDER: "azure_openai",
     AZURE_OPENAI_ENDPOINT: "https://offline-primary.openai.azure.com",
     AZURE_OPENAI_API_KEY: "offline-primary-nonsecret",
     AZURE_OPENAI_IMAGE_ENDPOINT: "https://offline-images.openai.azure.com",
     AZURE_OPENAI_IMAGE_API_KEY: "offline-image-nonsecret",
+    // With an OpenAI key, images default to OpenAI; Azure images are an explicit choice.
+    KOVA_IMAGE_PROVIDER: "azure_openai",
   });
   assert.equal(actual.providerTarget("chat").provider, "openai");
   assert.equal(actual.providerTarget("streaming").provider, "openai");

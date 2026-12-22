@@ -8,6 +8,22 @@ type Usage = {
 };
 type Message = { role: string; content: unknown };
 
+/** Preserve the complete chat while making the missing optional access explicit. */
+export function connectedToolsUnavailableMessages<T extends Message>(messages: T[]): T[] {
+  const first = messages[0];
+  if (first?.role !== "system" || typeof first.content !== "string")
+    throw new Error("invalid_connector_fallback_context");
+  return [
+    {
+      ...first,
+      content:
+        first.content +
+        "\n\nCONNECTED ACCESS FOR THIS TURN: Optional connected-tool planning did not fit the generation allowance. Connected tools were not run; no new connected-tool results or external action receipts are available. Answer self-contained questions and questions supported by the conversation normally. If the request requires fresh private connected data or an external action, explain that connected access is unavailable for this turn. Never invent retrieved data or claim an action succeeded.",
+    },
+    ...messages.slice(1),
+  ];
+}
+
 const zeroUsage = (): Usage => ({
   inputTokens: 0,
   cachedInputTokens: 0,
@@ -47,6 +63,7 @@ export class FreeConnectorBudget {
   private finalUsage = zeroUsage();
   private planningStarted = false;
   private finalStarted = false;
+  private verifiedPlanningInputSurplus = 0;
 
   constructor(input: {
     planningMessages: unknown;
@@ -67,11 +84,11 @@ export class FreeConnectorBudget {
     // result envelopes and source excerpts that will be repeated in the final call.
     this.planningInputTokens =
       estimateProviderInput({ messages: input.planningMessages, tools: input.tools }).tokens + 128;
-    this.planningOutputTokens = Math.min(1_024, outputCeiling);
+    this.planningOutputTokens = Math.min(384, outputCeiling);
     const finalBaseTokens = estimateProviderInput({ messages: input.finalMessages }).tokens + 128;
-    const minimumFinalOutput = Math.min(1_024, outputCeiling);
+    const minimumFinalOutput = Math.min(768, outputCeiling);
     const sourceAllowance = Math.min(
-      1_536,
+      1_024,
       tokenLimit -
         this.planningInputTokens -
         this.planningOutputTokens -
@@ -80,7 +97,7 @@ export class FreeConnectorBudget {
     );
     // Keep every instruction and argument. Only source excerpts can shrink,
     // and boundFinalMessages marks their omitted content explicitly.
-    if (sourceAllowance < 512) throw new Error("connector_request_budget_exceeded");
+    if (sourceAllowance < 256) throw new Error("connector_request_budget_exceeded");
     this.finalInputTokenLimit = finalBaseTokens + sourceAllowance;
     const remainingOutput =
       tokenLimit - this.planningInputTokens - this.planningOutputTokens - this.finalInputTokenLimit;
@@ -109,7 +126,18 @@ export class FreeConnectorBudget {
 
   reportPlanning(raw: Record<string, unknown>): boolean {
     const usage = reportedUsage(raw.usage);
-    if (usage) this.planningUsage = usage;
+    if (usage) {
+      this.planningUsage = usage;
+      // Once the provider has measured the completed planning call, its unused
+      // input reservation can cover mandatory tool envelopes in the final call.
+      // This moves input tokens only; the total reservation, cost ceiling and
+      // final answer floor are unchanged. Missing receipts release nothing.
+      this.verifiedPlanningInputSurplus =
+        usage.inputTokens <= this.planningInputTokens &&
+        usage.outputTokens <= this.planningOutputTokens
+          ? this.planningInputTokens - usage.inputTokens
+          : 0;
+    }
     return (
       this.planningUsage.inputTokens <= this.planningInputTokens &&
       this.planningUsage.outputTokens <= this.planningOutputTokens
@@ -137,14 +165,23 @@ export class FreeConnectorBudget {
         if (excerpt.length > 0 && (largest < 0 || excerpt.length > excerpts.get(largest)!.length))
           largest = index;
       }
-      if (largest < 0) return null;
+      if (largest < 0)
+        return estimateProviderInput({ messages: result }).tokens + 128 <=
+          this.finalInputTokenLimit + this.verifiedPlanningInputSurplus
+          ? result
+          : null;
       const excerpt = excerpts.get(largest)!;
       excerpt.length = Math.floor(excerpt.length / 2);
-      result[largest].content = JSON.stringify({
+      const excerptText = JSON.stringify({
         source_excerpt_truncated: true,
         content: excerpt.original.slice(0, excerpt.length),
         notice: "Only this excerpt is available. Do not claim to have read the omitted source.",
       });
+      // A truncation wrapper can be longer than an already tiny result. Keep
+      // the complete original result in that case rather than spending more
+      // tokens to discard it.
+      if (excerptText.length < String(result[largest].content).length)
+        result[largest].content = excerptText;
     }
     return null;
   }
@@ -152,7 +189,8 @@ export class FreeConnectorBudget {
   startFinal(messages: unknown): void {
     if (this.finalStarted) throw new Error("connector_call_budget_exceeded");
     const tokens = estimateProviderInput({ messages }).tokens + 128;
-    if (tokens > this.finalInputTokenLimit) throw new Error("connector_request_budget_exceeded");
+    if (tokens > this.finalInputTokenLimit + this.verifiedPlanningInputSurplus)
+      throw new Error("connector_request_budget_exceeded");
     this.finalStarted = true;
     this.finalUsage = {
       ...zeroUsage(),

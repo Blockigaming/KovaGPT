@@ -5,15 +5,37 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GoogleIcon } from "@/components/auth/GoogleIcon";
+import { AppleSignInButton } from "@/components/auth/AppleSignInButton";
 import { NovaLogo } from "@/components/NovaLogo";
 import { ForgotPasswordDialog } from "@/components/auth/ForgotPasswordDialog";
-import { supabase } from "@/integrations/supabase/client";
-import { getEmailAuthRedirectUri, getSafePostAuthRedirect } from "@/lib/oauth-session";
-import { browserKovaAuthEnabled, kovaPublicAuthJson } from "@/lib/kova-auth-browser";
+import { resolveLegacyAuthContext, supabase } from "@/integrations/supabase/client";
+import {
+  getEmailAuthRedirectUri,
+  getOAuthRedirectUri,
+  getSafePostAuthRedirect,
+  peekPostAuthRedirect,
+  rememberPostAuthRedirect,
+} from "@/lib/oauth-session";
+import {
+  browserKovaAuthEnabled,
+  browserKovaAuthMode,
+  kovaPublicAuthJson,
+} from "@/lib/kova-auth-browser";
 import { signInWithKovaPasskey } from "@/lib/kova-auth-passkey-browser";
 import { browserSupportsPasskeys } from "@/lib/passkey-support";
 import { cn } from "@/lib/utils";
 import { authRetryDelay } from "@/lib/auth-retry-delay.mjs";
+import { useUser } from "@/components/auth/ClerkSafe";
+import { isOwnedGoogleConfigured, startGoogleOAuth } from "@/lib/google-oauth-browser";
+import { isPublicThinkingAuthReturn } from "@/lib/public-model-launch.mjs";
+import { useAuthProviders } from "@/hooks/useAuthProviders";
+import githubLogo from "@/assets/plugins/github.svg";
+import { validateHostedGitHubLoginRedirect } from "@/lib/hosted-github-login-redirect.mjs";
+import { SUPABASE_BROWSER_CONFIG } from "@/integrations/supabase/config";
+import { BREACHED_PASSWORD_MESSAGE } from "@/lib/breached-password.mjs";
+import { checkPasswordAgainstBreaches } from "@/lib/breached-password-client";
+import { startNativeHostedOAuth, usesNativeHostedOAuth } from "@/lib/hosted-native-oauth";
 
 type AuthSearch = {
   email?: string;
@@ -27,7 +49,12 @@ export const Route = createFileRoute("/auth")({
     email: typeof search.email === "string" ? search.email.trim() : undefined,
     mode: search.mode === "sign-up" ? "sign-up" : "sign-in",
     googleMfa: search.google_mfa === "1",
-    returnTo: typeof search.return_to === "string" ? search.return_to : undefined,
+    returnTo:
+      typeof search.return_to === "string"
+        ? search.return_to
+        : isPublicThinkingAuthReturn(search.returnTo)
+          ? search.returnTo
+          : undefined,
   }),
   beforeLoad: ({ search }) => {
     if (search.email && isValidEmail(search.email)) return;
@@ -73,7 +100,26 @@ function AuthPage() {
   const search = useSearch({ from: "/auth" });
   const navigate = useNavigate();
   const isSignUp = search.mode === "sign-up";
+  const thinkingReturn = isPublicThinkingAuthReturn(search.returnTo) ? search.returnTo : undefined;
+  const finishSignIn = () => window.location.replace(getSafePostAuthRedirect(thinkingReturn));
+  const continueAfterVerification = () => {
+    if (thinkingReturn) {
+      window.location.replace(`/login?return_to=${encodeURIComponent(thinkingReturn)}`);
+      return;
+    }
+    void navigate({ to: "/" });
+  };
   const useKovaAuth = browserKovaAuthEnabled();
+  const providers = useAuthProviders();
+  const { isLoaded } = useUser();
+  const authMode = browserKovaAuthMode();
+  const githubAvailable =
+    browserKovaAuthMode() !== "kova" && providers.resolved && providers.github;
+  const googleAvailable = useKovaAuth
+    ? isOwnedGoogleConfigured()
+    : providers.resolved && providers.google;
+  const existingGoogleAvailable =
+    authMode === "dual" && !isSignUp && providers.resolved && providers.google;
   const minimumPasswordLength = useKovaAuth ? 12 : 6;
 
   const [email, setEmail] = useState(search.email ?? "");
@@ -84,6 +130,8 @@ function AuthPage() {
   const [fullName, setFullName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [githubLoading, setGithubLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState<"google" | "existing" | null>(null);
   const [passkeySupported, setPasskeySupported] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
@@ -94,6 +142,41 @@ function AuthPage() {
   const emailInputRef = useRef<HTMLInputElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
+  const nativeOAuthRequest = useRef<AbortController | null>(null);
+  const initialFocusDone = useRef(false);
+  useEffect(
+    () => () => {
+      const request = nativeOAuthRequest.current;
+      nativeOAuthRequest.current = null;
+      if (request) {
+        request.abort();
+        submittingRef.current = false;
+        setLoading(false);
+        setGoogleLoading(null);
+        setGithubLoading(false);
+      }
+    },
+    [email, search.email, search.mode, forgotOpen, magicSent],
+  );
+  useEffect(() => {
+    if (!isLoaded || initialFocusDone.current) return;
+    let frame = 0;
+    const focus = () => {
+      frame = requestAnimationFrame(() => {
+        if (document.querySelector('dialog[aria-label="Checking account"][open]')) return;
+        const target = search.email ? passwordInputRef.current : emailInputRef.current;
+        if (!target || initialFocusDone.current) return;
+        target.focus({ preventScroll: true });
+        initialFocusDone.current = true;
+      });
+    };
+    focus();
+    window.addEventListener("kova-auth-surface-ready", focus);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("kova-auth-surface-ready", focus);
+    };
+  }, [isLoaded, search.email]);
   const authFeedbackRef = useRef<{
     toastId?: string | number;
     field?: "password";
@@ -170,13 +253,31 @@ function AuthPage() {
     return () => clearTimeout(timer);
   }, [cooldown]);
 
+  const showPasskey = useKovaAuth && !isSignUp && passkeySupported;
+  const hasAlternativeSignIn =
+    googleAvailable || existingGoogleAvailable || githubAvailable || showPasskey;
   const emailValid = isValidEmail(email);
   const hasMfaChallenge = Boolean(mfaChallengeToken) || search.googleMfa === true;
   const showEmailError = editingEmail && emailTouched && !emailValid;
   const showPasswordError = passwordTouched && password.length < minimumPasswordLength;
 
+  useEffect(() => {
+    const restore = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      const request = nativeOAuthRequest.current;
+      nativeOAuthRequest.current = null;
+      request?.abort();
+      submittingRef.current = false;
+      setLoading(false);
+      setGoogleLoading(null);
+      setGithubLoading(false);
+    };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, []);
+
   const guard = () => {
-    if (submittingRef.current) return false;
+    if (submittingRef.current || githubLoading) return false;
     clearAuthError();
     submittingRef.current = true;
     setLoading(true);
@@ -207,6 +308,13 @@ function AuthPage() {
     const feedbackRevision = authFeedbackRef.current.revision;
     const normalizedEmail = email.trim().toLowerCase();
     try {
+      if (isSignUp) {
+        const breach = await checkPasswordAgainstBreaches(password);
+        if (breach.status === "breached") {
+          showAuthError(BREACHED_PASSWORD_MESSAGE, feedbackRevision, "password");
+          return;
+        }
+      }
       if (useKovaAuth) {
         const response = await kovaPublicAuthJson(
           isSignUp ? "/api/auth/signup" : "/api/auth/login",
@@ -214,6 +322,7 @@ function AuthPage() {
             email: normalizedEmail,
             password,
             ...(isSignUp && fullName.trim() ? { displayName: fullName.trim() } : {}),
+            ...(isSignUp && thinkingReturn ? { return_to: thinkingReturn } : {}),
           },
         );
         const payload = (await response.json().catch(() => ({}))) as {
@@ -232,7 +341,7 @@ function AuthPage() {
         }
         if (isSignUp) {
           toast.success("If this address can be registered, check your inbox to continue.");
-          void navigate({ to: "/" });
+          continueAfterVerification();
           return;
         }
         if (payload.mfaRequired === true && typeof payload.challengeToken === "string") {
@@ -242,7 +351,7 @@ function AuthPage() {
           return;
         }
         toast.success("Welcome back.");
-        window.location.replace(getSafePostAuthRedirect());
+        finishSignIn();
         return;
       }
       if (isSignUp) {
@@ -251,16 +360,16 @@ function AuthPage() {
         const { data, error } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { emailRedirectTo: getEmailAuthRedirectUri(), data: metadata },
+          options: { emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn), data: metadata },
         });
         if (error) throw error;
         if (data.session) {
           toast.success("Welcome to KovaGPT.");
-          window.location.replace(getSafePostAuthRedirect());
+          finishSignIn();
           return;
         }
         toast.success("If this address can be registered, check your inbox to continue.");
-        void navigate({ to: "/" });
+        continueAfterVerification();
         return;
       }
       const { error } = await supabase.auth.signInWithPassword({
@@ -275,7 +384,7 @@ function AuthPage() {
         return;
       }
       toast.success("Welcome back.");
-      window.location.replace(getSafePostAuthRedirect());
+      finishSignIn();
     } catch (err) {
       console.error("[KovaAuth] Email authentication failed", {
         error: err instanceof Error ? err.name : "unknown_error",
@@ -308,7 +417,7 @@ function AuthPage() {
       }
       toast.success("Welcome back.");
       window.location.replace(
-        getSafePostAuthRedirect(search.googleMfa ? search.returnTo : undefined),
+        getSafePostAuthRedirect(search.googleMfa ? search.returnTo : thinkingReturn),
       );
     } catch (error) {
       console.error("[KovaAuth] MFA authentication failed", {
@@ -317,6 +426,107 @@ function AuthPage() {
       showAuthError("Two-factor verification could not be completed.", feedbackRevision);
     } finally {
       release();
+    }
+  };
+
+  const submitGoogle = async (existing = false) => {
+    if (githubLoading || hasMfaChallenge || magicSent) return;
+    if (!(existing ? existingGoogleAvailable : googleAvailable) || !guard()) return;
+    setGoogleLoading(existing ? "existing" : "google");
+    const request =
+      (existing || !useKovaAuth) && usesNativeHostedOAuth() ? new AbortController() : null;
+    if (request) nativeOAuthRequest.current = request;
+    const current = () =>
+      !request || (nativeOAuthRequest.current === request && !request.signal.aborted);
+    let redirecting = false;
+    try {
+      if (existing) {
+        if (request) {
+          rememberPostAuthRedirect();
+          const result = await startNativeHostedOAuth("google", request.signal);
+          if (current() && result.status === "signed-in") finishSignIn();
+          return;
+        }
+        const context = await resolveLegacyAuthContext();
+        context.assertCurrent();
+        const { data, error } = await context.auth.signInWithOAuth({
+          provider: "google",
+          options: { redirectTo: getOAuthRedirectUri(), skipBrowserRedirect: true },
+        });
+        context.assertCurrent();
+        if (error || !data?.url) throw new Error("hosted_google_redirect_missing");
+        window.location.assign(data.url);
+        redirecting = true;
+      } else {
+        const result = await startGoogleOAuth(
+          useKovaAuth,
+          useKovaAuth ? (thinkingReturn ?? peekPostAuthRedirect()) : undefined,
+          request?.signal,
+        );
+        if (!current()) return;
+        if ("nativeResult" in result && result.nativeResult) {
+          if (result.nativeResult === "signed-in") finishSignIn();
+          return;
+        }
+        if (!result.redirected) throw new Error("google_redirect_missing");
+        redirecting = true;
+      }
+    } catch (error) {
+      if (current() && !(error instanceof Error && error.name === "AbortError"))
+        showAuthError("Google sign in could not start. Please try again.");
+    } finally {
+      if ((!request || nativeOAuthRequest.current === request) && !redirecting) {
+        if (request) nativeOAuthRequest.current = null;
+        setGoogleLoading(null);
+        release();
+      }
+    }
+  };
+
+  const submitGitHub = async () => {
+    if (submittingRef.current || loading || githubLoading || !githubAvailable || hasMfaChallenge)
+      return;
+    submittingRef.current = true;
+    clearAuthError();
+    setGithubLoading(true);
+    const request = usesNativeHostedOAuth() ? new AbortController() : null;
+    if (request) nativeOAuthRequest.current = request;
+    const current = () =>
+      !request || (nativeOAuthRequest.current === request && !request.signal.aborted);
+    let redirecting = false;
+    try {
+      if (request) {
+        rememberPostAuthRedirect();
+        const result = await startNativeHostedOAuth("github", request.signal);
+        if (current() && result.status === "signed-in") finishSignIn();
+        return;
+      }
+      // Hosted GitHub authority is supported only while hosted auth is enabled.
+      // Never exchange GitHub connector credentials or forge a Kova-owned session.
+      const context = await resolveLegacyAuthContext();
+      context.assertCurrent();
+      rememberPostAuthRedirect();
+      const { data, error } = await context.auth.signInWithOAuth({
+        provider: "github",
+        options: {
+          redirectTo: getOAuthRedirectUri(),
+          skipBrowserRedirect: true,
+        },
+      });
+      context.assertCurrent();
+      if (error || !data?.url) throw new Error("github_login_unavailable");
+      const destination = validateHostedGitHubLoginRedirect(data.url, SUPABASE_BROWSER_CONFIG.url);
+      window.location.assign(destination);
+      redirecting = true;
+    } catch (error) {
+      if (current() && !(error instanceof Error && error.name === "AbortError"))
+        showAuthError("GitHub sign in could not start. Please try again.");
+    } finally {
+      if ((!request || nativeOAuthRequest.current === request) && !redirecting) {
+        if (request) nativeOAuthRequest.current = null;
+        setGithubLoading(false);
+        release();
+      }
     }
   };
 
@@ -329,7 +539,7 @@ function AuthPage() {
       setMfaCode("");
       setMfaChallengeToken(null);
       setMfaMethod("totp");
-      window.location.replace(getSafePostAuthRedirect());
+      finishSignIn();
     } catch {
       showAuthError("Passkey sign-in was cancelled or could not be completed.", feedbackRevision);
     } finally {
@@ -348,7 +558,7 @@ function AuthPage() {
     try {
       const { error } = await supabase.auth.signInWithOtp({
         email: email.trim().toLowerCase(),
-        options: { emailRedirectTo: getEmailAuthRedirectUri() },
+        options: { emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn) },
       });
       if (error) throw error;
       setMagicSent(true);
@@ -398,12 +608,8 @@ function AuthPage() {
         </button>
       </header>
 
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="mx-auto flex w-full max-w-[400px] flex-col px-6 pb-16 pt-6 sm:pt-16"
-      >
-        <div className="mb-8 flex flex-col items-center text-center">
+      <main id="main-content" tabIndex={-1} className="mx-auto flex max-w-[400px] flex-col">
+        <div className="mb-7 flex flex-col items-center text-center">
           <NovaLogo mark className="mb-6 h-8 w-8 text-foreground" />
           <h1 className="text-[32px] font-medium leading-[38px] tracking-[-0.02em]">
             {hasMfaChallenge
@@ -429,17 +635,73 @@ function AuthPage() {
           ) : null}
         </div>
 
-        {useKovaAuth && !isSignUp && !hasMfaChallenge && passkeySupported ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={loading}
-            onClick={submitPasskey}
-            className="mb-4 h-12 w-full rounded-full"
-          >
-            Continue with a passkey
-          </Button>
-        ) : null}
+        {!hasMfaChallenge && !magicSent && (
+          <AppleSignInButton
+            disabled={loading || githubLoading}
+            onStart={guard}
+            onEnd={release}
+            className="mb-3"
+          />
+        )}
+        {!hasMfaChallenge && !magicSent && hasAlternativeSignIn && (
+          <div className="mb-6 grid gap-3">
+            {googleAvailable && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loading || githubLoading}
+                aria-busy={googleLoading === "google"}
+                onClick={() => void submitGoogle()}
+                className="h-12 w-full gap-3 rounded-full text-base"
+              >
+                <GoogleIcon />
+                {googleLoading === "google" ? "Connecting to Google…" : "Continue with Google"}
+              </Button>
+            )}
+            {existingGoogleAvailable && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loading || githubLoading}
+                aria-busy={googleLoading === "existing"}
+                onClick={() => void submitGoogle(true)}
+                className="h-12 w-full gap-3 rounded-full text-base"
+              >
+                <GoogleIcon />
+                {googleLoading === "existing"
+                  ? "Connecting to Google…"
+                  : "Log in with existing Google"}
+              </Button>
+            )}
+            {githubAvailable && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loading || githubLoading}
+                aria-busy={githubLoading}
+                onClick={() => void submitGitHub()}
+                className="h-12 w-full gap-3 rounded-full text-base"
+              >
+                <img src={githubLogo} alt="" aria-hidden="true" className="h-5 w-5 dark:invert" />
+                {githubLoading ? "Connecting to GitHub…" : "Continue with GitHub"}
+              </Button>
+            )}
+            {showPasskey && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loading || githubLoading}
+                onClick={submitPasskey}
+                className="h-12 w-full rounded-full text-base"
+              >
+                Continue with a passkey
+              </Button>
+            )}
+            <div className="flex items-center gap-3 pt-1 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+              or
+            </div>
+          </div>
+        )}
         {hasMfaChallenge ? (
           <form onSubmit={submitMfa} className="space-y-3">
             <Label htmlFor="kova-auth-page-mfa" className="sr-only">
@@ -534,9 +796,9 @@ function AuthPage() {
             </Button>
           </div>
         ) : (
-          <form onSubmit={submit} className="space-y-3">
-            <div className="space-y-2">
-              <Label htmlFor="kova-auth-page-email" className="px-1 text-sm">
+          <form onSubmit={submit} className="grid gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="kova-auth-page-email" className="px-1 text-sm leading-5">
                 Email address
               </Label>
               <div className="relative">
@@ -580,8 +842,8 @@ function AuthPage() {
             </div>
 
             {isSignUp ? (
-              <div className="space-y-2">
-                <Label htmlFor="kova-auth-page-name" className="px-1 text-sm">
+              <div className="grid gap-2">
+                <Label htmlFor="kova-auth-page-name" className="px-1 text-sm leading-5">
                   Name <span className="text-muted-foreground">(optional)</span>
                 </Label>
                 <Input
@@ -597,8 +859,8 @@ function AuthPage() {
               </div>
             ) : null}
 
-            <div className="space-y-2">
-              <Label htmlFor="kova-auth-page-password" className="px-1 text-sm">
+            <div className="grid gap-2">
+              <Label htmlFor="kova-auth-page-password" className="px-1 text-sm leading-5">
                 Password
               </Label>
               <div className="relative">
@@ -658,7 +920,7 @@ function AuthPage() {
               <button
                 type="button"
                 onClick={() => setForgotOpen(true)}
-                className="inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-medium text-foreground underline underline-offset-2"
+                className="inline-flex min-h-11 w-fit items-center rounded-lg px-1 text-sm font-medium text-foreground underline underline-offset-2"
               >
                 Forgot password?
               </button>
@@ -669,7 +931,7 @@ function AuthPage() {
               disabled={loading || !emailValid || password.length < minimumPasswordLength}
               className="h-12 w-full rounded-full text-base font-medium"
             >
-              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {loading && !googleLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {isSignUp ? "Create account" : "Log in"}
             </Button>
 

@@ -1,4 +1,6 @@
 import * as planUsage from "../../src/lib/plan-usage-policy.mjs";
+import * as teamBilling from "../../src/lib/team-billing-policy.mjs";
+import * as workplaceOfferings from "../../src/lib/workplace-offerings.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -16,8 +18,13 @@ function sourceModule(path) {
   }).outputText;
   new Function("exports", "require", code)(exports, (name) => {
     if (name === "./plan-usage-policy.mjs") return planUsage;
-    assert.ok(name.startsWith("@/lib/"));
-    return sourceModule(name.replace("@/", "src/") + (name.endsWith(".mjs") ? "" : ".ts"));
+    const target = name.startsWith("@/lib/")
+      ? name.replace("@/", "src/")
+      : name.startsWith("./")
+        ? `${path.slice(0, path.lastIndexOf("/") + 1)}${name.slice(2)}`
+        : null;
+    assert.ok(target, `Unexpected runtime import "${name}" from "${path}"`);
+    return sourceModule(target + (name.endsWith(".mjs") ? "" : ".ts"));
   });
   cache.set(path, exports);
   return exports;
@@ -144,40 +151,46 @@ test("review fixture events are identity-scoped and stale selections cannot rese
 
 function pricingFixture(isSignedIn) {
   const calls = [];
+  const auth = {
+    user: { id: "sample", email: "sample@example.test" },
+    isSignedIn,
+    isLoaded: true,
+  };
+  const checkout = { open: false };
   const f = reactFixture("src/routes/pricing.tsx", (exports) => exports.PricingPage, {
     sourceSuffix: "\nexport { PricingPage };",
     modules: {
-      "@tanstack/react-router": { createFileRoute: () => (config) => config },
-      "@/utils/payments.functions": {
-        getSubscriptionSummary: async () => ({
-          activeSubscriptionCount: 0,
-          inherited: false,
-          billingConflict: false,
-        }),
-        createPortalSession: async () => {
-          throw Error("unexpected portal");
-        },
+      "@tanstack/react-router": {
+        createFileRoute: () => (config) => config,
+        Link: "a",
+        useNavigate: () => (options) => calls.push({ type: "navigate", options }),
       },
-      "@/lib/billing-plans": { BILLING_ENV: "live" },
-      "@/lib/billing-portal-url.mjs": { parseAllowedBillingPortalUrl: (url) => url },
       "@/components/auth/ClerkSafe": {
-        useUser: () => ({
-          user: { id: "sample", email: "sample@example.test" },
-          isSignedIn,
-          isLoaded: true,
-        }),
+        useUser: () => ({ ...auth }),
         useClerkSafe: () => ({ openSignIn: () => calls.push("sign-in") }),
       },
       "@/hooks/useStripeCheckout": {
         useStripeCheckout: () => ({
-          openCheckout: (options) => calls.push({ type: "checkout", options: { ...options } }),
-          closeCheckout: () => calls.push("close"),
-          isOpen: false,
+          openCheckout: (options) => {
+            checkout.open = true;
+            calls.push({ type: "checkout", options: { ...options } });
+          },
+          closeCheckout: () => {
+            checkout.open = false;
+            calls.push("close");
+          },
+          isOpen: checkout.open,
           checkoutElement: null,
         }),
       },
+      "@/components/PublicFooter": { PublicFooter: "public-footer" },
+      "@/components/NovaLogo": { NovaLogo: "logo" },
       "@/components/EnterpriseContactDialog": { EnterpriseContactDialog: "enterprise-dialog" },
-      "@/components/public/PublicShell": { PublicShell: "public-shell" },
+      "@/components/public/public-foundation.css": {},
+      "@/components/public/pricing-review.css": {},
+      "@/components/public/PublicShell": { PublicShell: "shell" },
+      "@/lib/team-billing-policy.mjs": teamBilling,
+      "@/lib/workplace-offerings.mjs": workplaceOfferings,
       "@/components/public/PlanComparison": { PlanComparison: "comparison" },
       "@/components/ui/dialog": {
         Dialog: "dialog",
@@ -191,44 +204,69 @@ function pricingFixture(isSignedIn) {
     },
   });
   f.render();
-  return { ...f, calls };
+  return { ...f, calls, auth, checkout };
 }
 
-test("pricing checks the account before checkout and routes guests to sign-in without claiming eligibility", async () => {
+test("pricing uses a dedicated checkout route and never retains a payment modal", () => {
+  const f = pricingFixture(true);
+  f.nodes()
+    .find((node) => node.type?.name === "PlanCard" && node.props.name === "Kova Plus")
+    .props.onCta({ currentTarget: {} });
+  assert.equal(f.calls[0].options.to, "/subscribe");
+  assert.equal(f.calls[0].options.search.plan, "plus_monthly");
+  assert.equal(
+    f.nodes().some((node) => node.type === "dialog"),
+    false,
+  );
+});
+
+test("pricing opens the checkout page while identity is resolving", () => {
+  const f = pricingFixture(true);
+  f.auth.isLoaded = false;
+  f.render();
+  const plus = f
+    .nodes()
+    .find((node) => node.type?.name === "PlanCard" && node.props.name === "Kova Plus");
+  plus.props.onCta({ currentTarget: {} });
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls)), [
+    { type: "navigate", options: { to: "/subscribe", search: { plan: "plus_monthly" } } },
+  ]);
+  assert.equal(f.checkout.open, false);
+});
+
+test("pricing routes all paid CTAs to canonical checkout without claiming eligibility", () => {
   for (const signedIn of [true, false]) {
     const f = pricingFixture(signedIn);
     const paid = f
       .nodes()
-      .filter((n) => n.type?.name === "PlanCard" && ["Plus", "Pro"].includes(n.props.name));
+      .filter(
+        (n) => n.type?.name === "PlanCard" && ["Kova Plus", "Kova Pro"].includes(n.props.name),
+      );
     assert.equal(paid.length, 2);
     for (const card of paid) {
       assert.ok(!card.props.ctaDisabled);
-      assert.equal(card.props.cta, card.props.name === "Plus" ? "Start Plus" : "Upgrade to Pro");
-      assert.match(card.props.note, /first paid month, once per account/);
-      assert.match(card.props.paymentNote, /^If eligible: .*first month, then/);
-      await card.props.onCta({ currentTarget: {} });
-      await card.props.onCta({ currentTarget: {} });
+      assert.equal(
+        card.props.cta,
+        card.props.name === "Kova Plus" ? "Upgrade to Plus" : "Upgrade to Pro",
+      );
+      assert.equal(card.props.note, undefined);
+      assert.equal(card.props.paymentNote, undefined);
+      card.props.onCta({ currentTarget: {} });
+      card.props.onCta({ currentTarget: {} });
     }
     assert.deepEqual(
-      f.calls,
-      signedIn
-        ? ["plus", "plus", "pro", "pro"].map((tier) => ({
-            type: "checkout",
-            options: {
-              priceId: registry.CAPABILITY_REGISTRY.plans[tier].lookupKey,
-              customerEmail: "sample@example.test",
-              userId: "sample",
-            },
-          }))
-        : ["sign-in", "sign-in", "sign-in", "sign-in"],
+      JSON.parse(JSON.stringify(f.calls)),
+      ["plus", "plus", "pro", "pro"].map((tier) => ({
+        type: "navigate",
+        options: {
+          to: "/subscribe",
+          search: { plan: registry.CAPABILITY_REGISTRY.plans[tier].lookupKey },
+        },
+      })),
     );
-    assert.match(f.text(), /Stripe Checkout confirms eligibility/);
-    assert.match(f.text(), /Plus and Pro are eligible for one-shot hosted Agent/);
-    assert.match(f.text(), /approved-public-page Browser tasks/);
-    assert.match(f.text(), /Interactive Work browser runs are currently unavailable/);
-    assert.match(f.text(), /Paying OpenAI separately does not change your Kova plan/);
-    assert.match(f.text(), /Existing trials and subscriptions keep their current terms/);
-    assert.match(f.text(), /New subscriptions do not receive a free trial/);
+    assert.doesNotMatch(f.text(), /First-month offer|Offer details and eligibility/);
+    assert.doesNotMatch(f.text(), /Existing trials and subscriptions keep their current terms/);
+    assert.doesNotMatch(f.text(), /New subscriptions do not receive a free trial/);
     assert.doesNotMatch(
       f.text(),
       /review proposal|Proposed first payment|Eligibility unverified|Offer checkout unavailable|30-day trial for eligible first-time subscribers/,

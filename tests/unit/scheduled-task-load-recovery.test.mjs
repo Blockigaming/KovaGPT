@@ -59,6 +59,7 @@ function renderList(state = {}) {
     DropdownMenuItem: "menu-item",
     DropdownMenuSeparator: "menu-separator",
     ScheduledTaskLastRun: "last-run",
+    ScheduledTaskLoadingRows: "task-loading-rows",
     runPreviews: {},
     pendingTaskIds: new Set(),
     taskFeedback: {},
@@ -98,7 +99,7 @@ test("a retry retains its error control until a successful response", () => {
     source.indexOf("\n  useEffect", source.indexOf("  const loadTasks = useCallback")),
   );
   assert.doesNotMatch(
-    load.slice(0, load.indexOf("const next = await list")),
+    load.slice(0, load.indexOf("const [next, availability] = await Promise.all")),
     /setLoadError\(null\)/,
   );
   assert.match(load, /setTasks\(next\);\s*setLoadError\(null\)/);

@@ -1,8 +1,8 @@
 // Centralized, server-only AI model router.
 //
 // Every model choice in KovaGPT flows through routeModel(). The frontend can
-// request a mode (instant/thinking/deep) but can never name a model, and the
-// router always picks the cheapest model capable of the task.
+// request an effort and a closed consumer alias. Only trusted role bindings
+// reach the provider; a named choice never changes foundation automatically.
 //
 // Pure and dependency-free so it can be unit tested with node:test.
 
@@ -14,6 +14,8 @@ import {
   costPerMTok,
   getModelConfig,
 } from "./model-config.mjs";
+import { isModeAllowedForTier } from "../mode-entitlements.mjs";
+import { consumerModel } from "../consumer-model-selection.mjs";
 
 /** @typedef {import("./model-config.mjs").ModelRole} ModelRole */
 
@@ -44,8 +46,19 @@ const PREMIUM_MODES = new Set(["max", "ultra"]);
 export function freeModeUpgradeRequired(tier, mode, deepMode = false) {
   return (
     tier === "free" &&
-    (deepMode || !["instant", "thinking", "auto", "default", "fast"].includes(mode))
+    (deepMode || !["instant", "medium", "thinking", "auto", "default", "fast"].includes(mode))
   );
+}
+
+/** Reject locked consumer modes before any model or provider is selected. */
+export function modeUpgradeRequired(tier, mode, deepMode = false) {
+  const plan = tier === "business" ? "pro" : tier;
+  const canonical = ["auto", "default", "fast"].includes(mode)
+    ? "instant"
+    : mode === "medium"
+      ? "thinking"
+      : mode;
+  return !isModeAllowedForTier(plan, canonical) || (deepMode && plan === "free");
 }
 
 // Signals that extra reasoning will noticeably improve the answer. Length is
@@ -131,6 +144,7 @@ export function scoreComplexity(text, signals = {}) {
  * @property {"chat"|"utility"|"image_generation"|"image_analysis"|"embedding"} task
  * @property {string} [utilityTask]
  * @property {string} [mode]
+ * @property {string} [hostedModel]
  * @property {"free"|"plus"|"pro"|"business"} [tier]
  * @property {boolean} [deepMode]
  * @property {boolean} [hasImages]
@@ -160,9 +174,9 @@ export function routeModel(input) {
   const tier = input.tier ?? "free";
   const mode = typeof input.mode === "string" ? input.mode : "instant";
 
-  /** @param {ModelRole} role @param {number} maxOutputTokens @param {string[]} reasons @param {number} score @param {ModelRole=} downgradedFrom */
-  const decide = (role, maxOutputTokens, reasons, score, downgradedFrom) => {
-    const modelId = config[role];
+  /** @param {ModelRole} role @param {number} maxOutputTokens @param {string[]} reasons @param {number} score @param {ModelRole=} downgradedFrom @param {string=} selectedModelId */
+  const decide = (role, maxOutputTokens, reasons, score, downgradedFrom, selectedModelId) => {
+    const modelId = selectedModelId ?? config[role];
     return {
       role,
       modelId,
@@ -191,7 +205,7 @@ export function routeModel(input) {
 
   // Defense in depth: callers must reject locked Free modes before quota or
   // provider work. Never silently grant a paid mode or downgrade its request.
-  if (freeModeUpgradeRequired(tier, mode, Boolean(input.deepMode))) {
+  if (modeUpgradeRequired(tier, mode, Boolean(input.deepMode))) {
     throw new Error("mode_not_entitled");
   }
 
@@ -203,37 +217,47 @@ export function routeModel(input) {
     needsTools: input.needsTools,
   });
 
-  const explicitDeep = Boolean(input.deepMode) || PREMIUM_MODES.has(mode);
-  const premiumAllowed = tier === "pro" || tier === "business";
-
-  // PREMIUM_REASONING requires explicit user intent AND a paid premium tier.
-  // It is never selected automatically, and never for free users.
-  if (explicitDeep) {
-    if (premiumAllowed) {
-      return decide("PREMIUM_REASONING", modeCap, [...reasons, "explicit_deep_mode"], score);
-    }
-    // Fail safe by downgrading rather than refusing the request.
-    const role = tier === "plus" ? "ADVANCED_REASONING" : "DEFAULT_CHAT";
+  // A named consumer choice is exact. Complexity, effort, attachments and
+  // operator role drift must never substitute another foundation.
+  if (input.hostedModel !== undefined) {
+    const selected = consumerModel(input.hostedModel);
+    if (!selected) throw new Error("invalid_hosted_model");
+    if (!selected.tiers.includes(tier === "business" ? "pro" : tier))
+      throw new Error("kova_model_not_entitled");
+    if (config[selected.role] !== (selected.routingBinding ?? selected.id))
+      throw new Error("kova_model_runtime_unverified");
+    if ((input.hasImages || input.task === "image_analysis") && !selected.vision)
+      throw new Error("kova_model_vision_unavailable");
     return decide(
-      role,
-      role === "DEFAULT_CHAT" ? Math.min(modeCap, MODE_MAX_OUTPUT_TOKENS.medium) : modeCap,
-      [...reasons, "premium_not_entitled"],
+      selected.role,
+      modeCap,
+      [...reasons, "explicit_consumer_model"],
       score,
-      "PREMIUM_REASONING",
+      undefined,
+      selected.id,
     );
+  }
+
+  const explicitDeep = Boolean(input.deepMode) || PREMIUM_MODES.has(mode);
+  // Premium requests are never silently served by another model.
+  if (explicitDeep) {
+    return decide("PREMIUM_REASONING", modeCap, [...reasons, "explicit_deep_mode"], score);
   }
 
   // ADVANCED_REASONING: explicit thinking modes, or genuinely complex work.
   const complexEnough = score >= ROUTING_THRESHOLDS.advancedComplexityScore;
   if (ADVANCED_MODES.has(mode) || complexEnough) {
-    if (tier === "free" && !ADVANCED_MODES.has(mode)) {
-      // Free users stay on the default model for auto-upgrades.
+    if (!["plus", "pro", "business"].includes(tier)) {
+      // Free Thinking uses Argon reasoning; it never grants access to Neon.
       return decide(
         "DEFAULT_CHAT",
         modeCap,
-        [...reasons, "auto_upgrade_blocked_free"],
+        [
+          ...reasons,
+          ADVANCED_MODES.has(mode) ? "thinking_on_default_model" : "auto_upgrade_blocked_free",
+        ],
         score,
-        "ADVANCED_REASONING",
+        ADVANCED_MODES.has(mode) ? undefined : "ADVANCED_REASONING",
       );
     }
     return decide(

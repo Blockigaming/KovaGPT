@@ -13,13 +13,11 @@ test("Connections navigation and composer connector entry are truthful and reach
   const composer = await read("src/components/ChatInput.tsx");
   const palette = await read("src/components/CommandPalette.tsx");
   const catalog = await read("src/lib/sidebar-layout.mjs");
-  assert.match(catalog, /label: "Plugins", to: "\/apps"/);
+  assert.match(catalog, /label: "Connections", to: "\/apps"/);
   assert.match(sidebar, /navLink\(item.to, item.label, SHORTCUT_ICONS\[id\]\)/);
-  assert.match(composer, /<ComposerPluginList/);
-  const plugins = await read("src/components/ComposerPluginList.tsx");
-  assert.match(plugins, /to="\/apps"/);
-  assert.match(plugins, /preload=\{false\}/);
-  assert.match(plugins, /navigationBlocked/);
+  assert.doesNotMatch(composer, /ComposerPluginList|Connect plugins/);
+  assert.match(await read("src/routes/api/chat.ts"), /connectionIntent\.connectorIds/);
+
   assert.doesNotMatch(palette, /Open Apps|href: "\/apps"/);
 });
 test("chat interaction primitives retain bounded input, Stop, copy and focus feedback", async () => {
@@ -31,7 +29,7 @@ test("chat interaction primitives retain bounded input, Stop, copy and focus fee
   const menuStyles = await read("src/styles/composer-core.css");
   const coreStyles = await read("src/styles/core-system.css");
   assert.match(input, /const limit = isMobileLayout \? 144 : 240/);
-  assert.match(input, /el\.style\.overflowY = el\.scrollHeight > limit \? "auto" : "hidden"/);
+  assert.match(input, /el\.style\.overflowY = contentHeight > limit \? "auto" : "hidden"/);
   assert.match(input, /onClick=\{onStop\}[\s\S]*?aria-label="Stop generating"/);
   assert.match(composerStyles, /\.spec400-toolbar-button:active,[^}]*background: var\(--muted\)/);
   assert.match(
@@ -57,10 +55,10 @@ test("chat interaction primitives retain bounded input, Stop, copy and focus fee
 test("assistant response contract covers implicit formatting and honest correction", async () => {
   const modes = await read("src/lib/modes.ts");
   for (const phrase of [
-    "compact Markdown table",
-    "correct language identifier",
-    "Correct a false premise",
-    "strongest relevant perspectives",
+    "compact comparison tables",
+    "language-tagged code fences",
+    "Correct false premises",
+    "relevant perspectives fairly",
     "human feelings",
   ])
     assert.match(modes, new RegExp(phrase));

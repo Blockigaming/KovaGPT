@@ -1,9 +1,12 @@
+import { usesCompactSettings } from "./settings-layout-fixture";
 import { expect, test } from "@playwright/test";
 import { installAuthenticatedFixture } from "./authenticated-fixture";
 import { waitForKovaHydration } from "./hydration";
 
 for (const theme of ["dark", "light"] as const) {
   test(`${theme}: review home, navigation and routable Appearance`, async ({ page }, info) => {
+    // Measure settled geometry, not intermediate sidebar animation frames.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await installAuthenticatedFixture(page);
     await page.addInitScript((mode) => {
       localStorage.setItem("kova-theme-mode", mode);
@@ -20,7 +23,7 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.locator(".spec400-composer")).toBeVisible();
     if (info.project.name.includes("desktop")) {
       await expect(
-        page.getByRole("link", { name: "Plugins", exact: true }).filter({ visible: true }),
+        page.getByRole("link", { name: "Connections", exact: true }).filter({ visible: true }),
       ).toBeVisible();
     }
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
@@ -66,7 +69,7 @@ for (const theme of ["dark", "light"] as const) {
         .poll(() => logo.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
         .toBe(true);
       await expect(
-        page.getByRole("link", { name: "Plugins", exact: true }).filter({ visible: true }),
+        page.getByRole("link", { name: "Connections", exact: true }).filter({ visible: true }),
       ).toBeVisible();
       const icons = page.locator("[data-kova-navigation-glyph]").filter({ visible: true });
       for (const icon of await icons.all()) await expect(icon).toHaveCSS("stroke", "none");
@@ -90,6 +93,54 @@ for (const theme of ["dark", "light"] as const) {
     await page.screenshot({
       path: info.outputPath(`appearance-${theme}.png`),
       fullPage: true,
+      animations: "disabled",
+    });
+  });
+}
+
+for (const theme of ["dark", "light"] as const) {
+  test(`${theme}: Settings reference layout uses the selected theme and working sections`, async ({
+    page,
+  }, info) => {
+    await installAuthenticatedFixture(page);
+    await page.addInitScript((mode) => localStorage.setItem("kova-theme-mode", mode), theme);
+    await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
+    await page.route("**/_serverFn/**", (route) =>
+      route.fulfill({ json: { result: [], context: {} } }),
+    );
+    await page.goto("/settings/responses");
+    await waitForKovaHydration(page);
+    const panel = page.locator('.kova-settings-dialog[role="dialog"]');
+    await expect(panel).toBeVisible();
+    await expect(page.getByRole("heading", { name: "General", exact: true }).first()).toBeVisible();
+    const phone = await usesCompactSettings(page);
+    if (!phone) {
+      await expect(page.getByRole("combobox", { name: "Send shortcut" })).toBeVisible();
+    } else {
+      await expect(page.getByRole("combobox", { name: "Send shortcut" })).toHaveCount(0);
+    }
+    await expect(page.getByRole("combobox", { name: "Preferred response length" })).toBeVisible();
+    await expect(
+      page.locator('[data-slot="dialog-overlay"]').filter({ visible: true }).last(),
+    ).toBeVisible();
+    if (!phone) {
+      const nav = page.getByRole("complementary", { name: "Settings navigation" });
+      await expect(nav).toBeVisible();
+      const geometry = await nav.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        return { width: box.width, border: getComputedStyle(node).borderRightWidth };
+      });
+      expect(geometry.width).toBeGreaterThanOrEqual(240);
+      expect(geometry.border).toBe("1px");
+      await nav.getByRole("tab", { name: "Appearance", exact: true }).click();
+    } else {
+      await page.getByRole("button", { name: "Back to settings" }).click();
+      await page.getByRole("tab", { name: "Appearance", exact: true }).click();
+    }
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toBeVisible();
+    await panel.screenshot({
+      path: info.outputPath(`settings-reference-${theme}.png`),
       animations: "disabled",
     });
   });

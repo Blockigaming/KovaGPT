@@ -430,13 +430,10 @@
 @media (max-width: 639px) {
   [role="dialog"].kova-voice-dialog,
   [role="dialog"].kova-voice-dialog:not([data-voice-availability="ready"]) {
-    bottom: 0;
-    width: 100%;
-    max-width: 100% !important;
-    height: calc(100dvh - max(16px, env(safe-area-inset-top)));
-    max-height: calc(100dvh - max(16px, env(safe-area-inset-top))) !important;
+    bottom: auto;
+    height: auto;
     border-radius: var(--kova-radius-panel);
-    border-bottom: 0;
+    border-bottom: 1px solid var(--border);
   }
   .kova-voice-topbar {
     min-height: 86px;
@@ -601,34 +598,125 @@
   font-size: 14px;
 }
 
-/* Dictation stays in the message composer instead of opening a voice modal. */
+/* Type with voice replaces the composer with a compact waveform bar.
+   It uses the same composer background/border variables as the main chatbox,
+   including user-selected backgrounds. No hard-coded dark/light background. */
 .kova-inline-dictation {
-  min-width: 0;
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  padding: 20px 16px 12px;
-  border: 1px solid var(--border);
-  border-radius: 28px;
-  background: var(--surface-input, var(--background));
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--composer-border, transparent);
+  border-radius: 999px;
+  background: var(--composer-background, var(--surface-secondary));
+  color: var(--foreground);
   animation: kova-dictation-enter 160ms ease-out;
 }
-.kova-inline-dictation-content {
-  min-height: 90px;
-  max-height: min(40dvh, 280px);
-  overflow-y: auto;
-  padding: 0 8px 12px;
+.kova-inline-dictation:has(> .kova-inline-dictation-content) {
+  border-radius: var(--kova-radius-composer, 26px);
 }
-.kova-inline-dictation-title {
-  font-size: 14px;
-  font-weight: 500;
+.kova-inline-dictation-controls {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  align-items: center;
+  gap: clamp(10px, 1.5vw, 18px);
 }
-.kova-inline-dictation-content p {
-  margin-top: 8px;
+.kova-inline-dictation-controls button,
+.kova-inline-dictation-processing {
+  display: grid;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  box-shadow: none;
+  cursor: pointer;
+}
+.kova-inline-dictation-controls button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.kova-inline-dictation-controls button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.kova-inline-dictation-processing {
+  cursor: default;
+}
+.kova-inline-dictation-controls button svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+.kova-inline-dictation-wave {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1px, 0.26vw, 4px);
+  overflow: hidden;
+  color: var(--foreground);
+  opacity: 0.62;
+}
+.kova-inline-dictation-wave i {
+  display: block;
+  flex: 1 1 2px;
+  min-width: 1px;
+  max-width: 3px;
+  max-height: 28px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.77;
+  transform-origin: center;
+  transform: scaleY(0.13);
+}
+.kova-inline-dictation-wave[data-recording="true"] i {
+  opacity: 0.84;
+  transform: scaleY(1);
+  animation: kova-dictation-wave 920ms ease-in-out infinite alternate;
+}
+.kova-inline-dictation-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+}
+.kova-inline-dictation-actions > button:last-child,
+.kova-inline-dictation-actions > .kova-inline-dictation-send,
+.kova-inline-dictation-actions > .kova-voice-use-transcript button {
+  background: var(--foreground);
+  border-color: var(--foreground);
+  color: var(--background);
+}
+.kova-inline-dictation-actions > .kova-voice-use-transcript {
+  display: contents;
+}
+.kova-inline-dictation-actions > .kova-voice-use-transcript button:hover:not(:disabled),
+.kova-inline-dictation-actions > .kova-inline-dictation-send:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 85%, var(--background));
+}
+.kova-inline-dictation-status {
+  margin: 8px 4px 0;
   color: var(--muted-foreground);
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.5;
 }
-.kova-inline-dictation-content [role="alert"] {
+.kova-inline-dictation-status[role="alert"] {
   color: var(--destructive);
+}
+.kova-inline-dictation-content {
+  min-width: 0;
+  max-height: min(40dvh, 280px);
+  overflow-y: auto;
+  padding: 10px 4px 0;
 }
 .kova-inline-dictation-content textarea {
   margin-top: 8px;
@@ -637,62 +725,18 @@
   resize: vertical;
   font-size: 16px;
 }
-.kova-inline-dictation-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
+.kova-inline-dictation-content label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
 }
-.kova-inline-dictation-controls button {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  padding: 0;
-  place-items: center;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-}
-.kova-inline-dictation-cancel {
-  background: transparent;
-  transition: background-color 140ms ease;
-}
-.kova-inline-dictation-cancel:hover {
-  background: var(--accent);
-}
-.kova-inline-dictation-controls svg {
-  width: 20px;
-  height: 20px;
-}
-.kova-inline-dictation-wave {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: 3px;
-  height: 44px;
-  overflow: hidden;
-  color: var(--muted-foreground);
-}
-.kova-inline-dictation-wave i {
-  width: 3px;
-  min-width: 3px;
-  height: 3px;
-  border-radius: 999px;
-  background: currentColor;
-  opacity: 0.45;
-}
-.kova-inline-dictation-wave[data-recording="true"] i {
-  height: 16px;
-  animation: kova-dictation-wave 750ms ease-in-out infinite alternate;
-}
-.kova-inline-dictation-processing {
-  margin: 12px;
+.kova-inline-dictation-content > button {
+  min-height: 44px;
 }
 @keyframes kova-dictation-wave {
   to {
-    transform: scaleY(0.2);
-    opacity: 0.7;
+    transform: scaleY(0.28);
+    opacity: 0.52;
   }
 }
 @keyframes kova-dictation-enter {
@@ -705,9 +749,231 @@
     transform: translateY(0);
   }
 }
+@media (max-width: 560px) {
+  .kova-inline-dictation-controls {
+    gap: 6px;
+  }
+  .kova-inline-dictation-actions {
+    gap: 6px;
+  }
+  .kova-inline-dictation-wave {
+    gap: 1px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .kova-inline-dictation,
   .kova-inline-dictation-wave i {
     animation: none !important;
   }
+}
+:root[data-kova-motion="reduced"] .kova-inline-dictation-wave i {
+  animation: none !important;
+}
+
+[role="dialog"].kova-voice-dialog[data-voice-mode="voice"] {
+  --voice-height-limit: 540px;
+  height: auto;
+  max-height: min(var(--voice-height-limit), calc(100dvh - 24px)) !important;
+  border-radius: 28px;
+}
+
+.kova-voice-dialog[data-voice-mode="voice"] .kova-voice-topbar {
+  min-height: 60px;
+  padding-block: 12px 4px;
+}
+
+.kova-voice-dialog[data-voice-mode="voice"] .kova-voice-canvas {
+  min-height: 0;
+  padding-block: 12px;
+}
+
+.kova-voice-dialog[data-voice-mode="voice"] .kova-voice-mark {
+  width: 88px;
+  height: 88px;
+  margin: 0 0 12px;
+}
+
+.kova-voice-dialog[data-voice-mode="voice"] .kova-voice-dock {
+  min-height: 58px;
+}
+
+.kova-voice-dialog[data-voice-mode="voice"] .kova-voice-record-control button,
+.kova-voice-dialog[data-voice-mode="voice"] .kova-voice-close {
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  border-radius: 50%;
+}
+
+.kova-voice-dialog[data-voice-mode="voice"] .kova-voice-limit {
+  margin-top: 6px;
+}
+
+/* Keep the Voice canvas in place while capabilities and the microphone start. */
+[role="dialog"].kova-voice-dialog[data-voice-mode="voice"]:is(
+    [data-voice-availability="ready"],
+    [data-voice-starting="true"]
+  ):not([data-voice-compact="true"]) {
+  height: 400px;
+  animation: none;
+}
+
+/* Keep phone and landscape bounds after every Voice and Dictate size variant.
+   The surface selector also wins when shared mobile styles load afterward. */
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  body [role="dialog"].kova-voice-dialog[data-kova-dialog-surface] {
+    --voice-inline-inset: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --voice-block-inset: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+    width: min(480px, calc(100vw - 2 * var(--voice-inline-inset)));
+    max-width: calc(100vw - 2 * var(--voice-inline-inset)) !important;
+    max-height: min(
+      var(--voice-height-limit, 100dvh),
+      calc(var(--kova-visible-height, 100dvh) - 2 * var(--voice-block-inset))
+    ) !important;
+  }
+}
+
+.kova-voice-dialog[data-voice-starting="true"] .kova-voice-canvas {
+  align-items: center;
+  text-align: center;
+}
+
+.kova-voice-dialog[data-voice-starting="true"] .kova-voice-bottom {
+  padding: 0 24px 16px;
+}
+
+.kova-voice-dialog[data-voice-starting="true"] .kova-voice-dock {
+  justify-content: center;
+}
+
+.kova-voice-dialog[data-voice-starting="true"] .kova-voice-close {
+  padding: 0;
+}
+
+.kova-voice-dialog[data-voice-mode="voice"] .kova-voice-mark {
+  background:
+    radial-gradient(ellipse at 45% 85%, var(--voice-glow-c, #fff) 0%, transparent 65%),
+    linear-gradient(170deg, var(--voice-glow-a, #8386ff), var(--voice-glow-b, #e6efff));
+}
+
+.kova-voice-dialog[data-voice-starting="true"] .kova-voice-mark {
+  filter: none;
+  opacity: 1;
+}
+
+.kova-voice-dialog button.kova-mobile-voice-mute {
+  display: none;
+}
+@media (width < 1024px), (pointer: coarse) and (hover: none) {
+  .kova-voice-dialog button.kova-mobile-voice-mute {
+    display: inline-flex;
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .kova-voice-dialog button.kova-mobile-voice-mute[aria-pressed="true"] {
+    background: var(--accent);
+  }
+}
+
+/* Voice session transcript: who spoke, when, and what was said. */
+.kova-voice-log {
+  display: grid;
+  gap: 10px;
+  max-height: 220px;
+  margin: 0 0 12px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  font-size: 14px;
+}
+.kova-voice-log li {
+  display: grid;
+  gap: 2px;
+}
+.kova-voice-log-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.kova-voice-log-meta strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.kova-voice-log li[data-speaker="Kova"] .kova-voice-log-meta strong {
+  color: var(--primary);
+}
+
+/* Conversation goal row above the message box. */
+.kova-goal-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 8px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid color-mix(in oklab, var(--border) 85%, transparent);
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--background) 85%, var(--muted));
+  color: var(--foreground);
+  font-size: 14px;
+}
+.kova-goal-row > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted-foreground);
+}
+.kova-goal-row[data-paused] {
+  opacity: 0.7;
+}
+.kova-goal-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kova-goal-label {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.kova-goal-row button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  cursor: pointer;
+}
+.kova-goal-row button:hover {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+.kova-goal-row button svg {
+  width: 15px;
+  height: 15px;
+}
+.kova-goal-row button[type="submit"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.kova-goal-row textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  resize: none;
+  outline: none;
+}
+.kova-goal-row:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
 }

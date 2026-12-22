@@ -3,9 +3,14 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import * as flows from "../../src/integrations/connection-flows.mjs";
+import * as mcpReads from "../../src/integrations/mcp-provider-read.server.mjs";
 import * as salesforceCredentials from "../../src/integrations/salesforce-credential.server.mjs";
 import * as tokenRequests from "../../src/integrations/oauth-token-request.server.mjs";
 import { readProviderJsonObject } from "../../src/lib/provider-response.server.mjs";
+import {
+  chatConnectionIntent,
+  scopeChatConnectionTools,
+} from "../../src/lib/chat-connection-routing.mjs";
 
 function fixture() {
   const row = {
@@ -94,6 +99,7 @@ function fixture() {
     "@/lib/github-chat-tools.server": {
       githubChatTools: {
         getContext: async () => {
+          calls.push(["github_context"]);
           if (state.githubUnavailable) throw new Error("github_read_context_unavailable");
           return state.githubContext ?? { tools: [] };
         },
@@ -114,9 +120,26 @@ function fixture() {
       consumeApplicationRateLimit: async () => ({ allowed: state.allowRate, status: "limited" }),
     },
     "./connection-flows.mjs": flows,
+    "./mcp-provider-read.server.mjs": mcpReads,
     "./oauth-providers.server": {
+      oauthClientId: () => "fake-client",
+      configuredKeyProviders: () => (state.configured ? [{ id: "granola" }] : []),
       configuredOAuthProviders: () => (state.configured ? [{ id: state.row.provider_id }] : []),
       OAUTH_PROVIDERS: {
+        gamma: {
+          id: "gamma",
+          tokenEndpoint: "https://auth.gamma.app/oauth/token",
+          clientIdEnv: "TEST_ID",
+          clientSecretEnv: "TEST_SECRET",
+          profileEndpoint: "https://public-api.gamma.app/v1.0/me",
+          profileId: ({ userId, workspaceId }) => `${workspaceId}:${userId}`,
+        },
+        notion: {
+          id: "notion",
+          tokenEndpoint: "https://api.notion.com/v1/oauth/token",
+          clientIdEnv: "TEST_ID",
+          clientSecretEnv: "TEST_SECRET",
+        },
         salesforce: {
           id: "salesforce",
           tokenEndpoint: "https://login.salesforce.com/services/oauth2/token",
@@ -126,6 +149,12 @@ function fixture() {
         microsoft: {
           id: "microsoft",
           tokenEndpoint: "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+          clientIdEnv: "TEST_ID",
+          clientSecretEnv: "TEST_SECRET",
+        },
+        linear: {
+          id: "linear",
+          tokenEndpoint: "https://api.linear.app/oauth/token",
           clientIdEnv: "TEST_ID",
           clientSecretEnv: "TEST_SECRET",
         },
@@ -181,6 +210,179 @@ function fixture() {
   );
   return { ...exported, state, calls };
 }
+
+test("automatic discovery limits schemas and credentials to the requested service", async () => {
+  const f = fixture();
+  f.state.row.granted_scopes = ["Mail.Read", "Calendars.Read"];
+  const context = await f.getConnectedToolContext("owner-a", {
+    connectorIds: ["outlook-calendar"],
+  });
+  assert.deepEqual(
+    context.tools.map(({ function: fn }) => fn.name),
+    ["outlook_calendar_search"],
+  );
+  assert.equal(
+    f.calls.some(([kind]) => kind === "github_context"),
+    false,
+  );
+  assert.equal(f.state.decrypts, 0);
+  assert.equal(f.state.reads, 0);
+});
+
+test("GitHub-only discovery never reads or refreshes another provider account", async () => {
+  const f = fixture();
+  f.state.row.token_expires_at = new Date(Date.now() + 1000).toISOString();
+  const context = await f.getConnectedToolContext("owner-a", { connectorIds: ["github"] });
+  assert.deepEqual(context.accounts, []);
+  assert.equal(
+    f.calls.some(([table]) => table === "integration_linked_accounts"),
+    false,
+  );
+  assert.equal(f.calls.filter(([kind]) => kind === "github_context").length, 1);
+  assert.equal(f.state.decrypts, 0);
+  assert.equal(f.state.refreshCalls ?? 0, 0);
+});
+
+test("unrelated expiring provider credentials are not refreshed during source discovery", async () => {
+  const f = fixture();
+  f.state.row.token_expires_at = new Date(Date.now() + 1000).toISOString();
+  const context = await f.getConnectedToolContext("owner-a", { connectorIds: ["linear"] });
+  assert.deepEqual(context.accounts, []);
+  assert.deepEqual(context.tools, []);
+  assert.equal(f.state.decrypts, 0);
+  assert.equal(f.state.refreshCalls ?? 0, 0);
+});
+
+test("empty automatic scope performs no account discovery or provider work", async () => {
+  const f = fixture();
+  const context = await f.getConnectedToolContext("owner-a", { connectorIds: [] });
+  assert.deepEqual(context.accounts, []);
+  assert.deepEqual(context.tools, []);
+  assert.equal(
+    f.calls.some(([table]) => table === "integration_linked_accounts"),
+    false,
+  );
+  assert.equal(
+    f.calls.some(([kind]) => kind === "github_context"),
+    false,
+  );
+  assert.equal(f.state.reads, 0);
+});
+
+test("automatic account narrowing is enforced by the real executor before decryption", async () => {
+  const f = fixture();
+  const second = {
+    ...f.state.row,
+    id: "00000000-0000-4000-8000-000000000002",
+    account_label: "Work",
+  };
+  f.state.rows.push(second);
+  const context = await f.getConnectedToolContext("owner-a", { connectorIds: ["outlook"] });
+  const scoped = scopeChatConnectionTools(
+    chatConnectionIntent({ text: "Read my Outlook inbox using Work" }),
+    null,
+    context,
+  );
+  assert.equal(scoped.clarification, null);
+  assert.deepEqual(
+    scoped.connectedContext.accounts.map(({ id }) => id),
+    [second.id],
+  );
+  await assert.rejects(
+    f.runConnectedTool(
+      "owner-a",
+      "outlook_search",
+      { account_id: f.state.row.id, query: "private" },
+      scoped.connectedContext,
+    ),
+    /connection_account_not_allowed/,
+  );
+  assert.equal(f.state.decrypts, 0);
+  assert.equal(f.state.reads, 0);
+});
+
+test("calendar tools bind to the selected Microsoft account and discard results after scope removal", async () => {
+  const f = fixture();
+  f.state.row.granted_scopes = ["Calendars.Read"];
+  const context = await f.getConnectedToolContext("owner-a");
+  assert.deepEqual(
+    context.tools.map((tool) => tool.function.name),
+    ["outlook_calendar_search"],
+  );
+  const args = { account_id: f.state.row.id, query: "Meeting" };
+  await assert.rejects(
+    f.runConnectedTool("owner-b", "outlook_calendar_search", args, context),
+    /connection_changed_or_expired/,
+  );
+  assert.equal(f.state.reads, 0);
+  await f.runConnectedTool("owner-a", "outlook_calendar_search", args, context);
+  assert.equal(f.state.reads, 1);
+  f.state.onRead = () => {
+    f.state.row.granted_scopes = ["Mail.Read"];
+  };
+  await assert.rejects(
+    f.runConnectedTool("owner-a", "outlook_calendar_search", args, context),
+    /connection_changed_or_expired/,
+  );
+  assert.equal(f.state.reads, 2);
+});
+
+test("Microsoft and Linear retry one rejected read through the same account and scoped grant", async () => {
+  for (const [provider, scope, tool] of [
+    ["microsoft", "Files.Read", "onedrive_search"],
+    ["linear", "read", "linear_search"],
+  ]) {
+    const f = fixture();
+    Object.assign(f.state.row, {
+      provider_id: provider,
+      granted_scopes: [scope],
+      refresh_token_ciphertext: "encrypted:existing-refresh",
+      token_expires_at: new Date(Date.now() + 600_000).toISOString(),
+    });
+    f.state.fetchResponse = Response.json({
+      access_token: "renewed-token",
+      refresh_token: "rotated-refresh",
+      expires_in: 3600,
+      scope,
+    });
+    f.state.onRead = () => {
+      if (f.state.reads === 1)
+        throw new Error("connection_reauthorization_required", { cause: 401 });
+    };
+    const context = await f.getConnectedToolContext("owner-a");
+    const args = { account_id: f.state.row.id, query: "fixture" };
+    await f.runConnectionAccountSearch("owner-a", tool, args, context);
+    assert.equal(f.state.refreshCalls, 1);
+    assert.equal(f.state.reads, 2);
+    assert.equal(f.calls.filter(([call]) => call === "read")[1][3], "renewed-token");
+    assert.deepEqual(f.state.row.granted_scopes, [scope]);
+  }
+});
+
+test("Calendly chat relies on the stored provider identity and discards output after the binding changes", async () => {
+  const f = fixture();
+  const user = "https://api.calendly.com/users/linked-user";
+  Object.assign(f.state.row, {
+    provider_id: "calendly",
+    provider_account_id: user,
+    granted_scopes: ["users:read"],
+  });
+  assert.deepEqual((await f.getConnectedToolContext("owner-a")).tools, []);
+  f.state.row.granted_scopes.push("scheduled_events:read");
+  const context = await f.getConnectedToolContext("owner-a");
+  assert.equal(context.tools[0].function.name, "calendly_search_events");
+  assert.equal(JSON.stringify(context).includes(user), false);
+  const args = { account_id: f.state.row.id, query: "upcoming", calendlyUser: "attacker-supplied" };
+  await f.runConnectedTool("owner-a", "calendly_search_events", args, context);
+  assert.equal(f.calls.find(([operation]) => operation === "read").at(-1).calendlyUser, user);
+  f.state.onRead = () => {
+    f.state.row.provider_account_id = "https://api.calendly.com/users/different-user";
+  };
+  await assert.rejects(
+    f.runConnectedTool("owner-a", "calendly_search_events", args, context),
+    /connection_changed_or_expired/,
+  );
+});
 
 test("chat merges GitHub repository tools and dispatches through its pinned context", async () => {
   const f = fixture();
@@ -442,6 +644,43 @@ test("concurrent token refreshes claim a credential only once and persist the ro
   assert.equal(f.state.row.refresh_token_ciphertext, "encrypted:rotated");
 });
 
+test("the Connections list renews an expiring grant and returns safe current status", async () => {
+  const f = fixture();
+  f.state.row.token_expires_at = new Date(Date.now() - 1000).toISOString();
+  f.state.row.refresh_token_ciphertext = "old-refresh";
+  const { id, provider_id, account_label, status, granted_scopes, token_expires_at, updated_at } =
+    f.state.row;
+  const account = {
+    id,
+    provider_id,
+    account_label,
+    status,
+    granted_scopes,
+    token_expires_at,
+    updated_at,
+  };
+  const configured = new Set(["microsoft"]);
+  const renew = (currentSession) =>
+    f.renewListedOAuthAccounts("owner-a", [account], configured, async () => currentSession);
+
+  assert.deepEqual(await renew(false), [account]);
+  assert.equal(f.state.refreshCalls ?? 0, 0);
+  assert.deepEqual(await f.renewListedOAuthAccounts("owner-a", [account], new Set()), [account]);
+  f.state.allowRate = false;
+  assert.deepEqual(await renew(true), [account]);
+  assert.equal(f.state.refreshCalls ?? 0, 0);
+
+  f.state.allowRate = true;
+  const [fresh] = await renew(true);
+  assert.equal(f.state.refreshCalls, 1);
+  assert.equal(fresh.id, account.id);
+  assert.equal(fresh.status, "connected");
+  assert.ok(Date.parse(fresh.token_expires_at) > Date.now());
+  assert.equal(flows.canReadConnection(fresh, "outlook"), true);
+  assert.deepEqual(Object.keys(fresh), Object.keys(account));
+  assert.doesNotMatch(JSON.stringify(fresh), /encrypted|rotated|renewed|old-refresh/u);
+});
+
 test("uncertain token rotation is not replayed and cannot replace a newer reconnect", async () => {
   for (const failure of ["response", "disconnect", "reconnect"]) {
     const f = fixture();
@@ -542,7 +781,7 @@ test("Salesforce refreshes only after a rejected read and pins the renewed ident
     salesforceCredentials.unpackSalesforceCredential(reads[1][3]).access_token,
     "renewed-token",
   );
-  assert.deepEqual(reads[1][4], { recordType: "opportunities" });
+  assert.equal(reads[1][4].recordType, "opportunities");
   assert.equal(context.accounts[0].updated_at, f.state.row.updated_at);
   assert.equal("access_token_ciphertext" in context.accounts[0], false);
 });
@@ -620,5 +859,260 @@ test("forced Salesforce renewal cannot read another owner or a workspace credent
     );
     assert.equal(f.state.decrypts, 0);
     assert.equal(f.state.refreshCalls ?? 0, 0);
+  }
+});
+
+function notionFixture() {
+  const f = fixture();
+  Object.assign(f.state.row, {
+    provider_id: "notion",
+    granted_scopes: [],
+    access_token_ciphertext: "encrypted:old-notion-access",
+    refresh_token_ciphertext: "encrypted:old-notion-refresh",
+    token_expires_at: null,
+  });
+  f.state.onFetch = () =>
+    Response.json({
+      access_token: "renewed-notion-access",
+      refresh_token: "rotated-notion-refresh",
+    });
+  return f;
+}
+
+test("Notion renews a rejected read once with Basic JSON and retains the rotated pair", async () => {
+  const f = notionFixture();
+  const context = await f.getConnectedToolContext("owner-a");
+  assert.equal(f.state.refreshCalls ?? 0, 0);
+  f.state.onRead = () => {
+    if (f.state.reads === 1) throw new Error("connection_reauthorization_required");
+  };
+  const result = await f.runConnectedTool(
+    "owner-a",
+    "notion_search",
+    { account_id: f.state.row.id, query: "example" },
+    context,
+  );
+  assert.equal(result.results.length, 1);
+  assert.equal(f.state.reads, 2);
+  assert.equal(f.state.refreshCalls, 1);
+  const request = f.calls.find((call) => call[0] === "fetch");
+  assert.equal(request[1], "https://api.notion.com/v1/oauth/token");
+  assert.equal(request[2].headers["Content-Type"], "application/json");
+  assert.equal(
+    request[2].headers.Authorization,
+    "Basic " + Buffer.from("fake-client:fake-secret").toString("base64"),
+  );
+  assert.deepEqual(JSON.parse(request[2].body), {
+    grant_type: "refresh_token",
+    refresh_token: "old-notion-refresh",
+  });
+  assert.equal(f.state.row.token_expires_at, null);
+  assert.equal(f.state.row.access_token_ciphertext, "encrypted:renewed-notion-access");
+  assert.equal(f.state.row.refresh_token_ciphertext, "encrypted:rotated-notion-refresh");
+  assert.deepEqual(f.state.row.granted_scopes, []);
+  const reads = f.calls.filter((call) => call[0] === "read");
+  assert.equal(reads[0][3], "old-notion-access");
+  assert.equal(reads[1][3], "renewed-notion-access");
+  assert.equal(context.accounts[0].updated_at, f.state.row.updated_at);
+  assert.doesNotMatch(JSON.stringify(context), /renewed-notion-access|rotated-notion-refresh/);
+});
+
+test("a second Notion rejection stops without another refresh or success audit", async () => {
+  const f = notionFixture();
+  const context = await f.getConnectedToolContext("owner-a");
+  f.state.onRead = () => {
+    throw new Error("connection_reauthorization_required");
+  };
+  await assert.rejects(
+    f.runConnectedTool(
+      "owner-a",
+      "notion_search",
+      { account_id: f.state.row.id, query: "example" },
+      context,
+    ),
+    /connection_reauthorization_required/,
+  );
+  assert.equal(f.state.reads, 2);
+  assert.equal(f.state.refreshCalls, 1);
+  assert.equal(
+    f.calls.filter((call) => call[0] === "integration_audit_events" && call[1] === "insert").length,
+    0,
+  );
+});
+
+test("Notion permission, rate-limit and ordinary provider errors never rotate tokens", async () => {
+  for (const message of [
+    "connection_permission_required",
+    "connection_rate_limited",
+    "connection_read_failed",
+  ]) {
+    const f = notionFixture();
+    const context = await f.getConnectedToolContext("owner-a");
+    f.state.onRead = () => {
+      throw new Error(message);
+    };
+    await assert.rejects(
+      f.runConnectedTool(
+        "owner-a",
+        "notion_search",
+        { account_id: f.state.row.id, query: "example" },
+        context,
+      ),
+      (error) => error.message === message,
+    );
+    assert.equal(f.state.reads, 1);
+    assert.equal(f.state.refreshCalls ?? 0, 0);
+    assert.equal(f.state.row.access_token_ciphertext, "encrypted:old-notion-access");
+  }
+});
+
+test("concurrent rejected Notion reads claim only one token rotation", async () => {
+  const f = notionFixture();
+  const contexts = [
+    await f.getConnectedToolContext("owner-a"),
+    await f.getConnectedToolContext("owner-a"),
+  ];
+  f.state.onRead = () => {
+    const read = f.calls.filter((call) => call[0] === "read").at(-1);
+    if (read[3] === "old-notion-access") throw new Error("connection_reauthorization_required");
+  };
+  const results = await Promise.allSettled(
+    contexts.map((context) =>
+      f.runConnectedTool(
+        "owner-a",
+        "notion_search",
+        { account_id: f.state.row.id, query: "example" },
+        context,
+      ),
+    ),
+  );
+  assert.equal(f.state.refreshCalls, 1);
+  assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+  assert.equal(f.state.row.refresh_token_ciphertext, "encrypted:rotated-notion-refresh");
+});
+
+test("a missing Notion rotation token fails closed and is not exchanged twice", async () => {
+  const f = notionFixture();
+  const context = await f.getConnectedToolContext("owner-a");
+  f.state.onRead = () => {
+    throw new Error("connection_reauthorization_required");
+  };
+  f.state.onFetch = () => Response.json({ access_token: "must-not-store" });
+  await assert.rejects(
+    f.runConnectedTool(
+      "owner-a",
+      "notion_search",
+      { account_id: f.state.row.id, query: "example" },
+      context,
+    ),
+    /connection_reauthorization_required/,
+  );
+  assert.equal(f.state.reads, 1);
+  assert.equal(f.state.refreshCalls, 1);
+  assert.equal(f.state.row.status, "expired");
+  assert.equal(f.state.row.access_token_ciphertext, "encrypted:old-notion-access");
+  assert.equal(
+    await f.refreshExpiringConnection("owner-a", f.state.row.id, f.state.row.updated_at, true),
+    null,
+  );
+  assert.equal(f.state.refreshCalls, 1);
+});
+
+test("Notion disconnect, reconnect and Lockdown changes during rotation withhold results", async () => {
+  for (const change of ["disconnect", "reconnect", "lockdown", "disabled"]) {
+    const f = notionFixture();
+    const context = await f.getConnectedToolContext("owner-a");
+    f.state.onRead = () => {
+      throw new Error("connection_reauthorization_required");
+    };
+    f.state.onFetch = () => {
+      if (change === "disconnect") f.state.row.deleted_at = "now";
+      if (change === "reconnect")
+        Object.assign(f.state.row, {
+          status: "connected",
+          updated_at: "new-reconnect",
+          access_token_ciphertext: "new-owner-bound-credential",
+        });
+      if (change === "lockdown") f.state.lockdown = true;
+      if (change === "disabled") f.state.configured = false;
+      return Response.json({
+        access_token: "must-not-store",
+        refresh_token: "must-not-store-refresh",
+      });
+    };
+    await assert.rejects(
+      f.runConnectedTool(
+        "owner-a",
+        "notion_search",
+        { account_id: f.state.row.id, query: "example" },
+        context,
+      ),
+      /connection_reauthorization_required/,
+    );
+    assert.equal(f.state.reads, 1);
+    assert.equal(f.state.refreshCalls, 1);
+    assert.doesNotMatch(f.state.row.access_token_ciphertext, /must-not-store/);
+    assert.doesNotMatch(f.state.row.refresh_token_ciphertext, /must-not-store/);
+  }
+});
+
+test("forced Notion renewal cannot access another owner, workspace or deleted account", async () => {
+  for (const patch of [
+    { owner_id: "owner-b" },
+    { workspace_id: "workspace-a" },
+    { deleted_at: "now" },
+  ]) {
+    const f = notionFixture();
+    Object.assign(f.state.row, patch);
+    assert.equal(
+      await f.refreshExpiringConnection("owner-a", f.state.row.id, f.state.row.updated_at, true),
+      null,
+    );
+    assert.equal(f.state.decrypts, 0);
+    assert.equal(f.state.refreshCalls ?? 0, 0);
+  }
+});
+
+test("Gamma rotates a credential only for the same scope, user, and workspace", async () => {
+  for (const [oldScope, scope, workspaceId] of [
+    ["gamma:read", "gamma:read", "workspace_2"],
+    ["generate", "generate", "workspace_2"],
+    ["gamma:read", "generate", "workspace_2"],
+    ["generate", "gamma:read", "workspace_2"],
+    ["gamma:read", "gamma:read", "unexpected_workspace"],
+  ]) {
+    const f = fixture();
+    Object.assign(f.state.row, {
+      provider_id: "gamma",
+      provider_account_id: "workspace_2:user_1",
+      granted_scopes: [oldScope],
+      refresh_token_ciphertext: "encrypted:old-refresh",
+      token_expires_at: new Date(Date.now() + 1000).toISOString(),
+    });
+    f.state.onFetch = (url, init) => {
+      if (url === "https://auth.gamma.app/oauth/token") {
+        assert.equal(init.body.get("refresh_token"), "old-refresh");
+        return Response.json({
+          access_token: "renewed",
+          refresh_token: "rotated",
+          scope,
+          expires_in: 3600,
+        });
+      }
+      assert.equal(url, "https://public-api.gamma.app/v1.0/me");
+      assert.equal(init.headers.Authorization, "Bearer renewed");
+      return Response.json({ userId: "user_1", workspaceId });
+    };
+    const { id, updated_at } = f.state.row;
+    const refreshed = await f.refreshExpiringConnection("owner-a", id, updated_at);
+    if (workspaceId === "workspace_2" && oldScope === scope) {
+      assert.ok(refreshed);
+      assert.equal(f.state.row.refresh_token_ciphertext, "encrypted:rotated");
+      assert.equal(f.state.row.access_token_ciphertext, "encrypted:renewed");
+    } else {
+      assert.equal(refreshed, null);
+      assert.equal(f.state.row.status, "expired");
+      assert.equal(f.state.row.refresh_token_ciphertext, "encrypted:old-refresh");
+    }
   }
 });

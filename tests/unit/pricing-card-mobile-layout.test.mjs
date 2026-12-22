@@ -5,7 +5,18 @@ import ts from "typescript";
 
 const source = readFileSync("src/routes/pricing.tsx", "utf8");
 const css = readFileSync("src/components/account-surfaces.css", "utf8");
-const compiled = ts.transpileModule(source.slice(source.indexOf("function PlanCard(")), {
+const file = ts.createSourceFile(
+  "pricing.tsx",
+  source,
+  ts.ScriptTarget.Latest,
+  true,
+  ts.ScriptKind.TSX,
+);
+const planCard = file.statements.find(
+  (node) => ts.isFunctionDeclaration(node) && node.name?.text === "PlanCard",
+);
+assert.ok(planCard, "PlanCard must remain a real rendered component");
+const compiled = ts.transpileModule(planCard.getText(file), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
 }).outputText;
 const React = { createElement: (type, props, ...children) => ({ type, props, children }) };
@@ -60,7 +71,7 @@ test("plain plan cards retain the plan name, price, features and CTA behavior", 
   assert.equal(button.props.onClick, onCta);
   assert.equal(button.props.disabled, true);
   assert.equal(contents(button), "Get started");
-  assert.ok(classes(button).includes("h-11"));
+  assert.ok(classes(button).includes("min-h-[45px]"));
   assert.deepEqual(descendants.filter((child) => child.type === "li").map(contents), [
     "Feature one",
     "Feature two",
@@ -69,7 +80,9 @@ test("plain plan cards retain the plan name, price, features and CTA behavior", 
 
 test("shared desktop price rows top-align primary prices regardless of the tax notice", () => {
   const free = priceRow(PlanCard(props));
-  const paid = priceRow(PlanCard({ ...props, name: "Plus", price: "$16", taxNotice: true }));
+  const paid = priceRow(
+    PlanCard({ ...props, name: "Plus", price: "$16", taxNotice: "+ applicable tax" }),
+  );
   for (const row of [free, paid]) {
     assert.ok(classes(row).includes("justify-start"));
     assert.ok(!classes(row).includes("justify-end"));

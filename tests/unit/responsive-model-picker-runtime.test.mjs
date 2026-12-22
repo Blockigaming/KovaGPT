@@ -4,11 +4,10 @@ import { isModeAllowedForTier } from "../../src/lib/mode-entitlements.mjs";
 import { reactFixture } from "../helpers/kova-react-fixture.mjs";
 
 const modes = [
-  { id: "instant", label: "Default" },
-  { id: "medium", label: "Medium" },
-  { id: "thinking", label: "Thinking" },
+  { id: "instant", label: "Lite" },
+  { id: "thinking", label: "Medium" },
   { id: "high", label: "High" },
-  { id: "extra_high", label: "Extra high" },
+  { id: "extra_high", label: "Extra High" },
   { id: "max", label: "Max" },
   { id: "ultra", label: "Ultra" },
 ];
@@ -93,9 +92,9 @@ function fixture(initial = {}) {
   };
 }
 
-for (const [placement, side] of [
-  ["composer", "top"],
-  ["topbar", "bottom"],
+for (const [placement, alignment] of [
+  ["composer", "end"],
+  ["topbar", "start"],
 ]) {
   test(`${placement}: desktop choices use the portalled, collision-aware shared popover`, async () => {
     const f = fixture({ placement });
@@ -104,9 +103,9 @@ for (const [placement, side] of [
     await f.flush();
     const content = f.find("popover-content");
     assert.equal(content.props.role, "dialog");
-    assert.equal(content.props["aria-label"], "Choose model");
-    assert.equal(content.props.side, side);
-    assert.equal(content.props.align, "start");
+    assert.equal(content.props["aria-label"], "Choose response effort");
+    assert.equal(content.props.side, "bottom");
+    assert.equal(content.props.align, alignment);
     assert.equal(content.props.collisionPadding, 12);
     assert.equal(content.props.id, f.trigger().props["aria-controls"]);
     assert.doesNotMatch(content.props.className, /absolute|bottom-full|top-full/);
@@ -152,12 +151,12 @@ test("choosing a paid option preserves its route ID, closes the picker and resto
   f.focusTrigger();
   f.open();
   await f.flush();
-  f.find("button", (node) => node.props["data-testid"] === "model-option-medium").props.onClick();
+  f.find("button", (node) => node.props["data-testid"] === "model-option-thinking").props.onClick();
   await f.flush();
   f.runFrames();
-  assert.deepEqual(f.changes, ["medium"]);
+  assert.deepEqual(f.changes, ["thinking"]);
   assert.equal(f.find("popover").props.open, false);
-  assert.equal(f.trigger().props["aria-label"], "Choose model: KovaGPT Medium");
+  assert.equal(f.trigger().props["aria-label"], "Choose response effort: Medium");
   assert.deepEqual(
     f.focused.map((options) => options.preventScroll),
     [true],
@@ -224,4 +223,17 @@ test("signed-in Free keeps Default and Thinking switchable and resets a stale pa
   await f.flush();
   assert.equal(toggle().props["aria-pressed"], false);
   assert.deepEqual(f.changes, ["instant", "thinking", "instant"]);
+});
+
+test("a desktop-width touch screen uses the desktop model popover", async () => {
+  const f = fixture();
+  f.config.interaction = "touch";
+  await f.flush();
+  f.open();
+  await f.flush();
+  assert.equal(f.find("popover").props.open, true);
+  assert.equal(
+    f.nodes().some((node) => node.type === "mobile-sheet"),
+    false,
+  );
 });

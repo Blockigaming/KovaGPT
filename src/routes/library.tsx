@@ -1,15 +1,19 @@
+import { DirectoryViewToggle } from "@/components/DirectoryViewToggle";
+import { AttachmentPreviewAsk } from "@/components/AttachmentPreviewMobile";
 import "@/styles/file-directories.css";
 import "@/styles/spec400-management.css";
 import { LibraryRenameDialog } from "@/components/LibraryRenameDialog";
+import { LibraryShareDialog } from "@/components/LibraryShareDialog";
+import { FileAttachmentThumbnail, TypedFilePreview } from "@/components/TypedFilePreview";
+import { stageFreshChatContext } from "@/lib/fresh-chat-handoff.mjs";
 import { LibraryDocumentPreview } from "@/components/LibraryDocumentPreview";
 import { createLibraryDocumentViewMemory } from "@/lib/library-document-preview";
 import { LibrarySelectedDownloadsDialog } from "@/components/LibrarySelectedDownloadsDialog";
 import { selectedLibraryDownloadSnapshot } from "@/lib/library-selected-downloads";
-import { ChatTrashPanel } from "@/components/ChatTrashPanel";
 import { libraryListMetadata } from "@/lib/library-list-metadata";
+import { displayLibraryTitle } from "@/lib/library-title";
 import { LibraryUploadDialog } from "@/components/LibraryUploadDialog";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { WorkOutputDownloadAction } from "@/components/WorkOutputDownloadAction";
 import {
   lazy,
   Suspense,
@@ -68,6 +72,7 @@ import {
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
+import { LibraryLoadingRows } from "@/components/DestinationLoading";
 import { ConfirmActionDialog } from "@/components/ConfirmActionDialog";
 import {
   DropdownMenu,
@@ -83,6 +88,17 @@ import {
   LibraryFolderOrganizer,
   type LibraryFolderScope,
 } from "@/components/LibraryFolderOrganizer";
+
+/** Row labels match the Library filter names, in the same capitalization as Chat and Work. */
+const LIBRARY_TYPE_LABELS: Record<string, string> = {
+  upload: "Upload",
+  image: "Image",
+  chat_artifact: "Saved reply",
+  document: "Document",
+  code: "Code",
+  website_draft: "Website draft",
+  other: "Saved item",
+};
 
 function savedChatLibraryItems(userKey: string | null): LibItem[] {
   return loadConversations(userKey).map((chat): LibItem => ({
@@ -134,9 +150,6 @@ export const Route = createFileRoute("/library")({
 });
 
 type LibItem = import("@/lib/library.functions").LibraryItem;
-const LibraryVersionsDialog = lazy(() =>
-  import("@/components/LibraryVersionsDialog").then((m) => ({ default: m.LibraryVersionsDialog })),
-);
 const StorageDashboard = lazy(() =>
   import("@/components/StorageDashboard").then((m) => ({ default: m.StorageDashboard })),
 );
@@ -147,27 +160,15 @@ type SortId = "newest" | "oldest" | "name" | "size";
 type ViewId = "grid" | "list";
 
 import { loadGuestLibrary, deleteGuestItem } from "@/lib/guest-library";
-import {
-  chatStoragePrincipal,
-  clearPendingActive,
-  loadConversations,
-  saveDraft,
-} from "@/lib/chat-store";
-import { moveChatToTrash, readChatTrash } from "@/lib/chat-trash";
+import { chatStoragePrincipal, loadConversations } from "@/lib/chat-store";
+import { permanentlyDeleteChat } from "@/lib/permanent-chat-delete";
 import { libraryDeleteConfirmation } from "@/lib/library-delete-confirmation";
 import { loadWorkTasks, saveWorkTasks } from "@/lib/work-store";
 import { useWorkStoreRevision } from "@/hooks/use-work-store-revision";
 import { isPrivateLibraryImagePath, resolveLibraryImageUrl } from "@/lib/library-image-url";
 import { observeLibraryImageApproach, queueLibraryImageSigning } from "@/lib/library-image-loading";
 import { safeImageUrl } from "@/lib/safe-image-url";
-import { safeNavigationUrl } from "@/lib/safe-url";
-import {
-  addManyToContextPack,
-  addToContextPack,
-  continueInChat,
-  openInWork,
-  type WorkspaceHandoff,
-} from "@/lib/workspace-handoffs";
+import { addManyToContextPack, type WorkspaceHandoff } from "@/lib/workspace-handoffs";
 import {
   isPrincipalBrowserStorageClearedEvent,
   PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT,
@@ -347,22 +348,41 @@ function LibraryImageMedia({
   );
 }
 
-function LibraryImageDownloadAction({ item }: { item: LibItem }) {
-  const image = useLibraryImageSource(item);
-  if (image.url) {
+function LibraryTypedPreview({
+  item,
+  scope,
+  onDownload,
+  onShare,
+  onClose,
+}: {
+  item: LibItem;
+  scope: string;
+  onDownload: (signal: AbortSignal) => Promise<void>;
+  onShare?: () => void;
+  onClose: () => void;
+}) {
+  const image = useLibraryImageSource(isImageItem(item) ? item : null);
+  if (isImageItem(item) && !image.url)
     return (
-      <DropdownMenuItem asChild>
-        <a href={image.url} target="_blank" rel="noopener noreferrer">
-          <Download className="h-4 w-4" /> Open or download
-        </a>
-      </DropdownMenuItem>
+      <p role="status" className="p-6 text-sm text-muted-foreground">
+        {image.loading ? "Loading image…" : "Image preview unavailable"}
+      </p>
     );
-  }
   return (
-    <DropdownMenuItem disabled>
-      <Download className="h-4 w-4" />
-      {image.loading ? "Preparing image…" : "Image unavailable"}
-    </DropdownMenuItem>
+    <TypedFilePreview
+      scope={scope}
+      source={{
+        name: item.file_name || item.title,
+        mimeType: item.file_type ?? undefined,
+        size: item.file_size,
+        text: item.content_text,
+        imageUrl: image.url,
+        textKind: item.original_generation ? "extracted" : "original",
+      }}
+      onDownload={onDownload}
+      onShare={onShare}
+      onClose={onClose}
+    />
   );
 }
 
@@ -433,14 +453,7 @@ function LibraryPage() {
   const [nextPage, setNextPage] = useState<Record<string, unknown> | null>(null);
   const pageCursor = useRef<Record<string, unknown> | null>(null);
   const pageRequests = useRef(new Set<AbortController>());
-  const [versionItem, setVersionItem] = useState<LibItem | null>(null);
-  const versionReturnFocusRef = useRef<{
-    trigger: HTMLButtonElement | null;
-    url: string;
-    principal: string;
-    generation: number;
-  } | null>(null);
-  const versionMenuHandoffRef = useRef(new Set<string>());
+  const previewMenuHandoffRef = useRef(new Set<string>());
   const renameMenuHandoffRef = useRef(new Set<string>());
   const [renameTarget, setRenameTarget] = useState<{
     item: LibItem;
@@ -450,6 +463,11 @@ function LibraryPage() {
     url: string;
   } | null>(null);
   const renameOriginRef = useRef<typeof renameTarget>(null);
+  const [shareItemTarget, setShareItemTarget] = useState<
+    (NonNullable<typeof renameTarget> & { trigger: HTMLElement | null }) | null
+  >(null);
+  const shareItemOriginRef = useRef<typeof shareItemTarget>(null);
+  const shareMenuHandoffRef = useRef(new Set<string>());
   useEffect(() => {
     const timer = setTimeout(() => setSearchQuery(query.trim()), 250);
     return () => clearTimeout(timer);
@@ -458,7 +476,6 @@ function LibraryPage() {
     const requests = pageRequests.current;
     return () => {
       lifecycleGenerationRef.current += 1;
-      versionReturnFocusRef.current = null;
       bulkDeleteRef.current = null;
       retryReturnRef.current = null;
       for (const controller of requests) controller.abort();
@@ -494,6 +511,20 @@ function LibraryPage() {
   );
   const [previewItem, setPreviewItem] = useState<LibItem | null>(null);
   const visiblePreviewItem = detailKey ? detail.item : principalReady ? previewItem : null;
+  const itemPreviewOpenRef = useRef(false);
+  itemPreviewOpenRef.current = Boolean(detailKey || visiblePreviewItem);
+  const textWorkspaceItem =
+    visiblePreviewItem &&
+    !isImageItem(visiblePreviewItem) &&
+    visiblePreviewItem.file_type !== "application/pdf" &&
+    !/\.pdf$/iu.test(visiblePreviewItem.file_name ?? "") &&
+    typeof visiblePreviewItem.content_text === "string"
+      ? visiblePreviewItem
+      : null;
+  const typedPreviewItem =
+    textWorkspaceItem ||
+    (visiblePreviewItem && isImageItem(visiblePreviewItem) ? visiblePreviewItem : null);
+
   const previewReturnFocusRef = useRef<HTMLButtonElement | null>(null);
   const librarySearchRef = useRef<HTMLInputElement | null>(null);
   const libraryRootRef = useRef<HTMLElement | null>(null);
@@ -531,7 +562,7 @@ function LibraryPage() {
   const sharesReady = principal !== null && shareState.principal === principal;
   const receivedShares = sharesReady ? shareState.received : EMPTY_RECEIVED_SHARES;
   const sentShares = sharesReady ? shareState.sent : EMPTY_SENT_SHARES;
-  const sharesLoading = Boolean(isSignedIn) && (!sharesReady || shareState.loading);
+  const sharesLoading = false;
   const sharesError = sharesReady ? shareState.error : null;
   const [sharedPreview, setSharedPreview] = useState<SharedChatInbox | null>(null);
   const visibleSharedPreview = sharesReady ? sharedPreview : null;
@@ -664,7 +695,7 @@ function LibraryPage() {
             },
             controller.signal,
           ),
-          more ? Promise.resolve([]) : listWorkspaceRecents(),
+          more ? Promise.resolve([]) : listWorkspaceRecents().catch(() => []),
         ]);
         const saved = ["chats", "work"].includes(filter) ? [] : page.items;
         const savedIds = new Set(saved.map((item) => item.id));
@@ -774,8 +805,6 @@ function LibraryPage() {
     pageRequests.current.clear();
     pageCursor.current = null;
     setNextPage(null);
-    setVersionItem(null);
-    versionReturnFocusRef.current = null;
     bulkDeleteRef.current = null;
     setBulkDeleteBusy(false);
     setLibraryCleared(false);
@@ -820,6 +849,8 @@ function LibraryPage() {
     setDateFilter(["all", "7", "30", "90"].includes(saved.date) ? saved.date : "all");
     setUploadOpen(false);
     setPreviewItem(null);
+    setShareItemTarget(null);
+    shareItemOriginRef.current = null;
     setStorageDetailsOpen(false);
     previewReturnFocusRef.current = null;
     previewOriginRef.current = null;
@@ -837,18 +868,8 @@ function LibraryPage() {
       loading: false,
       error: null,
     });
-    const savedFolder = typeof saved.folder === "string" ? saved.folder : "all";
-    setFolderScopeState({
-      principal,
-      // The keyed organizer validates durable IDs against the current owned
-      // folders after its successful load, including deleted/foreign IDs.
-      scope:
-        principal &&
-        principal !== "guest" &&
-        (savedFolder === "unfiled" || UUID_PATTERN.test(savedFolder))
-          ? savedFolder.toLowerCase()
-          : "all",
-    });
+    // Folder filters retired: a saved hidden folder must never conceal Library items.
+    setFolderScopeState({ principal, scope: "all" });
     if (!principal || !favoritesKey) {
       setFavorites(new Set());
       setFavoritesPrincipal(null);
@@ -872,8 +893,6 @@ function LibraryPage() {
       pageRequests.current.clear();
       pageCursor.current = null;
       setNextPage(null);
-      setVersionItem(null);
-      versionReturnFocusRef.current = null;
       bulkDeleteRef.current = null;
       setBulkDeleteBusy(false);
       setLibraryCleared(true);
@@ -881,6 +900,8 @@ function LibraryPage() {
       setFavorites(new Set());
       setFavoritesPrincipal(principal);
       setPreviewItem(null);
+      setShareItemTarget(null);
+      shareItemOriginRef.current = null;
       setStorageDetailsOpen(false);
       previewReturnFocusRef.current = null;
       previewOriginRef.current = null;
@@ -929,9 +950,6 @@ function LibraryPage() {
     }
     void load();
   }, [isLoaded, load, principal]);
-  useEffect(() => {
-    if (isLoaded && principal && !libraryCleared) void loadShares();
-  }, [isLoaded, principal, loadShares, libraryCleared]);
 
   useEffect(() => {
     safeBrowserStorage("localStorage")?.setItem(VIEW_KEY, view);
@@ -946,7 +964,6 @@ function LibraryPage() {
     items: Array<LibItem & { temporary?: boolean }>;
     principal: string;
     generation: number;
-    retentionMs: number | null;
   };
   const [pendingDelete, setPendingDelete] = useState<PendingLibraryDelete | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -966,10 +983,7 @@ function LibraryPage() {
     !libraryCleared
       ? pendingDelete
       : null;
-  const deleteSummary = libraryDeleteConfirmation(
-    visiblePendingDelete?.items ?? [],
-    visiblePendingDelete?.retentionMs ?? null,
-  );
+  const deleteSummary = libraryDeleteConfirmation(visiblePendingDelete?.items ?? []);
   useEffect(() => {
     setPendingDelete(null);
     setDeleteDialogOpen(false);
@@ -997,7 +1011,6 @@ function LibraryPage() {
     try {
       const hasChats = targets.some((item) => item.id.startsWith("chat:"));
       const chats = hasChats ? loadConversations(userKey) : [];
-      const retentionMs = hasChats ? readChatTrash(userKey).retentionMs : null;
       const generation = lifecycleGenerationRef.current;
       const snapshot = targets.map((item) => ({
         ...item,
@@ -1011,10 +1024,10 @@ function LibraryPage() {
       };
       if (kind === "one") deleteMenuHandoffRef.current.add(targets[0].id);
       confirmedDeleteRef.current = null;
-      setPendingDelete({ kind, items: snapshot, principal, generation, retentionMs });
+      setPendingDelete({ kind, items: snapshot, principal, generation });
       setDeleteDialogOpen(true);
     } catch {
-      toast.error("Your Trash setting could not be read. Nothing was deleted. Try again.");
+      toast.error("Deletion could not be prepared. Nothing was deleted. Try again.");
     }
   };
   const remove = async (id: string, confirmed = false) => {
@@ -1045,15 +1058,14 @@ function LibraryPage() {
       try {
         const chats = loadConversations(userKey);
         const chat = chats.find((item) => `chat:${item.id}` === id);
-        if (!chat || !(await moveChatToTrash(userKey, chat, chats, isCurrent))) {
+        if (!chat || !(await permanentlyDeleteChat(userKey, chat, isCurrent))) {
           if (isCurrent()) restoreDeletedItem();
           return;
         }
-        if (isCurrent()) toast.success("Chat removed using your Trash retention setting.");
       } catch {
         if (isCurrent()) {
           restoreDeletedItem();
-          toast.error("Could not save chat removal. Your recoverable copy has been kept.");
+          toast.error("Could not delete the chat. Try again.");
         }
       }
       return;
@@ -1102,23 +1114,6 @@ function LibraryPage() {
       restoreDeletedItem();
       toast.error("Could not delete this Library item. Please try again.");
     }
-  };
-
-  const toggleFavorite = (id: string) => {
-    if (!favoritesReady || !favoritesKey) return;
-    setFavorites((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else {
-        if (next.size >= 1000) {
-          toast.error("Library supports up to 1,000 favorites.");
-          return prev;
-        }
-        next.add(id);
-      }
-      writeFavorites(favoritesKey, next);
-      return next;
-    });
   };
 
   const revokeShare = async (id: string) => {
@@ -1220,15 +1215,20 @@ function LibraryPage() {
         }
       }
       if (!isCurrent()) return;
-      for (const id of ids.filter((value) => value.startsWith("chat:"))) {
-        if (!isCurrent()) return;
-        const chats = loadConversations(userKey);
-        const chat = chats.find((item) => `chat:${item.id}` === id);
-        if (chat && !(await moveChatToTrash(userKey, chat, chats, isCurrent)))
-          throw new Error("Chat removal was canceled or could not be saved.");
-        reconcileDeleted([id]);
-      }
+      const chatResults = await Promise.all(
+        ids
+          .filter((id) => id.startsWith("chat:"))
+          .map(async (id) => {
+            const chat = loadConversations(userKey).find((item) => `chat:${item.id}` === id);
+            return {
+              id,
+              deleted: chat ? await permanentlyDeleteChat(userKey, chat, isCurrent) : true,
+            };
+          }),
+      );
       if (!isCurrent()) return;
+      reconcileDeleted(chatResults.filter((item) => item.deleted).map((item) => item.id));
+      const chatDeletionUndone = chatResults.some((item) => !item.deleted);
       const workIds = ids.filter((id) => id.startsWith("work:"));
       if (workIds.length) {
         saveWorkTasks(
@@ -1237,7 +1237,12 @@ function LibraryPage() {
         );
         reconcileDeleted(workIds);
       }
-      if (isCurrent()) toast.success("Selected items deleted.");
+      if (isCurrent())
+        toast.success(
+          chatDeletionUndone
+            ? "Deletion finished. Undone chats were kept."
+            : "Selected items deleted.",
+        );
     } catch {
       if (!isCurrent()) return;
       toast.error(
@@ -1284,7 +1289,6 @@ function LibraryPage() {
     setPreviewView("preview");
     if (search) {
       setPreviewItem(null);
-      setVersionItem(null);
       detailHistoryRef.current = { key: libraryDetailKey(search)!, principal };
       void navigate({ search, resetScroll: false });
     } else {
@@ -1312,18 +1316,110 @@ function LibraryPage() {
       if (ownerIdRef.current === owner) toast.error("The link could not be copied. Try again.");
     }
   };
-  const reuseInChat = (item: LibItem) => {
-    const context = item.content_text?.trim()
-      ? `Use this saved Library item as context:\n\n${item.content_text.slice(0, 20_000)}`
-      : `Help me work with this saved Library item: ${item.title}`;
-    try {
-      saveDraft(userKey, null, context);
-      clearPendingActive(userKey);
-    } catch {
-      toast.error("Could not prepare this item for chat.");
-      return;
+  const reuseInChat = (item: LibItem, question?: string) => {
+    if (!principalReady || libraryCleared || principalRef.current !== principal) return false;
+    const detailIdentity = libraryItemDetailSearch(item);
+    const prompt = question?.trim();
+    const staged =
+      detailIdentity && isSignedIn && userKey
+        ? stageFreshChatContext(userKey, {
+            kind: "library",
+            item: { id: item.id, content_generation: item.content_generation! },
+            ...(prompt ? { prompt } : {}),
+          })
+        : !isSignedIn && item.id.startsWith("guest-")
+          ? stageFreshChatContext(null, {
+              kind: "guest_library",
+              item: { id: item.id },
+              ...(prompt ? { prompt } : {}),
+            })
+          : item.content_text?.trim()
+            ? stageFreshChatContext(userKey, {
+                kind: "text",
+                item: {
+                  name: item.file_name || `${item.title}.txt`,
+                  text: item.content_text,
+                  mimeType: item.file_type || "text/plain",
+                },
+                ...(prompt ? { prompt } : {}),
+              })
+            : false;
+    if (!staged) {
+      toast.error("This item could not be attached to a new chat. Open it and try again.");
+      return false;
     }
     window.location.href = "/";
+    return true;
+  };
+  const openItemShare = (item: LibItem) => {
+    if (
+      !isSignedIn ||
+      !userKey ||
+      !principal ||
+      !principalReady ||
+      libraryCleared ||
+      !libraryItemDetailPath(item)
+    )
+      return;
+    const origin = {
+      item,
+      owner: userKey,
+      principal,
+      generation: lifecycleGenerationRef.current,
+      url: window.location.href,
+      trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+    };
+    shareItemOriginRef.current = origin;
+    shareMenuHandoffRef.current.add(item.id);
+    setShareItemTarget(origin);
+  };
+
+  const downloadItem = async (item: LibItem, actionSignal?: AbortSignal) => {
+    if (!principalReady || libraryCleared || principalRef.current !== principal) return;
+    const owner = userKey,
+      generation = lifecycleGenerationRef.current,
+      requestedDetail = detailKeyRef.current;
+    const controller = new AbortController();
+    pageRequests.current.add(controller);
+    const signal = actionSignal
+      ? AbortSignal.any([controller.signal, actionSignal])
+      : controller.signal;
+    const current = () =>
+      !signal.aborted &&
+      ownerIdRef.current === owner &&
+      generation === lifecycleGenerationRef.current &&
+      principalRef.current === principal &&
+      requestedDetail === detailKeyRef.current;
+    let objectUrl: string | null = null;
+    try {
+      if (item.original_generation || item.work_output || isImageItem(item)) {
+        const entry = selectedLibraryDownloadSnapshot([item.id], [item], owner).entries[0];
+        if (!entry?.kind) throw new Error(entry?.reason || "This file is unavailable.");
+        const { startSelectedLibraryDownload } = await import("@/lib/library-selected-downloads");
+        if (!current()) return;
+        await startSelectedLibraryDownload(owner, entry, signal, current);
+        return;
+      }
+      if (!current()) return;
+      if (typeof item.content_text !== "string")
+        throw new Error("This item has no saved text to download.");
+      objectUrl = URL.createObjectURL(
+        new Blob([item.content_text], { type: "text/plain;charset=utf-8" }),
+      );
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = item.file_name || `${item.title}.txt`;
+      anchor.rel = "noopener noreferrer";
+      anchor.click();
+    } catch {
+      if (current()) toast.error("The file could not be downloaded. Open it and try again.");
+    } finally {
+      pageRequests.current.delete(controller);
+      if (objectUrl) {
+        const release = objectUrl;
+        window.setTimeout(() => URL.revokeObjectURL(release), 1000);
+      }
+    }
   };
 
   const folderItems = useMemo(
@@ -1454,184 +1550,73 @@ function LibraryPage() {
       <DropdownMenuContent
         align="end"
         onCloseAutoFocus={(event) => {
-          // The confirmation owns focus; the closing menu must not reclaim it.
           const deleteHandoff = deleteMenuHandoffRef.current.delete(item.id);
-          const versionHandoff = versionMenuHandoffRef.current.delete(item.id);
           const renameHandoff = renameMenuHandoffRef.current.delete(item.id);
-          if (deleteHandoff || versionHandoff || renameHandoff) event.preventDefault();
+          const shareHandoff = shareMenuHandoffRef.current.delete(item.id);
+          const previewHandoff = previewMenuHandoffRef.current.delete(item.id);
+          if (deleteHandoff || renameHandoff || shareHandoff || previewHandoff)
+            event.preventDefault();
         }}
         className="w-64"
       >
-        <DropdownMenuItem onClick={() => openItemPreview(item)}>
+        <DropdownMenuItem
+          onSelect={() => {
+            previewMenuHandoffRef.current.add(item.id);
+            previewReturnFocusRef.current = deleteActionButtonsRef.current.get(item.id) ?? null;
+            openItemPreview(item);
+          }}
+        >
           <Eye className="h-4 w-4" /> Preview
         </DropdownMenuItem>
-        {isSignedIn && userKey && principal && libraryItemDetailPath(item) ? (
-          <DropdownMenuItem
-            onSelect={() => {
-              const origin = {
-                item,
-                owner: userKey,
-                principal,
-                generation: lifecycleGenerationRef.current,
-                url: window.location.href,
-              };
-              renameOriginRef.current = origin;
-              renameMenuHandoffRef.current.add(item.id);
-              setRenameTarget(origin);
-            }}
-          >
-            <Pencil aria-hidden="true" /> Rename saved title
-          </DropdownMenuItem>
-        ) : null}
-        {isSignedIn && libraryItemDetailPath(item) ? (
-          <DropdownMenuItem onClick={() => void copyItemLink(item)}>
-            <LinkIcon className="h-4 w-4" /> Copy link
-          </DropdownMenuItem>
-        ) : null}
+        <DropdownMenuItem
+          disabled={!isSignedIn || !userKey || !principal || !libraryItemDetailPath(item)}
+          onSelect={() => {
+            if (
+              !isSignedIn ||
+              !userKey ||
+              !principal ||
+              !principalReady ||
+              libraryCleared ||
+              !libraryItemDetailPath(item)
+            )
+              return;
+            const origin = {
+              item,
+              owner: userKey,
+              principal,
+              generation: lifecycleGenerationRef.current,
+              url: window.location.href,
+            };
+            renameOriginRef.current = origin;
+            renameMenuHandoffRef.current.add(item.id);
+            setRenameTarget(origin);
+          }}
+        >
+          <Pencil aria-hidden="true" /> Rename
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => void withItem(item, reuseInChat)}>
-          <MessageSquarePlus className="h-4 w-4" /> Reuse in chat
+          <MessageSquarePlus className="h-4 w-4" /> Use in chat
         </DropdownMenuItem>
         <DropdownMenuItem
-          onClick={() => void withItem(item, (value) => openInWork(toHandoff(value), userKey))}
+          disabled={!isSignedIn || !userKey || !libraryItemDetailPath(item)}
+          onClick={() => void copyItemLink(item)}
         >
-          Continue in chat
+          <LinkIcon className="h-4 w-4" /> Copy link
         </DropdownMenuItem>
         <DropdownMenuItem
-          onClick={() => void withItem(item, (value) => continueInChat(toHandoff(value), userKey))}
+          disabled={!isSignedIn || !userKey || !libraryItemDetailPath(item)}
+          onSelect={() => openItemShare(item)}
         >
-          Ask Kova
+          <Share2 className="h-4 w-4" /> Share
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem
-          onClick={() =>
-            void withItem(item, (value) => addToContextPack(toHandoff(value), userKey))
-          }
+          disabled={folderBusy || bulkDeleteBusy || item.id.startsWith("workspace:")}
+          onClick={() => remove(item.id)}
+          className="text-destructive focus:text-destructive"
         >
-          Add to Context Pack
+          <Trash2 className="h-4 w-4" /> Delete
         </DropdownMenuItem>
-        {item.content_generation &&
-          !item.work_output &&
-          (item.original_generation || (!item.file_url && !isImageItem(item))) && (
-            <DropdownMenuItem
-              onClick={(event) => {
-                if (!principalReady || !principal || libraryCleared) return;
-                const origin = {
-                  trigger: deleteActionButtonsRef.current.get(item.id) ?? null,
-                  menuItem: event.currentTarget,
-                  url: window.location.href,
-                  principal,
-                  generation: lifecycleGenerationRef.current,
-                };
-                versionMenuHandoffRef.current.add(item.id);
-                let opened = false;
-                void withItem(item, (value) => {
-                  opened = true;
-                  versionReturnFocusRef.current = origin;
-                  setVersionItem(value);
-                }).finally(() => {
-                  if (opened) return;
-                  const active = document.activeElement;
-                  const current =
-                    origin.principal === principalRef.current &&
-                    origin.generation === lifecycleGenerationRef.current;
-                  const focusMoved =
-                    active !== null &&
-                    active !== document.body &&
-                    active !== origin.trigger &&
-                    active !== origin.menuItem;
-                  // An immediate failed read may precede the menu's close animation.
-                  // Let that menu restore its own trigger if it still owns focus.
-                  if (current && !focusMoved) versionMenuHandoffRef.current.delete(item.id);
-                  const trigger = origin.trigger;
-                  const canReturn =
-                    trigger?.isConnected &&
-                    trigger.getClientRects().length > 0 &&
-                    !trigger.closest('[inert], [aria-hidden="true"]') &&
-                    !trigger.matches(":disabled");
-                  restoreDialogFocus(
-                    canReturn ? trigger : (librarySearchRef.current ?? libraryRootRef.current),
-                    origin.url,
-                    !current || focusMoved,
-                  );
-                });
-              }}
-            >
-              Versions and replacement
-            </DropdownMenuItem>
-          )}
-        {item.original_generation && principal ? (
-          <DropdownMenuItem
-            onClick={() => {
-              const owner = userKey,
-                generation = lifecycleGenerationRef.current;
-              const controller = new AbortController();
-              pageRequests.current.add(controller);
-              void import("@/lib/library-original-client")
-                .then(async ({ readOriginalLibraryFile }) => {
-                  if (
-                    controller.signal.aborted ||
-                    generation !== lifecycleGenerationRef.current ||
-                    ownerIdRef.current !== owner
-                  )
-                    return;
-                  if (!owner) return;
-                  const blob = await readOriginalLibraryFile(
-                    owner,
-                    item.id,
-                    item.original_generation!,
-                    controller.signal,
-                  );
-                  if (
-                    controller.signal.aborted ||
-                    generation !== lifecycleGenerationRef.current ||
-                    ownerIdRef.current !== owner
-                  )
-                    return;
-                  const url = URL.createObjectURL(blob),
-                    anchor = document.createElement("a");
-                  anchor.href = url;
-                  anchor.download = item.file_name ?? item.title;
-                  anchor.click();
-                  setTimeout(() => URL.revokeObjectURL(url), 1000);
-                })
-                .catch(() => {
-                  if (
-                    !controller.signal.aborted &&
-                    generation === lifecycleGenerationRef.current &&
-                    ownerIdRef.current === owner
-                  )
-                    toast.error("The original file could not be downloaded. Please retry.");
-                })
-                .finally(() => pageRequests.current.delete(controller));
-            }}
-          >
-            <Download className="h-4 w-4" /> Download original
-          </DropdownMenuItem>
-        ) : item.work_output === true ? (
-          <WorkOutputDownloadAction id={item.id} />
-        ) : isImageItem(item) ? (
-          <LibraryImageDownloadAction item={item} />
-        ) : safeNavigationUrl(item.file_url) ? (
-          <DropdownMenuItem asChild>
-            <a href={safeNavigationUrl(item.file_url)!} target="_blank" rel="noopener noreferrer">
-              <Download className="h-4 w-4" /> Open or download
-            </a>
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem onClick={() => toggleFavorite(item.id)}>
-          <Star className="h-4 w-4" /> {visibleFavorites.has(item.id) ? "Unfavorite" : "Favorite"}
-        </DropdownMenuItem>
-        {!item.id.startsWith("workspace:") ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              disabled={folderBusy || bulkDeleteBusy}
-              onClick={() => remove(item.id)}
-              className="text-destructive focus:text-destructive"
-            >
-              <Trash2 className="h-4 w-4" /> Delete
-            </DropdownMenuItem>
-          </>
-        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -1651,7 +1636,7 @@ function LibraryPage() {
       ? "Chat"
       : item.id.startsWith("work:")
         ? "Work"
-        : item.item_type.replace(/_/g, " ");
+        : (LIBRARY_TYPE_LABELS[item.item_type] ?? "Saved item");
     const metadata = libraryListMetadata(item);
     const dateLabel = new Date(metadata.savedAt).toLocaleDateString();
     const modifiedLabel = metadata.modifiedAt
@@ -1700,11 +1685,11 @@ function LibraryPage() {
           <div className="kova-file-row-name">
             <button
               type="button"
-              title={item.title}
+              title={displayLibraryTitle(item.title)}
               onClick={openPreview}
               data-kova-button-shape="preserve"
             >
-              <span className="spec400-library-row-title">{item.title}</span>
+              <span className="spec400-library-row-title">{displayLibraryTitle(item.title)}</span>
               {metadata.filename !== item.title ? (
                 <span className="kova-file-row-type" title={metadata.filename}>
                   File: {metadata.filename}
@@ -1740,16 +1725,23 @@ function LibraryPage() {
       >
         <button
           type="button"
-          title={item.title}
+          title={displayLibraryTitle(item.title)}
           className="kova-file-open"
           onClick={openPreview}
           data-kova-button-shape="preserve"
         >
           <span className="kova-file-preview" aria-hidden="true">
             {image ? (
-              <LibraryImageMedia item={item} className="h-full w-full object-cover" />
+              <LibraryImageMedia item={item} className="h-full w-full object-contain" />
             ) : (
-              <FileText className="h-8 w-8" />
+              <FileAttachmentThumbnail
+                source={{
+                  name: item.file_name || item.title,
+                  mimeType: item.file_type ?? undefined,
+                  text: item.content_text ?? item.content_excerpt,
+                  textKind: item.original_generation ? "extracted" : "original",
+                }}
+              />
             )}
           </span>
           <span className="kova-file-title-line">
@@ -1760,7 +1752,7 @@ function LibraryPage() {
             >
               {image ? <ImageIcon /> : <FileText />}
             </span>
-            <span className="kova-file-title">{item.title}</span>
+            <span className="kova-file-title">{displayLibraryTitle(item.title)}</span>
           </span>
         </button>
         <div className="kova-file-card-footer">
@@ -1799,16 +1791,33 @@ function LibraryPage() {
           titleId="library-title"
           description="Your uploaded files and saved creations."
           actions={
-            principalReady ? (
-              <>
-                {isSignedIn && (
-                  <Button className="spec400-library-upload" onClick={() => setUploadOpen(true)}>
-                    <Upload aria-hidden="true" />
-                    <span>Upload</span>
-                  </Button>
-                )}
-              </>
-            ) : null
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                className="kova-directory-refresh rounded-full"
+                aria-label="Refresh Library"
+                title="Refresh Library"
+                disabled={!principalReady || loading || folderBusy}
+                onClick={principalReady ? refreshLibrary : undefined}
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={loading ? "animate-spin motion-reduce:animate-none" : ""}
+                />
+                <span>Refresh</span>
+              </Button>
+              {isSignedIn && (
+                <Button
+                  className="spec400-library-upload"
+                  disabled={!principalReady}
+                  onClick={principalReady ? () => setUploadOpen(true) : undefined}
+                >
+                  <Upload aria-hidden="true" />
+                  <span>Upload</span>
+                </Button>
+              )}
+            </>
           }
         />
 
@@ -1833,253 +1842,6 @@ function LibraryPage() {
           </section>
         ) : null}
 
-        <div
-          className="kova-library-utilities spec400-library-secondary"
-          aria-label="Library utilities"
-        >
-          {isSignedIn && isLoaded ? (
-            <>
-              <details className="kova-library-disclosure" aria-labelledby="shared-chats-title">
-                <summary className="cursor-pointer">
-                  <Share2 className="size-4" aria-hidden="true" />
-                  <span id="shared-chats-title">Shared chats</span>
-                  <ChevronDown className="size-3" aria-hidden="true" />
-                </summary>
-                {sharesError ? (
-                  <div role="alert" className="rounded-xl border border-destructive/30 p-4">
-                    <p className="text-sm font-medium text-destructive">
-                      Could not load shared chats
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">{sharesError}</p>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="mt-3"
-                      onClick={() => void loadShares()}
-                    >
-                      Retry
-                    </Button>
-                  </div>
-                ) : sharesLoading ? (
-                  <p role="status" className="text-sm text-muted-foreground">
-                    Loading shared chats…
-                  </p>
-                ) : (
-                  <div className="grid gap-4 lg:grid-cols-2">
-                    <div className="space-y-2">
-                      <h3 className="text-sm font-medium">Shared with me</h3>
-                      {receivedShares.length === 0 ? (
-                        <p className="rounded-xl border border-dashed p-4 text-xs text-muted-foreground">
-                          No chats have been shared with you.
-                        </p>
-                      ) : (
-                        <ul className="divide-y divide-border rounded-xl border border-border">
-                          {receivedShares.map((share) => (
-                            <li key={share.id} className="flex min-h-14 items-center gap-3 p-3">
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium">{share.title}</p>
-                                <p className="text-xs text-muted-foreground">
-                                  {share.snapshot.messages.length} messages ·{" "}
-                                  {new Date(share.created_at).toLocaleDateString()}
-                                </p>
-                              </div>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="shrink-0"
-                                onClick={(event) => {
-                                  sharedPreviewReturnFocusRef.current = event.currentTarget;
-                                  setSharedPreview(share);
-                                }}
-                              >
-                                Open snapshot
-                              </Button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                    <div className="space-y-2">
-                      <h3 className="text-sm font-medium">Shared by me</h3>
-                      {sentShares.length === 0 ? (
-                        <p className="rounded-xl border border-dashed p-4 text-xs text-muted-foreground">
-                          You have not shared a chat. Use Share chat from a conversation to send a
-                          read-only snapshot.
-                        </p>
-                      ) : (
-                        <ul className="divide-y divide-border rounded-xl border border-border">
-                          {sentShares.map((share) => (
-                            <li key={share.id} className="flex min-h-14 items-center gap-3 p-3">
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium">{share.title}</p>
-                                <p className="truncate text-xs text-muted-foreground">
-                                  To {share.recipient_email} · {share.status} ·{" "}
-                                  {new Date(share.created_at).toLocaleDateString()}
-                                </p>
-                              </div>
-                              {share.status !== "revoked" ? (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="shrink-0"
-                                  disabled={revokingShareId === share.id}
-                                  onClick={() => setPendingRevokeShare(share)}
-                                >
-                                  Revoke
-                                </Button>
-                              ) : null}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </details>
-
-              {principal ? (
-                <details
-                  ref={foldersDetailsRef}
-                  className="kova-library-disclosure"
-                  key={`folders:${principal}`}
-                >
-                  <summary>
-                    <FolderOpen className="size-4" aria-hidden="true" />
-                    Folders{folderScope !== "all" ? " · Filter active" : ""}
-                    <ChevronDown className="size-3" aria-hidden="true" />
-                  </summary>
-                  <LibraryFolderOrganizer
-                    key={principal}
-                    enabled={!libraryCleared}
-                    principalKey={principal}
-                    ownerId={userKey!}
-                    refreshKey={folderRefreshKey}
-                    itemStateUnavailable={loading || Boolean(loadError)}
-                    scope={folderScope}
-                    selectedItemIds={selectedDurableIds}
-                    onScopeChange={setFolderScope}
-                    onBusyChange={setFolderBusy}
-                    onRefresh={refreshLibrary}
-                    onMoved={(itemIds, folderId) => {
-                      if (
-                        principalRef.current !== principal ||
-                        libraryRenderGeneration !== lifecycleGenerationRef.current ||
-                        libraryCleared
-                      )
-                        return;
-                      loadGenerationRef.current += 1;
-                      setLoading(false);
-                      const moved = new Set(itemIds);
-                      setItems((current) =>
-                        libraryRenderGeneration === lifecycleGenerationRef.current
-                          ? current.map((item) =>
-                              moved.has(item.id) ? { ...item, folder_id: folderId } : item,
-                            )
-                          : current,
-                      );
-                      setSelected((current) =>
-                        principalRef.current === principal &&
-                        libraryRenderGeneration === lifecycleGenerationRef.current &&
-                        !libraryCleared
-                          ? current.filter((id) => !moved.has(id))
-                          : current,
-                      );
-                    }}
-                    onFoldersDeleted={() => {
-                      setSelected([]);
-                      void load();
-                    }}
-                  />
-                </details>
-              ) : null}
-            </>
-          ) : null}
-
-          {principalReady ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="self-start"
-              ref={trashTriggerRef}
-              onClick={() => {
-                const origin = {
-                  principal,
-                  generation: lifecycleGenerationRef.current,
-                  url: window.location.href,
-                };
-                trashOriginRef.current = origin;
-                setTrashOwner(origin);
-              }}
-            >
-              <Trash2 aria-hidden="true" /> Chat Trash
-            </Button>
-          ) : null}
-
-          <details
-            className="kova-library-disclosure spec400-library-availability"
-            open={storageDetailsOpen}
-            onToggle={(event) => setStorageDetailsOpen(event.currentTarget.open)}
-          >
-            <summary aria-label="Library details and availability">
-              <Info className="size-4" aria-hidden="true" />
-              Details
-              <ChevronDown className="size-3" aria-hidden="true" />
-            </summary>
-            {storageTotal !== null && <p>Loaded file sizes: {humanBytes(storageTotal)}</p>}
-            <p>Loaded file sizes cover this list only and are not account storage usage.</p>
-            {storageDetailsOpen && !libraryCleared ? (
-              <section className="my-4 max-w-2xl" aria-label="Account cloud storage">
-                <h3 className="mb-2 text-sm font-medium text-foreground">Account cloud storage</h3>
-                <p>
-                  Measured account usage includes Library files and other stored account content.
-                </p>
-                <Suspense fallback={<p role="status">Loading storage usage…</p>}>
-                  <StorageDashboard
-                    key={`${principal}:${folderRefreshKey}`}
-                    signedIn={Boolean(isSignedIn)}
-                  />
-                </Suspense>
-              </section>
-            ) : null}
-            <p>
-              List dates show when items were saved. File details show last-modified dates when
-              recorded. Last-modified sorting, project references, and processing status are not
-              available here. Source and date filters apply to loaded items; load more to include
-              older results.
-            </p>
-            <p>
-              Original shows a supported saved file preview. Extracted text shows readable text
-              saved from the document and may omit formatting or unreadable pages. An original
-              download preserves the stored file; a generated export is a separate file.
-            </p>
-            <p>
-              File Trash and moving files to projects are not supported here. Rename saved title
-              changes only the Library title, not its original filename. Chats use your configured
-              Trash retention; files and other saved items use the permanent-delete confirmation.
-              Use Folders to organize saved files.
-            </p>
-          </details>
-          {principalReady ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="kova-directory-refresh"
-              aria-label="Refresh Library"
-              title="Refresh Library"
-              onClick={() => {
-                refreshLibrary();
-                void loadShares();
-              }}
-              disabled={loading || folderBusy || sharesLoading}
-            >
-              <RefreshCw
-                aria-hidden="true"
-                className={`mr-1.5 h-3.5 w-3.5 ${loading || sharesLoading ? "animate-spin motion-reduce:animate-none" : ""}`}
-              />
-              <span>Refresh</span>
-            </Button>
-          ) : null}
-        </div>
         {uploadOpen && userKey && (
           <LibraryUploadDialog
             key={userKey}
@@ -2124,6 +1886,12 @@ function LibraryPage() {
                   align="end"
                   className="spec400-library-filter-panel"
                   aria-label="Filter Library items"
+                  onInteractOutside={(event) => {
+                    const target = event.detail.originalEvent.target;
+                    if (target instanceof Element && target.closest("[data-library-filter-menu]")) {
+                      event.preventDefault();
+                    }
+                  }}
                 >
                   <p className="font-medium">Filter loaded items</p>
                   <div className="spec400-library-metadata-filters">
@@ -2133,7 +1901,7 @@ function LibraryPage() {
                         <SelectTrigger id="library-source-filter">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent data-library-filter-menu nativeScroll>
                           <SelectItem value="all">All sources</SelectItem>
                           <SelectItem value="upload">Uploads</SelectItem>
                           <SelectItem value="chat">Chat</SelectItem>
@@ -2149,7 +1917,7 @@ function LibraryPage() {
                         <SelectTrigger id="library-date-filter">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent data-library-filter-menu nativeScroll>
                           <SelectItem value="all">Any time</SelectItem>
                           <SelectItem value="7">Last 7 days</SelectItem>
                           <SelectItem value="30">Last 30 days</SelectItem>
@@ -2187,27 +1955,12 @@ function LibraryPage() {
                     <SelectItem value="size">Size</SelectItem>
                   </SelectContent>
                 </Select>
-                <div className="kova-file-view-toggle" role="group" aria-label="Library view">
-                  <button
-                    data-ui-reference="chatgpt.library.view-switch"
-                    type="button"
-                    className={`kova-icon-button min-h-11 min-w-11 ${view === "grid" ? "bg-[var(--surface-selected)]" : ""}`}
-                    onClick={() => setView("grid")}
-                    aria-label="Grid view"
-                    aria-pressed={view === "grid"}
-                  >
-                    <Grid2X2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className={`kova-icon-button min-h-11 min-w-11 ${view === "list" ? "bg-[var(--surface-selected)]" : ""}`}
-                    onClick={() => setView("list")}
-                    aria-label="List view"
-                    aria-pressed={view === "list"}
-                  >
-                    <List className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+                <DirectoryViewToggle
+                  view={view}
+                  onChange={setView}
+                  label="Library view"
+                  gridFirst
+                />
               </div>
             </section>
 
@@ -2280,7 +2033,7 @@ function LibraryPage() {
                   type="button"
                   aria-pressed={filter === item.id}
                   onClick={() => setFilter(item.id)}
-                  className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-medium transition ${filter === item.id ? "border-foreground bg-foreground text-background" : "border-border bg-transparent text-muted-foreground hover:text-foreground"}`}
+                  className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-medium transition-colors ${filter === item.id ? "bg-[var(--surface-selected)] text-foreground" : "bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground"}`}
                 >
                   {item.label}
                 </button>
@@ -2306,29 +2059,7 @@ function LibraryPage() {
               >
                 Clear
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
 
-                disabled={!principal || selectedDurableIds.length === 0 || folderBusy || loading}
-                onClick={() => {
-                  const details = foldersDetailsRef.current;
-                  if (!details || !principalReady || !selectedDurableIds.length) return;
-                  details.open = true;
-                  const picker = details.querySelector<HTMLElement>(
-                    '[aria-label="Move selected Library items to folder"]',
-                  );
-                  const target =
-                    picker && !picker.matches(":disabled")
-                      ? picker
-                      : details.querySelector<HTMLElement>("summary");
-                  target?.focus({ preventScroll: true });
-                  target?.scrollIntoView({ block: "nearest" });
-                }}
-              >
-                Move to folder
-              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -2460,24 +2191,7 @@ function LibraryPage() {
             </Button>
           </section>
         ) : loading && items.length === 0 ? (
-          <section role="status" aria-labelledby="library-loading-title">
-            <h2 id="library-loading-title" className="sr-only">
-              Loading Library
-            </h2>
-            <ul
-              className={
-                view === "list" ? "kova-list kova-file-loading-list" : "kova-grid kova-file-grid"
-              }
-              aria-hidden="true"
-            >
-              {Array.from({ length: 6 }).map((_, index) => (
-                <li
-                  key={index}
-                  className="kova-file-loading-item animate-pulse rounded-lg bg-[var(--skeleton-base)] motion-reduce:animate-none"
-                />
-              ))}
-            </ul>
-          </section>
+          <LibraryLoadingRows view={view} />
         ) : filtered.length === 0 ? (
           <section className="kova-empty-state" aria-labelledby="library-empty-title">
             <FolderOpen className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
@@ -2547,46 +2261,6 @@ function LibraryPage() {
               {loading ? "Loading…" : "Load more saved items"}
             </Button>
           </div>
-        )}
-        {versionItem && principal && userKey && principalReady && (
-          <Suspense fallback={<p role="status">Loading version history…</p>}>
-            <LibraryVersionsDialog
-              key={`${principal}:${versionItem.id}:${versionItem.content_generation}:${versionItem.content_revision}`}
-              ownerId={userKey!}
-              item={versionItem}
-              onClose={() => setVersionItem(null)}
-              onCloseAutoFocus={(event) => {
-                event.preventDefault();
-                const origin = versionReturnFocusRef.current;
-                versionReturnFocusRef.current = null;
-                const active = document.activeElement;
-                const focusMoved =
-                  active !== null &&
-                  active !== document.body &&
-                  active !== origin?.trigger &&
-                  !(event.target instanceof HTMLElement && event.target.contains(active));
-                const trigger = origin?.trigger;
-                const canReturn =
-                  trigger?.isConnected &&
-                  trigger.getClientRects().length > 0 &&
-                  !trigger.closest('[inert], [aria-hidden="true"]') &&
-                  !trigger.matches(":disabled");
-                restoreDialogFocus(
-                  canReturn ? trigger : (librarySearchRef.current ?? libraryRootRef.current),
-                  origin?.url,
-                  focusMoved ||
-                    libraryCleared ||
-                    origin?.principal !== principalRef.current ||
-                    origin?.generation !== lifecycleGenerationRef.current,
-                );
-              }}
-              onUpdated={() => {
-                setVersionItem(null);
-                setPreviewItem(null);
-                void load();
-              }}
-            />
-          </Suspense>
         )}
         {downloadTarget &&
         downloadTarget.principal === principal &&
@@ -2667,63 +2341,67 @@ function LibraryPage() {
             }}
           />
         ) : null}
-        <Dialog
-          open={Boolean(
-            trashOwner &&
-            trashOwner.principal === principal &&
-            trashOwner.generation === lifecycleGenerationRef.current,
-          )}
-          onOpenChange={(open) => {
-            if (!open) {
-              const origin = trashOriginRef.current;
-              if (
-                origin?.principal === principalRef.current &&
-                origin?.generation === lifecycleGenerationRef.current
-              ) {
-                const chats = savedChatLibraryItems(userKey);
-                setItems((current) => [
-                  ...current.filter((item) => !item.id.startsWith("chat:")),
-                  ...chats,
-                ]);
-              }
-              setTrashOwner(null);
+
+        {shareItemTarget &&
+        shareItemTarget.principal === principal &&
+        shareItemTarget.owner === userKey &&
+        shareItemTarget.generation === lifecycleGenerationRef.current &&
+        !libraryCleared ? (
+          <LibraryShareDialog
+            key={`${shareItemTarget.principal}:${shareItemTarget.item.id}:${shareItemTarget.item.content_generation}`}
+            item={shareItemTarget.item}
+            isCurrent={() =>
+              shareItemOriginRef.current === shareItemTarget &&
+              shareItemTarget.principal === principalRef.current &&
+              shareItemTarget.owner === ownerIdRef.current &&
+              shareItemTarget.generation === lifecycleGenerationRef.current &&
+              shareItemTarget.url === window.location.href &&
+              !libraryCleared
             }
-          }}
-        >
-          <DialogContent
-            className="max-h-[90dvh] overflow-y-auto"
+            onClose={() => setShareItemTarget(null)}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              const origin = trashOriginRef.current;
+              const origin = shareItemOriginRef.current;
+              if (origin !== shareItemTarget) return;
+              shareItemOriginRef.current = null;
               restoreDialogFocus(
-                trashTriggerRef.current,
-                origin?.url,
-                !principalReady ||
-                  origin?.principal !== principalRef.current ||
-                  origin?.generation !== lifecycleGenerationRef.current,
+                origin.trigger?.isConnected
+                  ? origin.trigger
+                  : (deleteActionButtonsRef.current.get(origin.item.id) ??
+                      librarySearchRef.current),
+                origin.url,
+                origin.principal !== principalRef.current ||
+                  origin.owner !== ownerIdRef.current ||
+                  origin.generation !== lifecycleGenerationRef.current,
               );
             }}
-          >
-            <DialogTitle>Chat Trash</DialogTitle>
-            <DialogDescription>
-              Recover deleted chats saved in this browser. Library files are not kept here.
-            </DialogDescription>
-            {trashOwner?.principal === principal ? (
-              <ChatTrashPanel key={principal ?? "guest"} userKey={userKey} />
-            ) : null}
-          </DialogContent>
-        </Dialog>
+          />
+        ) : null}
+        <div id="library-attachment-preview-dock" />
         <Dialog
           open={Boolean(detailKey || visiblePreviewItem)}
+          attachmentPreview="library"
           onOpenChange={(open) => {
             if (!open) closeItemPreview();
           }}
         >
           {detailKey || visiblePreviewItem ? (
             <DialogContent
-              className="spec400-library-inspector"
+              attachmentPreview="library"
+              closeLabel="Close preview"
+              onOpenAutoFocus={(event) => {
+                // Keep focus on the persistent dialog while the file controls load.
+                if (event.target instanceof HTMLElement) {
+                  event.preventDefault();
+                  event.target.focus({ preventScroll: true });
+                }
+              }}
+              className={
+                typedPreviewItem ? "kova-library-text-viewer" : "spec400-library-inspector"
+              }
               onCloseAutoFocus={(event) => {
                 event.preventDefault();
+                if (itemPreviewOpenRef.current) return;
                 const trigger = previewReturnFocusRef.current;
                 const origin = previewOriginRef.current;
                 restoreDialogFocus(
@@ -2740,7 +2418,30 @@ function LibraryPage() {
                 detailHistoryRef.current = null;
               }}
             >
-              {visiblePreviewItem ? (
+              {typedPreviewItem ? (
+                <>
+                  <DialogTitle className="sr-only">{typedPreviewItem.title}</DialogTitle>
+                  <DialogDescription className="sr-only">
+                    Preview the selected Library file.
+                  </DialogDescription>
+                  <LibraryTypedPreview
+                    key={`${principal}:${typedPreviewItem.id}:${typedPreviewItem.content_generation ?? "local"}`}
+                    item={typedPreviewItem}
+                    scope={`${principal}:${typedPreviewItem.id}:${typedPreviewItem.content_generation ?? "local"}`}
+                    onDownload={(signal) => downloadItem(typedPreviewItem, signal)}
+                    onClose={closeItemPreview}
+                    onShare={
+                      isSignedIn && libraryItemDetailPath(typedPreviewItem)
+                        ? () => openItemShare(typedPreviewItem)
+                        : undefined
+                    }
+                  />
+                  <AttachmentPreviewAsk
+                    placeholder="Ask about this file"
+                    onAsk={(prompt) => reuseInChat(typedPreviewItem, prompt)}
+                  />
+                </>
+              ) : visiblePreviewItem ? (
                 <>
                   <header className="spec400-library-inspector-header shrink-0 border-b border-border">
                     <div className="spec400-library-inspector-title">
@@ -2755,6 +2456,17 @@ function LibraryPage() {
                       </div>
                     </div>
                     <div className="spec400-library-inspector-actions">
+                      {visiblePreviewItem.original_generation ||
+                      visiblePreviewItem.work_output ||
+                      visiblePreviewItem.content_text != null ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void downloadItem(visiblePreviewItem)}
+                        >
+                          <Download aria-hidden="true" className="h-4 w-4" /> Download
+                        </Button>
+                      ) : null}
                       {detailKey ? (
                         <Button
                           size="sm"
@@ -2771,7 +2483,7 @@ function LibraryPage() {
 
                         onClick={() => reuseInChat(visiblePreviewItem)}
                       >
-                        Reuse in chat
+                        Use in chat
                       </Button>
                     </div>
                   </header>
@@ -2874,7 +2586,7 @@ function LibraryPage() {
                     ) : (
                       <pre className="max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-sans text-sm leading-relaxed">
                         {visiblePreviewItem.content_text ||
-                          "No extracted text available. The Original tab can show a supported saved original; Download original is available from the item menu when an original is stored."}
+                          "No extracted text available. The Original tab can show a supported saved original; Download is available above when an original is stored."}
                       </pre>
                     )}
                   </div>
@@ -2974,13 +2686,6 @@ function LibraryPage() {
             const pending = visiblePendingDelete;
             if (!pending || folderBusy || bulkDeleteBusy || !principalReady) return;
             try {
-              if (pending.retentionMs !== null) {
-                const retentionMs = readChatTrash(userKey).retentionMs;
-                if (retentionMs !== pending.retentionMs) {
-                  toast.error("Your Trash setting changed. Open Delete again to review it.");
-                  return;
-                }
-              }
               // Confirm only the named snapshot, never a newer selection or another account.
               if (pending.items.some((target) => !items.some((item) => item.id === target.id))) {
                 toast.error(
@@ -2990,13 +2695,13 @@ function LibraryPage() {
               }
               confirmedDeleteRef.current = pending;
             } catch {
-              toast.error("Your Trash setting could not be read. Nothing was deleted. Try again.");
+              toast.error("Deletion could not be prepared. Nothing was deleted. Try again.");
             }
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             const origin = deleteReturnFocusRef.current;
-            let confirmed = confirmedDeleteRef.current;
+            const confirmed = confirmedDeleteRef.current;
             deleteReturnFocusRef.current = null;
             confirmedDeleteRef.current = null;
             setPendingDelete(null);
@@ -3006,19 +2711,6 @@ function LibraryPage() {
               origin.generation === lifecycleGenerationRef.current &&
               origin.url === window.location.href &&
               !libraryCleared;
-            if (current && confirmed && confirmed.retentionMs !== null) {
-              try {
-                if (readChatTrash(userKey).retentionMs !== confirmed.retentionMs) {
-                  confirmed = null;
-                  toast.error("Your Trash setting changed. Open Delete again to review it.");
-                }
-              } catch {
-                confirmed = null;
-                toast.error(
-                  "Your Trash setting could not be read. Nothing was deleted. Try again.",
-                );
-              }
-            }
             const active = document.activeElement;
             const focusMoved =
               active !== document.body &&
@@ -3036,8 +2728,7 @@ function LibraryPage() {
               origin?.url,
               !current || focusMoved,
             );
-            // Wait until this dialog has closed before the existing permanent-chat
-            // confirmation can open, and focus a stable control before removing rows.
+            // Close the confirmation and focus a stable control before removing rows.
             if (!current || !confirmed) return;
             if (confirmed.kind === "one") void remove(confirmed.items[0].id, true);
             else

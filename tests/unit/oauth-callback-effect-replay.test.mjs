@@ -1,6 +1,7 @@
+import { validateHostedGitHubLoginRedirect } from "../../src/lib/hosted-github-login-redirect.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reactFixture, text } from "../helpers/kova-react-fixture.mjs";
+import { reactFixture } from "../helpers/kova-react-fixture.mjs";
 
 test("callback effect replay cancels the first start before consuming one-use credentials", async () => {
   const timers = new Map(),
@@ -25,6 +26,7 @@ test("callback effect replay cancels the first start before consuming one-use cr
     modules: {
       "@tanstack/react-router": { createFileRoute: () => (route) => route },
       "@/components/NovaLogo": { NovaLogo: "logo" },
+      "@/lib/hosted-github-login-redirect.mjs": { validateHostedGitHubLoginRedirect },
       "@/lib/oauth-session": {
         getCallbackPostAuthRedirect: () => "/settings",
         completeOAuthSessionFromUrl: async (_source, signal) => {
@@ -53,7 +55,7 @@ test("callback effect replay cancels the first start before consuming one-use cr
   assert.equal(timers.size, 0);
 });
 
-function dialogFixture({ mode = "dual", github = true, rejected = false } = {}) {
+function dialogFixture({ mode = "dual", github = true, rejected = false, inline = false } = {}) {
   const calls = [],
     redirects = [];
   const f = reactFixture(
@@ -62,10 +64,17 @@ function dialogFixture({ mode = "dual", github = true, rejected = false } = {}) 
       e.AuthDialog({
         open: true,
         mode: "sign-in",
+        inline,
         onOpenChange() {},
       }),
     {
-      globals: { window: { location: { assign: (url) => redirects.push(url) } } },
+      globals: {
+        window: {
+          addEventListener() {},
+          removeEventListener() {},
+          location: { assign: (url) => redirects.push(url) },
+        },
+      },
       modules: {
         "@/components/ui/dialog": {
           Dialog: "dialog",
@@ -74,7 +83,15 @@ function dialogFixture({ mode = "dual", github = true, rejected = false } = {}) 
           DialogTitle: "h2",
         },
         "@tanstack/react-router": { useNavigate: () => () => {} },
+        "@/components/auth/GoogleIcon": { GoogleIcon: "google-icon" },
+        "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
+        "@/lib/hosted-native-oauth": { usesNativeHostedOAuth: () => false },
+        "@/lib/google-oauth-browser": {},
         "@/components/NovaLogo": { NovaLogo: "logo" },
+        "@/integrations/supabase/config": {
+          SUPABASE_BROWSER_CONFIG: { url: "https://auth.example.test" },
+        },
+        "@/lib/hosted-github-login-redirect.mjs": { validateHostedGitHubLoginRedirect },
         "@/integrations/supabase/client": {
           supabase: {},
           resolveLegacyAuthContext: async () => {
@@ -84,7 +101,10 @@ function dialogFixture({ mode = "dual", github = true, rejected = false } = {}) 
               auth: {
                 signInWithOAuth: async (input) => {
                   calls.push(input);
-                  return { data: { url: "https://auth.example.test/authorize" }, error: null };
+                  return {
+                    data: { url: "https://auth.example.test/auth/v1/authorize?provider=github" },
+                    error: null,
+                  };
                 },
               },
             };
@@ -112,28 +132,35 @@ function dialogFixture({ mode = "dual", github = true, rejected = false } = {}) 
   return { f, calls, redirects };
 }
 
-test("GitHub Coming Soon has its logo immediately above Google and cannot start OAuth", async () => {
-  const { f, calls, redirects } = dialogFixture();
-  await f.flush();
-  assert.ok(!f.text().includes("passkey"));
-  const buttons = f.nodes().filter((n) => n.type === "button");
-  const index = buttons.findIndex((n) => n.props["aria-label"] === "GitHub · Coming Soon");
-  assert.ok(index >= 0);
-  assert.equal(buttons[index].props.disabled, true);
-  assert.equal(buttons[index].props.onClick, undefined);
-  assert.match(text(buttons[index + 1]), /Google/);
-  assert.equal(f.find("img", (n) => n.props.src === "github.svg").props["aria-hidden"], "true");
-  assert.deepEqual(calls, []);
-  assert.deepEqual(redirects, []);
-});
+for (const inline of [false, true])
+  test(`GitHub starts with resolved public config and no VITE override (inline=${inline})`, async () => {
+    const { f, calls, redirects } = dialogFixture({ inline });
+    await f.flush();
+    assert.ok(!f.text().includes("passkey"));
+    await f.click("Continue with GitHub");
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].provider, "github");
+    assert.equal(calls[0].options.redirectTo, "https://kovagpt.com/~oauth/callback");
+    assert.equal(calls[0].options.skipBrowserRedirect, true);
+    assert.deepEqual(redirects, ["https://auth.example.test/auth/v1/authorize?provider=github"]);
+  });
 
-for (const options of [{ github: false }, { mode: "kova" }, { rejected: true }])
-  test(`GitHub cannot start a flow while Coming Soon: ${JSON.stringify(options)}`, async () => {
+for (const options of [{ github: false }, { mode: "kova" }])
+  test(`GitHub stays disabled when unavailable: ${JSON.stringify(options)}`, async () => {
     const { f, calls, redirects } = dialogFixture(options);
     await f.flush();
-    const button = f.find("button", (n) => n.props["aria-label"] === "GitHub · Coming Soon");
+    const button = f.find("button", (n) => n.props["aria-describedby"] === "github-sign-in-status");
     assert.equal(button.props.disabled, true);
-    assert.equal(button.props.onClick, undefined);
+    await button.props.onClick();
     assert.equal(calls.length, 0);
     assert.equal(redirects.length, 0);
   });
+
+test("GitHub cannot bypass a rejected owned session", async () => {
+  const { f, calls, redirects } = dialogFixture({ rejected: true });
+  await f.flush();
+  await f.click("Continue with GitHub");
+  assert.equal(calls.length, 0);
+  assert.equal(redirects.length, 0);
+  assert.equal(f.messages[0][0], "error");
+});

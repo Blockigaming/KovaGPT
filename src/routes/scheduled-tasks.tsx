@@ -1,3 +1,8 @@
+import {
+  ScheduledTaskLoadingRows,
+  ScheduledTaskLoadingContent,
+  ScheduledTaskQuotaPlaceholder,
+} from "@/components/DestinationLoading";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -20,6 +25,7 @@ import {
 } from "@/lib/management-list-preferences.mjs";
 import { useServerFn } from "@tanstack/react-start";
 import { useUser } from "@/components/auth/ClerkSafe";
+import { useTier } from "@/hooks/useTier";
 import { useTimeFormatPreference } from "@/hooks/use-time-format-preference";
 import { formatDisplayDateTime } from "@/lib/time-format";
 import { AppShell } from "@/components/AppShell";
@@ -30,28 +36,12 @@ import {
   isScheduledTasksEligible,
   type ScheduledTask,
 } from "@/lib/scheduled-tasks.functions";
-import {
-  Calendar,
-  Clock,
-  Plus,
-  Trash2,
-  Pause,
-  Play,
-  ArrowLeft,
-  Lock,
-  RefreshCw,
-  Search,
-  RotateCcw,
-  WandSparkles,
-  AlertCircle,
-  Check,
-} from "lucide-react";
+import { Calendar, Clock, Plus, Lock, RefreshCw, Search, AlertCircle, Check } from "lucide-react";
 import { toast } from "sonner";
 import { AutomationBuilder, type AutomationDraft } from "@/components/AutomationBuilder";
 import { ScheduledTaskEditor } from "@/components/ScheduledTaskEditor";
 import { ScheduledTaskCopies } from "@/components/ScheduledTaskCopies";
 import { ScheduledTaskLastRun } from "@/components/ScheduledTaskLastRun";
-import { RelatedWorkspaceItems } from "@/components/WorkspaceIntelligence";
 import { useScheduledTaskRunPreviews } from "@/hooks/use-scheduled-task-run-previews";
 import { TASK_RUN_PAGE_SIZE } from "@/lib/scheduled-task-run-page";
 import {
@@ -122,6 +112,7 @@ const taskActionLabels: Record<TaskAction, string> = {
 
 function ScheduledTasksPage() {
   const { isLoaded, isSignedIn, user } = useUser();
+  const { tier, status: tierStatus } = useTier();
   const { taskId: requestedTaskId } = Route.useSearch();
   const openedTaskLink = useRef<string | null>(null);
   const taskListLoaded = useRef(false);
@@ -139,6 +130,11 @@ function ScheduledTasksPage() {
     principal !== null && dataPrincipal === principal && dataGeneration === generationRef.current;
   const [accessState, setAccessState] = useState<AccessState>("loading");
   const [tasks, setTasks] = useState<ScheduledTask[]>([]);
+  const activeTaskCount = tasks.filter((task) =>
+    ["scheduled", "running", "paused"].includes(task.status),
+  ).length;
+  const taskPlanLimit = tier === "pro" ? null : tier === "plus" ? 5 : 2;
+
   const [loading, setLoading] = useState(false);
   const [creating, setCreating] = useState(false);
   const [editor, setEditor] = useState<ScheduledTask | "new" | null>(null);
@@ -189,7 +185,6 @@ function ScheduledTasksPage() {
   const [executionAvailable, setExecutionAvailable] = useState(false);
   const [runRefreshVersion, setRunRefreshVersion] = useState(0);
   const [taskPage, setTaskPage] = useState({ scope: "", index: 0 });
-  const [relatedWorkspaceOpen, setRelatedWorkspaceOpen] = useState(false);
 
   const [title, setTitle] = useState("");
   const [prompt, setPrompt] = useState("");
@@ -229,7 +224,6 @@ function ScheduledTasksPage() {
     retryPendingRef.current = null;
     setBuilderOpen(false);
     setExecutionAvailable(false);
-    setRelatedWorkspaceOpen(false);
     setTitle("");
     setPrompt("");
     setWhen("");
@@ -241,67 +235,87 @@ function ScheduledTasksPage() {
       setAccessState("signed-out");
       return;
     }
-    let cancel = false;
-    checkEligible({ data: { expectedUserId: userKey! } })
-      .then((r) => {
-        if (cancel || generationRef.current !== generation || principalRef.current !== principal)
-          return;
-        setExecutionAvailable(r.executionAvailable);
-        setDataPrincipal(principal);
-        setDataGeneration(generation);
-        setAccessState(r.eligible ? "eligible" : "unavailable");
-      })
-      .catch(() => {
-        if (!cancel && generationRef.current === generation && principalRef.current === principal) {
+    let cancelled = false;
+    const isCurrent = () =>
+      !cancelled && generationRef.current === generation && principalRef.current === principal;
+    // Session refresh and a transient service outage are not evidence that a
+    // signed-in account lost task access. Two bounded retries avoid a false
+    // denial screen without changing server-side account admission.
+    const verify = async () => {
+      for (let attempt = 0; attempt < 3 && isCurrent(); attempt++) {
+        try {
+          const result = await checkEligible({ data: { expectedUserId: userKey! } });
+          if (!isCurrent()) return;
+          setExecutionAvailable(Boolean(result.executionAvailable));
           setDataPrincipal(principal);
           setDataGeneration(generation);
-          setAccessState("error");
+          setAccessState(result.eligible ? "eligible" : "error");
+          return;
+        } catch {
+          if (!isCurrent()) return;
+          if (attempt < 2)
+            await new Promise<void>((resolve) => window.setTimeout(resolve, 350 * (attempt + 1)));
         }
-      });
+      }
+      if (isCurrent()) {
+        setDataPrincipal(principal);
+        setDataGeneration(generation);
+        setAccessState("error");
+      }
+    };
+    void verify();
     return () => {
-      cancel = true;
+      cancelled = true;
     };
   }, [checkEligible, isSignedIn, lifecycleVersion, principal, userKey]);
 
-  const loadTasks = useCallback(async () => {
-    if (pendingTaskIdsRef.current.size > 0) return;
-    if (!dataReady || dataGeneration !== generationRef.current || accessState !== "eligible")
-      return;
-    const generation = generationRef.current;
-    const request = ++listRequestRef.current;
-    setLoading(true);
-    try {
-      const next = await list({ data: { expectedUserId: userKey! } });
-      if (
-        generation !== generationRef.current ||
-        principalRef.current !== principal ||
-        request !== listRequestRef.current
-      )
+  const loadTasks = useCallback(
+    async (refreshAvailability = false) => {
+      if (pendingTaskIdsRef.current.size > 0) return;
+      if (!dataReady || dataGeneration !== generationRef.current || accessState !== "eligible")
         return;
-      taskListLoaded.current = true;
-      setTasks(next);
-      setLoadError(null);
-      setRunRefreshVersion((value) => value + 1);
-    } catch (error) {
-      if (
-        generation !== generationRef.current ||
-        principalRef.current !== principal ||
-        request !== listRequestRef.current
-      )
-        return;
-      const message = error instanceof Error ? error.message : "Failed to load tasks";
-      setLoadError(message);
-      toast.error(message);
-    } finally {
-      if (
-        generation === generationRef.current &&
-        principalRef.current === principal &&
-        request === listRequestRef.current
-      ) {
-        setLoading(false);
+      const generation = generationRef.current;
+      const request = ++listRequestRef.current;
+      setLoading(true);
+      try {
+        const data = { expectedUserId: userKey! };
+        const [next, availability] = await Promise.all([
+          list({ data }),
+          refreshAvailability ? checkEligible({ data }).catch(() => null) : null,
+        ]);
+        if (
+          generation !== generationRef.current ||
+          principalRef.current !== principal ||
+          request !== listRequestRef.current
+        )
+          return;
+        taskListLoaded.current = true;
+        if (availability) setExecutionAvailable(availability.executionAvailable);
+        setTasks(next);
+        setLoadError(null);
+        setRunRefreshVersion((value) => value + 1);
+      } catch (error) {
+        if (
+          generation !== generationRef.current ||
+          principalRef.current !== principal ||
+          request !== listRequestRef.current
+        )
+          return;
+        const message = error instanceof Error ? error.message : "Failed to load tasks";
+        setLoadError(message);
+        toast.error(message);
+      } finally {
+        if (
+          generation === generationRef.current &&
+          principalRef.current === principal &&
+          request === listRequestRef.current
+        ) {
+          setLoading(false);
+        }
       }
-    }
-  }, [accessState, dataGeneration, dataReady, list, principal, userKey]);
+    },
+    [accessState, checkEligible, dataGeneration, dataReady, list, principal, userKey],
+  );
 
   useEffect(() => {
     void loadTasks();
@@ -691,14 +705,22 @@ function ScheduledTasksPage() {
                 Scheduled tasks
               </h1>
               <p>Run a prompt automatically on a schedule</p>
+              {visibleAccess === "loading" && <ScheduledTaskQuotaPlaceholder />}
+              {visibleAccess === "eligible" && tierStatus === "ready" && (
+                <p className="text-xs text-muted-foreground" aria-live="polite">
+                  {taskPlanLimit === null
+                    ? `${activeTaskCount} scheduled or paused tasks · Pro has no plan-based task count limit`
+                    : `${activeTaskCount} of ${taskPlanLimit} task slots used, paused tasks included · ${tier === "plus" ? "Plus" : "Free"} plan`}
+                </p>
+              )}
             </div>
-            {visibleAccess === "eligible" && (
+            {(visibleAccess === "eligible" || visibleAccess === "loading") && (
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="ghost"
                   type="button"
                   className="spec400-primary"
-                  disabled={!executionAvailable}
+                  disabled={visibleAccess === "loading" || !executionAvailable}
                   onClick={(event) => openTaskEditor("new", "settings", event.currentTarget)}
                 >
                   <Plus aria-hidden="true" /> New scheduled task
@@ -707,8 +729,9 @@ function ScheduledTasksPage() {
                   variant="outline"
                   type="button"
                   ref={refreshButtonRef}
+                  disabled={visibleAccess === "loading"}
                   onClick={() => {
-                    if (!loading) void loadTasks();
+                    if (!loading) void loadTasks(true);
                   }}
                   aria-disabled={loading}
                   aria-busy={loading}
@@ -737,9 +760,7 @@ function ScheduledTasksPage() {
               {taskLinkError}
             </p>
           )}
-          {visibleAccess === "loading" && (
-            <div className="text-sm text-muted-foreground">Loading…</div>
-          )}
+          {visibleAccess === "loading" && <ScheduledTaskLoadingContent />}
 
           {visibleAccess === "signed-out" && (
             <div className="kova-empty-state">
@@ -762,8 +783,7 @@ function ScheduledTasksPage() {
               <Lock className="w-6 h-6 mx-auto mb-3 text-muted-foreground" />
               <div className="font-medium mb-1">Scheduled tasks are unavailable</div>
               <p className="text-sm text-muted-foreground mb-4">
-                Tasks are included with every signed-in plan. Access could not be confirmed for this
-                account. Sign in again or try later.
+                Account access could not be verified. Your signed-in session is preserved.
               </p>
               <Link
                 to="/"
@@ -779,14 +799,14 @@ function ScheduledTasksPage() {
               <AlertCircle className="mx-auto mb-3 h-6 w-6 text-destructive" />
               <div className="font-medium mb-1">Scheduled tasks are unavailable</div>
               <p className="text-sm text-muted-foreground mb-4">
-                KovaGPT could not safely verify account access to Scheduled Tasks. Try again to
-                check availability.
+                KovaGPT could not verify Task access for this session. Your account is still signed
+                in. Retry without leaving this page.
               </p>
               <Button
                 variant="outline"
                 type="button"
-                onClick={() => window.location.reload()}
-                className="inline-flex items-center justify-center border border-border text-sm font-medium"
+                onClick={() => setLifecycleVersion((version) => version + 1)}
+                className="inline-flex items-center justify-center text-sm font-medium"
               >
                 Try again
               </Button>
@@ -984,12 +1004,16 @@ function ScheduledTasksPage() {
                     maxLength={MAX_MANAGEMENT_QUERY_LENGTH}
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Search tasks"
-                    className="w-full border border-border bg-background pl-9 pr-3 text-sm"
+                    className="h-11 min-h-11 w-full rounded-full border border-border bg-background pl-9 pr-3 text-sm"
                   />
                 </label>
-                <TabsList aria-label="Task filters">
+                <TabsList aria-label="Task filters" className="kova-task-filters rounded-full">
                   {(["active", "paused", "all"] as TaskFilter[]).map((value) => (
-                    <TabsTrigger key={value} value={value} className="shrink-0 capitalize">
+                    <TabsTrigger
+                      key={value}
+                      value={value}
+                      className="shrink-0 rounded-full capitalize"
+                    >
                       {value}{" "}
                       <span className="spec400-count">
                         {
@@ -1107,15 +1131,7 @@ function ScheduledTasksPage() {
                   </section>
                 ))}
                 {loading && tasks.length === 0 ? (
-                  <ul className="flex flex-col gap-2" aria-hidden>
-                    {Array.from({ length: 3 }).map((_, i) => (
-                      <li key={i} className="rounded-xl border border-border p-4">
-                        <div className="h-4 w-1/3 rounded bg-muted animate-pulse mb-2" />
-                        <div className="h-3 w-2/3 rounded bg-muted animate-pulse mb-3" />
-                        <div className="h-3 w-full rounded bg-muted animate-pulse" />
-                      </li>
-                    ))}
-                  </ul>
+                  <ScheduledTaskLoadingRows />
                 ) : tasks.length === 0 && loadError ? null : tasks.length === 0 ? (
                   <div className="kova-empty-state">
                     <div className="mx-auto w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-4">
@@ -1130,10 +1146,23 @@ function ScheduledTasksPage() {
                   </div>
                 ) : visibleTasks.length === 0 ? (
                   <div className="kova-empty-state">
-                    <div className="font-medium">No matching tasks</div>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Try another search or filter.
-                    </p>
+                    {query.trim() || filter === "all" ? (
+                      <>
+                        <div className="font-medium">No matching tasks</div>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Try another search or filter.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <div className="font-medium">
+                          {filter === "active" ? "No active tasks" : "No paused tasks"}
+                        </div>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Choose All to see your other tasks.
+                        </p>
+                      </>
+                    )}
                   </div>
                 ) : (
                   <ul className="flex flex-col gap-2">
@@ -1320,27 +1349,6 @@ function ScheduledTasksPage() {
                   </nav>
                 )}
               </TabsContent>
-              <details
-                className="mt-6 rounded-xl border border-border"
-                open={relatedWorkspaceOpen}
-                onToggle={(event) => setRelatedWorkspaceOpen(event.currentTarget.open)}
-              >
-                <summary className="min-h-11 cursor-pointer content-center px-3 py-3 text-sm font-medium">
-                  Related workspace
-                </summary>
-                {relatedWorkspaceOpen && (
-                  <div className="px-3 pb-3">
-                    <p className="text-xs text-muted-foreground">
-                      Browse projects, context packs, files, and memories. Browsing does not attach
-                      them to a task. Choose context in the task editor to attach it.
-                    </p>
-                    <RelatedWorkspaceItems
-                      kinds={["project", "context_pack", "file", "memory"]}
-                      title="Context for automations"
-                    />
-                  </div>
-                )}
-              </details>
             </Tabs>
           )}
         </main>

@@ -15,3 +15,20 @@ export const DAILY_PLAN_ALLOWANCES: Readonly<
     }>
   >
 >;
+export type ChatUsageWindowId = "daily" | "five_hour" | "weekly";
+export const CHAT_USAGE_WINDOWS: Readonly<Record<ChatUsageWindowId, string>>;
+export function chatUsageWindows(
+  tier: "free" | "plus" | "pro",
+  now?: Date,
+  usageMultiplier?: 1 | 5,
+): {
+  id: ChatUsageWindowId;
+  start: string;
+  resetsAt: string;
+  regularLimit: number;
+  thinkingLimit: number;
+}[];
+
+export function isUnlimitedBasicChat(tier: string, modelId: string, mode: string): boolean;
+
+export function legacyFiveHourWindow(now: Date): { start: string; resetsAt: string };

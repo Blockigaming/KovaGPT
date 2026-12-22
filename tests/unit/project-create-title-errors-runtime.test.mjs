@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { z } from "zod";
 import {
   createHookHarness,
   elements,
@@ -28,6 +29,8 @@ const components = Object.fromEntries(
     "Textarea",
     "Link",
     "SearchablePicker",
+    "ProjectAppearanceEditor",
+    "ProjectIcon",
   ].map((name) => [name, name]),
 );
 function compile(source, deps) {
@@ -75,6 +78,8 @@ function base() {
     },
     deps: {
       React,
+      projectAppearance: loadUiModule("src/lib/project-appearance.ts", { zod: { z } })
+        .projectAppearance,
       ...components,
       ...h.react,
       document,
@@ -408,10 +413,12 @@ for (const interruption of [
 }
 
 function titleFixture() {
+  let historyReady = true;
   const b = base(),
     requests = [],
     loads = [],
-    changes = [];
+    changes = [],
+    historyWrites = [];
   const auth = { isLoaded: true, isSignedIn: true, user: { id: "owner-a" } };
   const props = {
     open: true,
@@ -430,7 +437,7 @@ function titleFixture() {
   const component = loadUiModule(
     "src/components/ChatProjectDialog.tsx",
     {
-      react: b.deps,
+      react: { ...b.deps, useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot() },
       "@tanstack/react-router": { Link: "Link" },
       "@tanstack/react-start": { useServerFn: (fn) => fn },
       "@/components/auth/ClerkSafe": { useUser: () => auth },
@@ -442,9 +449,16 @@ function titleFixture() {
       "@/lib/chat-store": {
         loadConversations: () => [props.conversation],
         archiveConversation: async () => true,
-        saveConversations: async () => true,
+        saveConversations: async (...args) => {
+          historyWrites.push(args);
+          return true;
+        },
       },
-      "@/lib/chat-history-bridge": { chatHistorySnapshot: () => 0 },
+      "@/lib/chat-history-bridge": {
+        chatHistorySnapshot: () => 0,
+        canSendChatHistory: () => historyReady,
+        CHAT_HISTORY_CHANGED_EVENT: "kova:chat-history-changed",
+      },
       "@/lib/project-chat-move.mjs": { completeProjectChatMove },
       "@/lib/project-workspace.functions": {
         importChatToProject: (args) => {
@@ -477,10 +491,14 @@ function titleFixture() {
     props,
     requests,
     changes,
+    historyWrites,
     input,
     error,
     render,
     find,
+    historyReady: (ready) => {
+      historyReady = ready;
+    },
     async ready() {
       loads.at(-1).resolve([{ id: "project-a", name: "Writable", role: "owner" }]);
       await settle();
@@ -498,6 +516,32 @@ function titleFixture() {
     unmount: () => b.h.unmount(),
   };
 }
+
+test("chat moves wait for writable history and recheck readiness at submission", async () => {
+  const f = titleFixture();
+  await f.ready();
+  f.type("Retained title");
+  // A readiness change can arrive between rendering and the user's click.
+  f.historyReady(false);
+  await f.submit();
+  assert.equal(f.requests.length, 0);
+  f.render();
+  const move = f.find((node) => node.type === "Button" && text(node) === "Move to project");
+  assert.equal(move.props.disabled, true);
+  assert.match(text(f.render()), /Chat history is not ready for moving chats/);
+  assert.equal(f.field().props.value, "Retained title");
+  f.historyReady(true);
+  f.render();
+  const send = f.submit();
+  assert.equal(f.requests.length, 1);
+  assert.equal(f.requests[0].args.data.title, "Retained title");
+  f.requests[0].resolve({ id: "copied" });
+  await send;
+  // An explicit save invalidates pending autosaves of the original chat list.
+  assert.deepEqual(f.historyWrites, [["owner-a", []]]);
+  f.render();
+  assert.match(text(f.render()), /Moved to\s+Writable/);
+});
 
 test("chat title validates on blur, links its field error, and clears immediately on correction", async () => {
   const f = titleFixture();
@@ -698,10 +742,10 @@ test("new-project invalid submit keeps focus on Name and does not call creation"
   );
 });
 
-test("empty and populated Project create entry points both establish the guarded dialog session", () => {
+test("the shared New project header action establishes the guarded dialog session", () => {
   assert.equal((source.match(/setCreateOpen\(true\)/g) || []).length, 1);
   assert.equal(
     (source.match(/onClick=\{\(event\) => openCreate\(event.currentTarget\)\}/g) || []).length,
-    2,
+    1,
   );
 });

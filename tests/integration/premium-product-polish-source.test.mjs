@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { messageActivitiesFromDelta } from "../../src/lib/message-activity-list.mjs";
+import { receiveMessageActivity } from "../../src/lib/message-activity-list.mjs";
 
 const read = (path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8");
 
@@ -9,12 +9,19 @@ test("streaming batches tokens and updates matching activity operations without 
   const source = await read("src/routes/index.tsx");
   assert.match(source, /pendingContent \+= chunk/);
   assert.match(source, /requestAnimationFrame\(flushAssistant\)/);
-  assert.match(source, /messageActivitiesFromDelta\(message\.activities \?\? \[\], delta\)/);
+  assert.match(source, /onEvent: transport\.createHomeChatStreamReceiver\(/);
+  const receiver = await read("src/lib/chat-summary-snapshot.mjs");
+  assert.match(
+    receiver,
+    /receiveMessageActivity\(\s*delta,\s*userKey,\s*nextConvId,\s*assistantMsg\.id,?\s*\)/,
+  );
+  assert.match(receiver, /activities: appendActivity\(message\.activities\)/);
   const delta = { activity_id: "first", tool: "search_web", label: "Read site", status: "pending" };
-  let rows = messageActivitiesFromDelta([], delta);
-  rows = messageActivitiesFromDelta(rows, { ...delta, status: "done" });
-  rows = messageActivitiesFromDelta(rows, { ...delta, status: "done" });
-  rows = messageActivitiesFromDelta(rows, { ...delta, activity_id: "second", status: "done" });
+  const apply = (rows, event) => receiveMessageActivity(event, "owner", "chat", "reply")(rows);
+  let rows = apply([], delta);
+  rows = apply(rows, { ...delta, status: "done" });
+  rows = apply(rows, { ...delta, status: "done" });
+  rows = apply(rows, { ...delta, activity_id: "second", status: "done" });
   assert.deepEqual(
     rows.map(({ activityId, status }) => ({ activityId, status })),
     [
@@ -22,7 +29,7 @@ test("streaming batches tokens and updates matching activity operations without 
       { activityId: "second", status: "done" },
     ],
   );
-  assert.match(source, /item\.actionId === confirmation\.actionId/);
+  assert.match(receiver, /item\.actionId === confirmation\.actionId/);
   assert.match(source, /KovaGPT response complete/);
 });
 
@@ -63,5 +70,6 @@ test("remaining native project and Work dialogs are replaced with accessible UI"
   assert.match(projectChat, /AlertDialog/);
   assert.match(projectChat, /aria-label="Project chat title"/);
   assert.match(collaboration, /Delete project comment\?/);
-  assert.match(work, /throw redirect/);
+  assert.match(work, /isLoaded && isSignedIn/);
+  assert.match(work, /WorkSessionPanel ownerId=\{ownerId\}/);
 });

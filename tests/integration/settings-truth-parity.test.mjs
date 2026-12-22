@@ -33,12 +33,13 @@ test("Send on Enter is shared, reactive, and applied across main and project cha
   assert.doesNotMatch(preferences, /useState\([^\n]*localStorage/);
 
   const sendSetting = settings.slice(
-    settings.indexOf('title="Send on Enter"'),
-    settings.indexOf('title="Send on Enter"') + 700,
+    settings.indexOf('id="settings-send-shortcut"'),
+    settings.indexOf('id="settings-send-shortcut"') + 1150,
   );
   assert.match(settings, /useSharedSendOnEnter\(user\?\.id \?\? null\)/);
-  assert.match(sendSetting, /checked=\{sharedSendOnEnter\}/);
-  assert.match(sendSetting, /setSharedSendOnEnter\(user\?\.id \?\? null, v\)/);
+  assert.match(settings, /value=\{sharedSendOnEnter \? "enter" : "modifier"\}/);
+  assert.match(sendSetting, /aria-label="Send shortcut"/);
+  assert.match(settings, /setSharedSendOnEnter\(user\?\.id \?\? null, enabled\)/);
   assert.doesNotMatch(
     settings,
     /useEffect\(\(\) => \{[\s\S]{0,240}setSharedSendOnEnter/,
@@ -68,7 +69,7 @@ test("paid billing remains reachable and every unavailable state has a truthful 
   assert.match(settings, /billing conflict was detected/i);
   assert.match(settings, /No Stripe billing account is linked/);
   assert.doesNotMatch(settings, /plan changes in the Stripe billing portal/);
-  assert.match(pricing, /If plan switching is supported/);
+  assert.match(pricing, /Choose a plan on Pricing, then review/);
   assert.match(pricing, /Available plan changes/);
   assert.match(settings, /parseAllowedBillingPortalUrl\(res\.url\)/);
   assert.match(settings, /createPortalSession\(\{ data: \{\} \}\)/);
@@ -77,7 +78,12 @@ test("paid billing remains reachable and every unavailable state has a truthful 
   assert.doesNotMatch(settings, /window\.open\(/);
 
   const portal = billing.slice(billing.indexOf("export const createPortalSession"));
-  assert.match(portal, /\.validator\(\(data: Record<string, never>\) => data\)/);
+  assert.match(portal, /\.validator\(\(data: \{ priceId\?: string \}\)/);
+  assert.match(
+    portal,
+    /if \(data\.priceId !== undefined && !resolveBillingPlan\(data\.priceId\)\)/,
+  );
+  assert.match(portal, /subscriptionPortalFlow\(/);
   assert.match(
     portal,
     /return_url: billingReturnUrls\(process\.env\.KOVA_BILLING_RETURN_ORIGIN\)\.portal/,
@@ -135,7 +141,8 @@ test("Settings delegates connector lifecycle to the server-backed Apps surface",
   assert.match(settings, /to="\/apps"/);
   assert.match(settings, /onClick=\{\(\) => onOpenChange\(false\)\}/);
   assert.match(settings, /Manage apps and permissions/);
-  assert.match(settings, /verified from the server-backed Apps page/);
+  assert.match(settings, /reconnect, or\s+disconnect on the Connections page\./);
+  assert.doesNotMatch(settings, /server-backed Apps page/);
   for (const obsolete of [
     "linked-accounts",
     "getLinkedAccounts",

@@ -1,5 +1,7 @@
 import { CONNECTION_FLOWS } from "@/integrations/connection-flows.mjs";
 import { getConnector, type ConnectorItem } from "./connectors-catalog";
+import { MASTER_CONNECTOR_IDS } from "./connector-master-list.mjs";
+import { EXTRA_WRITE_ACTIONS, isExtraWriteConnector } from "./connector-write-actions";
 import gmailLogo from "../assets/plugins/gmail.svg";
 import googleCalendarLogo from "../assets/plugins/google-calendar.svg";
 import googleDriveLogo from "../assets/plugins/google-drive.svg";
@@ -12,22 +14,76 @@ import githubLogo from "../assets/plugins/github.svg";
 import linearLogo from "../assets/plugins/linear.svg";
 import slackLogo from "../assets/plugins/slack.svg";
 import salesforceLogo from "../assets/plugins/salesforce.svg";
+import androidHealthLogo from "../assets/plugins/android-health-connect.png";
+import appleHealthLogo from "../assets/plugins/apple-health.png";
+import boxLogo from "../assets/plugins/box.svg";
+import calendlyLogo from "../assets/plugins/calendly.png";
+import canvaLogo from "../assets/plugins/canva.png";
+import customMcpLogo from "../assets/plugins/custom-mcp.png";
+import etoroLogo from "../assets/plugins/etoro.png";
+import excalidrawLogo from "../assets/plugins/excalidraw.svg";
+import figmaLogo from "../assets/plugins/figma.svg";
+import gammaLogo from "../assets/plugins/gamma.png";
+import bigQueryLogo from "../assets/plugins/google-bigquery.svg";
+import granolaLogo from "../assets/plugins/granola.png";
+import hyperframesLogo from "../assets/plugins/hyperframes-heygen.png";
+import interactiveBrokersLogo from "../assets/plugins/interactive-brokers.png";
+import meltwaterLogo from "../assets/plugins/meltwater.png";
+import mixpanelLogo from "../assets/plugins/mixpanel.svg";
+import ouraLogo from "../assets/plugins/oura.png";
+import outlookCalendarLogo from "../assets/plugins/outlook-calendar.png";
+import plaidLogo from "../assets/plugins/plaid.png";
+import spGlobalLogo from "../assets/plugins/sp-global.png";
+import stripeLogo from "../assets/plugins/stripe.svg";
+import tanaLogo from "../assets/plugins/tana.png";
+import vercelLogo from "../assets/plugins/vercel.svg";
+import webullLogo from "../assets/plugins/webull.png";
+import wixLogo from "../assets/plugins/wix.svg";
 
-/** Package-sourced brand assets; license and trademark provenance are recorded alongside the SVGs. */
-export const PLUGIN_BRAND_ASSET_URLS: Readonly<Record<string, string>> = {
-  gmail: gmailLogo,
-  "google-calendar": googleCalendarLogo,
-  "google-drive": googleDriveLogo,
-  outlook: outlookLogo,
-  onedrive: onedriveLogo,
-  sharepoint: sharepointLogo,
-  "ms-teams": msTeamsLogo,
-  notion: notionLogo,
-  github: githubLogo,
-  linear: linearLogo,
-  slack: slackLogo,
-  salesforce: salesforceLogo,
+/** Bundled brand assets with source and trademark provenance recorded alongside the artwork. */
+const pluginBrands: Readonly<Record<string, { src: string; accent: string }>> = {
+  gmail: { src: gmailLogo, accent: "#e26558" },
+  "google-calendar": { src: googleCalendarLogo, accent: "#3c90ff" },
+  "google-drive": { src: googleDriveLogo, accent: "#13ad61" },
+  outlook: { src: outlookLogo, accent: "#0078d4" },
+  onedrive: { src: onedriveLogo, accent: "#1490df" },
+  sharepoint: { src: sharepointLogo, accent: "#0078d4" },
+  "ms-teams": { src: msTeamsLogo, accent: "#6264a7" },
+  notion: { src: notionLogo, accent: "#000000" },
+  github: { src: githubLogo, accent: "#000000" },
+  linear: { src: linearLogo, accent: "#222326" },
+  slack: { src: slackLogo, accent: "#4a154b" },
+  salesforce: { src: salesforceLogo, accent: "#00a1e0" },
+  "android-health-connect": { src: androidHealthLogo, accent: "#4285f4" },
+  "apple-health": { src: appleHealthLogo, accent: "#ff244e" },
+  box: { src: boxLogo, accent: "#0061d5" },
+  calendly: { src: calendlyLogo, accent: "#3060b0" },
+  canva: { src: canvaLogo, accent: "#00c4cc" },
+  "custom-mcp": { src: customMcpLogo, accent: "#000000" },
+  etoro: { src: etoroLogo, accent: "#72fc8d" },
+  excalidraw: { src: excalidrawLogo, accent: "#6965db" },
+  figma: { src: figmaLogo, accent: "#a259ff" },
+  gamma: { src: gammaLogo, accent: "#3c63b3" },
+  "google-bigquery": { src: bigQueryLogo, accent: "#669df6" },
+  granola: { src: granolaLogo, accent: "#151515" },
+  "hyperframes-heygen": { src: hyperframesLogo, accent: "#30dfa0" },
+  "interactive-brokers": { src: interactiveBrokersLogo, accent: "#e22222" },
+  meltwater: { src: meltwaterLogo, accent: "#20c0c0" },
+  mixpanel: { src: mixpanelLogo, accent: "#33547d" },
+  oura: { src: ouraLogo, accent: "#000000" },
+  "outlook-calendar": { src: outlookCalendarLogo, accent: "#305cc0" },
+  plaid: { src: plaidLogo, accent: "#1598ae" },
+  "sp-global": { src: spGlobalLogo, accent: "#d00030" },
+  stripe: { src: stripeLogo, accent: "#635bff" },
+  tana: { src: tanaLogo, accent: "#1688c4" },
+  vercel: { src: vercelLogo, accent: "#000000" },
+  webull: { src: webullLogo, accent: "#2060f0" },
+  wix: { src: wixLogo, accent: "#000000" },
 };
+
+export const PLUGIN_BRAND_ASSET_URLS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(pluginBrands).map(([id, { src }]) => [id, src]),
+);
 
 /** Presentation-only launch review metadata. Never an authorization/connection registry. */
 export type PluginReviewPermission = {
@@ -42,7 +98,12 @@ export type PluginReviewEntry = {
   availability: "implemented" | "planned";
   availabilityNote: string;
   permissions: readonly PluginReviewPermission[];
-  brandAsset: { status: "verified_local_asset"; src: string; provenance: string };
+  brandAsset: {
+    status: "verified_local_asset" | "generic_placeholder";
+    src: string;
+    accent?: string;
+    provenance: string;
+  };
 };
 
 export const PLUGIN_REVIEW_PERMISSION_NOTICE =
@@ -60,20 +121,34 @@ const supported = (
   ...sourceFiles: string[]
 ): PluginReviewPermission => ({ access, label, verification: "source_contract", sourceFiles });
 
-const sharePoint: ConnectorItem = {
-  id: "sharepoint",
-  label: "SharePoint",
-  description: "Find SharePoint sites you can access.",
-  category: "Storage & Files",
-  status: "setup_required",
-  domain: "sharepoint.com",
-};
 function entry(id: string, permissions: PluginReviewPermission[]): PluginReviewEntry {
-  const connector = id === "sharepoint" ? sharePoint : getConnector(id);
+  const connector = getConnector(id);
   if (!connector) throw new Error(`Missing launch review connector: ${id}`);
+  const brand = pluginBrands[id];
+  if (isExtraWriteConnector(id)) {
+    permissions = [
+      ...permissions,
+      supported(
+        "write",
+        EXTRA_WRITE_ACTIONS[id].summary,
+        "src/lib/connector-write.functions.ts",
+        "src/lib/connector-write-requests.server.ts",
+      ),
+    ];
+  }
+  if (id === "notion") {
+    permissions.push(
+      supported(
+        "write",
+        EXTRA_WRITE_ACTIONS["notion-private"].summary,
+        "src/lib/connector-write.functions.ts",
+        "src/lib/connector-write-requests.server.ts",
+      ),
+    );
+  }
   const implemented =
-    ["gmail", "google-calendar", "google-drive", "github"].includes(id) ||
-    Boolean(CONNECTION_FLOWS[id]);
+    permissions.some(({ verification }) => verification === "source_contract") ||
+    Object.hasOwn(CONNECTION_FLOWS, id);
   return {
     connector,
     availability: implemented ? "implemented" : "planned",
@@ -88,13 +163,17 @@ function entry(id: string, permissions: PluginReviewPermission[]): PluginReviewE
             "src/integrations/connection-read.server.mjs",
             "src/integrations/connected-tools.server.ts",
           ),
-          ...permissions.filter((permission) => permission.access === "write"),
+          ...permissions.filter(
+            (permission) =>
+              permission.verification === "source_contract" || permission.access === "write",
+          ),
         ]
       : permissions,
     brandAsset: {
-      status: "verified_local_asset",
-      src: PLUGIN_BRAND_ASSET_URLS[id],
-      provenance: "src/assets/plugins/provenance.json",
+      status: brand ? "verified_local_asset" : "generic_placeholder",
+      src: brand?.src ?? "",
+      accent: brand?.accent,
+      provenance: brand ? "src/assets/plugins/provenance.json" : "",
     },
   };
 }
@@ -135,18 +214,32 @@ export const LAUNCH_PLUGIN_REVIEW_CATALOG: readonly PluginReviewEntry[] = [
       "src/lib/google-account-policy.mjs",
       "src/lib/google-tools.server.ts",
     ),
-    proposed(
+    supported(
       "write",
-      "Proposed: create or update selected Drive files; scope and implementation unconfirmed",
+      "Create a folder in My Drive after review",
+      "src/lib/connector-write.functions.ts",
     ),
   ]),
   entry("outlook", [
     proposed("read", "Proposed: search and read selected Outlook mail; scope unconfirmed"),
-    proposed("write", "Proposed: draft or send Outlook mail after review; scope unconfirmed"),
+    supported(
+      "write",
+      "Save a draft to Outlook after review",
+      "src/lib/connector-write.functions.ts",
+    ),
+    supported(
+      "write",
+      "Send a reviewed Outlook message with a separate Mail.Send grant",
+      "src/lib/connector-write.functions.ts",
+    ),
   ]),
   entry("onedrive", [
     proposed("read", "Proposed: search and read selected OneDrive files; scope unconfirmed"),
-    proposed("write", "Proposed: create or update selected OneDrive files; scope unconfirmed"),
+    supported(
+      "write",
+      "Create a folder in your OneDrive after review",
+      "src/lib/connector-write.functions.ts",
+    ),
   ]),
   entry("sharepoint", [
     proposed("read", "Proposed: search selected SharePoint sites and documents; scope unconfirmed"),
@@ -156,11 +249,14 @@ export const LAUNCH_PLUGIN_REVIEW_CATALOG: readonly PluginReviewEntry[] = [
     ),
   ]),
   entry("ms-teams", [
-    proposed("read", "Proposed: read selected Teams conversations; scope unconfirmed"),
-    proposed("write", "Proposed: send a Teams message after review; scope unconfirmed"),
+    supported(
+      "read",
+      CONNECTION_FLOWS["ms-teams-messages"].description,
+      "src/integrations/connection-read.server.mjs",
+      "src/integrations/connected-tools.server.ts",
+    ),
   ]),
   entry("notion", [
-    proposed("read", "Proposed: read explicitly shared Notion pages; scope unconfirmed"),
     proposed(
       "write",
       "Proposed: create or edit shared Notion pages after review; scope unconfirmed",
@@ -179,12 +275,15 @@ export const LAUNCH_PLUGIN_REVIEW_CATALOG: readonly PluginReviewEntry[] = [
     ),
   ]),
   entry("linear", [
-    proposed("read", "Proposed: read selected Linear issues and projects; scope unconfirmed"),
-    proposed("write", "Proposed: create or update Linear issues after review; scope unconfirmed"),
+    supported("read", "Search Linear issue titles", "src/integrations/connected-tools.server.ts"),
+    supported(
+      "write",
+      "Create a Linear issue after review",
+      "src/lib/connector-write.functions.ts",
+    ),
   ]),
   entry("slack", [
     proposed("read", "Proposed: search selected Slack conversations; scope unconfirmed"),
-    proposed("write", "Proposed: send a Slack message after review; scope unconfirmed"),
   ]),
   entry("salesforce", [
     proposed(
@@ -198,8 +297,113 @@ export const LAUNCH_PLUGIN_REVIEW_CATALOG: readonly PluginReviewEntry[] = [
   ]),
 ];
 
+const dedicatedConnections: Record<
+  string,
+  { note: string; permissions: PluginReviewPermission[] }
+> = {
+  "outlook-calendar": {
+    note: "Outlook Calendar requires a Microsoft grant and an accessible default calendar.",
+    permissions: [
+      supported(
+        "write",
+        "Create an event on your default calendar after review",
+        "src/lib/connector-write.functions.ts",
+      ),
+    ],
+  },
+  plaid: {
+    note: "Manage bank access in Finances. Connection requires an eligible account and production setup.",
+    permissions: [
+      supported(
+        "read",
+        "Read balances and recent transactions for selected bank accounts",
+        "src/components/BankConnectionsPanel.tsx",
+        "src/routes/api/finances/manage.ts",
+      ),
+      supported(
+        "write",
+        "Restore KovaGPT’s Plaid webhook with optional connection maintenance",
+        "src/finances/plaid.server.ts",
+      ),
+    ],
+  },
+  "interactive-brokers": {
+    note: "Flex credentials can read configured reports. Hosted watchlist or other Web API access requires a separate IBKR-approved integration.",
+    permissions: [],
+  },
+  "sp-global": {
+    note: "This connector matches companies using licensed Capital IQ reference data. Your license determines access.",
+    permissions: [],
+  },
+  oura: {
+    note: "Manage Oura in Health. Oura grants read access to your data after account consent.",
+    permissions: [
+      supported(
+        "read",
+        "Read Oura trends for the categories you authorize",
+        "src/health/health-accounts.server.ts",
+        "src/components/HealthConnectionsPanel.tsx",
+      ),
+    ],
+  },
+  "apple-health": {
+    note: "Apple Health requires a signed iPhone app. Reading and saving manual steps use separate device permissions.",
+    permissions: [
+      supported(
+        "read",
+        "Show approved Apple Health trends on your device",
+        "ios/KovaHealth/KovaHealthApp.swift",
+      ),
+      supported(
+        "write",
+        "Save manually entered steps after device permission and confirmation",
+        "ios/KovaHealth/KovaHealthApp.swift",
+      ),
+    ],
+  },
+  "android-health-connect": {
+    note: "Health Connect requires a signed Android app. Reading and saving manual steps use separate device permissions.",
+    permissions: [
+      supported(
+        "read",
+        "Show approved Android steps, sleep and heart rate on your device",
+        "android/app/src/main/java/com/kovagpt/health/HealthReport.kt",
+      ),
+      supported(
+        "write",
+        "Save manually entered steps after device permission and confirmation",
+        "android/app/src/main/java/com/kovagpt/health/HealthActivity.kt",
+      ),
+    ],
+  },
+  excalidraw: {
+    note: "Import a scene into chat or draw and export a scene directly from Connections.",
+    permissions: [
+      supported("read", "Import a diagram you select", "src/lib/excalidraw-scene.mjs"),
+      supported(
+        "write",
+        "Download your sketch as an editable local diagram",
+        "src/components/ComposerDrawingDialog.tsx",
+      ),
+    ],
+  },
+};
+
+/** Complete approved directory; runtime configuration and grants remain authoritative. */
+export const MASTER_PLUGIN_REVIEW_CATALOG: readonly PluginReviewEntry[] = [
+  ...LAUNCH_PLUGIN_REVIEW_CATALOG,
+  entry("google-docs", []),
+  ...MASTER_CONNECTOR_IDS.filter(
+    (id) => !LAUNCH_PLUGIN_REVIEW_CATALOG.some((item) => item.connector.id === id),
+  ).map((id) => {
+    const dedicated = dedicatedConnections[id];
+    const review = entry(id, dedicated?.permissions ?? []);
+    return dedicated ? { ...review, availabilityNote: dedicated.note } : review;
+  }),
+];
+
 export function getPluginReview(id: string): PluginReviewEntry | undefined {
-  return LAUNCH_PLUGIN_REVIEW_CATALOG.find((entry) => entry.connector.id === id);
+  return MASTER_PLUGIN_REVIEW_CATALOG.find((entry) => entry.connector.id === id);
 }
 
 /** Display model only; never use these labels to select or authorize adapter calls. */

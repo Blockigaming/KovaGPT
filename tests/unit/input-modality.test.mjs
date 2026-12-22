@@ -75,16 +75,17 @@ test("portal menu keyboard activation and cleanup preserve explicit modality", (
   dispose();
   assert.equal(f.mode(), "pointer");
 });
-test("active focus rules use native focus-visible and retain visible keyboard outlines", () => {
+test("pointer-origin menu focus stays quiet while keyboard outlines remain visible", () => {
   const sheet = postcss.parse(readFileSync("src/styles.css", "utf8"));
   const pointerRules = [];
   sheet.walkRules((rule) => {
-    if (rule.selector.includes('data-kova-input-modality="pointer"')) pointerRules.push(rule);
+    if (rule.selector.startsWith(':root[data-kova-input-modality="pointer"]'))
+      pointerRules.push(rule);
   });
   assert.equal(
     pointerRules.length,
-    0,
-    "Removed compatibility selectors must not override native focus-visible",
+    1,
+    "Only the explicit pointer-modality rule suppresses programmatic focus outlines",
   );
   const geometry = postcss.parse(readFileSync("src/styles/control-geometry.css", "utf8"));
   const focusRules = [];
@@ -92,11 +93,24 @@ test("active focus rules use native focus-visible and retain visible keyboard ou
     if (rule.selector.includes(":focus-visible")) focusRules.push(rule);
   });
   assert.ok(focusRules.some((rule) => rule.selector.includes("input")));
-  assert.ok(focusRules.some((rule) => rule.selector.includes("button")));
-  for (const rule of focusRules.filter((rule) => rule.selector.includes("button"))) {
+  const buttons = focusRules.filter((rule) => rule.selector.includes("button"));
+  assert.equal(buttons.length, 3);
+  for (const rule of buttons) {
+    const increasedContrast = !rule.selector.startsWith(":where");
     assert.ok(
-      rule.nodes.some((node) => node.prop === "outline" && node.value === "2px solid var(--ring)"),
+      rule.nodes.some(
+        (node) =>
+          node.prop === "outline" &&
+          node.value === (increasedContrast ? "2px solid currentColor" : "2px solid var(--ring)"),
+      ),
     );
+    if (increasedContrast) {
+      assert.match(rule.selector, /:not\(\[data-kova-input-modality="pointer"\]\)/);
+      assert.ok(
+        rule.selector.includes('[data-kova-contrast="high"]') ||
+          rule.parent.params === "(prefers-contrast: more)",
+      );
+    }
     assert.ok(rule.nodes.some((node) => node.prop === "outline-offset" && node.value === "2px"));
     assert.ok(
       !rule.nodes.some((node) => /^(?:background|background-color)$/.test(node.prop)),
@@ -125,11 +139,26 @@ test("active focus rules use native focus-visible and retain visible keyboard ou
 
 test("chat focus highlights the full row while its title control stays transparent", () => {
   const css = readFileSync("src/styles/sidebar-core.css", "utf8");
-  assert.match(css, /\.kova-sidebar \.kova-chat-row:is\([^)]*:focus-within[^)]*\)/);
+  assert.match(
+    css,
+    /:root:not\(\[data-kova-input-modality="pointer"\]\)\s*\.kova-sidebar\s*\.kova-chat-row:focus-within\s*\{[^}]*outline:/,
+  );
   const sheet = postcss.parse(css);
   const title = sheet.nodes.find(
     (node) => node.type === "rule" && node.selector === ".kova-sidebar .kova-chat-row-main",
   );
   assert.ok(title);
   assert.ok(title.nodes.some((node) => node.prop === "background" && node.value === "transparent"));
+});
+
+test("moving the pointer over a menu restores pointer modality after keyboard use", () => {
+  const f = fixture();
+  const dispose = installInputModality(f.document);
+  f.fire("keydown", { key: "Tab" });
+  assert.equal(f.mode(), "keyboard");
+  f.fire("pointermove");
+  assert.equal(f.mode(), "pointer");
+  f.fire("keydown", { key: "ArrowDown" });
+  assert.equal(f.mode(), "keyboard");
+  dispose();
 });

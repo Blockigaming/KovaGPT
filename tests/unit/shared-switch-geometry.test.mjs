@@ -289,7 +289,9 @@ test("Personality Auto-adapt keeps its accessible name and existing controlled c
   for (const visibleAutoAdapt of [false, true]) {
     const control = consumerSwitch("src/components/PersonalitySliders.tsx", {
       visibleAutoAdapt,
+      ready: true,
       toggleAuto,
+      ready: true,
     });
     assert.equal(control.props["aria-label"], "Auto-adapt to me");
     assert.equal(control.props.checked, visibleAutoAdapt);

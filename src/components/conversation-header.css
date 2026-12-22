@@ -27,7 +27,7 @@
   font-size: 14px;
   font-weight: 500;
 }
-@media (max-width: 1023px), (any-pointer: coarse) {
+@media (width < 1024px) {
   .kova-conversation-share,
   .kova-conversation-icon {
     min-width: 44px;
@@ -39,8 +39,12 @@
   height: 20px;
   flex-shrink: 0;
 }
-.kova-conversation-actions button:hover,
-.kova-conversation-actions button[data-state="open"] {
+@media (hover: hover) and (pointer: fine) {
+  .kova-conversation-actions button:hover {
+    background: var(--accent);
+  }
+}
+.kova-conversation-actions button:is([data-state="open"], [aria-expanded="true"]) {
   background: var(--accent);
 }
 .kova-conversation-actions button:focus-visible,
@@ -104,16 +108,6 @@
   color: var(--foreground);
   background: color-mix(in oklab, var(--destructive) 9%, transparent);
 }
-.kova-conversation-outputs {
-  width: 352px;
-  padding: 18px;
-}
-.kova-conversation-outputs h2 {
-  color: var(--muted-foreground);
-  font-size: 14px;
-  margin: 2px 4px 8px;
-  font-weight: 500;
-}
 .kova-output-list {
   display: grid;
   gap: 2px;
@@ -121,15 +115,20 @@
 .kova-output-row {
   display: flex;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--kova-activity-row-height, 44px);
   align-items: center;
-  gap: 12px;
-  padding: 8px 6px;
-  border-radius: var(--kova-radius-compact);
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 12px;
   text-align: left;
   font-size: 14px;
 }
-.kova-output-row:hover {
+@media (hover: hover) and (pointer: fine) {
+  .kova-output-row:hover {
+    background: var(--accent);
+  }
+}
+.kova-output-row:active {
   background: var(--accent);
 }
 .kova-output-row > svg {
@@ -222,8 +221,16 @@
 .kova-source-group > summary::-webkit-details-marker {
   display: none;
 }
-.kova-source-group > summary:hover,
-.kova-source-memory:hover {
+@media (hover: hover) and (pointer: fine) {
+  .kova-source-group > summary:hover,
+  .kova-source-memory:hover,
+  .kova-source-group a:hover {
+    background: var(--accent);
+  }
+}
+.kova-source-group > summary:active,
+.kova-source-memory:active,
+.kova-source-group a:active {
   background: var(--accent);
 }
 .kova-source-group > summary > span {
@@ -260,9 +267,6 @@
   border-radius: var(--kova-radius-compact);
   font-size: 13px;
   overflow-wrap: anywhere;
-}
-.kova-source-group a:hover {
-  background: var(--accent);
 }
 .kova-source-memory {
   display: block;
@@ -516,9 +520,419 @@
   margin-top: 4px;
 }
 
-@media (max-width: 1023px), (any-pointer: coarse) {
+@media (width < 1024px) {
   .kova-conversation-menu [role="menuitem"],
   .kova-conversation-submenu [role="menuitem"] {
     min-height: 44px;
   }
+}
+
+.kova-conversation-outputs {
+  --kova-activity-row-height: 32px;
+  scrollbar-width: thin;
+  width: min(360px, calc(100vw - 24px));
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 20px;
+  max-height: min(
+    650px,
+    calc(100dvh - 90px),
+    var(--radix-popover-content-available-height, 100dvh)
+  );
+}
+.kova-conversation-outputs h2 {
+  margin: 18px 0 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.kova-conversation-outputs h2:first-child {
+  margin-top: 0;
+}
+.kova-conversation-outputs .kova-browser-card {
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.kova-conversation-actions .kova-conversation-icon {
+  border: 0;
+  box-shadow: none;
+}
+
+.kova-conversation-outputs-touch {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  box-shadow: none;
+  padding: 0 12px 12px;
+}
+.kova-mobile-conversation-tools {
+  min-width: 0;
+}
+.kova-mobile-conversation-tools .kova-conversation-actions {
+  gap: 0;
+}
+@media (width < 768px) {
+  .kova-topbar .kova-mobile-conversation-tools button > svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+.kova-mobile-conversation-tools .kova-free-offer {
+  margin-right: auto;
+}
+
+@media (width >= 600px) {
+  .kova-mobile-conversation-tools {
+    padding: 0 8px 4px;
+  }
+}
+
+.kova-activity-section-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.kova-activity-chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  transition: transform 150ms ease;
+}
+.kova-activity-chevron.is-collapsed {
+  transform: rotate(-90deg);
+}
+.kova-activity-section-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.kova-conversation-actions .kova-conversation-share {
+  border: 0;
+  min-width: 36px;
+  padding: 0;
+}
+.kova-conversation-actions .kova-conversation-icon {
+  border-radius: 12px;
+}
+.dark .kova-conversation-outputs:not(.kova-conversation-outputs-touch) {
+  background: #2f2f2f;
+}
+.kova-activity-inventory + .kova-activity-inventory,
+.kova-activity-inventory + .kova-conversation-sources,
+.kova-conversation-sources + .kova-activity-inventory {
+  border-top: 1px solid var(--border);
+  margin-top: 5px;
+  padding-top: 5px;
+}
+.kova-activity-inventory-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.kova-activity-inventory .kova-activity-section-toggle {
+  min-height: var(--kova-activity-row-height);
+  justify-content: flex-start;
+  flex: 1;
+  padding-inline: 8px;
+  border-radius: 12px;
+  color: var(--foreground);
+  font-size: 15px;
+  gap: 6px;
+}
+.kova-activity-inventory .kova-activity-chevron {
+  opacity: 0;
+}
+.kova-activity-inventory-heading:hover .kova-activity-chevron,
+.kova-activity-inventory .kova-activity-section-toggle:hover .kova-activity-chevron,
+.kova-activity-inventory .kova-activity-section-toggle:focus-visible .kova-activity-chevron,
+.kova-activity-inventory .kova-activity-chevron.is-collapsed {
+  opacity: 1;
+}
+@media (hover: none) {
+  .kova-activity-inventory .kova-activity-chevron {
+    opacity: 1;
+  }
+}
+.kova-activity-add {
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  width: var(--kova-activity-row-height);
+  height: var(--kova-activity-row-height);
+  color: var(--muted-foreground);
+}
+@media (hover: hover) and (pointer: fine) {
+  .kova-activity-section-toggle[aria-expanded="true"]:hover,
+  .kova-activity-add:hover,
+  .kova-activity-submenu > button:hover {
+    background: var(--accent);
+    color: var(--foreground);
+  }
+}
+.kova-activity-add[aria-expanded="true"] {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.kova-activity-section-toggle[aria-expanded="false"] {
+  background: transparent;
+}
+.kova-activity-empty-actions [hidden] {
+  display: none;
+}
+.kova-activity-empty-actions .kova-activity-inventory-heading {
+  justify-content: flex-end;
+}
+.kova-activity-dialog .kova-conversation-outputs-touch {
+  padding: 0;
+  background: transparent;
+}
+.kova-activity-add:disabled,
+.kova-activity-submenu > button:disabled {
+  opacity: 0.5;
+}
+.kova-activity-add svg,
+.kova-activity-submenu > button svg {
+  width: 18px;
+  height: 18px;
+}
+.kova-activity-placeholder {
+  width: 100%;
+  min-height: var(--kova-activity-row-height);
+  padding: 4px 8px;
+  border-radius: 12px;
+  text-align: left;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.kova-activity-submenu {
+  --kova-activity-row-height: 32px;
+  margin-block: 4px;
+  margin-inline-start: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--popover) 85%, var(--background));
+  padding: 6px;
+}
+.kova-activity-submenu > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--kova-activity-row-height);
+  border-radius: 12px;
+  padding-inline: 10px;
+  text-align: left;
+  font-size: 14px;
+}
+.kova-activity-inventory .kova-conversation-sources {
+  border: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+.kova-conversation-outputs
+  :is(.kova-source-group > summary, .kova-source-group a, .kova-source-memory) {
+  min-height: var(--kova-activity-row-height);
+  padding-block: 4px;
+  border-radius: 12px;
+}
+.kova-conversation-outputs .kova-header-note {
+  margin-block: 3px 5px;
+}
+.kova-conversation-outputs .kova-source-provider {
+  padding-block: 4px;
+}
+.kova-activity-progress {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.kova-activity-progress li {
+  position: relative;
+  padding-block: 3px;
+  padding-inline: 29px 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.kova-activity-step-icon {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-start: 8px;
+  width: 14px;
+  height: 14px;
+}
+.kova-activity-progress li[data-status="running"] {
+  color: var(--foreground);
+}
+.kova-activity-progress li[data-status="running"]::before {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 11px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--kova-default-reading-accent, var(--kova-chat-activity-accent));
+  content: "";
+}
+.kova-activity-step-status {
+  margin-inline-start: 6px;
+  font-size: 12px;
+}
+.kova-activity-progress-empty {
+  margin: 2px 8px 6px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .kova-conversation-outputs,
+  .kova-activity-submenu {
+    --kova-activity-row-height: 44px;
+  }
+}
+
+.kova-activity-submenu.kova-activity-floating {
+  width: max-content;
+  min-width: min(218px, calc(100vw - 24px));
+  max-width: min(320px, var(--radix-popover-content-available-width, 100vw));
+  margin: 0;
+  box-shadow: var(--shadow-floating);
+}
+.dark .kova-activity-submenu.kova-activity-floating {
+  background: #2c2c2c;
+}
+
+.kova-browser-source-list {
+  display: grid;
+  gap: 3px;
+}
+
+.kova-browser-source-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  text-align: left;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kova-browser-source-row:hover {
+    background: var(--accent);
+  }
+}
+.kova-browser-source-row:active {
+  background: var(--accent);
+}
+
+.kova-browser-source-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.kova-browser-source-thumbnail {
+  display: grid;
+  place-items: center;
+  flex: 0 0 54px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--muted);
+}
+
+.kova-browser-source-thumbnail > svg,
+.kova-browser-source-expand {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+.kova-browser-source-thumbnail .kova-browser-live-preview {
+  height: 34px;
+  border-radius: inherit;
+}
+
+.kova-browser-source-thumbnail .kova-browser-live-preview small {
+  display: none;
+}
+
+.kova-browser-source-copy {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.kova-browser-source-copy small,
+.kova-browser-source-status small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.kova-browser-source-status {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-align: end;
+}
+
+.kova-browser-source-status[data-active="true"] {
+  color: var(--kova-default-reading-accent);
+}
+
+/* Provider and search rows share one icon/text baseline. */
+.kova-conversation-outputs .kova-source-provider,
+.kova-conversation-outputs .kova-source-group > summary {
+  min-height: var(--kova-activity-row-height);
+  padding: 4px 6px;
+  gap: 12px;
+  font-size: 14px;
+}
+.kova-conversation-outputs .kova-source-provider > :is(img, svg) {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.kova-conversation-outputs .kova-source-provider > span {
+  flex: 1;
+  min-width: 0;
+}
+.kova-source-group ol {
+  margin-inline-start: 14px;
+}
+.kova-source-group ol > li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+}
+.kova-source-branch {
+  width: 16px;
+  height: 20px;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+}
+/* Expansion is not selection: the disclosure arrow communicates it.
+   Only the row being hovered (mouse) or pressed (touch) receives a fill. */
+.kova-conversation-outputs .kova-activity-section-toggle:active {
+  background: var(--accent);
 }

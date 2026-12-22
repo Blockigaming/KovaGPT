@@ -1,16 +1,18 @@
-# Library browsing and version history
+# Library browsing and retained version contracts
 
 Library lists 50 saved items per request using owner-scoped keyset pagination. Load more reaches additional matching items. Search runs against complete saved text and metadata in the database, including older items not yet loaded; server ordering supports newest, oldest, name and size. Folder/type/favorite filters are part of each page query. A cursor belongs to its query/filter/order. Refresh includes newly created items. Local chats and planning Work items retain their existing browser-scoped views.
 
-List pages contain metadata and a 320-character preview, not full private bodies. Preview and reuse actions fetch the exact selected item identity and revision before opening its content. Account changes, browser-data clearing and unmount cancel pending page/body requests and prevent late completions from restoring old content. Full bodies are not cached with list pages. Context Pack bulk reuse loads at most 20 selected bodies per action. File-size totals describe loaded items rather than account quota usage.
+As of the owner-requested December 18 interface revision, item menus contain only Preview, Rename, Use in chat, Copy link, Share and Delete. The menu-only versions/replacement screen is retired. Stored history, authenticated version APIs, account export, quota and deletion contracts are preserved; the API descriptions below do not imply a current editing/history screen.
 
-## Supported replacement types
+List pages contain metadata and a 320-character preview, not full private bodies. Preview and Use in chat actions fetch the exact selected item identity and revision before opening its content. Account changes, browser-data clearing and unmount cancel pending page/body requests and prevent late completions from restoring old content. Full bodies are not cached with list pages. Context Pack bulk reuse loads at most 20 selected bodies per action. File-size totals describe loaded items rather than account quota usage.
 
-- Original PDF, DOCX, XLSX and PPTX files: choose a replacement of up to 10 MiB. The browser extracts bounded text, then the server verifies and publishes the new original and text atomically. The logical Library ID, title and folder remain stable. Each earlier original retains its immutable path, digest, filename and downloadable bytes.
-- Saved text without a managed file URL: edit or read an older revision and save it as a new current version. New text is limited to 300,000 UTF-8 bytes. Historical bodies accepted by the earlier 300,000-character save contract are preserved up to 1.2 MB UTF-8 rather than silently truncated.
+## Retained storage and replacement contracts
+
+- Original PDF, DOCX, XLSX and PPTX files: the retained replacement API accepts an original of up to 10 MiB with bounded extracted text. The server verifies and publishes the new original and text atomically. The logical Library ID, title and folder remain stable. Each earlier original retains its immutable path, digest, filename and downloadable bytes.
+- Saved text without a managed file URL: authenticated APIs can read retained revisions and write a new current version using the exact generation/revision contract. New text is limited to 300,000 UTF-8 bytes. Historical bodies accepted by the earlier 300,000-character save contract are preserved up to 1.2 MB UTF-8 rather than silently truncated.
 - Images and Work outputs: their existing generation/edit/output lifecycle remains authoritative. Library does not replace image URLs or rewrite Work output provenance.
 
-Up to 50 versions are retained per supported item. Reaching the limit does not delete old versions; save a new Library item or download the retained versions. Original files and text versions have named downloads. Account export includes ready historical originals and owner-scoped version metadata/text, under the existing cumulative account-export budget. Large accounts may exceed that budget; individual version downloads remain available.
+Up to 50 versions are retained per supported item. Reaching the limit does not delete old versions; save a new Library item or download the retained versions. Original files and text versions have named downloads. Account export includes ready historical originals and owner-scoped version metadata/text, under the existing cumulative account-export budget. Large accounts may exceed that budget; authenticated individual-version download APIs remain available.
 
 ## Integrity, quota and deletion
 
