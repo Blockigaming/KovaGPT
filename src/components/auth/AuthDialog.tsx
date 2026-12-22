@@ -443,11 +443,15 @@ export function AuthDialog({
             aria-invalid={emailTouched && !emailValid}
             aria-describedby={emailTouched && !emailValid ? "public-email-error" : undefined}
           />
-          {emailTouched && !emailValid && (
-            <p id="public-email-error" role="alert">
-              Enter a valid email address.
-            </p>
-          )}
+          {/* Keep legal links stationary when pointer-down blurs the email input. */}
+          <div className="public-email-feedback">
+            <span aria-hidden="true">Enter a valid email address.</span>
+            {emailTouched && !emailValid && (
+              <p id="public-email-error" role="alert">
+                Enter a valid email address.
+              </p>
+            )}
+          </div>
           <button className="public-primary" type="submit" disabled={loading}>
             Continue with email
           </button>

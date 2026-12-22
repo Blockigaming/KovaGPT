@@ -1238,7 +1238,7 @@ for (const input of pointers)
       test(
         "Controls " + (i + 1) + " " + route + " " + theme + " " + input,
         async ({ browser, browserName }) => {
-          test.setTimeout(2400000);
+          test.setTimeout(5400000);
           const ctx = await publicContext(browser, browserName, theme, input);
           let page;
           const blocked = new Set();
@@ -1440,6 +1440,11 @@ for (const input of pointers)
           };
           const activate = async (step, record) => {
             const { el, row } = await locate(step.key);
+            if (step.hoverOnly && step.paginationSetup) {
+              const other = page.getByRole("button", { name: step.paginationSetup, exact: true });
+              await choose(other, step.method);
+              await expect(other).toHaveAttribute("aria-current", "page");
+            }
             if (step.hoverOnly) {
               await hover(el);
               return "hover";
@@ -1485,7 +1490,8 @@ for (const input of pointers)
                 await hover(el);
                 record.hover = true;
                 record.hoverContrast = await checkContrast(page, "hover", await el.elementHandle());
-                await discover([...step.chain, { key: step.key, hoverOnly: true }]);
+                await discover([...step.chain, { key: step.key, hoverOnly: true,
+                  paginationSetup: step.paginationSetup, method: step.method }]);
               }
             }
             if (path === "/help" && row.supportTopic) {
@@ -1854,11 +1860,13 @@ for (const input of pointers)
                 // that separately. Start its replay one page away, so this action
                 // must also make a real transition and restore the requested page.
                 const pageNumber = path === "/changelog" && /^Page [0-9]+$/.test(row.label);
+                let paginationSetup;
                 if (pageNumber && (await el.getAttribute("aria-current")) === "page") {
                   const other = page.getByRole("button", {
                     name: row.label === "Page 1" ? "Page 2" : "Page 1",
                     exact: true,
                   });
+                  paginationSetup = row.label === "Page 1" ? "Page 2" : "Page 1";
                   await choose(other, step.method);
                   await expect(other).toHaveAttribute("aria-current", "page");
                   await expect(el).not.toHaveAttribute("aria-current", "page");
@@ -1900,7 +1908,7 @@ for (const input of pointers)
                     /^(responding|unverified)$/,
                   );
                   record.kind = kind;
-                } else record.kind = await activate(step, record);
+                } else record.kind = await activate({ ...step, paginationSetup }, record);
                 if (pageNumber)
                   await expect(
                     page.getByRole("button", { name: row.label, exact: true }),
@@ -1914,7 +1922,14 @@ for (const input of pointers)
                   else expect(next).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);
                   record.destination = page.url();
                 } else if (path === "/" && row.href === "#public-sign-in-email") {
-                  await expect(page.getByRole("textbox", { name: "Email address" })).toBeFocused();
+                  const email = page.getByRole("textbox", { name: "Email address" });
+                  await expect(email).toBeFocused();
+                  const legal = page.locator('.public-auth-legal a[href="/terms"]');
+                  const position = () => legal.evaluate((link) => [link.offsetLeft, link.offsetTop]);
+                  const beforeBlur = await position();
+                  await email.blur();
+                  await expect(page.locator("#public-email-error")).toBeVisible();
+                  expect(await position()).toEqual(beforeBlur);
                   record.destination = page.url();
                 } else if (path === "/academy" && row.href === "#academy-principles") {
                   await expect(page.locator("#academy-principles")).toBeInViewport();

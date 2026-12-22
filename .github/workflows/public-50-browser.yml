@@ -343,6 +343,7 @@ jobs:
           set -euo pipefail
           node --test tests/unit/public-interaction-coverage.test.mjs
           node --test tests/unit/public-zoom-contrast.test.mjs
+          node --test tests/unit/public-shards.test.mjs
           node --input-type=module -e 'import {targets,pinchGroups,profiles} from "./scripts/public-qa/matrix.mjs"; for(const [key,rows] of Object.entries({targets,...pinchGroups,profiles:Object.keys(profiles)})) console.log(key+"="+JSON.stringify(rows))' >> "$GITHUB_OUTPUT"
       - run: npm run build
       - name: Verify every compiled browser asset against its served bytes
@@ -846,7 +847,7 @@ jobs:
         with:
           pattern: controls-*
           path: evidence
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           pattern: chrome-controls-*
           path: chrome-evidence

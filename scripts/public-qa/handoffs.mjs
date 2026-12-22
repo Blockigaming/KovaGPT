@@ -17,7 +17,19 @@ export function verifyHandoff(intent, destination, method) {
   assert.equal(url.username + url.password, "");
   if (intent.download) {
     assert.equal(url.origin, origin);
-    assert.match(url.pathname, /^\/assets\/origami-[\w-]+\.jpg$/);
+    if (intent.filename === "kova-watercolor.jpg") {
+      assert.equal(intent.selected, "Watercolor");
+      assert.match(url.pathname, /^\/assets\/watercolor-[\w-]+\.jpg$/);
+    } else if (intent.filename === "kova-interior-design.jpg") {
+      assert.equal(intent.selected, "Interior design");
+      assert.match(url.pathname, /^\/assets\/interior-design-[\w-]+\.jpg$/);
+    } else {
+      if (intent.filename !== undefined) {
+        assert.equal(intent.filename, "kova-origami.jpg");
+        assert.equal(intent.selected, "Origami");
+      }
+      assert.match(url.pathname, /^\/assets\/origami-[\w-]+\.jpg$/);
+    }
     assert.equal(url.search + url.hash, "");
   } else if (url.origin === origin) {
     assert.ok(manualPath(url.pathname));
@@ -67,6 +79,10 @@ export async function captureHandoff(el, destination, method, activate) {
           target: anchor.target,
           rel: Array.from(anchor.relList),
           download: anchor.hasAttribute("download"),
+          filename: anchor.getAttribute("download") ?? undefined,
+          selected: anchor.parentElement.querySelector(
+            '.overview-image-options button[aria-pressed="true"]',
+          )?.textContent.trim(),
           trusted: event.isTrusted,
           onTarget: event.composedPath().includes(anchor),
           input,

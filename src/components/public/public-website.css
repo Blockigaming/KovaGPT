@@ -1810,3 +1810,28 @@ html:not(.dark)
   transition-property:
     transform, translate, scale, rotate, opacity, box-shadow, border-color !important;
 }
+
+/* Provider availability changes opacity immediately, including during theme changes. */
+.public-website[data-kova-account-entry] .public-sign-in > button[data-provider-state] {
+  transition-property: transform, translate, scale, rotate, box-shadow, border-color !important;
+}
+
+.public-sign-in .public-email-feedback {
+  display: grid;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.public-sign-in .public-email-feedback > :is(span, #public-email-error) {
+  grid-area: 1 / 1;
+  font: inherit;
+  margin: 0;
+}
+.public-email-feedback > span {
+  visibility: hidden;
+}
+
+/* The legal pages share this footer with the public shell. */
+.kova-public-footer .kova-footer-brand .public-website-brand:is(:hover, :focus-visible),
+.kova-public-footer .kova-footer-brand .public-website-brand:is(:hover, :focus-visible) > span {
+  color: var(--foreground);
+}
