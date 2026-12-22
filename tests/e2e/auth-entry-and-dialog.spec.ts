@@ -48,8 +48,7 @@ test("missing and invalid email deep links return to the canonical auth dialog",
 
     const dialog = page.getByRole("dialog", { name: entry.title });
     await expect(dialog, entry.path).toBeVisible();
-    // Canonical authentication uses the same centered, safe-area-aware dialog
-    // as the approved auth visual baseline, including on compact devices.
+    const viewport = page.viewportSize()!;
     await expect
       .poll(async () => {
         const box = await dialog.boundingBox();
