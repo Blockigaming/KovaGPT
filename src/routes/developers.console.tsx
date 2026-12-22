@@ -635,9 +635,8 @@ function OwnedDeveloperConsole({
           typeof value.accountId !== "string" ||
           typeof value.projectId !== "string"
         )
-          throw new ErrordeveloperConsoleErrorText(
-            value,
-            "Workspace setup could not be confirmed.",
+          throw new Error(
+            developerConsoleErrorText(value, "Workspace setup could not be confirmed."),
           );
         if (!controller.signal.aborted && ownerRef.current === userId) {
           setAccount(value.accountId);
@@ -1411,9 +1410,8 @@ function OwnedDeveloperConsole({
                       );
                       const value = await response.json();
                       if (!response.ok)
-                        throw new ErrordeveloperConsoleErrorText(
-                          value,
-                          "Could not load audit history.",
+                        throw new Error(
+                          developerConsoleErrorText(value, "Could not load audit history."),
                         );
                       setServiceAudit({ account, events: value.events });
                     } catch (cause) {
