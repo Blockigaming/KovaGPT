@@ -13,6 +13,7 @@ has been applied and qualified. Do not set the flag on production simply because
 the code merges.
 
 Before production activation, use a disposable staging-only account and:
+
 - Verify the actual authenticated Supabase access token contains same-owner AMR
   evidence that matches the supported authentication methods. Verify password,
   supported OAuth, and an MFA-enabled account; a refreshed token alone cannot

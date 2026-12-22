@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 235,
-  "latest": "20261211190000_kova_apple_store_subscriptions.sql",
+  "count": 236,
+  "latest": "20261216193000_kova_user_immediate_account_deletion.sql",
   "migrations": [
     {
       "order": 1,
@@ -4902,6 +4902,26 @@
       "rls": [],
       "policies": [],
       "indexes": ["apple_store_user_subscriptions"]
+    },
+    {
+      "order": 236,
+      "filename": "20261216193000_kova_user_immediate_account_deletion.sql",
+      "timestamp": "20261216193000",
+      "sha256": "8bf7b46f2aa583ad5ef6e175c0c6876ba2b9a2b13c9e0d83cad1756ee442c339",
+      "tables": ["kova_private"],
+      "functions": [
+        "kova_policy_request_user_immediate_deletion",
+        "kova_policy_account_status",
+        "kova_policy_recover_deletion",
+        "kova_policy_due_deletions",
+        "kova_policy_begin_finalization"
+      ],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": []
     }
   ]
 }
