@@ -57,6 +57,8 @@ test("an in-flight analytics batch does not disrupt a narrow phone reload", asyn
       page.goto("/"),
     ]);
     expect(await history.finished()).toBeNull();
+    // Inspect the original request before a new document can replace its marker.
+    expect(await page.evaluate(() => sessionStorage.getItem("analytics-keepalive"))).toBe("true");
     const [reloadedHistory] = await Promise.all([
       historyResponse(),
       page.reload({ waitUntil: "load" }),

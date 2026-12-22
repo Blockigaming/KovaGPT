@@ -44,17 +44,14 @@ export function PlatformRuntime() {
         module.queueOperationalEvent(event),
       );
     });
-    const flush = (keepalive: boolean) => {
-      void import("@/lib/operational-analytics").then((module) =>
-        module.flushOperationalEvents({ keepalive }),
-      );
+    const flush = () => {
+      void import("@/lib/operational-analytics").then((module) => module.flushOperationalEvents());
     };
-    const flushOnPageHide = () => flush(true);
-    window.addEventListener("pagehide", flushOnPageHide);
+    window.addEventListener("pagehide", flush);
     return () => {
       unsubscribe();
-      window.removeEventListener("pagehide", flushOnPageHide);
-      flush(false);
+      window.removeEventListener("pagehide", flush);
+      flush();
     };
   }, [analyticsOwner]);
   return (
