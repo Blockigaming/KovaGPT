@@ -382,7 +382,12 @@ function collect(sha, config) {
     };
   });
   const receipt = {
-    channel: process.env.KOVA_FULL_CHROME === "true" ? "chrome" : "engine",
+    channel:
+      process.env.KOVA_FULL_EDGE === "true"
+        ? "msedge"
+        : process.env.KOVA_FULL_CHROME === "true"
+          ? "chrome"
+          : "engine",
     sha,
     config,
     cases,
@@ -517,6 +522,27 @@ function reconcile(sha) {
   }
   assert.equal(chrome.length, 864);
   if (totals.chromeStates !== 172800) errors.push("Incomplete Chrome reviews");
+  totals.edgeStates = 0;
+  try {
+    exact(
+      readdirSync("edge-evidence"),
+      chrome.map((c) => "edge-controls-" + c.key),
+    );
+  } catch {
+    errors.push("Missing or unexpected Edge artifacts");
+  }
+  for (const c of chrome) {
+    try {
+      const r = read("edge-evidence/edge-controls-" + c.key + "/receipt.json");
+      assert.equal(r.channel, "msedge");
+      verifyReceipt(r, sha, c);
+      totals.edgeStates += r.cases.length;
+    } catch (e) {
+      errors.push("Edge " + c.key + " " + e.message.slice(0, 200));
+    }
+  }
+  assert.equal(chrome.length, 864);
+  if (totals.edgeStates !== 172800) errors.push("Incomplete Edge reviews");
   const jobs = JSON.parse(process.env.JOB_RESULTS);
   for (const [job, { result }] of Object.entries(jobs))
     if (result !== "success") errors.push(job + " " + result);
@@ -531,7 +557,9 @@ function reconcile(sha) {
     configs.length * pages.length +
     " engine reviews plus " +
     totals.chromeStates +
-    "/172800 Google Chrome reviews at " +
+    "/172800 Google Chrome reviews plus " +
+    totals.edgeStates +
+    "/172800 Microsoft Edge reviews at " +
     sha +
     ". " +
     totals.actions +

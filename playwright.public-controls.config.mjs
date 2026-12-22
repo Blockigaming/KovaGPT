@@ -3,11 +3,17 @@ import { selected } from "./scripts/public-qa/matrix.mjs";
 const { browserName } = selected();
 const platform = process.env.KOVA_PLATFORM;
 const fullChrome = process.env.KOVA_FULL_CHROME === "true";
-if (fullChrome && (platform || browserName !== "chromium" || process.env.KOVA_NATIVE_ZOOM))
-  throw Error("Chrome control sweep requires the full Chromium suite");
-const channel = fullChrome ? "chrome" : process.env.KOVA_CHANNEL;
+const fullEdge = process.env.KOVA_FULL_EDGE === "true";
+if (fullChrome && fullEdge) throw Error("Choose one branded browser");
+if (
+  (fullChrome || fullEdge) &&
+  (platform || browserName !== "chromium" || process.env.KOVA_NATIVE_ZOOM)
+)
+  throw Error("Branded control sweep requires the full Chromium suite");
+const channel = fullEdge ? "msedge" : fullChrome ? "chrome" : process.env.KOVA_CHANNEL;
 if (
   !fullChrome &&
+  !fullEdge &&
   channel &&
   (!platform || browserName !== "chromium" || !["chrome", "msedge"].includes(channel))
 )

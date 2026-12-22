@@ -2,6 +2,9 @@ name: Public 001-050 interaction matrix
 on:
   workflow_call:
     inputs:
+      edge:
+        type: boolean
+        default: false
       chrome:
         type: boolean
         default: false
@@ -27,6 +30,7 @@ jobs:
         target: ${{ fromJSON(inputs.targets) }}
         text: [100, 125, 150, 200]
     env:
+      KOVA_FULL_EDGE: ${{ inputs.edge }}
       KOVA_FULL_CHROME: ${{ inputs.chrome }}
       HOME: /root
       KOVA_BROWSER_PREVIEW: node
@@ -52,6 +56,11 @@ jobs:
         run: |
           npx playwright install chrome
           google-chrome --version | grep '^Google Chrome '
+      - name: Install Microsoft Edge
+        if: inputs.edge
+        run: |
+          npx playwright install msedge
+          microsoft-edge --version | grep '^Microsoft Edge '
       - name: Exercise every page, register entry and fixture
         shell: bash
         timeout-minutes: 310
@@ -65,7 +74,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:
-          name: shard-${{ inputs.chrome && 'chrome-' || '' }}${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}-${{ matrix.part }}
+          name: shard-${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}-${{ matrix.part }}
           path: |
             control-results.json
             public-interactions
@@ -86,6 +95,7 @@ jobs:
         target: ${{ fromJSON(inputs.targets) }}
         text: [100, 125, 150, 200]
     env:
+      KOVA_FULL_EDGE: ${{ inputs.edge }}
       KOVA_FULL_CHROME: ${{ inputs.chrome }}
       HOME: /root
       KOVA_BROWSER_PREVIEW: node
@@ -107,6 +117,7 @@ jobs:
         target: ${{ fromJSON(inputs.targets) }}
         text: [100, 125, 150, 200]
     env:
+      KOVA_FULL_EDGE: ${{ inputs.edge }}
       KOVA_FULL_CHROME: ${{ inputs.chrome }}
       HOME: /root
       KOVA_BROWSER_PREVIEW: node
@@ -128,6 +139,7 @@ jobs:
         target: ${{ fromJSON(inputs.targets) }}
         text: [100, 125, 150, 200]
     env:
+      KOVA_FULL_EDGE: ${{ inputs.edge }}
       KOVA_FULL_CHROME: ${{ inputs.chrome }}
       HOME: /root
       KOVA_BROWSER_PREVIEW: node
@@ -150,6 +162,7 @@ jobs:
         target: ${{ fromJSON(inputs.targets) }}
         text: [100, 125, 150, 200]
     env:
+      KOVA_FULL_EDGE: ${{ inputs.edge }}
       KOVA_FULL_CHROME: ${{ inputs.chrome }}
       HOME: /root
       KOVA_BROWSER_PREVIEW: node
@@ -169,19 +182,19 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: shard-${{ inputs.chrome && 'chrome-' || '' }}${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}-1
+          name: shard-${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}-1
           path: parts/1
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: shard-${{ inputs.chrome && 'chrome-' || '' }}${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}-2
+          name: shard-${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}-2
           path: parts/2
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: shard-${{ inputs.chrome && 'chrome-' || '' }}${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}-3
+          name: shard-${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}-3
           path: parts/3
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: shard-${{ inputs.chrome && 'chrome-' || '' }}${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}-4
+          name: shard-${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}-4
           path: parts/4
       - name: Require all four reports and the original complete receipt
         run: |
@@ -189,7 +202,7 @@ jobs:
           node scripts/public-qa/coverage.mjs collect
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: ${{ inputs.chrome && 'chrome-' || '' }}controls-${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}
+          name: ${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}controls-${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}
           path: receipt.json
           if-no-files-found: error
           overwrite: true
@@ -200,7 +213,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:
-          name: ${{ inputs.chrome && 'chrome-' || '' }}details-${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}
+          name: ${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}details-${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}
           path: |
             details.tgz
             test-results/**/*.png

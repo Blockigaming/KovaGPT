@@ -80,9 +80,9 @@ export async function captureHandoff(el, destination, method, activate) {
           rel: Array.from(anchor.relList),
           download: anchor.hasAttribute("download"),
           filename: anchor.getAttribute("download") ?? undefined,
-          selected: anchor.parentElement.querySelector(
-            '.overview-image-options button[aria-pressed="true"]',
-          )?.textContent.trim(),
+          selected: anchor.parentElement
+            .querySelector('.overview-image-options button[aria-pressed="true"]')
+            ?.textContent.trim(),
           trusted: event.isTrusted,
           onTarget: event.composedPath().includes(anchor),
           input,

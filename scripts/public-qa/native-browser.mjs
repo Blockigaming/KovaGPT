@@ -1,3 +1,4 @@
+import { nativeGroups } from "./native-groups.mjs";
 import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -536,6 +537,7 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
   }
   if (androidTouch) verifyAndroidTaps(route, state);
   else if (driver.identity.requested?.["safari:useSimulator"]) verifyMobileTaps(route, state);
+  if (driver.identity.requested) state.nativeGroups = await nativeGroups(driver, route);
   if (driver.identity.requested) state.nativeControls = await nativeControls(driver);
   return state;
 }

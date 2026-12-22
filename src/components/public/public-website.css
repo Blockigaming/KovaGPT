@@ -1816,10 +1816,14 @@ html:not(.dark)
   transition-property: transform, translate, scale, rotate, box-shadow, border-color !important;
 }
 
+/* Reuse the input's existing 14px gap. The row grows with wrapped text. */
+.public-sign-in input#public-sign-in-email {
+  margin-bottom: 0;
+}
 .public-sign-in .public-email-feedback {
   display: grid;
-  font-size: 14px;
-  line-height: 1.4;
+  font-size: 12px;
+  line-height: 1.166666667;
 }
 .public-sign-in .public-email-feedback > :is(span, #public-email-error) {
   grid-area: 1 / 1;

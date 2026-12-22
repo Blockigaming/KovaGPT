@@ -1490,8 +1490,15 @@ for (const input of pointers)
                 await hover(el);
                 record.hover = true;
                 record.hoverContrast = await checkContrast(page, "hover", await el.elementHandle());
-                await discover([...step.chain, { key: step.key, hoverOnly: true,
-                  paginationSetup: step.paginationSetup, method: step.method }]);
+                await discover([
+                  ...step.chain,
+                  {
+                    key: step.key,
+                    hoverOnly: true,
+                    paginationSetup: step.paginationSetup,
+                    method: step.method,
+                  },
+                ]);
               }
             }
             if (path === "/help" && row.supportTopic) {
@@ -1925,7 +1932,8 @@ for (const input of pointers)
                   const email = page.getByRole("textbox", { name: "Email address" });
                   await expect(email).toBeFocused();
                   const legal = page.locator('.public-auth-legal a[href="/terms"]');
-                  const position = () => legal.evaluate((link) => [link.offsetLeft, link.offsetTop]);
+                  const position = () =>
+                    legal.evaluate((link) => [link.offsetLeft, link.offsetTop]);
                   const beforeBlur = await position();
                   await email.blur();
                   await expect(page.locator("#public-email-error")).toBeVisible();
