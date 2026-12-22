@@ -38,10 +38,7 @@ export async function openComposerAddMenu(page: Page) {
   return menu;
 }
 
-export async function composerResourceTrigger(
-  page: Page,
-  name: "Choose project" | "Files" | "Plugins",
-) {
+export async function composerResourceTrigger(page: Page, name: "Choose project" | "Files") {
   await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeEnabled();
   const trayAction = page.locator(".kova-composer-tray").getByRole("button", { name, exact: true });
   await expect(trayAction).toBeVisible();

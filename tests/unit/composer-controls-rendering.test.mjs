@@ -1,3 +1,4 @@
+import { chatOutputTypes } from "../../src/lib/chat-output-templates.ts";
 import * as webAudioSink from "../../src/lib/voice/webaudio-sink.mjs";
 import * as linkPreview from "../../src/lib/link-preview.mjs";
 import * as keyboardInset from "../../src/lib/composer-keyboard-inset.mjs";
@@ -32,7 +33,7 @@ const captureUpgrade = (factory) => (type, props, key) => {
 const closedSurfaces = {
   "@/lib/observe-element-width": { observeElementWidth() {} },
   "./ChatOutputTemplates": { ChatOutputTemplates: empty },
-  "@/lib/chat-output-templates": {},
+  "@/lib/chat-output-templates": { chatOutputTypes },
   "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
   "./AttachmentPreviewMobile": Object.fromEntries(
     ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
@@ -40,6 +41,13 @@ const closedSurfaces = {
     ),
   ),
   "@/lib/chat-image-actions": {},
+  "@/components/TypedFilePreview": {
+    TypedFilePreview: () => null,
+    FileAttachmentThumbnail: () => null,
+  },
+  "@/hooks/use-library-file-preview": {
+    useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
+  },
   "@/components/LinkPreviewChip": { LinkPreviewChip: empty },
   "@/lib/link-preview.mjs": linkPreview,
   "@/lib/voice/webaudio-sink.mjs": webAudioSink,

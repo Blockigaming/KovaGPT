@@ -118,13 +118,16 @@ test("review-only Library preview, delete cancellation and failed-delete retry",
   await waitForKovaHydration(page);
   await page.getByRole("button", { name: /^Release notes(?:\s|$)/ }).click();
   const preview = page.getByRole("dialog", { name: "Release notes", exact: true });
-  await preview.getByRole("button", { name: "Extracted text", exact: true }).click();
-  await expect(preview).toContainText("Synthetic review content. No account records are included.");
+  await expect(preview.locator('[data-file-preview-kind="text"]')).toBeVisible();
+  await expect(preview.locator(".typed-file-lines code").first()).toContainText(
+    "Synthetic review content. No account records are included.",
+  );
   const bounds = await preview.boundingBox();
   expect(bounds).not.toBeNull();
   expect(bounds!.x).toBeGreaterThanOrEqual(0);
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
-  await preview.getByRole("button", { name: "Close", exact: true }).click();
+  await preview.getByRole("button", { name: "Close preview", exact: true }).click();
+  await expect(preview).toHaveCount(0);
   await (await libraryDelete(page)).getByRole("button", { name: "Cancel", exact: true }).click();
   expect(state.calls).toHaveLength(0);
   state.failNext.add("deleteLibraryItem");

@@ -1,3 +1,4 @@
+import { chatOutputTypes } from "../../src/lib/chat-output-templates.ts";
 import * as webAudioSink from "../../src/lib/voice/webaudio-sink.mjs";
 import * as linkPreview from "../../src/lib/link-preview.mjs";
 import * as keyboardInset from "../../src/lib/composer-keyboard-inset.mjs";
@@ -131,7 +132,7 @@ function fixture(
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
     "./ChatOutputTemplates": { ChatOutputTemplates: "ChatOutputTemplates" },
-    "@/lib/chat-output-templates": {},
+    "@/lib/chat-output-templates": { chatOutputTypes },
     "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
     "./AttachmentPreviewMobile": Object.fromEntries(
       ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
@@ -139,6 +140,13 @@ function fixture(
       ),
     ),
     "@/lib/chat-image-actions": {},
+    "@/components/TypedFilePreview": {
+      TypedFilePreview: () => null,
+      FileAttachmentThumbnail: () => null,
+    },
+    "@/hooks/use-library-file-preview": {
+      useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
+    },
     "@/components/LinkPreviewChip": { LinkPreviewChip: "LinkPreviewChip" },
     "@/components/PastedTextCard": {
       // Stand-in exposing the card's real controls; never renders the full pasted text.
@@ -490,7 +498,9 @@ test("explicit file selection preserves auto-save and images show a thumbnail be
   assert.equal(thumbnail.props.decoding, "async");
   image.button("Inspect large-image.png").onClick({ currentTarget: {} });
   await image.flush();
-  assert.equal(image.nodes().filter((node) => node.type === "img").length, 2);
+  const viewer = image.nodes().find((node) => node.props.source?.imageUrl);
+  assert.equal(viewer.props.source.imageUrl, "data:image/png;base64,existing-payload");
+  assert.equal(viewer.props.source.name, "large-image.png");
 });
 
 test("ordinary short rich text remains native plain-text input and is not converted", async () => {

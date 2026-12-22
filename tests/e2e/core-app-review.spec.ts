@@ -119,7 +119,7 @@ test("sidebar search and all main destinations keep honest service states", asyn
       await page.getByPlaceholder("Search Library", { exact: true }).fill("Release notes");
       await page.getByRole("button", { name: /^Release notes(?:\s|$)/ }).click();
       const preview = page.getByRole("dialog", { name: "Release notes", exact: true });
-      await preview.getByRole("button", { name: "Extracted text", exact: true }).click();
+      await expect(preview).toBeVisible();
       await expect(preview).toContainText(
         "Synthetic review content. No account records are included.",
       );

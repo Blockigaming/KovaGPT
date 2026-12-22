@@ -1,0 +1,410 @@
+[data-public-shell] .sharepoint-connection-showcase .about-intro .about-actions {
+  justify-content: center;
+}
+[data-public-shell] .sharepoint-connection-example {
+  width: 100%;
+  margin-top: 48px;
+  text-align: left;
+}
+[data-public-shell] .sharepoint-connection-options {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  gap: 4px;
+  margin: 0 auto 24px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+[data-public-shell] .sharepoint-connection-options button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 16px;
+  cursor: pointer;
+}
+[data-public-shell] .sharepoint-connection-options button[aria-pressed="true"] {
+  background: var(--surface-app, var(--background));
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell] .sharepoint-connection-options button:hover:not([aria-pressed="true"]) {
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
+}
+[data-public-shell] .sharepoint-connection-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+[data-public-shell] .sharepoint-connection-panel {
+  min-width: 0;
+  min-height: 250px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: clamp(20px, 3vw, 36px);
+  border-radius: 24px;
+  background: var(--muted);
+}
+[data-public-shell] .public-about.sharepoint-connection-showcase .sharepoint-connection-panel h2 {
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+[data-public-shell] .sharepoint-connection-panel p {
+  font-size: 18px;
+  line-height: 1.5;
+}
+[data-public-shell] .sharepoint-connection-state {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+[data-public-shell] .sharepoint-connection-answer {
+  max-width: 100%;
+}
+[data-public-shell] .public-about.sharepoint-connection-showcase .sharepoint-connection-caption {
+  font-size: 16px;
+  color: var(--muted-foreground);
+  text-align: center;
+  margin-top: 20px;
+}
+[data-public-shell] .sharepoint-connection-faq {
+  padding-bottom: var(--about-space);
+}
+@media (max-width: 767px) {
+  [data-public-shell] .sharepoint-connection-preview {
+    grid-template-columns: 1fr;
+  }
+  [data-public-shell] .sharepoint-connection-panel {
+    min-height: 0;
+  }
+  [data-public-shell] .sharepoint-connection-options button {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+}
+[data-public-shell] .sharepoint-connection-preview {
+  align-items: center;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 80px);
+}
+[data-public-shell] .sharepoint-connection-panel {
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+}
+[data-public-shell] .sharepoint-connection-showcase .sharepoint-connection-panel h2 {
+  font-size: clamp(26px, 3vw, 44px);
+  line-height: 1.1;
+}
+[data-public-shell] .sharepoint-connection-panel .sharepoint-connection-state {
+  font-size: 15px;
+  color: var(--muted-foreground);
+}
+[data-public-shell] .sharepoint-connection-answer {
+  color: var(--muted-foreground);
+}
+[data-public-shell] .sharepoint-connection-showcase .about-kicker {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 30%, transparent);
+  border-radius: 50%;
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+@keyframes sharepoint-code-arrival {
+  from {
+    opacity: 0.2;
+    transform: translateY(44px) scale(0.82) rotate(var(--sharepoint-tilt, -3deg));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sharepoint-copy-arrival {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (min-width: 768px) and (min-height: 500px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .sharepoint-connection-preview:nth-child(even) {
+      --sharepoint-tilt: 3deg;
+    }
+    .sharepoint-connection-preview .sharepoint-art {
+      animation: sharepoint-code-arrival linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+    [data-public-shell] .sharepoint-connection-preview .sharepoint-connection-panel {
+      animation: sharepoint-copy-arrival linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+  }
+}
+.sharepoint-art {
+  min-width: 0;
+  border-radius: 26px;
+  padding: clamp(10px, 1.4vw, 20px);
+  background:
+    radial-gradient(ellipse at 90% 6%, #b2f6ff, transparent 65%),
+    linear-gradient(130deg, #478afa, #1947bc);
+}
+.sharepoint-art[data-kind="1"] {
+  background:
+    radial-gradient(ellipse at 90% 6%, #d2ffad, transparent 60%),
+    linear-gradient(130deg, #38d4aa, #08715b);
+}
+.sharepoint-art[data-kind="2"] {
+  background:
+    radial-gradient(ellipse at 90% 6%, #ffca95, transparent 60%),
+    linear-gradient(130deg, #ffb43e, #da3549);
+}
+.sharepoint-file {
+  background: var(--background);
+  color: var(--foreground);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 8px 26px #14254135;
+  font-size: clamp(15px, 1.35vw, 19px);
+  line-height: 1.5;
+}
+.dark .sharepoint-file {
+  background: #222;
+}
+.sharepoint-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.sharepoint-bar span {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.sharepoint-body {
+  padding: clamp(16px, 2.3vw, 32px);
+  font-size: clamp(15px, 1.22vw, 18px);
+  line-height: 1.45;
+  --sp-blue: color-mix(in srgb, #448aff 16%, transparent);
+  --sp-green: color-mix(in srgb, #21be94 16%, transparent);
+  --sp-gold: color-mix(in srgb, #f9a334 20%, transparent);
+}
+.sharepoint-body > div > div {
+  display: grid;
+  gap: 12px;
+}
+.sharepoint-body small {
+  font-size: 14px;
+  color: var(--muted-foreground);
+  display: block;
+}
+.sharepoint-body b {
+  font-weight: 600;
+}
+.sharepoint-body > div > div > b {
+  font-size: 1.2em;
+}
+.sp-label {
+  font-size: 14px;
+  margin-bottom: -10px;
+  font-weight: 600;
+}
+.sp-history > div,
+.sp-files > div,
+.sp-people > div,
+.sp-tracker > div {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--muted);
+}
+.sp-history > div:nth-of-type(2),
+.sp-files > div:last-child {
+  background: var(--sp-green);
+}
+.sp-history i,
+.sp-files i,
+.sp-people i {
+  font-style: normal;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  font-size: 14px;
+  background: #2258b1;
+  color: white;
+}
+.sp-history i {
+  background: var(--background);
+  color: var(--foreground);
+}
+.sp-files > div:last-child i {
+  background: #b52e2e;
+}
+.sp-people i {
+  border-radius: 50%;
+  background: #057673;
+}
+.sp-people > div:last-child i {
+  background: #4563b8;
+}
+.sp-access > div {
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--sp-gold);
+  border-left: 4px solid #eb9142;
+}
+
+.sp-week {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  column-gap: 8px;
+  background: repeating-linear-gradient(to top, transparent 0 31px, var(--border) 31px 32px)
+    center / 100% 128px no-repeat;
+}
+.sp-week > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 128px;
+  margin-block: 30px;
+  position: relative;
+}
+.sp-week i {
+  width: 76%;
+  max-width: 52px;
+  border-radius: 8px 8px 2px 2px;
+  background: linear-gradient(#66b8ff, #3776df);
+  flex: none;
+}
+.sp-week > div:nth-child(3) i {
+  background: linear-gradient(#43deba, #008470);
+}
+.sp-week span {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.sp-week small {
+  position: absolute;
+  top: calc(100% + 6px);
+}
+.sp-links > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sp-links span {
+  padding: 13px 10px;
+  background: var(--muted);
+  border-radius: 10px;
+  font-size: clamp(14px, 1.3vw, 18px);
+}
+.sp-links span:nth-child(3) {
+  background: var(--sp-blue);
+}
+.sp-tracker > div,
+.sp-stock span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.sp-tracker em {
+  border-radius: 25px;
+  padding: 5px 10px;
+  font-style: normal;
+  font-size: 14px;
+  background: var(--sp-gold);
+}
+.sp-tracker > div:nth-of-type(2) em {
+  background: var(--sp-green);
+}
+.sp-stock > div {
+  display: flex;
+  gap: 3px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.sp-stock i {
+  height: 18px;
+  flex: 19;
+  background: #0aa087;
+}
+.sp-stock i:nth-child(2) {
+  flex: 8;
+  background: #568cf1;
+}
+.sp-stock i:last-child {
+  flex: 13;
+  background: #e69545;
+}
+.sp-day span {
+  padding: 12px;
+  background: var(--sp-blue);
+  border-radius: 9px;
+}
+.sp-day span:nth-of-type(2) {
+  background: var(--sp-green);
+  border: 1px dashed #18a07b;
+  padding-block: 20px;
+}
+@media (min-width: 961px) {
+  .sharepoint-reverse {
+    order: -1;
+  }
+  [data-public-shell] .sharepoint-connection-preview:nth-child(2) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+}
+@media (max-width: 960px) {
+  [data-public-shell] .sharepoint-connection-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .sharepoint-bar {
+    padding: 14px;
+    font-size: 14px;
+  }
+
+  .sharepoint-art {
+    border-radius: 22px;
+    padding: 8px;
+  }
+}
+
+@media (max-width: 520px) {
+  [data-public-shell] .sharepoint-connection-options {
+    width: 100%;
+  }
+  [data-public-shell] .sharepoint-connection-options button {
+    flex: 1 1 0;
+    padding-inline: min(8px, 1.6vw);
+  }
+}

@@ -11,14 +11,18 @@ function subscribe(callback: () => void) {
 const noDock = () => null;
 const noSubscription = () => () => {};
 
-export function useAttachmentPreviewDock(enabled: boolean, library = false) {
+export function useAttachmentPreviewDock(enabled: boolean, library = false, sources = false) {
   return useSyncExternalStore(
     enabled ? subscribe : noSubscription,
     enabled
       ? () =>
           window.matchMedia(desktopPreview).matches
             ? document.getElementById(
-                library ? "library-attachment-preview-dock" : "chat-attachment-preview-dock",
+                sources
+                  ? "chat-sources-preview-dock"
+                  : library
+                    ? "library-attachment-preview-dock"
+                    : "chat-attachment-preview-dock",
               )
             : null
       : noDock,

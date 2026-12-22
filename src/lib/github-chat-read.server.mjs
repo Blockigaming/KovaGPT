@@ -182,7 +182,7 @@ export function createGitHubChatTools({
     const [accounts, repositories, installations] = await Promise.all([
       db
         .from("github_accounts")
-        .select("id,owner_id,auth_type,status,token_ciphertext,token_expires_at,updated_at")
+        .select("id,owner_id,login,auth_type,status,token_ciphertext,token_expires_at,updated_at")
         .eq("owner_id", ownerId)
         .eq("status", "connected")
         .eq("auth_type", "oauth")
@@ -210,6 +210,14 @@ export function createGitHubChatTools({
       installations.data.length > 60
     )
       throw new Error("github_read_context_unavailable");
+    const accountLabels = new Map(
+      accounts.data
+        .filter(
+          (account) =>
+            typeof account.login === "string" && /^[a-z\d][a-z\d-]{0,38}$/iu.test(account.login),
+        )
+        .map((account) => [account.id, account.login]),
+    );
     if (renewAccount) {
       const usedAccounts = new Set(repositories.data.map((repository) => repository.account_id));
       let attempts = 0;
@@ -230,6 +238,7 @@ export function createGitHubChatTools({
             {
               id: r.id,
               accountId: a.id,
+              ...(accountLabels.has(a.id) ? { accountLabel: accountLabels.get(a.id) } : {}),
               installationId: i.id,
               name: r.full_name.toLowerCase(),
               repositoryVersion: r.updated_at,

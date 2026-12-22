@@ -186,7 +186,7 @@
       "id": "10",
       "area": "Library and files",
       "sourceStatus": "partial_source",
-      "implementedScope": "Original files, nested folders, bulk organization, lazy private images, keyset search, on-demand bodies, immutable versions, replacement/revert and storage accounting.",
+      "implementedScope": "Original files, nested folders, bulk organization, lazy private images, keyset search, on-demand bodies, owner-bound typed previews and storage accounting. Item menus expose Preview, Rename, Use in chat, Copy link, Share and Delete. Immutable version/replacement APIs and stored history remain; their former menu-only screen is retired.",
       "sourceEvidence": [
         "src/routes/library.tsx",
         "src/lib/library-original-files.server.mjs",
@@ -195,9 +195,11 @@
       "testEvidence": [
         "tests/unit/library-versions-migration.test.mjs",
         "tests/unit/library-original-runtime.test.mjs",
-        "tests/e2e/library-version-history.spec.ts"
+        "tests/unit/library-versions-runtime.test.mjs",
+        "tests/unit/workspace-item-actions.test.mjs",
+        "tests/unit/fresh-chat-attachment.test.mjs"
       ],
-      "boundary": "Temporary Chat never auto-saves. Current text/version/original-byte limits and exact Storage provenance apply. Image-byte quota follow-up is tracked separately until included in the audited tree.",
+      "boundary": "December 18 source/pointer correction: retiring the versions screen does not delete retained history or grant link recipients access. Current text/version/original-byte limits and exact Storage provenance apply. The named ancestor CI statuses remain historical and do not certify the revised interface or current production.",
       "localStatus": "verified_for_implemented_scope_at_reviewed_candidate",
       "hostedStatus": "verified_for_reviewed_ancestor_scope",
       "stagingStatus": "not_exercised",
