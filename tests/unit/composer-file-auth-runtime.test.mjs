@@ -140,6 +140,7 @@ function fixture(
     },
     "@/components/LinkPreviewChip": { LinkPreviewChip: "LinkPreviewChip" },
     "@/components/PastedTextCard": { PastedTextCard: "PastedTextCard" },
+    "@/components/KovaNotificationSurface": { publishKovaNotice: () => {} },
     "@/components/ChatGoalRow": { ChatGoalRow: "ChatGoalRow" },
     "@/lib/localization": { t: (text) => text },
     "@/lib/link-preview.mjs": linkPreview,

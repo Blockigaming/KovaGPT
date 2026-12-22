@@ -230,7 +230,7 @@ function FaqRow({
   );
 }
 
-function HelpSearchFeedback({ ownerId }: { ownerId: string }) {
+function HelpSearchFeedback({ ownerId, onLater }: { ownerId: string; onLater: () => void }) {
   const [visible, setVisible] = useState(false);
   const id = "feedback_requested";
   const group = "feedback";
@@ -282,7 +282,7 @@ function HelpSearchFeedback({ ownerId }: { ownerId: string }) {
           size="sm"
           onClick={() => {
             dismiss();
-            document.getElementById("help-search")?.focus();
+            onLater();
           }}
         >
           Later
@@ -476,7 +476,11 @@ function HelpPage() {
                     Clear search
                   </Button>
                   {feedbackOwner && query.trim() && (
-                    <HelpSearchFeedback key={feedbackOwner} ownerId={feedbackOwner} />
+                    <HelpSearchFeedback
+                      key={feedbackOwner}
+                      ownerId={feedbackOwner}
+                      onLater={() => searchRef.current?.focus()}
+                    />
                   )}
                 </div>
               )}

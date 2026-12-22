@@ -165,6 +165,7 @@ function fixture(
         },
       ],
     },
+    "@/components/KovaNotificationSurface": { publishKovaNotice: () => {} },
     "@/components/ChatGoalRow": { ChatGoalRow: "ChatGoalRow" },
     "@/lib/localization": { t: (text) => text },
     "@/lib/link-preview.mjs": linkPreview,

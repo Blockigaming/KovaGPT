@@ -44,6 +44,7 @@ const mocks = {
     "getCallerTier",
     "assertFeatureEnabled",
     "enforceQuota",
+    "dailyFeatureLimit",
   ],
   "@/lib/account-identity.server.mjs": ["readAccountIdentity"],
   "@/integrations/connected-tools.server": ["getConnectedToolContext", "runConnectedTool"],
@@ -195,6 +196,7 @@ function fixture({
       getCallerTier: async () => (connectedModel ? "pro" : "free"),
       assertFeatureEnabled: noop,
       enforceQuota: noop,
+      dailyFeatureLimit: () => Response.json({ error: "Daily limit" }, { status: 429 }),
     },
     "@/lib/account-identity.server.mjs": { readAccountIdentity: async () => null },
     "@/integrations/connected-tools.server": {
@@ -740,7 +742,7 @@ test("automatic analysis preserves service availability and admission failures b
       status: 503,
       code: "hosted_tools_unavailable",
     },
-    { hostedToolScenario: "admission-denied", status: 502, code: "PROVIDER_UNAVAILABLE" },
+    { hostedToolScenario: "admission-denied", status: 429, code: "analysis_limit" },
   ]) {
     const f = fixture({
       prompt: "Run Python to calculate 3 * 7.",

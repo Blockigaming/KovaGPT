@@ -20,12 +20,12 @@ function optionalNoticeStorage(): Storage | null {
   }
 }
 
+/** An empty field that was only focused for the user, such as the composer, isn't writing yet. */
 function composingIn(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    (target.matches("textarea, input:not([type='button']):not([type='submit'])") ||
-      target.isContentEditable)
-  );
+  if (target instanceof HTMLTextAreaElement) return target.value !== "";
+  if (target instanceof HTMLInputElement)
+    return !/^(button|submit|checkbox|radio)$/.test(target.type) && target.value !== "";
+  return target instanceof HTMLElement && target.isContentEditable && Boolean(target.textContent);
 }
 
 /** A single global host: independent of which feature route is mounted. */
@@ -108,7 +108,9 @@ export function KovaNotificationController({
     };
     const compositionStart = () => setComposing(true);
     const compositionEnd = () => setComposing(false);
+    const input = (event: Event) => setEditing(composingIn(event.target));
     document.addEventListener("focusin", focus);
+    document.addEventListener("input", input);
     document.addEventListener("focusout", blur);
     document.addEventListener("compositionstart", compositionStart);
     document.addEventListener("compositionend", compositionEnd);
@@ -195,6 +197,7 @@ export function KovaNotificationController({
       for (const id of toastIds) toast.dismiss(id);
       unsubscribe();
       document.removeEventListener("focusin", focus);
+      document.removeEventListener("input", input);
       document.removeEventListener("focusout", blur);
       document.removeEventListener("compositionstart", compositionStart);
       document.removeEventListener("compositionend", compositionEnd);

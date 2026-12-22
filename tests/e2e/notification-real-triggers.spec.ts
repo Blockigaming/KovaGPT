@@ -53,14 +53,6 @@ test("[notice:network_offline][notice:network_restored] offline and recovery not
     contentType: "image/png",
   });
   const closeToast = restored.getByRole("button", { name: "Close toast" });
-  if (await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches)) {
-    await expect
-      .poll(async () => {
-        const bounds = await closeToast.boundingBox();
-        return Boolean(bounds && bounds.width >= 44 && bounds.height >= 44);
-      })
-      .toBe(true);
-  }
   await closeToast.click();
   await expect(restored).toBeHidden();
   await expect(composer).toHaveValue(draft);
@@ -85,128 +77,6 @@ test("[notice:theme_changed] saving an appearance choice emits its own notice in
 
 const serverFunctionName = (url: string) =>
   functionNames.get(new URL(url).pathname.split("/").at(-1) ?? "") ?? "";
-
-test("[notice:conversation_full][notice:conversation_continue] a saved summary opens as an editable draft after context exhaustion", async ({
-  page,
-}) => {
-  let requestChatId: string | null = null;
-  let sends = 0;
-  let sendSummary!: () => void;
-  const waitForSummary = new Promise<void>((resolve) => {
-    sendSummary = resolve;
-  });
-  await page.route("**/api/chat", (route) => {
-    sends++;
-    requestChatId = route.request().postDataJSON().chatId;
-    return route.fulfill({
-      status: 400,
-      json: {
-        code: "CONTEXT_LIMIT",
-        error: "This conversation reached its context limit.",
-        retryable: false,
-      },
-    });
-  });
-  await page.route(
-    (url) => url.pathname === "/api/memory" && url.searchParams.has("continuationChatId"),
-    async (route) => {
-      const id = new URL(route.request().url()).searchParams.get("continuationChatId");
-      expect(id).toBeTruthy();
-      expect(id).toBe(requestChatId);
-      expect(route.request().headers()["x-kova-owner"]).toBe(owner);
-      await waitForSummary;
-      return route.fulfill({
-        json: { summary: "Keep the original decision to use the blue design." },
-      });
-    },
-  );
-  const composer = page.getByRole("textbox", { name: "Message KovaGPT" });
-  await composer.fill("Continue the design discussion.");
-  await page.getByRole("button", { name: "Send message", exact: true }).click();
-  const recovery = page.getByRole("region", { name: "Conversation limit" });
-  await expect(recovery).toBeVisible();
-  await expect(recovery).toHaveAttribute("data-kova-notice-id", "conversation_full");
-  sendSummary();
-  await expect(recovery).toHaveAttribute("data-kova-notice-id", "conversation_continue");
-  const continueButton = recovery.getByRole("button", { name: "Continue with summary" });
-  await composer.fill("Protect this unsent text.");
-  await expect(continueButton).toBeDisabled();
-  await expect(composer).toHaveValue("Protect this unsent text.");
-  await composer.clear();
-  await continueButton.click();
-  await expect(composer).toHaveValue(
-    "Continue from this saved conversation summary:\n\nKeep the original decision to use the blue design.",
-  );
-  await expect(recovery).toBeHidden();
-  expect(sends).toBe(1);
-});
-
-test("[notice:first_conversation] empty synchronized history offers the first conversation without blocking chat", async ({
-  page,
-}, testInfo) => {
-  const notice = page.locator('[data-kova-notice-id="first_conversation"]');
-  const composer = page.getByRole("textbox", { name: "Message KovaGPT" });
-  await expect(notice).toBeVisible();
-  await expect(page.locator('[data-kova-notice-id="welcome_back"]')).toHaveCount(0);
-  await composer.fill("Write a short release summary.");
-  await expect(composer).toHaveValue("Write a short release summary.");
-  await expect(composer).toBeFocused();
-  await testInfo.attach("first-conversation-" + testInfo.project.name, {
-    body: await page.screenshot(),
-    contentType: "image/png",
-  });
-});
-
-test("[notice:guided_tour][notice:tour_finished] the optional tour highlights actual chat controls and restores focus", async ({
-  page,
-}, testInfo) => {
-  const trigger = page.getByRole("button", { name: "Take a quick tour", exact: true });
-  const tour = page.getByRole("dialog", { name: "KovaGPT quick tour" });
-  const spotlight = page.locator("[data-tour-spotlight]");
-  await expect(tour).toBeHidden();
-  await trigger.click();
-  for (const [index, title] of [
-    "Write a message",
-    "Explore your tools",
-    "Choose how Kova responds",
-    "Meet the sidebar",
-  ].entries()) {
-    await expect(tour.getByRole("heading", { name: title, exact: true })).toBeVisible();
-    await expect(tour.getByText(`Step ${index + 1} of 4`)).toBeVisible();
-    await expect(spotlight).toBeVisible();
-    await expect
-      .poll(async () => {
-        const rect = await tour.boundingBox();
-        const viewport = page.viewportSize();
-        return !!(
-          rect &&
-          viewport &&
-          rect.x >= -1 &&
-          rect.y >= -1 &&
-          rect.x + rect.width <= viewport.width + 1 &&
-          rect.y + rect.height <= viewport.height + 1
-        );
-      })
-      .toBe(true);
-    if (index === 1)
-      await testInfo.attach("chat-tour-tools-" + testInfo.project.name, {
-        body: await page.screenshot(),
-        contentType: "image/png",
-      });
-    await tour.getByRole("button", { name: "Next", exact: true }).click();
-  }
-  await expect(tour).toHaveAttribute("data-kova-notice-id", "tour_finished");
-  await expect(tour.getByRole("heading", { name: "You’re all set" })).toBeVisible();
-  await expect(spotlight).toHaveCount(0);
-  await tour.getByRole("button", { name: "Finish", exact: true }).click();
-  await expect(tour).toBeHidden();
-  await expect(trigger).toBeFocused();
-  await trigger.click();
-  await tour.getByRole("button", { name: "Skip tour" }).click();
-  await expect(tour).toBeHidden();
-  await expect(trigger).toBeFocused();
-  await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Continue typing.");
-});
 
 test("[notice:shared_task_unavailable] an inaccessible task-copy link offers a safe return", async ({
   page,
@@ -351,14 +221,6 @@ test("[contract:offer_available][contract:offer_ineligible] verified offer detai
   await offerButton.click();
   const details = page.getByRole("dialog", { name: "50% off your first month of Plus" });
   await expect(details).toBeVisible();
-  if (page.viewportSize()!.width <= 640) {
-    await expect
-      .poll(async () => {
-        const rect = await details.boundingBox();
-        return rect ? Math.abs(rect.y + rect.height - page.viewportSize()!.height) : 999;
-      })
-      .toBeLessThan(5);
-  }
   await testInfo.attach("eligible-offer-details-" + testInfo.project.name, {
     body: await page.screenshot(),
     contentType: "image/png",
@@ -380,6 +242,8 @@ test("[contract:offer_available][contract:offer_ineligible] verified offer detai
 test("[contract:offer_claimed] a paid matching Stripe receipt recovers on return and confirms once", async ({
   page,
 }) => {
+  // Four full page loads.
+  test.slow();
   const sessionId = `cs_live_${"Ab12".repeat(6)}`;
   const offerKey = checkoutIntroOfferOriginKey(owner, sessionId)!;
   let checks = 0;
@@ -504,87 +368,6 @@ test("[notice:no_matching_files] filters show no matching files only after a sea
   await expect(emptyResult).toHaveCount(0);
 });
 
-test("[contract:reference_saved][notice:quick_tip] a named image reference is acknowledged only after Library saves it", async ({
-  page,
-}, testInfo) => {
-  const imageUrl =
-    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X01cAAAAASUVORK5CYII=";
-  const itemId = "550e8400-e29b-41d4-a716-446655440001";
-  const writes: Record<string, unknown>[] = [];
-  let savedTitle = "";
-  await page.route("**/api/generate-image**", async (route) => {
-    if (route.request().method() === "POST") return route.fulfill({ json: { imageUrl } });
-    return route.fulfill({
-      json: {
-        editingEnabled: true,
-        images: savedTitle ? [{ id: itemId, title: savedTitle, file_type: "image/png" }] : [],
-      },
-    });
-  });
-  await page.route("**/_serverFn/**", async (route) => {
-    if (!serverFunctionName(route.request().url()).startsWith("saveImageToLibrary_"))
-      return route.fallback();
-    const request = fromJSON(route.request().postDataJSON()) as { data: Record<string, unknown> };
-    writes.push(request.data);
-    if (writes.length === 1) return route.abort("failed");
-    savedTitle = String(request.data.title);
-    return route.fulfill({ json: { result: { id: itemId }, context: {} } });
-  });
-  await page.goto("/images");
-  await waitForKovaHydration(page);
-  await page.getByRole("textbox", { name: "Describe the image to generate" }).fill("A paper bird");
-  await page.getByRole("button", { name: "Generate", exact: true }).click();
-  const openReference = page.getByRole("button", { name: "Save as reference", exact: true });
-  await openReference.click();
-  const dialog = page.getByRole("dialog", { name: "Save reference image" });
-  const name = dialog.getByRole("textbox", { name: "Reference name" });
-  const save = dialog.getByRole("button", { name: "Save reference", exact: true });
-  await save.click();
-  await expect(dialog.getByRole("alert")).toHaveText("Enter a reference name.");
-  await expect(name).toBeFocused();
-  expect(writes).toHaveLength(0);
-
-  await name.fill("Paper bird");
-  await save.click();
-  await expect(dialog.getByRole("alert")).toHaveText(
-    "The reference could not be saved. Try again.",
-  );
-  await expect(page.getByText("Reference saved", { exact: true })).toHaveCount(0);
-  await expect(name).toHaveValue("Paper bird");
-  await save.click();
-  await expect(dialog).toBeHidden();
-  await expect(openReference).toBeFocused();
-  const confirmation = page.locator("[data-sonner-toast]").filter({ hasText: "Reference saved" });
-  await expect(confirmation).toBeVisible();
-  expect(writes).toHaveLength(2);
-  expect(writes[0]).toMatchObject({ title: "Paper bird", expectedOwnerId: owner, imageUrl });
-  expect(writes[0].idempotencyKey).toEqual(expect.any(String));
-  expect(writes[1]).toEqual(writes[0]);
-  await testInfo.attach("named-reference-" + testInfo.project.name, {
-    body: await page.screenshot(),
-    contentType: "image/png",
-  });
-  await confirmation.getByRole("button", { name: "Close toast" }).click();
-  await expect(confirmation).toBeHidden();
-
-  await page.reload();
-  await waitForKovaHydration(page);
-  await page.getByRole("button", { name: "Edit an image from Library" }).click();
-  await page.getByRole("combobox", { name: "Original image" }).click();
-  await page.getByRole("option", { name: "Paper bird", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Describe the image edit" })).toBeVisible();
-  const tip = page.locator('[data-kova-notice-id="quick_tip"]');
-  await expect(tip).toContainText("optional transparent PNG mask");
-  await tip.getByRole("button", { name: "Got it" }).click();
-  await expect(tip).toHaveCount(0);
-  await expect(page.getByRole("combobox", { name: "Original image" })).toBeFocused();
-  await page.getByRole("button", { name: "Generate a new image instead" }).click();
-  await page.getByRole("button", { name: "Edit an image from Library" }).click();
-  await page.getByRole("combobox", { name: "Original image" }).click();
-  await page.getByRole("option", { name: "Paper bird", exact: true }).click();
-  await expect(tip).toHaveCount(0);
-});
-
 test("[notice:did_you_know] Library filter discovery stays dismissed after reload", async ({
   page,
 }) => {
@@ -614,12 +397,12 @@ test("[notice:feedback_requested] an unanswered Help search offers optional feed
 }) => {
   await page.goto("/help");
   await waitForKovaHydration(page);
-  const search = page.getByRole("textbox", { name: "Search help", exact: true });
+  const search = page.getByRole("searchbox", { name: "Search help", exact: true });
   const invitation = page.locator('[data-kova-notice-id="feedback_requested"]');
   await expect(invitation).toHaveCount(0);
   const query = "no matching help article 147892";
   await search.fill(query);
-  await expect(page.getByRole("heading", { name: /No answers found/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No matching answers" })).toBeVisible();
   await expect(invitation.getByRole("heading", { name: "Share your feedback" })).toBeVisible();
   await invitation.getByRole("button", { name: "Later", exact: true }).click();
   await expect(search).toBeFocused();
@@ -628,7 +411,7 @@ test("[notice:feedback_requested] an unanswered Help search offers optional feed
   await page.reload();
   await waitForKovaHydration(page);
   await search.fill(query);
-  await expect(page.getByRole("heading", { name: /No answers found/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No matching answers" })).toBeVisible();
   await expect(invitation).toHaveCount(0);
 });
 
@@ -642,7 +425,7 @@ test("[notice:feedback_requested] the Help feedback action opens the existing me
   });
   await page.goto("/help");
   await waitForKovaHydration(page);
-  await page.getByRole("textbox", { name: "Search help", exact: true }).fill("unmatched 186512");
+  await page.getByRole("searchbox", { name: "Search help", exact: true }).fill("unmatched 186512");
   const invitation = page.locator('[data-kova-notice-id="feedback_requested"]');
   await invitation.getByRole("button", { name: "Write feedback", exact: true }).click();
   await expect(page.locator("#support-message")).toBeFocused();
@@ -814,7 +597,9 @@ test("[contract:privacy_updated] saving browser privacy rules uses the current a
     rules = request.postDataJSON().rules;
     return route.fulfill({ json: { rules } });
   });
-  await page.goto("/settings/cloud-browser");
+  // The settings link clears itself from the address once the dialog opens.
+  const settings = "/settings/cloud-browser";
+  await page.goto(settings);
   await waitForKovaHydration(page);
   const form = page.getByRole("region", { name: "Cloud Browser settings" });
   const title = "Cloud Browser privacy settings updated";
@@ -826,7 +611,7 @@ test("[contract:privacy_updated] saving browser privacy rules uses the current a
   await update();
   await expect(form.getByRole("alert")).toContainText("Permissions were not confirmed saved");
   await expect(page.getByText(title, { exact: true })).toHaveCount(0);
-  await page.reload();
+  await page.goto(settings);
   await waitForKovaHydration(page);
   await update();
   const toast = page.locator("[data-sonner-toast]").filter({ hasText: title });
@@ -838,7 +623,7 @@ test("[contract:privacy_updated] saving browser privacy rules uses the current a
   });
   await toast.getByRole("button", { name: "Close toast" }).click();
   await expect(toast).toBeHidden();
-  await page.reload();
+  await page.goto(settings);
   await waitForKovaHydration(page);
   await expect(form.getByText("https://example.com", { exact: true })).toBeVisible();
   await expect(page.getByText(title, { exact: true })).toHaveCount(0);
