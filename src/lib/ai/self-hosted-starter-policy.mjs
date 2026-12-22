@@ -29,9 +29,8 @@ export function selfHostedStarterProfile(model, mode) {
     : null;
   const effort = consumerEffort(mode);
   if (!foundation || !effort) throw new Error("invalid_self_hosted_starter_profile");
-  const reviews = effort.id === "instant" ? 0
-    : effort.id === "ultra" ? 4
-    : Math.min(4, effort.reviews + 1);
+  const reviews =
+    effort.id === "instant" ? 0 : effort.id === "ultra" ? 4 : Math.min(4, effort.reviews + 1);
   return Object.freeze({
     ...foundation,
     model,
@@ -54,13 +53,12 @@ export function selfHostedStarterBudget(model, mode, inputTokens) {
     throw new Error("invalid_self_hosted_input_tokens");
   const p = selfHostedStarterProfile(model, mode);
   const noteTokens = p.reviewTokens * 4;
-  const reviewInputs = p.reviews * (inputTokens + 512)
-    + (p.parallel ? 0 : Math.max(0, p.reviews - 1) * noteTokens);
+  const reviewInputs =
+    p.reviews * (inputTokens + 512) + (p.parallel ? 0 : Math.max(0, p.reviews - 1) * noteTokens);
   const finalInput = inputTokens + p.reviews * noteTokens + (p.reviews ? 512 : 0);
   const input = reviewInputs + finalInput;
   const output = p.outputTokens + p.reviews * p.reviewTokens;
-  if (!Number.isSafeInteger(input + output))
-    throw new Error("self_hosted_budget_overflow");
+  if (!Number.isSafeInteger(input + output)) throw new Error("self_hosted_budget_overflow");
   return Object.freeze({
     inputTokens: input,
     outputTokens: output,

@@ -26,7 +26,10 @@ test("starter modes reserve every same-checkpoint review and final synthesis", (
     }
     assert.equal(selfHostedStarterProfile(model, "ultra").reviews, 4);
     assert.equal(selfHostedStarterProfile(model, "max").parallel, false);
-    assert.deepEqual(selfHostedStarterProfile(model, "medium"), selfHostedStarterProfile(model, "thinking"));
+    assert.deepEqual(
+      selfHostedStarterProfile(model, "medium"),
+      selfHostedStarterProfile(model, "thinking"),
+    );
   }
   assert.equal(configurations, 18);
 });
