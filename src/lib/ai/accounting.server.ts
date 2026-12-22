@@ -78,6 +78,7 @@ export async function getGenerationTokenHeadroom(input: {
   signal?: AbortSignal;
 }): Promise<{
   tokenLimit: number;
+  availableUsd?: number;
   limitingQuota:
     "daily_tokens" | "monthly_tokens" | "monthly_cost" | "weekly_cost" | "five_hour_cost";
 }> {
@@ -120,6 +121,7 @@ export async function getGenerationTokenHeadroom(input: {
           Number.MAX_SAFE_INTEGER,
           Math.floor((remaining[0].available * 1_000_000) / rate),
         ),
+        availableUsd: remaining[0].available,
         limitingQuota: remaining[0].quota as "monthly_cost" | "weekly_cost" | "five_hour_cost",
       };
     }

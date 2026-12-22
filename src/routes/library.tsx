@@ -475,6 +475,8 @@ function LibraryPage() {
   useEffect(() => {
     const requests = pageRequests.current;
     return () => {
+      // Invalidate the load before aborting so its rejection cannot toast on the next route.
+      loadGenerationRef.current += 1;
       lifecycleGenerationRef.current += 1;
       bulkDeleteRef.current = null;
       retryReturnRef.current = null;
@@ -2051,12 +2053,7 @@ function LibraryPage() {
               {selected.length} selected from loaded items. This does not select the entire Library.
             </span>
             <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="ghost"
-
-                onClick={() => setSelected([])}
-              >
+              <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
                 Clear
               </Button>
 
@@ -2064,7 +2061,6 @@ function LibraryPage() {
                 type="button"
                 size="sm"
                 variant="outline"
-
                 disabled={!principalReady || folderBusy || bulkDeleteBusy || loading}
                 onClick={(event) => {
                   if (!principal || !principalReady || libraryCleared || !selected.length) return;
@@ -2085,7 +2081,6 @@ function LibraryPage() {
               <Button
                 size="sm"
                 variant="outline"
-
                 onClick={() => {
                   if (!favoritesReady || !favoritesKey) return;
                   const next = new Set(visibleFavorites);
@@ -2103,7 +2098,6 @@ function LibraryPage() {
               <Button
                 size="sm"
                 variant="outline"
-
                 onClick={() =>
                   void (async () => {
                     const owner = userKey,
@@ -2152,7 +2146,6 @@ function LibraryPage() {
               <Button
                 size="sm"
                 variant="destructive"
-
                 disabled={folderBusy || bulkDeleteBusy}
                 onClick={(event) => void deleteSelected(false, selected, event.currentTarget)}
               >
@@ -2471,7 +2464,6 @@ function LibraryPage() {
                         <Button
                           size="sm"
                           variant="outline"
-
                           onClick={() => void copyItemLink(visiblePreviewItem)}
                         >
                           <LinkIcon aria-hidden="true" className="h-4 w-4" /> Copy link
@@ -2480,7 +2472,6 @@ function LibraryPage() {
                       <Button
                         size="sm"
                         variant="outline"
-
                         onClick={() => reuseInChat(visiblePreviewItem)}
                       >
                         Use in chat

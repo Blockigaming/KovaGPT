@@ -51,6 +51,9 @@ for (const [label, colors, expected] of [
     });
     const cells = [...html.matchAll(/<td\b[^>]*style="([^"]*)"[^>]*>(.*?)<\/td>/g)];
     assert.equal(cells.length, 2);
+    assert.equal([...html.matchAll(/<table\b/g)].length, 1);
+    assert.match(html, /title="Low · score: -8"/);
+    assert.match(html, /title="High · score: 12"/);
     assert.deepEqual(
       cells.map((cell) => cell[2]),
       ["-8", "12"],

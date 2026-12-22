@@ -255,3 +255,85 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+
+/* Keep the entire handoff as a single keyboard-accessible action. */
+.kova-response-browser-card {
+  display: grid;
+  gap: 12px;
+  inline-size: min(100%, 360px);
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-secondary, var(--muted));
+}
+.kova-response-browser-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+}
+.kova-response-browser-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  flex: none;
+}
+.kova-response-browser-availability {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: 0;
+  inline-size: 9px;
+  block-size: 9px;
+  background: #16a34a;
+  border-radius: 50%;
+}
+.kova-response-browser-details {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-inline-size: 0;
+}
+.kova-response-browser-title {
+  font-weight: 600;
+}
+.kova-response-browser-subtitle {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.kova-response-browser-preview {
+  display: grid;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--background);
+}
+.kova-response-browser-preview img,
+.kova-response-browser-preview-message {
+  display: grid;
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  place-items: center;
+  object-fit: contain;
+  color: var(--muted-foreground);
+  text-align: center;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.kova-response-browser-preview .kova-response-browser-action {
+  display: grid;
+  min-block-size: 44px;
+  place-items: center;
+  padding-inline: 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kova-response-browser-card {
+    transition: none;
+  }
+}

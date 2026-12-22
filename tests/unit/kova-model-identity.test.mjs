@@ -121,7 +121,7 @@ test("chat and isolated tool planning receive the same server-resolved identity"
   assert.equal(
     (
       source.match(
-        /buildCurrentDateInstruction\(timezone, locale\) \+\s+modelIdentityInstructions/g,
+        /buildCurrentDateInstruction\(timezone, locale(?:, lastText)?\) \+\s+modelIdentityInstructions/g,
       ) ?? []
     ).length,
     2,

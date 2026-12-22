@@ -1,4 +1,9 @@
-import { confirmChatDeletionIfDrawer, revealContinueWorking, revealSidebar } from "./current-ui";
+import {
+  confirmChatDeletionIfDrawer,
+  expectTaskToolbar,
+  revealContinueWorking,
+  revealSidebar,
+} from "./current-ui";
 import { test, expect, type Page } from "@playwright/test";
 import { coreFixture } from "./core-app-fixture";
 import { functionNames } from "./actual-app-fixture";
@@ -71,23 +76,10 @@ test("Scheduled task editor is compact and consistently rounded", async ({ page 
     return route.fallback();
   });
   await visit(page, "/scheduled-tasks");
-  // The read-only loading shell shares the placeholder but has no accessible label.
-  const search = page.getByRole("textbox", { name: "Search scheduled tasks", exact: true });
-  const filter = page.getByRole("tablist", { name: "Task filters" });
-  await expect(search).toBeEditable();
-  await expect(filter).toBeVisible();
-  await expect
-    .poll(async () => {
-      const [field, tabs] = await Promise.all([search.boundingBox(), filter.boundingBox()]);
-      return field && tabs && field.height > 0 && tabs.height > 0
-        ? Math.abs(field.height - tabs.height)
-        : Infinity;
-    })
-    .toBeLessThanOrEqual(1);
-  await page
-    .getByRole("button", { name: /new task|create task|new scheduled task/i })
-    .first()
-    .click();
+  await expectTaskToolbar(page);
+  const create = page.getByRole("button", { name: "New scheduled task", exact: true });
+  await expect(create).toBeEnabled();
+  await create.click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(
     page.getByText(/Saved chat or uploaded context|Connected sources and event filters/),

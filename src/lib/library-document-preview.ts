@@ -287,6 +287,7 @@ export async function loadLibraryPdfPreview(
     },
     scope.signal,
     dependencies?.loadRenderer,
+    false, // Validate saved originals before starting a renderer.
   );
 }
 
@@ -295,6 +296,7 @@ export async function loadPdfPreview(
   readPdf: (signal: AbortSignal) => Promise<Blob>,
   signal: AbortSignal,
   loadRenderer?: PreviewDependencies["loadRenderer"],
+  startRendererEarly = true,
 ): Promise<LibraryPdfPreview> {
   const controller = new AbortController();
   let renderer: PreviewRenderer | undefined;
@@ -341,28 +343,42 @@ export async function loadPdfPreview(
     check();
     await boundedOperation(
       (async () => {
-        const blob = await readPdf(controller.signal);
-        check();
-        if (
-          blob.type !== "application/pdf" ||
-          blob.size < 8 ||
-          blob.size > LIBRARY_PDF_PREVIEW_LIMITS.bytes
-        )
-          throw new LibraryPreviewError("PDF preview requires a valid original PDF up to 10 MB.");
-        const bytes = new Uint8Array(await blob.arrayBuffer());
-        check();
-        if (!/^%PDF-(?:1\.[0-7]|2\.0)/u.test(new TextDecoder().decode(bytes.subarray(0, 8))))
-          throw new LibraryPreviewError("The original file is not a supported PDF.");
-        const loadedRenderer = loadRenderer
-          ? await loadRenderer()
-          : await (await import("./library-pdf-renderer")).createLibraryPdfRenderer();
-        // A late dynamic import must not leave a worker running after a scope change.
-        if (destroyed || signal.aborted) {
-          loadedRenderer.destroy();
+        const readBytes = async () => {
+          const blob = await readPdf(controller.signal);
           check();
-        }
-        renderer = loadedRenderer;
-        loadingTask = renderer.getDocument(
+          if (
+            blob.type !== "application/pdf" ||
+            blob.size < 8 ||
+            blob.size > LIBRARY_PDF_PREVIEW_LIMITS.bytes
+          )
+            throw new LibraryPreviewError("PDF preview requires a valid original PDF up to 10 MB.");
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          check();
+          if (!/^%PDF-(?:1\.[0-7]|2\.0)/u.test(new TextDecoder().decode(bytes.subarray(0, 8))))
+            throw new LibraryPreviewError("The original file is not a supported PDF.");
+          return bytes;
+        };
+        const prepareRenderer = async () => {
+          check();
+          const loadedRenderer = loadRenderer
+            ? await loadRenderer()
+            : await (await import("./library-pdf-renderer")).createLibraryPdfRenderer();
+          // A late dynamic import must not leave a worker running after a scope change.
+          if (destroyed || signal.aborted) {
+            loadedRenderer.destroy();
+            check();
+          }
+          renderer = loadedRenderer;
+          return loadedRenderer;
+        };
+        // Generated documents can start the dedicated worker while the exporter
+        // loads fonts and produces bytes. Parsing still waits for validation,
+        // and the existing deadline and abort controller cover both operations.
+        const [bytes, preparedRenderer]: [Uint8Array, PreviewRenderer] = startRendererEarly
+          ? await Promise.all([readBytes(), prepareRenderer()])
+          : [await readBytes(), await prepareRenderer()];
+        check();
+        loadingTask = preparedRenderer.getDocument(
           {
             data: bytes,
             disableFontFace: true,

@@ -12,14 +12,19 @@ test("sidebar and rail stay square while menus remain rounded and usable", async
   await waitForKovaHydration(page);
   const sidebar = page.getByRole("navigation", { name: "Primary navigation", exact: true });
   const corners = ["top-left", "top-right", "bottom-left", "bottom-right"];
-  for (const corner of corners) {
-    await expect(sidebar).toHaveCSS(`border-${corner}-radius`, "0px");
-  }
-  await expect(sidebar).toHaveCSS("background-color", "rgb(41, 41, 41)");
+  const workspaceColor = await page
+    .getByRole("main")
+    .evaluate((main) => getComputedStyle(main).backgroundColor);
+  await expect(sidebar).toHaveCSS("background-color", workspaceColor);
   await expect(sidebar.locator(".kova-sidebar-header")).toHaveCSS(
     "background-color",
-    "rgb(41, 41, 41)",
+    workspaceColor,
   );
+  await expect(sidebar).toHaveCSS("border-top-right-radius", "0px");
+  await expect(sidebar).toHaveCSS("border-inline-end-width", "1px");
+  for (const corner of ["top-left", "top-right", "bottom-left", "bottom-right"]) {
+    await expect(sidebar).toHaveCSS(`border-${corner}-radius`, "0px");
+  }
   const search = sidebar.getByRole("button", { name: "Search chats", exact: true });
   const collapse = sidebar.getByRole("button", { name: "Collapse sidebar", exact: true });
   await expect(search).toBeVisible();
@@ -89,10 +94,12 @@ test("sidebar and rail stay square while menus remain rounded and usable", async
 
   await sidebar.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   const rail = page.getByRole("navigation", { name: "Collapsed navigation", exact: true });
-  await expect(rail).toHaveCSS("background-color", "rgb(41, 41, 41)");
-  for (const corner of corners) {
-    await expect(rail).toHaveCSS(`border-${corner}-radius`, "0px");
-  }
+  await expect(rail).toHaveCSS("background-color", workspaceColor);
+  await expect(rail).toHaveCSS("border-inline-end-width", "1px");
+  await expect(rail).toHaveCSS("border-top-left-radius", "0px");
+  await expect(rail).toHaveCSS("border-bottom-left-radius", "0px");
+  await expect(rail).toHaveCSS("border-top-right-radius", "0px");
+  await expect(rail).toHaveCSS("border-bottom-right-radius", "0px");
   await rail.getByRole("button", { name: "Account menu", exact: true }).click();
   const accountMenu = page.locator(".kova-profile-menu");
   await expect(accountMenu).toBeVisible();

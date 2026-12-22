@@ -20,7 +20,7 @@ import { TaskCreatedBubble } from "./TaskCreatedBubble";
 import { ChatTextAttachment } from "./ChatTextAttachment";
 import { HistoricalLibraryAttachment } from "./HistoricalLibraryAttachment";
 import { ChatImage, type ChatImageActions } from "./ChatImage";
-import { prepareChatImageAttachment } from "@/lib/chat-image-actions";
+import { prepareChatComposer, prepareChatImageAttachment } from "@/lib/chat-image-actions";
 import type { ResultDescriptor } from "./ArtifactEditor";
 import { splitGenerativeContent, type GenerativeWidget } from "@/lib/generative-ui.mjs";
 import { GenerativeCanvas } from "./generative-ui/GenerativeCanvas";
@@ -151,9 +151,11 @@ function cleanAssistantText(text: string): string {
 
 function ChatMessageInner({
   message: originalMessage,
+  fileRequest,
   streaming: generating,
   voiceReveal,
   onFollowUp,
+  onResumeBrowser,
   interactiveDisabledReason,
   onDraftPrompt,
   onRetry,
@@ -175,12 +177,14 @@ function ChatMessageInner({
   showAdvertisement = false,
 }: {
   message: Message;
+  fileRequest?: string;
   showAdvertisement?: boolean;
   streaming?: boolean;
   voiceReveal?: { ownerId: string; chatId: string; messageId: string; fraction: number } | null;
   /** Request start time survives chat navigation while the response remains active. */
   /** Executes an explicit editor improvement request. */
   onFollowUp?: (prompt: string) => boolean | void;
+  onResumeBrowser?: (sessionId: string, followLinks?: boolean) => boolean;
   interactiveDisabledReason?: string;
   /** Preserves the composer draft; invoke the returned focus handoff after dismissing a popup. */
   onDraftPrompt?: (prompt: string) => (() => void) | undefined;
@@ -265,6 +269,7 @@ function ChatMessageInner({
             scope: JSON.stringify([principal, chatId, message.id]),
             temporary,
             prepareAdd: () => prepareChatImageAttachment(principal, chatId),
+            prepareComment: () => prepareChatComposer(principal, chatId),
           }
         : undefined,
     [chatId, isSignedIn, message.id, principal, principalResolved, temporary, userKey],
@@ -580,8 +585,8 @@ function ChatMessageInner({
   // (including malformed or still-streaming blocks) stays ordinary markdown.
   const submitInteractive = onFollowUp ?? undefined;
   const responseFiles = useMemo(
-    () => (isUser ? [] : extractResponseFiles(message.content)),
-    [isUser, message.content],
+    () => (isUser ? [] : extractResponseFiles(message.content, fileRequest)),
+    [isUser, message.content, fileRequest],
   );
   const openFile = useCallback(
     (file: ResponseFile, trigger?: HTMLElement) => {
@@ -611,6 +616,8 @@ function ChatMessageInner({
         key={k}
         onOpenFile={onOpenResult ? openFile : undefined}
         fileInterrupted={!streaming}
+        allowInlineApps={!isUser && !streaming}
+        fileRequest={fileRequest}
         sources={message.sources}
         onSourceClick={openSource}
         onSaveImage={saveResponseImage}
@@ -1135,6 +1142,13 @@ function ChatMessageInner({
                   ownerId={userKey}
                   chatId={chatId}
                   messageId={message.id}
+                  onResumeBrowser={onResumeBrowser}
+                  handoff={
+                    !streaming &&
+                    /\b(?:sign[ -]?in|log[ -]?in|take (?:over|control)|manual approval)\b/i.test(
+                      cleanedResponse,
+                    )
+                  }
                 />
               </Suspense>
             )}
