@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { SIDEBAR_DRAWER_QUERY } from "../../src/lib/sidebar-viewport.ts";
 
 const read = (path) => readFileSync(path, "utf8");
 const topbar = read("src/components/MobileTopBar.tsx");
@@ -31,7 +32,7 @@ test("chat and shared-shell Open menu callbacks open the sidebar across tablet b
   assert.match(topbar, /onClick=\{onOpenSidebar\}\s*aria-label="Open menu"/);
   for (const path of ["src/routes/index.tsx", "src/components/AppShell.tsx"]) {
     const callback = menuCallback(path);
-    for (const width of [375, 767, 768, 769, 820, 1023]) {
+    for (const width of [375, 767, 768, 769, 820, 1023, 1024, 1366]) {
       for (const controllerPresent of [false, true]) {
         let open = false;
         const events = [];
@@ -69,12 +70,15 @@ test("chat and shared-shell Open menu callbacks open the sidebar across tablet b
   }
 });
 
-test("mobile menu, sidebar geometry, and modal behavior share the 1024px desktop boundary", () => {
+test("sidebar geometry and modal behavior share the touch and narrow viewport query", () => {
   assert.match(topbar, /<header[\s\S]*?className="[^"]*lg:hidden"/);
-  assert.match(sidebar, /matchMedia\("\(max-width: 1023px\)"\)/);
+  assert.match(sidebar, /matchMedia\(SIDEBAR_DRAWER_QUERY\)/);
   const geometry = read("src/styles/sidebar-core.css");
-  assert.match(geometry, /@media \(max-width: 1023px\)/);
-  assert.match(geometry, /position: fixed;/);
+  assert.ok(
+    geometry.includes(
+      `@media ${SIDEBAR_DRAWER_QUERY} {\n  .kova-sidebar[data-kova-core-sidebar] {\n    position: fixed;`,
+    ),
+  );
   assert.match(geometry, /transform: translateX\(-100%\)/);
   assert.doesNotMatch(sidebar, /max-md:|md:!w-0|max-width: 767px/);
 });
@@ -112,9 +116,11 @@ for (const [width, mobileViewport, open] of [
   [1440, false, true],
   [390, false, false],
 ]) {
-  test(`chat Search opens one dialog at ${width}px with stale mobile=${mobileViewport}, open=${open}`, () => {
+  test(`workspace Search uses the actual ${width}px viewport with stale mobile=${mobileViewport}, open=${open}`, () => {
     const events = [];
     const toggle = () => events.push("close");
+    const searchReturnFocusRef = { current: null };
+    const trigger = { id: "sidebar-search" };
     const activate = workspaceSearchCallback({
       window: {
         matchMedia: (query) => {
@@ -127,14 +133,14 @@ for (const [width, mobileViewport, open] of [
       onToggle: toggle,
       swipeToggleRef: { current: toggle },
       cancelPendingSelection: () => events.push("cancel-pending-selection"),
-      onOpenWorkspaceSearch: () => events.push("workspace-search"),
-      setSearchOpen: (update) =>
-        events.push(update(false) ? "chat-dialog-open" : "chat-dialog-close"),
+      searchReturnFocusRef,
+      setSearchOpen: (value) => events.push(["search", value]),
     });
-    activate();
+    activate({ currentTarget: trigger });
+    assert.equal(searchReturnFocusRef.current, trigger);
     assert.deepEqual(
       events,
-      ["cancel-pending-selection", "chat-dialog-open"],
+      ["cancel-pending-selection", ["search", true]],
       "Search preserves the chosen sidebar state at every breakpoint",
     );
   });

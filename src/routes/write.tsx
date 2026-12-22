@@ -453,7 +453,10 @@ function WritePage() {
 
   return (
     <AppShell>
-      <div
+      <main
+        id="main-content"
+        tabIndex={-1}
+        aria-label="Writing editor"
         data-ui-reference="claude.artifacts.document"
         className="kova-tool-page mx-auto flex h-full w-full max-w-4xl flex-col px-4 py-6 sm:px-8 sm:py-10"
         aria-busy={!documentReady}
@@ -477,7 +480,10 @@ function WritePage() {
             aria-label="Document title"
           />
           <div className="hidden text-xs text-muted-foreground sm:block">
-            {words.toLocaleString()} words · {chars.toLocaleString()} chars · ~{readMin} min read
+            {/* An empty page has no reading time, and one word is not "words". */}
+            {words.toLocaleString()} {words === 1 ? "word" : "words"} · {chars.toLocaleString()}{" "}
+            {chars === 1 ? "char" : "chars"}
+            {words > 0 ? ` · ~${readMin} min read` : ""}
           </div>
         </div>
 
@@ -488,7 +494,7 @@ function WritePage() {
           {actionButton("expand", "Expand")}
           {actionButton("continue", "Continue")}
           {actionButton("outline", "Outline")}
-          <div className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-background py-0.5 pl-2 pr-1">
+          <div className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-background py-0.5 pl-1 pr-1">
             <SearchablePicker
               options={TONE_OPTIONS}
               value={tone}
@@ -496,7 +502,7 @@ function WritePage() {
               onValueChange={setTone}
               searchLabel="Search tones"
               emptyText="No tones found."
-              className=" min-w-11  bg-background  py-1 text-xs text-foreground"
+              className="min-w-11 rounded-full border-0 bg-background py-1 text-xs text-foreground hover:bg-accent"
               aria-label="Tone"
             />
             <Button
@@ -531,7 +537,8 @@ function WritePage() {
             value={custom}
             disabled={!documentReady}
             onChange={(e) => setCustom(e.target.value)}
-            placeholder="Custom instruction - e.g. 'rewrite as a cover letter'"
+            placeholder="Tell Kova how to rewrite it"
+            aria-label="Custom instruction"
             className=" flex-1  border border-border bg-background   text-sm outline-none focus:border-foreground/40"
           />
           <Button
@@ -697,7 +704,7 @@ function WritePage() {
           destructive
           onConfirm={clearAll}
         />
-      </div>
+      </main>
     </AppShell>
   );
 }

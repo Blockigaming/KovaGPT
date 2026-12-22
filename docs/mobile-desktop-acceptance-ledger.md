@@ -2,6 +2,8 @@
 
 Source: owner attachment, November 8, 2026. This preserves all 436 requirements.
 
+**Current scope: the web interface rows are delivered by the main branch, whose newer composer, Voice, image viewer and sidebar replace the versions first written for this ledger. PR #631 carries the desktop workspace and browser, the optional browser extension, and the native preview apps.**
+
 **Status: every row has a review disposition; acceptance remains incomplete.** PR #631 is the review target. Production remains unchanged. A row awaiting review is not accepted or verified. Native/conditional rows require capability and device checks. This branch includes unsigned iOS, Android and desktop targets; the presence of those targets does not establish that CarPlay, background voice or other unfinished integrations work.
 
 The existing product contract remains authoritative for permissions, billing, account isolation, model eligibility, and the five response actions. No purchases or live model requests are part of UI verification.

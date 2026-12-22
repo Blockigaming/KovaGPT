@@ -1,6 +1,7 @@
-import * as sketchMention from "../../src/lib/composer-sketch-mention.mjs";
+import * as webAudioSink from "../../src/lib/voice/webaudio-sink.mjs";
+import * as linkPreview from "../../src/lib/link-preview.mjs";
 import * as keyboardInset from "../../src/lib/composer-keyboard-inset.mjs";
-import * as consumerModelSelection from "../../src/lib/consumer-model-selection.mjs";
+import * as kovaNative from "../../src/lib/kova-native.ts";
 import * as pdfMetadata from "../../src/lib/document-extraction/pdf-metadata.mjs";
 import * as localAttachments from "../../src/lib/composer-local-attachments.mjs";
 import assert from "node:assert/strict";
@@ -83,6 +84,14 @@ function fixture(
     ...initial,
   };
   const react = {
+    useImperativeHandle() {},
+    useCallback(callback, dependencies) {
+      const index = cursor++;
+      const previous = hooks[index];
+      if (!previous || dependencies.some((value, i) => !Object.is(value, previous.dependencies[i])))
+        hooks[index] = { callback, dependencies };
+      return hooks[index].callback;
+    },
     useRef(value) {
       const index = cursor++;
       hooks[index] ??= { current: value };
@@ -100,13 +109,41 @@ function fixture(
       ];
     },
     useEffect() {},
+    useCallback: (callback) => callback,
     useSyncExternalStore: () => true,
     lazy: (loader) => String(loader).match(/Composer[A-Za-z]+/)?.[0] ?? "Lazy",
     Suspense: "Suspense",
   };
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
-    "@/lib/composer-sketch-mention.mjs": sketchMention,
+    "./ChatOutputTemplates": { ChatOutputTemplates: "ChatOutputTemplates" },
+    "@/lib/chat-output-templates": {
+      chatOutputTypes: {
+        docx: { label: "document" },
+        pptx: { label: "presentation" },
+        xlsx: { label: "spreadsheet" },
+      },
+    },
+    "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
+    "./AttachmentPreviewMobile": Object.fromEntries(
+      ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
+        (name) => [name, () => null],
+      ),
+    ),
+    "@/lib/chat-image-actions": {},
+    "@/components/TypedFilePreview": {
+      TypedFilePreview: () => null,
+      FileAttachmentThumbnail: () => null,
+    },
+    "@/hooks/use-library-file-preview": {
+      useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
+    },
+    "@/components/LinkPreviewChip": { LinkPreviewChip: "LinkPreviewChip" },
+    "@/components/PastedTextCard": { PastedTextCard: "PastedTextCard" },
+    "@/components/ChatGoalRow": { ChatGoalRow: "ChatGoalRow" },
+    "@/lib/localization": { t: (text) => text },
+    "@/lib/link-preview.mjs": linkPreview,
+    "@/lib/voice/webaudio-sink.mjs": webAudioSink,
     "@/lib/document-extraction/client": {
       extractDocumentFile: async () => {
         reads.push("document reader");
@@ -117,6 +154,8 @@ function fixture(
     "@/lib/document-extraction/pdf-metadata.mjs": pdfMetadata,
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
+    "@/lib/consumer-model-selection.mjs": { CONSUMER_MODELS: [] },
+    "@/components/HelpSupportForm": { HelpSupportForm: "HelpSupportForm" },
     "lucide-react": {},
     "@/components/ui/ExpandViewIcon": { ExpandViewIcon: "ExpandViewIcon" },
     "@tanstack/react-router": {
@@ -130,7 +169,7 @@ function fixture(
     },
     "@/lib/composer-local-attachments.mjs": localAttachments,
     "@/lib/composer-keyboard-inset.mjs": keyboardInset,
-    "@/lib/consumer-model-selection.mjs": consumerModelSelection,
+    "@/lib/kova-native": kovaNative,
     "@/lib/composer-preferences": { useSharedSendOnEnter: () => true },
     "@/lib/limits": {
       tryUseUpload: (limit) => {
@@ -141,6 +180,7 @@ function fixture(
     "@/lib/modes": { DAILY_UPLOAD_LIMIT_BY_TIER: { free: 2 } },
     "@/lib/composer-keyboard.mjs": {},
     "@/lib/dialog-return-focus": { restoreDialogFocus() {} },
+    "@/lib/observe-element-width": { observeElementWidth() {} },
     "@/lib/composer-paste": { prepareComposerPaste: (plain) => plain },
     sonner: { toast: { error() {}, message() {} } },
     "@/hooks/use-library-attachment-auto-save": {
@@ -165,9 +205,13 @@ function fixture(
     "ComposerPluginList",
   ])
     modules[`@/components/${name}`] = { [name]: name };
+  modules["@/components/HomeAutocompleteHost"] = { default: () => null };
+  modules["@/components/ComposerPluginList"].useComposerPluginConnections = () => ({});
+  modules["@/lib/conversation-limits.mjs"] = {};
+  modules["@/lib/preload-conversation-view"] = {};
   for (const [module, names] of [
     ["dialog", ["Dialog", "DialogContent", "DialogHeader", "DialogTitle", "DialogDescription"]],
-    ["popover", ["Popover", "PopoverContent", "PopoverTrigger"]],
+    ["popover", ["Popover", "PopoverContent", "PopoverTrigger", "PopoverAnchor"]],
     ["select", ["Select", "SelectContent", "SelectItem", "SelectTrigger", "SelectValue"]],
   ])
     modules[`@/components/ui/${module}`] = Object.fromEntries(names.map((name) => [name, name]));
@@ -251,7 +295,12 @@ function fixture(
     offer: () => nodes(tree).find((node) => node.type === "ComposerPasteOffer")?.props,
     input: () => nodes(tree).find((node) => node.type === "textarea").props,
     async click(label) {
-      await button(label).onClick();
+      await button(label).onClick({
+        detail: 0,
+        currentTarget: { isConnected: true, focus() {} },
+        preventDefault() {},
+        stopPropagation() {},
+      });
       await flush();
     },
     async update(next) {
@@ -290,7 +339,7 @@ for (const entry of [
     const f = fixture();
     const file = f.file();
     let prevented = false;
-    if (entry === "picker") await f.click("Files");
+    if (entry === "picker") await f.click("Add photos & files");
     if (entry === "file input")
       await f
         .nodes()
@@ -342,7 +391,7 @@ test("guest pasted-text attachment requires sign-in but ordinary text pasting re
   await f.root().onPaste(paste("Normal text"));
   assert.equal(prevented, false);
   assert.equal(f.signIn(), undefined);
-  await f.root().onPaste(paste("x".repeat(10_001)));
+  await f.root().onPaste(paste("x".repeat(40_001)));
   await f.flush();
   f.button("Inspect pending pasted text").onClick({ currentTarget: {} });
   await f.flush();
@@ -355,7 +404,7 @@ test("guest pasted-text attachment requires sign-in but ordinary text pasting re
 
 test("signed-in file selection, reads and drawing creation keep working", async () => {
   const f = fixture({}, { isLoaded: true, user: { id: "owner-a" } });
-  await f.click("Files");
+  await f.click("Add photos & files");
   assert.deepEqual(f.choosers, ["Choose files"]);
   assert.equal(await f.drawing().onAttach([f.file()]), true);
   await f.flush();
@@ -393,13 +442,13 @@ test("guest attachment or image-tool submission is stopped before sending", asyn
     assert.ok(f.signIn());
   }
   const f = fixture();
-  await f.click("Create Image");
+  await f.click("Create an image");
   assert.ok(f.signIn());
   assert.deepEqual(f.toolChanges, []);
 });
 
-test("guest phone Photos and Camera require sign-in before the native chooser", async () => {
-  for (const action of ["Photos", "Camera", "Files"]) {
+test("guest phone attachment action requires sign-in before the native chooser", async () => {
+  for (const action of ["Add photos & files"]) {
     const f = fixture(
       {},
       { isLoaded: true, user: null },
@@ -422,14 +471,14 @@ test("signed-in pasted-text attachment remains available without replacing the d
   await f.root().onPaste({
     clipboardData: {
       files: [],
-      getData: (kind) => (kind === "text/plain" ? "x".repeat(10_001) : ""),
+      getData: (kind) => (kind === "text/plain" ? "x".repeat(40_001) : ""),
     },
     preventDefault() {},
   });
   await f.flush();
   assert.deepEqual(f.quotas, []);
   assert.equal(f.attachmentChanges.at(-1)[0].name, "pasted-text.txt");
-  assert.equal(f.attachmentChanges.at(-1)[0].textContent, "x".repeat(10_001));
+  assert.equal(f.attachmentChanges.at(-1)[0].textContent, "x".repeat(40_001));
   assert.deepEqual(f.saves, []);
   assert.equal(f.input().value, "Keep my draft");
   assert.equal(f.signIn(), undefined);
@@ -504,6 +553,48 @@ test("historical PDF text without structured metadata never gains inferred count
   assert.equal(await inspect(f, "Historic.pdf.extracted.txt"), undefined);
   assert.match(text(f.nodes()), /Saved text-only records do not retain PDF page metadata/);
   assert.equal(f.attachmentChanges.length, 0);
+});
+
+test("an open file preview follows its completed read and hides after removal or an account transition", async () => {
+  const pending = {
+    clientId: "44444444-4444-4444-8444-444444444444",
+    kind: "text_file",
+    name: "pending.csv",
+    dataUrl: "",
+    status: "uploading",
+  };
+  const f = fixture({ attachments: [pending] }, { isLoaded: true, user: { id: "owner-a" } });
+  await f.click("Inspect pending.csv");
+  assert.equal(
+    f.nodes().some((node) => node.props.source?.text),
+    false,
+  );
+  const complete = {
+    ...pending,
+    status: "complete",
+    textContent: "product,quantity\nNotebook,4",
+    fileType: "text/csv",
+  };
+  await f.update({ attachments: [complete] });
+  const source = f.nodes().find((node) => node.props.scope && node.props.source)?.props.source;
+  assert.equal(source?.text, complete.textContent);
+  await f.account({ isLoaded: true, user: { id: "owner-b" } });
+  assert.equal(
+    f.nodes().some((node) => node.props.scope && node.props.source),
+    false,
+  );
+  await f.account({ isLoaded: true, user: { id: "owner-a" } });
+  assert.equal(
+    f.nodes().some((node) => node.props.scope && node.props.source),
+    false,
+    "A→B→A must not reopen the prior preview",
+  );
+  await f.click("Inspect pending.csv");
+  await f.update({ attachments: [] });
+  assert.equal(
+    f.nodes().some((node) => node.props.scope && node.props.source),
+    false,
+  );
 });
 
 test("signed-in PDF upload carries real page observations into preview and saves the unchanged original extraction once", async () => {
@@ -636,26 +727,13 @@ for (const [label, tool] of [
     }
   });
 
-  test(`guests cannot select or submit ${label}, including a queued draft`, async () => {
+  test(`guests cannot select or submit ${label}`, async () => {
     const f = fixture();
     assert.deepEqual(f.toolChanges, []);
     const submitted = fixture({ selectedTool: tool });
     await submitted.click("Send message");
     assert.ok(submitted.signIn());
     assert.deepEqual(submitted.submittedTools, []);
-    const queued = [];
-    const next = fixture({
-      selectedTool: tool,
-      isStreaming: true,
-      onSendNext: (value) => {
-        queued.push(value);
-        return true;
-      },
-    });
-    await next.click("Send next");
-    assert.ok(next.signIn());
-    assert.deepEqual(queued, []);
-    assert.equal(next.input().value, "Keep my draft");
   });
 }
 
@@ -717,85 +795,30 @@ test("removing a file also blocks a stale Send callback and queued file analysis
   );
   const staleSend = f.button("Send message").onClick;
   await f.click("Remove Data.csv");
-  staleSend();
+  staleSend({ detail: 0 });
   await f.flush();
   assert.deepEqual(f.submittedTools, []);
   assert.match(text(f.nodes()), /Attach a text file/);
-  const queued = [];
-  const next = fixture(
-    {
-      selectedTool: "file_analysis",
-      attachments: [attachment],
-      isStreaming: true,
-      onSendNext: (tool) => {
-        queued.push(tool);
-        return true;
-      },
-    },
-    { isLoaded: true, user: { id: "owner-a" } },
-  );
-  const staleNext = next.button("Send next").onClick;
-  await next.click("Remove Data.csv");
-  staleNext();
-  await next.flush();
-  assert.deepEqual(queued, []);
-  await next.update({ attachments: [attachment] });
-  await next.click("Send next");
-  assert.deepEqual(queued, ["file_analysis"]);
 });
 
-test("image selection toggles off and data analysis queues without any file or new allowance", async () => {
+test("image selection toggles off", async () => {
   const f = fixture({}, { isLoaded: true, user: { id: "owner-a" } });
-  await f.click("Create Image");
-  await f.click("Create Image");
+  await f.click("Create an image");
+  await f.click("Create an image");
   assert.deepEqual(f.toolChanges, ["image", null]);
   await f.click("Send message");
   assert.deepEqual(f.submittedTools, [null]);
-  const queued = [];
-  const next = fixture(
-    {
-      selectedTool: "data_analysis",
-      isStreaming: true,
-      onSendNext: (tool) => {
-        queued.push(tool);
-        return true;
-      },
-    },
-    { isLoaded: true, user: { id: "owner-a" } },
-  );
-  await next.click("Send next");
-  assert.deepEqual(queued, ["data_analysis"]);
-  assert.deepEqual([next.quotas, next.saves, next.reads], [[], [], []]);
 });
 
-test("stale analysis Send and queued Send callbacks cannot run for a replacement account", async () => {
+test("stale analysis Send callbacks cannot run for a replacement account", async () => {
   const f = fixture({ selectedTool: "data_analysis" }, { isLoaded: true, user: { id: "owner-a" } });
   const staleSend = f.button("Send message").onClick;
   await f.account({ isLoaded: true, user: { id: "owner-b" } });
-  staleSend();
+  staleSend({ detail: 0 });
   await f.flush();
   assert.deepEqual(f.submittedTools, []);
   await f.click("Send message");
   assert.deepEqual(f.submittedTools, ["data_analysis"]);
-  const queued = [];
-  const next = fixture(
-    {
-      selectedTool: "data_analysis",
-      isStreaming: true,
-      onSendNext: (tool) => {
-        queued.push(tool);
-        return true;
-      },
-    },
-    { isLoaded: true, user: { id: "owner-a" } },
-  );
-  const staleNext = next.button("Send next").onClick;
-  await next.account({ isLoaded: true, user: { id: "owner-b" } });
-  staleNext();
-  await next.flush();
-  assert.deepEqual(queued, []);
-  await next.click("Send next");
-  assert.deepEqual(queued, ["data_analysis"]);
 });
 
 test("plus menus contain exactly the requested actions on each layout", () => {
@@ -808,13 +831,20 @@ test("plus menus contain exactly the requested actions on each layout", () => {
     const menu = f.nodes().find((node) => node.props?.className === "kova-composer-quick-menu");
     const labels = nodes(menu)
       .filter((node) => node.type === "button")
-      .map((node) => text(node.props.children));
-    assert.deepEqual(
-      labels,
-      mobile
-        ? ["Camera", "Photos", "Files", "Projects", "Create Image", "Drawing"]
-        : ["Files", "Library", "Projects", "Create Image", "Drawing"],
-    );
+      .map((node) => node.props["aria-label"] ?? text(node.props.children));
+    assert.deepEqual(labels, [
+      "Add photos & files",
+      "Add from Library",
+      "Create an image",
+      "Create document",
+      "Create presentation",
+      "Create spreadsheet",
+      "Web search",
+      "Work in a project",
+      "Drawing",
+    ]);
+    assert.equal(nodes(menu).filter((node) => node.type === "ComposerPluginList").length, 0);
+    assert.match(text(menu.props.children), /Explain with a more visual approach/);
     assert.deepEqual([f.submissions, f.saves, f.reads], [[], [], []]);
   }
 });

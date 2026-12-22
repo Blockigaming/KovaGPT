@@ -16,7 +16,8 @@ function readRouteTree(directory) {
 }
 
 const registry = read("src/lib/capability-registry.ts");
-const modes = read("src/routes/modes.tsx");
+const modesRoute = read("src/routes/modes.tsx");
+const modes = read("src/components/public/ModelsPage.tsx");
 const pricing = read("src/routes/pricing.tsx");
 const helpRoute = read("src/routes/help.tsx");
 const helpData = read("src/lib/help-center-data.ts");
@@ -34,16 +35,18 @@ test("Modes, Pricing, and Help consume one typed capability registry", () => {
   assert.match(registry, /satisfies CapabilityRegistry/);
   assert.match(registry, /MODES/);
   assert.match(registry, /modesForTier/);
-  assert.match(registry, /PLAN_USAGE_FACTOR/);
-  assert.match(registry, /PLAN_USAGE_FACTOR.pro \/ PLAN_USAGE_FACTOR.free/);
-  assert.match(registry, /Unlimited basic chat with Argon Lite/);
+  assert.match(registry, /Expanded dynamic chat usage/);
+  assert.match(registry, /Highest dynamic chat allowance/);
+  assert.doesNotMatch(registry, /unlimited basic chat|\d+× the usage/i);
   assert.match(registry, /const allowance = PLAN_ALLOWANCE_COPY\[tier\]/);
   assert.match(registry, /allowance\.storage/);
   assert.match(registry, /BILLING_PLANS\.plus_monthly\.trialPeriodDays/);
 });
 
 test("published mode and plan copy is derived from enforced source data", () => {
-  assert.match(modes, /CAPABILITY_REGISTRY\.modes\.map/);
+  assert.match(modesRoute, /component: ModelsPage/);
+  assert.match(modes, /CONSUMER_MODELS\.filter/);
+  assert.match(modes, /CAPABILITY_REGISTRY\.modesByTier\.pro/);
   assert.match(modes, /CAPABILITY_REGISTRY\.modesByTier\[tier\]/);
   assert.match(pricing, /features=\{CAPABILITY_REGISTRY\.plans\.free\.features\}/);
   assert.match(pricing, /features=\{CAPABILITY_REGISTRY\.plans\.plus\.features\}/);
@@ -100,7 +103,7 @@ test("retired modes and unsupported product promises stay off public routes", ()
     /Deepest reasoning/i,
   ];
 
-  assert.match(pricing, /Get Team/);
+  assert.match(pricing, /Get Business/);
   assert.doesNotMatch(pricing, /Contact sales about Team/);
   for (const claim of forbiddenClaims) {
     assert.doesNotMatch(publishedSources, claim);

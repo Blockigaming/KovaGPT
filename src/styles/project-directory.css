@@ -1,3 +1,15 @@
+.kova-project-directory:has(> .kova-projects-empty) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.kova-projects-empty {
+  display: grid;
+  flex: 1 0 auto;
+  place-items: center;
+}
+
 /* CL-PROJECT directory header and cards. Search/filter/list controls use the
    CG-LIBRARY structure with CG-SDK geometry; list dimensions are an adaptation. */
 .kova-app-shell[data-ui="modern"]
@@ -207,7 +219,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 120px 144px;
   gap: 12px;
-  padding: 10px 68px 10px 60px;
+  /* Row: 12px inset + 32px icon + 12px gap before Name, 60px menu gutter after. */
+  padding: 10px 60px 10px 56px;
   border-bottom: 1px solid var(--border);
   color: var(--muted-foreground);
   font-family: var(--font-ui);
@@ -279,6 +292,14 @@
   place-items: center;
   flex-shrink: 0;
   color: var(--muted-foreground);
+}
+
+/* A project logo fills the icon box as a square instead of squeezing into a tall pill. */
+.kova-project-directory .kova-project-folder-icon img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 8px;
 }
 
 .kova-project-directory .kova-project-folder-icon svg {
@@ -596,17 +617,10 @@
 
   .kova-app-shell[data-ui="modern"]
     .kova-project-directory.kova-core-page.kova-file-directory.spec400-projects
-    :is(.kova-project-create, .kova-project-templates) {
+    .kova-project-create {
     width: auto;
     min-width: 0;
     padding-inline: 12px;
-  }
-
-  .kova-app-shell[data-ui="modern"]
-    .kova-project-directory.kova-core-page.kova-file-directory.spec400-projects
-    .kova-project-templates
-    > span {
-    display: inline;
   }
 
   .kova-project-directory .kova-project-directory-tools {
@@ -614,7 +628,7 @@
   }
 }
 
-@media (pointer: coarse) {
+@media (width < 1024px) and (pointer: coarse) {
   .kova-project-directory-display-options .kova-project-sort,
   .kova-project-directory .kova-project-filters button,
   .kova-project-directory .kova-file-view-toggle button {
@@ -641,4 +655,72 @@
   width: 44px;
   min-width: 44px;
   min-height: 44px;
+}
+
+/* New project: stable form rhythm and usable phone sizing. */
+body .kova-project-create-dialog[data-kova-dialog-surface] {
+  width: min(520px, calc(100vw - 24px));
+  max-height: min(88dvh, 780px);
+  overflow-y: auto;
+  padding: clamp(20px, 3vw, 30px);
+  border: 0;
+  border-radius: 24px;
+}
+.kova-project-create-dialog [data-slot="dialog-header"] {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+}
+.kova-project-create-form {
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+}
+.kova-project-create-field {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+.kova-project-create-field input,
+.kova-project-create-field textarea {
+  width: 100%;
+  min-width: 0;
+  border-color: var(--border);
+  box-shadow: none;
+}
+.kova-project-create-form [data-project-appearance] {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 16px;
+}
+.kova-project-create-form [data-slot="dialog-footer"] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 520px) {
+  .kova-project-create-form [data-slot="dialog-footer"] button {
+    flex: 1 1 130px;
+  }
+}
+
+/* The grid owns the 8px label-to-input gap; remove the legacy label margin. */
+body [role="dialog"] form.kova-project-create-form .kova-project-create-field > div:first-child {
+  margin-bottom: 0;
+}
+
+/* The modern directory's 36px filter height has higher specificity than the
+   shared touch-size rule above, so phones and tablets kept 36px targets. Restore
+   the 44px minimum on touch screens, and let the three filters share each row so
+   a narrow phone never leaves "Shared with me" orphaned on its own line. */
+@media (width < 1024px) and (pointer: coarse) {
+  .kova-app-shell[data-ui="modern"]
+    .kova-project-directory.kova-core-page.kova-file-directory.spec400-projects
+    .kova-project-filters
+    button {
+    min-height: 44px;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }

@@ -240,7 +240,7 @@ public class MainActivity extends Activity {
         if (web.getUrl() == null || !trusted(Uri.parse(web.getUrl()))) return;
         switchingAccount = true;
         WebView source = web;
-        String script = "Array.from(document.querySelectorAll('.kova-voice-dialog, #kova-inline-dictation')).some(e => e.getClientRects().length > 0)";
+        String script = "Array.from(document.querySelectorAll('.kova-voice-dialog, #kova-inline-voice, #kova-inline-dictation')).some(e => e.getClientRects().length > 0)";
         source.evaluateJavascript(script, blocked -> {
             switchingAccount = false;
             if (isFinishing() || isDestroyed() || source != web || source.getUrl() == null

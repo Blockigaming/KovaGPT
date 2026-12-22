@@ -15,6 +15,7 @@ export type ConsumerModel = Readonly<{
   vision: boolean;
   routingBinding?: ConsumerModelId;
 }>;
+export const DEFAULT_CONSUMER_MODEL: "kova-argon-4.6";
 export const CONSUMER_MODELS: readonly ConsumerModel[];
 export function consumerModel(value: unknown): ConsumerModel | null;
 
@@ -36,19 +37,6 @@ export function createConsumerModelChoice(
   principal: string,
   conversationId: string | null,
 ): ConsumerModelChoice | null;
-
-export function resolveOneShotConsumerModel(input: {
-  defaultModel?: ConsumerModelId;
-  queuedModel?: ConsumerModelId;
-  queuedOneShotModel?: ConsumerModelId;
-  oneShotModel?: ConsumerModelId;
-  tier: string;
-  nativeKova?: boolean;
-}): {
-  requestModel?: ConsumerModelId;
-  savedModel?: ConsumerModelId;
-  oneShotModel?: ConsumerModelId;
-};
 
 export function latestCompletedModelReply<
   T extends { role: string; generationStatus?: unknown; pendingImage?: unknown },

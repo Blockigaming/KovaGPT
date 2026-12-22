@@ -1,0 +1,374 @@
+[data-public-shell] .android-health-connect-connection-showcase .about-intro .about-actions {
+  justify-content: center;
+}
+[data-public-shell] .android-health-connect-connection-example {
+  width: 100%;
+  margin-top: 48px;
+  text-align: left;
+}
+[data-public-shell] .android-health-connect-connection-options {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  gap: 4px;
+  margin: 0 auto 24px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+[data-public-shell] .android-health-connect-connection-options button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 16px;
+  cursor: pointer;
+}
+[data-public-shell] .android-health-connect-connection-options button[aria-pressed="true"] {
+  background: var(--surface-app, var(--background));
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell]
+    .android-health-connect-connection-options
+    button:hover:not([aria-pressed="true"]) {
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
+}
+[data-public-shell] .android-health-connect-connection-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+[data-public-shell] .android-health-connect-connection-panel {
+  min-width: 0;
+  min-height: 250px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: clamp(20px, 3vw, 36px);
+  border-radius: 24px;
+  background: var(--muted);
+}
+[data-public-shell]
+  .public-about.android-health-connect-connection-showcase
+  .android-health-connect-connection-panel
+  h2 {
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+[data-public-shell] .android-health-connect-connection-panel p {
+  font-size: 18px;
+  line-height: 1.5;
+}
+[data-public-shell] .android-health-connect-connection-state {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+[data-public-shell] .android-health-connect-connection-answer {
+  max-width: 100%;
+}
+[data-public-shell]
+  .public-about.android-health-connect-connection-showcase
+  .android-health-connect-connection-caption {
+  font-size: 16px;
+  color: var(--muted-foreground);
+  text-align: center;
+  margin-top: 20px;
+}
+[data-public-shell] .android-health-connect-connection-faq {
+  padding-bottom: var(--about-space);
+}
+@media (max-width: 767px) {
+  [data-public-shell] .android-health-connect-connection-preview {
+    grid-template-columns: 1fr;
+  }
+  [data-public-shell] .android-health-connect-connection-panel {
+    min-height: 0;
+  }
+  [data-public-shell] .android-health-connect-connection-options button {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+}
+[data-public-shell] .android-health-connect-connection-preview {
+  align-items: center;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 80px);
+}
+[data-public-shell] .android-health-connect-connection-panel {
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+}
+[data-public-shell]
+  .android-health-connect-connection-showcase
+  .android-health-connect-connection-panel
+  h2 {
+  font-size: clamp(26px, 3vw, 44px);
+  line-height: 1.1;
+}
+[data-public-shell]
+  .android-health-connect-connection-panel
+  .android-health-connect-connection-state {
+  font-size: 15px;
+  color: var(--muted-foreground);
+}
+[data-public-shell] .android-health-connect-connection-answer {
+  color: var(--muted-foreground);
+}
+[data-public-shell] .android-health-connect-connection-showcase .about-kicker {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 30%, transparent);
+  border-radius: 50%;
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+@keyframes android-health-connect-code-arrival {
+  from {
+    opacity: 0.2;
+    transform: translateY(44px) scale(0.82) rotate(var(--android-health-connect-tilt, -3deg));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes android-health-connect-copy-arrival {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (min-width: 768px) and (min-height: 500px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .android-health-connect-connection-preview:nth-child(even) {
+      --android-health-connect-tilt: 3deg;
+    }
+    .android-health-connect-connection-preview .android-health-connect-art {
+      animation: android-health-connect-code-arrival linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+    [data-public-shell]
+      .android-health-connect-connection-preview
+      .android-health-connect-connection-panel {
+      animation: android-health-connect-copy-arrival linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+  }
+}
+.android-health-connect-art {
+  min-width: 0;
+  border-radius: 26px;
+  padding: clamp(10px, 1.4vw, 20px);
+  background:
+    radial-gradient(ellipse at 90% 6%, #b2f6ff, transparent 65%),
+    linear-gradient(130deg, #478afa, #1947bc);
+}
+.android-health-connect-art[data-kind="1"] {
+  background:
+    radial-gradient(ellipse at 90% 6%, #d2ffad, transparent 60%),
+    linear-gradient(130deg, #38d4aa, #08715b);
+}
+.android-health-connect-art[data-kind="2"] {
+  background:
+    radial-gradient(ellipse at 90% 6%, #ffca95, transparent 60%),
+    linear-gradient(130deg, #ffb43e, #da3549);
+}
+.android-health-connect-file {
+  background: var(--background);
+  color: var(--foreground);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 8px 26px #14254135;
+  font-size: clamp(15px, 1.35vw, 19px);
+  line-height: 1.5;
+}
+.dark .android-health-connect-file {
+  background: #222;
+}
+.android-health-connect-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.android-health-connect-bar span {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.android-health-connect-body {
+  padding: clamp(16px, 2.3vw, 32px);
+  font-size: clamp(15px, 1.22vw, 18px);
+  line-height: 1.45;
+  --ah-blue: color-mix(in srgb, #448aff 16%, transparent);
+  --ah-green: color-mix(in srgb, #21be94 16%, transparent);
+  --ah-gold: color-mix(in srgb, #f9a334 20%, transparent);
+}
+.android-health-connect-body > div > div {
+  display: grid;
+  gap: 12px;
+}
+.android-health-connect-body small {
+  font-size: 14px;
+  color: var(--muted-foreground);
+  display: block;
+}
+.android-health-connect-body b {
+  font-weight: 600;
+}
+.android-health-connect-body > div > div > b {
+  font-size: 1.2em;
+}
+.ah-label {
+  font-size: 14px;
+  margin-bottom: -10px;
+  font-weight: 600;
+}
+
+.ah-line,
+.ah-week {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.ah-week {
+  align-items: flex-end;
+  text-align: center;
+}
+.ah-week > div {
+  flex: 1;
+}
+.ah-week i {
+  display: block;
+  border-radius: 6px;
+  background: #4286ef;
+  width: 65%;
+  margin: 5px auto;
+}
+.ah-week > div:nth-last-child(-n + 2) i {
+  background: #16ad8c;
+}
+.ah-note,
+.ah-warn {
+  background: var(--ah-blue);
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.ah-warn,
+.ah-gap {
+  background: var(--ah-gold);
+}
+.ah-track {
+  background: var(--ah-blue);
+  height: 12px;
+  margin-top: 5px;
+  border-radius: 10px;
+}
+.ah-track div {
+  background: #4187ed;
+  height: 100%;
+  border-radius: 10px;
+}
+.ah-ring,
+.ah-ring b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.ah-ring {
+  width: 132px;
+  height: 132px;
+  margin: auto;
+  background: conic-gradient(#3884f9 72.8%, var(--ah-blue) 0);
+}
+.ah-ring b {
+  width: 106px;
+  height: 106px;
+  background: var(--background);
+  font-size: 1.3em;
+}
+.ah-split,
+.ah-table {
+  display: grid;
+  grid-template-columns: 3fr 1fr 4fr;
+  text-align: center;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.ah-split span,
+.ah-table > * {
+  background: var(--ah-blue);
+  padding: 10px 1px;
+}
+.ah-split span:nth-child(2),
+.ah-table .ah-gap {
+  background: var(--ah-gold);
+}
+.ah-table {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+}
+.android-health-connect-heart svg {
+  width: 100%;
+}
+@media (max-width: 520px) {
+  [data-public-shell] .android-health-connect-connection-options button {
+    white-space: nowrap;
+    font-size: 14px;
+  }
+}
+@media (min-width: 961px) {
+  .android-health-connect-reverse {
+    order: -1;
+  }
+  [data-public-shell] .android-health-connect-connection-preview:nth-child(2) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+}
+@media (max-width: 960px) {
+  [data-public-shell] .android-health-connect-connection-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .android-health-connect-bar {
+    padding: 14px;
+    font-size: 14px;
+  }
+
+  .android-health-connect-art {
+    border-radius: 22px;
+    padding: 8px;
+  }
+}
+
+@media (max-width: 520px) {
+  [data-public-shell] .android-health-connect-connection-options {
+    width: 100%;
+  }
+  [data-public-shell] .android-health-connect-connection-options button {
+    flex: 1 1 0;
+    padding-inline: min(8px, 1.6vw);
+  }
+}

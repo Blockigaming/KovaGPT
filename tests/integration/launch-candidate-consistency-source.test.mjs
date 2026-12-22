@@ -20,18 +20,37 @@ test("major workspaces share one accessible page header contract", async () => {
     "library",
   ]) {
     const source = await read(`src/routes/${route}.tsx`);
-    assert.match(source, /WorkspacePageHeader/, `${route} should use the shared page header`);
+    let headerSource = source;
+    if (route === "memory") {
+      assert.match(
+        source,
+        /import\s*\{[^}]*\bMemoryPageLayout\b[^}]*\}\s*from "@\/components\/MemoryPageLayout"/,
+      );
+      assert.match(source, /<MemoryPageLayout\b/);
+      headerSource = await read("src/components/MemoryPageLayout.tsx");
+      assert.match(headerSource, /aria-labelledby="memory-title"/);
+      assert.match(headerSource, /<WorkspacePageHeader\b[^>]*titleId="memory-title"/);
+    }
+    assert.match(
+      headerSource,
+      /<WorkspacePageHeader\b/,
+      `${route} should render the shared page header`,
+    );
   }
 });
 
 test("toast presentation uses one mobile-safe launch candidate configuration", async () => {
   const source = await read("src/components/ui/sonner.tsx");
-  assert.match(source, /const mobile = useIsMobile\(\)/);
-  assert.match(source, /position=\{mobile \? "top-center" : "bottom-right"\}/);
+  assert.match(source, /const \{ isDesktop \} = useLayout\(\)/);
+  assert.match(source, /position=\{isDesktop \? "top-right" : "top-center"\}/);
   assert.match(source, /closeButton/);
   assert.match(
     source,
-    /mobileOffset=\{\{ top: "calc\(72px \+ env\(safe-area-inset-top\)\)", left: 16, right: 16 \}\}/,
+    /const mobileTopOffset =\s*"calc\(var\(--kova-header, 56px\) \+ var\(--safe-top, 0px\) \+ 24px \+ var\(--kova-visible-top, 0px\)\)"/,
+  );
+  assert.match(
+    source,
+    /mobileOffset=\{\{\s*top: mobileTopOffset,\s*left: "max\(24px, env\(safe-area-inset-left\)\)"/,
   );
   assert.match(source, /visibleToasts=\{4\}/);
 });

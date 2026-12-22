@@ -61,6 +61,7 @@ function all(tree) {
 function fixture(options = {}) {
   const calls = [];
   const deps = {
+    t: (text) => text,
     React,
     SIDEBAR_SHORTCUTS,
     SIDEBAR_ITEMS,
@@ -68,6 +69,9 @@ function fixture(options = {}) {
     signedIn: true,
     canSchedule: true,
     mapsReleaseApproved: false,
+    inboxAccounts: { accounts: [] },
+    mobileViewport: false,
+    isIOSApp: false,
     railShortcuts: [],
     collapsed: true,
     compactOnly: false,
@@ -82,14 +86,17 @@ function fixture(options = {}) {
     onOpenHelp: () => calls.push(["help"]),
     setLogoutConfirmOpen: (next) => calls.push(["logout", next]),
     expandButtonRef: { current: null },
+    railKeyboardTriggerRef: { current: null },
     drawerRef: { current: null },
     onNew: () => calls.push(["new"]),
     onToggle: () => calls.push(["toggle"]),
+    onExpand: undefined,
     onOpenWorkspaceSearch: () => calls.push(["search"]),
     setSearchOpen: (value) =>
       calls.push(["local-search", typeof value === "function" ? value(false) : value]),
     searchOpen: false,
     workspaceSearchOpen: false,
+    searchReturnFocusRef: { current: null },
     cancelPendingSelection: () => {},
     closeAfterMobileNavigation: () => {},
     onOpenSettings: (tab) => calls.push(["settings", tab]),
@@ -127,11 +134,13 @@ function fixture(options = {}) {
     SHORTCUT_ICONS: Object.fromEntries(SIDEBAR_ITEMS.map(({ id }) => [id, `icon:${id}`])),
     ...options,
   };
+  deps.navigationCovered = deps.searchOpen || deps.workspaceSearchOpen;
   deps.layout = { ...DEFAULT_SIDEBAR_LAYOUT, shortcuts: deps.railShortcuts, ...options.layout };
   deps.openChatSearch = compile(`return (${variable("openChatSearch")});`, deps);
   deps.searchButton = compile(`return (${variable("searchButton")});`, deps);
   deps.availableShortcuts = compile(`return (${variable("availableShortcuts")});`, deps);
   deps.railLink = compile(`return (${variable("railLink")});`, deps);
+  deps.renderHelpSubmenu = () => "profile-help-submenu";
   deps.renderAccountMenu = compile(`return (${variable("renderAccountMenu")});`, deps);
   const tree = compile(`return (${rail});`, deps);
   const find = (label) => all(tree).find((node) => node.props["aria-label"] === label);
@@ -180,6 +189,33 @@ test("expanded navigation preserves saved shortcut order without displaying Work
   assert.deepEqual(f.calls, [], "opening a direct Work URL must not change sidebar choices");
 });
 
+test("phone navigation keeps a direct Chat link and access to hidden workspace shortcuts", () => {
+  const f = expandedFeatures({
+    mobileViewport: true,
+    railShortcuts: ["library", "projects"],
+    path: "/library",
+  });
+  const destinations = all(f.tree).find(
+    ({ props }) => props.className === "kova-sidebar-destinations",
+  );
+  const more = all(f.tree).find(({ type }) => type === "details");
+  const links = (tree) =>
+    controls(tree)
+      .filter(({ type }) => type === "Link")
+      .map(({ props }) => props.to);
+  assert.deepEqual(links(destinations), ["/", "/library", "/projects"]);
+  assert.deepEqual(links(more), [
+    "/scheduled-tasks",
+    "/apps",
+    "/memory",
+    "/settings/general",
+    "/notifications",
+  ]);
+  assert.equal(more.props.open, undefined);
+  const paths = links(f.tree);
+  assert.equal(new Set(paths).size, paths.length, "each destination appears only once");
+});
+
 test("More never displays Work, including on the direct Work route", () => {
   for (const path of ["/", "/work"]) {
     const f = expandedFeatures({ railShortcuts: ["library"], path });
@@ -217,7 +253,7 @@ test("all chosen tools are configurable and Maps retains its release gate", () =
   const f = fixture({ railShortcuts: ["maps", "projects", "library", "scheduled-tasks", "apps"] });
   assert.deepEqual(
     controls(f.find("Additional shortcuts")).map(({ props }) => props["aria-label"]),
-    ["Projects", "Library", "Scheduled tasks", "Plugins"],
+    ["Projects", "Library", "Scheduled tasks", "Connections"],
   );
   const approved = fixture({ mapsReleaseApproved: true, railShortcuts: ["maps", "images"] });
   assert.deepEqual(
@@ -235,6 +271,22 @@ test("all chosen tools are configurable and Maps retains its release gate", () =
   );
 });
 
+test("Inbox is absent even with a saved shortcut and active mail connection", () => {
+  const options = { railShortcuts: ["inbox", "library"] };
+  const disconnected = fixture(options);
+  const connected = fixture({ ...options, inboxAccounts: { accounts: [{ id: "mail" }] } });
+  for (const f of [disconnected, connected]) {
+    assert.deepEqual(
+      controls(f.find("Additional shortcuts")).map(({ props }) => props.to),
+      ["/library"],
+    );
+    assert.equal(
+      f.deps.availableShortcuts.some((item) => item.id === "inbox"),
+      false,
+    );
+  }
+});
+
 test("guest/auth and scheduling gates are unchanged and hidden expanded rail is inert", () => {
   assert.equal(fixture({ signedIn: false }).tree, null);
 
@@ -249,7 +301,7 @@ for (const [path, label] of [
   ["/projects/project-1", "Projects"],
   ["/scheduled-tasks/task-1", "Scheduled tasks"],
   ["/library", "Library"],
-  ["/apps/plugin-1", "Plugins"],
+  ["/apps/plugin-1", "Connections"],
 ]) {
   test(`selected destination remains marked on ${path}`, () => {
     const f = fixture({ path, railShortcuts: SIDEBAR_ITEMS.map((item) => item.id) });
@@ -267,7 +319,7 @@ for (const [path, label] of [
   });
 }
 
-test("New chat, chat search, customization and Settings invoke their intended callbacks once", () => {
+test("New chat, Search, customization and Settings invoke their existing callbacks once", () => {
   const f = fixture();
   f.find("New chat").props.onClick();
   f.search.props.onClick();
@@ -282,7 +334,7 @@ test("New chat, chat search, customization and Settings invoke their intended ca
     ["new"],
     ["local-search", true],
     ["customize", opener],
-    ["settings", "appearance"],
+    ["settings", undefined],
   ]);
 });
 
@@ -339,15 +391,19 @@ test("legacy Images is filtered without losing other stored choices", () => {
   assert.match(source, /<legend>Navigation items<\/legend>/);
 });
 
-test("every collapsed action is wrapped in the shared pointer-and-keyboard Tooltip primitive", () => {
+test("collapsed destinations use shared tooltips while the opener stays independently operable", () => {
   const f = fixture({
     railShortcuts: ["images", "discovery", "maps"],
     mapsReleaseApproved: true,
   });
   const wrappers = all(f.tree).filter(({ type }) => type === "RailTooltip");
-  // The account dropdown trigger owns its own focus and menu affordance.
+  // The account menu and WebKit-safe opener own their native event handling.
+  const opener = f.find("Expand sidebar");
+  assert.equal(opener.props.title, "Expand sidebar");
+  assert.equal(typeof opener.props.onPointerUp, "function");
   const navigationControls = controls(f.tree).filter(
-    ({ props }) => props["aria-label"] && props["aria-label"] !== "Account menu",
+    ({ props }) =>
+      props["aria-label"] && !["Account menu", "Expand sidebar"].includes(props["aria-label"]),
   );
   assert.equal(wrappers.length, navigationControls.length);
   for (const wrapper of wrappers) {
@@ -405,11 +461,36 @@ test("rail geometry has a single shared owner and expands touch controls without
   assert.equal(property(width, "width"), "var(--kova-sidebar-rail-width, 60px)");
   const touch = rules.find(
     (rule) =>
-      rule.parent.params === "(pointer: coarse), (max-width: 1023px)" &&
+      rule.parent.params === "(width < 1024px)" &&
       rule.selector.includes(".kova-sidebar-rail .kova-rail-button"),
   );
   assert.equal(property(touch, "min-width"), "44px");
   assert.equal(property(touch, "min-height"), "44px");
   dialog.walkRules((rule) => assert.ok(!rule.selector.includes(".kova-sidebar-rail")));
   assert.equal(fixture().find("Collapsed navigation").props["aria-label"], "Collapsed navigation");
+});
+
+test("collapsed rail explicitly opens rather than toggling a restored sidebar closed", () => {
+  let open = true;
+  let expansions = 0;
+  const f = fixture({
+    onExpand: () => {
+      expansions++;
+      open = true;
+    },
+    onToggle: () => (open = !open),
+  });
+  f.find("Expand sidebar").props.onClick({ detail: 1 });
+  assert.equal(expansions, 1);
+  assert.equal(open, true);
+});
+
+test("keyboard rail activation records the trigger for the committed sidebar focus handoff", () => {
+  const trigger = {};
+  const f = fixture();
+  f.find("Expand sidebar").props.onClick({ detail: 0, currentTarget: trigger });
+  assert.equal(f.deps.railKeyboardTriggerRef.current, trigger);
+  assert.deepEqual(f.calls, [["toggle"]]);
+  f.find("Expand sidebar").props.onClick({ detail: 1, currentTarget: trigger });
+  assert.equal(f.deps.railKeyboardTriggerRef.current, null);
 });

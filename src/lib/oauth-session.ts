@@ -1,6 +1,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { resolveLegacyAuthContext } from "@/integrations/supabase/client";
 import { safeRelativeRedirect } from "@/lib/auth-security.mjs";
+import { isPublicThinkingAuthReturn } from "@/lib/public-model-launch.mjs";
 
 export const OAUTH_CALLBACK_PATH = "/~oauth/callback";
 export const POST_AUTH_REDIRECT_KEY = "kovagpt:post-auth-redirect";
@@ -53,14 +54,26 @@ function readRememberedPostAuthRedirect(): string | null {
   }
 }
 
+export function peekPostAuthRedirect(): string {
+  if (typeof window === "undefined") return "/";
+  return safeRelativeRedirect(
+    readRememberedPostAuthRedirect(),
+    window.location.origin,
+    OAUTH_CALLBACK_PATH,
+  );
+}
+
 export function rememberPostAuthRedirect() {
   if (typeof window === "undefined") return;
   try {
     const url = new URL(window.location.href);
     const isEntry = url.pathname === "/login" || url.pathname === "/signup";
-    const path = isEntry
-      ? safeRelativeRedirect(url.searchParams.get(POST_AUTH_REDIRECT_PARAM), url.origin)
-      : `${url.pathname}${url.search}${url.hash}`;
+    const explicitReturn =
+      url.searchParams.get(POST_AUTH_REDIRECT_PARAM) ?? url.searchParams.get("returnTo");
+    const path =
+      isEntry || (url.pathname === "/auth" && isPublicThinkingAuthReturn(explicitReturn))
+        ? safeRelativeRedirect(explicitReturn, url.origin)
+        : `${url.pathname}${url.search}${url.hash}`;
     if (!path || path.startsWith(OAUTH_CALLBACK_PATH)) return;
     sessionStorage.setItem(POST_AUTH_REDIRECT_KEY, path);
   } catch (error) {
@@ -70,11 +83,11 @@ export function rememberPostAuthRedirect() {
   }
 }
 
-export function getEmailAuthRedirectUri(): string {
+export function getEmailAuthRedirectUri(explicitReturn?: string): string {
   const callback = new URL(getOAuthRedirectUri());
   const baseOrigin = typeof window === "undefined" ? callback.origin : window.location.origin;
   const next = safeRelativeRedirect(
-    readRememberedPostAuthRedirect(),
+    isPublicThinkingAuthReturn(explicitReturn) ? explicitReturn : readRememberedPostAuthRedirect(),
     baseOrigin,
     OAUTH_CALLBACK_PATH,
   );
@@ -164,6 +177,8 @@ export function clearOAuthResponseFromUrl() {
   if (!url) return;
 
   url.searchParams.delete("code");
+  url.searchParams.delete("token");
+  url.searchParams.delete("token_hash");
   url.searchParams.delete("error");
   url.searchParams.delete("error_code");
   url.searchParams.delete("error_description");
@@ -250,6 +265,11 @@ export async function completeOAuthSessionFromUrl(
     context.assertCurrent();
   };
   assertCurrent();
+
+  if (options.recoveryOnly && (url.searchParams.has("token") || getHashParams(url).has("token"))) {
+    clearPasswordRecoveryFlow();
+    throw new Error("password_recovery_proof_required");
+  }
 
   const oauthError = getOAuthParam(url, "error");
   if (oauthError) {

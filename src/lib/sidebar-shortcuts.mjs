@@ -6,7 +6,7 @@ export const SIDEBAR_SHORTCUTS = Object.freeze(
     { id: "library", label: "Library", to: "/library" },
     { id: "projects", label: "Projects", to: "/projects" },
     { id: "scheduled-tasks", label: "Scheduled tasks", to: "/scheduled-tasks" },
-    { id: "apps", label: "Plugins", to: "/apps" },
+    { id: "apps", label: "Connections", to: "/apps" },
     { id: "maps", label: "Maps", to: "/maps" },
   ].map((shortcut) => Object.freeze(shortcut)),
 );
@@ -42,7 +42,9 @@ export function readSidebarShortcuts(storage, userId) {
     const saved = JSON.parse(raw);
     const choices =
       Array.isArray(saved?.shortcuts) && new Set(saved.shortcuts).size === saved.shortcuts.length
-        ? saved.shortcuts.filter((id) => id !== "discovery" && id !== "work" && id !== "images")
+        ? saved.shortcuts.filter(
+            (id) => id !== "discovery" && id !== "work" && id !== "images" && id !== "inbox",
+          )
         : null;
     return saved?.version === 1 && validChoices(choices)
       ? [...choices]

@@ -12,7 +12,6 @@ const requested = [
   ["google-calendar", "Google Calendar"],
   ["google-bigquery", "Google Cloud BigQuery"],
   ["google-drive", "Google Drive"],
-  ["hubspot", "HubSpot"],
   ["hyperframes-heygen", "HyperFrames by HeyGen"],
   ["interactive-brokers", "Interactive Brokers (IBKR)"],
   ["linear", "Linear"],
@@ -38,7 +37,6 @@ const retained = [
   ["slack", "Slack"],
   ["plaid", "Plaid"],
   ["oura", "Oura"],
-  ["whoop", "WHOOP"],
   ["apple-health", "Apple Health"],
   ["android-health-connect", "Android Health Connect"],
 ];

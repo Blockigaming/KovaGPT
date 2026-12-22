@@ -48,6 +48,20 @@ test("missing and invalid email deep links return to the canonical auth dialog",
 
     const dialog = page.getByRole("dialog", { name: entry.title });
     await expect(dialog, entry.path).toBeVisible();
+    const viewport = page.viewportSize()!;
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        if (!box) return Infinity;
+        return box.y + box.height / 2 - viewport.height / 2;
+      })
+      .toBeCloseTo(0, 0);
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        return box ? box.x + box.width / 2 - viewport.width / 2 : Infinity;
+      })
+      .toBeCloseTo(0, 0);
     await expect(page, entry.path).toHaveURL(/\/$/u);
     await expect(dialog.getByLabel("Email address"), entry.path).toBeFocused();
     await expect(page.getByLabel("Password", { exact: true }), entry.path).toHaveCount(0);
@@ -120,13 +134,46 @@ test("valid sign-up deep links use account metadata and named fields", async ({ 
   expect(authWrites).toEqual([]);
 });
 
+for (const mode of ["sign-in", "sign-up"] as const) {
+  test(`the ${mode} password step keeps Google and gives form fields room`, async ({ page }) => {
+    await page.route("**/auth/v1/settings", (route) =>
+      route.fulfill({ json: { external: { google: true, github: true, email: true } } }),
+    );
+    await page.goto(`/auth?email=review%40example.invalid&mode=${mode}`);
+    await waitForKovaHydration(page);
+
+    const google = page.getByRole("button", { name: "Continue with Google", exact: true });
+    const github = page.getByRole("button", { name: "Continue with GitHub", exact: true });
+    const main = page.locator("#main-content");
+    const email = page.getByLabel("Email address", { exact: true });
+    const password = page.getByLabel("Password", { exact: true });
+
+    await expect(google).toBeEnabled();
+    const googleBox = await expectMinimumTarget(google);
+    const githubBox = await expectMinimumTarget(github);
+    const emailBox = await expectMinimumTarget(email);
+    const passwordBox = await expectMinimumTarget(password);
+    const mainBox = (await main.boundingBox())!;
+    expect(googleBox.y + googleBox.height).toBeLessThan(githubBox.y);
+    expect(emailBox.width).toBeCloseTo(mainBox.width, 0);
+    expect(passwordBox.width).toBeCloseTo(mainBox.width, 0);
+    expect(emailBox.x).toBeGreaterThanOrEqual(16);
+    for (const field of [email, password]) {
+      const fieldId = await field.getAttribute("id");
+      const labelBox = (await main.locator(`label[for="${fieldId}"]`).boundingBox())!;
+      const fieldBox = (await field.boundingBox())!;
+      expect(fieldBox.y - labelBox.y - labelBox.height).toBeGreaterThanOrEqual(6);
+    }
+  });
+}
+
 test("auth dialog has one semantic title, one contained close target, and Escape restores focus", async ({
   page,
 }, testInfo) => {
   await page.goto("/pricing", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
 
-  await page.getByRole("button", { name: "Start Plus", exact: true }).click();
+  await page.getByRole("button", { name: "Upgrade to Plus", exact: true }).click();
   await expect(page).toHaveURL(/\/subscribe\?plan=plus_monthly/);
   const login = page.getByRole("button", { name: "Sign in to continue", exact: true });
   await login.focus();
@@ -179,7 +226,7 @@ test("auth dialog close button dismisses the dialog and restores focus", async (
   await page.goto("/pricing", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
 
-  await page.getByRole("button", { name: "Start Plus", exact: true }).click();
+  await page.getByRole("button", { name: "Upgrade to Plus", exact: true }).click();
   await expect(page).toHaveURL(/\/subscribe\?plan=plus_monthly/);
   const login = page.getByRole("button", { name: "Sign in to continue", exact: true });
   await login.focus();

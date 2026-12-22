@@ -111,13 +111,13 @@ final class BrowserController: UIViewController, WKNavigationDelegate,
           if (location.origin !== 'https://kovagpt.com' || window.top !== window) return;
           let previous = '';
           const publish = () => {
-            const node = document.querySelector('.kova-voice-dialog[data-voice-mode="voice"]');
-            const phase = node && node.getClientRects().length && node.getAttribute('data-voice-error') !== 'true' ? node.getAttribute('data-voice-phase') : 'inactive';
+            const node = document.querySelector('#kova-inline-voice, .kova-voice-dialog[data-voice-mode="voice"]');
+            const phase = node && node.getClientRects().length && node.getAttribute('data-voice-error') !== 'true' ? (node.getAttribute('data-voice-phase') ?? node.getAttribute('data-phase')) : 'inactive';
             if (phase === previous) return;
             previous = phase;
             window.webkit.messageHandlers.kovaVoiceActivity.postMessage({phase});
           };
-          new MutationObserver(publish).observe(document.documentElement, {subtree: true, childList: true, attributes: true, attributeFilter: ['data-voice-phase', 'data-state', 'data-voice-mode', 'data-voice-error']});
+          new MutationObserver(publish).observe(document.documentElement, {subtree: true, childList: true, attributes: true, attributeFilter: ['data-voice-phase', 'data-phase', 'data-state', 'data-voice-mode', 'data-voice-error']});
           publish();
           window.addEventListener('pagehide', () => window.webkit.messageHandlers.kovaVoiceActivity.postMessage({phase:'inactive'}));
         })();
@@ -176,7 +176,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate,
         // The web dialog still requires an explicit user Start for microphone use.
         let script = """
             (function() {
-              const existing = document.querySelector('\(request.action == .voice ? ".kova-voice-dialog[data-voice-mode=voice]" : "#kova-inline-dictation")');
+              const existing = document.querySelector('\(request.action == .voice ? "#kova-inline-voice, .kova-voice-dialog[data-voice-mode=voice]" : "#kova-inline-dictation")');
               if (existing && existing.getClientRects().length) return true;
               const button = document.querySelector('button[data-testid="\(testID)"]');
               if (!button || button.disabled || button.hidden ||
@@ -276,7 +276,7 @@ final class BrowserController: UIViewController, WKNavigationDelegate,
         switchingAccount = true
         // Voice and dictation must end before another account can be shown. This is
         // a fixed, read-only check in the first-party page, not a privileged web API.
-        let script = "Array.from(document.querySelectorAll('.kova-voice-dialog, #kova-inline-dictation')).some(e => e.getClientRects().length > 0)"
+        let script = "Array.from(document.querySelectorAll('.kova-voice-dialog, #kova-inline-voice, #kova-inline-dictation')).some(e => e.getClientRects().length > 0)"
         active.evaluateJavaScript(script) { [weak self, weak active] result, error in
             DispatchQueue.main.async {
                 guard let self else { return }

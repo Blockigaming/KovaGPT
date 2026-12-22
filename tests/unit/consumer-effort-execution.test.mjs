@@ -76,7 +76,7 @@ function fixture({ failReview = false, emptyReviewFinish = null, signal } = {}) 
     usages,
     peak: () => peak,
     fences: () => fences,
-    run: (model, mode) =>
+    run: (model, mode, freeChat) =>
       requestHostedEffort({
         request: {
           model,
@@ -88,6 +88,7 @@ function fixture({ failReview = false, emptyReviewFinish = null, signal } = {}) 
           ],
         },
         mode,
+        freeChat,
         token: "synthetic-unit-token-only",
         signal,
         fetchImpl,
@@ -98,6 +99,26 @@ function fixture({ failReview = false, emptyReviewFinish = null, signal } = {}) 
       }),
   };
 }
+
+test("Free Lite and Medium keep the canonical Argon identity and native effort", async () => {
+  for (const [mode, effort, model, label] of [
+    ["instant", "none", "gpt-6-luna", "Kova Argon 4.6"],
+    ["thinking", "low", "gpt-6-luna", "Kova Argon 4.6"],
+  ]) {
+    const f = fixture();
+    assert.match(await (await f.run("kova-argon-4.6", mode, mode)).text(), /437/);
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.calls[0].model, model);
+    assert.deepEqual(f.calls[0].reasoning, { effort });
+    assert.ok(f.calls[0].instructions.includes(`You are ${label},`));
+    const paid = fixture();
+    await (await paid.run("kova-argon-4.6", mode)).text();
+    assert.equal(paid.calls.length, 1);
+    assert.equal(paid.calls[0].model, model);
+    assert.deepEqual(paid.calls[0].reasoning, { effort });
+    assert.ok(paid.calls[0].instructions.includes(`You are ${label},`));
+  }
+});
 
 test("a metered length-limited checker reports missing findings without another billable request", async () => {
   const f = fixture({ emptyReviewFinish: "length" });

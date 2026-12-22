@@ -59,19 +59,38 @@ test("general browser checks share the origin allowed by private application fix
 });
 
 test("the general Playwright matrix excludes dedicated QA specs", async () => {
-  const [generalConfig, authVisualConfig, deployedAuditConfig, azureConfig, azureWorkflow] =
-    await Promise.all([
-      readRootFile("playwright.config.ts"),
-      readRootFile("playwright.auth-visual.config.ts"),
-      readRootFile("playwright.deployed-audit.config.ts"),
-      readRootFile("playwright.azure.config.ts"),
-      readRootFile(".github/workflows/azure-container-ci.yml"),
-    ]);
+  const [
+    generalConfig,
+    authVisualConfig,
+    deployedAuditConfig,
+    azureConfig,
+    azureWorkflow,
+    publicWebsiteConfig,
+    publicDesignConfig,
+    destinationConfig,
+    destinationWorkflow,
+    publicDesignWorkflow,
+  ] = await Promise.all([
+    readRootFile("playwright.config.ts"),
+    readRootFile("playwright.auth-visual.config.ts"),
+    readRootFile("playwright.deployed-audit.config.ts"),
+    readRootFile("playwright.azure.config.ts"),
+    readRootFile(".github/workflows/azure-container-ci.yml"),
+    readRootFile("playwright.public-website.config.ts"),
+    readRootFile("playwright.public-design.config.ts"),
+    readRootFile("playwright.public-destination.config.ts"),
+    readRootFile(".github/workflows/public-destination-review.yml"),
+    readRootFile(".github/workflows/public-design-captures.yml"),
+  ]);
 
   const dedicatedSpecs = [
     "**/auth-visual-regression.spec.ts",
     "**/deployed-baseline-audit.spec.ts",
     "**/azure-node-runtime.spec.ts",
+    "**/public-design-capture.spec.ts",
+    "**/public-destination-review.spec.ts",
+    "**/public-page-sizing.spec.ts",
+    "**/public-try-launch.spec.ts",
   ];
   const publicSpecs = [
     "**/public-surface-matrix.spec.ts",
@@ -93,6 +112,28 @@ test("the general Playwright matrix excludes dedicated QA specs", async () => {
       suite === "public" ? publicSpecs : undefined,
     );
   }
+  const website = evaluateGeneralConfig(publicWebsiteConfig);
+  assert.deepEqual(Array.from(website.testMatch), [
+    "public-website-approval.spec.ts",
+    "public-page-sizing.spec.ts",
+    "public-try-launch.spec.ts",
+  ]);
+  assert.match(destinationConfig, /testMatch:\s*"public-destination-review\.spec\.ts"/u);
+  assert.match(
+    destinationWorkflow,
+    /run: npx playwright test --config playwright\.public-destination\.config\.ts --grep/u,
+  );
+  assert.doesNotMatch(destinationWorkflow, /continue-on-error:\s*true/u);
+  const design = evaluateGeneralConfig(publicDesignConfig);
+  assert.equal(design.testDir, "./tests/e2e");
+  assert.equal(design.testMatch, "public-design-capture.spec.ts");
+  assert.equal(design.testIgnore, undefined);
+  assert.equal(design.projects, undefined);
+  assert.match(
+    publicDesignWorkflow,
+    /run: npx playwright test --config playwright\.public-design\.config\.ts/u,
+  );
+  assert.doesNotMatch(publicDesignWorkflow, /continue-on-error:\s*true/u);
   assert.match(authVisualConfig, /testMatch:\s*"auth-visual-regression\.spec\.ts"/u);
   assert.match(deployedAuditConfig, /testMatch:\s*"deployed-baseline-audit\.spec\.ts"/u);
   assert.match(deployedAuditConfig, /timeout:\s*90_000/u);
@@ -136,7 +177,11 @@ test("visual evidence contains screenshots rendered by the candidate", async () 
 test("auth visual preview uses tracked candidate edits without copying local secrets", async () => {
   const source = await readRootFile("tests/e2e/auth-visual-preview.mjs");
 
-  assert.match(source, /\["ls-files", "-z", "--cached"\]/u);
+  assert.match(
+    source,
+    /\["-c", `safe\.directory=\$\{sourceRoot\}`, "ls-files", "-z", "--cached"\]/u,
+  );
+  assert.doesNotMatch(source, /safe\.directory=\*/u);
   assert.match(source, /await copyFile\(source, destination\)/u);
   assert.match(source, /baseName\.startsWith\("\.env"\)/u);
   assert.match(source, /excludedTreePrefixes/u);
@@ -158,10 +203,21 @@ test("deployed baseline evidence classifies observations truthfully", async () =
 
 test("dependency audit retries registry errors without weakening the gate", async () => {
   const workflow = await readRootFile(".github/workflows/ci.yml");
+  const audit = await readRootFile("scripts/security/dependency-audit.mjs");
+  const packageJson = JSON.parse(await readRootFile("package.json"));
 
   assert.match(workflow, /for attempt in 1 2 3/u);
-  assert.match(workflow, /npm audit --audit-level=high --omit=dev/u);
-  assert.match(workflow, /timeout --signal=TERM --kill-after=10s 210s npm audit/u);
+  assert.equal(
+    packageJson.scripts["audit:dependencies"],
+    "node scripts/security/dependency-audit.mjs",
+  );
+  assert.match(workflow, /timeout --signal=TERM --kill-after=10s 210s npm run audit:dependencies/u);
+  assert.match(
+    audit,
+    /spawnSync\("npm", \["audit", "--json", "--omit=dev", "--audit-level=high"\]/u,
+  );
+  assert.match(audit, /const manifest = verifyPicomatch\(\)/u);
+  assert.match(audit, /assert\.equal\(status\.unresolved\.length, 0,/u);
   assert.match(workflow, /if \[\[ "\$attempt" -eq 3 \]\]; then[\s\S]*?exit 1/u);
   assert.doesNotMatch(workflow, /name: Dependency audit[\s\S]{0,160}continue-on-error:\s*true/u);
 });

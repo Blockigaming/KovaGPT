@@ -98,7 +98,7 @@ test("library inspector keeps its viewport drawer and Connections uses a bounded
   assert.match(source, /spec400-library-inspector-actions/);
 });
 test("image surfaces use shared geometry and neutral progress rather than ornamental effects", () => {
-  const source = read("src/routes/images.tsx");
+  const source = read("src/components/ImageWorkspace.tsx");
   assert.match(
     source,
     /id="images-title"\s+className="kova-page-title text-\[30px\] leading-tight font-normal sm:text-\[36px\]"/,
@@ -146,7 +146,7 @@ test("phone Projects places description before a single primary/templates action
     /\.spec400-projects \.kova-page-description\s*\{\s*grid-area: 1 \/ 1 \/ 2 \/ -1/,
   );
   assert.match(management, /\.spec400-projects \.kova-project-create\s*\{\s*grid-area: 2 \/ 1/);
-  assert.match(management, /\.spec400-projects \.kova-project-templates\s*\{\s*grid-area: 2 \/ 2/);
+  assert.doesNotMatch(projects, /ProjectTemplatesDialog|kova-project-templates/);
   assert.match(projects, /id="project-sort-explanation" className="sr-only"/);
   assert.match(projects, /aria-describedby="project-sort-explanation"/);
   assert.match(projects, /Last opened \(this device\)/);
@@ -158,12 +158,13 @@ test("Projects loading retains toolbar and uses matching title description metad
   const management = read("src/styles/spec400-management.css");
   assert.ok(
     projects.indexOf('aria-label="Search projects"') <
-      projects.indexOf('aria-labelledby="projects-loading-title"'),
+      projects.indexOf("<ProjectDirectoryLoadingRows view={view} />"),
   );
   assert.match(projects, /isSignedIn && \(isLoading \|\| projects.length > 0\)/);
-  const loading = projects.slice(
-    projects.indexOf('aria-labelledby="projects-loading-title"'),
-    projects.indexOf("projects-sign-in-title"),
+  const destination = read("src/components/DestinationLoading.tsx");
+  const loading = destination.slice(
+    destination.indexOf("export function ProjectDirectoryLoadingRows"),
+    destination.indexOf("export function LibraryLoadingRows"),
   );
   assert.match(loading, /kova-list kova-project-file-list/);
   assert.match(loading, /kova-grid kova-file-grid/);

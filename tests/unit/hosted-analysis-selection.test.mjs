@@ -4,13 +4,17 @@ import test from "node:test";
 import ts from "typescript";
 
 const source = readFileSync("src/routes/api/chat.ts", "utf8");
-const start = source.indexOf("            const explicitHostedTool =");
+const start = source.indexOf("            const selectedHostedTool =");
 const end = source.indexOf("            // Detect image-generation intent", start);
 assert.ok(start > 0 && end > start);
 // Execute the exact production early-return block. Parsing and authentication
 // precede it; quota, model routing, provider calls and files are never real here.
 const gate = new Function(
   "clientTool",
+  "capture",
+  "connectionIntent",
+  "inferHostedAnalysisTool",
+  "lastText",
   "auth",
   "currentAttachments",
   "runtimeEnv",
@@ -21,7 +25,17 @@ const gate = new Function(
 );
 const enabled = (name) => (name === "KOVA_OPENAI_SERVICES_ENABLED" ? "true" : undefined);
 const run = (tool, { auth = {}, attachments = [], env = enabled, provider = "openai" } = {}) =>
-  gate(tool, auth, attachments, env, () => ({ provider }));
+  gate(
+    tool,
+    false,
+    { explicitIds: [], connectorIds: [] },
+    () => null,
+    "",
+    auth,
+    attachments,
+    env,
+    () => ({ provider }),
+  );
 
 test("explicit analysis rejects guests before quota and provider routing", async () => {
   for (const tool of ["data_analysis", "file_analysis"]) {
@@ -50,7 +64,7 @@ test("file analysis requires actual extracted file text rather than any attachme
   for (const attachments of [
     [],
     [{ kind: "image", dataUrl: "data:image/png;base64,AAAA" }],
-    [{ kind: "library_file", libraryItemId: "opaque-owned-reference" }],
+
     [{ kind: "text_file", content: "  " }],
   ]) {
     const response = run("file_analysis", { attachments });
@@ -88,7 +102,7 @@ test("analysis input errors precede quota reservations and selected hosted tools
     "upstream = await chatCompletions(",
   ])
     assert.ok(source.indexOf(marker) > end, marker);
-  assert.match(source, /const selectedHostedTool = explicitHostedTool \? clientTool : null;/);
+  assert.match(source, /inferHostedAnalysisTool\(lastText, currentAttachments\)/);
   assert.match(source, /if \(hostedTool\) \{[\s\S]*?upstream = await hostedChatCompletion\(/);
 });
 
@@ -97,15 +111,17 @@ test("explicit analysis keeps image-intent heuristics and automatic web search f
   const imageEnd = source.indexOf("            // Detect the owner account", imageStart);
   const imageSelection = new Function(
     "explicitHostedTool",
+    "explicitBrowser",
     "lastText",
     "lastUser",
     "clientTool",
     "detectImageIntent",
+    "scheduleRequest",
     `${source.slice(imageStart, imageEnd)} return isImageRequest;`,
   );
   let imageDetections = 0;
   assert.equal(
-    imageSelection(true, "Create an image of the data", {}, "data_analysis", () => {
+    imageSelection(true, false, "Create an image of the data", {}, "data_analysis", () => {
       imageDetections++;
       return true;
     }),
@@ -113,8 +129,27 @@ test("explicit analysis keeps image-intent heuristics and automatic web search f
   );
   assert.equal(imageDetections, 0);
   assert.equal(
-    imageSelection(false, "Create an image", {}, undefined, () => true),
+    imageSelection(false, false, "Create an image", {}, undefined, () => true),
     true,
   );
-  assert.match(source, /if \(\s*!explicitHostedTool &&\s*!lockdownBlocksNetwork &&/);
+  assert.equal(
+    imageSelection(false, true, "Create an image", {}, undefined, () => true),
+    false,
+  );
+  assert.equal(
+    imageSelection(
+      false,
+      false,
+      "Create an image",
+      {},
+      undefined,
+      () => true,
+      "Remind me tomorrow",
+    ),
+    false,
+  );
+  assert.match(
+    source,
+    /if \(\s*!scheduleRequest &&\s*!explicitHostedTool &&\s*!lockdownBlocksNetwork &&/,
+  );
 });

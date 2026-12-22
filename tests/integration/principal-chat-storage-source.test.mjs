@@ -33,7 +33,7 @@ test("home chat and shared shell hide stale account state before loading the nex
   );
   assert.match(
     shell,
-    /if \(!\(await permanentlyDeleteChat\(userKey, chat, current\)\) \|\| !current\(\)\) return;\s*setConversationState\(\{ principal: storagePrincipal, items: loadConversations\(userKey\) \}\)/,
+    /const deleted = await permanentlyDeleteChat\(userKey, chat, current\);[\s\S]*?if \(!current\(\)\) return;[\s\S]*?if \(!deleted\) \{[\s\S]*?return;[\s\S]*?\}\s*setConversationState\(\{ principal: storagePrincipal, items: loadConversations\(userKey\) \}\)/,
   );
   assert.match(deletion, /if \(!current\(\) \|\| !canWriteChatHistory\(owner\)\) return false/);
   assert.match(
@@ -51,7 +51,7 @@ test("draft, pending-selection, archive, import, and export paths carry the curr
 
   assert.match(home, /draftStorageKey\(userKey, activeId\)/);
   assert.match(home, /loadDraft\(userKey, activeId\)/);
-  assert.match(home, /saveDraft\(userKey, activeId, input\)/);
+  assert.match(home, /saveDraft\(userKey, activeId, preserved\?\.text \?\? input\)/);
   assert.match(home, /loadPendingActive\(userKey\)/);
   assert.match(home, /clearPendingActive\(userKey\)/);
   const history = await read("src/lib/home-chat-history-actions.ts");

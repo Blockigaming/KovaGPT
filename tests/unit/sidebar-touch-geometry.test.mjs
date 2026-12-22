@@ -6,7 +6,7 @@ import postcss from "postcss";
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const sidebarCss = postcss.parse(read("src/styles/sidebar-core.css"));
 const responseCss = postcss.parse(read("src/components/response-action-refinement.css"));
-const touchQuery = "(pointer: coarse), (max-width: 1023px)";
+const touchQuery = "(width < 1024px)";
 const normalize = (value) => value.replace(/\s+/g, " ").trim();
 const rulesFor = (sheet, selector) => {
   const matches = [];
@@ -82,14 +82,14 @@ test("sidebar glyphs and account avatars retain square viewports", () => {
   assert.equal(declaration(avatar, "height").value, "32px");
 });
 
-test("response actions retain 32px desktop density and 44px touch targets inside a wrapping toolbar", () => {
+test("response actions use 28px desktop density and 36 by 44px touch targets", () => {
   const selector =
-    ":is(.kova-assistant, .kova-project-chat) .kova-message-actions.kova-response-action-bar button.kova-message-icon-action";
+    ".kova-message .kova-message-actions.kova-response-action-bar button.kova-message-icon-action";
   const desktop = ruleFor(responseCss, selector);
-  const touch = ruleFor(responseCss, selector, "(any-pointer: coarse), (max-width: 1023px)");
+  const touch = ruleFor(responseCss, selector, "(width < 1024px), (pointer: coarse)");
   for (const property of ["width", "height", "min-width", "min-height", "flex-basis"]) {
-    assert.equal(declaration(desktop, property).value, "32px");
-    assert.equal(declaration(touch, property).value, "44px");
+    assert.equal(declaration(desktop, property).value, "28px");
+    assert.equal(declaration(touch, property).value, property.includes("height") ? "44px" : "36px");
     assert.ok(!declaration(touch, property).important);
   }
   assert.ok(touch.source.start.line > desktop.source.start.line);
@@ -106,16 +106,20 @@ test("response actions retain 32px desktop density and 44px touch targets inside
 test("help clear control, count and support action preserve space under text pressure", () => {
   const help = read("src/routes/help.tsx");
   assert.match(help, /<Button\s+variant="ghost"\s+size="icon"[\s\S]*?aria-label="Clear search"/);
-  assert.match(help, /absolute right-1\.5 top-1\/2 -translate-y-1\/2/);
+  assert.match(help, /absolute right-2 top-1\/2 size-11 -translate-y-1\/2/);
   assert.match(read("src/components/ui/button.tsx"), /\[@media\(pointer:coarse\)\]:min-w-11/);
-  assert.match(help, /h-12 rounded-xl border-border bg-muted pl-12 pr-14/);
+  assert.match(help, /kova-help-search h-14 rounded-full border-border bg-muted\/50 pl-14 pr-14/);
   assert.match(help, /id="answers-heading" className="min-w-0 text-xl font-semibold"/);
   assert.match(
     help,
-    /shrink-0 whitespace-nowrap text-sm text-muted-foreground">\s*\{results.length\}/,
+    /shrink-0 text-sm text-muted-foreground">\s*\{results\.length(?:\.toLocaleString\("en-US"\))?\}/,
   );
   assert.match(read("src/components/HelpSupportForm.tsx"), /h-12 w-full shrink-0 px-6 sm:w-auto/);
-  assert.match(help, /\[overflow-wrap:anywhere\]">\s*No answers found/);
+  assert.match(
+    read("src/routes/help-center.css"),
+    /\.kova-help-answers-header > span\s*\{[^}]*white-space: nowrap/,
+  );
+  assert.match(help, /\[overflow-wrap:anywhere\]">\s*No matching answers/);
   assert.match(
     read("src/components/HelpSupportForm.tsx"),
     /max-w-lg text-left text-sm leading-6 text-muted-foreground \[overflow-wrap:anywhere\]/,

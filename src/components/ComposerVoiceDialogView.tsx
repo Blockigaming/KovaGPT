@@ -1,5 +1,5 @@
 import type { ComponentPropsWithoutRef, CSSProperties, ReactNode } from "react";
-import { AudioLines, Info, Loader2, Mic, TextSelect, X } from "lucide-react";
+import { AudioLines, Info, Loader2, X } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -28,23 +28,23 @@ export interface ComposerVoiceDialogViewProps {
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus?: ComponentPropsWithoutRef<typeof DialogContent>["onCloseAutoFocus"];
   phase: ComposerVoicePhase;
+  startingVoice?: boolean;
+  glowStyle?: CSSProperties;
   mode?: "dictate" | "voice";
   voiceReply?: string;
   status: string;
   availability: ComposerVoiceAvailability;
   hasTranscript: boolean;
   handsFreeListening?: boolean;
-  inputLevel?: number;
+  canFinishVoiceTurn?: boolean;
   microphoneAvailable?: boolean;
+  microphoneMuted?: boolean;
+  microphoneControl?: ReactNode;
   replyAvailable?: boolean;
   error?: string;
   voicePicker?: ReactNode;
   conversationModelControl?: ReactNode;
   recordingControl?: ReactNode;
-  microphoneMuted?: boolean;
-  onToggleMicrophoneMuted?: () => void;
-  captionsOpen?: boolean;
-  onCaptionsChange?: (open: boolean) => void;
   retryControl?: ReactNode;
   cancelControl?: ReactNode;
   transcriptReview?: ReactNode;
@@ -59,23 +59,23 @@ export function ComposerVoiceDialogView({
   onOpenChange,
   onCloseAutoFocus,
   phase,
+  startingVoice = false,
+  glowStyle,
   mode = "dictate",
   voiceReply,
   status,
   availability,
   hasTranscript,
   handsFreeListening = false,
-  inputLevel = 0,
+  canFinishVoiceTurn = true,
   microphoneAvailable = true,
+  microphoneMuted = false,
+  microphoneControl,
   replyAvailable = true,
   error,
   voicePicker,
   conversationModelControl,
   recordingControl,
-  microphoneMuted = false,
-  onToggleMicrophoneMuted,
-  captionsOpen = false,
-  onCaptionsChange,
   retryControl,
   cancelControl,
   transcriptReview,
@@ -88,13 +88,13 @@ export function ComposerVoiceDialogView({
   const processing = ready && phase !== "idle" && phase !== "recording";
   const hasError = Boolean(error);
   const contentFirst =
-    (mode === "dictate" || captionsOpen) &&
-    (hasTranscript ||
-      Boolean(audioPlayer) ||
-      Boolean(voiceReply) ||
-      phase === "speaking" ||
-      hasError);
-  const compact = !ready || (hasError && !hasTranscript && !audioPlayer && !voiceReply);
+    hasTranscript ||
+    Boolean(audioPlayer) ||
+    Boolean(voiceReply) ||
+    phase === "speaking" ||
+    hasError;
+  const compact =
+    !startingVoice && (!ready || (hasError && !hasTranscript && !audioPlayer && !voiceReply));
   const title = hasError
     ? "Voice needs attention"
     : availability === "checking"
@@ -112,7 +112,9 @@ export function ComposerVoiceDialogView({
               : availability === "error"
                 ? "Voice couldn’t connect"
                 : phase === "recording"
-                  ? "Recording"
+                  ? microphoneMuted
+                    ? "Microphone muted"
+                    : "Recording"
                   : phase === "requesting"
                     ? "Allow microphone access"
                     : phase === "stopping" || phase === "transcribing"
@@ -161,11 +163,15 @@ export function ComposerVoiceDialogView({
                       ? "Listen to a completed reply using your selected voice."
                       : "Recording and reply playback are unavailable right now."
                   : phase === "recording"
-                    ? mode === "voice"
-                      ? handsFreeListening
-                        ? "Listening live. Pause after speaking to send your turn automatically. Finish turn also works manually; Stop ends the conversation."
-                        : "Listening now. Press Finish turn when you finish speaking; Stop ends the conversation."
-                      : "Stop when you’re ready to turn your recording into text."
+                    ? microphoneMuted
+                      ? "Unmute the microphone to keep talking."
+                      : mode === "voice"
+                        ? handsFreeListening
+                          ? canFinishVoiceTurn
+                            ? "Pause to send your turn, or press Finish turn."
+                            : "Pause after speaking to send your turn automatically."
+                          : "Listening now. Press Finish turn when you finish speaking; Stop ends the conversation."
+                        : "Stop when you’re ready to turn your recording into text."
                     : phase === "requesting"
                       ? "Your browser will ask before the microphone can start."
                       : phase === "stopping" || phase === "transcribing"
@@ -187,14 +193,12 @@ export function ComposerVoiceDialogView({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={
-          mode === "voice" && ready ? "kova-voice-dialog kova-voice-immersive" : "kova-voice-dialog"
-        }
+        className="kova-voice-dialog"
         data-ui-reference="chatgpt-separate-voice"
         data-voice-availability={availability}
-        data-voice-mode={mode}
-        data-voice-captions={captionsOpen ? "open" : "closed"}
         data-voice-phase={phase}
+        data-voice-starting={startingVoice || undefined}
+        data-voice-mode={mode}
         data-voice-review={hasTranscript || Boolean(audioPlayer) ? "true" : "false"}
         data-voice-content-first={contentFirst ? "true" : "false"}
         data-voice-compact={compact ? "true" : "false"}
@@ -205,42 +209,36 @@ export function ComposerVoiceDialogView({
           <DialogTitle className="kova-voice-title">
             <AudioLines aria-hidden="true" /> {mode === "voice" ? "Voice" : "Dictate"}
           </DialogTitle>
-          {voicePicker && <div className="kova-voice-picker">{voicePicker}</div>}
+          {!startingVoice && voicePicker && <div className="kova-voice-picker">{voicePicker}</div>}
         </div>
 
         <div className="kova-voice-body">
           <div className="kova-voice-canvas">
-            {ready && !contentFirst && (
-              <div
-                className="kova-voice-orb-shell"
+            {(startingVoice || (ready && !contentFirst)) && (
+              <svg
+                className="kova-voice-mark"
+                style={glowStyle}
+                viewBox="0 0 200 200"
                 aria-hidden="true"
-                style={
-                  {
-                    "--kova-voice-orb-scale": String(
-                      1 + Math.max(0, Math.min(1, inputLevel)) * 0.18,
-                    ),
-                  } as CSSProperties
-                }
-              >
-                <div className="kova-voice-orb-glow" />
-                <svg
-                  className="kova-voice-mark"
-                  viewBox="0 0 200 200"
-                  aria-hidden="true"
-                  focusable="false"
-                />
-              </div>
+                focusable="false"
+              />
             )}
-            <h2 className="kova-voice-heading">{title}</h2>
+            <h2 className={startingVoice ? "kova-voice-heading sr-only" : "kova-voice-heading"}>
+              {startingVoice ? "Starting Voice…" : title}
+            </h2>
             <DialogDescription
               className={
-                hasError ? "kova-voice-description kova-voice-error" : "kova-voice-description"
+                startingVoice
+                  ? "sr-only"
+                  : hasError
+                    ? "kova-voice-description kova-voice-error"
+                    : "kova-voice-description"
               }
               role={hasError ? "alert" : undefined}
             >
-              {description}
+              {startingVoice ? "Connecting Voice and preparing your microphone." : description}
             </DialogDescription>
-            {(ready || availability === "checking") && !hasError && (
+            {!startingVoice && (ready || availability === "checking") && !hasError && (
               <p
                 className={
                   phase === "idle" && ready ? "kova-voice-status sr-only" : "kova-voice-status"
@@ -251,7 +249,7 @@ export function ComposerVoiceDialogView({
                 {(processing || availability === "checking") && (
                   <Loader2 className="animate-spin" aria-hidden="true" />
                 )}
-                {phase === "recording" && (
+                {phase === "recording" && !microphoneMuted && (
                   <span className="kova-voice-recording-dot" aria-hidden="true" />
                 )}
                 {ready ? status : "Checking voice availability…"}
@@ -259,13 +257,13 @@ export function ComposerVoiceDialogView({
             )}
           </div>
 
-          {ready && voiceReply && (mode !== "voice" || captionsOpen) && (
+          {ready && !startingVoice && voiceReply && (
             <div className="kova-voice-transcript">
               <h3>Latest saved reply</h3>
               <p className="whitespace-pre-wrap break-words">{voiceReply}</p>
             </div>
           )}
-          {ready && transcriptReview && (mode !== "voice" || captionsOpen) && (
+          {ready && !startingVoice && transcriptReview && (
             <div className="kova-voice-transcript">{transcriptReview}</div>
           )}
           {availabilityRetry && <div className="kova-voice-retry">{availabilityRetry}</div>}
@@ -274,9 +272,10 @@ export function ComposerVoiceDialogView({
         </div>
 
         <div className="kova-voice-bottom">
-          {ready && (retryControl || cancelControl) && (
+          {ready && (retryControl || cancelControl || microphoneControl) && (
             <div className="kova-voice-recovery">
               {retryControl && <div className="kova-voice-retry-control">{retryControl}</div>}
+              {microphoneControl}
               {cancelControl}
             </div>
           )}
@@ -284,26 +283,11 @@ export function ComposerVoiceDialogView({
             <div className="kova-voice-use-transcript">{useTranscriptControl}</div>
           )}
           <div className="kova-voice-dock">
-            {ready && mode === "voice" && phase === "recording" && onToggleMicrophoneMuted && (
-              <button
-                type="button"
-                className="kova-voice-microphone-toggle"
-                aria-label={microphoneMuted ? "Unmute microphone" : "Mute microphone"}
-                title={microphoneMuted ? "Unmute microphone" : "Mute microphone"}
-                aria-pressed={microphoneMuted}
-                onClick={onToggleMicrophoneMuted}
-              >
-                <Mic
-                  aria-hidden="true"
-                  className={microphoneMuted ? "kova-voice-muted-icon" : undefined}
-                />
-              </button>
-            )}
-            {ready && recordingControl && (
+            {ready && !startingVoice && recordingControl && (
               <div className="kova-voice-record-control">{recordingControl}</div>
             )}
             <button type="button" className="kova-voice-close" onClick={() => onOpenChange(false)}>
-              {ready ? (
+              {ready || startingVoice ? (
                 <>
                   <X aria-hidden="true" />
                   <span className="sr-only">Close</span>
@@ -313,16 +297,16 @@ export function ComposerVoiceDialogView({
               )}
             </button>
           </div>
-          {ready && (
+          {ready && !startingVoice && (
             <p className="kova-voice-limit">
               {ready && microphoneAvailable
                 ? mode === "voice"
-                  ? "Live conversation · Automatic turn detection when supported · Stop ends Voice"
+                  ? "Live conversation · Stop ends Voice"
                   : "Up to 59 seconds · Stop to transcribe"
                 : "Your conversation is here when you’re ready"}
             </p>
           )}
-          {ready && (
+          {ready && !startingVoice && (
             <div className="kova-voice-footnote">
               <div
                 className="kova-voice-model-control"
@@ -339,19 +323,7 @@ export function ComposerVoiceDialogView({
                 )}
               </div>
               <div className="kova-voice-secondary-control">
-                {mode === "voice" && (
-                  <button
-                    type="button"
-                    className="kova-voice-captions-toggle"
-                    aria-label={captionsOpen ? "Hide voice captions" : "Show voice captions"}
-                    aria-pressed={captionsOpen}
-                    title={captionsOpen ? "Hide captions" : "Show captions"}
-                    onClick={() => onCaptionsChange?.(!captionsOpen)}
-                  >
-                    <TextSelect aria-hidden="true" />
-                  </button>
-                )}
-                {ready && (
+                {ready && !startingVoice && (
                   <Popover>
                     <PopoverTrigger asChild>
                       <button
@@ -371,7 +343,7 @@ export function ComposerVoiceDialogView({
                       </p>
                       <p>
                         {mode === "voice"
-                          ? "Your draft stays separate from spoken turns. Reply speech uses your selected voice or the configured default. Captions show completed turns rather than synchronized live subtitles."
+                          ? "Your draft stays separate from spoken turns. Reply speech uses your selected voice, or the configured default when no choices are listed."
                           : "You review the transcript before adding it to your chat draft."}
                       </p>
                     </PopoverContent>

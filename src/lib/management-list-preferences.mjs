@@ -56,6 +56,12 @@ export function parseProjectListPreferences(raw) {
   };
 }
 
+/** New directories default to list view; an owner's saved selection wins. */
+export function parseProjectDirectoryPreferences(raw) {
+  const preferences = parseProjectListPreferences(raw);
+  return raw === null ? { ...preferences, view: "list" } : preferences;
+}
+
 /** Only migrate the resolved owner's old key. Never adopt the ownerless global view. */
 export function migrateProjectListPreferences(storage, userKey) {
   const key = principalScopedStorageKey(PROJECT_LIST_STORAGE_BASE, userKey);

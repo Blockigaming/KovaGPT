@@ -142,7 +142,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     "developers",
     "Build with KovaGPT",
     "Developers",
-    "Developer documentation for the KovaGPT API and supported integration surfaces.",
+    "Coming later this year: developer API documentation and supported integration surfaces.",
     "Use server-issued credentials, follow published limits, and design for streamed output and recoverable errors.",
     [
       {
@@ -241,8 +241,8 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     "about",
     "About KovaGPT",
     "Company",
-    "Learn what KovaGPT is and how the product is developed.",
-    "KovaGPT is an independent AI workspace designed around useful workflows, truthful capability boundaries, and user control.",
+    "Learn about KovaGPT’s mission, responsible AI development, safety, privacy, and long-term human benefit.",
+    "KovaGPT is an independent AI product. Our mission is to make artificial intelligence accessible, useful and responsible for the long-term benefit of humanity.",
     [
       {
         title: "Our approach",
@@ -656,18 +656,26 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   ),
   page(
     "gpts",
-    "KovaGPT assistants",
-    "Assistants",
-    "Browse KovaGPT assistants without copying third-party GPT listings or user-generated content.",
-    "KovaGPT's assistant directory contains Kova-owned or explicitly published assistant configurations with clear capability and ownership boundaries.",
+    "Kovas",
+    "Product",
+    "Explore Kovas, specialized chats for focused tasks, with your own account permissions and plan.",
+    "Give a conversation a purpose. Use a published Kova or create a specialized chat with instructions and context suited to the work you want to do.",
     [
       {
-        title: "Published assistants only",
-        body: "An assistant appears when its configuration is available through KovaGPT. External names, instructions, files, conversations, ratings, and creator content are not imported without authorization.",
+        title: "Start with a purpose",
+        body: "A Kova is a specialized chat. For example, you could define a writing reviewer, a study partner, or a coding helper. These are examples of purposes, not listings of published Kovas.",
       },
       {
-        title: "Review before use",
-        body: "Check an assistant's description, tools, data needs, and limitations. Generated output still requires verification appropriate to the task.",
+        title: "Make it your own",
+        body: "In the Kovas workspace, configure the name, description, instructions, and supported settings. Keep only the knowledge you are authorized to use.",
+      },
+      {
+        title: "Explore published Kovas",
+        body: "The community directory shows Kovas made public through KovaGPT's publishing workflow. It does not import third-party GPT listings or creator content.",
+      },
+      {
+        title: "Stay in control",
+        body: "Kovas use your account's permissions and plan, not the creator's. Review their instructions, tools, data needs, and limitations before use, and verify important output.",
       },
     ],
   ),
@@ -790,7 +798,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     "Developer terms and policies",
     "Legal",
     "Terms governing KovaGPT developer surfaces pending legal review.",
-    "API access remains subject to authentication, published limits, applicable terms, and server-side billing enforcement.",
+    "Developer API access is coming later this year. Availability will depend on published terms, authentication, limits, and server-side billing enforcement.",
     [
       {
         title: "No pricing override",

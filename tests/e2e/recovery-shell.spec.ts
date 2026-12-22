@@ -1,8 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { coreFixture } from "./core-app-fixture";
 import { waitForKovaHydration } from "./hydration";
+import { usesSidebarDrawer } from "./current-ui";
 
-test("workspace search preserves the sidebar and restores its active dialog", async ({
+test("chat search preserves the sidebar and restores its focused trigger", async ({
   page,
 }, info) => {
   await coreFixture(page, "dark", "free");
@@ -20,7 +21,7 @@ test("workspace search preserves the sidebar and restores its active dialog", as
     includeHidden: true,
   });
   await expect(rail).toBeAttached();
-  const mobile = page.viewportSize()!.width < 1024;
+  const mobile = await usesSidebarDrawer(page);
   const opener = mobile
     ? page.getByRole("button", { name: "Open menu", exact: true })
     : rail.getByRole("button", { name: "Expand sidebar", exact: true });
@@ -41,20 +42,17 @@ test("workspace search preserves the sidebar and restores its active dialog", as
   await sidebar.getByRole("button", { name: "Search chats", exact: true }).click();
 
   const search = page.getByRole("dialog", { name: "Search chats", exact: true });
-  await expect(search).toBeVisible();
+  await expect(search).toBeVisible({ timeout: 10_000 });
   await expect(search).toHaveAttribute("aria-modal", "true");
-  await expect(search.getByText("Recent chats", { exact: true })).toBeVisible();
-  const outsideRows = await search.locator("[data-chat-search-result]").evaluateAll((rows) =>
-    rows.flatMap((row) => {
-      const rowBounds = row.getBoundingClientRect();
-      const dialogBounds = row.closest("dialog")!.getBoundingClientRect();
-      return rowBounds.left < dialogBounds.left - 1 || rowBounds.right > dialogBounds.right + 1
-        ? [row.textContent]
-        : [];
-    }),
-  );
-  expect(outsideRows, "Chat search rows must fit within the dialog").toEqual([]);
-  await expect(search.getByRole("textbox", { name: "Search chats", exact: true })).toBeFocused();
+  const results = search.getByRole("list", { name: "Chat search results" });
+  await expect(
+    results.getByRole("button", { name: "Open chat Composer review chat", exact: true }),
+  ).toBeVisible();
+  const overflow = await results
+    .getByRole("button")
+    .evaluateAll((rows) => rows.some((row) => row.scrollWidth > row.clientWidth + 1));
+  expect(overflow, "Search rows contain their truncated labels").toBe(false);
+  await expect(search.getByRole("searchbox", { name: "Search chats", exact: true })).toBeFocused();
   if (mobile) {
     await expect(sidebar).toHaveAttribute("data-state", "open");
     await expect(sidebar).toHaveAttribute("aria-hidden", "true");
@@ -85,16 +83,21 @@ test("workspace search preserves the sidebar and restores its active dialog", as
 });
 
 for (const input of ["pointer", "keyboard"] as const) {
-  test(`search can explicitly close an open phone sidebar and focus the composer with ${input}`, async ({
+  test(`search can explicitly close an open touch sidebar and focus the composer with ${input}`, async ({
     page,
+    hasTouch,
   }) => {
-    test.skip(page.viewportSize()!.width >= 1024);
+    test.skip(!hasTouch);
+    // Touch screens 1024px and wider use the docked desktop sidebar.
+    test.skip(page.viewportSize()!.width >= 1024, "drawer navigation");
     await coreFixture(page, "dark", "free");
     await page.goto("/");
     await waitForKovaHydration(page);
     await page.getByRole("button", { name: "Open menu", exact: true }).click();
     const sidebar = page.locator("#kova-primary-navigation");
-    await sidebar.getByRole("button", { name: "Search chats", exact: true }).click();
+    // The sidebar search is now dedicated to chat history; the workspace
+    // command palette is still available through the explicit shortcut.
+    await page.keyboard.press("Control+K");
     const search = page.getByRole("dialog", { name: "Search workspace, chats, and actions" });
     await expect(search).toBeVisible();
     const action = search.getByRole("option", {

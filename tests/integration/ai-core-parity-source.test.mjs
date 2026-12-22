@@ -12,8 +12,8 @@ test("chat API delegates model routing, activity, memory, web search, and failur
     "routeAiModel",
     "routeDecision.modelId",
     "createToolActivityEvent",
-    "selectRelevantMemories",
-    "formatMemoryBlock",
+    "readAccountMemorySummary",
+    "formatAccountMemoryBlock",
     'clientTool === "web_search"',
   ]) {
     assert.match(
@@ -36,7 +36,11 @@ test("web-search responses stream bounded source records to the message UI", () 
 
   assert.match(chat, /kind: "web_sources"/u);
   assert.match(chat, /responseSourcesDelta\(webSources\)/u);
-  assert.match(home, /normalizeResponseSources\(delta\.sources\)/u);
+  assert.match(home, /onEvent: transport\.createHomeChatStreamReceiver\(/u);
+  assert.match(
+    read("src/lib/chat-summary-snapshot.mjs"),
+    /normalizeResponseSources\(delta\.sources\)/u,
+  );
   assert.match(message, /Sources returned with this response/iu);
   assert.match(message, /normalizeSourceRetrievedAt\(source\.retrievedAt\)/u);
   assert.match(message, /Published: \{source\.publishedAt\}/u);

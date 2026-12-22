@@ -1,5 +1,6 @@
 /* Reference foundation. ChatGPT surface and control tokens are defined here once. Source: DESIGN.md. Component files own their geometry; there is no blanket button shape override. */
 :root {
+  --kova-chat-activity-accent: #7cc4ff;
   --kova-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --kova-motion-fast: 140ms;
   --kova-motion-standard: 220ms;
@@ -9,7 +10,7 @@
   --surface-scrim: oklch(0 0 0 / 45%);
   --text-disabled: oklch(0.62 0 0);
   --text-success: oklch(0.52 0.14 150);
-  --text-warning: oklch(0.62 0.14 75);
+  --text-warning: oklch(0.54 0.12 70);
   --border-selected: oklch(0.36 0 0);
   --border-destructive: color-mix(in oklab, var(--destructive) 45%, transparent);
   --status-success: oklch(0.68 0.16 150);
@@ -82,6 +83,7 @@
   --sidebar-foreground: var(--foreground);
   --sidebar-hover: #0000000a;
   --sidebar-active: #eaeaea;
+  --kova-signed-in-sidebar-active: var(--sidebar-active);
   --surface-app: var(--background);
   --surface-workspace: var(--background);
   --surface-raised: var(--card);
@@ -128,10 +130,11 @@
   --kova-radius-output: 16px;
   --kova-sidebar-width: 260px;
   --kova-sidebar-rail-width: 60px;
-  --kova-sidebar-drawer-width: min(320px, calc(100vw - 32px));
+  --kova-sidebar-drawer-width: 260px;
   --kova-reading-width: 768px;
   --kova-composer-width: 768px;
   --composer-background: #ffffff;
+  --composer-tray-background: var(--composer-background);
   --composer-border: #0000000f;
   --kova-control-sm: 32px;
   --kova-control-md: 36px;
@@ -162,7 +165,7 @@
   --kova-icon-stroke: 1.75;
 }
 .dark {
-  --kova-overlay-shadow: 0 20px 64px #00000066, 0 0 0 1px #ffffff05;
+  --kova-overlay-shadow: 0 20px 64px #00000066;
   --destructive: oklch(0.62 0.22 25);
   --destructive-foreground: oklch(0.98 0 0);
   --surface-app: var(--background);
@@ -202,7 +205,9 @@
     0 2px 6px -2px rgba(0, 0, 0, 0.5);
   --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px -8px rgba(0, 0, 0, 0.6);
   color-scheme: dark;
-  --background: #212121;
+  --background: #191919;
+  /* Composites the dark canvas (#191919) to #0c0c0c. */
+  --modal-scrim: rgb(0 0 0 / 52%);
   --foreground: #ffffff;
   --card: #303030;
   --card-foreground: var(--foreground);
@@ -223,6 +228,7 @@
   --sidebar-foreground: var(--foreground);
   --sidebar-hover: #ffffff0d;
   --sidebar-active: #303030;
+  --kova-signed-in-sidebar-active: #3a3a3a;
   --surface-floating: var(--popover);
   --surface-secondary: var(--secondary);
   --surface-composer: #303030;
@@ -233,9 +239,53 @@
   --border-strong: #ffffff40;
   --user-bubble: #303030;
   --composer-background: #303030;
+  --composer-tray-background: #212121;
   --composer-border: #ffffff0f;
   --menu-shadow: 0 8px 24px #00000033;
   --dialog-shadow: 0 16px 48px #0000004d;
   --shadow-composer: none;
   --modern-shadow: none;
+}
+
+:root[data-kova-contrast="high"] {
+  --ring: var(--foreground);
+  --border-subtle: color-mix(in srgb, var(--foreground) 55%, var(--background));
+  --border-strong: var(--foreground);
+  --text-secondary: var(--foreground);
+  --text-disabled: var(--muted-foreground);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --ring: var(--foreground);
+    --border-subtle: color-mix(in srgb, var(--foreground) 55%, var(--background));
+    --border-strong: var(--foreground);
+    --text-secondary: var(--foreground);
+    --text-disabled: var(--muted-foreground);
+  }
+}
+
+/* Red text failed AA contrast (4.5:1 for 14px text): 3.3:1 on dark surfaces and
+   about 4:1 on its own faint red tint in either theme. Mixing some of the
+   foreground color into the red lifts it to about 5:1 while keeping the hue.
+   Buttons use text-destructive-foreground on a red fill, so they are unaffected. */
+:root.dark .text-destructive {
+  color: color-mix(in srgb, var(--destructive) 65%, var(--foreground));
+}
+.text-destructive.bg-destructive\/5,
+.text-destructive.bg-destructive\/10 {
+  color: color-mix(in srgb, var(--destructive) 80%, var(--foreground));
+}
+
+/* White text on the bright dark-theme red fill measured 3.81:1. Deepen only the
+   filled destructive buttons so their label reaches AA; the red used for text,
+   borders and icons is unchanged. Phones are excluded because their tokens
+   (phone-equivalence.css) already pair a brighter red with dark label text. */
+@media (width >= 768px) and (not ((width < 1024px) and (height <= 500px) and (pointer: coarse))) {
+  :root.dark .bg-destructive.text-destructive-foreground {
+    background-color: color-mix(in srgb, var(--destructive) 75%, black);
+  }
+  :root.dark .bg-destructive.text-destructive-foreground:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--destructive) 80%, black);
+  }
 }

@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
+import { useIOSApp } from "@/hooks/use-ios-app";
 
 function Gift({ size = 18, ...props }: SVGProps<SVGSVGElement> & { size?: number }) {
   return (
@@ -30,21 +31,23 @@ function Gift({ size = 18, ...props }: SVGProps<SVGSVGElement> & { size?: number
   );
 }
 
-export function FreeOfferButton({ variant = "header" }: { variant?: "header" | "claim" }) {
+export function FreeOfferButton() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const price = CAPABILITY_REGISTRY.plans.plus.monthlyPriceUsd;
+  const isIOSApp = useIOSApp();
+  if (isIOSApp) return null;
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={variant === "claim" ? "kova-free-offer kova-free-offer-claim" : "kova-free-offer"}
-        aria-label={variant === "claim" ? "Claim introductory offer" : "View introductory offer"}
+        className="kova-free-offer"
+        aria-label="Free offer: 50% off your first month"
         data-free-introductory-offer="true"
       >
-        <Gift aria-hidden="true" size={variant === "claim" ? 20 : 22} />
-        <span>{variant === "claim" ? "Claim offer" : "Free offer"}</span>
+        <Gift aria-hidden="true" size={18} />
+        <span>Free offer</span>
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md rounded-3xl p-7">

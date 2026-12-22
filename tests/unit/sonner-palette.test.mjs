@@ -8,7 +8,7 @@ const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "
 let mobile = false;
 const { Toaster } = loadUiModule("src/components/ui/sonner.tsx", {
   sonner: { Toaster: "Sonner" },
-  "@/hooks/use-mobile": { useIsMobile: () => mobile },
+  "@/hooks/use-mobile": { useLayout: () => ({ isDesktop: !mobile }) },
 });
 const styles = postcss.parse(read("src/styles/visual-tokens.css"));
 const native = read("node_modules/sonner/dist/styles.css");
@@ -19,7 +19,7 @@ test("native toast color and radius variables resolve through the existing appli
   const expected = {
     "--normal-bg": "var(--popover)",
     "--normal-text": "var(--popover-foreground)",
-    "--normal-border": "var(--border)",
+    "--normal-border": "transparent",
     "--border-radius": "0.75rem",
   };
   for (const [key, value] of Object.entries(expected)) {
@@ -39,8 +39,8 @@ test("native toast color and radius variables resolve through the existing appli
 
 test("native close, hover and loading colors follow the application palette", () => {
   const { style, toastOptions } = Toaster({}).props;
-  for (const key of ["--gray4", "--gray5", "--normal-border-hover"])
-    assert.equal(style[key], "var(--border)");
+  for (const key of ["--gray4", "--gray5"]) assert.equal(style[key], "var(--border)");
+  assert.equal(style["--normal-border-hover"], "transparent");
   for (const key of ["--gray2", "--normal-bg-hover"]) assert.equal(style[key], "var(--accent)");
   assert.equal(style["--gray12"], "var(--popover-foreground)");
   assert.equal(style["--gray11"], "var(--muted-foreground)");
@@ -51,18 +51,22 @@ test("native close, hover and loading colors follow the application palette", ()
   assert.match(native, /\[data-description\][\s\S]*?color: #3f3f3f/);
 });
 
-test("mobile toasts move above the composer while desktop keeps its corner", () => {
+test("mobile toasts sit below the header while desktop keeps its corner", () => {
   mobile = true;
   try {
     const { props } = Toaster({});
     assert.equal(props.position, "top-center");
-    assert.equal(props.mobileOffset.top, "calc(72px + env(safe-area-inset-top))");
-    assert.equal(props.mobileOffset.left, 16);
-    assert.equal(props.mobileOffset.right, 16);
+    assert.equal(
+      props.mobileOffset.top,
+      "calc(var(--kova-header, 56px) + var(--safe-top, 0px) + 24px + var(--kova-visible-top, 0px))",
+    );
+    assert.equal(props.offset.top, props.mobileOffset.top);
+    assert.equal(props.mobileOffset.left, "max(24px, env(safe-area-inset-left))");
+    assert.equal(props.mobileOffset.right, "max(24px, env(safe-area-inset-right))");
   } finally {
     mobile = false;
   }
-  assert.equal(Toaster({}).props.position, "bottom-right");
+  assert.equal(Toaster({}).props.position, "top-right");
 });
 
 test("caller styles merge without discarding palette bindings and normal toast behavior stays intact", () => {
@@ -74,7 +78,7 @@ test("caller styles merge without discarding palette bindings and normal toast b
   assert.equal(props.style["--normal-bg"], "var(--card)");
   assert.equal(props.style["--normal-text"], "var(--popover-foreground)");
   assert.equal(props.duration, 2000);
-  assert.equal(props.position, "bottom-right");
+  assert.equal(props.position, "top-right");
   assert.equal(props.closeButton, true);
   assert.equal(props.visibleToasts, 4);
 });

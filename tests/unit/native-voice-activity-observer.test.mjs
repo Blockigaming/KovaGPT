@@ -25,12 +25,14 @@ function fixture({ origin = "https://kovagpt.com", subframe = false } = {}) {
   const document = {
     documentElement: {},
     querySelector(selector) {
-      assert.equal(selector, '.kova-voice-dialog[data-voice-mode="voice"]');
+      assert.equal(selector, '#kova-inline-voice, .kova-voice-dialog[data-voice-mode="voice"]');
       return phase === null
         ? null
         : {
             getClientRects: () => [1],
-            getAttribute: (name) => (name === "data-voice-error" ? String(failed) : phase),
+            // The page's inline voice panel publishes only data-phase.
+            getAttribute: (name) =>
+              name === "data-voice-error" ? String(failed) : name === "data-phase" ? phase : null,
           };
     },
   };
@@ -86,4 +88,15 @@ test("a real Voice error ends native activity metadata instead of displaying a r
   f.phase("recording");
   f.error(true);
   assert.deepEqual(f.sent.at(-1), { phase: "inactive" });
+});
+
+test("both native apps block account switching while the current voice panels are open", () => {
+  const composer = readFileSync("src/components/ComposerVoiceDialog.tsx", "utf8");
+  assert.match(composer, /id="kova-inline-voice"[^>]*data-phase=\{phase\}/u);
+  const android = readFileSync(
+    "android-native/app/src/main/java/com/kovagpt/mobile/MainActivity.java",
+    "utf8",
+  );
+  for (const app of [source, android])
+    assert.match(app, /'\.kova-voice-dialog, #kova-inline-voice, #kova-inline-dictation'/u);
 });

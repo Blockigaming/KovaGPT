@@ -1,4 +1,6 @@
 import * as planUsage from "../../src/lib/plan-usage-policy.mjs";
+import * as teamBilling from "../../src/lib/team-billing-policy.mjs";
+import * as workplaceOfferings from "../../src/lib/workplace-offerings.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -184,7 +186,11 @@ function pricingFixture(isSignedIn) {
       "@/components/PublicFooter": { PublicFooter: "public-footer" },
       "@/components/NovaLogo": { NovaLogo: "logo" },
       "@/components/EnterpriseContactDialog": { EnterpriseContactDialog: "enterprise-dialog" },
-      "@/components/public/PublicShell": { PublicShell: "public-shell" },
+      "@/components/public/public-foundation.css": {},
+      "@/components/public/pricing-review.css": {},
+      "@/components/public/PublicShell": { PublicShell: "shell" },
+      "@/lib/team-billing-policy.mjs": teamBilling,
+      "@/lib/workplace-offerings.mjs": workplaceOfferings,
       "@/components/public/PlanComparison": { PlanComparison: "comparison" },
       "@/components/ui/dialog": {
         Dialog: "dialog",
@@ -241,7 +247,7 @@ test("pricing routes all paid CTAs to canonical checkout without claiming eligib
       assert.ok(!card.props.ctaDisabled);
       assert.equal(
         card.props.cta,
-        card.props.name === "Kova Plus" ? "Start Plus" : "Upgrade to Pro",
+        card.props.name === "Kova Plus" ? "Upgrade to Plus" : "Upgrade to Pro",
       );
       assert.equal(card.props.note, undefined);
       assert.equal(card.props.paymentNote, undefined);

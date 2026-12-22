@@ -1,5 +1,17 @@
+import {
+  chatBrowserDestination,
+  CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
+  CLOUD_BROWSER_USAGE_HEADER,
+} from "../../src/lib/chat-browser-policy.mjs";
+import {
+  browserAddressReply,
+  chatRequestHeaders,
+  createHomeChatStreamReceiver,
+  homeChatFailureMessage,
+} from "../../src/lib/chat-summary-snapshot.mjs";
+import { completedChatReply, extractResponseFollowups } from "../../src/lib/response-followups.mjs";
+import { chatResponseError, cloudBrowserErrorKind } from "../../src/lib/chat-sse-client.mjs";
 import assert from "node:assert/strict";
-import { resolveOneShotConsumerModel } from "../../src/lib/consumer-model-selection.mjs";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
@@ -73,14 +85,10 @@ const unmountEffect = effects.find((effect) =>
 );
 const cancel = find(
   (node) =>
-    ts.isJsxElement(node) &&
-    node.openingElement.tagName.getText(ast) === "Button" &&
-    node.children.some(
-      (child) => ts.isJsxText(child) && child.text.includes("Cancel next message"),
-    ),
-)
-  .openingElement.attributes.properties.find((prop) => prop.name?.getText(ast) === "onClick")
-  .initializer.expression.getText(ast);
+    ts.isJsxAttribute(node) &&
+    node.name.getText(ast) === "onCancel" &&
+    node.parent.parent.tagName.getText(ast) === "NextChatPromptPanel",
+).initializer.expression.getText(ast);
 const sendSource = arrow("send").replace(
   'await import("@/lib/chat-summary-snapshot.mjs")',
   "await summaryModule",
@@ -108,21 +116,28 @@ const keptPreviewDefinition = keptPreviewAst.statements
   .find((node) => ts.isFunctionDeclaration(node) && node.name?.text === "QuotaRejectedDraftPreview")
   .getText(keptPreviewAst)
   .replace(/^export /u, "");
+const requestStatusDefinition = readFileSync("src/components/ChatRequestStatus.tsx", "utf8")
+  .replace(/^import .*;\n/gmu, "")
+  .replace("export default function", "function");
 const compiled = ts.transpileModule(
   `${keptPreviewDefinition}
+  ${requestStatusDefinition}
   globalThis.pendingMessageAttachments = ${pendingAttachmentsDefinition};
   globalThis.storedMessageAttachments = ${storedAttachmentsDefinition};
-  globalThis.send = ${sendSource};\nglobalThis.queue = ${initializer("queueNextPrompt").getText(ast)};\nglobalThis.dispatch = ${dispatch};\nglobalThis.reconcileScope = ${scopeEffect};\nglobalThis.stop = ${arrow("stop")};\nglobalThis.cancel = ${cancel};\nglobalThis.startLifetime = ${unmountEffect};
+  globalThis.send = ${sendSource};\nglobalThis.dispatch = ${dispatch};\nglobalThis.reconcileScope = ${scopeEffect};\nglobalThis.stop = ${arrow("stop")};\nglobalThis.cancel = ${cancel};\nglobalThis.startLifetime = ${unmountEffect};
   globalThis.reconcileNotice = ${noticeScopeEffect};
   globalThis.readVisibleNotice = () => ${initializer("visibleRequestNotice").getText(ast)};
-  globalThis.renderNotice = (pending = false) => (${initializer("requestStatusPanel").getText(ast)})(pending);
+  globalThis.renderNotice = (pending = false) => {
+    const shell = (${initializer("requestStatusPanel").getText(ast)})(pending);
+    return shell ? ChatRequestStatus(shell.props.children.props) : null;
+  };
   globalThis.readResponseRetry = () => ${retryResponse.initializer.expression.getText(ast)};
   globalThis.setInput = ${arrow("setInput")};
   globalThis.setAttachments = ${arrow("setAttachments")};
   globalThis.setSelectedTool = ${arrow("setSelectedTool")};
   globalThis.reconcileQuotaDrafts = ${quotaScopeEffect};
   globalThis.readQuotaDrafts = () => ${initializer("visibleQuotaRejectedDrafts").getText(ast)};
-  globalThis.renderQuotaDrafts = () => ${initializer("quotaRejectedDraftPanel").getText(ast)};
+  globalThis.renderQuotaDrafts = () => (${initializer("quotaRejectedDraftPanel").getText(ast)}).map((shell) => QuotaRejectedDraftPreview(shell.props.children.props));
   globalThis.readComposerPromptPanel = () => ${initializer("composerPromptPanel").getText(ast)};`,
   { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } },
 ).outputText;
@@ -140,8 +155,8 @@ function fixture() {
     delays = [];
   let sequence = 0;
   const context = {
+    extractResponseFollowups,
     ...helpers,
-    resolveOneShotConsumerModel,
     React,
     Button,
     Suspense: React.Suspense,
@@ -199,7 +214,10 @@ function fixture() {
     editingMessage: null,
     mode: "instant",
     hostedModel: "kova-argon-4.6",
+    recommendedModelSelection: true,
     pendingWorkflowSkill: null,
+    projectContext: null,
+    pluginContext: null,
     tempChat: false,
     tempChatContext: "clean",
     settings: { rememberAcross: false },
@@ -254,6 +272,7 @@ function fixture() {
     Intl,
     TypeError,
     safeLocale: () => "en-US",
+    goalForRequest: () => undefined,
     tier: "free",
     personalityToInstruction: () => "",
     loadPersonality: () => null,
@@ -261,22 +280,30 @@ function fixture() {
     createMemorySourceUpdater: () => () => {},
     normalizeResponseSources: (value) => value,
     chatRequestMessages: (prior, user) => [...prior, user],
-    chatResponseError: async (response) => response.error,
+    chatBrowserDestination,
+    CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
     summaryModule: Promise.resolve({
       withResponsePresentation: (profile) => profile,
+      chatResponseError: async (response) => response.error,
+      cloudBrowserErrorKind,
+      browserAddressReply,
+      createHomeChatStreamReceiver,
+      homeChatFailureMessage,
+      consumeChatSse: (body, args) => {
+        const d = deferred();
+        streams.push({ ...d, args });
+        return d.promise;
+      },
+      completedChatReply,
+      chatRequestHeaders,
       createChatHistoryPayload: async (messages) => ({ messages }),
-      chatRequestProfile: () => ({}),
+      chatRequestUser: () => ({}),
       fetchForPrincipal: (principal, url, args) => {
         const d = deferred();
         requests.push({ ...d, principal, url, args });
         return d.promise;
       },
     }),
-    consumeChatSse: (body, args) => {
-      const d = deferred();
-      streams.push({ ...d, args });
-      return d.promise;
-    },
     toast: { error: (...value) => errors.push(value) },
     window: {
       setTimeout: (callback, delay) => {
@@ -368,287 +395,6 @@ test("a signed-in first send keeps its draft until lazy history initialization c
   assert.equal(f.context.conversations[0].messages.length, 2);
 });
 
-test("incidental typing never queues; explicit Send next snapshots one bounded message and blocks double click", async () => {
-  const f = fixture();
-  const { pending } = await f.start();
-  const file = {
-    kind: "text_file",
-    name: "draft.txt",
-    textContent: "original",
-    dataUrl: "",
-    status: "complete",
-    pasteOrigin: { original: "original", start: 0, end: 0 },
-  };
-  f.type("Queued text", [file], "web_search");
-  assert.equal(f.context.nextPromptRef.current, null);
-  assert.equal(f.context.queue("web_search"), true);
-  assert.equal(f.context.queue("web_search"), false);
-  file.textContent = "changed";
-  file.pasteOrigin.original = "changed";
-  const next = f.context.nextPromptRef.current;
-  assert.equal(next.text, "Queued text");
-  assert.equal(next.attachments[0].textContent, "original");
-  assert.equal(next.attachments[0].pasteOrigin.original, "original");
-  assert.equal(next.tool, "web_search");
-  assert.equal(f.requests.length, 1);
-  await f.respond();
-  await pending;
-});
-
-test("a queued named model stays pinned when the composer choice changes before dispatch", async () => {
-  const f = fixture();
-  f.context.tier = "pro";
-  f.context.hostedModel = "kova-neon-4.6";
-  const { pending } = await f.start();
-  assert.equal(JSON.parse(f.requests[0].args.body).hostedModel, "kova-neon-4.6");
-  f.context.hostedModel = "kova-xenon-5";
-  f.type("Queued for Xenon", [], null);
-  assert.equal(f.context.queue(null), true);
-  assert.equal(f.context.nextPromptRef.current.hostedModel, "kova-xenon-5");
-  f.context.hostedModel = "kova-argon-4.6";
-  await f.respond();
-  await pending;
-  f.context.dispatch();
-  await settle();
-  assert.equal(f.requests.length, 2);
-  assert.equal(JSON.parse(f.requests[1].args.body).hostedModel, "kova-xenon-5");
-  await f.respond(1);
-});
-
-test("successful response dispatches exactly one snapshot through existing send and keeps a later draft", async () => {
-  const f = fixture();
-  const { pending } = await f.start();
-  f.type("Queued version", [], "web_search");
-  f.context.queue("web_search");
-  f.type(
-    "Newer draft",
-    [
-      {
-        kind: "text_file",
-        name: "later.txt",
-        textContent: "later",
-        dataUrl: "",
-        status: "complete",
-      },
-    ],
-    "image",
-  );
-  await f.respond();
-  await pending;
-  assert.equal(f.context.nextPromptRef.current.status, "ready");
-  f.context.dispatch();
-  f.context.dispatch();
-  await settle();
-  assert.equal(f.requests.length, 2);
-  assert.equal(f.context.nextPromptRef.current, null);
-  const payload = JSON.parse(f.requests[1].args.body);
-  assert.equal(payload.clientTool, "web_search");
-  assert.equal(payload.messages.at(-1).content, "Queued version");
-  assert.ok(payload.messages.some((message) => message.content === "Synthetic answer"));
-  assert.equal(f.context.input, "Newer draft");
-  assert.equal(f.context.attachments[0].name, "later.txt");
-  assert.equal(f.context.selectedTool, "image");
-  await f.respond(1);
-  assert.equal(f.context.input, "Newer draft");
-  assert.equal(f.context.selectedTool, "image");
-});
-
-test("unchanged queued composer clears only after accepted dispatch", async () => {
-  const f = fixture();
-  const { pending } = await f.start();
-  f.type("Queued version");
-  f.context.queue(null);
-  assert.equal(f.context.input, "Queued version");
-  await f.respond();
-  await pending;
-  f.context.dispatch();
-  await settle();
-  assert.equal(f.context.input, "");
-  assert.equal(f.requests.length, 2);
-  await f.respond(1);
-});
-
-test("Cancel next message keeps the current draft and prevents later dispatch", async () => {
-  const f = fixture();
-  const { pending } = await f.start();
-  f.type("Cancel this send");
-  f.context.queue(null);
-  f.context.cancel();
-  assert.equal(f.context.input, "Cancel this send");
-  await f.respond();
-  await pending;
-  f.context.dispatch();
-  assert.equal(f.requests.length, 1);
-});
-
-for (const outcome of ["failure", "stop", "confirmation"]) {
-  test(`${outcome} holds the next message and cannot dispatch on later success`, async () => {
-    const f = fixture();
-    const { pending } = await f.start();
-    f.type("Kept next text", [], "web_search");
-    f.context.queue("web_search");
-    if (outcome === "stop") {
-      f.context.stop();
-      f.requests[0].reject(new DOMException("Stopped", "AbortError"));
-      await settle();
-    } else
-      await f.respond(0, { fail: outcome === "failure", confirmation: outcome === "confirmation" });
-    await pending;
-    assert.equal(f.context.nextPromptRef.current.status, "held");
-    assert.equal(f.context.input, "Kept next text");
-    assert.equal(f.context.selectedTool, "web_search");
-    f.context.dispatch();
-    assert.equal(f.requests.length, 1);
-    f.context.updateNextPrompt(
-      helpers.settleNextPrompt(
-        f.context.nextPromptRef.current,
-        f.context.nextPromptRef.current.waitingFor,
-        true,
-      ),
-    );
-    f.context.dispatch();
-    assert.equal(f.requests.length, 1);
-  });
-}
-
-for (const boundary of ["account", "chat", "temporary", "editing", "unmount"]) {
-  test(`a queued message never auto-sends after ${boundary}`, async () => {
-    const f = fixture();
-    const { pending } = await f.start();
-    f.type("Private next text");
-    f.context.queue(null);
-    if (boundary === "account") {
-      f.context.storagePrincipal = "owner-b";
-      f.context.storagePrincipalRef.current = "owner-b";
-      f.context.nextPromptScopeRef.current = { ...scope(), principal: "owner-b" };
-    }
-    if (boundary === "chat") {
-      f.context.activeId = "chat-b";
-      f.context.nextPromptScopeRef.current = { ...scope(), conversationId: "chat-b" };
-    }
-    if (boundary === "temporary")
-      f.context.nextPromptScopeRef.current = { ...scope(), temporary: true };
-    if (boundary === "editing") f.context.editingMessage = { messageId: "previous" };
-    if (boundary === "unmount") f.cleanup();
-    else f.context.reconcileScope();
-    await f.respond();
-    await pending;
-    f.context.dispatch();
-    assert.equal(f.requests.length, 1);
-    if (["account", "unmount"].includes(boundary))
-      assert.equal(f.context.nextPromptRef.current, null);
-    else assert.equal(f.context.nextPromptRef.current.status, "held");
-  });
-}
-
-test("stale queue and cancel callbacks cannot capture or clear another account's draft", async () => {
-  const f = fixture();
-  await f.start();
-  f.type("Owner A text");
-  f.context.nextPromptScopeRef.current = { ...scope(), principal: "owner-b" };
-  assert.equal(f.context.queue(null), false);
-  const other = helpers.snapshotNextPrompt({
-    id: "new",
-    scope: { ...scope(), principal: "owner-b" },
-    waitingFor: "new-request",
-    text: "Owner B",
-    attachments: [],
-    tool: null,
-    mode: "instant",
-  });
-  f.context.updateNextPrompt(other);
-  f.context.visibleNextPrompt = { ...other, scope: scope() };
-  f.context.storagePrincipalRef.current = "owner-b";
-  f.context.cancel();
-  assert.equal(f.context.nextPromptRef.current, other);
-});
-
-test("guest file/image gates, incomplete attachments, and old-prompt editing reject enqueue", async () => {
-  const f = fixture();
-  await f.start();
-  f.context.isSignedIn = false;
-  f.type("Guest text");
-  assert.equal(f.context.queue("image"), false);
-  f.type("Guest file", [
-    { kind: "image", name: "image.png", dataUrl: "data:fixture", status: "complete" },
-  ]);
-  assert.equal(f.context.queue(null), false);
-  f.context.isSignedIn = true;
-  for (const status of ["uploading", "selected", "failed"]) {
-    f.type("File", [{ kind: "image", name: "pending", dataUrl: "", status }]);
-    assert.equal(f.context.queue(null), false);
-  }
-  f.type("Edit draft");
-  f.context.editingMessage = { messageId: "older" };
-  assert.equal(f.context.queue(null), false);
-  f.context.editingMessage = null;
-  f.context.isSignedIn = false;
-  assert.equal(f.context.queue(null), true);
-});
-
-test("queue binding preserves temporary privacy and never enters browser storage", () => {
-  assert.doesNotMatch(helperSource, /localStorage|sessionStorage|saveDraft|saveConversations/);
-  const a = scope();
-  assert.equal(helpers.sameNextPromptScope(a, { ...a, temporaryContext: "personalized" }), false);
-  assert.equal(helpers.sameNextPromptScope(a, { ...a, temporary: true }), false);
-  assert.equal(helpers.settleNextPrompt(null, "request", true), null);
-});
-
-test("a deliberate regeneration holds any ready next message instead of chaining it later", async () => {
-  const f = fixture();
-  const { pending } = await f.start();
-  f.type("Queued version");
-  f.context.queue(null);
-  await f.respond();
-  await pending;
-  const regeneration = f.context.send("First message", [], null, 0, "chat-a", []);
-  await settle();
-  assert.equal(f.context.nextPromptRef.current.status, "held");
-  await f.respond(1);
-  await regeneration;
-  f.context.dispatch();
-  assert.equal(f.requests.length, 2);
-});
-
-for (const boundary of [
-  "principal",
-  "conversationId",
-  "temporaryContext",
-  "unresolved principal",
-]) {
-  test(`A → B → A ${boundary} transition before effects cannot re-arm Send next`, async () => {
-    const f = fixture();
-    const { pending } = await f.start();
-    f.type("Private queued version");
-    f.context.queue(null);
-    const original = f.context.nextPromptScopeRef.current;
-    const changed =
-      boundary === "unresolved principal"
-        ? { ...original, principal: "unresolved:owner-a" }
-        : { ...original, [boundary]: "different" };
-    f.context.nextPromptScopeRef.current = helpers.advanceNextPromptScope(original, changed);
-    f.context.nextPromptScopeRef.current = helpers.advanceNextPromptScope(
-      f.context.nextPromptScopeRef.current,
-      original,
-    );
-    assert.equal(
-      helpers.sameNextPromptContext(original, f.context.nextPromptScopeRef.current),
-      true,
-    );
-    assert.equal(
-      helpers.sameNextPromptScope(original, f.context.nextPromptScopeRef.current),
-      false,
-    );
-    assert.equal(f.context.queue(null), false, "even a stale enqueue callback is rejected");
-    await f.respond();
-    await pending;
-    // No scope effect runs here: the dispatch-time lifetime guard must be sufficient.
-    f.context.dispatch();
-    assert.equal(f.requests.length, 1);
-    assert.equal(f.context.nextPromptRef.current.status, "held");
-  });
-}
-
 for (const errorFields of [
   { status: 503, retryable: false, category: "model_provider_failure" },
   { status: 401, retryable: true, category: "model_provider_failure" },
@@ -736,7 +482,10 @@ test("transient failure keeps partial output and a newer draft until one explici
   await settle();
   assert.equal(f.context.requestNotice, null);
   assert.equal(f.requests.length, 2);
-  assert.equal(f.requests[1].args.headers["Idempotency-Key"], firstRequestId);
+  assert.equal(
+    f.requests[1].args.headers["Idempotency-Key"],
+    `${firstRequestId}:${f.context.conversations[0].messages[1].id}`,
+  );
   assert.deepEqual(JSON.parse(f.requests[1].args.body), originalPayload);
   const resentTurn = f.context.conversations[0].messages;
   assert.equal(
@@ -868,7 +617,10 @@ test("manual Retry is single use, reuses the original ID and rejects an A to B t
   f.timers[0]();
   await settle();
   assert.equal(f.requests.length, 2);
-  assert.equal(f.requests[1].args.headers["Idempotency-Key"], requestId);
+  assert.equal(
+    f.requests[1].args.headers["Idempotency-Key"],
+    `${requestId}:${f.context.conversations[0].messages[1].id}`,
+  );
   await f.fail(Object.assign(new Error("Temporary error"), { status: 503, retryable: true }));
   const currentAction = f.errors.at(-1)[1].action;
   const original = f.context.nextPromptScopeRef.current;
@@ -926,7 +678,7 @@ test("new-chat creation is an authorized retry scope transition", async () => {
   assert.equal(f.requests.length, 2);
   assert.equal(
     f.requests[1].args.headers["Idempotency-Key"],
-    f.requests[0].args.headers["Idempotency-Key"],
+    `${f.requests[0].args.headers["Idempotency-Key"]}:${f.context.conversations[0].messages[1].id}`,
   );
   await f.respond();
 });
@@ -1007,6 +759,57 @@ const quotaError = (fields = {}) =>
     retryable: false,
     ...fields,
   });
+
+for (const [status, code, kind] of [
+  [429, "cloud_browser_daily_limit", "browser_limit"],
+  [429, "message_window_limit", "browser_usage"],
+  [503, "cloud_browser_unavailable", "browser_error"],
+  [503, "chat_preflight_timeout", "browser_error"],
+]) {
+  test(`Cloud Browser ${code} shows the right notice and transcript`, async () => {
+    const f = fixture();
+    const prompt = "Open https://en.wikipedia.org/ in Cloud Browser.";
+    f.type(prompt);
+    const pending = f.context.send(prompt, []);
+    await settle();
+    const message = "Synthetic Cloud Browser failure";
+    await f.fail(
+      await chatResponseError(
+        Response.json(
+          { error: message, code, stage: "cloud_browser" },
+          {
+            status,
+            headers: kind === "browser_usage" ? { [CLOUD_BROWSER_USAGE_HEADER]: "exhausted" } : {},
+          },
+        ),
+      ),
+    );
+    await pending;
+    assert.equal(f.context.limitDialogs.length, 1);
+    assert.equal(f.context.limitDialogs[0].kind, kind);
+    const notice = f.context.limitDialogs[0];
+    const expected = kind === "browser_limit" ? CLOUD_BROWSER_DAILY_LIMIT_MESSAGE : message;
+    assert.equal(notice.message, expected);
+    assert.equal(
+      notice.browserUrl,
+      kind === "browser_usage" ? "https://en.wikipedia.org/" : undefined,
+    );
+    const messages = f.context.conversations.find(
+      (conversation) => conversation.id === f.context.activeIdRef.current,
+    ).messages;
+    assert.deepEqual(
+      Array.from(messages, ({ role, content }) => ({ role, content })),
+      [
+        { role: "user", content: prompt },
+        ...(kind === "browser_error" ? [] : [{ role: "assistant", content: expected }]),
+      ],
+    );
+    assert.equal(f.context.input, "");
+    assert.equal(f.errors.length, 0);
+    assert.equal(f.context.retryableFailedResponsesRef.current.size, 0);
+    assert.equal(f.timers.length, 0);
+  });
+}
 const quotaFiles = () => [
   {
     kind: "text_file",
@@ -1127,28 +930,6 @@ for (const laterEdit of ["text", "attachments", "typed then cleared", "tool"]) {
   });
 }
 
-test("quota recovery preserves an explicitly queued next message and never dispatches either version", async () => {
-  const f = fixture();
-  const { pending } = await f.start();
-  f.type("Queued next version");
-  assert.equal(f.context.queue(null), true);
-  const queuedId = f.context.nextPromptRef.current.id;
-  await f.fail(quotaError());
-  await pending;
-  assert.equal(f.context.input, "Queued next version");
-  assert.equal(f.context.nextPromptRef.current.id, queuedId);
-  assert.equal(f.context.nextPromptRef.current.status, "held");
-  assert.equal(f.context.quotaRejectedDrafts[0].text, "First message");
-  f.context.dispatch();
-  assert.equal(f.requests.length, 1);
-  f.type("");
-  restoreButton(f.quotaPanels()[0]).props.onClick({ currentTarget: "restore-trigger" });
-  assert.equal(f.context.input, "First message");
-  assert.equal(f.context.nextPromptRef.current.id, queuedId);
-  assert.equal(f.context.nextPromptRef.current.status, "held");
-  assert.equal(f.requests.length, 1);
-});
-
 for (const boundary of ["principal", "conversationId", "temporary", "unmount", "A to B to A"]) {
   test(`late quota rejection cannot overwrite a draft or show recovery after ${boundary}`, async () => {
     const f = fixture();
@@ -1267,7 +1048,11 @@ test("no rejected or queued draft leaves the ordinary streaming composer hint av
   const nextPanel = React.createElement("section", null, "Queued next message");
   f.context.nextPromptPanel = nextPanel;
   assert.equal(f.context.readComposerPromptPanel(), nextPanel);
-  assert.equal((source.match(/nextPromptPanel=\{composerPromptPanel\}/g) ?? []).length, 2);
+  assert.match(
+    source,
+    /const composer = \(\s*<ChatInput[\s\S]*?nextPromptPanel=\{composerPromptPanel\}/,
+  );
+  assert.equal((source.match(/\{composer\}/g) ?? []).length, 1);
 });
 
 test("kept-version previews are bounded while Restore retains exact full text and all attachment references", async () => {
