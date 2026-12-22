@@ -86,7 +86,8 @@ jobs:
     # engines themselves. Using every control on each page, one fresh page at
     # a time, takes most of the time: a whole setup on one machine took nearly
     # five hours, past the test run's own limit. Parts 1 and 2 use every
-    # control in ten Settings sections each; part 3 runs everything else.
+    # control in 7 and 10 of the Settings sections (part 1 holds the slow
+    # Notifications section); part 3 runs everything else.
     timeout-minutes: 300
     strategy:
       fail-fast: false
@@ -144,8 +145,8 @@ jobs:
           GREP="${GREP:-$focus}"
           echo "Focus: ${GREP:-every test}"
           if [[ -n "${GREP:-}" ]]; then pattern="(?=.*${theme})(?=.*(?:${GREP}))"; else pattern="(?=.*${theme})"; fi
-          # Ten Settings sections' every-control tests in each of parts 1 and 2;
-          # everything else in part 3.
+          # Every-control tests for 7 Settings sections in part 1 and 10 in
+          # part 2; everything else in part 3.
           first="profile|appearance|responses|notifications|connections|cloud-browser|privacy"
           second="usage|billing|memory|security|storage|shortcuts|email|parental|report|help"
           settings="every control \| settings"

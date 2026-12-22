@@ -2524,8 +2524,8 @@ for (const surface of INTERACTION_SURFACES) {
         page,
       }, info) => {
         // Up to MAX_CONTROLS controls at several seconds each; the busiest
-        // pages, like chat with its history and Settings notifications, use
-        // past 600 and ran out of 90 minutes.
+        // pages, like chat with its history (over 600 controls) and Settings
+        // notifications, ran out of 90 minutes.
         test.setTimeout(150 * 60_000);
         const problems = watchProblems(page);
         // Requests the review account's fake server has no answer for, named by
