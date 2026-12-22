@@ -9,7 +9,7 @@ export const SIDEBAR_ITEMS = Object.freeze([
   { id: "apps", label: "Connections", to: "/apps" },
   { id: "maps", label: "Maps", to: "/maps" },
   { id: "memory", label: "Memory", to: "/memory" },
-  { id: "settings", label: "Settings", to: "/settings/appearance" },
+  { id: "settings", label: "Settings", to: "/settings/general" },
   { id: "notifications", label: "Notifications", to: "/notifications" },
 ]);
 export const DEFAULT_SIDEBAR_LAYOUT = Object.freeze({
@@ -42,7 +42,10 @@ export function readSidebarLayout(storage, owner) {
   if (!key) return normalizeSidebarLayout(null);
   try {
     const raw = storage?.getItem(key);
-    if (raw && raw.length < 4096) return normalizeSidebarLayout(JSON.parse(raw));
+    if (raw && raw.length < 4096) {
+      const parsed = JSON.parse(raw);
+      return normalizeSidebarLayout(parsed);
+    }
     // Preserve the account's old rail choices when upgrading its settings format.
     const legacy = storage?.getItem(principalScopedStorageKey("kova-sidebar-shortcuts-v1", owner));
     return normalizeSidebarLayout(

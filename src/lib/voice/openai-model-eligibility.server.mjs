@@ -1,9 +1,12 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { HOSTED_MODEL_MAP } from "../kova-foundation-models.mjs";
 
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
 const RECORD_ID = /^[A-Za-z0-9._:-]{1,200}$/u;
 const RECEIPT = /^([A-Za-z0-9_-]{1,1800})\.([A-Za-z0-9_-]{43})$/u;
-const APPROVED_HOSTED_MODELS = new Set(["kova-xenon-5", "kova-neon-4.6", "kova-argon-4.6"]);
+// Legacy receipts retain their original provider identity. New hosted chat
+// receipts identify the actual OpenAI foundation, not the historical transport.
+const LEGACY_OPENROUTER_MODELS = new Set(["kova-xenon-5", "kova-neon-4.6", "kova-argon-4.6"]);
 
 function configuredModels(raw) {
   if (typeof raw !== "string" || raw.length > 4096) return null;
@@ -36,7 +39,7 @@ export function voiceModelPolicy(env) {
     (openaiPresent || hostedPresent) &&
     models instanceof Set &&
     hostedModels instanceof Set &&
-    [...hostedModels].every((model) => APPROVED_HOSTED_MODELS.has(model)) &&
+    [...hostedModels].every((model) => Object.hasOwn(HOSTED_MODEL_MAP, model)) &&
     typeof secret === "string" &&
     Buffer.byteLength(secret, "utf8") >= 32;
   if (!valid) return { valid: false, models: new Set(), hostedModels: new Set() };
@@ -46,12 +49,22 @@ export function voiceModelPolicy(env) {
 export function eligibleVoiceModel(policy, { provider, modelId } = {}) {
   if (policy?.valid !== true || typeof modelId !== "string" || !MODEL_ID.test(modelId))
     return false;
-  if (provider === "openai" || provider === "azure_openai")
-    return policy.models instanceof Set && policy.models.has(modelId);
+  if (provider === "openai" || provider === "azure_openai") {
+    if (policy.models instanceof Set && policy.models.has(modelId)) return true;
+    // Existing hosted-alias approvals apply to their exact current OpenAI
+    // foundations, never Azure deployments or a different alias's foundation.
+    return (
+      provider === "openai" &&
+      policy.hostedModels instanceof Set &&
+      [...policy.hostedModels].some(
+        (alias) => Object.hasOwn(HOSTED_MODEL_MAP, alias) && HOSTED_MODEL_MAP[alias] === modelId,
+      )
+    );
+  }
   return (
     provider === "openrouter" &&
     policy.hostedModels instanceof Set &&
-    APPROVED_HOSTED_MODELS.has(modelId) &&
+    LEGACY_OPENROUTER_MODELS.has(modelId) &&
     policy.hostedModels.has(modelId)
   );
 }
@@ -139,6 +152,90 @@ export function verifyVoiceModelReceipt(
       payload.c !== chatId ||
       payload.i !== messageId ||
       payload.h !== contentDigest(content) ||
+      !eligibleVoiceModel(policy, { provider: payload.p, modelId: payload.m })
+    )
+      return null;
+    return { provider: payload.p, modelId: payload.m };
+  } catch {
+    return null;
+  }
+}
+
+const MAX_SEGMENT_CHARACTERS = 1000;
+const MAX_SEGMENT_INDEX = 63;
+
+/**
+ * Sign one speakable segment while the eligible model is still streaming. The
+ * payload is bound to the owner, chat, reply, segment index and exact text, and
+ * uses a distinct version so it can never be accepted as a whole-reply receipt.
+ */
+export function issueVoiceSegmentReceipt(
+  policy,
+  { ownerId, chatId, messageId, index, text, provider, modelId } = {},
+) {
+  if (
+    !validIdentity({ ownerId, chatId, messageId, content: text }) ||
+    text.length > MAX_SEGMENT_CHARACTERS ||
+    !Number.isSafeInteger(index) ||
+    index < 0 ||
+    index > MAX_SEGMENT_INDEX ||
+    !eligibleVoiceModel(policy, { provider, modelId }) ||
+    typeof policy.secret !== "string"
+  )
+    return null;
+  const payload = {
+    v: 2,
+    p: provider,
+    m: modelId,
+    o: ownerId,
+    c: chatId,
+    i: messageId,
+    n: index,
+    h: contentDigest(text),
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  return `${encoded}.${signature(policy.secret, encoded).toString("base64url")}`;
+}
+
+/** Verify a segment's exact owner, chat, reply, index and text before voice spending. */
+export function verifyVoiceSegmentReceipt(
+  policy,
+  receipt,
+  { ownerId, chatId, messageId, index, text } = {},
+) {
+  if (
+    policy?.valid !== true ||
+    typeof policy.secret !== "string" ||
+    !validIdentity({ ownerId, chatId, messageId, content: text }) ||
+    text.length > MAX_SEGMENT_CHARACTERS ||
+    typeof receipt !== "string"
+  )
+    return null;
+  const match = RECEIPT.exec(receipt);
+  if (!match) return null;
+  const [, encoded, encodedSignature] = match;
+  const supplied = Buffer.from(encodedSignature, "base64url");
+  if (
+    supplied.length !== 32 ||
+    supplied.toString("base64url") !== encodedSignature ||
+    !timingSafeEqual(supplied, signature(policy.secret, encoded))
+  )
+    return null;
+  try {
+    const bytes = Buffer.from(encoded, "base64url");
+    if (bytes.toString("base64url") !== encoded) return null;
+    const payload = JSON.parse(bytes.toString("utf8"));
+    if (
+      !payload ||
+      typeof payload !== "object" ||
+      Array.isArray(payload) ||
+      Object.keys(payload).sort().join(",") !== "c,h,i,m,n,o,p,v" ||
+      payload.v !== 2 ||
+      payload.o !== ownerId ||
+      payload.c !== chatId ||
+      payload.i !== messageId ||
+      payload.n !== index ||
+      payload.h !== contentDigest(text) ||
       !eligibleVoiceModel(policy, { provider: payload.p, modelId: payload.m })
     )
       return null;

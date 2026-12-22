@@ -4,11 +4,10 @@ import test from "node:test";
 
 const source = readFileSync("src/components/Sidebar.tsx", "utf8");
 
-test("pinned chats do not consume the eight recent chat slots", () => {
-  assert.match(source, /pinned\.slice\(0, 8\)\.map\(chatRow\)/);
-  assert.match(source, /recents\.slice\(0, 8\)\.map\(chatRow\)/);
-  assert.doesNotMatch(source, /8 - pinned\.length/);
-  assert.match(source, /filtered\.length > 0 \? \([\s\S]*?View all chats/);
+test("the scrollable history includes all pinned and recent chats", () => {
+  assert.match(source, /pinned\.map\(chatRow\)/);
+  assert.match(source, /recents\.map\(chatRow\)/);
+  assert.doesNotMatch(source, /View all chats/);
 });
 
 test("account menu uses the specified order and a separate destructive group", () => {
@@ -38,4 +37,15 @@ test("sidebar customization remains reachable from expanded More and the rail", 
   );
   assert.match(more, /Customize sidebar/);
   assert.match(source, /className="kova-rail-button kova-rail-customize"/);
+});
+
+test("account menu Personalization opens the Personalization settings section", () => {
+  const start = source.indexOf('className="kova-profile-menu"');
+  const menu = source.slice(start, source.indexOf("</DropdownMenuContent>", start));
+  const item = menu.slice(0, menu.search(/>\s*Personalization\s*</));
+  const lastOpen = [...item.matchAll(/onOpenSettings\("([^"]+)"\)/g)].pop();
+  assert.equal(lastOpen?.[1], "memory");
+  const settings = readFileSync("src/components/SettingsDialog.tsx", "utf8");
+  assert.match(settings, /v: "memory", label: "Personalization"/);
+  assert.doesNotMatch(settings, /summary POSTs/);
 });

@@ -1,5 +1,16 @@
-import { chatRequestHeaders } from "../../src/lib/chat-summary-snapshot.mjs";
+import {
+  chatBrowserDestination,
+  CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
+  CLOUD_BROWSER_USAGE_HEADER,
+} from "../../src/lib/chat-browser-policy.mjs";
+import {
+  browserAddressReply,
+  chatRequestHeaders,
+  createHomeChatStreamReceiver,
+  homeChatFailureMessage,
+} from "../../src/lib/chat-summary-snapshot.mjs";
 import { completedChatReply, extractResponseFollowups } from "../../src/lib/response-followups.mjs";
+import { chatResponseError, cloudBrowserErrorKind } from "../../src/lib/chat-sse-client.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -126,7 +137,7 @@ const compiled = ts.transpileModule(
   globalThis.setSelectedTool = ${arrow("setSelectedTool")};
   globalThis.reconcileQuotaDrafts = ${quotaScopeEffect};
   globalThis.readQuotaDrafts = () => ${initializer("visibleQuotaRejectedDrafts").getText(ast)};
-  globalThis.renderQuotaDrafts = () => ${initializer("quotaRejectedDraftPanel").getText(ast)};
+  globalThis.renderQuotaDrafts = () => (${initializer("quotaRejectedDraftPanel").getText(ast)}).map((shell) => QuotaRejectedDraftPreview(shell.props.children.props));
   globalThis.readComposerPromptPanel = () => ${initializer("composerPromptPanel").getText(ast)};`,
   { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } },
 ).outputText;
@@ -203,6 +214,7 @@ function fixture() {
     editingMessage: null,
     mode: "instant",
     hostedModel: "kova-argon-4.6",
+    recommendedModelSelection: true,
     pendingWorkflowSkill: null,
     projectContext: null,
     pluginContext: null,
@@ -260,6 +272,7 @@ function fixture() {
     Intl,
     TypeError,
     safeLocale: () => "en-US",
+    goalForRequest: () => undefined,
     tier: "free",
     personalityToInstruction: () => "",
     loadPersonality: () => null,
@@ -267,9 +280,20 @@ function fixture() {
     createMemorySourceUpdater: () => () => {},
     normalizeResponseSources: (value) => value,
     chatRequestMessages: (prior, user) => [...prior, user],
-    chatResponseError: async (response) => response.error,
+    chatBrowserDestination,
+    CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
     summaryModule: Promise.resolve({
       withResponsePresentation: (profile) => profile,
+      chatResponseError: async (response) => response.error,
+      cloudBrowserErrorKind,
+      browserAddressReply,
+      createHomeChatStreamReceiver,
+      homeChatFailureMessage,
+      consumeChatSse: (body, args) => {
+        const d = deferred();
+        streams.push({ ...d, args });
+        return d.promise;
+      },
       completedChatReply,
       chatRequestHeaders,
       createChatHistoryPayload: async (messages) => ({ messages }),
@@ -280,11 +304,6 @@ function fixture() {
         return d.promise;
       },
     }),
-    consumeChatSse: (body, args) => {
-      const d = deferred();
-      streams.push({ ...d, args });
-      return d.promise;
-    },
     toast: { error: (...value) => errors.push(value) },
     window: {
       setTimeout: (callback, delay) => {
@@ -463,7 +482,10 @@ test("transient failure keeps partial output and a newer draft until one explici
   await settle();
   assert.equal(f.context.requestNotice, null);
   assert.equal(f.requests.length, 2);
-  assert.equal(f.requests[1].args.headers["Idempotency-Key"], firstRequestId);
+  assert.equal(
+    f.requests[1].args.headers["Idempotency-Key"],
+    `${firstRequestId}:${f.context.conversations[0].messages[1].id}`,
+  );
   assert.deepEqual(JSON.parse(f.requests[1].args.body), originalPayload);
   const resentTurn = f.context.conversations[0].messages;
   assert.equal(
@@ -595,7 +617,10 @@ test("manual Retry is single use, reuses the original ID and rejects an A to B t
   f.timers[0]();
   await settle();
   assert.equal(f.requests.length, 2);
-  assert.equal(f.requests[1].args.headers["Idempotency-Key"], requestId);
+  assert.equal(
+    f.requests[1].args.headers["Idempotency-Key"],
+    `${requestId}:${f.context.conversations[0].messages[1].id}`,
+  );
   await f.fail(Object.assign(new Error("Temporary error"), { status: 503, retryable: true }));
   const currentAction = f.errors.at(-1)[1].action;
   const original = f.context.nextPromptScopeRef.current;
@@ -653,7 +678,7 @@ test("new-chat creation is an authorized retry scope transition", async () => {
   assert.equal(f.requests.length, 2);
   assert.equal(
     f.requests[1].args.headers["Idempotency-Key"],
-    f.requests[0].args.headers["Idempotency-Key"],
+    `${f.requests[0].args.headers["Idempotency-Key"]}:${f.context.conversations[0].messages[1].id}`,
   );
   await f.respond();
 });
@@ -734,6 +759,57 @@ const quotaError = (fields = {}) =>
     retryable: false,
     ...fields,
   });
+
+for (const [status, code, kind] of [
+  [429, "cloud_browser_daily_limit", "browser_limit"],
+  [429, "message_window_limit", "browser_usage"],
+  [503, "cloud_browser_unavailable", "browser_error"],
+  [503, "chat_preflight_timeout", "browser_error"],
+]) {
+  test(`Cloud Browser ${code} shows the right notice and transcript`, async () => {
+    const f = fixture();
+    const prompt = "Open https://en.wikipedia.org/ in Cloud Browser.";
+    f.type(prompt);
+    const pending = f.context.send(prompt, []);
+    await settle();
+    const message = "Synthetic Cloud Browser failure";
+    await f.fail(
+      await chatResponseError(
+        Response.json(
+          { error: message, code, stage: "cloud_browser" },
+          {
+            status,
+            headers: kind === "browser_usage" ? { [CLOUD_BROWSER_USAGE_HEADER]: "exhausted" } : {},
+          },
+        ),
+      ),
+    );
+    await pending;
+    assert.equal(f.context.limitDialogs.length, 1);
+    assert.equal(f.context.limitDialogs[0].kind, kind);
+    const notice = f.context.limitDialogs[0];
+    const expected = kind === "browser_limit" ? CLOUD_BROWSER_DAILY_LIMIT_MESSAGE : message;
+    assert.equal(notice.message, expected);
+    assert.equal(
+      notice.browserUrl,
+      kind === "browser_usage" ? "https://en.wikipedia.org/" : undefined,
+    );
+    const messages = f.context.conversations.find(
+      (conversation) => conversation.id === f.context.activeIdRef.current,
+    ).messages;
+    assert.deepEqual(
+      Array.from(messages, ({ role, content }) => ({ role, content })),
+      [
+        { role: "user", content: prompt },
+        ...(kind === "browser_error" ? [] : [{ role: "assistant", content: expected }]),
+      ],
+    );
+    assert.equal(f.context.input, "");
+    assert.equal(f.errors.length, 0);
+    assert.equal(f.context.retryableFailedResponsesRef.current.size, 0);
+    assert.equal(f.timers.length, 0);
+  });
+}
 const quotaFiles = () => [
   {
     kind: "text_file",
@@ -976,7 +1052,7 @@ test("no rejected or queued draft leaves the ordinary streaming composer hint av
     source,
     /const composer = \(\s*<ChatInput[\s\S]*?nextPromptPanel=\{composerPromptPanel\}/,
   );
-  assert.equal((source.match(/\{composer\}/g) ?? []).length, 2);
+  assert.equal((source.match(/\{composer\}/g) ?? []).length, 1);
 });
 
 test("kept-version previews are bounded while Restore retains exact full text and all attachment references", async () => {

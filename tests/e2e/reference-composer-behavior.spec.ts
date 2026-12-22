@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { fixture } from "./actual-app-fixture";
+import { expectsSeparateModeRow } from "./current-ui";
 import { waitForKovaHydration } from "./hydration";
 
 for (const theme of ["light", "dark"] as const) {
-  test(`${theme}: the two-row composer expands and contracts without a resize loop`, async ({
+  test(`${theme}: the composer expands and contracts without a resize loop`, async ({
     page,
   }, info) => {
     const resizeErrors: string[] = [];
@@ -22,10 +23,24 @@ for (const theme of ["light", "dark"] as const) {
     await expect(send).toBeHidden();
     const desktop =
       page.viewportSize()!.width >= 1024 &&
-      !(await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches));
+      !(await page.evaluate(
+        () => matchMedia("(width < 1024px) and (any-pointer: coarse)").matches,
+      ));
     await expect(composer).toHaveCSS("display", "flex");
     const compactHeight = (await composer.boundingBox())!.height;
-    expect(compactHeight).toBeGreaterThanOrEqual(128);
+    // The compact phone frame applies in the native app shell and on phone-width web.
+    const phone = await page.evaluate(() =>
+      document.documentElement.dataset.kovaSurface === "app"
+        ? matchMedia(
+            "(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
+          ).matches
+        : matchMedia("(width < 768px)").matches,
+    );
+    expect(compactHeight).toBeGreaterThanOrEqual(phone ? 88 : 128);
+    if (phone) {
+      const stacked = await expectsSeparateModeRow(composer);
+      expect(compactHeight).toBe(stacked ? 148 : 96);
+    }
 
     // This text fits the full expanded row but wraps the narrow desktop slot.
     // A height-based toggle would alternate between those two layouts forever.
@@ -88,10 +103,16 @@ test("the primary Voice action restores focus and typing changes only the primar
   await expect(voice).toBeVisible();
   await expect(voice).toBeEnabled();
   await voice.click();
-  const dialog = page.getByRole("dialog", { name: "Voice", exact: true });
-  await expect(dialog).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
+  const inlineVoice = page.locator("#kova-inline-voice");
+  await expect(inlineVoice).toBeVisible();
+  await expect(voice).toHaveAccessibleName("Stop voice");
+  await expect(voice).toHaveAttribute("aria-expanded", "true");
+  await expect(voice).toHaveAttribute("aria-controls", "kova-inline-voice");
+  await voice.focus();
+  await page.keyboard.press("Enter");
+  await expect(inlineVoice).toBeHidden();
+  await expect(voice).toHaveAccessibleName("Voice");
+  await expect(voice).toHaveAttribute("aria-expanded", "false");
   await expect(voice).toBeFocused();
 
   await input.fill("Keep this editable draft");
@@ -106,3 +127,28 @@ test("the primary Voice action restores focus and typing changes only the primar
   await expect(page.locator("html")).not.toHaveAttribute("data-unexpected-microphone-request");
   expect(chatRequests).toBe(0);
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme}: phone composer actions maintain a consistent bottom inset`, async ({ page }) => {
+    test.skip(page.viewportSize()!.width >= 768, "Phone-width composer");
+    await fixture(page, theme, true, true);
+    await page.goto("/");
+    await waitForKovaHydration(page);
+    const composer = page.locator(".spec400-composer");
+    const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+    await expect(input).toBeEnabled();
+    const checkInset = async (testId: string) => {
+      const action = page.getByTestId(testId);
+      await expect(action).toBeVisible();
+      const bounds = (await composer.boundingBox())!;
+      const button = (await action.boundingBox())!;
+      const bottomInset = bounds.y + bounds.height - button.y - button.height;
+      expect(bottomInset).toBeGreaterThanOrEqual(8);
+      expect(bottomInset).toBeLessThanOrEqual(12);
+      expect(button.height).toBeGreaterThanOrEqual(44);
+    };
+    await checkInset("voice-button");
+    await input.fill("A message");
+    await checkInset("send-button");
+  });
+}

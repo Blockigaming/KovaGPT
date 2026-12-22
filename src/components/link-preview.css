@@ -9,9 +9,8 @@
 .kova-link-preview-composer {
   display: flex;
   align-items: center;
-  align-self: flex-start;
-  margin-inline: var(--composer-text-inset);
-  width: min(calc(100% - 2 * var(--composer-text-inset)), 370px);
+  width: 100%;
+  height: 100%;
 }
 .kova-link-preview-message {
   margin-bottom: 7px;
@@ -28,19 +27,24 @@
   border-radius: inherit;
   transition: background-color 140ms ease;
 }
-.kova-link-preview-open:hover {
+.kova-link-preview-message .kova-link-preview-open:hover {
   background: var(--accent);
 }
 .kova-link-preview-open:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-.kova-link-preview-icon {
+.kova-link-preview-open .kova-link-preview-icon {
   display: block;
   flex: none;
   height: 24px;
   width: 24px;
+  max-width: 24px;
+  margin: 0;
+  border: 0;
   border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
   object-fit: contain;
 }
 .kova-link-preview-labels {
@@ -92,6 +96,11 @@
 /* The entire URL is a single, removable object in the composer, including on touch. */
 .kova-link-preview-composer .kova-link-preview-open {
   flex: 1 1 0;
+  gap: 6px;
+  padding-inline: 8px 0;
+}
+.kova-link-preview-composer .kova-link-preview-external {
+  display: none;
 }
 .kova-link-preview-remove {
   display: inline-flex;

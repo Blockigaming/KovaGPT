@@ -2,7 +2,10 @@ import { test, expect } from "@playwright/test";
 import { fixture, owner, chatA } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 import { chooseSettingsSection, openCurrentSettings, revealSidebar } from "./current-ui";
-import { PUBLIC_WEBSITE_PAGES } from "../../src/lib/public-website-catalog.mjs";
+import {
+  PUBLIC_WEBSITE_PAGES,
+  PUBLIC_WEBSITE_FOOTER,
+} from "../../src/lib/public-website-catalog.mjs";
 
 test("requested: returning accounts never render the signed-out homepage", async ({ page }) => {
   await fixture(page, "dark", true);
@@ -22,6 +25,30 @@ test("requested: returning accounts never render the signed-out homepage", async
   );
 });
 
+test("Settings opens over the current transcript and preserves the draft", async ({ page }) => {
+  await fixture(page, "dark", true, true);
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  const transcript = page.locator("[data-chat-transcript]");
+  await expect(transcript).toBeVisible();
+  // Wide screens name the open chat for screen readers; phones use the top bar title.
+  const pageHeading = page.locator("main").getByRole("heading", { level: 1 });
+  await expect(pageHeading).toHaveCount(1);
+  if ((page.viewportSize()?.width ?? 0) >= 1024)
+    await expect(pageHeading).toHaveText("Conversation");
+  else await expect(pageHeading).toHaveAttribute("data-kova-navigation-heading", "");
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await input.fill("Keep this local draft");
+  const url = page.url();
+  const settings = await openCurrentSettings(page);
+  await expect(settings).toHaveAttribute("role", "dialog");
+  await expect(page).toHaveURL(url);
+  await expect(transcript).toBeVisible();
+  await settings.getByRole("button", { name: "Close settings", exact: true }).click();
+  await expect(settings).toBeHidden();
+  await expect(input).toHaveValue("Keep this local draft");
+});
+
 test("requested: every Settings section has room and Settings owns sidebar interaction", async ({
   page,
 }, info) => {
@@ -34,7 +61,7 @@ test("requested: every Settings section has room and Settings owns sidebar inter
       localStorage.getItem("kova-mobile-sidebar-open"),
     ]);
   const before = await sidebarPreferences();
-  // Desktop Settings replaces the shell; mobile Settings makes it inaccessible.
+  // The popup owns interaction while the desktop sidebar stays behind it.
   await expect
     .poll(() =>
       page
@@ -112,13 +139,15 @@ test("requested: every Settings section has room and Settings owns sidebar inter
   await expect(settings).toBeHidden();
 });
 
-test("requested: account Upgrade opens the selected hosted checkout flow", async ({ page }) => {
+test("requested: account Upgrade shows plans before checkout", async ({ page }) => {
   await fixture(page, "dark", true);
   await page.goto("/");
   await waitForKovaHydration(page);
   const sidebar = await revealSidebar(page);
   await sidebar.getByRole("button", { name: "Account menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Upgrade plan", exact: true }).click();
+  await expect(page).toHaveURL(/\/pricing$/);
+  await page.getByRole("button", { name: "Upgrade to Plus", exact: true }).click();
   await expect(page).toHaveURL(/\/subscribe\?plan=plus_monthly$/);
   await expect(page.getByRole("heading", { name: "Opening checkout…", exact: true })).toBeVisible();
   await expect(page.locator(".kova-settings-dialog")).toHaveCount(0);
@@ -160,11 +189,50 @@ test("requested: Share confirms only a copied public view-only snapshot; Activit
   await waitForKovaHydration(page);
   const header = page.getByLabel("Conversation actions", { exact: true }).filter({ visible: true });
   await expect(header.getByRole("button")).toHaveCount(2);
+  await expect(header.locator("xpath=ancestor::header")).toHaveCSS("border-bottom-width", "0px");
+  const pane = page.locator(".spec400-conversation-pane");
+  const transcript = pane.locator("[data-chat-transcript]");
+  const dock = pane.locator(".spec400-composer-dock");
+  await expect
+    .poll(() => pane.evaluate((node) => getComputedStyle(node, "::before").backgroundImage))
+    .toContain("linear-gradient");
+  await expect
+    .poll(() => dock.evaluate((node) => getComputedStyle(node).backgroundImage))
+    .toContain("linear-gradient");
+  const transcriptBounds = (await transcript.boundingBox())!;
+  const dockBounds = (await dock.boundingBox())!;
+  const overlap = page.viewportSize()!.height > 500 ? 16 : 0;
+  expect(transcriptBounds.y + transcriptBounds.height - dockBounds.y).toBeCloseTo(overlap, 0);
   await header.getByRole("button", { name: "Activity", exact: true }).click();
   const activity = page.locator(".kova-conversation-outputs");
-  await expect(activity.getByRole("heading", { name: "Outputs", exact: true })).toBeVisible();
-  await expect(activity.getByRole("heading", { name: "Inputs", exact: true })).toBeVisible();
-  await expect(activity).toContainText("Actual-input.txt");
+  await expect(activity.getByRole("button", { name: "Outputs", exact: true })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  const inputs = activity.getByRole("region", { name: "Inputs", exact: true });
+  const inputsToggle = inputs.getByRole("button", { name: "Inputs", exact: true });
+  await expect(inputsToggle).toHaveAttribute("aria-expanded", "true");
+  for (const name of ["Sources", "Progress"]) {
+    await expect(activity.getByRole("button", { name, exact: true })).toHaveCount(0);
+    await expect(activity.getByRole("region", { name, exact: true })).toHaveCount(0);
+  }
+  for (const name of ["Create an output", "Add source"]) {
+    await expect(activity.getByRole("button", { name, exact: true })).toHaveCount(0);
+  }
+  await expect(inputs).toContainText("Actual-input.txt");
+  const row = inputs.getByRole("button", { name: /Actual-input\.txt/ });
+  await inputsToggle.click();
+  await expect(inputsToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(row).toBeHidden();
+  await inputsToggle.click();
+  await expect(inputsToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(row).toBeVisible();
+  await expect(activity.getByRole("region", { name: "Outputs", exact: true })).not.toContainText(
+    "Actual-input.txt",
+  );
+  await expect(row).toHaveCSS("border-radius", "12px");
+  const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+  await expect(row).toHaveCSS("min-height", coarse ? "44px" : "32px");
   await expect(activity.getByRole("region", { name: "Cloud browser", exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("chat-activity.png"), animations: "disabled" });
   await page.keyboard.press("Escape");
@@ -185,9 +253,8 @@ for (const path of [
   "/terms",
   "/privacy",
   "/refund",
-  "/pricing",
 ]) {
-  test(`requested: public articles and legal pages have a searchable real page directory: ${path}`, async ({
+  test(`requested: public articles and legal pages retain approved footer navigation: ${path}`, async ({
     page,
   }, info) => {
     await fixture(page, "dark", false);
@@ -198,20 +265,48 @@ for (const path of [
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       path,
     ).toBe(true);
-    const directory = page.locator(".kova-footer-directory");
-    await expect(directory).toHaveCount(1);
-    await directory.locator("summary").click();
-    await directory.getByRole("searchbox", { name: "Search the page directory" }).fill("privacy");
-    const links = directory
-      .getByRole("navigation", { name: "All public pages", exact: true })
-      .getByRole("link");
-    expect(await links.count()).toBeGreaterThan(0);
-    await expect(links.first()).toBeVisible();
+    // The approved footer removes the global directory and keeps its six
+    // canonical link groups, with independently operable mobile accordions.
+    const footer = page.getByRole("contentinfo");
+    await expect(footer).toBeVisible();
+    await expect(page.locator(".kova-footer-directory")).toHaveCount(0);
+    await expect(footer.getByText("Explore all pages", { exact: true })).toHaveCount(0);
+    const navigation = footer.getByRole("navigation", { name: "Footer navigation", exact: true });
+    const groups = navigation.locator(":scope > div");
+    await expect(groups).toHaveCount(PUBLIC_WEBSITE_FOOTER.length);
+    for (const [index, expected] of PUBLIC_WEBSITE_FOOTER.entries()) {
+      const group = groups.nth(index);
+      const toggle = group.getByRole("button", { name: expected.label, exact: true });
+      const collapsible = await toggle.isVisible();
+      if (collapsible) {
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      }
+      const links = group.getByRole("link");
+      await expect(links).toHaveText(expected.links.map((item) => item.label));
+      expect(
+        await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href"))),
+      ).toEqual(expected.links.map((item) => item.to));
+      await expect(links.first()).toBeVisible();
+      await expect(links.last()).toBeVisible();
+      if (collapsible) {
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        await expect(links.first()).toBeHidden();
+      }
+    }
     if (path === "/company")
       await page.screenshot({
         path: info.outputPath("public-company.png"),
         animations: "disabled",
       });
+    const legalToggle = navigation.getByRole("button", { name: "Security and legal", exact: true });
+    if (await legalToggle.isVisible()) await legalToggle.click();
+    await navigation.getByRole("link", { name: "Privacy", exact: true }).click();
+    await expect(page).toHaveURL(/\/privacy$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Privacy Policy", exact: true }),
+    ).toBeVisible();
   });
 }
 
@@ -227,7 +322,13 @@ test("requested: every published catalog route renders its actual content and sh
         const response = await request.get(item.path);
         expect(response.status(), item.path).toBe(200);
         const html = await response.text();
-        expect(html, item.path).toContain('class="kova-footer-directory"');
+        expect(html, item.path).toContain('class="kova-public-footer"');
+        expect(html, item.path).toContain('aria-label="Footer navigation"');
+        expect(html, item.path).not.toContain('class="kova-footer-directory"');
+        if (item.path === "/pricing") {
+          expect(html, item.path).toContain("data-billing-page");
+          expect(html, item.path).toContain("Upgrade your plan");
+        }
         expect(html, item.path).toContain('id="main-content"');
       }),
     );

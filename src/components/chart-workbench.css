@@ -1,0 +1,289 @@
+.kova-chart-workbench {
+  min-width: 0;
+  color: var(--foreground);
+}
+.kova-chart-workbench:fullscreen {
+  overflow: auto;
+  padding: clamp(16px, 3vw, 40px);
+  background: var(--background);
+}
+.kova-chart-workbench[data-chart-theme="light"] {
+  --background: #fff;
+  --foreground: #171717;
+  --card: #f6f6f6;
+  --muted: #f6f6f6;
+  --card-foreground: #171717;
+  --muted-foreground: #525252;
+  --border: #ddd;
+  --popover: #fff;
+  --popover-foreground: #171717;
+  color: #171717;
+  background: #fff;
+  border-radius: 16px;
+}
+.kova-chart-workbench[data-chart-theme="dark"] {
+  --background: #171717;
+  --foreground: #f5f5f5;
+  --card: #232323;
+  --muted: #232323;
+  --card-foreground: #f5f5f5;
+  --muted-foreground: #b2b2b2;
+  --border: #444;
+  --popover: #292929;
+  --popover-foreground: #f5f5f5;
+  color: #f5f5f5;
+  background: #171717;
+  border-radius: 16px;
+}
+.kova-chart-options {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.kova-chart-options > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 36px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--muted-foreground);
+  border: 0;
+}
+.kova-chart-options > summary::-webkit-details-marker {
+  display: none;
+}
+.kova-chart-options > summary svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 150ms ease;
+}
+.kova-chart-options[open] > summary svg {
+  transform: rotate(180deg);
+}
+.kova-chart-options > summary:focus-visible,
+.kova-chart-option-panel button:focus-visible,
+.kova-chart-option-panel input:focus-visible,
+.kova-chart-option-panel select:focus-visible {
+  outline: 2px solid var(--ring, #2563eb);
+  outline-offset: 3px;
+}
+.kova-chart-option-panel {
+  display: grid;
+  gap: 14px;
+  padding: 12px;
+  min-width: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.kova-chart-option-panel fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.kova-chart-option-panel legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.kova-chart-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 14px;
+}
+.kova-chart-option-panel label {
+  display: flex;
+  flex: 1 1 150px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kova-chart-option-panel input:not([type="checkbox"]):not([type="range"]):not([type="color"]),
+.kova-chart-option-panel select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}
+.kova-chart-option-panel input[type="range"] {
+  width: 100%;
+  min-height: 32px;
+  accent-color: var(--foreground);
+}
+.kova-chart-option-panel input[type="color"] {
+  width: 64px;
+  height: 36px;
+  border: 0;
+  padding: 2px;
+  background: transparent;
+}
+.kova-chart-option-panel .kova-chart-check,
+.kova-chart-series label {
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+}
+.kova-chart-series {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+}
+.kova-chart-series legend {
+  width: 100%;
+}
+.kova-chart-series label > span {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 2px;
+}
+.kova-chart-option-panel input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--foreground);
+}
+.kova-chart-button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.kova-chart-button-row > svg {
+  width: 16px;
+  height: 16px;
+}
+.kova-chart-option-panel button,
+.kova-chart-annotations button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.kova-chart-option-panel button svg {
+  width: 15px;
+  height: 15px;
+}
+.kova-chart-option-panel button:hover {
+  background: color-mix(in srgb, var(--foreground) 10%, var(--background));
+}
+.kova-chart-option-panel button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.kova-chart-note {
+  margin: 5px 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.kova-chart-annotations {
+  padding-inline-start: 20px;
+  margin: 6px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.kova-chart-annotations button {
+  min-height: 28px;
+  padding: 2px 6px;
+  margin-inline-start: 6px;
+  font-size: 11px;
+}
+.kova-chart-data-table {
+  max-height: 360px;
+  max-width: 100%;
+  overflow: auto;
+}
+.kova-chart-data-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin: 0;
+}
+.kova-chart-data-table caption {
+  text-align: start;
+  margin: 6px 0;
+}
+.kova-chart-data-table th,
+.kova-chart-data-table td {
+  min-width: 90px;
+  padding: 5px 8px;
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+}
+.kova-chart-data-table td input {
+  min-width: 90px !important;
+}
+.kova-chart-point-editor svg {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  touch-action: none;
+}
+.kova-chart-point-editor circle {
+  fill: #2563eb;
+  stroke: var(--background);
+  stroke-width: 2;
+  cursor: ns-resize;
+}
+.kova-chart-point-editor circle:focus-visible {
+  outline: none;
+  stroke: var(--foreground);
+  stroke-width: 3;
+}
+.kova-chart-workbench-plot[data-animate] {
+  animation: kova-chart-view-change 180ms ease-out;
+}
+@keyframes kova-chart-view-change {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-width: 600px) {
+  .kova-chart-options > summary,
+  .kova-chart-option-panel button,
+  .kova-chart-option-panel .kova-chart-check,
+  .kova-chart-series label {
+    min-height: 44px;
+  }
+  .kova-chart-option-panel {
+    padding: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kova-chart-workbench-plot[data-animate] {
+    animation: none;
+  }
+  .kova-chart-options > summary svg {
+    transition: none;
+  }
+}

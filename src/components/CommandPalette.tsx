@@ -7,7 +7,6 @@ import {
   Search,
   SquarePen,
   Settings,
-  Image as ImageIcon,
   FolderOpen,
   Calendar,
   X,
@@ -27,7 +26,6 @@ import { platformEvents } from "@/platform/events";
 import { applyThemeMode } from "@/lib/theme";
 import { searchConversations } from "@/lib/conversation-search";
 import { useUser } from "@/components/auth/ClerkSafe";
-import { useLayout } from "@/hooks/use-mobile";
 import {
   browserStoragePrincipal,
   isPrincipalBrowserStorageClearedEvent,
@@ -56,7 +54,6 @@ const fixedActions: PaletteAction[] = [
   },
   { label: "New project", href: "/projects", icon: FolderOpen },
   { label: "Open Library", href: "/library", icon: FolderOpen },
-  { label: "Generate image", href: "/images", icon: ImageIcon },
   {
     label: "Temporary Chat",
     action: "temporary-chat",
@@ -70,7 +67,7 @@ const fixedActions: PaletteAction[] = [
 
 // Routes that are internal or retired stay out of workspace search so results
 // never point at pages we no longer surface in navigation.
-const HIDDEN_PALETTE_ROUTES = new Set(["/apps", "/omega"]);
+const HIDDEN_PALETTE_ROUTES = new Set(["/apps", "/omega", "/images"]);
 
 const quickActions: PaletteAction[] = [
   ...fixedActions,
@@ -174,8 +171,7 @@ export function CommandPalette({
   sidebarOpen?: boolean;
   onCloseSidebar?: () => void;
 }) {
-  const { isDesktop } = useLayout();
-  const closesSidebarToFocus = sidebarOpen && !isDesktop && !!onCloseSidebar;
+  const closesSidebarToFocus = sidebarOpen && !!onCloseSidebar;
   const { isLoaded, user } = useUser();
   const userKey = user?.id ?? null;
   const principal = isLoaded ? browserStoragePrincipal(userKey) : null;
@@ -523,7 +519,7 @@ export function CommandPalette({
       ref={dialogRef}
       data-kova-shell-overlay=""
       data-slot="command-palette-overlay"
-      className="fixed inset-0 z-[70] flex items-start justify-center bg-[var(--surface-scrim)] px-[max(1rem,var(--safe-left),var(--safe-right))] [--kova-palette-bottom:max(1rem,var(--safe-bottom))] [--kova-palette-top:max(12vh,var(--safe-top))] pb-[var(--kova-palette-bottom)] pt-[var(--kova-palette-top)] [font-family:var(--font-ui,var(--font-sans))]"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[var(--modal-scrim,var(--surface-scrim))] px-[max(1rem,var(--safe-left),var(--safe-right))] [--kova-palette-bottom:max(1rem,var(--safe-bottom))] [--kova-palette-top:max(1rem,var(--safe-top))] pb-[var(--kova-palette-bottom)] pt-[var(--kova-palette-top)] [font-family:var(--font-ui,var(--font-sans))]"
       role="dialog"
       aria-modal="true"
       aria-label="Search workspace, chats, and actions"

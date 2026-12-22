@@ -16,6 +16,7 @@ export const PRINCIPAL_LOCAL_STORAGE_BASES = Object.freeze([
   "kova-voice-glow-v1",
   "kova-live-voice-reply-v1",
   "kova-sidebar-shortcuts-v1",
+  "kova-mobile-shortcuts-v1",
   "kova-location",
   "kova-memory-write-block-v1",
   "kova-write-draft",
@@ -41,8 +42,11 @@ export const PRINCIPAL_SESSION_STORAGE_BASES = Object.freeze([
   "kova-context-candidates",
   "kova-active-context-pack",
   "kova-app-chat-context",
+  "kova-fresh-chat-context",
   "kova-workflow-skill-chat",
   "kova-prompt-launch",
+  "kova-public-model-launch",
+  "kova-public-thinking-auth",
   "kova-research-launch",
   "kova-work-context",
   "kova-automation-draft",
@@ -50,6 +54,7 @@ export const PRINCIPAL_SESSION_STORAGE_BASES = Object.freeze([
   "kova-work-draft",
   "kova-scheduled-task-list",
   "kova-plugin-list",
+  "kova-chat-output-templates",
   "kova-project-list",
   "kova-account-export-request",
 ]);
@@ -103,6 +108,7 @@ const UNSCOPED_PRIVATE_SESSION_EXACT_KEYS = Object.freeze([
   "kova-app-chat-context",
   "kova-workflow-skill-chat",
   "kova-prompt-launch",
+  "kova-public-model-launch",
   "kova-research-launch",
   "kova-work-context",
   "kova-automation-draft",
@@ -518,4 +524,27 @@ export function purgeUnscopedPrivateBrowserStorage(userKey, options = {}) {
     ),
     session: clearStorageArea(session, UNSCOPED_PRIVATE_SESSION_EXACT_KEYS, [], "session"),
   };
+}
+
+export function contextPackHandoffPrompt(pack) {
+  if (
+    typeof pack?.name !== "string" ||
+    !Array.isArray(pack.items) ||
+    !pack.items.every(
+      (item) => typeof item?.title === "string" && typeof item?.content === "string",
+    )
+  )
+    throw new Error("invalid_context_pack_handoff");
+  const context = pack.items.map((item) => `## ${item.title}\n${item.content}`).join("\n\n");
+  return `Use this saved context pack, “${pack.name}”, to help with my request:\n\n${context}\n\nMy request: `;
+}
+
+export function workHandoffPrompt(task) {
+  if (typeof task?.objective !== "string" || typeof task.context !== "string")
+    throw new Error("invalid_work_handoff");
+  const steps = task.steps ?? task.plan?.map((text) => ({ text }));
+  if (!Array.isArray(steps) || !steps.every((step) => typeof step?.text === "string"))
+    throw new Error("invalid_work_handoff");
+  const plan = steps.map((step) => `- [${step.done ? "x" : " "}] ${step.text}`).join("\n");
+  return `Continue this task.\n\nObjective: ${task.objective}\nContext: ${task.context || "None provided"}\nPlan:\n${plan}\n\nNext, help me with: `;
 }

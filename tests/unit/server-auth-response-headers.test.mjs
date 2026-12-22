@@ -35,6 +35,7 @@ function serverWithRoute(fetch, enabled = false) {
   vm.runInNewContext(compiled, {
     module,
     exports: module.exports,
+    process: { env: {} },
     URL,
     Headers,
     Request,
@@ -120,6 +121,23 @@ test("outer fetch permits only same-origin microphone while retaining other devi
   assert.equal(response.headers.get("x-frame-options"), "SAMEORIGIN");
 });
 
+test("outer chart export policy permits the fixed NASA imagery source without widening its origin", async () => {
+  const app = serverWithRoute(() => new Response("Chart"));
+  const response = await app.fetch(new Request("https://app.example.test/"), {}, {});
+  const connect = response.headers
+    .get("content-security-policy")
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("connect-src "))
+    .split(/\s+/);
+  assert.equal(
+    connect.filter((source) => source.includes("nasa.gov")).join(" "),
+    "https://gibs.earthdata.nasa.gov",
+  );
+  assert.equal(connect.includes("https:"), false);
+  assert.equal(connect.includes("*"), false);
+});
+
 test("Start middleware permits same-origin microphone and preserves a route's stricter policy", async () => {
   const start = ts.transpileModule(readFileSync("src/start.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -138,6 +156,7 @@ test("Start middleware permits same-origin microphone and preserves a route's st
   vm.runInNewContext(start, {
     module,
     exports: module.exports,
+    process: { env: {} },
     URL,
     Headers,
     Request,
@@ -164,6 +183,16 @@ test("Start middleware permits same-origin microphone and preserves a route's st
   assert.equal(response.headers.get("x-frame-options"), "SAMEORIGIN");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.match(response.headers.get("content-security-policy"), /media-src 'self' blob:/u);
+  const connect = response.headers
+    .get("content-security-policy")
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("connect-src "))
+    .split(/\s+/);
+  assert.equal(
+    connect.filter((source) => source.includes("nasa.gov")).join(" "),
+    "https://gibs.earthdata.nasa.gov",
+  );
   const restricted = await invoke({ "Permissions-Policy": "microphone=()" });
   assert.equal(restricted.headers.get("permissions-policy"), "microphone=()");
 });

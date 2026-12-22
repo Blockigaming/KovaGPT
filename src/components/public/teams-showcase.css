@@ -1,0 +1,420 @@
+[data-public-shell] .teams-connection-showcase .about-intro .about-actions {
+  justify-content: center;
+}
+[data-public-shell] .teams-connection-example {
+  width: 100%;
+  margin-top: 48px;
+  text-align: left;
+}
+[data-public-shell] .teams-connection-options {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  gap: 4px;
+  margin: 0 auto 24px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+[data-public-shell] .teams-connection-options button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 16px;
+  cursor: pointer;
+}
+[data-public-shell] .teams-connection-options button[aria-pressed="true"] {
+  background: var(--surface-app, var(--background));
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell] .teams-connection-options button:hover:not([aria-pressed="true"]) {
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
+}
+[data-public-shell] .teams-connection-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+[data-public-shell] .teams-connection-panel {
+  min-width: 0;
+  min-height: 250px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: clamp(20px, 3vw, 36px);
+  border-radius: 24px;
+  background: var(--muted);
+}
+[data-public-shell] .public-about.teams-connection-showcase .teams-connection-panel h2 {
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+[data-public-shell] .teams-connection-panel p {
+  font-size: 18px;
+  line-height: 1.5;
+}
+[data-public-shell] .teams-connection-state {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+[data-public-shell] .teams-connection-answer {
+  max-width: 100%;
+}
+[data-public-shell] .public-about.teams-connection-showcase .teams-connection-caption {
+  font-size: 16px;
+  color: var(--muted-foreground);
+  text-align: center;
+  margin-top: 20px;
+}
+[data-public-shell] .teams-connection-faq {
+  padding-bottom: var(--about-space);
+}
+@media (max-width: 767px) {
+  [data-public-shell] .teams-connection-preview {
+    grid-template-columns: 1fr;
+  }
+  [data-public-shell] .teams-connection-panel {
+    min-height: 0;
+  }
+  [data-public-shell] .teams-connection-options button {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+}
+[data-public-shell] .teams-connection-preview {
+  align-items: center;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 80px);
+}
+[data-public-shell] .teams-connection-panel {
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+}
+[data-public-shell] .teams-connection-showcase .teams-connection-panel h2 {
+  font-size: clamp(26px, 3vw, 44px);
+  line-height: 1.1;
+}
+[data-public-shell] .teams-connection-panel .teams-connection-state {
+  font-size: 15px;
+  color: var(--muted-foreground);
+}
+[data-public-shell] .teams-connection-answer {
+  color: var(--muted-foreground);
+}
+[data-public-shell] .teams-connection-showcase .about-kicker {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 30%, transparent);
+  border-radius: 50%;
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+@keyframes teams-code-arrival {
+  from {
+    opacity: 0.2;
+    transform: translateY(44px) scale(0.82) rotate(var(--teams-tilt, -3deg));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes teams-copy-arrival {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (min-width: 768px) and (min-height: 500px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .teams-connection-preview:nth-child(even) {
+      --teams-tilt: 3deg;
+    }
+    .teams-connection-preview .teams-art {
+      animation: teams-code-arrival linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+    [data-public-shell] .teams-connection-preview .teams-connection-panel {
+      animation: teams-copy-arrival linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+  }
+}
+.teams-art {
+  min-width: 0;
+  border-radius: 26px;
+  padding: clamp(10px, 1.4vw, 20px);
+  background:
+    radial-gradient(ellipse at 90% 6%, #b2f6ff, transparent 65%),
+    linear-gradient(130deg, #478afa, #1947bc);
+}
+.teams-art[data-kind="1"] {
+  background:
+    radial-gradient(ellipse at 90% 6%, #d2ffad, transparent 60%),
+    linear-gradient(130deg, #38d4aa, #08715b);
+}
+.teams-art[data-kind="2"] {
+  background:
+    radial-gradient(ellipse at 90% 6%, #ffca95, transparent 60%),
+    linear-gradient(130deg, #ffb43e, #da3549);
+}
+.teams-file {
+  background: var(--background);
+  color: var(--foreground);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 8px 26px #14254135;
+  font-size: clamp(15px, 1.35vw, 19px);
+  line-height: 1.5;
+}
+.dark .teams-file {
+  background: #222;
+}
+.teams-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.teams-bar span {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.teams-body {
+  padding: clamp(16px, 2.3vw, 32px);
+  font-size: clamp(15px, 1.22vw, 18px);
+  line-height: 1.45;
+  --tm-blue: color-mix(in srgb, #448aff 16%, transparent);
+  --tm-green: color-mix(in srgb, #21be94 16%, transparent);
+  --tm-gold: color-mix(in srgb, #f9a334 20%, transparent);
+}
+.teams-body > div > div {
+  display: grid;
+  gap: 12px;
+}
+.teams-body small {
+  font-size: 14px;
+  color: var(--muted-foreground);
+  display: block;
+}
+.teams-body b {
+  font-weight: 600;
+}
+.teams-body > div > div > b {
+  font-size: 1.2em;
+}
+.tm-label {
+  font-size: 14px;
+  margin-bottom: -10px;
+  font-weight: 600;
+}
+.teams-body blockquote {
+  margin: 0;
+}
+.tm-chat > div,
+.tm-quote > div,
+.tm-quote blockquote,
+.tm-recap span {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--muted);
+  width: fit-content;
+}
+.tm-chat b,
+.tm-quote b,
+.tm-transcript b,
+.tm-invite span b {
+  display: block;
+}
+.tm-chat > div:nth-child(3) {
+  margin-left: 12%;
+  background: var(--tm-blue);
+}
+.tm-chat b,
+.tm-quote b {
+  font-size: 14px;
+  margin-bottom: 3px;
+}
+.tm-files > div,
+.tm-mentions > div,
+.tm-transcript > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding: 14px 0 4px;
+}
+.tm-files i,
+.tm-mentions i {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border-radius: 8px;
+  font-style: normal;
+  font-weight: 600;
+  background: #b63e22;
+  color: #fff;
+  flex: none;
+}
+.tm-mentions i {
+  border-radius: 50%;
+  background: #3751a4;
+}
+.tm-mentions > div:last-child i {
+  background: #087265;
+}
+.tm-quote blockquote {
+  border-left: 4px solid #739bed;
+  background: var(--tm-blue);
+  border-radius: 4px 14px 14px 4px;
+}
+.tm-thread > div:last-child {
+  display: grid;
+  gap: 10px;
+  border-left: 2px solid #72a2f4;
+  padding-left: 18px;
+  margin-left: 6px;
+}
+.tm-thread span:last-child {
+  background: var(--tm-green);
+  border-radius: 10px;
+  padding: 12px;
+}
+.tm-post > div {
+  display: grid;
+  padding: 22px 16px;
+  gap: 6px;
+  background:
+    radial-gradient(circle at 108% 112%, #ffd06e 0 20%, #e57151 20% 30%, transparent 30%), #153e51;
+  border-radius: 14px;
+  color: white;
+}
+.tm-post > div b {
+  font-size: 1.3em;
+}
+.teams-body .tm-post small {
+  color: #c6ecfd;
+}
+.tm-transcript small {
+  font-variant-numeric: tabular-nums;
+}
+.tm-transcript > div:last-child {
+  background: var(--tm-gold);
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+}
+.tm-recap > div {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 54px;
+}
+.tm-recap i {
+  flex: 1;
+  background: #6b91ef;
+  border-radius: 4px;
+}
+.tm-recap i:nth-child(n + 18):nth-child(-n + 22) {
+  background: #ef954e;
+}
+.tm-recap span {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.tm-recap span:nth-of-type(2) {
+  background: var(--tm-gold);
+}
+.teams-body > div > .tm-invite {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+.tm-invite > div {
+  display: grid;
+  text-align: center;
+  background: var(--tm-blue);
+  padding: 9px 16px;
+  border-radius: 12px;
+}
+.tm-invite > div b {
+  font-size: 24px;
+}
+.tm-invite section {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+@media (min-width: 961px) {
+  .teams-reverse {
+    order: -1;
+  }
+  [data-public-shell] .teams-connection-preview:nth-child(2) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+}
+@media (max-width: 960px) {
+  [data-public-shell] .teams-connection-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .teams-bar {
+    padding: 14px;
+    font-size: 14px;
+  }
+
+  .teams-art {
+    border-radius: 22px;
+    padding: 8px;
+  }
+}
+
+@media (max-width: 520px) {
+  [data-public-shell] .teams-connection-options {
+    width: 100%;
+  }
+  [data-public-shell] .teams-connection-options button {
+    flex: 1 1 0;
+    padding-inline: min(8px, 1.6vw);
+  }
+}
+
+.tm-steps {
+  display: grid;
+  gap: 10px;
+}
+.tm-steps span {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.tm-steps span::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}

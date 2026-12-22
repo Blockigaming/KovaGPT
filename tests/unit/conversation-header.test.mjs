@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import * as browserActivity from "../../src/lib/browser-activity-contract.mjs";
+import * as messageActivity from "../../src/lib/message-activity-list.mjs";
+import * as voiceTranscript from "../../src/lib/voice/acknowledgment-transcript.mjs";
 
 function load(path, modules = {}) {
   const code = ts.transpileModule(readFileSync(path, "utf8"), {
@@ -18,6 +21,7 @@ function load(path, modules = {}) {
   });
   return exports;
 }
+const starterTemplates = load("src/lib/chat-output-templates.ts");
 const artifacts = load("src/components/artifact-utils.ts");
 const urls = load("src/lib/safe-url.ts");
 const imageUrls = load("src/lib/safe-image-url.ts", { "./safe-url.ts": urls });
@@ -26,6 +30,7 @@ const { conversationOutputs } = load("src/lib/conversation-outputs.ts", {
   "./safe-image-url": imageUrls,
 });
 const { exportConversationMarkdown } = load("src/lib/chat-store.ts", {
+  "./voice/acknowledgment-transcript.mjs": voiceTranscript,
   "./response-followups.mjs": {},
   "./task-created-receipt.mjs": {},
   "./memory-sources.mjs": {},
@@ -119,10 +124,15 @@ function fixture(overrides = {}, desktop = true) {
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const primitives = (names) => Object.fromEntries(names.map((name) => [name, name]));
   const modules = {
+    "./CloudBrowserTakeover": { CloudBrowserTakeover: "CloudBrowserTakeover" },
+    "@/lib/browser-activity-contract.mjs": browserActivity,
+    "@/lib/message-activity-list.mjs": messageActivity,
     react: {
       lazy: () => "LazyComponent",
       Suspense: "Suspense",
+      useId: () => "activity-id",
       useMemo: (fn) => fn(),
+      useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
       useState(initial) {
         const i = cursor++;
         states[i] ??= { value: initial };
@@ -140,10 +150,12 @@ function fixture(overrides = {}, desktop = true) {
         return states[i];
       },
     },
-    "react-dom": { createPortal: (node) => node },
-    "./NovaLogo": { NovaLogo: "NovaLogo" },
+    "./ChatActivityPlugins": { ChatActivityPlugins: "ChatActivityPlugins" },
+    "@/lib/chat-output-templates": starterTemplates,
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "Fragment" },
     "lucide-react": primitives([
+      "Check",
+      "CircleAlert",
       "ArrowLeft",
       "Archive",
       "File",
@@ -173,12 +185,19 @@ function fixture(overrides = {}, desktop = true) {
     "@/components/auth/ClerkSafe": {
       useUser: () => ({ user: { id: "owner" }, isLoaded: true, isSignedIn: true }),
     },
+    "@/lib/browser-activity-contract.mjs": { browserActivityIsFresh: () => true },
     "@/lib/conversation-sources": {
-      conversationSources: () => ({ web: [], memory: [], attachments: [], browser: [] }),
+      conversationSources: (conversation) => ({
+        web: [],
+        memory: overrides.sourceMemory ?? [],
+        attachments: conversation.messages.flatMap((message) => message.attachments ?? []),
+        browser: overrides.sourceBrowser ?? [],
+      }),
     },
     "@/hooks/use-mobile": { useLayout: () => ({ isDesktop: desktop }) },
     "./MobileBottomSheet": { MobileBottomSheet: "MobileBottomSheet" },
     "./MessageActivityList": { MessageActivityList: "MessageActivityList" },
+    "./ConversationSourcesView": { ConversationInputRows: "ConversationInputRows" },
     "./ConversationSourcesPanel": {
       ConversationSourcesPanel: "ConversationSourcesPanel",
       ConversationActivitySummary: "ConversationActivitySummary",
@@ -197,7 +216,12 @@ function fixture(overrides = {}, desktop = true) {
       "DropdownMenuSubTrigger",
       "DropdownMenuTrigger",
     ]),
-    "@/components/ui/popover": primitives(["Popover", "PopoverContent", "PopoverTrigger"]),
+    "@/components/ui/popover": primitives([
+      "Popover",
+      "PopoverContent",
+      "PopoverTrigger",
+      "PopoverAnchor",
+    ]),
     "@/components/ui/dialog": primitives([
       "Dialog",
       "DialogContent",
@@ -218,11 +242,9 @@ function fixture(overrides = {}, desktop = true) {
     signedIn: true,
     userTier: "plus",
     onShare: () => calls.push(["share"]),
-    onRename: (title) => calls.push(["rename", title]),
-    onTogglePin: () => calls.push(["pin"]),
-    onArchive: () => calls.push(["archive"]),
-    onDelete: () => calls.push(["delete"]),
-    onManagePlugins: () => calls.push(["plugins"]),
+    onCreateOutput: (format) => calls.push(["output", format]),
+    onAddFiles: (trigger) => calls.push(["files", trigger]),
+    onOpenLibrary: (trigger) => calls.push(["library", trigger]),
     ...overrides,
   };
   return {
@@ -245,12 +267,9 @@ test("desktop and compact headers contain Share and Activity only", () => {
     const f = fixture({ compact });
     const root = f.render();
     const actions = nodes(root).find((node) => node.props["aria-label"] === "Conversation actions");
-    assert.deepEqual(
-      nodes(actions.props.children)
-        .filter((node) => node.type === "button" && node.props["aria-label"])
-        .map((node) => node.props["aria-label"]),
-      ["Share chat", "Activity"],
-    );
+    const [share, activity] = actions.props.children;
+    assert.equal(share.props["aria-label"], "Share chat");
+    assert.equal(activity.props.children[0].props.children.props["aria-label"], "Activity");
     assert.equal(nodes(root).filter((node) => node.type === "DropdownMenuContent").length, 0);
     nodes(actions)
       .find((node) => node.props["aria-label"] === "Share chat")
@@ -259,23 +278,18 @@ test("desktop and compact headers contain Share and Activity only", () => {
   }
 });
 
-test("Activity uses current chat data, separates inputs, and hides inactive browser rows", () => {
+test("Activity omits empty inventory sections and creation controls", () => {
   const empty = fixture();
   const root = empty.render();
   const activity = nodes(root).find((node) => node.type === "PopoverContent");
   assert.equal(activity.props["aria-label"], "Activity");
-  assert.match(text(activity), /No outputs yet/);
-  const sourcePanel = nodes(activity).find(
-    (node) => node.type === "ConversationSourcesPanel" && !node.props.browserOnly,
+  assert.match(text(activity), /No activity yet/);
+  assert.equal(
+    nodes(activity).filter((node) => node.props.className === "kova-activity-inventory").length,
+    0,
   );
-  assert.equal(sourcePanel.props.conversation, chat);
-  assert.equal(sourcePanel.props.activeBrowserOnly, true);
-  assert.equal(sourcePanel.props.separateInputs, true);
-  const browserPanel = nodes(activity).find(
-    (node) => node.type === "ConversationSourcesPanel" && node.props.browserOnly,
-  );
-  assert.equal(browserPanel.props.showActivity, true);
-  assert.equal(browserPanel.props.conversation, chat);
+  assert.ok(!nodes(activity).some((node) => node.props["aria-label"] === "Create an output"));
+  assert.ok(!nodes(activity).some((node) => node.props["aria-label"] === "Add source"));
   assert.equal(
     nodes(activity).filter((node) => node.props.className === "kova-output-row").length,
     0,
@@ -313,29 +327,88 @@ test("temporary and signed-out Share requests explain restrictions without publi
   }
 });
 
-test("context handoff closes Activity and preserves its visible return-focus target", () => {
-  const opened = [];
-  const f = fixture({ onOpenContext: (target) => opened.push(target) });
-  let root = f.render();
+test("Activity keeps a collapsed inventory section discoverable without add buttons", () => {
+  const f = fixture({
+    conversation: {
+      ...chat,
+      messages: [{ id: "out", role: "assistant", content: "```js\nconst actual = true;\n```" }],
+    },
+  });
+  const getButton = (label) =>
+    nodes(f.render()).find(
+      (node) =>
+        node.type === "button" &&
+        (node.props["aria-label"] === label || text(node).trim() === label),
+    );
   const target = { id: "activity" };
-  nodes(root).find(
-    (node) => node.type === "button" && node.props["aria-label"] === "Activity",
-  ).props.ref.current = target;
-  nodes(root)
-    .find((node) => node.type === "button" && text(node) === "Chat instructions and context")
-    .props.onClick({ currentTarget: { id: "closing-row" } });
-  root = f.render();
-  assert.equal(nodes(root).find((node) => node.type === "Popover").props.open, false);
+  getButton("Activity").props.ref.current = target;
+  getButton("Outputs").props.onClick();
+  assert.equal(getButton("Outputs").props["aria-expanded"], false);
+  assert.equal(
+    getButton("Outputs").props.children[1].props.className,
+    "kova-activity-chevron is-collapsed",
+  );
+  assert.equal(getButton("Create an output"), undefined);
+  assert.equal(getButton("Add source"), undefined);
+  assert.equal(getButton("Create spreadsheet"), undefined);
+  getButton("Outputs").props.onClick();
+  assert.equal(getButton("Outputs").props["aria-expanded"], true);
+  assert.deepEqual(f.calls, []);
   let prevented = false;
-  nodes(root)
+  nodes(f.render())
     .find((node) => node.type === "PopoverContent")
     .props.onCloseAutoFocus({
       preventDefault() {
         prevented = true;
       },
     });
-  assert.equal(prevented, true);
-  assert.deepEqual(opened, [target]);
+  assert.equal(prevented, false);
+});
+
+test("each Office type has 100 distinct starters and a real export format", () => {
+  for (const [format, titles] of Object.entries(starterTemplates.chatOutputTemplates)) {
+    assert.equal(titles.length, 100);
+    assert.equal(new Set(titles).size, 100);
+    assert.equal(
+      new Set(titles.map((title) => starterTemplates.chatOutputPrompt(format, title))).size,
+      100,
+    );
+    const content = `# Sample ${format}\n\nStarter content`;
+    const result = conversationOutputs({
+      ...chat,
+      messages: [
+        { id: "user", role: "user", content: "```kova-" + format + "\n" + content + "\n```" },
+        {
+          id: "answer",
+          role: "assistant",
+          content: "```kova-" + format + "\n" + content + "\n```",
+        },
+      ],
+    });
+    assert.equal(result.length, 1);
+    assert.equal(result[0].kind, "office");
+    assert.equal(result[0].format, format);
+    assert.equal(result[0].content, content);
+  }
+});
+
+test("custom templates keep only supported formats and preserve their instructions", () => {
+  const { templates } = starterTemplates.parseCustomChatOutputTemplates(
+    JSON.stringify({
+      templates: [
+        { title: "  Weekly update ", format: "pptx", instructions: " Include blockers. " },
+        { title: "Site", format: "html", instructions: "Use a gallery." },
+        { title: "Empty", format: "docx", instructions: " " },
+      ],
+    }),
+  );
+  assert.deepEqual(templates, [
+    { title: "Weekly update", format: "pptx", instructions: "Include blockers." },
+  ]);
+  assert.match(
+    starterTemplates.chatOutputPrompt("pptx", templates[0].title, templates[0].instructions),
+    /Include blockers\./,
+  );
 });
 
 test("attachment preview returns focus to the visible Activity button", () => {
@@ -358,7 +431,7 @@ test("attachment preview returns focus to the visible Activity button", () => {
     (node) => node.type === "button" && node.props["aria-label"] === "Activity",
   ).props.ref.current = target;
   nodes(root)
-    .find((node) => node.type === "ConversationSourcesPanel" && !node.props.browserOnly)
+    .find((node) => node.type === "ConversationInputRows")
     .props.onOpenAttachment("u:attachment:0");
   root = f.render();
   nodes(root)
@@ -383,7 +456,7 @@ test("per-output downloads still use only the selected attachment", async () => 
     },
   });
   nodes(f.render())
-    .find((node) => node.type === "ConversationSourcesPanel" && !node.props.browserOnly)
+    .find((node) => node.type === "ConversationInputRows")
     .props.onOpenAttachment("file-message:attachment:0");
   const originalDocument = globalThis.document;
   const originalCreate = URL.createObjectURL;
@@ -443,7 +516,7 @@ test("outputs open real attachment content and report missing originals truthful
   });
   let root = f.render();
   nodes(root)
-    .find((node) => node.type === "ConversationSourcesPanel" && !node.props.browserOnly)
+    .find((node) => node.type === "ConversationInputRows")
     .props.onOpenAttachment("u:attachment:0");
   root = f.render();
   assert.equal(text(nodes(root).find((node) => node.type === "pre")), "Exact attached content");
@@ -467,7 +540,7 @@ test("outputs open real attachment content and report missing originals truthful
   });
   root = library.render();
   nodes(root)
-    .find((node) => node.type === "ConversationSourcesPanel" && !node.props.browserOnly)
+    .find((node) => node.type === "ConversationInputRows")
     .props.onOpenAttachment("u:attachment:0");
   root = library.render();
   assert.match(text(root), /This chat keeps a Library reference/);
@@ -498,7 +571,7 @@ test("temporary settings are gated on both headers and callback, and top avatar 
 });
 
 test("memory inspection closes the popover and restores the Activity trigger", () => {
-  const f = fixture();
+  const f = fixture({ sourceMemory: [{}] });
   let root = f.render();
   const target = { id: "outputs" };
   nodes(root).find(
@@ -518,14 +591,14 @@ test("memory inspection closes the popover and restores the Activity trigger", (
 });
 
 test("unbound browser activity opens an honest detail dialog and restores Activity", () => {
-  const f = fixture();
+  const f = fixture({ sourceBrowser: [{}] });
   let root = f.render();
   const target = { id: "outputs" };
   nodes(root).find(
     (n) => n.type === "button" && n.props["aria-label"] === "Activity",
   ).props.ref.current = target;
   nodes(root)
-    .find((n) => n.type === "ConversationSourcesPanel" && !n.props.browserOnly)
+    .find((n) => n.type === "ConversationSourcesPanel" && n.props.compactBrowser)
     .props.onOpenBrowser({ id: "event", label: "Recorded sample" });
   root = f.render();
   assert.equal(nodes(root).find((n) => n.type === "Popover").props.open, false);
@@ -552,6 +625,7 @@ test("unbound browser activity opens an honest detail dialog and restores Activi
 test("Free recorded browser history never grants sample takeover or claims a live session", () => {
   const f = fixture({
     userTier: "free",
+    sourceBrowser: [{}],
     browserPresentation: {
       thumbnail: "fake",
       renderDialog() {
@@ -561,7 +635,7 @@ test("Free recorded browser history never grants sample takeover or claims a liv
   });
   let root = f.render();
   const sources = nodes(root).find(
-    (n) => n.type === "ConversationSourcesPanel" && !n.props.browserOnly,
+    (n) => n.type === "ConversationSourcesPanel" && n.props.compactBrowser,
   );
   assert.equal(sources.props.browserPreview, undefined);
   sources.props.onOpenBrowser({ id: "sample", label: "Recorded event" });
@@ -583,19 +657,27 @@ test("composer action disc uses a compact desktop control and full phone target"
     css,
     /\.spec400-send-button \{\s*min-width: 36px;\s*min-height: 36px;\s*width: 36px;\s*height: 36px/,
   );
+  assert.match(css, /\.spec400-composer \{[^}]*--composer-action-size: 36px;/);
   assert.match(
     css,
-    /\.spec400-composer-trailing \.spec400-primary-voice,[\s\S]*\[data-testid="send-button"\] \{\s*width: 43px;\s*height: 43px;\s*min-width: 43px;\s*min-height: 43px/,
+    /@media \(width < 1024px\) \{\s*\.spec400-composer \{\s*--composer-action-size: 44px;/,
   );
+  const sharedAction = css.match(
+    /\.spec400-composer-trailing \.spec400-primary-voice,\s*\.spec400-composer-trailing \[data-testid="stop-button"\],\s*\.spec400-composer-trailing \[data-testid="send-button"\] \{([^}]*)\}/,
+  );
+  assert.ok(sharedAction, "primary voice, stop and send share the same size");
+  for (const property of ["width", "height", "min-width", "min-height"]) {
+    assert.ok(sharedAction[1].includes(`${property}: var(--composer-action-size);`));
+  }
   assert.match(
     css,
-    /@media \(max-width: 1023px\), \(any-pointer: coarse\)[\s\S]*\.spec400-send-button \{\s*min-width: 44px;\s*width: 44px;\s*height: 44px;\s*min-height: 44px/,
+    /@media \(width < 1024px\)[\s\S]*\.spec400-send-button \{\s*min-width: 44px;\s*width: 44px;\s*height: 44px;\s*min-height: 44px/,
   );
   assert.match(css, /\.spec400-send-button \{[^}]*border-radius: 50%/);
   assert.doesNotMatch(css, /border: 4px solid transparent !important/);
 });
 
-test("touch Activity uses its own modal sheet while desktop keeps the anchored popover", () => {
+test("touch Activity uses its own centered dialog while desktop keeps the anchored popover", () => {
   const touch = fixture({}, false);
   let root = touch.render();
   const activity = nodes(root).find(
@@ -605,13 +687,23 @@ test("touch Activity uses its own modal sheet while desktop keeps the anchored p
   activity.props.onClick();
   root = touch.render();
   assert.equal(nodes(root).filter((node) => node.type === "Popover").length, 0);
-  const sheet = nodes(root).find((node) => node.type === "MobileBottomSheet");
-  assert.equal(sheet.props.open, true);
-  assert.equal(sheet.props.title, "Activity");
-  sheet.props.onOpenChange(false);
-  assert.equal(
-    nodes(touch.render()).find((node) => node.type === "MobileBottomSheet").props.open,
-    false,
+  const findDialog = (tree) =>
+    nodes(tree).find(
+      (node) =>
+        node.type === "Dialog" &&
+        nodes(node.props.children).some(
+          (child) => child.type === "DialogTitle" && text(child) === "Activity",
+        ),
+    );
+  const dialog = findDialog(root);
+  assert.equal(dialog.props.open, true);
+  assert.ok(
+    nodes(dialog).some(
+      (node) =>
+        node.type === "DialogContent" && node.props.className.includes("kova-activity-dialog"),
+    ),
   );
+  dialog.props.onOpenChange(false);
+  assert.equal(findDialog(touch.render()).props.open, false);
   assert.equal(nodes(fixture().render()).filter((node) => node.type === "Popover").length, 1);
 });

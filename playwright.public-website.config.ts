@@ -2,7 +2,11 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: "public-website-approval.spec.ts",
+  testMatch: [
+    "public-website-approval.spec.ts",
+    "public-page-sizing.spec.ts",
+    "public-try-launch.spec.ts",
+  ],
   timeout: 180_000,
   workers: 1,
   retries: 0,

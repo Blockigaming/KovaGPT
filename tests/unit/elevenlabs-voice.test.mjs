@@ -271,7 +271,7 @@ function handler(overrides = {}) {
     enforceQuota: async (_auth, kind, limit, increment) => {
       events.push("quota");
       assert.equal(kind, "voice");
-      assert.equal(limit, 3);
+      assert.equal(limit, 1);
       assert.equal(increment, 1);
       return null;
     },
@@ -457,21 +457,30 @@ test("all configured REST speech models use server-only selection; invalid model
 });
 
 test("Live Voice mints only a scoped token and reserves daily usage for Free and Plus", async () => {
-  const catalog = Array.from({ length: 7 }, (_, index) => ({
-    id: `choice-${index}`,
+  // Plan rule: Free gets Jessica only; Plus gets Jarnathan, Jessica and Lauren; Pro gets all.
+  const catalog = [
+    "jarnathan",
+    "jessica",
+    "lauren",
+    "voice-3",
+    "voice-4",
+    "voice-5",
+    "voice-6",
+  ].map((id, index) => ({
+    id,
     label: `Voice ${index}`,
     providerVoiceId: `fixture-${index}`,
-    allowedPlans: ["pro"],
+    allowedPlans: ["free", "plus", "pro"],
   }));
   const flags = {
     ...env,
     KOVA_VOICE_REALTIME_ENABLED: "true",
     KOVA_VOICE_CATALOG: JSON.stringify(catalog),
   };
-  for (const [tier, count] of [
-    ["free", 3],
-    ["plus", 7],
-    ["pro", 7],
+  for (const [tier, count, dailyLimit] of [
+    ["free", 1, 1],
+    ["plus", 3, 3],
+    ["pro", 7, 3],
   ]) {
     const calls = [];
     const getEnv = (key) => flags[key];
@@ -483,7 +492,8 @@ test("Live Voice mints only a scoped token and reserves daily usage for Free and
       limitRealtime: async () => {
         calls.push("rate");
       },
-      enforceQuota: async () => {
+      enforceQuota: async (_auth, _kind, limit) => {
+        assert.equal(limit, dailyLimit);
         calls.push("quota");
       },
       env: getEnv,
@@ -508,5 +518,14 @@ test("Live Voice mints only a scoped token and reserves daily usage for Free and
     assert.equal(response.headers.get("Cache-Control"), "no-store");
     assert.deepEqual(await response.json(), { token: "scoped-token" });
     assert.deepEqual(calls, tier === "pro" ? ["rate", "provider"] : ["rate", "quota", "provider"]);
+  }
+});
+
+test("realtime Scribe is available with the single configured voice on every plan", () => {
+  const getEnv = (name) => (name === "KOVA_VOICE_REALTIME_ENABLED" ? "true" : env[name]);
+  for (const tier of ["free", "plus", "pro"]) {
+    const config = publicVoiceConfiguration(voiceConfiguration(getEnv, tier));
+    assert.equal(config.realtime, true);
+    assert.equal(config.voices.filter((voice) => voice.available).length, 1);
   }
 });

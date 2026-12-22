@@ -164,3 +164,14 @@ test("transient retries stay quiet while critical recovery remains actionable", 
   assert.ok(critical, "device save failure must remain visible during retry");
   assert.match(JSON.stringify(critical), /Retry chat sync/);
 });
+
+test("only durable local confirmation clears a device warning while cloud sync is pending", () => {
+  const failed = present(state("local"), state("device_error"));
+  assert.equal(present(failed, state("pending")).recoveryPhase, "device_error");
+  const committed = { ...state("pending"), deviceSaved: true };
+  assert.equal(present(failed, committed).recoveryPhase, undefined);
+  assert.equal(present(state("local"), committed).phase, "pending");
+  for (const phase of ["blocked", "auth_required"]) {
+    assert.equal(present(present(state("local"), state(phase)), committed).recoveryPhase, phase);
+  }
+});

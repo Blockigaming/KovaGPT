@@ -1,16 +1,15 @@
 import { lazy, Suspense, useEffect } from "react";
+import { useUser } from "@/components/auth/ClerkSafe";
 import { useLocation } from "@tanstack/react-router";
 import { platformEvents } from "@/platform/events";
 import { watchInstallPrompt } from "@/lib/pwa/install";
 import { recordMetric } from "@/platform/observability";
-const WorkSyncRuntime = lazy(() =>
-  import("@/components/WorkSyncStatus").then((module) => ({ default: module.WorkSyncRuntime })),
-);
-const PwaRuntime = lazy(() =>
-  import("@/components/PwaRuntime").then((module) => ({ default: module.PwaRuntime })),
-);
-const ChatHistoryRuntime = lazy(() =>
-  import("./ChatHistorySync").then((m) => ({ default: m.ChatHistorySyncRuntime })),
+import { optionalLazy } from "@/lib/optional-lazy.mjs";
+import { ChatHistoryRuntime, WorkSyncRuntime } from "@/components/SyncRuntimeLoader";
+// PWA user-action paths can initialize independently. Sync runtimes instead
+// share explicit recovery with their account-bound controls.
+const PwaRuntime = optionalLazy(() =>
+  import("@/components/PwaRuntime").then((module) => module.PwaRuntime),
 );
 
 const DeveloperConsole = import.meta.env.DEV
@@ -21,6 +20,8 @@ const DeveloperConsole = import.meta.env.DEV
 
 export function PlatformRuntime() {
   const location = useLocation();
+  const { isLoaded, user } = useUser();
+  const analyticsOwner = isLoaded ? user?.id : undefined;
   useEffect(watchInstallPrompt, []);
   useEffect(() => {
     const started = performance.now();
@@ -36,26 +37,33 @@ export function PlatformRuntime() {
     return () => cancelAnimationFrame(frame);
   }, [location.pathname]);
   useEffect(() => {
+    // The operational event endpoint requires an authenticated owner.
+    if (!analyticsOwner) return;
     const unsubscribe = platformEvents.subscribe((event) => {
       void import("@/lib/operational-analytics").then((module) =>
         module.queueOperationalEvent(event),
       );
     });
-    const flush = () => {
-      void import("@/lib/operational-analytics").then((module) => module.flushOperationalEvents());
+    const flush = (keepalive: boolean) => {
+      void import("@/lib/operational-analytics").then((module) =>
+        module.flushOperationalEvents({ keepalive }),
+      );
     };
-    window.addEventListener("pagehide", flush);
+    const flushOnPageHide = () => flush(true);
+    window.addEventListener("pagehide", flushOnPageHide);
     return () => {
       unsubscribe();
-      window.removeEventListener("pagehide", flush);
-      flush();
+      window.removeEventListener("pagehide", flushOnPageHide);
+      flush(false);
     };
-  }, []);
+  }, [analyticsOwner]);
   return (
     <>
       <Suspense fallback={null}>
-        <WorkSyncRuntime />
         <ChatHistoryRuntime />
+      </Suspense>
+      <Suspense fallback={null}>
+        <WorkSyncRuntime />
         <PwaRuntime />
       </Suspense>
       {DeveloperConsole ? (

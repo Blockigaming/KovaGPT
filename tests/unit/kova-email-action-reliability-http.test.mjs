@@ -1,3 +1,4 @@
+import * as publicModelLaunch from "../../src/lib/public-model-launch.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as nodeCrypto from "node:crypto";
@@ -85,6 +86,7 @@ function harness(options = {}) {
     throw new Error(`Unexpected fixture RPC: ${name}`);
   };
   const modules = {
+    "@/lib/public-model-launch.mjs": publicModelLaunch,
     "node:crypto": nodeCrypto,
     "@/lib/kova-auth-crypto.server.mjs": {
       ...passwordCrypto,

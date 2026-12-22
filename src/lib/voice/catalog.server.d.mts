@@ -1,5 +1,6 @@
 export type TtsModelId = "eleven_flash_v2_5" | "eleven_multilingual_v2" | "eleven_v4";
 export const TTS_MODEL_IDS: readonly TtsModelId[];
+export const STREAM_TTS_MODEL_IDS: readonly string[];
 export type VoiceCatalogEntry = {
   id: string;
   label: string;
@@ -27,3 +28,5 @@ export function selectCatalogVoice(
 ):
   | { error: string; status: number }
   | { providerVoiceId: string; modelId: TtsModelId; catalogId: string };
+export const VOICE_IDS_BY_PLAN: Readonly<Record<"free" | "plus" | "pro", readonly string[] | null>>;
+export function planIncludesVoice(tier: string, catalogId: string): boolean;

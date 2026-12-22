@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { build } from "esbuild";
 import path from "node:path";
 import { statSync } from "node:fs";
+import { strToU8, zipSync } from "fflate";
 if (process.env.KOVA_TEST_CHROMIUM_EXECUTABLE)
   test.use({ launchOptions: { executablePath: process.env.KOVA_TEST_CHROMIUM_EXECUTABLE } });
 const root = process.cwd();
@@ -18,11 +19,17 @@ const mocks: Record<string, string> = {
     if(url==='/api/finances/link-token')return Response.json({link_token:'link-production-fixture',expiration:new Date(Date.now()+600000).toISOString()});
     if(url==='/api/finances/exchange'){window.financeStatus.connections=[{id:'00000000-0000-4000-8000-000000000004',status:'connected'}];return Response.json({id:'00000000-0000-4000-8000-000000000004'},{status:201})}
     if(url==='/api/finances/manage'&&body.action==='disconnect'){window.financeStatus.connections=[];return Response.json({disconnected:true})}
+    if(url==='/api/finances/manage'&&body.action==='maintenance'){
+      const connection=window.financeStatus.connections.find(candidate=>candidate.id===body.connectionId);
+      connection.maintenanceAllowed=body.enabled;
+      return Response.json({maintenanceAllowed:body.enabled});
+    }
+    if(url==='/api/finances/manage'&&body.action==='restore_webhook'&&body.confirmed===true)return Response.json({restored:true});
     if(url==='/api/finances/manage'&&body.action==='read'){
       if(window.delayRead)return new Promise(resolve=>window.resolveRead=()=>resolve(Response.json(window.financeSnapshot)));
       return Response.json(window.financeSnapshot);
     }
-    if(url==='/api/health-data/read')return Response.json({provider:'oura',fetchedAt:new Date().toISOString(),summaries:[{metric:'sleep',date:'2026-10-30',score:87,scoreUnit:'score',steps:null,restingHeartRate:null}],missing:[],limited:false});
+    if(url==='/api/health-data/read')return Response.json({asOf:'2026-11-20',fetchedAt:new Date().toISOString(),metrics:{'daily_sleep.score':[{name:'Oura',days:[{date:'2026-11-20',value:87}]}]},missing:[],unavailable:[],limited:false});
     if(url.endsWith('/disconnect')){window.healthStatus.accounts=[];return Response.json({providerRevoked:true})}
     return Response.json({error:'unavailable'},{status:503});
   };`,
@@ -203,6 +210,201 @@ test("bank Link is explicit and exchanges one public token after successful cons
     ),
   ).toHaveLength(0);
 });
+test("the Connections Health tab opens an Apple Health ZIP locally for the signed-in owner", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "webkit", {
+      configurable: true,
+      value: {
+        messageHandlers: { kovaHealth: { postMessage: () => {} } },
+      },
+    });
+  });
+  await boot(page);
+  const health = page.getByRole("region", { name: "A new way to manage your health", exact: true });
+  await expect(health.getByText("Example data", { exact: true })).toBeVisible();
+  await expect(health.getByRole("table", { name: "Daily steps" }).getByRole("row")).toHaveCount(8);
+  await expect(health.getByText(/^Daily readings/)).toHaveCount(0);
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  const zip = zipSync({
+    "apple_health_export/export.xml": strToU8(`<HealthData>
+      <ExportDate value="2026-11-20 12:00:00 -0500"/>
+      <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Watch" unit="count" startDate="2026-11-20 10:00:00 -0500" value="123"/>
+      <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Phone" unit="count" startDate="2026-11-20 10:00:00 -0500" value="789"/>
+      <Record type="HKQuantityTypeIdentifierHeartRate" sourceName="Watch" unit="count/min" startDate="2026-11-01 10:00:00 -0500" value="68"/>
+    </HealthData>`),
+  });
+  const region = page.getByRole("region", { name: "Apple Health", exact: true });
+  const input = region.getByRole("button", { name: "Import Apple Health data" });
+  await expect(input).toBeHidden();
+  await page.getByText("Manage health connections", { exact: true }).click();
+  await region.getByText("Connection options", { exact: true }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await input.click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "export.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from(zip),
+  });
+  const source = health.getByLabel("Step source");
+  await expect(health.getByText(/^Daily readings/)).toHaveCount(0);
+  await expect(health.getByRole("cell", { name: "789", exact: true })).toBeVisible();
+  await source.selectOption({ label: "Watch" });
+  await expect(health.getByRole("cell", { name: "123", exact: true })).toBeVisible();
+  await expect(health.getByRole("cell", { name: "789", exact: true })).toHaveCount(0);
+  await health.getByRole("tab", { name: "Vitals", exact: true }).click();
+  await expect(
+    health.getByText("No readings for this source in the selected range."),
+  ).toBeVisible();
+  await health.getByRole("slider", { name: "Date range" }).press("End");
+  await expect(health.getByRole("cell", { name: "68", exact: true })).toBeVisible();
+  expect(requests).toEqual([]);
+
+  await page.evaluate(() => {
+    const state = window as StateWindow;
+    state.owner = "00000000-0000-4000-8000-000000000006";
+    state.renderPanels();
+  });
+  await expect(health.getByText("Example data", { exact: true })).toBeVisible();
+  await expect(health.getByRole("table", { name: "Daily steps" })).toBeVisible();
+  await expect(health.getByRole("cell", { name: "123", exact: true })).toHaveCount(0);
+  await expect(health.getByRole("cell", { name: "789", exact: true })).toHaveCount(0);
+  await page.evaluate(() => {
+    const state = window as StateWindow;
+    state.owner = null;
+    state.renderPanels();
+  });
+  await expect(input).toHaveCount(0);
+});
+
+test("Plaid webhook restoration is gated by opt-in and explicit confirmation", async ({ page }) => {
+  await boot(page, { connection: true });
+  const restore = page.getByRole("button", { name: "Restore Plaid webhook" });
+  await expect(restore).toHaveCount(0);
+  await page.getByRole("button", { name: "Allow connection maintenance" }).click();
+  await restore.click();
+  const dialog = page.getByRole("alertdialog", { name: "Restore the Plaid webhook?" });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  const writes = () =>
+    page.evaluate(() =>
+      (window as StateWindow).operations
+        .map((operation) => operation[1] as { action?: string; confirmed?: boolean })
+        .filter((operation) => operation?.action === "restore_webhook"),
+    );
+  expect(await writes()).toEqual([]);
+  await restore.click();
+  await dialog.getByRole("button", { name: "Restore webhook" }).click();
+  await expect.poll(writes).toEqual([
+    {
+      connectionId: "00000000-0000-4000-8000-000000000004",
+      action: "restore_webhook",
+      confirmed: true,
+    },
+  ]);
+  await page.getByRole("button", { name: "Disable connection maintenance" }).click();
+  await expect(restore).toHaveCount(0);
+});
+
+test("native Apple Health updates refresh the chart only during the active connection", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const messages: { action: string; id: string }[] = [];
+    Object.assign(window, { healthBridgeMessages: messages });
+    Object.defineProperty(window, "webkit", {
+      configurable: true,
+      value: {
+        messageHandlers: {
+          kovaHealth: { postMessage: (value: (typeof messages)[number]) => messages.push(value) },
+        },
+      },
+    });
+  });
+  await boot(page);
+  const health = page.getByRole("region", { name: "A new way to manage your health", exact: true });
+  const region = page.getByRole("region", { name: "Apple Health", exact: true });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as Window & { healthBridgeMessages?: { action: string }[] })
+            .healthBridgeMessages?.[0]?.action,
+      ),
+    )
+    .toBe("resume");
+  const push = (value: number, current: boolean) =>
+    page.evaluate(
+      ({ value, current }) => {
+        const { healthBridgeMessages } = window as Window & {
+          healthBridgeMessages?: { id: string }[];
+        };
+        window.dispatchEvent(
+          new CustomEvent("kova-health-update-v1", {
+            detail: {
+              id: current ? healthBridgeMessages?.[0]?.id : "wrong-connection",
+              report: {
+                asOf: "2026-11-20",
+                metrics: { StepCount: [{ date: "2026-11-20", value }] },
+              },
+            },
+          }),
+        );
+      },
+      { value, current },
+    );
+  await push(300, false);
+  await expect(health.getByText("300 steps", { exact: true })).toHaveCount(0);
+  await push(300, true);
+  await expect(health.getByText("300 steps", { exact: true }).first()).toBeVisible();
+  await push(320, true);
+  await expect(health.getByText("320 steps", { exact: true }).first()).toBeVisible();
+  await page.getByText("Manage health connections", { exact: true }).click();
+  await expect(region.getByText("Record steps", { exact: true })).toHaveCount(0);
+  await page.evaluate(() => {
+    const { healthBridgeMessages: messages } = window as Window & {
+      healthBridgeMessages: { id: string }[];
+    };
+    window.dispatchEvent(
+      new CustomEvent("kova-health-update-v1", {
+        detail: {
+          id: messages[0].id,
+          canWriteSteps: true,
+          report: { asOf: "2026-11-20", metrics: {} },
+        },
+      }),
+    );
+  });
+  await region.getByText("Record steps", { exact: true }).click();
+  await region.getByLabel("Steps", { exact: true }).fill("250");
+  await region.getByLabel("Started at").fill("2026-11-20T13:00");
+  await region.getByLabel("Ended at").fill("2026-11-20T13:15");
+  await region.getByRole("button", { name: "Review on device" }).click();
+  await expect(region.getByRole("button", { name: "Waiting for device…" })).toBeDisabled();
+  await page.evaluate(() => {
+    const { healthBridgeMessages: messages } = window as Window & {
+      healthBridgeMessages: { action: string; id: string; count?: string }[];
+    };
+    const write = messages.at(-1);
+    if (write?.action !== "record_steps" || write.id !== messages[0].id || write.count !== "250")
+      throw new Error("The step request must be bound to the active native connection");
+    window.dispatchEvent(
+      new CustomEvent("kova-health-update-v1", {
+        detail: { id: write.id, stepWriteState: "permission_required" },
+      }),
+    );
+  });
+  await expect(region.getByText("Allow step writing", { exact: false })).toBeVisible();
+  await region.getByText("Connection options", { exact: true }).click();
+  await region.getByRole("button", { name: "Disconnect Apple Health" }).click();
+  await push(321, true);
+  await expect(health.getByText("321 steps", { exact: true })).toHaveCount(0);
+  await expect(health.getByText("320 steps", { exact: true })).toHaveCount(0);
+});
+
 test("unconfigured finance and health stay disabled and never fetch private data", async ({
   page,
 }) => {
@@ -212,20 +414,95 @@ test("unconfigured finance and health stay disabled and never fetch private data
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Connect a bank", exact: true })).toHaveCount(0);
   await expect(page.getByRole("banner").getByText("Coming soon", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connect Oura", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Connect Health", exact: true }).click();
+  const chooser = page.getByRole("dialog", { name: "Connect Health", exact: true });
+  await expect(chooser.getByRole("button", { name: /Oura/ })).toBeDisabled();
+  await expect(chooser.getByText("Requires iPhone app", { exact: true })).toBeVisible();
+  await expect(chooser.getByText("Requires Android app", { exact: true })).toBeVisible();
+  await expect(chooser.getByText("WHOOP", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Connect Oura", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Connect WHOOP", exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => (window as StateWindow).operations)).toEqual([]);
 });
-test("health summaries load only after the user selects an account read", async ({ page }) => {
-  await boot(page, { health: true });
+test("Android Health Connect confirms a native read and clears the dashboard when permission is lost", async ({
+  page,
+}) => {
+  type HealthCommand = { action: string; id: string; owner?: string };
+  await page.addInitScript(() => {
+    const commands: HealthCommand[] = [];
+    Object.assign(window, {
+      androidHealthCommands: commands,
+      kovaAndroidHealth: {
+        postMessage(raw: string) {
+          const message: HealthCommand = JSON.parse(raw);
+          commands.push(message);
+          if (message.action === "resume")
+            queueMicrotask(() =>
+              window.dispatchEvent(
+                new CustomEvent("kova-health-update-v1", {
+                  detail: { id: message.id, state: "not_connected" },
+                }),
+              ),
+            );
+        },
+      },
+    });
+  });
+  await boot(page);
+  await page.getByRole("button", { name: "Connect Health", exact: true }).click();
+  const choice = page
+    .getByRole("dialog", { name: "Connect Health", exact: true })
+    .getByRole("button", { name: /^Android Health Connect/u });
+  await expect(choice).toBeVisible();
+  await choice.click();
+  const health = page.getByRole("region", { name: "Health Connect", exact: true });
+  await expect(health.getByRole("status")).toHaveText("Connecting to Health Connect…");
+  const emit = (detail: Record<string, unknown>, matches = true) =>
+    page.evaluate(
+      ({ detail, matches }) => {
+        const commands = (window as Window & { androidHealthCommands: HealthCommand[] })
+          .androidHealthCommands;
+        const start = commands.find((command) => command.action === "start");
+        if (!start || start.owner !== "00000000-0000-4000-8000-000000000001")
+          throw new Error("Missing owner binding");
+        window.dispatchEvent(
+          new CustomEvent("kova-health-update-v1", {
+            detail: { ...detail, id: matches ? start.id : "another-user" },
+          }),
+        );
+      },
+      { detail, matches },
+    );
+  const reading = {
+    report: {
+      asOf: "2026-11-20",
+      metrics: {
+        StepCount: [{ date: "2026-11-20", value: 432 }],
+        FlightsClimbed: [{ date: "2026-11-20", value: 999 }],
+      },
+    },
+  };
+  await emit(reading, false);
+  await expect(page.getByText("432 steps", { exact: true })).toHaveCount(0);
+  await emit(reading);
+  await expect(page.getByText("432 steps", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Flights climbed", exact: true })).toHaveCount(0);
+  await emit({ state: "permission_required" });
+  await expect(health.getByRole("status")).toHaveText(
+    "Allow at least one read permission in Health Connect to connect.",
+  );
+  await expect(page.getByText("432 steps", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => (window as StateWindow).operations)).toEqual([]);
-  await page.getByRole("button", { name: "Read Oura summaries" }).click();
-  await expect(page.getByText("87 score", { exact: true })).toBeVisible();
+});
+test("Oura refreshes automatically in the unified health dashboard", async ({ page }) => {
+  await boot(page, { health: true });
+  await expect(page.getByRole("tab", { name: "Oura", exact: true })).toHaveCount(0);
+  await expect(page.getByText("87 score", { exact: true }).first()).toBeVisible();
   const operations = await page.evaluate(() => (window as StateWindow).operations);
   expect(operations).toEqual([
     [
       "/api/health-data/read",
-      { accountId: "00000000-0000-4000-8000-000000000003" },
+      { accountId: "00000000-0000-4000-8000-000000000003", mode: "analytics" },
       "00000000-0000-4000-8000-000000000001",
     ],
   ]);
@@ -269,4 +546,56 @@ test("an old Plaid success callback cannot exchange its token after account swit
       (operation) => operation[0] === "/api/finances/exchange",
     ),
   ).toBe(false);
+});
+
+test("the Health timeline keeps tracking a touch after pointer capture moves to the chart", async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Chromium touch input");
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const page = await context.newPage();
+    await boot(page);
+    await page.evaluate(() => {
+      const viewport = document.createElement("meta");
+      viewport.name = "viewport";
+      viewport.content = "width=device-width, initial-scale=1";
+      document.head.append(viewport);
+    });
+    await page.addStyleTag({
+      content:
+        'body { overflow-x: hidden; } [data-testid="health-timeline"] { width: 100%; height: 192px; touch-action: pan-y; }',
+    });
+    const chart = page.getByRole("slider", { name: "Steps timeline" });
+    await chart.scrollIntoViewIfNeeded();
+    const bounds = (await chart.boundingBox())!;
+    const cdp = await context.newCDPSession(page);
+    const start = bounds.x + bounds.width - 10;
+    const end = bounds.x + 50;
+    const y = bounds.y + 45;
+    const reading = page.getByTestId("health-timeline-reading");
+    await page.touchscreen.tap(start, y);
+    await expect(reading).toContainText("2026-11-16");
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: start, y }],
+    });
+    for (let step = 1; step <= 6; step++) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: start + ((end - start) * step) / 6, y }],
+      });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(reading).toContainText("2026-11-10");
+    await chart.press("ArrowRight");
+    await expect(reading).toContainText("2026-11-11");
+  } finally {
+    await context.close();
+  }
 });

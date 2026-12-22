@@ -161,6 +161,11 @@ export function WorkExecutionPanel({
     selectedModel?.available === true &&
     (reasoningEffort === null || selectedModel.reasoningEfforts.includes(reasoningEffort));
   const available = snapshot?.readiness.available === true && selectedSupported;
+  // A reason every mode shares (such as the plan needed for Work) is said once, in the status line.
+  const sharedReason =
+    modelOptions.length > 0 && modelOptions.every((item) => item.reason === modelOptions[0].reason)
+      ? modelOptions[0].reason
+      : null;
   const locked = busy || Boolean(pending);
   const command = (value: Record<string, unknown>) =>
     run &&
@@ -252,7 +257,7 @@ export function WorkExecutionPanel({
                 <SelectItem key={option.mode} value={option.mode} disabled={!option.available}>
                   {option.label} ·{" "}
                   {resolveKovaModelAlias(option.model)?.name ?? option.model ?? "unconfigured"}
-                  {option.reason ? ` · ${option.reason}` : ""}
+                  {option.reason && option.reason !== sharedReason ? ` · ${option.reason}` : ""}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -283,7 +288,6 @@ export function WorkExecutionPanel({
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
         Reasoning effort can affect response time and token use.
-        {selectedModel?.reason ? ` ${selectedModel.reason}` : ""}
         {reasoningEffort !== null && !selectedSupported
           ? " This reasoning choice is no longer available. Review the current options."
           : ""}

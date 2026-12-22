@@ -1,3 +1,4 @@
+import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
 import { useCallback, useEffect, useLayoutEffect, useState, type SetStateAction } from "react";
 
 type SidebarPreference = {
@@ -9,7 +10,7 @@ export function useSidebarPreference() {
   const [preference, setPreference] = useState<SidebarPreference | null>(null);
 
   useLayoutEffect(() => {
-    const mobile = window.matchMedia("(max-width: 1023px)");
+    const mobile = window.matchMedia(SIDEBAR_DRAWER_QUERY);
     const restore = () => {
       const pinned = !mobile.matches;
       let open = pinned;
@@ -21,7 +22,9 @@ export function useSidebarPreference() {
           // Keep the viewport default when storage is unavailable.
         }
       }
-      setPreference({ pinned, open });
+      // A delayed media notification for the same layout must not restore an
+      // older stored preference over a user's just-issued open/close action.
+      setPreference((current) => (current?.pinned === pinned ? current : { pinned, open }));
     };
     restore();
     mobile.addEventListener("change", restore);
@@ -49,5 +52,10 @@ export function useSidebarPreference() {
     }
   }, [preference]);
 
-  return [preference?.open ?? false, setOpen, preference !== null] as const;
+  return [
+    preference?.open ?? false,
+    setOpen,
+    preference !== null,
+    preference?.pinned === false,
+  ] as const;
 }

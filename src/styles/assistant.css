@@ -29,6 +29,7 @@
 
   --chat-input-line: 26px;
   --chat-message-action: 28px;
+  --chat-message-action-height: 28px;
 }
 @container chat-canvas (min-width: 856px) {
 }
@@ -69,6 +70,10 @@
   --foreground: #f5f5f5;
 }
 
+.dark .kova-assistant {
+  --assistant-canvas: var(--background);
+}
+
 .kova-assistant .kova-chat-main {
   container: chat-canvas / inline-size;
   background: var(--assistant-canvas);
@@ -81,7 +86,7 @@
 }
 
 .kova-assistant :is(.kova-sidebar, .kova-sidebar-rail) {
-  border-radius: 0 1.5rem 1.5rem 0;
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -193,6 +198,7 @@
 }
 
 .kova-assistant .kova-desktop-topbar {
+  --chat-toolbar: 48px;
   flex-basis: var(--chat-toolbar);
   padding-inline: var(--chat-gap);
 }
@@ -451,12 +457,12 @@
 }
 .kova-assistant .kova-message-actions button.kova-message-icon-action {
   width: var(--chat-message-action) !important;
-  height: var(--chat-message-action) !important;
+  height: var(--chat-message-action-height) !important;
   min-width: var(--chat-message-action) !important;
-  min-height: var(--chat-message-action) !important;
+  min-height: var(--chat-message-action-height) !important;
   flex-basis: var(--chat-message-action) !important;
 }
-@media (min-width: 1024px) and (pointer: fine) {
+@media (width >= 1024px) {
   .kova-assistant .kova-desktop-topbar .kova-topbar-button {
     width: var(--chat-control);
     height: var(--chat-control);
@@ -471,7 +477,7 @@
     --chat-nav-gap: 8px;
   }
 }
-@media (pointer: coarse), (max-width: 1023px) {
+@media (width < 1024px) {
   /* Reserve a separate row for the44px Remove target above attachment content. */
   .kova-assistant .kova-composer .kova-attachment-card {
     padding-top: 52px;
@@ -480,7 +486,12 @@
   .kova-assistant {
     --chat-control: 44px;
     --chat-nav-height: 44px;
-    --chat-message-action: 44px;
+  }
+}
+@media (width < 1024px), (pointer: coarse) {
+  .kova-assistant {
+    --chat-message-action: 36px;
+    --chat-message-action-height: 44px;
   }
 }
 

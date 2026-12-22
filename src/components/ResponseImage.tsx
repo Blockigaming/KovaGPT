@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
+import { chatKeyFromScope, registerConversationImage } from "@/lib/conversation-images";
+
+const ImageCanvasView = lazy(() =>
+  import("./ImageCanvasView").then((module) => ({ default: module.ImageCanvasView })),
+);
 import { Bookmark, Download, Check } from "lucide-react";
 import { ExpandViewIcon } from "./ui/ExpandViewIcon";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { ChatImage, type ChatImageActions } from "./ChatImage";
+import { ResponseSpriteExport } from "./ResponseSpriteExport";
+import { useMobileImageGestures } from "@/hooks/use-mobile-image-gestures";
 import { downloadChatImage } from "@/lib/chat-image-actions";
 
 export function ResponseImage({
@@ -17,12 +24,19 @@ export function ResponseImage({
   imageActions?: ChatImageActions;
 }) {
   const [full, setFull] = useState(false);
-  const [zoomed, setZoomed] = useState(false);
+  const [spriteOpen, setSpriteOpen] = useState(false);
+  const [zoom, setZoom] = useState(100);
+  const zoomed = zoom > 100;
+  const gestures = useMobileImageGestures(zoom, setZoom);
+  const [canvas, setCanvas] = useState(false);
+  const chat = imageActions ? chatKeyFromScope(imageActions.scope) : null;
+  useEffect(() => (chat ? registerConversationImage(chat, src, alt) : undefined), [chat, src, alt]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
+  const spriteButton = useRef<HTMLButtonElement>(null);
   const viewButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     alive.current = true;
@@ -112,18 +126,38 @@ export function ResponseImage({
           <ExpandViewIcon />
           View full size
         </button>
+        <button ref={spriteButton} type="button" onClick={() => setSpriteOpen(true)}>
+          GIF or sticker pack
+        </button>
       </span>
       {error && (
         <span role="alert" className="block text-sm text-destructive">
           {error}
         </span>
       )}
+      {spriteOpen && (
+        <Dialog open onOpenChange={setSpriteOpen}>
+          <DialogContent
+            className="max-h-[85dvh] overflow-auto"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              spriteButton.current?.focus({ preventScroll: true });
+            }}
+          >
+            <DialogTitle>GIF or sticker pack</DialogTitle>
+            <ResponseSpriteExport key={src} src={src} title={alt} />
+          </DialogContent>
+        </Dialog>
+      )}
       {full && (
         <Dialog
           open
           onOpenChange={(open) => {
             setFull(open);
-            if (!open) setZoomed(false);
+            if (!open) {
+              setZoom(100);
+              setCanvas(false);
+            }
           }}
         >
           <DialogContent
@@ -137,33 +171,53 @@ export function ResponseImage({
             }}
           >
             <DialogTitle>{alt}</DialogTitle>
-            <button
-              type="button"
-              className="kova-image-zoom"
-              aria-pressed={zoomed}
-              onClick={() => setZoomed((value) => !value)}
-            >
-              Zoom image
-            </button>
-            <div
-              className="kova-image-view-scroll"
-              data-zoomed={zoomed}
-              role="region"
-              aria-label="Image preview"
-              tabIndex={zoomed ? 0 : undefined}
-            >
-              <ChatImage
-                src={src}
-                alt={alt}
-                actions={imageActions}
-                enablePreview={false}
-                imageClassName="max-h-[70dvh] w-auto max-w-full object-contain"
-                onHide={() => {
-                  setZoomed(false);
-                  setFull(false);
-                }}
-              />
-            </div>
+            {chat && (
+              <div className="kova-image-view-tabs" role="group" aria-label="Image view">
+                <button type="button" aria-pressed={!canvas} onClick={() => setCanvas(false)}>
+                  Focused
+                </button>
+                <button type="button" aria-pressed={canvas} onClick={() => setCanvas(true)}>
+                  All images
+                </button>
+              </div>
+            )}
+            {canvas && chat ? (
+              <Suspense fallback={<p role="status">Loading images…</p>}>
+                <ImageCanvasView chat={chat} current={src} />
+              </Suspense>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="kova-image-zoom"
+                  aria-pressed={zoomed}
+                  onClick={() => setZoom((value) => (value > 100 ? 100 : 200))}
+                >
+                  Zoom image
+                </button>
+                <div
+                  className="kova-image-view-scroll"
+                  data-zoomed={zoomed}
+                  {...gestures}
+                  style={{ "--image-zoom-width": `${zoom}%` } as CSSProperties}
+                  role="region"
+                  aria-label="Image preview"
+                  tabIndex={zoomed ? 0 : undefined}
+                >
+                  <ChatImage
+                    src={src}
+                    alt={alt}
+                    actions={imageActions}
+                    enablePreview={false}
+                    imageClassName="max-h-[70dvh] w-auto max-w-full object-contain"
+                    onHide={() => {
+                      setZoom(100);
+                      setFull(false);
+                    }}
+                  />
+                </div>
+              </>
+            )}
           </DialogContent>
         </Dialog>
       )}

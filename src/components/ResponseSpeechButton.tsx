@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Square, Volume2 } from "lucide-react";
+import { Loader2, Volume2 } from "lucide-react";
 import { authFetch } from "@/lib/auth-fetch";
-import { createSpeechPlayback } from "@/lib/speech-playback.mjs";
+import { createReadAloudSpeechSink, createSpeechPlayback } from "@/lib/speech-playback.mjs";
 import { PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT } from "@/lib/principal-browser-storage.mjs";
-import { Button } from "@/components/ui/button";
 
 const errors: Record<string, string> = {
   speech_unauthorized: "Sign in with a verified account to read aloud.",
@@ -41,6 +40,7 @@ export function ResponseSpeechButton({
   useEffect(() => {
     const player = createSpeechPlayback({
       fetchImpl: authFetch,
+      createSink: createReadAloudSpeechSink,
       onState: (next: string, code?: string) => {
         setState(next);
         setError(code ? (errors[code] ?? "Read aloud failed. Try again.") : "");
@@ -90,25 +90,29 @@ export function ResponseSpeechButton({
   };
   return (
     <span className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-2">
-      <Button
+      <button
         type="button"
-        variant="ghost"
-        size="icon"
         disabled={disabled}
         onClick={() => void click()}
         aria-label={busy ? "Stop reading aloud" : "Read aloud"}
         title={busy ? "Stop reading aloud" : "Read aloud"}
         aria-pressed={busy}
-        className="kova-message-icon-action text-muted-foreground"
+        className="kova-message-icon-action"
       >
         {state === "loading" ? (
           <Loader2 className="h-4 w-4 animate-spin" />
         ) : busy ? (
-          <Square className="h-4 w-4" />
+          <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true">
+            <path
+              fill="currentColor"
+              fillRule="evenodd"
+              d="M10 1a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 7a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1Z"
+            />
+          </svg>
         ) : (
           <Volume2 className="h-4 w-4" />
         )}
-      </Button>
+      </button>
       <span
         role="status"
         className={error ? "min-w-0 max-w-full break-words text-xs text-destructive" : "sr-only"}

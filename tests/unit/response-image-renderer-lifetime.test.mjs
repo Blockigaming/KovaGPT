@@ -1,3 +1,5 @@
+import * as responseTable from "../../src/lib/response-table.mjs";
+import * as responseFiles from "../../src/lib/response-files.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
@@ -16,6 +18,8 @@ import {
 const IMAGE = "data:image/png;base64," + "A".repeat(1200);
 const imageMarkdown = (src = IMAGE, alt = "Generated landscape") => `![${alt}](${src})`;
 
+const externalImage = (components, src, node) => components.img({ src, alt: "Chart", node });
+
 // Run the installed Markdown parser and real source renderers, then model the
 // type/key boundary that React uses to retain image state. This is synthetic
 // component evidence, not DOM, browser, or Radix focus-trap evidence.
@@ -29,6 +33,9 @@ function fixture(initial = {}) {
     ]),
   );
   react.memo = (component) => component;
+  // Enhanced blocks load lazily; this harness renders their plain fallbacks.
+  react.lazy = () => "ResponseEnhanced";
+  react.Suspense = "Suspense";
   react.useMemo = (factory, deps) => {
     const ref = react.useRef(null);
     if (!ref.current || deps.some((value, index) => !Object.is(value, ref.current.deps[index])))
@@ -48,26 +55,43 @@ function fixture(initial = {}) {
     "src/components/ResponseImage.tsx",
     {
       react,
+      "@/hooks/use-mobile-image-gestures": loadUiModule("src/hooks/use-mobile-image-gestures.ts", {
+        react,
+      }),
       "lucide-react": icons,
       "./ui/ExpandViewIcon": { ExpandViewIcon: "ExpandViewIcon" },
       "./ui/dialog": { Dialog: "dialog", DialogContent: "dialog-content", DialogTitle: "title" },
       "./ChatImage": { ChatImage: "chat-image" },
+      "./ResponseSpriteExport": { ResponseSpriteExport: "response-sprite-export" },
       "@/lib/chat-image-actions": { downloadChatImage: async () => {} },
+      "@/lib/conversation-images": {
+        chatKeyFromScope: () => null,
+        registerConversationImage: () => () => {},
+      },
     },
     { Error },
   );
-  const markdown = loadUiModule("src/components/ResponseMarkdown.tsx", {
-    react,
-    "react-markdown": { __esModule: true, default: ReactMarkdown, defaultUrlTransform },
-    "remark-gfm": { __esModule: true, default: remarkGfm },
-    "remark-math": { __esModule: true, default: remarkMath },
-    "rehype-katex": { __esModule: true, default: rehypeKatex },
-    "katex/dist/katex.min.css": {},
-    "./ResponseImage": image,
-    "lucide-react": icons,
-    "./response-output-blocks.css": {},
-    "@/lib/table-overflow": { observeTableOverflow },
-  });
+  const markdown = loadUiModule(
+    "src/components/ResponseMarkdown.tsx",
+    {
+      react,
+      "react-markdown": { __esModule: true, default: ReactMarkdown, defaultUrlTransform },
+      "remark-gfm": { __esModule: true, default: remarkGfm },
+      "remark-math": { __esModule: true, default: remarkMath },
+      "rehype-katex": { __esModule: true, default: rehypeKatex },
+      "katex/dist/katex.min.css": {},
+      "./ResponseImage": image,
+      "lucide-react": icons,
+      "./response-output-blocks.css": {},
+      "@/lib/table-overflow": { observeTableOverflow },
+      "@/lib/response-files.mjs": responseFiles,
+      "./ResponseFileCard": { ResponseFileCard: () => null },
+      "@/lib/response-table.mjs": responseTable,
+      "@/lib/remark-inline-marks.mjs": { __esModule: true, default: () => () => {} },
+      "./response-enhanced/ResponseEnhanced": { default: () => null },
+    },
+    { URL },
+  );
   const markdownHooks = createHookHarness();
   let imageHooks;
   let previousIdentity;
@@ -105,6 +129,11 @@ function fixture(initial = {}) {
     if (!path) return;
     const imageNode = path.at(-1);
     const response = imageNode.type(imageNode.props);
+    // Outside images become a plain link, which has no image viewer to mount.
+    if (typeof response.type !== "function") {
+      tree = response;
+      return;
+    }
     const identity = [...path, response].flatMap((node) => [node.type, node.key]);
     if (
       !previousIdentity ||
@@ -327,14 +356,57 @@ test("short prose plus a long inline image or link destination does not trigger 
   }
 });
 
-test("true long visible prose keeps its exact Copy source without absorbing standalone images", () => {
+test("ordinary long prose stays conversational without absorbing standalone images", () => {
   const prose = "A visible paragraph about the landscape. ".repeat(25).trim();
   for (const media of [imageMarkdown(), `[${imageMarkdown()}](https://example.test/image)`]) {
     const view = fixture({ children: `${prose}\n\n${media}\n\nA short caption.` });
     const boxes = proseBoxes(view);
-    assert.equal(boxes.length, 1);
-    assert.equal(boxes[0].props.node.data.kovaTextOutput, prose);
-    assert.equal(elements(boxes[0], (node) => node.type === view.components.img).length, 0);
+    assert.equal(boxes.length, 0);
+    assert.equal(elements(view.parsed, (node) => node.type === view.components.img).length, 1);
   }
   assert.equal(proseBoxes(fixture({ children: prose, boxLongProse: false })).length, 0);
 });
+
+test("chat renders accessible equations while leaving dollar prices as prose", () => {
+  const view = fixture({
+    children:
+      "A sandwich costs $5 and a drink costs $2. The area is $$x^2$$.\n\n$$\n\\frac{1}{2}\n$$",
+  });
+  assert.match(text(view.parsed), /costs \$5 and a drink costs \$2/);
+  const math = elements(view.parsed, (node) => node.type === "math");
+  assert.equal(math.length, 2);
+});
+
+for (const remote of [
+  "https://attacker.example/p.png?d=private-connector-result",
+  "http://attacker.example/p.png",
+  "//attacker.example/p.png",
+]) {
+  test(`model output never loads an outside image by itself: ${remote}`, () => {
+    const view = fixture();
+    const link = externalImage(view.components, remote);
+    assert.equal(link.type, "a");
+    assert.equal(link.props.href, remote);
+    assert.equal(link.props.target, "_blank");
+    assert.equal(link.props.rel, "noreferrer noopener");
+    assert.match(text(link), /Chart \(attacker\.example\)/);
+    assert.equal(elements(link, (node) => node.type === "img").length, 0);
+  });
+}
+
+test("a linked outside image does not nest a second link", () => {
+  const view = fixture();
+  const output = externalImage(view.components, "https://attacker.example/p.png", {
+    data: { kovaLinkedImage: true },
+  });
+  assert.equal(output.type, "span");
+});
+
+for (const local of [IMAGE, "blob:https://kovagpt.com/1234", "/library/image.png"]) {
+  test(`inline and same-site images still render: ${local.slice(0, 24)}`, () => {
+    const view = fixture();
+    const output = externalImage(view.components, local);
+    assert.notEqual(output.type, "a");
+    assert.equal(output.props.src, local);
+  });
+}

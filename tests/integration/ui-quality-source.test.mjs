@@ -20,6 +20,7 @@ const message = await readFile("src/components/ChatMessage.tsx", "utf8");
 const streamingStatus = await readFile("src/components/StreamingStatus.tsx", "utf8");
 const composer = await readFile("src/components/ChatInput.tsx", "utf8");
 const starters = await readFile("src/components/HomeChatStarters.tsx", "utf8");
+const homeFrame = await readFile("src/components/HomeChatFrame.tsx", "utf8");
 const modelSelector = await readFile("src/components/ResponsiveModelSelector.tsx", "utf8");
 const pricing = await readFile("src/routes/pricing.tsx", "utf8");
 const publicShell = await readFile("src/components/public/PublicShell.tsx", "utf8");
@@ -109,8 +110,14 @@ test("shared interaction styles cover composer, menus, motion, and narrow phones
     /@media \(prefers-reduced-transparency: reduce\)[\s\S]*?\.kova-composer-menu\)[\s\S]*?background: var\(--background\) !important;/,
   );
   assert.match(home, /const greeting = useHomeGreeting/);
-  assert.match(openingTag(home, "h1", /id="chat-greeting"/), /id="chat-greeting"/);
-  assert.match(home, /id="chat-greeting"[^>]*>\s*\{greeting\}\s*<\/h1>/);
+  assert.match(starters, /headingId="chat-greeting"\s+heading=\{greeting\}/);
+  assert.match(homeFrame, /<h1\s+id=\{headingId\}/);
+  assert.match(homeFrame, /className="kova-home-greeting-text">\{heading\}<\/span>/);
+  assert.match(homeFrame, /<NovaLogo mark className="kova-home-welcome-logo" \/>/);
+  assert.equal(
+    declarations(sidebarStyles, ".kova-assistant button.kova-sidebar-scrim").background,
+    "transparent",
+  );
   assert.match(composer, /COMPOSER_TOOLS/);
   assert.match(composer, /renderComposerActions\(isMobileLayout\)/);
   assert.doesNotMatch(starters, /EMPTY_STATE_STARTERS\.map/);
@@ -119,11 +126,15 @@ test("shared interaction styles cover composer, menus, motion, and narrow phones
   assert.match(composer, /const blockedAttachmentMessage = blockedAttachment/);
   assert.match(
     composer,
-    /const canSubmit =\s*!pasteOffer &&\s*!disabled &&\s*!sendDisabled &&\s*online &&\s*Boolean\(value\.trim\(\) \|\| validAttachmentInstruction\) &&\s*!blockedAttachmentMessage;/,
+    /const canSubmit =\s*!pasteOffer &&\s*!disabled &&\s*online &&\s*Boolean\(value\.trim\(\) \|\| validAttachmentInstruction\) &&\s*!blockedAttachmentMessage;/,
   );
   const sendButton = openingTag(composer, "button", /aria-label="Send message"/);
   assert.match(sendButton, /disabled=\{!canSubmit\}/);
-  assert.match(sendButton, /onClick=\{triggerSubmit\}/);
+  // A long-press consumes its own click; an ordinary activation submits.
+  assert.match(
+    sendButton,
+    /if \(event\.detail > 0 && sendHoldConsumed\.current\) return;\s*triggerSubmit\(\);/,
+  );
   assert.match(sendButton, /hidden=\{!hasDraft\}/);
   const submit = composer.slice(
     composer.indexOf("const triggerSubmit ="),
@@ -181,7 +192,17 @@ test("core chat surfaces use shared workspace primitives", () => {
   assert.doesNotMatch(home, /<NovaLogo/);
   assert.match(publicSite, /<PublicShell>/);
   assert.doesNotMatch(publicSite, /<NovaLogo/);
-  assert.match(openingTag(publicShell, "NovaLogo", /decorative/), /className="h-6 w-6"/);
+  const publicShellStart = publicShell.indexOf("export function PublicShell(");
+  assert.ok(publicShellStart > 0, "the public header and platform shell have separate owners");
+  const publicHeader = publicShell.slice(0, publicShellStart);
+  const platformShell = publicShell.slice(publicShellStart);
+  assert.match(openingTag(publicHeader, "NovaLogo", /decorative/), /className="h-6 w-6"/);
+  assert.match(openingTag(platformShell, "NovaLogo", /decorative/), /className="h-6 w-6"/);
+  assert.match(
+    platformShell,
+    /if \(isIOSApp\) \{\s*return \([\s\S]*?<NovaLogo decorative className="h-6 w-6" \/>\s*Back to KovaGPT[\s\S]*?\n\s*\);\s*\}\s*return \(/,
+    "the iOS return header is exclusive with the full public shell",
+  );
   const footerLogo = openingTag(publicFooter, "NovaLogo", /decorative/);
   assert.match(footerLogo, /\bmark\b/);
   assert.match(footerLogo, /className="h-6 w-6"/);
@@ -273,33 +294,25 @@ test("canonical reference styles own shell and composer contracts without retire
   const send = declarations(composerStyles, ".spec400-send-button");
   for (const key of ["width", "height", "min-width", "min-height"]) assert.equal(send[key], "36px");
   assert.equal(send["border-radius"], "50%");
-  const phone = declarations(
-    composerStyles,
-    ".spec400-composer",
-    "(max-width: 1023px), (any-pointer: coarse)",
-  );
+  const phone = declarations(composerStyles, ".spec400-composer", "(width < 1024px)");
   assert.equal(phone.display, "flex");
   assert.equal(phone["flex-direction"], "column");
-  const touchSend = declarations(
-    composerStyles,
-    ".spec400-send-button",
-    "(max-width: 1023px), (any-pointer: coarse)",
-  );
+  const touchSend = declarations(composerStyles, ".spec400-send-button", "(width < 1024px)");
   for (const key of ["width", "height", "min-width", "min-height"])
     assert.equal(touchSend[key], "44px");
 
   assert.match(message, /import "\.\/response-action-refinement\.css";/);
   const actionSelector =
-    ":is(.kova-assistant, .kova-project-chat) .kova-message-actions.kova-response-action-bar button.kova-message-icon-action";
+    ".kova-message .kova-message-actions.kova-response-action-bar button.kova-message-icon-action";
   const compactAction = declarations(responseStyles, actionSelector);
   const touchAction = declarations(
     responseStyles,
     actionSelector,
-    "(any-pointer: coarse), (max-width: 1023px)",
+    "(width < 1024px), (pointer: coarse)",
   );
   for (const key of ["width", "height", "min-width", "min-height"]) {
     assert.equal(compactAction[key], "28px");
-    assert.equal(touchAction[key], "44px");
+    assert.equal(touchAction[key], key.includes("height") ? "44px" : "36px");
   }
   assert.equal(declarations(responseStyles, ".kova-message-actions")["flex-wrap"], "wrap");
   assert.match(message, /kova-response-action-bar[^"\n]*overflow-x-auto/);
@@ -324,7 +337,7 @@ test("canonical reference styles own shell and composer contracts without retire
       '[role="dialog"]forminput.border-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"])',
       '[role="dialog"]form:is(label,div:has(>label)):has(+:is(input.border-input,textarea.border-input))',
       '[role="dialog"]formlabel>:is(input.border-input,textarea.border-input)',
-      ':root[data-kova-input-modality="pointer"]:is(button,a,[role="button"],[role="menu"],[role="menuitem"],[role="tab"],[data-slot="select-trigger"],[data-slot="select-item"],[data-slot="menu-item"],[role="option"],[role="combobox"]):focus',
+      ':root[data-kova-input-modality="pointer"]:is(button,a,[role="button"],[role="menu"],[role="menuitem"],[role="tab"],[data-slot="select-trigger"],[data-slot="select-item"],[data-slot="menu-item"],[role="option"],[role="combobox"],[tabindex="-1"]):focus',
       ':root:not([data-kova-input-modality="pointer"]):is(button,a,input,textarea,select,[tabindex],[role="option"],[role="menuitem"],[role="combobox"]):focus-visible',
     ],
     "only scoped dialog-field and accessible focus repairs may follow shared utilities",
@@ -352,12 +365,12 @@ test("composer focus, menu placement, and truthful guest controls cannot regress
   for (const className of ["kova-composer-menu spec400-attach-menu kova-composer-full-menu"]) {
     const popover = positionedPopovers.find((props) => props.includes(`className="${className}"`));
     assert.ok(popover, `${className} retains its positioned popover`);
+    assert.match(popover, /aria-label="Attach files and tools"/);
     assert.match(popover, /side=\{longDraft \? "top" : "bottom"\}/);
     assert.match(popover, /sideOffset=\{5\}/);
     assert.match(popover, /collisionPadding=\{8\}/);
   }
   assert.doesNotMatch(composer, /spec400-options-panel|setOptionsOpen/);
-  assert.match(composer, /aria-label="Attach files and tools"/);
   assert.match(composerStyles, /\.spec400-toolbar-button,[\s\S]*?min-height: 44px;/);
   assert.match(composer, /\["ArrowDown", "ArrowUp", "Home", "End"\]\.includes\(event\.key\)/);
   assert.match(composer, /button:not\(:disabled\),a\[href\]/);
@@ -371,7 +384,11 @@ test("composer focus, menu placement, and truthful guest controls cannot regress
   assert.match(home, /surface=\{showEmptyChat \? "empty" : "conversation"\}/);
   assert.doesNotMatch(home, /<HomeChatStarters/);
   assert.doesNotMatch(starters, /EMPTY_STATE_STARTERS/);
-  assert.match(starters, /<div className="kova-empty-composer">\s*\{children\}/);
+  assert.match(starters, /<HomeChatFrame[\s\S]*?\{children\}/);
+  assert.match(
+    homeFrame,
+    /<div className=\{home \? "kova-empty-composer" : "spec400-composer-dock[^"]*"\}>\s*\{children\}/,
+  );
   assert.match(starters, /<ContinueWorking/);
   assert.doesNotMatch(starters, /onSubmit|triggerSubmit|fetch\(/);
   assert.match(modelSelector, /kova-model-static/);
@@ -420,27 +437,16 @@ test("shell error and not-found states use safe copy, landmarks, and real recove
   assert.doesNotMatch(routeError, /error\.message|incidentId|createIncidentId/);
 });
 
-test("streaming status reports only real activity instead of invented progression", () => {
-  const status = streamingStatus;
-  assert.match(status, /Date\.now\(\) - startedAt/);
-  assert.match(status, /activity\.status === "running"/);
-  assert.match(message, /localStreamingStartedAtRef = useRef<number \| null>\(null\)/);
-  assert.match(message, /if \(!streaming\) localStreamingStartedAtRef\.current = null/);
-  assert.match(message, /streamingStartedAt \?\? localStreamingStartedAtRef\.current/);
+test("chat waiting states share a single indicator and completed replies preserve real timing", () => {
+  assert.match(streamingStatus, /data-chat-loading/);
+  assert.match(streamingStatus, /role="status"/);
+  assert.match(home, /<ChatLoadingIndicator transcript \/>/);
+  assert.match(message, /<ChatLoadingIndicator label="Waiting for response" \/>/);
   assert.match(home, /const responseStartedAt = Date\.now\(\)/);
-  assert.match(home, /startedAt: responseStartedAt/);
   assert.match(home, /const workedMs = Math\.max\(0, Date\.now\(\) - responseStartedAt\)/);
   assert.match(home, /inFlightTargetRef\.current\?\.conversationId === active\.id/);
   assert.match(home, /inFlightTargetRef\.current\.assistantMessageId === m\.id/);
-  assert.match(status, /Math\.max\(0, Math\.floor\(\(Date\.now\(\) - startedAt\) \/ 1000\)\)/);
-  assert.match(status, /return \(\) => window\.clearInterval\(timer\)/);
-  assert.match(status, /Working for \{formatResponseTime\(seconds\)\}/);
   assert.match(message, /Worked for \{formatResponseTime\(message\.workedMs \/ 1000\)\}/);
-  assert.doesNotMatch(status, />\s*Skip\s*</);
-  assert.doesNotMatch(status, /IDLE_STATUSES|Planning response|Finishing response/);
-  assert.match(status, /kova-thinking-indicator/);
-  assert.match(status, /role="status"/);
-  assert.match(status, /aria-atomic="true"/);
   assert.match(message, /<MessageActivityList activities=\{message\.activities\}/);
 });
 
