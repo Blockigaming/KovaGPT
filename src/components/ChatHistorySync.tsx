@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useUser } from "@/components/auth/ClerkSafe";
 import {
   createChatHistoryController,
@@ -8,6 +8,8 @@ import {
 import { loadChatHistoryDevice, commitChatHistoryDevice } from "@/lib/chat-history-idb.mjs";
 import { visibleChatHistory, restoreChatHistoryState } from "@/lib/chat-history-state.mjs";
 import {
+  chatHistoryIsBusy,
+  CHAT_HISTORY_WRITER_REQUEST_EVENT,
   registerChatHistoryView,
   closeChatHistoryOwner,
   notifyChatHistoryChanged,
@@ -47,7 +49,9 @@ function chatHistoryPresentation(
   const waiting = ["connecting", "saving_device", "syncing", "pending"].includes(next.phase);
   const recoveryPhase = recoverable
     ? next.phase
-    : previous.ownerId === next.ownerId && waiting
+    : previous.ownerId === next.ownerId &&
+        waiting &&
+        !(next.deviceSaved && previous.recoveryPhase === "device_error")
       ? previous.recoveryPhase
       : undefined;
   return { ...next, recoveryPhase };
@@ -63,7 +67,11 @@ const EMPTY: ChatHistoryPresentation = {
 };
 let current = EMPTY;
 const listeners = new Set<() => void>();
-const controls = new Map<string, ReturnType<typeof createChatHistoryController>>();
+type HistoryControls = Pick<
+  ReturnType<typeof createChatHistoryController>,
+  "migrate" | "resolve" | "retry"
+>;
+const controls = new Map<string, HistoryControls>();
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => {
@@ -82,10 +90,14 @@ export function ChatHistorySyncRuntime() {
     if (!ownerId) return;
     const lifetime = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let handoffTimer: ReturnType<typeof setTimeout> | undefined;
+    let releaseWriter: (() => void) | undefined;
     let controller: ReturnType<typeof createChatHistoryController> | null = null;
     const summarized = new Map<string, number>();
     const pendingSummaries = new Set<string>();
     let memoryLifetime = new AbortController();
+    lifetime.signal.addEventListener("abort", () => memoryLifetime.abort(), { once: true });
     const syncConversationSummaries = () => {
       if (lifetime.signal.aborted || !controller) return;
       const settings = loadSettings(ownerId);
@@ -99,7 +111,7 @@ export function ChatHistorySyncRuntime() {
         return;
       }
       if (memoryLifetime.signal.aborted) memoryLifetime = new AbortController();
-      const signal = AbortSignal.any([lifetime.signal, memoryLifetime.signal]);
+      const signal = memoryLifetime.signal;
       for (const record of Object.values(controller.getState()?.records ?? {})) {
         const revision = record.revision;
         if (
@@ -169,7 +181,6 @@ export function ChatHistorySyncRuntime() {
       if (!isPrincipalBrowserStorageClearedEvent(e, ownerId)) return;
       closeChatHistoryOwner(ownerId);
       lifetime.abort();
-      controller?.stop();
       unregister();
       controls.delete(ownerId);
       event("cleared");
@@ -182,39 +193,74 @@ export function ChatHistorySyncRuntime() {
         if (!stored || stored.cleared || lifetime.signal.aborted || stored.ownerId !== ownerId)
           return;
         const state = await restoreChatHistoryState(stored, ownerId);
-        if (lifetime.signal.aborted) return;
+        if (lifetime.signal.aborted || controller) return;
         view.active = visibleChatHistory(state);
         view.archived = visibleChatHistory(state, true);
         view.ready = true;
         notifyChatHistoryChanged(ownerId, "cloud");
       } catch {
-        event("device_error");
+        // This tab is only reading a cache, not saving drafts. A transient
+        // read failure must not overwrite the active writer's recovery state.
+        if (!lifetime.signal.aborted && !controller && !view.writable) {
+          clearTimeout(refreshTimer);
+          refreshTimer = setTimeout(() => void readOnlyRefresh(), 1000);
+        }
       }
     };
+    const requestWriter = () => {
+      if (!lifetime.signal.aborted && !view.writable)
+        channel?.postMessage({ ownerId, requestWriter: true });
+    };
+    const onWriterRequest = (e: Event) => {
+      if ((e as CustomEvent).detail === ownerId) requestWriter();
+    };
+    window.addEventListener(CHAT_HISTORY_WRITER_REQUEST_EVENT, onWriterRequest);
+    window.addEventListener("focus", requestWriter);
     if (channel)
       channel.onmessage = (e) => {
         if (e.data?.ownerId !== ownerId) return;
         if (e.data.reset === true) dispatchPrincipalBrowserStorageCleared(ownerId);
-        else if (!view.writable) {
-          clearTimeout(timer);
-          timer = setTimeout(() => void readOnlyRefresh(), 500);
+        else if (e.data.requestWriter === true) {
+          if (handoffTimer !== undefined) return;
+          const deadline = Date.now() + 8000;
+          const releaseWhenIdle = () => {
+            handoffTimer = undefined;
+            if (lifetime.signal.aborted || !view.writable || Date.now() >= deadline) return;
+            if (controller?.dirty || chatHistoryIsBusy(ownerId)) {
+              handoffTimer = setTimeout(releaseWhenIdle, 100);
+              return;
+            }
+            releaseWriter?.();
+          };
+          releaseWhenIdle();
+        } else if (!view.writable) {
+          clearTimeout(refreshTimer);
+          refreshTimer = setTimeout(() => void readOnlyRefresh(), 500);
         }
       };
-    let ticking = false;
+    let pumpingWriter: ReturnType<typeof createChatHistoryController> | null = null;
     const tick = async () => {
-      if (lifetime.signal.aborted || ticking || document.visibilityState === "hidden") return;
-      ticking = true;
+      const writer = controller;
+      if (
+        !writer ||
+        lifetime.signal.aborted ||
+        !view.writable ||
+        pumpingWriter === writer ||
+        document.visibilityState === "hidden"
+      )
+        return;
+      pumpingWriter = writer;
       try {
-        await controller?.pump();
+        await writer.pump();
       } finally {
-        ticking = false;
+        if (pumpingWriter === writer) pumpingWriter = null;
       }
-      if (!lifetime.signal.aborted)
+      if (!lifetime.signal.aborted && controller === writer && view.writable)
         timer = setTimeout(
           () => void tick(),
           Math.max(
-            controller?.retryDelay ?? 0,
-            current.pending || !controller?.getState()?.complete ? 1200 : 15000,
+            writer.retryDelay,
+            writer.dirty || current.pending || !writer.getState()?.complete ? 1200 : 15000,
           ),
         );
     };
@@ -239,17 +285,21 @@ export function ChatHistorySyncRuntime() {
         if (lifetime.signal.aborted) return;
         // Wait for the current writer to release ownership. Never steal its
         // lock or make this tab writable before initialization completes.
-        return navigator.locks.request(
+        const waiting = navigator.locks.request(
           `kova-chat-history:${ownerId}`,
           { signal: lifetime.signal },
           acquire,
         );
+        if (document.hasFocus()) requestWriter();
+        return waiting;
       }
       event("connecting");
+      const writerLifetime = new AbortController();
+      const writerSignal = AbortSignal.any([lifetime.signal, writerLifetime.signal]);
       controller = createChatHistoryController({
         ownerId,
         retireArchives: true,
-        signal: lifetime.signal,
+        signal: writerSignal,
         loadDevice: loadChatHistoryDevice,
         commitDevice: commitChatHistoryDevice,
         getLegacy: () => legacy,
@@ -263,7 +313,7 @@ export function ChatHistorySyncRuntime() {
             body,
           ),
         changed: ({ active, archived, source, dirty }) => {
-          if (lifetime.signal.aborted) return;
+          if (writerSignal.aborted) return;
           view.active = active;
           view.archived = archived;
           view.ready = true;
@@ -273,56 +323,113 @@ export function ChatHistorySyncRuntime() {
         },
         status: (value) => {
           view.dirty = controller?.dirty ?? false;
-          if (!lifetime.signal.aborted) {
+          if (!writerSignal.aborted) {
             publish(value);
             syncConversationSummaries();
           }
         },
       });
-      controls.set(ownerId, controller);
-      try {
-        await controller.initialize();
-        if (!lifetime.signal.aborted) {
-          view.writable = true;
-          // Publish the writable boundary after the device snapshot. A lazy
-          // controller must be ready before the composer accepts a first send.
-          notifyChatHistoryChanged(ownerId, "cloud");
-          void tick();
+      const writer = controller;
+      let initializing = false;
+      let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+      writerSignal.addEventListener("abort", () => clearTimeout(recoveryTimer), { once: true });
+      const initializeWriter = async () => {
+        if (writerSignal.aborted || initializing) return;
+        clearTimeout(recoveryTimer);
+        initializing = true;
+        try {
+          // Safari can transiently reject IndexedDB initialization after navigation
+          // or wake. Keep ownership and retry the same guarded initialization
+          // before requiring the user to intervene. Never bypass the durable save.
+          const retryDelays = [250, 750, 1500];
+          for (let attempt = 0; !writerSignal.aborted; attempt++) {
+            try {
+              await writer.initialize();
+            } catch {
+              if (writerSignal.aborted) return;
+              const delay = retryDelays[attempt];
+              if (delay === undefined) {
+                event("device_error");
+                // Manual retry preempts this timer. Keep the lock and never
+                // enable edits until the owner's snapshot is durable.
+                recoveryTimer = setTimeout(() => void initializeWriter(), 15000);
+                return;
+              }
+              await new Promise<void>((resolve) => {
+                const finish = () => {
+                  clearTimeout(retryTimer);
+                  writerSignal.removeEventListener("abort", finish);
+                  resolve();
+                };
+                const retryTimer = setTimeout(finish, delay);
+                writerSignal.addEventListener("abort", finish, { once: true });
+                if (writerSignal.aborted) finish();
+              });
+              continue;
+            }
+            if (writerSignal.aborted) return;
+            view.writable = true;
+            // Publish readiness only after the local snapshot is available.
+            notifyChatHistoryChanged(ownerId, "cloud");
+            void tick();
+            return;
+          }
+        } finally {
+          initializing = false;
         }
-      } catch {
-        if (lifetime.signal.aborted) return;
-        view.writable = true;
-        unregister();
-        event("device_error");
-      }
-      await new Promise<void>((resolve) => {
-        if (lifetime.signal.aborted) resolve();
-        else lifetime.signal.addEventListener("abort", () => resolve(), { once: true });
+      };
+      controls.set(ownerId, {
+        migrate: writer.migrate,
+        resolve: writer.resolve,
+        retry: () => (view.writable ? writer.retry() : initializeWriter()),
       });
+      await initializeWriter();
+      await new Promise<void>((resolve) => {
+        if (writerSignal.aborted) resolve();
+        else {
+          releaseWriter = () => {
+            view.writable = false;
+            writerLifetime.abort();
+          };
+          writerSignal.addEventListener("abort", () => resolve(), { once: true });
+        }
+      });
+      clearTimeout(timer);
+      clearTimeout(handoffTimer);
+      handoffTimer = undefined;
+      releaseWriter = undefined;
+      view.writable = false;
+      controller = null;
+      controls.delete(ownerId);
+      if (!lifetime.signal.aborted) {
+        notifyChatHistoryChanged(ownerId, "cloud");
+        // Rejoin behind the requesting tab after releasing this Web Lock.
+        void navigator.locks
+          .request(`kova-chat-history:${ownerId}`, { signal: lifetime.signal }, acquire)
+          .catch(onLockError);
+      }
     }
-    if (!navigator.locks) {
-      unregister();
-      event("unavailable");
-    } else
+    function onLockError() {
+      if (!lifetime.signal.aborted) event("unavailable");
+    }
+    if (!navigator.locks) onLockError();
+    else
       void navigator.locks
         .request(`kova-chat-history:${ownerId}`, { ifAvailable: true }, acquire)
-        .catch(() => {
-          if (!lifetime.signal.aborted) {
-            unregister();
-            event("unavailable");
-          }
-        });
+        .catch(onLockError);
     return () => {
-      memoryLifetime.abort();
       window.removeEventListener("kova:settings-saved", syncConversationSummaries);
       window.removeEventListener("storage", syncConversationSummaries);
       closeChatHistoryOwner(ownerId);
       lifetime.abort();
-      controller?.stop();
       unregister();
       controls.delete(ownerId);
       clearTimeout(timer);
+      clearTimeout(refreshTimer);
+      clearTimeout(handoffTimer);
       channel?.close();
+      window.removeEventListener(CHAT_HISTORY_WRITER_REQUEST_EVENT, onWriterRequest);
+      window.removeEventListener("focus", requestWriter);
       window.removeEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, reset);
       window.removeEventListener("online", online);
       document.removeEventListener("visibilitychange", visibility);
@@ -340,20 +447,8 @@ export function ChatHistorySyncStatus() {
     () => EMPTY,
   );
   const [busy, setBusy] = useState(false);
-  const [connection, setConnection] = useState<{
-    ownerId: string;
-    phase: "connected" | "failed";
-  } | null>(null);
-  const checkGeneration = useRef(0);
-  const checkOwner = useRef(user?.id);
-  checkOwner.current = user?.id;
   useEffect(() => {
-    setConnection(null);
     setBusy(false);
-    const pendingCheck = checkGeneration;
-    return () => {
-      pendingCheck.current++;
-    };
   }, [user?.id]);
   const working = busy || ["connecting", "saving_device", "syncing"].includes(state.phase);
   if (!user || state.ownerId !== user.id) return null;
@@ -372,32 +467,31 @@ export function ChatHistorySyncStatus() {
     offline: "Chats are saved on this device. Reconnecting to your account…",
     device_error:
       "Chat history could not be saved on this device. Keep this page open and export important drafts.",
-    other_tab:
-      "Chat editing is open in another tab. Close that tab to resume editing here automatically.",
     unavailable: "Account chat sync is unavailable in this browser.",
     cleared: "Device history was cleared. Reload to resume account sync.",
   };
-  const visible =
-    Boolean(state.recoveryPhase) ||
-    state.migration > 0 ||
+  // Preserve persistent recovery for blocked/auth/device-save failures even
+  // when the automatic controller enters a temporary pending state. Routine
+  // offline/rate-limited retries remain silent.
+  const criticalRecovery = ["device_error", "blocked", "auth_required"].includes(
+    state.recoveryPhase ?? "",
+  );
+  const critical =
+    criticalRecovery ||
     state.conflicts.length > 0 ||
-    [
-      "offline",
-      "rate_limited",
-      "device_error",
-      "blocked",
-      "auth_required",
-      "other_tab",
-      "unavailable",
-      "cleared",
-    ].includes(state.phase);
-  if (!visible) {
-    return (
-      <p className="sr-only" role="status" aria-live="polite">
-        {labels[state.recoveryPhase ?? state.phase] ?? "Chat sync is pending"}
-      </p>
-    );
-  }
+    ["device_error", "blocked", "auth_required", "cleared", "conflict"].includes(state.phase);
+  // Keep a pending migration decision in place while background sync runs.
+  // Collapsing it during a pointer press moves the transcript's native controls.
+  // Routine sync and passive multi-tab lock handoffs are silent. Real conflicts,
+  // unsaved device data and blocked persistence still require recoverable UI.
+  const visible = state.migration > 0 || critical;
+  if (!visible) return null;
+  const labelPhase =
+    state.migration > 0 && !critical ? "local" : (state.recoveryPhase ?? state.phase);
+  const manualRetryRequired =
+    state.recoveryPhase === "device_error" ||
+    state.recoveryPhase === "blocked" ||
+    state.recoveryPhase === "auth_required";
   async function act(action: () => Promise<void> | undefined) {
     setBusy(true);
     try {
@@ -409,36 +503,39 @@ export function ChatHistorySyncStatus() {
     }
   }
   const controller = controls.get(user.id);
-  async function checkConnection() {
-    const ownerId = state.ownerId;
-    if (!ownerId || busy) return;
-    const generation = ++checkGeneration.current;
-    setBusy(true);
-    const currentCheck = () =>
-      checkOwner.current === ownerId && checkGeneration.current === generation;
-    try {
-      const result = await requestWorkSync(
-        ownerId,
-        "/api/chat/history?cursor=0",
-        AbortSignal.timeout(15000),
-      );
-      if (
-        !result ||
-        typeof result !== "object" ||
-        !("ownerId" in result) ||
-        result.ownerId !== ownerId ||
-        !("epoch" in result) ||
-        typeof result.epoch !== "string" ||
-        !("records" in result) ||
-        !Array.isArray(result.records)
-      )
-        throw new Error("chat_history_invalid_response");
-      if (currentCheck()) setConnection({ ownerId, phase: "connected" });
-    } catch {
-      if (currentCheck()) setConnection({ ownerId, phase: "failed" });
-    } finally {
-      if (currentCheck()) setBusy(false);
-    }
+  // A tall migration banner can hide chat images behind the fixed composer in
+  // short landscape viewports. Keep explicit consent to migrate, but present
+  // it as a compact, borderless action row rather than an intrusive panel.
+  if (state.migration > 0 && !critical) {
+    return (
+      <div
+        className="mx-auto my-1 flex min-h-11 w-[calc(100%-1.5rem)] max-w-3xl min-w-0 items-center gap-2 px-1 text-sm text-muted-foreground"
+        data-chat-history-migration=""
+        aria-label="Chat history synchronization"
+        aria-busy={working || undefined}
+      >
+        <p role="status" aria-live="polite" className="min-w-0 flex-1 truncate text-foreground/80">
+          {labels.local}
+        </p>
+        <span className="hidden shrink-0 text-xs sm:inline" aria-hidden="true">
+          {state.migration} device chat{state.migration === 1 ? "" : "s"}
+        </span>
+        <Button
+          data-ui-reference="chatgpt.chat-history.control"
+          type="button"
+          variant="ghost"
+          aria-label="Save existing chats to my account"
+          className="min-h-11 shrink-0 rounded-full px-3 text-xs font-medium text-foreground hover:bg-accent"
+          disabled={working || !controller}
+          onClick={() => void act(() => controller?.migrate())}
+        >
+          <span className="hidden sm:inline">Save existing chats to my account</span>
+          <span className="sm:hidden" aria-hidden="true">
+            Save chats
+          </span>
+        </Button>
+      </div>
+    );
   }
   return (
     <div
@@ -447,27 +544,8 @@ export function ChatHistorySyncStatus() {
       aria-busy={working || undefined}
     >
       <p role="status" aria-live="polite" className="font-medium text-foreground/80">
-        {labels[state.recoveryPhase ?? state.phase] ?? "Chat sync is pending"}
+        {labels[labelPhase] ?? "Chat sync is pending"}
       </p>
-      {state.phase === "other_tab" && (
-        <div className="mt-2 space-y-2">
-          {connection?.ownerId === user.id && (
-            <p role="status">
-              {connection.phase === "connected"
-                ? "Your account sync connection is working."
-                : "The sync connection could not be verified. Try again shortly."}
-            </p>
-          )}
-          <Button
-            variant="outline"
-            className="rounded-full"
-            disabled={working}
-            onClick={() => void checkConnection()}
-          >
-            {busy ? "Checking connection…" : "Check sync connection"}
-          </Button>
-        </div>
-      )}
       {state.migration > 0 && (
         <div className="mt-2 space-y-2">
           <p>
@@ -485,7 +563,7 @@ export function ChatHistorySyncStatus() {
           </Button>
         </div>
       )}
-      {state.recoveryPhase && (
+      {manualRetryRequired && (
         <Button
           data-ui-reference="chatgpt.chat-history.control"
           variant="outline"

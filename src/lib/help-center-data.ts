@@ -1,4 +1,5 @@
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
+import { HELP_EXPANSION } from "./help-center-expansion.mjs";
 
 export const HELP_CATEGORIES = [
   "Getting started",
@@ -46,12 +47,12 @@ const rows: Row[] = [
   [
     "Library & sharing",
     "How do I copy or remove a chat link?",
-    "Open Share in a saved chat, review the text snapshot, then choose Create & copy link. Anyone with the link can read that snapshot for 30 days. Files and future messages are excluded. Remove link revokes it. A success popup appears only after the clipboard accepts the link.",
+    "Choose Share in a saved chat to copy its public link. Anyone with the link can read that snapshot for 30 days. Files and future messages are excluded. Revoke a link under Settings → Data controls. A success popup appears only after the clipboard accepts the link.",
   ],
   [
     "Library & sharing",
     "The clipboard won't copy a share link.",
-    "The created link remains visible in the Share dialog. Select that field and copy it manually, or allow clipboard access for KovaGPT and try Copy link again. A failed copy does not mean the link was revoked.",
+    "If clipboard access fails, the link appears in a dialog. Select the link to copy it manually or choose Copy link to retry.",
   ],
   [
     "Files & images",
@@ -71,7 +72,7 @@ const rows: Row[] = [
   [
     "Billing & plans",
     "How much usage does each plan include?",
-    "Free has very limited usage. Plus costs $16 per month and offers 5× Free usage, with limits on every chat model. Pro costs $80 per month and offers 20× Plus usage, or 100× Free, plus unlimited basic chat with Argon Lite. Advanced model usage is limited.",
+    "Free has very limited usage. Plus costs $16 per month and offers expanded dynamic chat usage. Pro costs $80 per month and offers our highest dynamic chat allowance. Usage varies with the model and task, and limits apply to every chat model.",
   ],
   [
     "Scheduled tasks",
@@ -320,7 +321,7 @@ const rows: Row[] = [
   [
     "Files & images",
     "How do I generate an image?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.",
   ],
   [
     "Files & images",
@@ -651,7 +652,7 @@ const rows: Row[] = [
   [
     "Billing & plans",
     "How do usage limits work?",
-    "Free usage is very limited. Plus has 5× Free usage and limits on all chat models. Pro has 20× Plus usage, or 100× Free, and unlimited basic Argon Lite chat. Advanced model limits and service security controls still apply.",
+    "Free usage is very limited. Plus has expanded dynamic chat usage, and Pro has our highest allowance. Usage varies with the model and task. All chat models have limits; check Usage for your next refresh.",
   ],
   [
     "Privacy & security",
@@ -787,10 +788,13 @@ const rows: Row[] = [
   ],
 ];
 
-export const HELP_FAQS: HelpFaq[] = rows.map(([category, question, answer, aliases], index) => ({
-  id: `help-${index + 1}`,
-  category,
-  question,
-  answer,
-  keywords: aliases?.split(" ") ?? [],
-}));
+export const HELP_FAQS: HelpFaq[] = [
+  ...rows.map(([category, question, answer, aliases], index) => ({
+    id: `help-${index + 1}`,
+    category,
+    question,
+    answer,
+    keywords: aliases?.split(" ") ?? [],
+  })),
+  ...HELP_EXPANSION,
+];

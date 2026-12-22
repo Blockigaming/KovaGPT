@@ -11,10 +11,20 @@ import { parseAllowedBillingPortalUrl } from "./billing-portal-url.mjs";
 import {
   TEAM_PRICES,
   validateTeamSelection,
+  validateTeamCheckoutConfig,
+  paidTeamCheckoutMatches,
   validateTeamPrice,
   teamCheckoutUrl,
 } from "./team-billing-policy.mjs";
 import { readTeam, reconcileTeam, teamRpc, type TeamRow } from "./team-billing.server";
+import {
+  quoteTeamEmailInvitation,
+  sendTeamEmailInvitation,
+  reconcileTeamEmailInvitations,
+  ownedEmailInvitations,
+  checkoutInviteeStatuses,
+  type InvitationQuote,
+} from "./team-invitations.server";
 
 const verified = createMiddleware({ type: "function" }).server(async ({ next }) => {
   const auth = await requireVerifiedUser(getRequest());
@@ -43,8 +53,10 @@ export type TeamWorkspaceView = {
     premium: number;
     paidUntil: string | null;
     members: { user_id: string; email?: string; seat: string; state: string }[];
+    emailInvitations: Awaited<ReturnType<typeof ownedEmailInvitations>>;
+    checkoutInvitations?: Awaited<ReturnType<typeof checkoutInviteeStatuses>>;
   }[];
-  invitations: { id: string; name: string; seat: string }[];
+  invitations: { id: string; name: string; seat: string; emailInvitation?: boolean }[];
 };
 export const getTeamWorkspace = createServerFn({ method: "GET" })
   .middleware([verified])
@@ -66,11 +78,21 @@ export const getTeamWorkspace = createServerFn({ method: "GET" })
         ...(members.data ?? []).map((t: { team_id: string }) => t.team_id),
       ]),
     ] as string[];
-    const view: TeamWorkspaceView = { teams: [], invitations: [] };
+    const emailInvites = (await teamRpc("list_team_email_invitations", { p_actor: owner })) as {
+      id: string;
+      teamId: string;
+      name: string;
+      seat: string;
+    }[];
+    const view: TeamWorkspaceView = {
+      teams: [],
+      invitations: emailInvites.map((i) => ({ ...i, emailInvitation: true })),
+    };
     for (const id of ids) {
       let team = await readTeam(id);
       await reconcileTeam(team);
       team = await readTeam(id);
+      await reconcileTeamEmailInvitations(team);
       const membership = members.data?.find((m: { team_id: string }) => m.team_id === id);
       if (membership?.state === "invited" && team.owner_id !== owner) {
         view.invitations.push({ id, name: team.name, seat: membership.seat });
@@ -91,10 +113,54 @@ export const getTeamWorkspace = createServerFn({ method: "GET" })
         premium: team.premium_seats,
         paidUntil: team.paid_until,
         members: team.owner_id === owner ? (rows.data ?? []) : [],
+        emailInvitations: team.owner_id === owner ? await ownedEmailInvitations(id) : [],
+        checkoutInvitations: team.owner_id === owner ? await checkoutInviteeStatuses(team) : [],
       });
     }
     return view;
   });
+export type TeamInvitationReview = { id: string; state: string; quote: InvitationQuote };
+export const reviewTeamInvitation = createServerFn({ method: "POST" })
+  .middleware([verified])
+  .validator((value: unknown) =>
+    z
+      .object({
+        teamId: z.string().uuid(),
+        email: z
+          .string()
+          .trim()
+          .email()
+          .max(254)
+          .transform((v) => v.toLowerCase()),
+        seat: z.enum(["standard", "premium"]),
+      })
+      .strict()
+      .parse(value),
+  )
+  .handler(async ({ data, context }): Promise<TeamInvitationReview> => {
+    const team = await owned(data.teamId, context.userId);
+    await reconcileTeam(team);
+    return quoteTeamEmailInvitation(context.userId, await readTeam(team.id), data.email, data.seat);
+  });
+export const sendTeamInvitation = createServerFn({ method: "POST" })
+  .middleware([verified])
+  .validator((value: unknown) => z.object({ id: z.string().uuid() }).strict().parse(value))
+  .handler(({ data, context }) => sendTeamEmailInvitation(context.userId, data.id));
+export const manageTeamInvitation = createServerFn({ method: "POST" })
+  .middleware([verified])
+  .validator((value: unknown) =>
+    z
+      .object({ id: z.string().uuid(), action: z.enum(["accept", "cancel"]) })
+      .strict()
+      .parse(value),
+  )
+  .handler(async ({ data, context }) => ({
+    ok: await teamRpc("manage_team_email_invitation", {
+      p_actor: context.userId,
+      p_id: data.id,
+      p_action: data.action,
+    }),
+  }));
 export const createTeamCheckout = createServerFn({ method: "POST" })
   .middleware([verified])
   .validator((input: unknown) =>
@@ -104,12 +170,28 @@ export const createTeamCheckout = createServerFn({ method: "POST" })
         standard: z.number().int(),
         premium: z.number().int(),
         interval: z.enum(["month", "year"]),
+        invitees: z
+          .array(
+            z.strictObject({
+              email: z.string().trim().email().max(254),
+              seat: z.enum(["standard", "premium"]),
+            }),
+          )
+          .max(149)
+          .optional(),
       })
       .strict()
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const selection = validateTeamSelection(data);
+    const ownerEmail = data.invitees?.length
+      ? await teamRpc("kova_auth_directory_email", { p_account_id: context.userId })
+      : "";
+    if (data.invitees?.length && (typeof ownerEmail !== "string" || !ownerEmail))
+      throw new Error("Verify your email before inviting members.");
+    if (data.invitees?.length && !process.env.RESEND_API_KEY)
+      throw new Error("Invitation delivery is unavailable. No payment was started.");
+    const selection = validateTeamCheckoutConfig(data, ownerEmail as string);
     const stripe = createStripeClient("live");
     const returns = billingReturnUrls(process.env.KOVA_BILLING_RETURN_ORIGIN);
     const lineItems: { price: string; quantity: number }[] = [];
@@ -176,7 +258,7 @@ export const createTeamCheckout = createServerFn({ method: "POST" })
     const selectionKey = JSON.stringify(selection);
     if (
       team.checkout_config &&
-      JSON.stringify(team.checkout_config, ["standard", "premium", "interval"]) !== selectionKey
+      JSON.stringify(validateTeamCheckoutConfig(team.checkout_config)) !== selectionKey
     )
       throw new Error("A different Team checkout is pending. Cancel it before changing seats.");
     const claim = await loose(supabaseAdmin)
@@ -187,7 +269,10 @@ export const createTeamCheckout = createServerFn({ method: "POST" })
       .is("checkout_config", null);
     if (claim.error) throw new Error("Team checkout could not be prepared.");
     team = await readTeam(team.id);
-    if (JSON.stringify(team.checkout_config, ["standard", "premium", "interval"]) !== selectionKey)
+    if (
+      !team.checkout_config ||
+      JSON.stringify(validateTeamCheckoutConfig(team.checkout_config)) !== selectionKey
+    )
       throw new Error("Team checkout selection changed. Refresh first.");
     let session;
     if (team.checkout_session)
@@ -232,6 +317,42 @@ export const createTeamCheckout = createServerFn({ method: "POST" })
       throw new Error("Team checkout is no longer open. Refresh the workspace.");
     return { url: teamCheckoutUrl(session.url) };
   });
+/**
+ * The buyer selected these recipients before checkout. Dispatch is an explicit
+ * owner action after payment and cannot buy or increase a subscription item.
+ */
+export const sendCheckoutTeamInvitation = createServerFn({ method: "POST" })
+  .middleware([verified])
+  .validator((value: unknown) =>
+    z
+      .strictObject({ teamId: z.string().uuid(), email: z.string().trim().email().max(254) })
+      .parse(value),
+  )
+  .handler(async ({ data, context }) => {
+    let team = await owned(data.teamId, context.userId);
+    const stripe = createStripeClient("live");
+    await reconcileTeam(team, stripe);
+    team = await readTeam(team.id);
+    if (!team.checkout_session || !team.checkout_config)
+      throw new Error("Complete the workspace checkout first.");
+    const session = await stripe.checkout.sessions.retrieve(team.checkout_session);
+    if (!paidTeamCheckoutMatches(team, session))
+      throw new Error("The workspace payment has not been confirmed.");
+    const saved = await checkoutInviteeStatuses(team);
+    const recipient = saved.find((entry) => entry.email === data.email.toLowerCase());
+    if (!recipient) throw new Error("This address was not included in checkout.");
+    if (["invited", "accepted", "canceled"].includes(recipient.state))
+      return { ready: recipient.state !== "canceled", alreadyHandled: true };
+    const review = await quoteTeamEmailInvitation(
+      context.userId,
+      team,
+      recipient.email,
+      recipient.seat,
+      true,
+    );
+    return sendTeamEmailInvitation(context.userId, review.id, true);
+  });
+
 export const cancelTeamCheckout = createServerFn({ method: "POST" })
   .middleware([verified])
   .validator((value: unknown) => z.object({ teamId: z.string().uuid() }).parse(value))

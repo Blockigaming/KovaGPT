@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
-import { nodes, text } from "../helpers/kova-react-fixture.mjs";
+import { nodes, text, reactFixture } from "../helpers/kova-react-fixture.mjs";
 
 // Render the real route's header action expression without fetching account data.
 function headerActions(route, state) {
@@ -18,29 +18,12 @@ function headerActions(route, state) {
   let createHelper = "";
   const visit = (node) => {
     if (
-      route !== "library" &&
       ts.isJsxSelfClosingElement(node) &&
       node.tagName.getText(source) === "WorkspacePageHeader"
     ) {
       expression = node.attributes.properties.find(
         (attribute) => attribute.name?.getText(source) === "actions",
       )?.initializer?.expression;
-    }
-    if (
-      route === "library" &&
-      ts.isJsxElement(node) &&
-      node.openingElement.attributes.properties.some(
-        (attr) =>
-          ts.isJsxAttribute(attr) &&
-          attr.name.getText(source) === "aria-label" &&
-          attr.initializer?.text === "Refresh Library",
-      )
-    ) {
-      // Refresh moved below the list; execute its real principal-guarded expression.
-      let parent = node.parent;
-      while (parent && !ts.isConditionalExpression(parent)) parent = parent.parent;
-      assert.ok(parent, "Refresh must retain its principal guard");
-      expression = parent;
     }
     if (route === "projects" && ts.isFunctionDeclaration(node) && node.name?.text === "openCreate")
       createHelper = node.getText(source);
@@ -66,7 +49,7 @@ function headerActions(route, state) {
     },
     Button: "button",
     RefreshCw: "refresh-icon",
-    LayoutTemplate: "template-icon",
+    Upload: "upload-icon",
     Plus: "plus-icon",
     ...state,
   });
@@ -98,14 +81,66 @@ test("compact Library refresh keeps its name, loading guard, and the Library ref
       true,
     );
   }
-  assert.equal(headerActions("library", { ...state, principalReady: false }).length, 0);
 });
 
-test("Projects keeps full-label creation, dialog return focus, and named templates action", () => {
+test("Library reserves disabled header controls without handlers until its principal is ready", () => {
+  for (const isSignedIn of [false, true]) {
+    const called = [];
+    const controls = headerActions("library", {
+      principalReady: false,
+      isSignedIn,
+      loading: false,
+      folderBusy: false,
+      refreshLibrary: () => called.push("refresh"),
+      setUploadOpen: () => called.push("upload"),
+    }).filter((node) => node.type === "button");
+    assert.deepEqual(
+      controls.map((node) => text(node)),
+      isSignedIn ? ["Refresh", "Upload"] : ["Refresh"],
+    );
+    for (const control of controls) {
+      assert.equal(control.props.disabled, true);
+      assert.equal(control.props.onClick, undefined);
+      assert.deepEqual(
+        Object.entries(control.props).filter(
+          ([name, value]) => /^on[A-Z]/u.test(name) && value != null,
+        ),
+        [],
+        "An unresolved principal must not receive an action handler",
+      );
+    }
+    assert.deepEqual(called, []);
+  }
+});
+
+test("Library enables Upload only for a ready signed-in principal", () => {
+  const opened = [];
+  const state = {
+    principalReady: true,
+    isSignedIn: true,
+    loading: false,
+    folderBusy: false,
+    refreshLibrary: () => {},
+    setUploadOpen: (open) => opened.push(open),
+  };
+  const upload = headerActions("library", state).find(
+    (node) => node.type === "button" && text(node) === "Upload",
+  );
+  assert.ok(upload);
+  assert.equal(upload.props.disabled, false);
+  upload.props.onClick();
+  assert.deepEqual(opened, [true]);
+  assert.equal(
+    headerActions("library", { ...state, isSignedIn: false }).filter(
+      (node) => node.type === "button" && text(node) === "Upload",
+    ).length,
+    0,
+  );
+});
+
+test("Projects keeps full-label creation and return focus without Templates", () => {
   const opened = [];
   const returnFocus = { current: null };
-  const templatesReturnFocus = { current: null };
-  const templatesOpenedUrl = { current: null };
   const actions = headerActions("projects", {
     isSignedIn: true,
     isLoading: false,
@@ -119,26 +154,19 @@ test("Projects keeps full-label creation, dialog return focus, and named templat
     createFailureFocusRef: { current: null },
     setCreateError: () => {},
     createReturnFocusRef: returnFocus,
-    templatesReturnFocusRef: templatesReturnFocus,
-    templatesOpenedUrlRef: templatesOpenedUrl,
     window: { location: { href: "https://review.invalid/projects" } },
     setCreateOpen: (open) => opened.push(["create", open]),
-    setTemplatesOpen: (open) => opened.push(["templates", open]),
   });
   const create = actions.find((node) => node.type === "button" && /New project/.test(text(node)));
   assert.ok(create);
   const trigger = {};
   create.props.onClick({ currentTarget: trigger });
   assert.equal(returnFocus.current, trigger);
-  const templates = actions.find((node) => node.props?.["aria-label"] === "Project templates");
-  assert.ok(templates);
-  templates.props.onClick({ currentTarget: trigger });
-  assert.equal(templatesReturnFocus.current, trigger);
-  assert.equal(templatesOpenedUrl.current, "https://review.invalid/projects");
-  assert.deepEqual(opened, [
-    ["create", true],
-    ["templates", true],
-  ]);
+  assert.equal(
+    actions.filter((node) => node.props?.["aria-label"] === "Project templates").length,
+    0,
+  );
+  assert.deepEqual(opened, [["create", true]]);
 });
 
 test("density changes stay mobile-scoped and preserve touch targets and the active timer", () => {
@@ -147,7 +175,10 @@ test("density changes stay mobile-scoped and preserve touch targets and the acti
   assert.match(phone, /--page-padding: 16px 20px 40px;/);
   assert.match(phone, /grid-template-columns: minmax\(0, 1fr\) 140px;/);
   assert.match(phone, /\.kova-project-create\s*\{[^}]*width: 140px;/);
-  assert.match(phone, /\.kova-project-templates\s*\{[^}]*min-height: 44px;/);
+  assert.doesNotMatch(
+    readFileSync("src/routes/projects.tsx", "utf8"),
+    /ProjectTemplatesDialog|kova-project-templates/,
+  );
   assert.match(phone, /button\[aria-controls="kova-timers-panel"\]\s*\{[^}]*min-height: 44px;/);
   assert.match(phone, /:has\(\.tabular-nums\)\s*> span:last-child/);
   assert.match(phone, /\.kova-project-file-link\s*\{[^}]*min-height: 0;/);
@@ -155,8 +186,37 @@ test("density changes stay mobile-scoped and preserve touch targets and the acti
   for (const route of ["library", "projects"]) {
     const source = readFileSync(`src/routes/${route}.tsx`, "utf8");
     assert.match(source, /aria-label="(?:Sort Library|Sort projects)"/);
-    assert.match(source, /aria-label="Grid view"/);
-    assert.match(source, /aria-label="List view"/);
-    assert.match(source, /aria-pressed=/);
+    assert.match(source, /<DirectoryViewToggle\b/);
+  }
+  for (const gridFirst of [true, false]) {
+    let selected = "list";
+    const toggle = reactFixture(
+      "src/components/DirectoryViewToggle.tsx",
+      (exports) => () =>
+        exports.DirectoryViewToggle({
+          view: selected,
+          label: "Directory view",
+          gridFirst,
+          onChange: (value) => (selected = value),
+        }),
+    );
+    toggle.render();
+    const buttons = toggle.nodes().filter((node) => node.type === "button");
+    assert.deepEqual(
+      buttons.map((node) => node.props["aria-label"]),
+      gridFirst ? ["Grid view", "List view"] : ["List view", "Grid view"],
+    );
+    const grid = toggle.find("button", (node) => node.props["aria-label"] === "Grid view");
+    assert.equal(grid.props["aria-pressed"], false);
+    assert.match(grid.props.className, /min-h-11 min-w-11/);
+    grid.props.onClick();
+    toggle.render();
+    assert.equal(selected, "grid");
+    assert.equal(
+      toggle.find("button", (node) => node.props["aria-label"] === "Grid view").props[
+        "aria-pressed"
+      ],
+      true,
+    );
   }
 });

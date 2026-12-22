@@ -222,15 +222,41 @@ function menuFixture(mobile = false) {
     focus = [];
   const errors = [],
     added = [];
+  const gestures = loadUiModule("src/hooks/use-mobile-image-gestures.ts", {
+    react: hooks.react,
+  });
   const image = loadUiModule(
     "src/components/ChatImage.tsx",
     {
       react: { ...hooks.react, useMemo: (factory) => factory() },
+      "@/hooks/use-mobile-image-gestures": gestures,
       "@/hooks/use-mobile": { useLayout: () => ({ isMobile: mobile }) },
       "lucide-react": Object.fromEntries(
-        ["Copy", "Download", "ExternalLink", "EyeOff", "ImagePlus"].map((name) => [name, name]),
+        [
+          "Copy",
+          "Download",
+          "ExternalLink",
+          "EyeOff",
+          "ImagePlus",
+          "Image",
+          "PanelRightOpen",
+          "Maximize2",
+        ].map((name) => [name, name]),
       ),
       sonner: { toast: { error: (value) => errors.push(value), success() {} } },
+      "./AttachmentPreviewMobile": {
+        AttachmentPreviewMobileHeader: "AttachmentPreviewMobileHeader",
+      },
+      "./ui/dialog": Object.fromEntries(
+        [
+          "Dialog",
+          "DialogClose",
+          "DialogContent",
+          "DialogDescription",
+          "DialogHeader",
+          "DialogTitle",
+        ].map((name) => [name, name]),
+      ),
       "./ui/context-menu": Object.fromEntries(
         [
           "ContextMenu",
@@ -258,6 +284,10 @@ function menuFixture(mobile = false) {
       Event,
       Error,
       File,
+      // The context-menu long-press scheduler is intentionally inert in this
+      // synchronous render harness; browser acceptance exercises real timers.
+      setTimeout: () => 1,
+      clearTimeout() {},
       window: {
         addEventListener: (name, fn) => {
           if (!listeners.has(name)) listeners.set(name, new Set());

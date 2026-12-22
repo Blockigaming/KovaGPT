@@ -1,4 +1,8 @@
+import { chatOutputTypes } from "../../src/lib/chat-output-templates.ts";
+import * as webAudioSink from "../../src/lib/voice/webaudio-sink.mjs";
+import * as linkPreview from "../../src/lib/link-preview.mjs";
 import * as keyboardInset from "../../src/lib/composer-keyboard-inset.mjs";
+import * as kovaNative from "../../src/lib/kova-native.ts";
 import * as pdfMetadata from "../../src/lib/document-extraction/pdf-metadata.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -27,11 +31,32 @@ const captureUpgrade = (factory) => (type, props, key) => {
   return factory(type, props, key);
 };
 const closedSurfaces = {
+  "@/lib/observe-element-width": { observeElementWidth() {} },
+  "./ChatOutputTemplates": { ChatOutputTemplates: empty },
+  "@/lib/chat-output-templates": { chatOutputTypes },
+  "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
+  "./AttachmentPreviewMobile": Object.fromEntries(
+    ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
+      (name) => [name, () => null],
+    ),
+  ),
+  "@/lib/chat-image-actions": {},
+  "@/components/TypedFilePreview": {
+    TypedFilePreview: () => null,
+    FileAttachmentThumbnail: () => null,
+  },
+  "@/hooks/use-library-file-preview": {
+    useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
+  },
+  "@/components/LinkPreviewChip": { LinkPreviewChip: empty },
+  "@/lib/link-preview.mjs": linkPreview,
+  "@/lib/voice/webaudio-sink.mjs": webAudioSink,
   "@/components/OpenDesktopAppButton": {
     OpenDesktopAppButton: () =>
       React.createElement("button", { "aria-label": "Open desktop app" }, "Open desktop app"),
   },
   "@/components/ComposerVoiceDialog": { ComposerVoiceDialog: empty },
+  "@/components/HomeAutocompleteHost": { default: empty },
   "@/components/ui/ExpandViewIcon": { ExpandViewIcon: empty },
   "@/components/ComposerUploadAllowance": { ComposerUploadAllowance: empty },
   "@/components/ComposerContextPanel": { ComposerContextPanel: empty },
@@ -43,7 +68,13 @@ const closedSurfaces = {
   "@/components/ResponsiveModelSelector": { ResponsiveModelSelector: empty },
   "@/components/ConsumerModelSelector": { ConsumerModelSelector: empty },
   "@/components/ComposerDrawingDialog": { ComposerDrawingDialog: empty },
-  "@/components/ComposerPluginList": { ComposerPluginList: empty },
+  "@/components/PastedTextCard": { PastedTextCard: empty },
+  "@/components/ChatGoalRow": { ChatGoalRow: empty },
+  "@/lib/localization": { t: (text) => text },
+  "@/components/ComposerPluginList": {
+    ComposerPluginList: empty,
+    useComposerPluginConnections: () => ({}),
+  },
 };
 
 // Render the actual shared composer. Replace only account, service and closed
@@ -70,10 +101,13 @@ vm.runInNewContext(output, {
     }
   },
   require(id) {
+    if (id === "@/lib/consumer-model-selection.mjs") return { CONSUMER_MODELS: [] };
+    if (id === "@/components/HelpSupportForm") return { HelpSupportForm: empty };
     if (id === "@/lib/document-extraction/pdf-metadata.mjs") return pdfMetadata;
     if (id === "@/components/ComposerPdfPages") return { ComposerPdfPages: empty };
     if (id === "@/lib/composer-local-attachments.mjs") return localAttachments;
     if (id === "@/lib/composer-keyboard-inset.mjs") return keyboardInset;
+    if (id === "@/lib/kova-native") return kovaNative;
     if (["react", "lucide-react"].includes(id)) return nativeRequire(id);
     if (id === "react/jsx-runtime")
       return {
@@ -119,6 +153,7 @@ vm.runInNewContext(output, {
       const popover = nativeRequire("@radix-ui/react-popover");
       return {
         Popover: popover.Root,
+        PopoverAnchor: empty,
         PopoverTrigger: popover.Trigger,
         // Expose the actual Options children only in tests inspecting that surface.
         // The default render still reflects the closed toolbar.
@@ -134,6 +169,8 @@ vm.runInNewContext(output, {
         "@/lib/limits",
         "@/lib/composer-keyboard.mjs",
         "sonner",
+        "@/lib/conversation-limits.mjs",
+        "@/lib/preload-conversation-view",
       ].includes(id)
     )
       return {};
@@ -179,20 +216,16 @@ function assertMicrophoneControls(html, dictateDisabled = false) {
   }
 }
 
-test("history initialization blocks Send while the draft remains editable", () => {
+test("a first draft is editable and can be submitted on desktop and phone", () => {
   for (const viewport of [desktopLayout, phoneLayout]) {
-    const html = render(
-      { value: "Keep this first draft", sendDisabled: true },
-      signedInAccount,
-      viewport,
-    );
+    const html = render({ value: "Keep this first draft" }, signedInAccount, viewport);
     const input = html.match(/<textarea\b[^>]*>/)?.[0];
     const send = html.match(/<button\b[^>]*data-testid="send-button"[^>]*>/)?.[0];
     assert.ok(input);
     assert.doesNotMatch(input, /\sdisabled(?:=|\s|>)/);
     assert.match(html, /Keep this first draft<\/textarea>/);
     assert.ok(send);
-    assert.match(send, /\sdisabled(?:=|\s|>)/);
+    assert.doesNotMatch(send, /\sdisabled(?:=|\s|>)/);
   }
 });
 

@@ -1,16 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { listProjects, type ProjectSummary } from "@/lib/projects.functions";
+import { Folder, FolderPlus, Search } from "lucide-react";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { createProjectChat, listProjects, type ProjectSummary } from "@/lib/projects.functions";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
 import {
   isPrincipalBrowserStorageClearedEvent,
@@ -19,9 +14,8 @@ import {
 
 type ProjectSnapshot = {
   principalId: string;
-  cycle: number;
   projects: ProjectSummary[];
-  status: "loading" | "ready" | "error";
+  status: "ready" | "error";
 };
 
 /** Reads existing projects only. Opening a project never moves or copies this chat. */
@@ -30,6 +24,10 @@ export function ComposerProjectPicker({
   onOpenChange,
   navigationBlocked,
   navigationBlockedReason = "Send or clear your draft and attachments before opening a project.",
+  onSelectProject,
+  anchorRef,
+  startChat,
+  side,
   returnFocusTarget,
   returnFocusUrl,
 }: {
@@ -38,6 +36,10 @@ export function ComposerProjectPicker({
   /** Must include unsent text, attachments, streaming, and unresolved composer state. */
   navigationBlocked: boolean;
   navigationBlockedReason?: string;
+  onSelectProject?: (project: ProjectSummary) => void;
+  anchorRef: RefObject<HTMLElement | null>;
+  startChat: boolean;
+  side: "top" | "bottom";
   returnFocusTarget?: HTMLElement | null;
   returnFocusUrl?: string;
 }) {
@@ -45,6 +47,7 @@ export function ComposerProjectPicker({
   const principalId = isLoaded && isSignedIn ? (user?.id ?? null) : null;
   const navigate = useNavigate();
   const getProjects = useServerFn(listProjects);
+  const createChat = useServerFn(createProjectChat);
   const opening = useRef({ open, principalId, cycle: 0, invalidated: false });
   if (opening.current.open !== open) {
     opening.current = {
@@ -59,22 +62,24 @@ export function ComposerProjectPicker({
   const cycle = opening.current.cycle;
   const canAccess = Boolean(open && principalId && !opening.current.invalidated);
   const [snapshot, setSnapshot] = useState<ProjectSnapshot | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const [refresh, setRefresh] = useState(0);
   const [projectQuery, setProjectQuery] = useState("");
   const [navigationError, setNavigationError] = useState("");
   const [navigating, setNavigating] = useState<string | null>(null);
   const mounted = useRef(true);
   const navigationPending = useRef(false);
-  const generation = useRef(0);
+  const storageGeneration = useRef(0);
   const current = useRef({ open, principalId, cycle, canAccess, navigationBlocked });
   current.current = { open, principalId, cycle, canAccess, navigationBlocked };
-  const visible =
-    canAccess && snapshot?.principalId === principalId && snapshot.cycle === cycle
-      ? snapshot
-      : null;
+  const visible = canAccess && snapshot?.principalId === principalId ? snapshot : null;
 
   useEffect(() => {
-    if (open) setProjectQuery("");
+    if (open) {
+      setProjectQuery("");
+      setNavigationError("");
+      setNavigating(null);
+      navigationPending.current = false;
+    }
   }, [open, principalId]);
 
   useEffect(() => {
@@ -85,51 +90,56 @@ export function ComposerProjectPicker({
   }, []);
 
   useEffect(() => {
-    const request = ++generation.current;
+    const request = storageGeneration.current;
     let active = true;
-    setSnapshot(null);
-    setNavigationError("");
-    setNavigating(null);
-    navigationPending.current = false;
-    if (canAccess && principalId) {
-      setSnapshot({ principalId, cycle, projects: [], status: "loading" });
+    if (!principalId) setSnapshot(null);
+    if (principalId) {
+      setSnapshot((previous) => (previous?.principalId === principalId ? previous : null));
       const isCurrent = () =>
         active &&
-        request === generation.current &&
-        current.current.canAccess &&
-        current.current.principalId === principalId &&
-        current.current.cycle === cycle;
-      void getProjects().then(
-        (projects) => {
+        request === storageGeneration.current &&
+        current.current.principalId === principalId;
+      void getProjects()
+        .then((projects) => {
           if (!isCurrent()) return;
+          if (!Array.isArray(projects)) throw new Error("Invalid project list");
           setSnapshot({
             principalId,
-            cycle,
             projects: projects.filter(
               (project) => !project.archived_at && !project.deletion_requested_at,
             ),
             status: "ready",
           });
-        },
-        () => {
-          if (isCurrent()) setSnapshot({ principalId, cycle, projects: [], status: "error" });
-        },
-      );
+        })
+        .catch(() => {
+          if (!isCurrent()) return;
+          setSnapshot((previous) =>
+            previous?.principalId === principalId && previous.status === "ready"
+              ? previous
+              : { principalId, projects: [], status: "error" },
+          );
+        });
     }
     return () => {
       active = false;
     };
-  }, [canAccess, principalId, cycle, getProjects, attempt]);
+  }, [principalId, getProjects, refresh]);
+
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current && !open) setRefresh((value) => value + 1);
+    wasOpen.current = open;
+  }, [open]);
 
   useEffect(() => {
-    if (!open || !principalId) return;
+    if (!principalId) return;
     const reset = (event: Event) => {
       if (!isPrincipalBrowserStorageClearedEvent(event, principalId)) return;
-      opening.current.invalidated = true;
+      opening.current.invalidated = open;
       current.current.canAccess = false;
-      generation.current++;
+      storageGeneration.current++;
       setSnapshot(null);
-      setAttempt((value) => value + 1);
+      setRefresh((value) => value + 1);
     };
     window.addEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, reset);
     return () => window.removeEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, reset);
@@ -153,21 +163,40 @@ export function ComposerProjectPicker({
       scope.principalId !== principalId ||
       scope.cycle !== cycle ||
       visible?.status !== "ready" ||
-      !visible.projects.some((project) => project.id === projectId)
+      !visible.projects.some(
+        (project) => project.id === projectId && (!startChat || project.role !== "viewer"),
+      )
     )
       return;
+    if (onSelectProject && !startChat) {
+      const project = visible.projects.find((item) => item.id === projectId);
+      if (project) onSelectProject(project);
+      onOpenChange(false);
+      return;
+    }
     navigationPending.current = true;
     setNavigating(projectId);
     setNavigationError("");
-    const request = generation.current;
+    const request = storageGeneration.current;
     const isCurrent = () =>
       mounted.current &&
-      request === generation.current &&
+      request === storageGeneration.current &&
       current.current.canAccess &&
       current.current.principalId === principalId &&
       current.current.cycle === cycle;
     try {
-      await navigate({ to: "/projects/$projectId", params: { projectId } });
+      if (startChat) {
+        const result = await createChat({
+          data: { project_id: projectId, title: "New chat", messages: [] },
+        });
+        if (!isCurrent()) return;
+        await navigate({
+          to: "/projects/$projectId/chat/$chatId",
+          params: { projectId, chatId: result.id },
+        });
+      } else {
+        await navigate({ to: "/projects/$projectId", params: { projectId } });
+      }
       if (isCurrent()) onOpenChange(false);
     } catch {
       if (isCurrent()) setNavigationError("The project could not be opened. Try again.");
@@ -180,24 +209,32 @@ export function ComposerProjectPicker({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="sm:max-w-md"
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !navigationPending.current) onOpenChange(next);
+      }}
+    >
+      <PopoverAnchor virtualRef={anchorRef} />
+      <PopoverContent
+        role="dialog"
+        aria-label="Choose project"
+        side={side}
+        align="start"
+        className={
+          startChat
+            ? "kova-composer-menu kova-composer-full-menu kova-composer-projects"
+            : "kova-composer-menu kova-composer-projects"
+        }
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           restoreDialogFocus(returnFocusTarget, returnFocusUrl, navigationPending.current);
         }}
       >
-        <DialogHeader>
-          <DialogTitle>Choose project</DialogTitle>
-          <DialogDescription>
-            Open a project to use its chats, instructions, and files. This does not move or copy
-            your current chat.
-          </DialogDescription>
-        </DialogHeader>
         {visible?.status === "ready" ? (
           <div className="space-y-2">
-            <label className="block">
+            <label className="kova-composer-menu-search">
+              <Search aria-hidden="true" />
               <span className="sr-only">Search projects</span>
               <input
                 type="search"
@@ -205,13 +242,13 @@ export function ComposerProjectPicker({
                 value={projectQuery}
                 onChange={(event) => setProjectQuery(event.target.value)}
                 placeholder="Search projects"
-                className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                className="w-full bg-transparent text-sm"
               />
             </label>
             <Button
               type="button"
               variant="secondary"
-              className="min-h-11 w-full justify-start rounded-xl"
+              className="kova-composer-project-action min-h-11 w-full justify-start rounded-xl"
               disabled={navigationBlocked || navigating !== null}
               onClick={async () => {
                 if (navigationPending.current || navigationBlocked) return;
@@ -229,7 +266,8 @@ export function ComposerProjectPicker({
                 }
               }}
             >
-              {navigating === "__new__" ? "Opening…" : "+ New project"}
+              <FolderPlus aria-hidden="true" />
+              {navigating === "__new__" ? "Opening…" : "New project"}
             </Button>
           </div>
         ) : null}
@@ -237,24 +275,22 @@ export function ComposerProjectPicker({
           <p role="status" className="text-sm text-muted-foreground">
             Close this picker and open it again after signing in to your account.
           </p>
-        ) : !visible || visible.status === "loading" ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Loading projects…
-          </p>
+        ) : !visible ? (
+          <div
+            aria-busy="true"
+            aria-label="Projects"
+            className="h-10 rounded-lg bg-muted motion-safe:animate-pulse"
+          />
         ) : visible.status === "error" ? (
           <div className="space-y-3">
             <p role="alert" className="text-sm">
               Your projects could not be loaded.
             </p>
-            <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+            <Button variant="outline" onClick={() => setRefresh((value) => value + 1)}>
               Try again
             </Button>
           </div>
-        ) : visible.projects.length === 0 ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            No active projects found.
-          </p>
-        ) : (
+        ) : visible.projects.length === 0 ? null : (
           <div className="space-y-3">
             {navigationBlocked && (
               <p role="status" className="text-sm text-muted-foreground">
@@ -268,18 +304,29 @@ export function ComposerProjectPicker({
                     data-kova-button-shape="preserve"
                     type="button"
                     variant="ghost"
-                    disabled={navigationBlocked || navigating !== null}
+                    disabled={
+                      navigationBlocked ||
+                      navigating !== null ||
+                      (startChat && project.role === "viewer")
+                    }
                     onClick={() => void chooseProject(project.id)}
-                    className="h-auto min-h-11 w-full justify-between gap-3 whitespace-normal rounded-xl border px-3 py-2 text-left"
-                    aria-label={`Open project ${project.name}`}
+                    className="kova-composer-project-action h-auto min-h-11 w-full justify-between gap-3 whitespace-normal rounded-xl px-3 py-2 text-left"
+                    aria-label={`${onSelectProject && !startChat ? "Add" : "Open"} project ${project.name}`}
                   >
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{project.name}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Folder aria-hidden="true" className="shrink-0" />
+                      <span className="min-w-0 truncate" title={project.name}>
+                        {project.name}
+                      </span>
+                    </span>
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {navigating === project.id
                         ? "Opening…"
                         : project.role === "viewer"
                           ? "View only"
-                          : "Open"}
+                          : onSelectProject && !startChat
+                            ? "Add"
+                            : "Open"}
                     </span>
                   </Button>
                 </li>
@@ -297,12 +344,7 @@ export function ComposerProjectPicker({
             {navigationError}
           </p>
         )}
-        <div className="flex justify-end">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+      </PopoverContent>
+    </Popover>
   );
 }

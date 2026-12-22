@@ -83,6 +83,10 @@ function dialogFixture({ mode = "dual", github = true, rejected = false, inline 
           DialogTitle: "h2",
         },
         "@tanstack/react-router": { useNavigate: () => () => {} },
+        "@/components/auth/GoogleIcon": { GoogleIcon: "google-icon" },
+        "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
+        "@/lib/hosted-native-oauth": { usesNativeHostedOAuth: () => false },
+        "@/lib/google-oauth-browser": {},
         "@/components/NovaLogo": { NovaLogo: "logo" },
         "@/integrations/supabase/config": {
           SUPABASE_BROWSER_CONFIG: { url: "https://auth.example.test" },

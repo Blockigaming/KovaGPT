@@ -28,9 +28,9 @@ Set these only through the deployment's private server-side secret/configuration
 - `ELEVENLABS_VOICE_ID`: owner-selected accessible voice ID; required for speech output and voice conversion. No voice is guessed.
 - `KOVA_VOICE_ENABLED=true`: explicit activation gate.
 - `KOVA_VOICE_AUDIO_ENABLED=true`: explicit audio activation, defaults off. STT/STS additionally enforce a strict server-side canonical PCM16 WAV contract: mono, 16 kHz, 0.1–60 seconds derived from the exact sample bytes. The browser normalizes its recording locally before upload. This requires no server decoder or binary.
-- `KOVA_VOICE_DAILY_REQUEST_LIMIT`: owner-selected positive integer cap per authenticated user per UTC usage day. Admitted `/api/voice` STT uses one atomic `daily_usage.voice` unit before provider invocation; rejected standalone TTS/STS are not charged. A voice-conversation turn also uses the normal chat quota and `/api/speech`'s separate Read aloud rate limits for its saved reply. These are operational request caps, not promised plan entitlements or currency budgets.
+- `KOVA_VOICE_DAILY_REQUEST_LIMIT`: owner-selected positive integer cap per authenticated user per UTC usage day. Free receives half that cap rounded down, with a minimum of one request. Plus receives the full cap. Pro receives the full cap for recorded requests, and realtime token requests use the per-minute limit. Admitted `/api/voice` STT uses one atomic `daily_usage.voice` unit before provider invocation; rejected standalone TTS/STS are not charged. A voice-conversation turn also uses the normal chat quota and `/api/speech`'s separate Read aloud rate limits for its saved reply. These are operational request caps, not promised plan entitlements or currency budgets.
 - `KOVA_VOICE_OPENAI_MODELS_JSON`: optional JSON array of approved OpenAI/Azure OpenAI chat model IDs.
-- `KOVA_VOICE_HOSTED_MODELS_JSON`: separate, optional JSON array of exact operator-approved hosted aliases, drawn exclusively from `kova-argon-4.6`, `kova-neon-4.6`, and `kova-xenon-5`. No alias is enabled by default, and a malformed array disables voice output rather than weakening proof validation.
+- `KOVA_VOICE_HOSTED_MODELS_JSON`: separate, optional JSON array of exact operator-approved aliases from the seven-model `HOSTED_MODEL_MAP`. Each configured alias authorizes only its mapped OpenAI foundation; it never grants Azure model access. Existing signed OpenRouter receipts for the original three aliases remain verifiable while their explicit approvals remain active. No alias is enabled by default, and a malformed array disables voice output rather than weakening proof validation.
 - `KOVA_VOICE_MODEL_PROOF_SECRET`: a separate Key Vault-backed random signing secret of at least 32 bytes. At least one valid nonempty model allowlist and this secret are required for conversational speech, but not for ordinary chat or STT dictation.
 
 Existing backend authentication/database configuration and an explicitly enabled `voice` feature flag are also required. Missing/disabled voice flag fails closed. No migrations are executed; the existing `try_increment_daily_usage` RPC already accepts voice.
@@ -53,7 +53,7 @@ POST also requires matching Origin (or same-origin Fetch Metadata when Origin is
 - `POST /api/voice` multipart `action=stt`, `audio=<File>`: returns `{text}`.
 - `POST /api/voice` multipart `action=sts`, `audio=<File>`: rejects before quota/provider under the model-bound output policy. STS is not a Kova answer.
 
-For a Kova conversation, transcribe to the existing composer, submit through its existing chat flow, and synthesize the actual completed assistant response. The chat server signs a receipt for a complete reply only when the server-selected provider/model pair matches an explicit voice allowlist: OpenAI or Azure OpenAI uses `KOVA_VOICE_OPENAI_MODELS_JSON`, while OpenRouter-hosted Kova aliases require `KOVA_VOICE_HOSTED_MODELS_JSON`. The signed receipt binds the actual provider and model along with owner, chat, message and exact content, and is rejected on revoked or changed server policy. The conversation waits for owned saved-history acknowledgement, then uses `/api/speech` with owner/chat/message IDs, a content fingerprint and an opaque catalog voice ID. That route verifies the receipt against the saved text and current allowlist before quota/provider work, rechecks the authoritative plan/catalog, and requires `KOVA_SPEECH_ENABLED=true`. A different or missing receipt fails closed. Client microphone permission is requested only after an explicit user action. Recording/upload state, Stop/Cancel, transcript review and playback controls remain visible; media tracks and object URLs are cleared on close/account switch/unmount.
+For a Kova conversation, transcribe to the existing composer, submit through its existing chat flow, and synthesize the actual completed assistant response. The chat server signs a receipt for a complete reply only when the server-selected provider/model pair matches an explicit voice allowlist: OpenAI or Azure OpenAI uses `KOVA_VOICE_OPENAI_MODELS_JSON`; the current OpenAI-backed Kova aliases may also be explicitly approved through `KOVA_VOICE_HOSTED_MODELS_JSON`. The latter resolves only to the exact OpenAI foundation in the current catalog. The signed receipt binds the actual provider and model along with owner, chat, message and exact content, and is rejected on revoked or changed server policy. The conversation waits for owned saved-history acknowledgement, then uses `/api/speech` with owner/chat/message IDs, a content fingerprint and an opaque catalog voice ID. That route verifies the receipt against the saved text and current allowlist before quota/provider work, rechecks the authoritative plan/catalog, and requires `KOVA_SPEECH_ENABLED=true`. A different or missing receipt fails closed. Client microphone permission is requested only after an explicit user action. Recording/upload state, Stop/Cancel, transcript review and playback controls remain visible; media tracks and object URLs are cleared on close/account switch/unmount.
 
 Input limits: 5,000 text characters; canonical PCM WAV only, at most 1,920,044 bytes (44-byte header plus 60 seconds of mono PCM16 at 16 kHz); bounded multipart parsing with 64 KiB overhead. The server requires exact RIFF length, fmt/data chunk identities and sizes, PCM format, sample rate, channel count, byte rate, block alignment, bit depth, and exact sample-byte length with no extra data/chunks. Duration is computed from fixed-width samples, never caller metadata. The browser limits its own MediaRecorder output to 8 MiB/60 seconds, decodes that local recording with Web Audio, validates 0.1–60 seconds/one or two channels/8–192 kHz before copying channel data or allocating normalized output, and resamples locally. Browser decode memory itself is managed by the browser; only this UI’s bounded microphone recording is accepted by the helper, never URLs. A conversion failure preserves the original recording for retry/download. Client cancellation closes its AudioContext and discards late decode results. These are safety limits, not promised provider limits or a hard currency budget. Output is bounded to 16 MiB, request duration to 45 seconds, and caller cancellation propagates upstream. A cancelled request may already have incurred provider cost. There are no automatic paid retries. All successful results are `no-store`; provider errors are sanitized.
 
@@ -80,6 +80,10 @@ When `KOVA_VOICE_CATALOG` is absent, the existing valid `ELEVENLABS_VOICE_ID` re
 
 Every authenticated GET and POST resolves the existing authoritative `getCallerTier`/effective billing entitlement. Client-provided plan claims are ignored. GET additionally returns `voices: [{id,label,available}]` and `defaultVoiceId` (nullable). Only allowed entries and explicitly public locked entries appear; provider IDs, API keys and internal plan lists never appear. `available` means plan eligibility. Standalone TTS/STS capability flags remain false because their client-supplied input cannot prove a completed eligible chat reply. `/api/speech` maps the opaque catalog ID to the server-owned provider ID and model and rejects unknown or plan-locked choices before quota/provider work.
 
+The reply voice is chosen only in Settings (Live Voice). The chat voice screen has no picker and speaks with the saved choice, falling back to the plan default when it is locked or unknown.
+
+Every spoken reply, whichever voice or speech model it uses, spends one unit of the caller's plan-based daily voice allowance (`KOVA_VOICE_DAILY_REQUEST_LIMIT`; Free receives half) through `/api/speech` before any provider call, in addition to the per-minute and hourly speech rate limits. Refused or plan-locked voices are not charged.
+
 The UI may remember the catalog ID under an account-scoped preference and must validate it against the current available catalog after account or capability changes. This preference is not an entitlement and is not a provider secret. Output voice choice only changes speech rendering. More capable conversation behavior continues through the existing normal chat model selector, routing and verified plan entitlements; this change neither chooses new models nor changes their pricing or access.
 
 ### Server-owned speech model selection
@@ -105,3 +109,40 @@ An expressive v4 entry can be a deliberate separately selected option. Bind no
 real voices until their current IDs, account availability and sample quality are
 verified. The daily request allowance remains a request counter, not a currency
 budget: different configured models and output lengths incur different charges.
+
+## Activating Live Voice
+
+With `KOVA_VOICE_REALTIME_ENABLED=true`, the inline composer can use realtime
+transcription even when only one reply voice is configured. The browser requests a fresh
+single-use Scribe token for each listening turn. It streams 16 kHz mono audio
+while listening, submits the committed transcript through ordinary chat, and
+reopens listening after the saved assistant reply finishes playing. The browser
+releases the microphone during the reply and on End Voice. Dictation remains a
+separate, review-before-send ElevenLabs recording tool.
+
+1. In ElevenLabs, confirm that the restricted server key can use Speech to Text
+   (including Realtime Scribe tokens), Text to Speech, and Speech to Speech if
+   voice conversion is enabled. Store any replacement key in Azure Key Vault
+   and bind the new version to the existing `ELEVENLABS_API_KEY` server setting.
+2. Set `KOVA_VOICE_CATALOG` to the curated provider voices. Plan access is a
+   product rule enforced in code by catalog ID (`VOICE_IDS_BY_PLAN`), not by
+   catalog order: Free gets `jessica` only, Plus gets `jarnathan`, `jessica` and
+   `lauren`, and Pro gets every configured voice. Use exactly those IDs for the
+   three named voices; any other ID is Pro-only. An entry's `allowedPlans` can
+   narrow this rule but never widen it, so list `free`, `plus` and `pro` for
+   Jessica and `plus` and `pro` for Jarnathan and Lauren. Set
+   `showWhenLocked: true` so lower plans see the other voices as locked in
+   Settings. Test each chosen voice with the configured ElevenLabs key and TTS
+   model.
+3. Confirm the existing voice/audio/speech flags, account feature flag, and
+   production model receipt settings. Set `voiceRealtimeEnabled=true` in
+   the Azure deployment parameters. Validate microphone consent, consecutive
+   turns, saved transcripts, playback, End Voice, and plan restrictions on
+   a signed-in staging account before production activation.
+
+Free and Plus spend one existing voice usage unit when each listening turn is
+opened, including the first turn. Pro skips that daily voice bucket for Live
+Voice. The chat and saved-speech rate limits, provider credits, and provider
+availability still apply across plans. The Live Voice panel imposes no
+59-second timer. Provider disconnections can end listening and surface a
+restart control.

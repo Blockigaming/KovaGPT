@@ -52,10 +52,26 @@ export function WebsiteBrand() {
 
 export function PublicWebsiteLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="public-website">
+    <div className="public-website" data-kova-account-entry>
       <header className="public-website-header">
         <nav aria-label="Public navigation">
           <WebsiteBrand />
+          <Link to="/$slug" params={{ slug: "overview" }} className="public-phone-discover">
+            Explore KovaGPT
+          </Link>
+          <a
+            className="public-home-launch"
+            href="#public-sign-in-email"
+            onClick={(event) => {
+              const input = document.getElementById("public-sign-in-email");
+              if (!(input instanceof HTMLInputElement)) return;
+              event.preventDefault();
+              input.focus({ preventScroll: true });
+              input.scrollIntoView({ block: "center", behavior: "auto" });
+            }}
+          >
+            <span>Open KovaGPT</span>
+          </a>
         </nav>
       </header>
       {children}
@@ -71,10 +87,7 @@ export function WebsiteFaq() {
       <div>
         {WEBSITE_FAQ.map(([question, answer]) => (
           <details key={question}>
-            <summary>
-              {question}
-              <span aria-hidden="true">›</span>
-            </summary>
+            <summary>{question}</summary>
             <p>{answer}</p>
           </details>
         ))}
@@ -106,9 +119,11 @@ export function PublicWebsiteHome({
           </div>
           <figure className="public-classroom">
             <img
-              src="/images/classroom-hero.webp"
-              width={1312}
-              height={936}
+              src="/images/classroom-hero-restored.webp"
+              srcSet="/images/classroom-hero-restored-768.webp 768w, /images/classroom-hero-restored.webp 1485w"
+              sizes="(min-width: 1600px) 640px, (min-width: 1024px) 46vw, (min-width: 520px) 448px, calc(100vw - 48px)"
+              width={1485}
+              height={1059}
               fetchPriority="high"
               alt="Students in a classroom, with a student in an orange sweater raising her hand."
             />

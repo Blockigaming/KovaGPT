@@ -5,7 +5,7 @@ import postcss from "postcss";
 import ts from "typescript";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-const images = read("src/routes/images.tsx");
+const images = read("src/components/ImageWorkspace.tsx");
 const pages = postcss.parse(read("src/styles/core-pages.css"));
 const geometry = postcss.parse(read("src/styles/control-geometry.css"));
 const selector = "[data-image-lightbox] .kova-image-lightbox-primary:focus-visible";

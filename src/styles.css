@@ -3,18 +3,23 @@
 @import "tw-animate-css";
 @import "./styles/core-system.css";
 @import "./styles/sidebar-core.css";
+@import "./styles/held-chat-menu.css";
 @import "./styles/composer-core.css";
 @import "./styles/core-pages.css";
 @import "./components/account-surfaces.css";
 @import "./styles/spec400-system.css";
 @import "./styles/spec400-chat.css";
 @import "./styles/visual-tokens.css";
+@import "./styles/localization.css";
 @import "./styles/control-geometry.css";
 @import "./styles/assistant-overlays.css";
 @import "./styles/reference-surfaces.css";
 @import "./styles/workspace-layout.css";
 @import "./styles/tool-workspaces.css";
 @import "./styles/app-finish.css";
+@import "./styles/phone-layout.css";
+@import "./styles/phone-equivalence.css";
+@import "./styles/mobile-web-fixes.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -79,7 +84,10 @@
     border-color: var(--color-border);
   }
   html {
-    font-size: 16px;
+    font-size: calc(var(--kova-native-font-size, 16px) * var(--kova-interface-scale, 1));
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    background-color: var(--color-background);
   }
   html,
   body,
@@ -156,14 +164,14 @@ input[type="radio"] {
 .prose-chat li {
   margin: 0.25em 0;
 }
-.prose-chat ul li {
+.prose-chat ul > li {
   list-style: disc;
 }
 
 .prose-chat :where(ul, ol) :where(ul, ol) {
   margin-block: 0.25rem;
 }
-.prose-chat ol li {
+.prose-chat ol > li {
   list-style: decimal;
 }
 .prose-chat a {
@@ -466,7 +474,7 @@ body {
   :where(a, button, [role="button"], [tabindex]):not(input):not(textarea):not(
     select
   ):focus-visible {
-  outline: 2px solid var(--ring) !important;
+  outline: var(--kova-keyboard-outline, 2px solid var(--ring)) !important;
   outline-offset: 2px !important;
   box-shadow: none !important;
 }
@@ -554,9 +562,6 @@ body {
 }
 
 @media (max-width: 767px) {
-  html {
-    font-size: 16px;
-  }
   .prose-chat {
     font-size: 1rem;
     line-height: 1.68;
@@ -1233,7 +1238,7 @@ body {
   }
 }
 
-@media (max-width: 767px), (pointer: coarse) {
+@media (width < 768px) {
   .kova-glass,
   .glassy {
   }
@@ -1264,10 +1269,6 @@ body {
 /* Desktop refinement layer: tighter density and quieter elevation while
    preserving the established Kova tokens and mobile behavior. */
 @media (min-width: 1024px) {
-  html {
-    font-size: 16px;
-  }
-
   .kova-page {
     max-width: 1180px;
     padding: 1.75rem 2rem 2.5rem;
@@ -1337,6 +1338,14 @@ body {
     max-width: 100%;
     overflow-x: clip;
     overscroll-behavior-x: none;
+  }
+
+  /* A modal popup locks scrolling with overflow: hidden on body. The clipped
+     root stops that from reaching the viewport, so the body itself became the
+     scroller and the page jumped to the top under every open select or menu.
+     While locked, let the body's lock apply to the viewport instead. */
+  html:has(> body[data-scroll-locked]) {
+    overflow-x: visible;
   }
 
   aside[aria-label="Primary navigation"] {
@@ -1617,6 +1626,101 @@ body {
   }
 }
 
+/* Center ordinary phone dialogs in the visible safe-area viewport.
+   Docked and full-height workspaces retain their own bounds. */
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  body
+    :is(
+      [data-slot="dialog-content"],
+      [data-slot="alert-dialog-content"]
+    )[data-kova-dialog-surface]:not(
+      .kova-settings-dialog,
+      .spec400-expanded-input,
+      .spec400-context-drawer,
+      .spec400-library-inspector,
+      .kova-sources-inspector,
+      .kova-result-dialog
+    ) {
+    --kova-popup-gap: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+    --kova-popup-inline-gap: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+    inset: calc(var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2) auto auto 50%;
+    translate: -50% -50%;
+    transform: none;
+    max-width: calc(100vw - 2 * var(--kova-popup-inline-gap));
+    max-height: calc(var(--kova-visible-height, 100dvh) - 2 * var(--kova-popup-gap));
+  }
+}
+
+/* Tablet text-entry dialogs also follow the keyboard viewport. Preserve their
+   existing widths and leave docked/full-height workspaces in charge of their bounds. */
+@media (768px <= width < 1024px) and (height > 500px) {
+  :root[data-kova-keyboard]
+    body
+    :is(
+      [data-slot="dialog-content"],
+      [data-slot="alert-dialog-content"]
+    )[data-kova-dialog-surface]:not(
+      .kova-settings-dialog,
+      .spec400-expanded-input,
+      .spec400-context-drawer,
+      .spec400-library-inspector,
+      .kova-sources-inspector,
+      .kova-result-dialog
+    ) {
+    --kova-popup-gap: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+    inset: calc(var(--kova-visible-top, 0px) + var(--kova-visible-height, 100dvh) / 2) auto auto 50%;
+    translate: -50% -50%;
+    transform: none;
+    max-height: calc(var(--kova-visible-height, 100dvh) - 2 * var(--kova-popup-gap));
+  }
+}
+
+/* Portaled compact overlays follow the visible viewport while typing. */
+@media (width < 1024px) {
+  :root[data-kova-keyboard] [data-slot="command-palette-overlay"] {
+    top: var(--kova-visible-top, 0px);
+    bottom: auto;
+    height: var(--kova-visible-height);
+    align-items: flex-start;
+    --kova-palette-top: 8px;
+    --kova-palette-bottom: 8px;
+  }
+
+  .kova-assistant .prose-chat {
+    overflow-wrap: anywhere;
+  }
+
+  .kova-assistant .prose-chat :is(pre, .kova-table-scroll) {
+    overscroll-behavior-inline: contain;
+  }
+
+  .kova-assistant .prose-chat :is(ul, ol) {
+    padding-inline-start: 1.25em;
+  }
+
+  .kova-assistant .prose-chat blockquote {
+    padding-inline-start: 0.75em;
+  }
+}
+
+@media (max-width: 767px), (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
+  :root[data-kova-keyboard] .kova-settings-dialog[data-kova-dialog-surface] {
+    top: var(--kova-visible-top, 0px);
+    bottom: auto;
+    height: var(--kova-visible-height);
+    translate: none;
+  }
+}
+
+@media (width < 768px) {
+  :root[data-kova-keyboard] body .spec400-expanded-input[data-kova-dialog-surface] {
+    top: var(--kova-visible-top, 0px);
+    bottom: auto;
+    height: var(--kova-visible-height);
+    max-height: var(--kova-visible-height) !important;
+  }
+}
+
 /* Core workspace overhaul: one restrained visual language for the shell,
    navigation, messages, and composer. These selectors intentionally sit last
    so older parity layers cannot reintroduce an always-on composer outline. */
@@ -1891,10 +1995,6 @@ body {
   background: color-mix(in oklab, var(--kova-blue) 9%, transparent);
 }
 
-.kova-chat-input[data-composer-surface="conversation"] {
-  background: linear-gradient(to top, var(--background) 70%, transparent);
-}
-
 .kova-message[data-message-role="user"] {
   padding-top: 1.15rem;
   padding-bottom: 0.7rem;
@@ -1984,7 +2084,8 @@ body {
 /* Chat selection is one full row, including its options target. Pointer focus
    must not paint a second shorter capsule over the title button. */
 
-/* Programmatic menu focus after a pointer click is not keyboard focus. */
+/* Programmatic menu focus after a pointer click is not keyboard focus. That includes
+   headings and panels that take focus with tabindex="-1" when a view opens. */
 :root[data-kova-input-modality="pointer"]
   :is(
     button,
@@ -1997,7 +2098,8 @@ body {
     [data-slot="select-item"],
     [data-slot="menu-item"],
     [role="option"],
-    [role="combobox"]
+    [role="combobox"],
+    [tabindex="-1"]
   ):focus {
   outline: none !important;
   box-shadow: none !important;
@@ -2018,7 +2120,10 @@ body {
     [role="menuitem"],
     [role="combobox"]
   ):focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--foreground) 65%, transparent) !important;
+  outline: var(
+    --kova-keyboard-outline,
+    2px solid color-mix(in srgb, var(--foreground) 65%, transparent)
+  ) !important;
   outline-offset: -2px !important;
   box-shadow: none !important;
 }

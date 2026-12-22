@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { waitForKovaHydration } from "./hydration";
 import { coreFixture } from "./core-app-fixture";
 import {
+  expectsSeparateModeRow,
   openResponseOptions,
   revealSidebar,
   dismissMobileSidebar,
@@ -12,10 +13,7 @@ import { fixture, functionNames, owner, chatA } from "./actual-app-fixture";
 
 async function geometry(page: Page) {
   const composer = page.locator(".spec400-composer");
-  await expect(composer).toHaveCSS("border-radius", "26px");
-  const coarseLayout = await page.evaluate(
-    () => innerWidth < 1024 || matchMedia("(any-pointer: coarse)").matches,
-  );
+  const coarseLayout = await page.evaluate(() => matchMedia("(width < 1024px)").matches);
   const targetSize = coarseLayout ? 44 : 36;
   const send = composer.getByTestId("send-button");
   const voice = composer.getByTestId("voice-button");
@@ -29,20 +27,33 @@ async function geometry(page: Page) {
     primary,
   ]) {
     await expect(button).toBeVisible();
-    const expectedSize = button === primary && !coarseLayout ? 43 : targetSize;
-    await expect.poll(async () => (await button.boundingBox())?.width).toBe(expectedSize);
-    await expect.poll(async () => (await button.boundingBox())?.height).toBe(expectedSize);
+    await expect.poll(async () => (await button.boundingBox())?.width).toBe(targetSize);
+    await expect.poll(async () => (await button.boundingBox())?.height).toBe(targetSize);
   }
   const conversation = await composer.evaluate(
     (node) => node.closest('[data-composer-surface="conversation"]') !== null,
   );
+  const appShell = await page.evaluate(
+    () => document.documentElement.dataset.kovaSurface === "app",
+  );
+  // The app uses a single corner radius across its phone composer states.
+  const phone = await page.evaluate(() =>
+    document.documentElement.dataset.kovaSurface === "app"
+      ? matchMedia("(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)")
+          .matches
+      : matchMedia("(width < 768px)").matches,
+  );
+  await expect(composer).toHaveCSS(
+    "border-radius",
+    phone ? (appShell ? "24px" : conversation ? "26px" : "21px") : "34px",
+  );
   const singleRow =
-    conversation &&
-    (await page.evaluate(() => matchMedia("(min-width: 1024px) and (pointer: fine)").matches));
+    conversation && (await page.evaluate(() => matchMedia("(min-width: 1024px)").matches));
   await expect(composer).toHaveCSS("display", singleRow ? "grid" : "flex");
   const height = expect.poll(async () => (await composer.boundingBox())!.height);
-  if (conversation) await height.toBeLessThanOrEqual(singleRow ? 62 : 92);
-  else await height.toBeGreaterThanOrEqual(128);
+  const modeOnOwnRow = await expectsSeparateModeRow(composer);
+  if (conversation) await height.toBeLessThanOrEqual(singleRow ? 62 : modeOnOwnRow ? 144 : 100);
+  else await height.toBeGreaterThanOrEqual(phone ? 88 : 128);
   await expect
     .poll(() =>
       composer.evaluate((node, oneRow) => {
@@ -67,14 +78,26 @@ test("signed-in Add menu uses one scroll region in a short desktop viewport", as
   const menu = page.getByRole("dialog", { name: "Attach files and tools", exact: true });
   const input = page.getByRole("textbox", { name: "Message KovaGPT" });
   await input.fill("Keep this draft");
-  const coarsePointer = await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches);
-  const attachmentActions = ["Files", "Library", "Projects", "Create Image", "Drawing"];
+  const coarsePointer = await page.evaluate(
+    () => matchMedia("(width < 1024px) and (any-pointer: coarse)").matches,
+  );
+  const attachmentActions = [
+    "Add photos & files",
+    "Add from Library",
+    "Create an image",
+    "Create document",
+    "Create presentation",
+    "Create spreadsheet",
+    "Web search",
+    "Work in a project",
+    "Drawing",
+  ];
 
   async function expectViewportBounds() {
     const box = await menu.boundingBox();
     expect(box).not.toBeNull();
-    expect(box!.y).toBeGreaterThanOrEqual(12);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(745);
+    expect(box!.y).toBeGreaterThanOrEqual(7);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(750);
   }
 
   for (let opening = 0; opening < 2; opening++) {
@@ -82,11 +105,16 @@ test("signed-in Add menu uses one scroll region in a short desktop viewport", as
     await expect(menu).toBeVisible();
     await expect(menu).toHaveAttribute("data-side", /^(top|bottom)$/);
     await page.keyboard.press("Home");
-    await expect(menu.getByRole("button", { name: "Files", exact: true })).toBeFocused();
+    await expect(menu.getByRole("button", { name: /^Add photos & files/ })).toBeFocused();
     await page.keyboard.press("End");
+    // The removed goal must not reappear or interrupt keyboard traversal.
+    await expect(menu.getByRole("button", { name: /set a goal/i })).toHaveCount(0);
     await expect(menu.getByRole("button", { name: "Drawing", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(menu.getByRole("button", { name: /^Work in a project/ })).toBeFocused();
+    await page.keyboard.press("End");
     await page.keyboard.press("ArrowDown");
-    await expect(menu.getByRole("button", { name: "Files", exact: true })).toBeFocused();
+    await expect(menu.getByRole("button", { name: /^Add photos & files/ })).toBeFocused();
     await expectViewportBounds();
     await expect
       .poll(() =>
@@ -106,9 +134,9 @@ test("signed-in Add menu uses one scroll region in a short desktop viewport", as
           )
           .map((node) => node === element),
       ),
-    ).toEqual([]);
+    ).not.toContain(false);
     for (const name of attachmentActions) {
-      const action = menu.getByRole("button", { name, exact: true });
+      const action = menu.getByRole("button", { name: new RegExp(`^${name}`) });
       await action.evaluate((element) =>
         element.scrollIntoView({ block: "center", inline: "nearest" }),
       );
@@ -174,10 +202,7 @@ for (const theme of ["light", "dark"] as const) {
       name: /^(Attach files and tools|Attach to your message|Attach)$/,
     });
     await expect(menu).toBeVisible();
-    if (page.viewportSize()!.width < 768) {
-      for (const name of ["Photos", "Camera", "Files"])
-        await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
-    }
+    await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(9);
     await page.screenshot({
       path: info.outputPath(`add-menu-${theme}.png`),
       fullPage: true,
@@ -218,9 +243,8 @@ for (const theme of ["light", "dark"] as const) {
     });
     await expect(page.getByLabel("Remove Keep.txt", { exact: true })).toBeVisible();
     if (page.viewportSize()!.height <= 500) {
-      // Wait for the returning-account notice so this also covers the smallest
-      // remaining transcript space, after asynchronous history initialization.
-      await expect(page.getByLabel("Chat history synchronization", { exact: true })).toBeVisible();
+      // Routine account reconnection stays silent, including compact landscape.
+      await expect(page.getByText("Retry chat sync", { exact: true })).toHaveCount(0);
       await expect
         .poll(async () => {
           const dock = await page.locator(".spec400-composer-dock").boundingBox();
@@ -242,13 +266,14 @@ for (const theme of ["light", "dark"] as const) {
       animations: "disabled",
     });
     if (page.viewportSize()!.width >= 1024) {
-      await revealSidebar(page);
       await page.locator(".kova-user-message").last().click({ button: "right" });
       await page.getByRole("menuitem", { name: "Edit message", exact: true }).click();
+      await revealSidebar(page);
       await page.getByRole("button", { name: "Open chat Second review chat", exact: true }).click();
       await expect(input).toHaveValue("Second chat draft");
       await expect(page.getByText("Editing a previous prompt", { exact: true })).toHaveCount(0);
       await expect(page.getByLabel("Remove Keep.txt", { exact: true })).toHaveCount(0);
+      await revealSidebar(page);
       await page
         .getByRole("button", { name: "Open chat Composer review chat", exact: true })
         .click();
@@ -312,6 +337,10 @@ test("v11 shared controls preserve chat data and return focus", async ({ page },
   ).toBeEnabled();
   await projectDialog.getByRole("button", { name: "Move to project", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Chat moved", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open project chat" })).toHaveAttribute(
+    "href",
+    /\/projects\/[^/]+\/chat\/cccccccc-cccc-4ccc-8ccc-cccccccccccc$/,
+  );
   expect(copied).toHaveLength(1);
   expect(copied[0]).toContain("Draft a release checklist.");
   expect(copied[0]).not.toContain("Keep this unsent draft");
@@ -345,13 +374,18 @@ test("v11 shared controls preserve chat data and return focus", async ({ page },
   expect(retained.draft).toBe("Keep this unsent draft");
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(input).toHaveValue("Keep this unsent draft");
-  await expect(page.getByText("Draft a release checklist.", { exact: true })).toBeVisible();
+  // Done dismisses the move receipt. The original no longer belongs in ordinary history.
+  await expect(page.getByRole("dialog", { name: "Chat moved" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Open chat Composer review chat", exact: true }),
+  ).toHaveCount(0);
 
   await page.goto("/");
   await waitForKovaHydration(page);
   const sidebar = await revealSidebar(page);
   await sidebar.getByRole("button", { name: "New chat", exact: true }).click();
-  if (page.viewportSize()!.width < 1024) await dismissMobileSidebar(page);
+  if (await page.getByRole("dialog", { name: "Primary navigation", exact: true }).isVisible())
+    await dismissMobileSidebar(page);
   await input.fill("Keep this unsent draft");
   const temporary = page.getByRole("button", { name: "Start temporary chat", exact: true });
   await temporary.click();
@@ -395,7 +429,7 @@ test("guest account gate prevents messaging and restores login focus", async ({ 
   // The homepage opens auth inline; paid entry still exercises the shared modal.
   await page.goto("/pricing");
   await waitForKovaHydration(page);
-  await page.getByRole("button", { name: "Start Plus", exact: true }).click();
+  await page.getByRole("button", { name: "Upgrade to Plus", exact: true }).click();
   await expect(page).toHaveURL(/\/subscribe\?plan=plus_monthly/);
   const login = page.getByRole("button", { name: "Sign in to continue", exact: true });
   await login.click();
@@ -563,10 +597,15 @@ for (const tier of ["plus", "pro"] as const) {
     const picker = page.getByTestId("model-selector-trigger").filter({ visible: true });
     await expect(picker).toBeVisible();
     await picker.click();
-    await expect(page.getByTestId("model-option-high")).toHaveText("High");
-    await expect(page.getByTestId("model-option-ultra")).toHaveCount(tier === "pro" ? 1 : 0);
-    await page.getByTestId("model-option-high").click();
-    await expect(picker).toHaveAttribute("aria-label", "Choose response effort: High");
+    const slider = page.getByRole("slider", { name: "Response effort", exact: true });
+    await expect(slider).toHaveAttribute("max", tier === "pro" ? "5" : "4");
+    await slider.press("ArrowRight");
+    await slider.press("ArrowRight");
+    await expect(slider).toHaveAttribute("aria-valuetext", "High");
+    await expect(picker).toHaveAttribute(
+      "aria-label",
+      "Choose model and effort, Kova Xenon 5 High",
+    );
     await expect(picker).toContainText("High");
     await page.keyboard.press("Escape");
     await geometry(page);
@@ -606,25 +645,19 @@ test("requested polish: empty composer swaps voice and send and has compact atta
   await input.fill("A draft stays editable");
   await expect(page.getByTestId("voice-button")).toBeHidden();
   await expect(page.getByTestId("send-button")).toBeVisible();
-  const touchLayout = await page.evaluate(
-    () => innerWidth < 1024 || matchMedia("(any-pointer: coarse)").matches,
-  );
+  const touchLayout = await page.evaluate(() => matchMedia("(width < 1024px)").matches);
   const sendTarget = await page.getByTestId("send-button").boundingBox();
-  expect(sendTarget!.width).toBe(touchLayout ? 44 : 43);
-  expect(sendTarget!.height).toBe(touchLayout ? 44 : 43);
+  expect(sendTarget!.width).toBe(touchLayout ? 44 : 36);
+  expect(sendTarget!.height).toBe(touchLayout ? 44 : 36);
   await input.clear();
   await page.getByRole("button", { name: "Attach", exact: true }).click();
-  const mobileMenu = await page.getByTestId("mobile-bottom-sheet").isVisible();
   const menu = page
     .getByRole("dialog", { name: "Attach", exact: true })
     .or(page.getByRole("dialog", { name: "Attach files and tools", exact: true }))
     .filter({ visible: true });
-  await expect(menu.getByRole("button", { name: "Files", exact: true })).toBeVisible();
-  await expect(menu.locator(".kova-composer-quick-menu button")).toHaveText(
-    mobileMenu
-      ? ["Camera", "Photos", "Files", "Projects", "Create Image", "Drawing"]
-      : ["Files", "Library", "Projects", "Create Image", "Drawing"],
-  );
+  await expect(menu.getByRole("button", { name: /^Add photos & files/ })).toBeVisible();
+  await expect(menu.locator(".kova-composer-quick-menu > button")).toHaveCount(9);
+  await expect(menu).toHaveCSS("border-top-width", "0px");
   await page.screenshot({
     path: info.outputPath("polish-attachment-menu.png"),
     animations: "disabled",
@@ -642,12 +675,18 @@ test("requested polish: Health and Finances own separate connection panels witho
     await expect(tabs.getByRole("tab", { name, exact: true })).toBeVisible();
   }
   await tabs.getByRole("tab", { name: "Finances", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Bank accounts", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Health accounts", exact: true })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Spending", exact: true })).toBeVisible();
+  await expect(page.getByText("$12,483.92", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bank accounts", exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "A new way to manage your health", exact: true }),
+  ).toBeHidden();
   await page.screenshot({ path: info.outputPath("polish-finances.png"), animations: "disabled" });
   await tabs.getByRole("tab", { name: "Health", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Health accounts", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Bank accounts", exact: true })).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "A new way to manage your health", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Spending", exact: true })).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("polish-health.png"), animations: "disabled" });
 });
@@ -699,4 +738,279 @@ test("requested polish: temporary-chat notice remains compact and its privacy de
     path: info.outputPath("polish-temporary-chat.png"),
     animations: "disabled",
   });
+});
+
+test("critical sync chunk failures leave the signed-out page usable without account notices", async ({
+  page,
+}) => {
+  await fixture(page, "dark", false);
+  const failures = new Set<string>();
+  await page.route(/\/assets\/(ChatHistorySync|WorkSyncStatus)-[^/?]+\.js(?:\?|$)/, (route) => {
+    failures.add(new URL(route.request().url()).pathname);
+    return route.fulfill({
+      status: 503,
+      contentType: "application/javascript",
+      headers: { "Cache-Control": "no-store" },
+      body: "",
+    });
+  });
+  await page.goto("/pricing");
+  await waitForKovaHydration(page);
+  await expect.poll(() => failures.size).toBe(2);
+  await expect(page.locator("[data-public-shell]")).toBeVisible();
+  await expect(page.getByRole("alert", { name: "Chat history recovery", exact: true })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("alert", { name: "Work sync recovery", exact: true })).toHaveCount(0);
+});
+
+test("simultaneous sync failures preserve chat controls in a short viewport", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await fixture(page, "dark", true);
+  await page.route(/\/assets\/(ChatHistorySync|WorkSyncStatus)-[^/?]+\.js(?:\?|$)/, (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/javascript",
+      headers: { "Cache-Control": "no-store" },
+      body: "",
+    }),
+  );
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  const history = page.getByRole("alert", { name: "Chat history recovery", exact: true });
+  const work = page.getByRole("alert", { name: "Work sync recovery", exact: true });
+  await expect(history).toHaveCount(1);
+  await expect(work).toHaveCount(1);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  const draft = "Keep chat usable while both account modules recover.";
+  await input.fill(draft);
+  const originalInput = await input.elementHandle();
+  const notices = page.locator("[data-chat-notice-region]");
+  await expect.poll(async () => (await notices.boundingBox())!.height).toBeLessThanOrEqual(118);
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("send-button")).toBeInViewport({ ratio: 1 });
+  for (const [notice, link] of [
+    [history, "Open chat in a new tab"],
+    [work, "Open Work in a new tab"],
+  ] as const) {
+    const retry = notice.getByRole("button", { name: "Try again", exact: true });
+    await retry.scrollIntoViewIfNeeded();
+    await expect(retry).toBeInViewport({ ratio: 1 });
+    await retry.click();
+    await expect(notice.getByRole("button", { name: "Trying again…", exact: true })).toBeDisabled();
+    await expect(retry).toBeEnabled();
+    const fresh = notice.getByRole("link", { name: link, exact: true });
+    await fresh.scrollIntoViewIfNeeded();
+    await expect(fresh).toBeInViewport({ ratio: 1 });
+    await fresh.click({ trial: true });
+    await expect(input).toHaveValue(draft);
+    await expect(input).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("send-button")).toBeInViewport({ ratio: 1 });
+    expect(await originalInput!.evaluate((node) => node.isConnected)).toBe(true);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({
+    path: info.outputPath("combined-chunk-recovery-landscape.png"),
+    animations: "disabled",
+  });
+});
+
+test("history chunk failure keeps temporary text and attachments through manual recovery", async ({
+  page,
+}, info) => {
+  await fixture(page, "dark", true, false, "free", { preserveStorageOnReload: true });
+  const historyChunk = /\/assets\/ChatHistorySync-[^/?]+\.js(?:\?|$)/;
+  let failedRequests = 0;
+  const freshModule = Promise.withResolvers<void>();
+  page.context().on("response", (response) => {
+    if (
+      historyChunk.test(response.url()) &&
+      response.status() === 200 &&
+      response.frame().page() !== page
+    )
+      freshModule.resolve();
+  });
+  await page.context().route(historyChunk, (route) => {
+    if (route.request().frame().page() !== page) return route.continue();
+    failedRequests += 1;
+    return route.fulfill({
+      status: 503,
+      contentType: "application/javascript",
+      headers: { "Cache-Control": "no-store" },
+      body: "",
+    });
+  });
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  const recovery = page.getByRole("alert", { name: "Chat history recovery", exact: true });
+  await expect(recovery).toHaveCount(1);
+  await expect(recovery).toBeVisible();
+  expect(failedRequests).toBeGreaterThan(0);
+  await page
+    .getByRole("button", { name: "Start temporary chat", exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Start a temporary chat", exact: true });
+  await dialog.getByRole("button", { name: "Start temporary chat", exact: true }).click();
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  const draft = "Keep this private temporary draft in its current tab.";
+  await input.fill(draft);
+  await page.getByLabel("Choose files", { exact: true }).setInputFiles({
+    name: "Recovery notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Keep this unsent attachment in the mounted workspace."),
+  });
+  const attachment = page.getByRole("button", { name: "Remove Recovery notes.txt", exact: true });
+  await expect(attachment).toBeVisible();
+  const originalInput = await input.elementHandle();
+  expect(originalInput).not.toBeNull();
+  await recovery.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(recovery.getByRole("button", { name: "Trying again…", exact: true })).toBeDisabled();
+  await expect(recovery.getByRole("button", { name: "Try again", exact: true })).toBeEnabled();
+  await expect(recovery).toHaveCount(1);
+  await expect(input).toHaveValue(draft);
+  await expect(attachment).toBeVisible();
+  await expect(page.locator(".kova-temporary-banner")).toBeVisible();
+  expect(await originalInput!.evaluate((node) => node.isConnected)).toBe(true);
+  const newTab = recovery.getByRole("link", { name: "Open chat in a new tab", exact: true });
+  await expect(newTab).toHaveAttribute("href", "/");
+  await expect(newTab).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(recovery).toContainText(
+    "Temporary Chat drafts and all attachments stay in this tab.",
+  );
+  const opened = page.waitForEvent("popup");
+  await newTab.click();
+  const next = await opened;
+  await expect(next).toHaveURL(new URL("/", page.url()).href);
+  await freshModule.promise;
+  // The synthetic auth fixture is page-scoped. Give this fresh tab the same
+  // returning profile before verifying its authenticated chat surface.
+  await fixture(next, "dark", true, false, "free", { preserveStorageOnReload: true });
+  await next.reload();
+  await waitForKovaHydration(next);
+  await expect(next.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeEditable();
+  await expect(next.getByRole("alert", { name: "Chat history recovery", exact: true })).toHaveCount(
+    0,
+  );
+  await expect(input).toHaveValue(draft);
+  await expect(attachment).toBeVisible();
+  await expect(page.locator(".kova-temporary-banner")).toBeVisible();
+  expect(await originalInput!.evaluate((node) => node.isConnected)).toBe(true);
+  await next.close();
+  await page.screenshot({
+    path: info.outputPath("history-chunk-recovery.png"),
+    animations: "disabled",
+  });
+});
+
+test("a reply in another chat shows a top-right notification and an unread dot", async ({
+  page,
+}) => {
+  await fixture(page, "dark", true, true);
+  const requested = Promise.withResolvers<void>();
+  const complete = Promise.withResolvers<void>();
+  await page.route("**/api/chat", async (route) => {
+    requested.resolve();
+    await complete.promise;
+    await route.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"choices":[{"delta":{"content":"The background reply is ready."}}]}\n\ndata: [DONE]\n\n',
+    });
+  });
+  await page.goto("/");
+  await waitForKovaHydration(page);
+
+  const originChat = page.getByRole("button", {
+    name: "Open chat Composer review chat",
+    exact: true,
+  });
+  await revealSidebar(page);
+  await originChat.click();
+  await expect(page.getByText("Draft a release checklist.", { exact: true })).toBeVisible();
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await input.fill("Finish this while I read another chat.");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  await requested.promise;
+
+  try {
+    const sidebar = await revealSidebar(page);
+    await sidebar
+      .getByRole("button", { name: "Open chat Second review chat", exact: true })
+      .click();
+    await expect(input).toHaveValue("Second chat draft");
+    await expect(page.getByText("New reply", { exact: true })).toHaveCount(0);
+  } finally {
+    complete.resolve();
+  }
+
+  const horizontal = page.viewportSize()!.width >= 1024 ? "right" : "center";
+  const notification = page
+    .locator(`[data-sonner-toast][data-x-position="${horizontal}"][data-y-position="top"]`)
+    .filter({ hasText: "New reply" });
+  await expect(notification).toContainText("Composer review chat");
+  const closeNotice = notification.getByRole("button", { name: "Close toast", exact: true });
+  await closeNotice.click({ trial: true });
+  if (horizontal === "center") {
+    const header = page.locator(".kova-topbar").filter({ visible: true }).first();
+    const headerBox = await header.boundingBox();
+    expect(headerBox).not.toBeNull();
+    const closeTarget = await closeNotice.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      const target = getComputedStyle(button, "::after");
+      const pixels = (value: string) => Number.parseFloat(value) || 0;
+      const coarse = matchMedia("(pointer: coarse)").matches;
+      const top = box.top + pixels(style.borderTopWidth) + pixels(target.top);
+      const left = box.left + pixels(style.borderLeftWidth) + pixels(target.left);
+      const width = pixels(target.width);
+      const height = pixels(target.height);
+      const hitPoints = [
+        { x: box.x + box.width / 2, y: top + 1 },
+        { x: box.x + box.width / 2, y: top + height - 1 },
+        { x: left + 1, y: box.y + box.height / 2 },
+        { x: left + width - 1, y: box.y + box.height / 2 },
+      ];
+      return {
+        coarse,
+        top: coarse ? top : box.top,
+        left,
+        right: left + width,
+        viewportWidth: innerWidth,
+        width,
+        height,
+        receivesHits: hitPoints.every(({ x, y }) =>
+          button.contains(document.elementFromPoint(x, y)),
+        ),
+      };
+    });
+    expect(closeTarget.top).toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height);
+    if (closeTarget.coarse) {
+      expect(closeTarget.width).toBeGreaterThanOrEqual(44);
+      expect(closeTarget.height).toBeGreaterThanOrEqual(44);
+      expect(closeTarget.left).toBeGreaterThanOrEqual(0);
+      expect(closeTarget.right).toBeLessThanOrEqual(closeTarget.viewportWidth);
+      expect(closeTarget.receivesHits).toBe(true);
+      await closeNotice.click({ trial: true, position: { x: 10, y: 30 } });
+    }
+    await header.getByRole("button", { name: "Open menu", exact: true }).click({ trial: true });
+    await header
+      .getByRole("button", { name: "Start temporary chat", exact: true })
+      .click({ trial: true });
+  }
+  await page.screenshot({
+    path: test.info().outputPath("background-reply-header.png"),
+    animations: "disabled",
+  });
+  const sidebar = await revealSidebar(page);
+  const dot = originChat.getByTestId("chat-unread-dot");
+  await expect(dot).toHaveCSS("background-color", "rgb(124, 196, 255)");
+  await expect(originChat).toHaveAttribute("aria-description", "Unread reply");
+  if ((await sidebar.getAttribute("role")) === "dialog") await dismissMobileSidebar(page);
+  await notification.getByRole("button", { name: "Open chat", exact: true }).click();
+  await expect(page.getByText("The background reply is ready.", { exact: true })).toBeVisible();
+  await revealSidebar(page);
+  await expect(dot).toHaveCount(0);
 });

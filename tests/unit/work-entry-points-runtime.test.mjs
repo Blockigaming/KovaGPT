@@ -9,7 +9,7 @@ function workRoute() {
     "@/components/AppShell": { AppShell: "AppShell" },
     "@/components/WorkspacePageHeader": { WorkspacePageHeader: "WorkspacePageHeader" },
     "@/components/WorkSessionPanel": { WorkSessionPanel: "WorkSessionPanel" },
-    "@/components/WorkSyncStatus": { WorkSyncStatus: "WorkSyncStatus" },
+    "@/components/SyncRuntimeLoader": { WorkSyncStatus: "WorkSyncStatus" },
     "@/components/ui/button": { Button: "Button" },
     "@/components/auth/ClerkSafe": {
       useUser: () => auth,
@@ -54,11 +54,14 @@ test("Work remounts private planning and execution controls under the current ac
   }
 });
 
-test("chat Work review receives only the current draft and stays out of temporary and guest chats", async () => {
+test("the floating Work launcher stays out of all chats while account history controls remain", () => {
   const module = loadUiModule("src/components/ChatWorkspaceControls.tsx", {
-    react: { lazy: (load) => ({ load }), Suspense: "Suspense" },
+    react: { Suspense: "Suspense" },
     "@tanstack/react-router": { Link: "Link" },
-    "@/components/ChatHistorySync": { ChatHistorySyncStatus: "HistoryStatus" },
+    "@/components/SyncRuntimeLoader": {
+      ChatHistoryStatus: "HistoryStatus",
+      WorkSyncLoadNotice: "WorkSyncLoadNotice",
+    },
     "@/components/ChatWorkControl": { ChatWorkControl: "ChatWorkControl" },
   });
   const render = (ownerId, temporary = false, messages = null) =>
@@ -68,6 +71,9 @@ test("chat Work review receives only the current draft and stays out of temporar
       active: messages === null ? null : { messages },
       objective: "Review this synthetic launch request",
     });
+  const guest = render(null);
+  assert.equal(elements(guest, (node) => node.type === "HistoryStatus").length, 0);
+  assert.equal(elements(guest, (node) => node.type === "WorkSyncLoadNotice").length, 0);
   for (const tree of [
     render(null, false, [{ role: "user", content: "Hello" }]),
     render("owner", true, [{ role: "user", content: "Hello" }]),
@@ -77,15 +83,10 @@ test("chat Work review receives only the current draft and stays out of temporar
     assert.equal(elements(tree, (node) => Object.hasOwn(node.props, "objective")).length, 0);
   for (const owner of ["owner-a", "owner-b"]) {
     const tree = render(owner, false, [{ role: "user", content: "Hello" }]);
-    const control = elements(tree, (node) => Object.hasOwn(node.props, "objective"))[0];
-    assert.equal((await control.type.load()).default, "ChatWorkControl");
-    assert.equal(control.key, `work:${owner}`);
-    assert.equal(control.props.ownerId, owner);
-    assert.equal(control.props.objective, "Review this synthetic launch request");
-    assert.equal(
-      text(tree).trim(),
-      "",
-      "opening the entry point does not claim any task completed",
-    );
+    assert.equal(elements(tree, (node) => Object.hasOwn(node.props, "objective")).length, 0);
+    const history = elements(tree, (node) => node.key === `history:${owner}`)[0];
+    assert.equal(history.type, "HistoryStatus");
+    const work = elements(tree, (node) => node.key === `work:${owner}`)[0];
+    assert.equal(work.type, "WorkSyncLoadNotice");
   }
 });

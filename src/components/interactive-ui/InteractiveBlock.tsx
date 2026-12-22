@@ -1,4 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { StudyCards } from "./StudyCards";
+import { ResponseSpeech } from "./ResponseSpeech";
+import { ResponseMemoryGame } from "./ResponseMemoryGame";
+import { ResponseFiles } from "./ResponseFiles";
+import { ResponsePattern } from "./ResponsePattern";
+import { ResponseMap } from "./ResponseMap";
+import { ResponseDiagram } from "./ResponseDiagram";
+import { ResponseSimulation } from "./ResponseSimulation";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,10 +59,12 @@ function writeStored(key: string | null, value: Stored) {
 }
 
 function preserveActionFocus(event: React.PointerEvent<HTMLButtonElement>) {
-  if (event.button === 0) event.preventDefault();
+  // Prevent mouse focus stealing without cancelling touch-generated clicks in Safari.
+  if (event.button === 0 && event.pointerType === "mouse") event.preventDefault();
 }
 
 export type InteractiveBlockProps = {
+  ownerId?: string;
   block: Block;
   /** Stable per-response key; state and submissions persist under it. */
   storageKey: string | null;
@@ -69,6 +79,7 @@ export function InteractiveBlock({
   storageKey,
   onSubmit,
   disabledReason,
+  ownerId,
 }: InteractiveBlockProps) {
   const [stored, setStored] = useState<Stored>({});
   const [hydrated, setHydrated] = useState(false);
@@ -96,28 +107,49 @@ export function InteractiveBlock({
         setSubmitError(true);
         return;
       }
-    } catch (error) {
+    } catch {
       submittedRef.current = false;
-      throw error;
+      setSubmitError(true);
+      return;
     }
     setSubmitError(false);
     persist({ submission });
   };
   const saveDraft = (draft: InteractiveSubmission) => {
-    if (submitted) return;
-    setSubmitError(false);
-    persist({ draft });
+    if (submittedRef.current) return;
+    // FormBody already owns the live field state. Persist the draft directly
+    // without forcing the parent to rerender on every pointer/keyboard event.
+    // Parent rerenders during a Radix click can reinitialize its selection.
+    writeStored(storageKey, { draft });
+    if (submitError) setSubmitError(false);
   };
   const headingId = useId();
 
+  if (block.type === "quiz" || block.type === "flashcards")
+    return <StudyCards key={JSON.stringify(block)} block={block} />;
+
+  if (block.type === "simulation")
+    return <ResponseSimulation key={JSON.stringify(block)} block={block} />;
+  if (block.type === "memory-game")
+    return <ResponseMemoryGame key={JSON.stringify(block)} block={block} />;
+  if (block.type === "speech")
+    return (
+      <ResponseSpeech key={JSON.stringify([ownerId, block])} block={block} ownerId={ownerId} />
+    );
+  if (block.type === "files") return <ResponseFiles key={JSON.stringify(block)} block={block} />;
+  if (block.type === "map") return <ResponseMap key={JSON.stringify(block)} block={block} />;
+  if (block.type === "diagram") return <ResponseDiagram block={block} />;
+  if (block.type === "pattern")
+    return <ResponsePattern key={JSON.stringify(block)} block={block} />;
+
   return (
     <section
-      className="kova-interactive my-3 min-w-0 max-w-full rounded-2xl border border-border bg-card p-4 text-card-foreground [overflow-wrap:anywhere] sm:p-5"
+      className="kova-interactive my-2 min-w-0 max-w-full rounded-2xl bg-card p-4 text-card-foreground [overflow-wrap:anywhere] sm:p-5"
       aria-labelledby={headingId}
       data-interactive-type={block.type}
       data-interactive-state={submitted ? "submitted" : locked ? "readonly" : "open"}
     >
-      <header className="mb-3">
+      <header className="mb-2">
         <p className="mb-1 text-xs font-medium text-muted-foreground">
           {INTELLIGENT_INTERFACE_NAME}
         </p>
@@ -135,7 +167,9 @@ export function InteractiveBlock({
             locked={locked}
             initial={submitted?.values ?? stored.draft?.values}
             submittedAction={submitted?.action}
-            onDraft={(values) => saveDraft({ values })}
+            submittedOther={submitted?.other}
+            initialOther={stored.draft?.other}
+            onDraft={saveDraft}
             onSubmit={submit}
           />
         ) : (
@@ -170,6 +204,8 @@ function FormBody({
   locked,
   initial,
   submittedAction,
+  submittedOther,
+  initialOther,
   onDraft,
   onSubmit,
 }: {
@@ -177,7 +213,9 @@ function FormBody({
   locked: boolean;
   initial?: FormValues;
   submittedAction?: string;
-  onDraft: (values: FormValues) => void;
+  submittedOther?: string;
+  initialOther?: string;
+  onDraft: (draft: InteractiveSubmission) => void;
   onSubmit: (s: InteractiveSubmission) => void;
 }) {
   const formId = useId();
@@ -186,16 +224,24 @@ function FormBody({
     ...(initial ?? {}),
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Keep rapid successive field edits in event order, even before React commits
+  // a render (notably date + radio changes in narrow Firefox layouts).
+  const valuesRef = useRef(values);
   const set = (id: string, value: FormValue) => {
-    const next = { ...values, [id]: value };
-    setValues(next);
+    // Radix may invoke onClick and onValueChange for the same selection.
+    // Ignore duplicate events and merge updates functionally so an earlier
+    // low-priority field update cannot revert a later radio selection.
+    if (Object.is(valuesRef.current[id], value)) return;
+    const next = { ...valuesRef.current, [id]: value };
+    valuesRef.current = next;
+    setValues((current) => ({ ...current, [id]: value }));
     if (errors[id]) setErrors(({ [id]: _drop, ...rest }) => rest);
-    onDraft(next);
+    onDraft({ values: next });
   };
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (locked) return;
-    const found = validateFormValues(block, values);
+    const found = validateFormValues(block, valuesRef.current);
     setErrors(found);
     const first = Object.keys(found)[0];
     if (first) {
@@ -205,13 +251,22 @@ function FormBody({
     const clean: FormValues = {};
     for (const f of block.fields)
       clean[f.id] =
-        f.kind === "number" && values[f.id] !== "" ? Number(values[f.id]) : values[f.id];
+        f.kind === "number" && valuesRef.current[f.id] !== ""
+          ? Number(valuesRef.current[f.id])
+          : valuesRef.current[f.id];
     onSubmit({ values: clean });
   };
   const hasFields = block.fields.length > 0;
+  const [otherOpen, setOtherOpen] = useState(Boolean(submittedOther ?? initialOther));
+  const [other, setOther] = useState(submittedOther ?? initialOther ?? "");
+  const choiceOnly = !hasFields && block.actions.length > 0;
+  const choiceClass =
+    "h-auto min-h-11 min-w-0 w-full justify-start gap-3 rounded-xl border-0 bg-muted/40 px-3 py-1.5 text-left font-normal whitespace-normal [overflow-wrap:anywhere] aria-pressed:bg-accent aria-pressed:opacity-100 sm:min-h-10";
+  const letterClass =
+    "flex size-7 shrink-0 items-center justify-center rounded-full border border-muted-foreground/60 text-xs font-semibold leading-none";
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-4">
+    <form noValidate onSubmit={handleSubmit} className="space-y-2">
       {block.fields.map((field) => (
         <FieldControl
           key={field.id}
@@ -223,7 +278,7 @@ function FormBody({
           onChange={(v) => set(field.id, v)}
         />
       ))}
-      <div className="flex flex-wrap gap-2 pt-1">
+      <div className={choiceOnly ? "grid grid-cols-1 gap-1" : "flex flex-wrap gap-2"}>
         {hasFields && (
           <Button
             type="submit"
@@ -234,20 +289,78 @@ function FormBody({
             {block.submitLabel ?? "Submit"}
           </Button>
         )}
-        {block.actions.map((action) => (
+        {block.actions.map((action, index) => (
           <Button
             key={action.id}
             type="button"
-            variant={action.style === "primary" ? "default" : "outline"}
+            variant={choiceOnly ? "ghost" : action.style === "primary" ? "default" : "outline"}
+            data-choice-letter={choiceOnly ? String.fromCharCode(65 + index) : undefined}
+            aria-label={choiceOnly ? action.label : undefined}
             disabled={locked}
             aria-pressed={submittedAction === action.id || undefined}
-            className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
+            className={
+              choiceOnly ? choiceClass : "h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
+            }
             onPointerDown={preserveActionFocus}
-            onClick={() => !locked && onSubmit({ action: action.id, values })}
+            onClick={() => !locked && onSubmit({ action: action.id, values: valuesRef.current })}
           >
-            {action.label}
+            {choiceOnly ? (
+              <>
+                <span aria-hidden="true" data-choice-circle className={letterClass}>
+                  {String.fromCharCode(65 + index)}
+                </span>
+                <span className="min-w-0 flex-1">{action.label}</span>
+              </>
+            ) : (
+              action.label
+            )}
           </Button>
         ))}
+        {choiceOnly && (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              data-choice-letter={String.fromCharCode(65 + block.actions.length)}
+              aria-label="Other"
+              className={choiceClass}
+              aria-expanded={otherOpen}
+              aria-pressed={Boolean(submittedOther) || undefined}
+              disabled={locked}
+              onClick={() => setOtherOpen((open) => !open)}
+            >
+              <span aria-hidden="true" data-choice-circle className={letterClass}>
+                {String.fromCharCode(65 + block.actions.length)}
+              </span>
+              <span className="min-w-0 flex-1">Other</span>
+            </Button>
+            {otherOpen && (
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor={`${formId}-other`}>Your answer</Label>
+                <Textarea
+                  id={`${formId}-other`}
+                  value={submittedOther ?? other}
+                  maxLength={4000}
+                  disabled={locked}
+                  placeholder="Type your own answer"
+                  onChange={(event) => {
+                    setOther(event.target.value);
+                    onDraft({ other: event.target.value });
+                  }}
+                />
+                {!locked && (
+                  <Button
+                    type="button"
+                    disabled={!other.trim()}
+                    onClick={() => onSubmit({ other: other.trim() })}
+                  >
+                    Submit answer
+                  </Button>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </div>
     </form>
   );
@@ -304,8 +417,11 @@ function FieldControl({
       );
       break;
     case "text":
+    case "search":
     case "number":
     case "date":
+    case "time":
+    case "color":
       control = (
         <Input
           {...common}
@@ -315,9 +431,9 @@ function FieldControl({
           min={field.min as string | number | undefined}
           max={field.max as string | number | undefined}
           step={field.step}
-          maxLength={field.kind === "text" ? 4000 : undefined}
+          maxLength={field.kind === "text" || field.kind === "search" ? 4000 : undefined}
           placeholder={field.placeholder}
-          className="min-h-11 sm:min-h-9"
+          className="min-h-11 min-w-0 max-w-full sm:min-h-9"
           onChange={(e) => onChange(e.target.value)}
         />
       );
@@ -379,7 +495,6 @@ function FieldControl({
             {label}
           </legend>
           <RadioGroup
-            id={id}
             value={String(value ?? "")}
             onValueChange={onChange}
             disabled={disabled}
@@ -388,13 +503,26 @@ function FieldControl({
             className="grid gap-1"
           >
             {field.options!.map((o) => (
-              <label
+              <div
                 key={o.value}
-                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-accent sm:min-h-9"
+                className="flex min-h-11 items-center gap-3 rounded-lg px-2 hover:bg-accent sm:min-h-9"
               >
-                <RadioGroupItem value={o.value} />
-                <span className="text-sm">{o.label}</span>
-              </label>
+                <RadioGroupItem
+                  value={o.value}
+                  aria-label={o.label}
+                  // Capture pointer selection before Radix's focus/roving-tab
+                  // handlers. In short Firefox viewports a pointer click can
+                  // focus the item without firing a controlled change. The
+                  // idempotent form setter handles any subsequent click/change.
+                  onPointerDown={(event) => {
+                    if (!disabled && event.button === 0) onChange(o.value);
+                  }}
+                  onClick={() => {
+                    if (!disabled) onChange(o.value);
+                  }}
+                />
+                <span className="min-w-0 text-sm">{o.label}</span>
+              </div>
             ))}
           </RadioGroup>
           {field.help && (
@@ -411,6 +539,13 @@ function FieldControl({
       );
     case "checkbox": {
       const list = Array.isArray(value) ? value : [];
+      const updateSelection = (option: string, checked: boolean) => {
+        if (checked) {
+          if (!list.includes(option)) onChange([...list, option]);
+        } else if (list.includes(option)) {
+          onChange(list.filter((item) => item !== option));
+        }
+      };
       return (
         <fieldset aria-describedby={describedBy} aria-invalid={error ? true : undefined}>
           <legend id={`${id}-label`} className="mb-2 text-sm font-medium">
@@ -418,20 +553,19 @@ function FieldControl({
           </legend>
           <div className="grid gap-1">
             {field.options!.map((o, i) => (
-              <label
+              <div
                 key={o.value}
-                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-accent sm:min-h-9"
+                className="flex min-h-11 items-center gap-3 rounded-lg px-2 hover:bg-accent sm:min-h-9"
               >
                 <Checkbox
                   id={i === 0 ? id : undefined}
+                  aria-label={o.label}
                   disabled={disabled}
                   checked={list.includes(o.value)}
-                  onCheckedChange={(c) =>
-                    onChange(c ? [...list, o.value] : list.filter((x) => x !== o.value))
-                  }
+                  onCheckedChange={(checked) => updateSelection(o.value, checked === true)}
                 />
-                <span className="text-sm">{o.label}</span>
-              </label>
+                <span className="min-w-0 text-sm">{o.label}</span>
+              </div>
             ))}
           </div>
           {field.help && (
@@ -449,7 +583,7 @@ function FieldControl({
     }
   }
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 max-w-full space-y-1.5">
       <Label htmlFor={id} id={`${id}-label`} className="text-sm font-medium">
         {label}
       </Label>
@@ -575,7 +709,6 @@ function TableBody({
           type="button"
           className="mt-3 h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
           disabled={locked || selected.length === 0}
-          onPointerDown={preserveActionFocus}
           onClick={() => onSubmit({ selected })}
         >
           {block.submitLabel ?? "Submit"}

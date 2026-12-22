@@ -1,5 +1,24 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Copy, Download, ExternalLink, EyeOff, ImagePlus } from "lucide-react";
+import {
+  Copy,
+  Download,
+  ExternalLink,
+  EyeOff,
+  ImagePlus,
+  Image,
+  PanelRightOpen,
+  Maximize2,
+} from "lucide-react";
+import { AttachmentPreviewMobileHeader } from "./AttachmentPreviewMobile";
+import {
+  DialogClose,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "./ui/dialog";
+import { useMobileImageGestures } from "@/hooks/use-mobile-image-gestures";
 import { useLayout } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import {
@@ -14,6 +33,7 @@ import {
   copyChatImage,
   downloadChatImage,
   openChatImage,
+  shareChatImage,
   type ChatImageAttachmentHandler,
 } from "@/lib/chat-image-actions";
 import {
@@ -54,6 +74,7 @@ export function ChatImage({
   imageClassName,
   children,
   onHide,
+  enablePreview = true,
 }: {
   src: string;
   alt: string;
@@ -62,6 +83,7 @@ export function ChatImage({
   imageClassName?: string;
   children?: ReactNode;
   onHide?: () => void;
+  enablePreview?: boolean;
 }) {
   const fingerprint = useMemo(() => chatImageFingerprint(src), [src]);
   const marker = `${chatImageFingerprint(JSON.stringify([actions?.ownerId, actions?.scope ?? "preview"]))}:${fingerprint}`;
@@ -71,11 +93,75 @@ export function ChatImage({
       : null;
   const [visibility, setVisibility] = useState({ marker, hidden: false });
   const [busy, setBusy] = useState(false);
+  const [previewMarker, setPreviewMarker] = useState<string | null>(null);
+  const previewOpenRef = useRef(false);
+  const [sidePanel, setSidePanel] = useState(false);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [actualSize, setActualSize] = useState(false);
+  previewOpenRef.current = previewMarker === marker;
   const { isMobile } = useLayout();
+  const gestures = useMobileImageGestures(zoom ?? 100, (next) => {
+    setActualSize(false);
+    setZoom(next > 100 ? next : null);
+  });
   const [touchMenu, setTouchMenu] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuOpenRef = useRef(false);
+  const onMenuOpenChange = (open: boolean) => {
+    menuOpenRef.current = open;
+    setMenuOpen(open);
+  };
   const copyOnly = isMobile || touchMenu;
   const imageRef = useRef<HTMLImageElement>(null);
   const showRef = useRef<HTMLButtonElement>(null);
+  const touchHoldRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const cancelTouchHold = () => {
+    if (touchHoldRef.current !== null) clearTimeout(touchHoldRef.current);
+    touchHoldRef.current = null;
+    touchStartRef.current = null;
+  };
+  // A stationary pointer/touch hold is a real user gesture. Use the recorded
+  // coordinates to position Radix's menu, then confirm the controlled state
+  // if the browser swallowed its usual synthetic contextmenu event.
+  const armTouchHold = (x: number, y: number) => {
+    if (touchHoldRef.current !== null) return;
+    touchStartRef.current = { x, y };
+    touchHoldRef.current = setTimeout(() => {
+      touchHoldRef.current = null;
+      touchStartRef.current = null;
+      if (menuOpenRef.current) return;
+      const target = imageRef.current;
+      if (!target) return;
+      target.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y }),
+      );
+      onMenuOpenChange(true);
+    }, 850);
+  };
+  const startTouchHold = (event: React.TouchEvent<HTMLImageElement>) => {
+    if (event.touches.length !== 1) return cancelTouchHold();
+    setTouchMenu(true);
+    const { clientX, clientY } = event.touches[0];
+    armTouchHold(clientX, clientY);
+  };
+  const startPointerHold = (event: React.PointerEvent<HTMLImageElement>) => {
+    const touch = event.pointerType !== "mouse";
+    setTouchMenu(touch);
+    if (touch) armTouchHold(event.clientX, event.clientY);
+  };
+  const moveHold = (x: number, y: number) => {
+    const start = touchStartRef.current;
+    if (start && Math.hypot(x - start.x, y - start.y) > 12) cancelTouchHold();
+  };
+  const moveTouchHold = (event: React.TouchEvent<HTMLImageElement>) => {
+    if (event.touches.length !== 1) return cancelTouchHold();
+    const { clientX, clientY } = event.touches[0];
+    moveHold(clientX, clientY);
+  };
+  const movePointerHold = (event: React.PointerEvent<HTMLImageElement>) => {
+    if (event.pointerType !== "mouse") moveHold(event.clientX, event.clientY);
+  };
   const lifetime = useRef({ marker, generation: 0, mounted: true });
   if (lifetime.current.marker !== marker) {
     lifetime.current.marker = marker;
@@ -85,6 +171,7 @@ export function ChatImage({
     const state = lifetime.current;
     state.mounted = true;
     return () => {
+      cancelTouchHold();
       state.mounted = false;
       state.generation++;
     };
@@ -158,6 +245,26 @@ export function ChatImage({
       if (allowed()) setBusy(false);
     }
   };
+  const copyImage = () =>
+    void run(async (allowed) => {
+      await copyChatImage(src, allowed);
+      if (allowed()) toast.success("Image copied");
+    });
+  const downloadImage = () => void run((allowed) => downloadChatImage(src, allowed));
+  const addToChat = () =>
+    void run(async (allowed) => {
+      if (!actions || !allowed()) return;
+      const add = actions.prepareAdd();
+      const file = await chatImageFile(src, allowed);
+      if (!allowed()) return;
+      await add(file, allowed);
+      if (allowed()) setPreviewMarker(null);
+    });
+  const shareImage = () =>
+    void run(async (allowed) => {
+      if ((await shareChatImage(src, allowed)) === "copied" && allowed())
+        toast.success("Image copied for sharing");
+    });
   if (visibility.marker === marker && visibility.hidden)
     return (
       <span className="my-2 inline-flex max-w-full items-center gap-3 rounded-2xl border border-border/60 bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
@@ -173,7 +280,7 @@ export function ChatImage({
       </span>
     );
   return (
-    <ContextMenu>
+    <ContextMenu open={menuOpen} onOpenChange={onMenuOpenChange}>
       <span
         className={`inline-block min-w-0 max-w-full ${className ?? ""}`}
         data-chat-image="true"
@@ -188,11 +295,29 @@ export function ChatImage({
             decoding="async"
             referrerPolicy="no-referrer"
             tabIndex={0}
-            aria-haspopup="menu"
-            style={{ WebkitTouchCallout: "none" }}
-            className={imageClassName}
-            onPointerDown={(event) => setTouchMenu(event.pointerType !== "mouse")}
+            aria-haspopup={enablePreview ? "dialog" : "menu"}
+            data-attachment-preview-trigger={enablePreview ? "" : undefined}
+            role={enablePreview ? "button" : undefined}
+            draggable={false}
+            style={{ WebkitTouchCallout: "none", touchAction: "manipulation" }}
+            className={enablePreview ? `cursor-zoom-in ${imageClassName ?? ""}` : imageClassName}
+            onClick={() => {
+              if (enablePreview && !menuOpenRef.current) setPreviewMarker(marker);
+            }}
+            onPointerDown={startPointerHold}
+            onPointerMove={movePointerHold}
+            onPointerUp={cancelTouchHold}
+            onPointerCancel={cancelTouchHold}
+            onTouchStart={startTouchHold}
+            onTouchMove={moveTouchHold}
+            onTouchEnd={cancelTouchHold}
+            onTouchCancel={cancelTouchHold}
             onKeyDown={(event) => {
+              if (enablePreview && (event.key === "Enter" || event.key === " ")) {
+                event.preventDefault();
+                setPreviewMarker(marker);
+                return;
+              }
               if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
               event.preventDefault();
               const box = event.currentTarget.getBoundingClientRect();
@@ -209,6 +334,146 @@ export function ChatImage({
         </ContextMenuTrigger>
         {children}
       </span>
+      <Dialog
+        attachmentPreview={sidePanel ? true : "fullscreen"}
+        open={enablePreview && previewMarker === marker}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPreviewMarker(null);
+            setActualSize(false);
+            setSidePanel(false);
+            setZoom(null);
+          }
+        }}
+      >
+        <DialogContent
+          attachmentPreview={sidePanel ? true : "fullscreen"}
+          className="spec400-attachment-preview kova-preview-mobile-image"
+          closeLabel="Close image preview"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (!previewOpenRef.current) imageRef.current?.focus({ preventScroll: true });
+          }}
+        >
+          <DialogHeader className="kova-preview-mobile-description">
+            <DialogTitle>Image preview</DialogTitle>
+            <DialogDescription>{alt}</DialogDescription>
+          </DialogHeader>
+          <AttachmentPreviewMobileHeader
+            busy={busy}
+            onDownload={downloadImage}
+            onShare={shareImage}
+            actions={
+              <button
+                type="button"
+                className="kova-preview-action"
+                disabled={busy}
+                onClick={copyImage}
+              >
+                Copy image
+              </button>
+            }
+          />
+          <div className="kova-image-viewer-toolbar">
+            <span className="kova-preview-action kova-image-viewer-badge">
+              <Image aria-hidden="true" /> Image
+            </span>
+            <div className="kova-image-viewer-tools">
+              <select
+                className="kova-preview-action"
+                aria-label="Image zoom"
+                value={zoom ?? "fit"}
+                onChange={(event) =>
+                  setZoom(event.target.value === "fit" ? null : Number(event.target.value))
+                }
+              >
+                <option value="fit">Fit</option>
+                {[25, 50, 75, 100, 150, 200].map((value) => (
+                  <option key={value} value={value}>
+                    {value}%
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="kova-preview-action"
+                aria-label="Download image"
+                disabled={busy}
+                onClick={downloadImage}
+              >
+                <Download aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="kova-preview-action"
+                onClick={() => setSidePanel((value) => !value)}
+              >
+                <PanelRightOpen aria-hidden="true" />
+                {sidePanel ? "Full screen" : "Open in side panel"}
+              </button>
+              <DialogClose className="kova-preview-action" aria-label="Close image preview">
+                ✕
+              </DialogClose>
+            </div>
+          </div>
+          <div className="kova-preview-desktop-actions kova-image-viewer-footer">
+            <button
+              type="button"
+              className="kova-preview-action"
+              disabled={busy}
+              onClick={copyImage}
+            >
+              Copy image
+            </button>
+          </div>
+          <div
+            className="kova-preview-image-stage"
+            {...(isMobile ? gestures : {})}
+            data-touch-image-viewer={isMobile || undefined}
+            data-actual-size={actualSize || undefined}
+            data-zoomed={zoom !== null || undefined}
+          >
+            <img
+              src={src}
+              alt={alt}
+              referrerPolicy="no-referrer"
+              style={zoom === null ? undefined : { zoom: zoom / 100 }}
+              className="max-w-full self-center object-contain"
+            />
+          </div>
+          <div className="kova-preview-image-actions">
+            {actions && (
+              <button type="button" onClick={addToChat} disabled={busy}>
+                <span className="kova-preview-circle">
+                  <ImagePlus aria-hidden="true" />
+                </span>
+                Add to chat
+              </button>
+            )}
+            <button type="button" onClick={() => setActualSize((value) => !value)}>
+              <span className="kova-preview-circle">
+                {actualSize ? <Maximize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+              </span>
+              {actualSize ? "Fit to screen" : "Actual size"}
+            </button>
+            {actions && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewMarker(null);
+                  setActualSize(false);
+                  hide(true);
+                }}
+              >
+                <span className="kova-preview-circle">
+                  <EyeOff aria-hidden="true" />
+                </span>
+                Hide
+              </button>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
       <ContextMenuContent className="w-60" aria-label="Image actions">
         {!copyOnly ? (
           <>

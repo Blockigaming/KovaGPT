@@ -5,7 +5,7 @@ import ts from "typescript";
 const library = readFileSync("src/routes/library.tsx", "utf8");
 test("Library single and bulk chat removal use permanent deletion", () => {
   assert.equal(
-    (library.match(/await permanentlyDeleteChat\(userKey, chat, isCurrent, true\)/g) || []).length,
+    (library.match(/await permanentlyDeleteChat\(userKey, chat, isCurrent\)/g) || []).length,
     2,
   );
   assert.doesNotMatch(library, /readChatTrash|moveChatToTrash/);
@@ -84,11 +84,8 @@ test("management Search preserves the Sidebar choice and opens the appropriate s
       });
       const cleanup = install();
       listeners.get(events[0])();
-      assert.deepEqual(
-        calls,
-        workspace ? [["cancel-pending-selection"], ["workspace-search"]] : [["search-open", true]],
-      );
-      assert.equal(returnFocus.current, workspace ? null : trigger);
+      assert.deepEqual(calls, [["search-open", true]]);
+      assert.equal(returnFocus.current, trigger);
       cleanup();
       assert.equal(listeners.size, 0, "Unmounting removes the Search listener");
     }

@@ -18,6 +18,7 @@ const managementStyles = await readFile("src/styles/spec400-management.css", "ut
 const projectDetailStyles = await readFile("src/styles/project-detail.css", "utf8");
 const dropdownMenu = await readFile("src/components/ui/dropdown-menu.tsx", "utf8");
 const listPreferences = await readFile("src/lib/management-list-preferences.mjs", "utf8");
+const viewToggle = await readFile("src/components/DirectoryViewToggle.tsx", "utf8");
 
 test("observable reference documents workspace measurements without private assets", () => {
   for (const phrase of [
@@ -60,17 +61,18 @@ test("projects overview supports real search, sorting, view preference, counts, 
     /usePrincipalSessionPreferences\(\s*PROJECT_LIST_STORAGE_BASE,\s*isLoaded \? userKey : undefined,\s*parseProjectDirectoryPreferences/,
   );
   assert.match(
-    projects,
-    /function parseProjectDirectoryPreferences\(raw: string \| null\): ProjectListPreferences \{\s*const preferences = parseProjectListPreferences\(raw\);\s*return raw === null \? \{ \.\.\.preferences, view: "list" \} : preferences;/,
+    listPreferences,
+    /function parseProjectDirectoryPreferences\(raw\) \{\s*const preferences = parseProjectListPreferences\(raw\);\s*return raw === null \? \{ \.\.\.preferences, view: "list" \} : preferences;/,
   );
   assert.match(listPreferences, /PROJECT_LIST_STORAGE_BASE = "kova-project-list"/);
   assert.match(listPreferences, /view: value\.view === "list" \? "list" : "grid"/);
   assert.match(projects, /instructions_preview/);
   assert.match(projects, /chat_count/);
   assert.match(projects, /file_count/);
-  assert.match(projects, /Grid view/);
-  assert.match(projects, /List view/);
-  assert.match(projects, /disabled=\{[\s\S]{0,100}p\.role === "viewer"/);
+  assert.match(projects, /<DirectoryViewToggle view=\{view\} onChange=\{setView\}/);
+  assert.match(viewToggle, /Grid view/);
+  assert.match(viewToggle, /List view/);
+  assert.match(projects, /disabled=\{[\s\S]{0,100}p\.role !== "owner"/);
   assert.match(projectFns, /project_chats/);
   assert.match(projectFns, /project_files/);
   assert.match(projectFns, /system_prompt/);
@@ -109,7 +111,7 @@ test("project detail has instructions autosave states and mobile-safe tabs", () 
   );
   assert.match(
     projectDetailStyles,
-    /@media \(pointer: coarse\)\s*\{[\s\S]*?\.kova-project-workspace :is\(\.kova-project-tools-trigger, \.kova-project-resource-link\)\s*\{\s*min-height: 44px;/,
+    /@media \(width < 1024px\) and \(pointer: coarse\)\s*\{[\s\S]*?\.kova-project-workspace :is\(\.kova-project-tools-trigger, \.kova-project-resource-link\)\s*\{\s*min-height: 44px;/,
   );
   assert.match(managementStyles, /\.spec400-project-navigation\s*\{[^}]*flex-wrap: wrap;/);
   assert.match(
@@ -143,8 +145,7 @@ test("library workspace supports filters, sorting, view preference, safe actions
     "kova-library-view",
     "FilterId",
     "SortId",
-    "Grid view",
-    "List view",
+    "DirectoryViewToggle",
     "libraryDeleteConfirmation",
     "loadGuestLibrary",
     "deleteLibraryItem",

@@ -3,7 +3,12 @@ import { createServer, type Server } from "node:http";
 import { mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BrowserRuntime, BrowserRuntimeError } from "../../src/browser-runtime/index";
+import type { BrowserType } from "playwright";
+import {
+  BrowserRuntime,
+  BrowserRuntimeError,
+  BrowserSessionManager,
+} from "../../src/browser-runtime/index";
 
 let server: Server;
 let origin: string;
@@ -128,4 +133,98 @@ test("expires inactive browser sessions after fifteen minutes", async () => {
   expect(await runtime.sessions.sweep(created + 14 * 60_000)).toBe(0);
   expect(await runtime.sessions.sweep(created + 15 * 60_000)).toBe(1);
   expect(() => runtime.listTabs(session.id, "owner-a")).toThrow(BrowserRuntimeError);
+});
+
+test("closes the browser at its quota deadline even after activity", async () => {
+  let browserClosed = false;
+  const engine = {
+    async launch() {
+      return {
+        async newContext() {
+          return { async close() {} };
+        },
+        isConnected: () => true,
+        once() {},
+        async close() {
+          browserClosed = true;
+        },
+      };
+    },
+  } as unknown as BrowserType;
+  const manager = new BrowserSessionManager(runtime.artifacts, runtime.auditSink, {
+    get: () => engine,
+  });
+  try {
+    const hardExpiresAt = Date.now() + 1_000;
+    const session = await manager.create({ ...sessionOptions(), hardExpiresAt });
+    expect(Date.parse(session.expiresAt)).toBe(hardExpiresAt);
+    expect(Date.parse(manager.get(session.id, "owner-a").descriptor.expiresAt)).toBe(hardExpiresAt);
+    await expect.poll(() => browserClosed, { timeout: 4_000 }).toBe(true);
+    expect(() => manager.get(session.id, "owner-a")).toThrow(BrowserRuntimeError);
+  } finally {
+    await manager.shutdown();
+  }
+});
+
+test("admits Browserbase regional CDP endpoints and rejects look-alike hosts", async () => {
+  const apiKey = process.env.BROWSERBASE_API_KEY;
+  const projectId = process.env.BROWSERBASE_PROJECT_ID;
+  const fetch = globalThis.fetch;
+  const remoteId = "12345678-abcd-1234-efab-123456789abc";
+  let connectUrl = "wss://connect.usw2.browserbase.com/session";
+  let released = 0;
+  let connected = 0;
+  const providerDeadline = new Date(Date.now() + 880_000).toISOString();
+  const engine = {
+    async connectOverCDP(url: string) {
+      expect(url).toBe(connectUrl);
+      connected += 1;
+      return {
+        async newContext() {
+          return { async close() {} };
+        },
+        async newBrowserCDPSession() {
+          return { async send() {} };
+        },
+        isConnected: () => true,
+        once() {},
+        async close() {},
+      };
+    },
+  } as unknown as BrowserType;
+  const manager = new BrowserSessionManager(runtime.artifacts, runtime.auditSink, {
+    get: () => engine,
+  });
+  process.env.BROWSERBASE_API_KEY = "fixture-browserbase-key";
+  process.env.BROWSERBASE_PROJECT_ID = "fixture-project";
+  globalThis.fetch = async (url, options) => {
+    if (url === "https://api.browserbase.com/v1/sessions") {
+      const body = JSON.parse(String(options?.body));
+      expect(body.timeout).toBe(900);
+      return Response.json({ id: remoteId, connectUrl, expiresAt: providerDeadline });
+    }
+    expect(url).toBe(`https://api.browserbase.com/v1/sessions/${remoteId}`);
+    released += 1;
+    return Response.json({ status: "COMPLETED" });
+  };
+  try {
+    const options = { ...sessionOptions(), readOnly: true };
+    const created = await manager.create(options);
+    expect(created.expiresAt).toBe(providerDeadline);
+    expect(manager.get(created.id, options.ownerId).descriptor.expiresAt).toBe(providerDeadline);
+    await manager.close(created.id, options.ownerId);
+    connectUrl = "wss://connect.usw2.browserbase.com.example.org/session";
+    await expect(manager.create(options)).rejects.toThrow(
+      "Invalid Browserbase connection endpoint",
+    );
+    expect(connected).toBe(1);
+    expect(released).toBe(2);
+  } finally {
+    globalThis.fetch = fetch;
+    if (apiKey === undefined) delete process.env.BROWSERBASE_API_KEY;
+    else process.env.BROWSERBASE_API_KEY = apiKey;
+    if (projectId === undefined) delete process.env.BROWSERBASE_PROJECT_ID;
+    else process.env.BROWSERBASE_PROJECT_ID = projectId;
+    await manager.shutdown();
+  }
 });

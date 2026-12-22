@@ -68,13 +68,19 @@ for (const [alias, foundation] of Object.entries(hosted.HOSTED_MODEL_MAP)) {
       },
       async (url, init) => {
         calls.push({ url, init });
-        return new Response(init.body.includes('"stream":true') ? "data: [DONE]\n\n" : "{}", {
-          headers: {
-            "content-type": init.body.includes('"stream":true')
-              ? "text/event-stream"
-              : "application/json",
-          },
-        });
+        const body = JSON.parse(init.body);
+        const value = {
+          model: body.model,
+          status: "completed",
+          output: [],
+          usage: { input_tokens: 10, output_tokens: 0, total_tokens: 10 },
+        };
+        return body.stream
+          ? new Response(
+              `data: ${JSON.stringify({ type: "response.completed", response: value })}\n\n`,
+              { headers: { "content-type": "text/event-stream" } },
+            )
+          : Response.json(value);
       },
     );
     for (const stream of [false, true]) {
@@ -90,10 +96,13 @@ for (const [alias, foundation] of Object.entries(hosted.HOSTED_MODEL_MAP)) {
       const response = await api.chatCompletions(request);
       await response.text();
       const sent = calls.at(-1);
-      assert.equal(sent.url, "https://openrouter.ai/api/v1/chat/completions");
+      assert.equal(sent.url, "https://api.openai.com/v1/responses");
       assert.deepEqual(JSON.parse(sent.init.body), prepared);
-      assert.equal(sent.init.headers.Authorization, "Bearer fixture-openrouter-server-key");
-      assert.doesNotMatch(sent.init.body, /"service_tier"|"input"|"max_output_tokens"/);
+      assert.equal(
+        sent.init.headers.Authorization,
+        "Bearer fixture-retained-for-existing-capabilities",
+      );
+      assert.equal(JSON.parse(sent.init.body).service_tier, "default");
     }
     assert.equal(calls.length, 2);
     assert.doesNotMatch(JSON.stringify(api.logs), /fixture-openrouter-server-key/);
@@ -194,12 +203,13 @@ test("provider switch cannot override disabled generation", async () => {
   await assert.rejects(api.developerResponses({ model: "gpt-5.6-luna" }));
   assert.equal(calls, 0);
 });
-test("text selection does not move image or embedding traffic from Azure", async () => {
+test("explicit Azure image routing stays independent of OpenAI text", async () => {
   const calls = [];
   const api = loadProvider(
     {
       ...azure,
       KOVA_TEXT_PROVIDER: "openai",
+      KOVA_IMAGE_PROVIDER: "azure_openai",
       AZURE_OPENAI_DEPLOYMENT_IMAGE: "image-alias",
       AZURE_OPENAI_DEPLOYMENT_EMBEDDING: "embedding-alias",
     },
@@ -218,31 +228,34 @@ test("text selection does not move image or embedding traffic from Azure", async
   assert.equal(JSON.parse(calls[0].init.body).model, "image-alias");
   assert.equal(JSON.parse(calls[1].init.body).model, "embedding-alias");
 });
-test("explicit image selection uses OpenAI without changing text or embedding endpoints", async () => {
-  const calls = [];
-  const api = loadProvider(
-    {
-      ...azure,
-      KOVA_IMAGE_PROVIDER: "openai",
-      AZURE_OPENAI_DEPLOYMENT_IMAGE: "missing-image-alias",
-      AZURE_OPENAI_DEPLOYMENT_EMBEDDING: "embedding-alias",
-    },
-    async (url, init) => {
-      calls.push({ url, init });
-      return new Response('{"data":[]}');
-    },
-  );
-  await api.imageGenerations({ model: "gpt-image-2.5-flare", prompt: "fixture" });
-  await api.embeddings({ model: "text-embedding-3-small", input: "fixture" });
-  assert.equal(calls[0].url, "https://api.openai.com/v1/images/generations");
-  assert.equal(calls[0].init.headers.get("authorization"), "Bearer openai-fixture");
-  assert.equal(calls[0].init.headers.has("api-key"), false);
-  assert.equal(JSON.parse(calls[0].init.body).model, "gpt-image-2.5-flare");
-  assert.equal(calls[1].url, "https://fixture.openai.azure.com/openai/v1/embeddings");
-  assert.equal(JSON.parse(calls[1].init.body).model, "embedding-alias");
-  assert.equal(api.getAiProviderConfig().provider, "azure_openai");
-  assert.doesNotMatch(JSON.stringify(api.logs), /openai-fixture|azure-fixture/);
-});
+for (const selection of ["openai", "auto"]) {
+  test(`image routing uses OpenAI with ${selection} selection without changing text or embeddings`, async () => {
+    const calls = [];
+    const api = loadProvider(
+      {
+        ...azure,
+        KOVA_IMAGE_PROVIDER: selection,
+        AZURE_OPENAI_DEPLOYMENT_IMAGE: "missing-image-alias",
+        AZURE_OPENAI_DEPLOYMENT_EMBEDDING: "embedding-alias",
+      },
+      async (url, init) => {
+        calls.push({ url, init });
+        return new Response('{"data":[]}');
+      },
+    );
+    await api.imageGenerations({ model: "gpt-image-2.5-flare", prompt: "fixture" });
+    await api.embeddings({ model: "text-embedding-3-small", input: "fixture" });
+    assert.equal(calls[0].url, "https://api.openai.com/v1/images/generations");
+    assert.equal(calls[0].init.headers.get("authorization"), "Bearer openai-fixture");
+    assert.equal(calls[0].init.headers.has("api-key"), false);
+    assert.equal(JSON.parse(calls[0].init.body).model, "gpt-image-2.5-flare");
+    assert.equal(calls[1].url, "https://fixture.openai.azure.com/openai/v1/embeddings");
+    assert.equal(JSON.parse(calls[1].init.body).model, "embedding-alias");
+    assert.equal(api.getAiProviderConfig().provider, "azure_openai");
+    assert.doesNotMatch(JSON.stringify(api.logs), /openai-fixture|azure-fixture/);
+  });
+}
+
 test("embedding auto preserves Azure, while explicit OpenAI ignores its stale endpoint and alias", async () => {
   const calls = [];
   const auto = loadProvider(

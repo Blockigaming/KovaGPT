@@ -73,7 +73,9 @@ test("checkout uses an account-bound page with truthful loading and safe errors"
   ]);
   assert.doesNotMatch(pricing, /<Dialog/);
   assert.match(subscribe, /<main/);
-  assert.match(subscribe, /Complete your subscription/);
+  assert.doesNotMatch(subscribe, /Complete your subscription|Continue to payment|PageFooter/);
+  assert.match(subscribe, /Opening checkout/);
+  assert.match(subscribe, /autoStart/);
   assert.match(subscribe, /Back to plans/);
   assert.match(subscribe, /!isLoaded/);
   assert.match(subscribe, /!isSignedIn/);
@@ -82,7 +84,8 @@ test("checkout uses an account-bound page with truthful loading and safe errors"
   assert.match(checkout, /const CHECKOUT_ERROR_MESSAGE =/);
   assert.match(checkout, /const ACTIVE_SUBSCRIPTION_ERROR_MESSAGE =/);
   assert.match(checkout, /SAFE_CHECKOUT_ERRORS\.has\(reason\.message\)/);
-  assert.match(checkout, /current\.current !== scope/);
+  assert.match(checkout, /current\.current === scope && generation\.current === token/);
+  assert.match(checkout, /pending\.current/);
   assert.match(checkout, /url\.origin !== "https:\/\/checkout\.stripe\.com"/);
   assert.match(checkout, /window\.location\.assign\(url\.href\)/);
   assert.doesNotMatch(
@@ -91,7 +94,7 @@ test("checkout uses an account-bound page with truthful loading and safe errors"
   );
 });
 
-test("plan cards expose aligned 44px actions and the flat ChatGPT pricing hierarchy", async () => {
+test("plan cards expose aligned 45px minimum actions and the flat ChatGPT pricing hierarchy", async () => {
   const [pricing, surfaces] = await Promise.all([
     read("src/routes/pricing.tsx"),
     read("src/components/account-surfaces.css"),
@@ -104,7 +107,7 @@ test("plan cards expose aligned 44px actions and the flat ChatGPT pricing hierar
   assert.match(pricing, /data-ui-reference="chatgpt-pricing-plan-card"/);
   assert.match(pricing, /md:row-span-6 md:h-full md:grid-rows-subgrid/);
   assert.match(pricing, /type="button"/);
-  assert.match(pricing, /inline-flex h-11 w-full/);
+  assert.match(pricing, /inline-flex min-h-\[45px\] w-full/);
   assert.match(
     surfaces,
     /\.kova-pricing-page \.kova-plan-card\s*\{[^}]*max-width: 384px;[^}]*row-gap: 20px;[^}]*box-shadow: none;/,

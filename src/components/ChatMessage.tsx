@@ -1,12 +1,23 @@
-import { normalizeResponseFollowups } from "@/lib/response-followups.mjs";
+import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
+import { ActivityGroup } from "./ActivityGroup";
+import { segmentReply } from "@/lib/activity-groups.mjs";
+import { LiveThinking } from "./LiveThinking";
 import "./response-action-refinement.css";
+import { normalizeResponseFollowups } from "@/lib/response-followups.mjs";
+import { libraryTitleFromResponse } from "@/lib/library-title";
+import { ResponseSourceIcon } from "./ResponseSourceIcon";
 import "./prompt-activity.css";
 import { PromptMessage } from "./PromptMessage";
+import { ChatLoadingIndicator, formatResponseTime } from "./StreamingStatus";
 import { SafeResponseAdvertisement } from "./SafeResponseAdvertisement";
 import { MessageActivityList } from "./MessageActivityList";
+import { ResponseActivitySummary } from "./ResponseActivitySummary";
+import { extractResponseFiles, type ResponseFile } from "@/lib/response-files.mjs";
+import { fileResultDescriptor } from "@/lib/response-file-result";
 import { normalizeMemorySources } from "@/lib/memory-sources.mjs";
 import { ResponseMarkdown } from "./ResponseMarkdown";
 import { TaskCreatedBubble } from "./TaskCreatedBubble";
+import { ChatTextAttachment } from "./ChatTextAttachment";
 import { HistoricalLibraryAttachment } from "./HistoricalLibraryAttachment";
 import { ChatImage, type ChatImageActions } from "./ChatImage";
 import { prepareChatImageAttachment } from "@/lib/chat-image-actions";
@@ -16,31 +27,43 @@ import { GenerativeCanvas } from "./generative-ui/GenerativeCanvas";
 import { splitInteractiveContent } from "@/lib/interactive-ui.mjs";
 import { InteractiveBlock } from "./interactive-ui/InteractiveBlock";
 import {
-  Copy,
-  ArrowUp,
-  Sparkles,
-  Check,
-  ImageIcon,
-  Loader2,
   Bookmark,
   Brain,
-  FileEdit,
+  Check,
+  ChevronDown,
   Code2,
-  MoreHorizontal,
-  Share2,
-  Pencil,
-  RefreshCw,
+  Copy,
+  CornerDownRight,
+  FileEdit,
   GitBranch,
   Globe,
-  Mail,
-  FileText,
-  ThumbsUp,
-  ThumbsDown,
-  History,
-  TextSelect,
   GraduationCap,
+  History,
+  Loader2,
+  Mail,
+  MoreHorizontal,
+  Pencil,
+  RefreshCw,
+  Share2,
+  TextSelect,
+  ThumbsDown,
+  ThumbsUp,
 } from "lucide-react";
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  getLiveBrowserActivity,
+  subscribeToLiveBrowserActivity,
+} from "@/lib/message-activity-list.mjs";
 import { MobileBottomSheet } from "./MobileBottomSheet";
 import { ResponseSpeechButton } from "./ResponseSpeechButton";
 import { useLayout } from "@/hooks/use-mobile";
@@ -69,7 +92,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { saveImageToLibrary } from "@/lib/library-images.functions";
-import { saveToLibrary } from "@/lib/library.functions";
+import { deleteLibraryItem, findResponseBookmark, saveToLibrary } from "@/lib/library.functions";
 import { getResponseFeedbackBatch, submitResponseFeedback } from "@/lib/feedback.functions";
 import { loadResponseFeedbackBatched } from "@/lib/feedback-batch";
 import { useUser } from "@/components/auth/ClerkSafe";
@@ -86,6 +109,13 @@ import {
   safeBrowserStorage,
 } from "@/lib/principal-browser-storage.mjs";
 
+const browserTools = new Set(["browser_interact", "browser_open_request"]);
+
+const ResponseBrowserCard = lazy(() =>
+  import("./ResponseBrowserCard").then(({ ResponseBrowserCard }) => ({
+    default: ResponseBrowserCard,
+  })),
+);
 const MemorySourcesDialog = lazy(() =>
   import("./MemorySourcesDialog").then(({ MemorySourcesDialog }) => ({
     default: MemorySourcesDialog,
@@ -119,122 +149,10 @@ function cleanAssistantText(text: string): string {
   return text.replace(/\r\n?/g, "\n");
 }
 
-const CONTINUED_WAIT_MS = 8_000;
-const EXTENDED_WAIT_MS = 30_000;
-
-type WaitStage = "initial" | "continued" | "extended";
-
-function waitStageAt(startedAt: number): WaitStage {
-  const elapsed = Math.max(0, Date.now() - startedAt);
-  if (elapsed >= EXTENDED_WAIT_MS) return "extended";
-  if (elapsed >= CONTINUED_WAIT_MS) return "continued";
-  return "initial";
-}
-
-function StreamingStatus({
-  activities,
-  startedAt,
-  onSkipThinking,
-}: {
-  activities?: import("@/lib/chat-store").Activity[];
-  startedAt: number;
-  onSkipThinking?: () => void;
-}) {
-  const [waitStage, setWaitStage] = useState<WaitStage>(() => waitStageAt(startedAt));
-  const [elapsedSeconds, setElapsedSeconds] = useState(() =>
-    Math.max(0, Math.floor((Date.now() - startedAt) / 1000)),
-  );
-  useEffect(() => {
-    const timer = window.setInterval(
-      () => setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000))),
-      1000,
-    );
-    return () => window.clearInterval(timer);
-  }, [startedAt]);
-  useEffect(() => {
-    const elapsed = Math.max(0, Date.now() - startedAt);
-    setWaitStage(waitStageAt(startedAt));
-    const continuedTimer =
-      elapsed < CONTINUED_WAIT_MS
-        ? window.setTimeout(() => setWaitStage("continued"), CONTINUED_WAIT_MS - elapsed)
-        : null;
-    const extendedTimer =
-      elapsed < EXTENDED_WAIT_MS
-        ? window.setTimeout(() => setWaitStage("extended"), EXTENDED_WAIT_MS - elapsed)
-        : null;
-    return () => {
-      if (continuedTimer !== null) window.clearTimeout(continuedTimer);
-      if (extendedTimer !== null) window.clearTimeout(extendedTimer);
-    };
-  }, [startedAt]);
-
-  const active =
-    activities
-      ?.slice()
-      .reverse()
-      .find((activity) => activity.status === "running") ?? null;
-  const tool = (active?.tool ?? "").toLowerCase();
-  let label =
-    waitStage === "extended"
-      ? "Taking a little longer"
-      : waitStage === "continued"
-        ? "Still waiting for the response"
-        : "Preparing reply";
-  if (tool) {
-    if (tool.includes("image")) label = "Creating Image";
-    else if (tool.includes("gmail") || tool.includes("mail")) label = "Checking Gmail";
-    else if (tool.includes("calendar")) label = "Checking Calendar";
-    else if (tool.includes("drive") || tool.includes("file") || tool.includes("read"))
-      label = "Reading documents";
-    else if (tool.includes("memory") || tool.includes("recall")) label = "Searching memory";
-    else if (tool.includes("search") || tool.includes("web") || tool.includes("browse"))
-      label = "Searching the web";
-    else if (tool.includes("write")) label = "Writing draft";
-    else label = active?.label ?? "Working";
-  }
-  if (elapsedSeconds < 1) return null;
-  return (
-    <div
-      className="kova-thinking-indicator flex min-h-8 flex-wrap items-center gap-2 py-1"
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-      data-wait-stage={waitStage}
-    >
-      <details open className="min-w-0 flex-1">
-        <summary className="cursor-pointer text-sm font-medium text-muted-foreground">
-          Thinking · {label}…
-        </summary>
-        <p className="py-2 text-xs text-muted-foreground">
-          Waiting for the model’s response. Tool activity below reflects completed or running
-          operations.
-        </p>
-        <MessageActivityList activities={activities} />
-      </details>
-      {onSkipThinking && (
-        <button
-          type="button"
-          className="rounded-lg px-3 py-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
-          title="Stop this attempt and request a faster answer in Default mode"
-          onClick={onSkipThinking}
-        >
-          Skip
-        </button>
-      )}
-      {elapsedSeconds >= 8 && (
-        <span role="timer" aria-live="off" className="text-xs text-muted-foreground">
-          {elapsedSeconds}s elapsed
-        </span>
-      )}
-    </div>
-  );
-}
-
 function ChatMessageInner({
-  message,
-  streaming,
-  streamingStartedAt,
-  onSkipThinking,
+  message: originalMessage,
+  streaming: generating,
+  voiceReveal,
   onFollowUp,
   interactiveDisabledReason,
   onDraftPrompt,
@@ -252,15 +170,15 @@ function ChatMessageInner({
   onReplaceContent,
   onOpenResult,
   onOpenCanvas,
-  onSelectSuggestion,
+  onAskAttachment,
+  onOpenAttachmentPane,
   showAdvertisement = false,
 }: {
   message: Message;
   showAdvertisement?: boolean;
   streaming?: boolean;
+  voiceReveal?: { ownerId: string; chatId: string; messageId: string; fraction: number } | null;
   /** Request start time survives chat navigation while the response remains active. */
-  streamingStartedAt?: number;
-  onSkipThinking?: () => void;
   /** Executes an explicit editor improvement request. */
   onFollowUp?: (prompt: string) => boolean | void;
   interactiveDisabledReason?: string;
@@ -282,24 +200,63 @@ function ChatMessageInner({
   /** Applies an accepted selection edit / restored version to this message. */
   onReplaceContent?: (messageId: string, nextContent: string) => void;
   onOpenResult?: (
-    result: ResultDescriptor & { canvasSourceKey?: string },
+    result: ResultDescriptor & {
+      canvasSourceKey?: string;
+      file?: ResponseFile;
+      renderMarkdown?: (text: string) => React.ReactNode;
+    },
     trigger?: HTMLElement,
   ) => void;
   onOpenCanvas?: (widget: GenerativeWidget, trigger?: HTMLElement, sourceKey?: string) => void;
-  onSelectSuggestion?: (prompt: string) => void;
+  onOpenAttachmentPane?: () => void;
+  onAskAttachment?: (
+    prompt: string,
+    attachment: Exclude<NonNullable<Message["attachments"]>[number], { kind: "image" }>,
+  ) => boolean;
 }) {
+  const reveal =
+    voiceReveal?.ownerId === userKey &&
+    voiceReveal?.chatId === chatId &&
+    voiceReveal?.messageId === originalMessage.id
+      ? voiceReveal
+      : null;
+  const voiceRevealing = Boolean(reveal);
+  const streaming = generating || voiceRevealing;
+  const words = reveal ? (originalMessage.content.match(/\S+\s*/gu) ?? []) : [];
+  const message = reveal
+    ? {
+        ...originalMessage,
+        content: words.slice(0, Math.ceil(words.length * reveal.fraction)).join(""),
+      }
+    : originalMessage;
   const principal = principalResolved ? browserStoragePrincipal(userKey) : null;
   const principalRef = useRef(principal);
   principalRef.current = principal;
   const lifecycleGenerationRef = useRef(0);
   const { isSignedIn } = useUser();
   const timeFormat = useTimeFormatPreference(userKey, principalResolved);
-  const getFeedbackBatchFn = useServerFn(getResponseFeedbackBatch);
-  const feedbackFn = useServerFn(submitResponseFeedback);
   useEffect(() => {
     lifecycleGenerationRef.current += 1;
-  }, [principal]);
+    return () => {
+      lifecycleGenerationRef.current += 1;
+    };
+  }, [principal, message.id, message.content]);
   const isUser = message.role === "user";
+  const live = useSyncExternalStore(
+    subscribeToLiveBrowserActivity,
+    getLiveBrowserActivity,
+    () => null,
+  );
+  const browserForChat = live?.principal === userKey && live?.conversationId === chatId;
+  const hasLiveBrowser = Boolean(userKey && browserForChat && live?.messageId === message.id);
+  const hasBrowserRequest = message.activities?.some((row) => browserTools.has(row.tool));
+  const hasBrowserActivity = hasLiveBrowser || hasBrowserRequest;
+  const imageAttachments = isUser
+    ? message.attachments?.filter((attachment) => attachment.kind === "image")
+    : undefined;
+  const imageCount = imageAttachments?.length ?? 0;
+  const multipleImages = imageCount > 1;
+  const imageDescription = message.content.trim().slice(0, 120);
   const imageActions = useMemo<ChatImageActions | undefined>(
     () =>
       isSignedIn && principalResolved && userKey && principal && chatId
@@ -326,198 +283,45 @@ function ChatMessageInner({
   };
   const copyFallbackReturnUrlRef = useRef<string | undefined>(undefined);
   useEffect(() => setCopyFallbackOpen(false), [principal, message.id]);
-  const feedbackBaseKey = principalResolved
-    ? principalScopedStorageKey("kova-message-feedback", userKey)
-    : null;
-  const feedbackKey =
-    feedbackBaseKey && message.id ? `${feedbackBaseKey}:${encodeURIComponent(message.id)}` : null;
-  const [feedbackState, setFeedbackState] = useState<{
-    key: string | null;
-    value: "up" | "down" | null;
-  }>({ key: null, value: null });
-  const feedback = feedbackState.key === feedbackKey ? feedbackState.value : null;
-  const [feedbackSaving, setFeedbackSaving] = useState(false);
-  const [feedbackLoadFailed, setFeedbackLoadFailed] = useState(false);
-  const [feedbackReload, setFeedbackReload] = useState(0);
-  const localStreamingStartedAtRef = useRef<number | null>(null);
-  if (!streaming) localStreamingStartedAtRef.current = null;
-  else if (localStreamingStartedAtRef.current === null)
-    localStreamingStartedAtRef.current = Date.now();
-  const resolvedStreamingStartedAt =
-    streamingStartedAt ?? localStreamingStartedAtRef.current ?? Date.now();
   const waitingForFirstToken = Boolean(streaming && !message.content && !message.pendingImage);
-  useEffect(() => {
-    const requestGeneration = lifecycleGenerationRef.current;
-    const requestPrincipal = principal;
-    let cancelled = false;
-    const isCurrent = () =>
-      !cancelled &&
-      requestGeneration === lifecycleGenerationRef.current &&
-      requestPrincipal === principalRef.current;
-
-    if (isUser || !feedbackKey) {
-      setFeedbackState({ key: null, value: null });
-      setFeedbackSaving(false);
-      setFeedbackLoadFailed(false);
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    if (!isSignedIn || !userKey) {
-      let stored: string | null = null;
-      try {
-        stored = safeBrowserStorage("localStorage")?.getItem(feedbackKey) ?? null;
-      } catch {
-        /* Keep guest feedback session-only when browser storage is unavailable. */
-      }
-      setFeedbackState({
-        key: feedbackKey,
-        value: stored === "up" || stored === "down" ? stored : null,
-      });
-      setFeedbackSaving(false);
-      setFeedbackLoadFailed(false);
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    setFeedbackState({ key: feedbackKey, value: null });
-    setFeedbackSaving(true);
-    setFeedbackLoadFailed(false);
-    void (async () => {
-      try {
-        const rating = await loadResponseFeedbackBatched(
-          userKey,
-          message.id,
-          async (messageIds) => {
-            const result = await getFeedbackBatchFn({
-              data: { expectedOwnerId: userKey, messageIds },
-            });
-            return result.ratings;
-          },
-        );
-        if (!isCurrent()) return;
-        setFeedbackState({ key: feedbackKey, value: rating });
-        try {
-          const storage = safeBrowserStorage("localStorage");
-          if (rating) storage?.setItem(feedbackKey, rating);
-          else storage?.removeItem(feedbackKey);
-        } catch {
-          /* The authenticated feedback row remains authoritative. */
-        }
-      } catch {
-        if (isCurrent()) {
-          setFeedbackState({ key: feedbackKey, value: null });
-          setFeedbackLoadFailed(true);
-        }
-      } finally {
-        if (isCurrent()) setFeedbackSaving(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    feedbackKey,
-    feedbackReload,
-    getFeedbackBatchFn,
-    isSignedIn,
-    isUser,
-    message.id,
-    principal,
-    userKey,
-  ]);
-
-  const persistFeedback = async (next: "up" | "down" | null) => {
-    if (!feedbackKey) {
-      toast.error("Your account is still loading. Try again.");
-      return;
-    }
-    const previous = feedback;
-    const requestGeneration = lifecycleGenerationRef.current;
-    const requestPrincipal = principal;
-    const isCurrent = () =>
-      requestGeneration === lifecycleGenerationRef.current &&
-      requestPrincipal === principalRef.current;
-    setFeedbackState({ key: feedbackKey, value: next });
-    setFeedbackSaving(true);
-
-    if (isSignedIn) {
-      if (!userKey) {
-        setFeedbackState({ key: feedbackKey, value: previous });
-        setFeedbackSaving(false);
-        toast.error("Your account is still loading. Try again.");
-        return;
-      }
-      try {
-        await feedbackFn({
-          data: { expectedOwnerId: userKey, messageId: message.id, rating: next },
-        });
-        if (!isCurrent()) return;
-        try {
-          const storage = safeBrowserStorage("localStorage");
-          if (next) storage?.setItem(feedbackKey, next);
-          else storage?.removeItem(feedbackKey);
-        } catch {
-          /* The authenticated feedback row remains authoritative. */
-        }
-        toast.success(next ? "Feedback saved" : "Feedback removed");
-      } catch (error) {
-        if (!isCurrent()) return;
-        setFeedbackState({ key: feedbackKey, value: previous });
-        toast.error(error instanceof Error ? error.message : "Feedback could not be saved.");
-      } finally {
-        if (isCurrent()) setFeedbackSaving(false);
-      }
-      return;
-    }
-
-    let persisted = false;
-    try {
-      const storage = safeBrowserStorage("localStorage");
-      if (next) storage?.setItem(feedbackKey, next);
-      else storage?.removeItem(feedbackKey);
-      persisted = Boolean(storage);
-    } catch {
-      /* The visible rating can remain session-only. */
-    }
-    toast.success(
-      next
-        ? persisted
-          ? "Rating saved on this device"
-          : "Rating applied for this session"
-        : "Rating removed",
-    );
-    setFeedbackSaving(false);
-  };
   const { isMobile } = useLayout();
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
-  const pressTimer = useRef<number | null>(null);
-  const startLongPress = useCallback(() => {
-    if (!isMobile) return;
-    if (pressTimer.current) window.clearTimeout(pressTimer.current);
-    pressTimer.current = window.setTimeout(() => {
-      try {
-        navigator.vibrate?.(12);
-      } catch {
-        /* ignore */
-      }
-      setMobileSheetOpen(true);
-    }, 480);
-  }, [isMobile]);
-  const cancelLongPress = useCallback(() => {
-    if (pressTimer.current) {
-      window.clearTimeout(pressTimer.current);
-      pressTimer.current = null;
-    }
-  }, []);
+  const copyFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (copyFeedbackTimer.current) clearTimeout(copyFeedbackTimer.current);
+    },
+    [principal, message.id],
+  );
 
   const [retryInstruction, setRetryInstruction] = useState("");
   const [retryMenuOpen, setRetryMenuOpen] = useState(false);
   const retryFocusRef = useRef<(() => void) | undefined>(undefined);
   const [saving, setSaving] = useState(false);
+  const bookmarkPending = useRef(false);
   const [saved, setSaved] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const sharingPending = useRef(false);
+  const sharedResponse = useRef<{ key: string; url: string } | null>(null);
+  const [copyFallbackText, setCopyFallbackText] = useState<string | null>(null);
+  useEffect(() => {
+    let ids: string[] = [];
+    bookmarkPending.current = false;
+    setSaving(false);
+    try {
+      ids = JSON.parse(
+        safeBrowserStorage("localStorage")?.getItem(
+          principalScopedStorageKey("kovagpt-saved-message-ids", userKey) ?? "",
+        ) || "[]",
+      );
+    } catch {
+      /* Storage is optional. */
+    }
+    setSaved(principalResolved && Array.isArray(ids) && ids.includes(message.id));
+    sharingPending.current = false;
+    setSharing(false);
+    sharedResponse.current = null;
+  }, [principal, principalResolved, userKey, message.id]);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorMode, setEditorMode] = useState<"edit" | "preview">("edit");
   const [selectionTarget, setSelectionTarget] = useState<{
@@ -578,9 +382,23 @@ function ChatMessageInner({
       sourcesReturnFocusRef.current = null;
     };
   }, [closeSources, sourcesContextKey]);
+  useEffect(() => {
+    if (!sourcesOpen) return;
+    const onOtherSource = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== sourcesContextKey) {
+        sourcesReturnFocusRef.current = null;
+        closeSources();
+      }
+    };
+    window.addEventListener("kova:open-source-inspector", onOtherSource);
+    return () => window.removeEventListener("kova:open-source-inspector", onOtherSource);
+  }, [sourcesOpen, sourcesContextKey, closeSources]);
   const openSources = useCallback(
     (trigger: HTMLElement | null, id: string | null = null) => {
       if (!principalResolved || !message.sources?.length) return;
+      window.dispatchEvent(
+        new CustomEvent("kova:open-source-inspector", { detail: sourcesContextKey }),
+      );
       const session = { key: sourcesContextKey, trigger, openedUrl: window.location.href };
       sourcesReturnFocusRef.current = session;
       setSourcesSession(session);
@@ -592,6 +410,12 @@ function ChatMessageInner({
     (id: string, trigger: HTMLButtonElement) => openSources(trigger, id),
     [openSources],
   );
+  type ExternalSource = { session: typeof sourcesSession; url: string };
+  const [externalSource, setExternalSource] = useState<ExternalSource | null>(null);
+  const externalUrl =
+    externalSource && externalSource.session === sourcesSession && sourcesOpen
+      ? externalSource.url
+      : null;
   const [memoryOpenFor, setMemoryOpenFor] = useState<string | null>(null);
   const memorySources =
     principalResolved && !isUser
@@ -680,6 +504,8 @@ function ChatMessageInner({
   );
 
   const saveFn = useServerFn(saveToLibrary);
+  const findBookmark = useServerFn(findResponseBookmark);
+  const deleteBookmark = useServerFn(deleteLibraryItem);
   const saveImageFn = useServerFn(saveImageToLibrary);
   const imageSaveIds = useRef(new Map<string, string>());
   const saveResponseImage = useCallback(
@@ -714,10 +540,6 @@ function ChatMessageInner({
       setSaved(false);
       setCopied(false);
       setCopyFallbackOpen(false);
-      setFeedbackSaving(Boolean(isSignedIn && !isUser));
-      setFeedbackLoadFailed(false);
-      setFeedbackState({ key: feedbackKey, value: null });
-      setFeedbackReload((current) => current + 1);
       setEditorOpen(false);
       responseDraftFocusRef.current = null;
       setSelectionAskOpen(false);
@@ -734,39 +556,61 @@ function ChatMessageInner({
       setMemoryOpenFor(null);
       memoryReturnFocusRef.current = null;
       setMobileSheetOpen(false);
-      cancelLongPress();
     };
     window.addEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, reset);
     return () => window.removeEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, reset);
-  }, [
-    cancelLongPress,
-    closeSources,
-    feedbackKey,
-    isSignedIn,
-    isUser,
-    principal,
-    principalResolved,
-    userKey,
-  ]);
+  }, [closeSources, isSignedIn, isUser, principal, principalResolved, userKey]);
 
   const cleanedResponse = useMemo(
     () => (isUser ? "" : cleanAssistantText(message.content)),
     [isUser, message.content],
   );
-  const chartParts = useMemo(() => extractCharts(cleanedResponse), [cleanedResponse]);
   const canvasParts = useMemo(
     () => (isUser || streaming ? [] : splitGenerativeContent(cleanedResponse)),
     [cleanedResponse, isUser, streaming],
   );
   const hasWidget = canvasParts.some((part) => part.kind === "widget");
+  // Steps recorded with their position show between the paragraphs they happened around.
+  const replySegments = useMemo(
+    () => (isUser || hasWidget ? null : segmentReply(message.content, message.activities)),
+    [hasWidget, isUser, message.activities, message.content],
+  );
+  const [expandSteps, setExpandSteps] = useState(false);
   // Validated kova-interactive blocks render as native controls; everything else
   // (including malformed or still-streaming blocks) stays ordinary markdown.
   const submitInteractive = onFollowUp ?? undefined;
-  const renderResponseText = (text: string, key: React.Key | undefined) => {
+  const responseFiles = useMemo(
+    () => (isUser ? [] : extractResponseFiles(message.content)),
+    [isUser, message.content],
+  );
+  const openFile = useCallback(
+    (file: ResponseFile, trigger?: HTMLElement) => {
+      onOpenResult?.(
+        {
+          ...fileResultDescriptor(message.id, file),
+          renderMarkdown: (text: string) => (
+            <ResponseMarkdown boxLongProse={false}>{text}</ResponseMarkdown>
+          ),
+        },
+        trigger,
+      );
+    },
+    [message.id, onOpenResult],
+  );
+  // Charts, files and step groups split a reply into pieces; footnote definitions travel
+  // with every piece that cites them so references stay linked.
+  const footnoteDefinitions = (message.content.match(/^\[\^[^\]\s]+\]:.*$/gmu) ?? []).join("\n");
+  const renderResponseText = (raw: string, key: React.Key | undefined) => {
+    const text =
+      footnoteDefinitions && /\[\^[^\]\s]+\](?!:)/u.test(raw) && !/^\[\^[^\]\s]+\]:/mu.test(raw)
+        ? `${raw}\n\n${footnoteDefinitions}`
+        : raw;
     const parts = isUser || streaming ? [] : splitInteractiveContent(text);
     const markdown = (value: string, k?: React.Key) => (
       <ResponseMarkdown
         key={k}
+        onOpenFile={onOpenResult ? openFile : undefined}
+        fileInterrupted={!streaming}
         sources={message.sources}
         onSourceClick={openSource}
         onSaveImage={saveResponseImage}
@@ -777,12 +621,13 @@ function ChatMessageInner({
     );
     if (!parts.some((part) => part.kind === "interactive")) return markdown(text, key);
     return (
-      <div key={key} className="space-y-1">
+      <div key={key} className="space-y-2">
         {parts.map((part, i) =>
           part.kind === "interactive" ? (
             <InteractiveBlock
               key={`i${i}:${part.block.id}`}
               block={part.block}
+              ownerId={isSignedIn && principalResolved ? (userKey ?? undefined) : undefined}
               storageKey={
                 temporary
                   ? null
@@ -793,6 +638,32 @@ function ChatMessageInner({
             />
           ) : part.text.trim() ? (
             markdown(part.text, `t${i}`)
+          ) : null,
+        )}
+      </div>
+    );
+  };
+  const renderResponseSection = (content: string, section: number) => {
+    const parts = extractCharts(content);
+    if (!parts.some((part) => part.kind !== "text")) {
+      return renderResponseText(content, section === 0 ? undefined : section);
+    }
+    return (
+      <div key={section} className="space-y-2">
+        {parts.map((part, index) =>
+          part.kind === "chart" ? (
+            <Suspense
+              key={index}
+              fallback={<p className="text-sm text-muted-foreground">Preparing chart…</p>}
+            >
+              <ChatChart spec={part.spec} scope={`${principal}:${message.id}`} onAsk={onFollowUp} />
+            </Suspense>
+          ) : part.kind === "chart-unavailable" ? (
+            <p key={index} role="status" className="text-sm text-muted-foreground">
+              {streaming ? "Preparing chart…" : "The chart data could not be rendered."}
+            </p>
+          ) : part.value.trim() ? (
+            renderResponseText(part.value, section === 0 ? index : `${section}:${index}`)
           ) : null,
         )}
       </div>
@@ -848,14 +719,25 @@ function ChatMessageInner({
   );
 
   const copy = async () => {
+    setCopyFallbackText(null);
     rememberCopyTrigger();
     const generation = lifecycleGenerationRef.current;
     const requestPrincipal = principal;
 
     try {
-      await navigator.clipboard.writeText(message.content);
+      await navigator.clipboard.writeText(
+        message.voiceAcknowledgment
+          ? `${message.voiceAcknowledgment}\n\n${message.content}`
+          : message.content,
+      );
+      if (
+        generation !== lifecycleGenerationRef.current ||
+        requestPrincipal !== principalRef.current
+      )
+        return;
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyFeedbackTimer.current) clearTimeout(copyFeedbackTimer.current);
+      copyFeedbackTimer.current = setTimeout(() => setCopied(false), isMobile ? 1200 : 2000);
     } catch {
       if (
         generation !== lifecycleGenerationRef.current ||
@@ -868,25 +750,57 @@ function ChatMessageInner({
   };
 
   const share = async () => {
-    const text = message.content;
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share({ text, title: "KovaGPT response" });
-        return;
-      } catch {
-        /* Fall back to copying unless the browser completed a share. */
-      }
-    }
+    if (!principalResolved || !isSignedIn || !userKey || temporary || sharingPending.current)
+      return;
+    const generation = lifecycleGenerationRef.current;
+    const owner = principal;
+    const active = () =>
+      generation === lifecycleGenerationRef.current && owner === principalRef.current;
+    const key = JSON.stringify([principal, chatId, message.id, message.content]);
+    sharingPending.current = true;
+    setSharing(true);
+    rememberCopyTrigger();
     try {
-      await navigator.clipboard.writeText(text);
-      toast.success("Response copied to clipboard");
-    } catch {
-      toast.error("Couldn't share");
+      let url = sharedResponse.current?.key === key ? sharedResponse.current.url : null;
+      if (!url) {
+        const response = await fetchWithTimeoutAuthenticated("/api/chat-share", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Kova-Owner": userKey },
+          body: JSON.stringify({
+            title: "KovaGPT response",
+            messages: [{ role: "assistant", content: message.content }],
+          }),
+        });
+        if (!active()) return;
+        const data = await response.json();
+        if (!response.ok) throw new Error("The public link could not be created. Try again.");
+        if (typeof data.path !== "string" || !/^\/share\/[0-9a-f]{64}$/u.test(data.path))
+          throw new Error("The share service returned an invalid link.");
+        url = new URL(data.path, window.location.origin).href;
+        sharedResponse.current = { key, url };
+      }
+      if (!active()) return;
+      try {
+        await navigator.clipboard.writeText(url);
+        if (active()) toast.success("Public view-only link copied");
+      } catch {
+        if (!active()) return;
+        setCopyFallbackText(url);
+        setCopyFallbackOpen(true);
+      }
+    } catch (error) {
+      if (active())
+        toast.error(error instanceof Error ? error.message : "Could not share response");
+    } finally {
+      if (active()) {
+        sharingPending.current = false;
+        setSharing(false);
+      }
     }
   };
 
   const saveItem = async () => {
-    if (saving) return;
+    if (bookmarkPending.current) return;
     // Guests can save to a local-only library while signed-in users persist through Supabase.
     const dedupKey = principalResolved
       ? principalScopedStorageKey("kovagpt-saved-message-ids", userKey)
@@ -902,70 +816,103 @@ function ChatMessageInner({
       requestPrincipal === principalRef.current;
     let savedIds: string[];
     try {
-      savedIds = JSON.parse(safeBrowserStorage("localStorage")?.getItem(dedupKey) || "[]");
+      const stored: unknown = JSON.parse(
+        safeBrowserStorage("localStorage")?.getItem(dedupKey) || "[]",
+      );
+      savedIds = Array.isArray(stored)
+        ? stored.filter((id): id is string => typeof id === "string")
+        : [];
     } catch {
       savedIds = [];
     }
-    if (message.id && savedIds.includes(message.id)) {
-      setSaved(true);
-      toast.info("Already in your Library.");
-      setTimeout(() => setSaved(false), 2000);
-      return;
-    }
+    const updateBookmark = (value: boolean) => {
+      try {
+        const storage = safeBrowserStorage("localStorage");
+        const stored: unknown = JSON.parse(storage?.getItem(dedupKey) || "[]");
+        const ids = Array.isArray(stored) ? stored.filter((id) => id !== message.id) : [];
+        if (value) ids.push(message.id);
+        storage?.setItem(dedupKey, JSON.stringify(ids.slice(-500)));
+      } catch {
+        /* Storage is optional for server-backed Library items. */
+      }
+      setSaved(value);
+    };
+    bookmarkPending.current = true;
     setSaving(true);
     try {
+      const wasSaved = savedIds.includes(message.id);
+      const guestLibrary = isSignedIn ? null : await import("@/lib/guest-library");
+      const guestItems = guestLibrary?.loadGuestLibrary() ?? [];
+      const guestItem = guestItems.find((item) => item.response_message_id === message.id);
+      const legacyGuestItems =
+        wasSaved && !guestItem
+          ? guestItems.filter(
+              (item) =>
+                !item.response_message_id &&
+                item.source === "chat" &&
+                (item.item_type === "code" || item.item_type === "chat_artifact") &&
+                item.content_text === message.content,
+            )
+          : [];
+      if (legacyGuestItems.length > 1)
+        throw new Error(
+          "Multiple older saves match this reply. Remove the intended one from Library.",
+        );
+      const bookmarkId =
+        isSignedIn && userKey
+          ? await findBookmark({
+              data: {
+                ownerId: userKey,
+                messageId: message.id,
+                ...(wasSaved &&
+                  message.content.length <= 300_000 && { legacyContent: message.content }),
+              },
+            })
+          : (guestItem ?? legacyGuestItems[0])?.id;
+      if (!isCurrent()) return;
+      if (bookmarkId) {
+        if (guestLibrary) guestLibrary.deleteGuestItem(bookmarkId);
+        else if (userKey)
+          await deleteBookmark({ data: { id: bookmarkId, expectedOwnerId: userKey } });
+        if (!isCurrent()) return;
+        updateBookmark(false);
+        toast.success("Removed from Library");
+        return;
+      }
       const content = message.content.trim();
       if (content.length > (isSignedIn ? 300_000 : 100_000))
         throw new Error(
           "This response is too large for Library. Open the result and export the complete text instead.",
         );
       const codeRatio = (content.match(/```/g)?.length ?? 0) >= 2;
-      let title: string;
-      if (codeRatio) title = "Saved code response";
-      else if (content.length > 1200) title = "Saved writing draft";
-      else {
-        const firstSentence = content.split(/(?<=[.!?])\s+/)[0] ?? content;
-        const words = firstSentence.replace(/\s+/g, " ").split(" ").slice(0, 10).join(" ");
-        title = words ? words.slice(0, 120) : "Saved chat response";
-      }
+      const title = libraryTitleFromResponse(content);
       const payload = {
         title,
         item_type: (codeRatio ? "code" : "chat_artifact") as "code" | "chat_artifact",
         source: "chat" as const,
         content_text: message.content,
       };
-      if (isSignedIn) await saveFn({ data: payload });
-      else {
-        const { saveGuestItem, loadGuestLibrary } = await import("@/lib/guest-library");
-        if (!isCurrent()) return;
-        const item = saveGuestItem(payload);
-        if (!loadGuestLibrary().some((savedItem) => savedItem.id === item.id))
+      if (guestLibrary) {
+        const item = guestLibrary.saveGuestItem({ ...payload, responseMessageId: message.id });
+        if (!guestLibrary.loadGuestLibrary().some((savedItem) => savedItem.id === item.id))
           throw new Error(
             "Library could not save on this device. Your response is preserved; copy or export it instead.",
           );
+      } else if (userKey) {
+        await saveFn({
+          data: { ...payload, expectedOwnerId: userKey, responseMessageId: message.id },
+        });
       }
       if (!isCurrent()) return;
-      if (message.id) {
-        try {
-          savedIds.push(message.id);
-          safeBrowserStorage("localStorage")?.setItem(
-            dedupKey,
-            JSON.stringify(savedIds.slice(-500)),
-          );
-        } catch {
-          /* ignore */
-        }
-      }
-      setSaved(true);
+      updateBookmark(true);
       toast.success("Saved to Library");
-      if (artifactKind === "writing") openResult();
-      setTimeout(() => {
-        if (isCurrent()) setSaved(false);
-      }, 2000);
     } catch (error) {
       if (isCurrent()) toast.error(error instanceof Error ? error.message : "Could not save");
     } finally {
-      if (isCurrent()) setSaving(false);
+      if (isCurrent()) {
+        bookmarkPending.current = false;
+        setSaving(false);
+      }
     }
   };
 
@@ -975,6 +922,7 @@ function ChatMessageInner({
       data-message-id={message.id}
       data-message-role={message.role}
       data-ui-reference="chatgpt-message"
+      data-streaming={streaming || undefined}
       className="kova-message group w-full px-4 py-3 text-base leading-[26px] sm:px-6 lg:px-8"
       aria-label={isUser ? "Your message" : "KovaGPT response"}
     >
@@ -982,25 +930,31 @@ function ChatMessageInner({
         <div className="mx-auto flex w-full kova-message-reading-column justify-end">
           <div className="kova-user-message-group flex min-w-0 flex-col items-end">
             {message.attachments && message.attachments.length > 0 && (
-              <div className="flex flex-wrap gap-2 mb-2 justify-end">
-                {message.attachments
-                  .filter(
-                    (attachment): attachment is Extract<typeof attachment, { kind: "image" }> =>
-                      attachment.kind === "image",
-                  )
-                  .map((attachment, index) => (
-                    <ChatImage
-                      key={index}
-                      src={attachment.dataUrl}
-                      alt={
-                        message.content?.trim()
-                          ? `User-uploaded image: ${message.content.slice(0, 120)}`
-                          : "User-uploaded image attached to message"
-                      }
-                      actions={imageActions}
-                      imageClassName="max-h-64 max-w-full rounded-2xl border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    />
-                  ))}
+              <div className="flex max-w-full flex-wrap gap-2 mb-2 justify-end">
+                {imageAttachments?.length ? (
+                  <div
+                    className="kova-message-image-group"
+                    data-multiple={multipleImages ? "true" : undefined}
+                    role={multipleImages ? "group" : undefined}
+                    aria-label={multipleImages ? "Attached images" : undefined}
+                  >
+                    {imageAttachments.map((attachment, index) => (
+                      <ChatImage
+                        key={index}
+                        src={attachment.dataUrl}
+                        alt={
+                          multipleImages
+                            ? `Attached image ${index + 1} of ${imageCount}`
+                            : imageDescription
+                              ? `User-uploaded image: ${imageDescription}`
+                              : "User-uploaded image attached to message"
+                        }
+                        actions={imageActions}
+                        imageClassName="max-h-64 max-w-full rounded-2xl border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      />
+                    ))}
+                  </div>
+                ) : null}
                 {message.attachments
                   .filter((attachment) => attachment.kind !== "image")
                   .map((attachment) =>
@@ -1009,19 +963,16 @@ function ChatMessageInner({
                         key={attachment.libraryItemId}
                         attachment={attachment}
                         ownerId={principalResolved && isSignedIn ? userKey : null}
+                        onOpenPane={onOpenAttachmentPane}
+                        onAsk={onAskAttachment && ((prompt) => onAskAttachment(prompt, attachment))}
                       />
                     ) : (
-                      <span
+                      <ChatTextAttachment
                         key={`${attachment.name}:${attachment.size ?? 0}`}
-                        className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-lg border border-border/70 bg-muted/55 px-3 py-2 text-xs text-foreground"
-                        title={attachment.name}
-                      >
-                        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <span className="max-w-48 truncate">{attachment.name}</span>
-                        <span className="shrink-0 text-[10px] uppercase text-muted-foreground">
-                          Attached
-                        </span>
-                      </span>
+                        attachment={attachment}
+                        onOpenPane={onOpenAttachmentPane}
+                        onAsk={onAskAttachment && ((prompt) => onAskAttachment(prompt, attachment))}
+                      />
                     ),
                   )}
               </div>
@@ -1040,12 +991,38 @@ function ChatMessageInner({
       ) : (
         <div className="kova-assistant-message mx-auto flex kova-message-reading-column items-start justify-start">
           <div className="flex-1 min-w-0 min-h-8 [[data-sidebar=closed]_&]:min-h-9 flex flex-col justify-center select-text">
+            {!streaming && typeof message.workedMs === "number" ? (
+              replySegments ? (
+                <button
+                  type="button"
+                  className="kova-response-work-time"
+                  aria-expanded={expandSteps}
+                  onClick={() => setExpandSteps((open) => !open)}
+                >
+                  Worked for {formatResponseTime(message.workedMs / 1000)}
+                  <ChevronDown aria-hidden="true" className="kova-response-work-chevron" />
+                </button>
+              ) : (
+                <p className="kova-response-work-time">
+                  Worked for {formatResponseTime(message.workedMs / 1000)}
+                </p>
+              )
+            ) : null}
+            {streaming && !message.pendingImage && !replySegments ? (
+              <LiveThinking startedAt={message.createdAt} activities={message.activities} />
+            ) : null}
             {message.activities
               ?.filter((activity) => activity.tool === "scheduled_task")
               .map((activity, index) => (
                 <TaskCreatedBubble key={`schedule-${index}`} activity={activity} />
               ))}
-            {!waitingForFirstToken && <MessageActivityList activities={message.activities} />}
+            {!streaming &&
+              !replySegments &&
+              (responseFiles.some((file) => file.complete) ? (
+                <ResponseActivitySummary activities={message.activities} files={responseFiles} />
+              ) : (
+                <MessageActivityList activities={message.activities} />
+              ))}
             {message.pendingConfirms?.map((confirm) => (
               <ToolConfirmCard
                 key={confirm.actionId}
@@ -1053,27 +1030,23 @@ function ChatMessageInner({
                 onUpdate={(next) => onUpdatePendingConfirm?.(message.id, next)}
               />
             ))}
-            <div ref={bodyRef} className="prose-chat">
+            <div
+              ref={bodyRef}
+              className="prose-chat"
+              data-waiting-for-response={waitingForFirstToken || undefined}
+              data-voice-reveal={voiceRevealing && !waitingForFirstToken ? true : undefined}
+            >
+              {!isUser && message.voiceAcknowledgment && (
+                <p data-voice-acknowledgment>{message.voiceAcknowledgment}</p>
+              )}
               {message.pendingImage && !message.content ? (
-                <div
-                  role="status"
-                  className="flex min-h-24 items-center gap-3 rounded-xl border border-border bg-muted p-4"
-                >
-                  <ImageIcon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>Generating image…</span>
-                </div>
-              ) : waitingForFirstToken ? (
-                <StreamingStatus
-                  activities={message.activities}
-                  startedAt={resolvedStreamingStartedAt}
-                  onSkipThinking={onSkipThinking}
-                />
+                <ChatLoadingIndicator label="Generating image" />
+              ) : waitingForFirstToken && !replySegments ? (
+                <ChatLoadingIndicator label="Waiting for response" />
               ) : (
                 (() => {
-                  const hasChart = chartParts.some((part) => part.kind === "chart");
                   const markdown = hasWidget ? (
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                       {canvasParts.map((part, index) =>
                         part.kind === "widget" ? (
                           <GenerativeCanvas
@@ -1108,24 +1081,32 @@ function ChatMessageInner({
                             }
                           />
                         ) : part.text.trim() ? (
-                          renderResponseText(part.text, index)
+                          renderResponseSection(part.text, index)
                         ) : null,
                       )}
                     </div>
-                  ) : hasChart ? (
-                    <div className="space-y-2">
-                      {chartParts.map((part, index) =>
-                        part.kind === "chart" ? (
-                          <Suspense key={index} fallback={null}>
-                            <ChatChart spec={part.spec} />
-                          </Suspense>
-                        ) : part.value.trim() ? (
-                          renderResponseText(part.value, index)
+                  ) : replySegments ? (
+                    <div className="kova-reply-segments">
+                      {replySegments.map((segment, index) =>
+                        segment.kind === "group" ? (
+                          <ActivityGroup
+                            key={`g${segment.at}:${expandSteps}`}
+                            activities={segment.activities}
+                            defaultOpen={expandSteps}
+                          />
+                        ) : segment.text.trim() ? (
+                          <div key={`t${index}`}>
+                            {renderResponseSection(cleanAssistantText(segment.text), index)}
+                          </div>
                         ) : null,
                       )}
+                      {/* Tool steps can arrive before any words; keep the single loader until text starts. */}
+                      {waitingForFirstToken ? (
+                        <ChatLoadingIndicator label="Waiting for response" />
+                      ) : null}
                     </div>
                   ) : (
-                    renderResponseText(cleanedResponse, undefined)
+                    renderResponseSection(cleanedResponse, 0)
                   );
                   if (responseChip)
                     return (
@@ -1141,8 +1122,22 @@ function ChatMessageInner({
                   return markdown;
                 })()
               )}
-              {streaming && message.content && <span className="cursor-blink" />}
+              {streaming &&
+                !voiceRevealing &&
+                message.content &&
+                replySegments?.at(-1)?.kind !== "group" && <span className="cursor-blink" />}
             </div>
+            {isSignedIn && principalResolved && userKey && hasBrowserActivity && (
+              <Suspense fallback={null}>
+                <ResponseBrowserCard
+                  key={`${userKey}:${message.id}`}
+                  activities={message.activities}
+                  ownerId={userKey}
+                  chatId={chatId}
+                  messageId={message.id}
+                />
+              </Suspense>
+            )}
             {!streaming && message.generationStatus === "stopped" && (
               <div
                 className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"
@@ -1165,6 +1160,27 @@ function ChatMessageInner({
         </div>
       )}
       <div className="mx-auto kova-message-reading-column">
+        {!isUser && !streaming && principalResolved && !!message.sources?.length && (
+          <button
+            ref={sourcesPillRef}
+            type="button"
+            className="kova-response-sources-pill"
+            aria-haspopup="dialog"
+            aria-expanded={sourcesOpen}
+            onClick={(event) => openSources(event.currentTarget)}
+          >
+            <span className="kova-response-source-stack" aria-hidden="true">
+              {message.sources.slice(0, 3).map((source) => (
+                <ResponseSourceIcon
+                  key={source.id}
+                  hostname={source.domain}
+                  className="kova-response-source-icon"
+                />
+              ))}
+            </span>
+            {message.sources.length} {message.sources.length === 1 ? "Source" : "Sources"}
+          </button>
+        )}
         <div className={isUser ? "flex justify-end" : "flex justify-start"}>
           {!streaming && !isUser && message.content && (
             <div
@@ -1172,317 +1188,94 @@ function ChatMessageInner({
               role="toolbar"
               aria-label="Response actions"
             >
-              {isSignedIn &&
-                principalResolved &&
-                userKey &&
-                chatId &&
-                !temporary &&
-                !message.generationStatus &&
-                !message.pendingImage && (
-                  <ResponseSpeechButton
-                    ownerId={userKey}
-                    chatId={chatId}
-                    messageId={message.id}
-                    content={message.content}
-                  />
+              <button
+                type="button"
+                onClick={() => void copy()}
+                className="kova-message-icon-action"
+                aria-label={copied ? "Copied" : "Copy response"}
+                title="Copy response"
+              >
+                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              </button>
+              <ResponseSpeechButton
+                ownerId={userKey ?? ""}
+                chatId={chatId ?? ""}
+                messageId={message.id}
+                content={message.content}
+                disabled={
+                  !isSignedIn ||
+                  !principalResolved ||
+                  !userKey ||
+                  !chatId ||
+                  !!message.generationStatus ||
+                  !!message.pendingImage
+                }
+              />
+              <button
+                type="button"
+                className="kova-message-icon-action"
+                aria-label="Share response"
+                title="Copy public view-only link"
+                disabled={sharing || !principalResolved || !isSignedIn || !userKey || temporary}
+                onClick={() => void share()}
+              >
+                {sharing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Share2 className="h-4 w-4" />
                 )}
-              {memorySources && (
+              </button>
+              <button
+                type="button"
+                onClick={() => void saveItem()}
+                disabled={saving}
+                className="kova-message-icon-action"
+                aria-label={saved ? "Remove from Library" : "Save to Library"}
+                aria-pressed={saved}
+                title={saved ? "Remove from Library" : "Save to Library"}
+              >
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Bookmark className={`h-4 w-4 ${saved ? "fill-current" : ""}`} />
+                )}
+              </button>
+              {isMobile ? (
                 <button
+                  ref={responseMoreRef}
                   type="button"
-                  onClick={(event) => {
-                    memoryReturnFocusRef.current = event.currentTarget;
-                    memoryReturnUrlRef.current = window.location.href;
-                    setMemoryOpenFor(memoryKey);
-                  }}
-                  className="shrink-0 rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+                  className="kova-message-icon-action"
+                  aria-label="More actions"
+                  aria-haspopup="dialog"
+                  onClick={() => setMobileSheetOpen(true)}
                 >
-                  Memory provided ({memorySources.sources.length})
+                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                 </button>
-              )}
-              {message.sources?.length ? (
-                <button
-                  type="button"
-                  ref={sourcesPillRef}
-                  onClick={(event) => {
-                    if (sourcesOpen) closeSources();
-                    else openSources(event.currentTarget);
-                  }}
-                  className="kova-message-source-toggle inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  aria-expanded={sourcesOpen}
-                  aria-controls={`message-sources-${message.id}`}
-                >
-                  <Globe className="h-3.5 w-3.5" />
-                  {message.sources.length} {message.sources.length === 1 ? "source" : "sources"}
-                </button>
-              ) : null}
-              {feedbackLoadFailed && (
-                <button
-                  type="button"
-                  aria-label="Retry loading response feedback"
-                  title="Retry loading response feedback"
-                  className="kova-message-icon-action text-muted-foreground hover:bg-accent"
-                  onClick={() => setFeedbackReload((current) => current + 1)}
-                >
-                  <RefreshCw className="h-4 w-4" />
-                </button>
-              )}
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={copy}
-                      className="kova-message-icon-action inline-flex items-center justify-center text-muted-foreground hover:text-foreground p-1.5 rounded-lg hover:bg-accent transition-colors duration-100"
-                      aria-label={copied ? "Copied" : "Copy response"}
-                    >
-                      {copied ? (
-                        <Check className="w-4 h-4 text-[color:var(--kova-blue)] animate-check-pop" />
-                      ) : (
-                        <Copy className="w-4 h-4" />
-                      )}
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>{copied ? "Copied" : "Copy response"}</TooltipContent>
-                </Tooltip>
-
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={() => void persistFeedback(feedback === "up" ? null : "up")}
-                      disabled={feedbackSaving || feedbackLoadFailed}
-                      className={`kova-message-icon-action inline-flex items-center justify-center p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${
-                        feedback === "up" ? "bg-accent text-white" : ""
-                      }`}
-                      aria-label="Good response"
-                      aria-pressed={feedback === "up"}
-                    >
-                      <ThumbsUp className={`h-4 w-4 ${feedback === "up" ? "fill-current" : ""}`} />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>Good response</TooltipContent>
-                </Tooltip>
-
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={() => void persistFeedback(feedback === "down" ? null : "down")}
-                      disabled={feedbackSaving || feedbackLoadFailed}
-                      className={`kova-message-icon-action inline-flex items-center justify-center p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${
-                        feedback === "down" ? "bg-accent text-white" : ""
-                      }`}
-                      aria-label="Bad response"
-                      aria-pressed={feedback === "down"}
-                    >
-                      <ThumbsDown
-                        className={`h-4 w-4 ${feedback === "down" ? "fill-current" : ""}`}
-                      />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>Bad response</TooltipContent>
-                </Tooltip>
-
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={() => void saveItem()}
-                      disabled={saving}
-                      className="kova-message-icon-action"
-                      aria-label={
-                        saved
-                          ? "Saved to Library"
-                          : saving
-                            ? "Saving to Library"
-                            : "Save to Library"
-                      }
-                    >
-                      {saving ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : saved ? (
-                        <Check className="h-4 w-4" />
-                      ) : (
-                        <Bookmark className="h-4 w-4" />
-                      )}
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {saved ? "Saved to Library" : saving ? "Saving to Library" : "Save to Library"}
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-
-              {email && (
+              ) : (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground bg-accent hover:bg-accent/80 px-2.5 py-1.5 rounded-full transition-colors"
-                      title="Open email draft"
-                      aria-label="Open email draft"
-                    >
-                      <Mail className="w-3.5 h-3.5" />
-                      <span>Open email draft</span>
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-56">
-                    <div className="px-2 py-1.5 text-[11px] text-muted-foreground">
-                      Choose where to open a draft. Add recipients before sending.
-                    </div>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={async () => {
-                        await openEmailCompose("gmail", email.subject, email.body);
-                        toast.success("Opening Gmail compose");
-                      }}
-                    >
-                      <Mail className="w-4 h-4 mr-2" /> Open in Gmail
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={async () => {
-                        await openEmailCompose("outlook", email.subject, email.body);
-                        toast.success("Opening Outlook compose");
-                      }}
-                    >
-                      <Mail className="w-4 h-4 mr-2" /> Open in Outlook
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-
-              <button
-                type="button"
-                className="kova-message-icon-action text-muted-foreground hover:bg-accent"
-                aria-label="Share response"
-                title="Share response"
-                onClick={() => void share()}
-              >
-                <Share2 className="h-4 w-4" />
-              </button>
-              {onRetry && (
-                <DropdownMenu open={retryMenuOpen} onOpenChange={setRetryMenuOpen}>
-                  <DropdownMenuTrigger asChild>
-                    <button
+                      ref={responseMoreRef}
                       type="button"
-                      className="kova-message-icon-action text-muted-foreground hover:bg-accent"
-                      aria-label="Try again"
-                      title="Try again"
+                      className="kova-message-icon-action"
+                      title="More actions"
+                      aria-label="More actions"
                     >
-                      <RefreshCw className="h-4 w-4" />
+                      <MoreHorizontal className="h-4 w-4" />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="start"
-                    className="kova-response-retry-menu"
-                    onCloseAutoFocus={(event) => {
-                      if (!retryFocusRef.current) return;
-                      event.preventDefault();
-                      const focus = retryFocusRef.current;
-                      retryFocusRef.current = undefined;
-                      focus();
-                    }}
-                  >
-                    {onDraftPrompt && (
-                      <form
-                        className="kova-response-change-draft"
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          if (!retryInstruction.trim()) return;
-                          retryFocusRef.current =
-                            onDraftPrompt(
-                              `Change the previous response: ${retryInstruction.trim()}`,
-                            ) ?? undefined;
-                          setRetryInstruction("");
-                          setRetryMenuOpen(false);
-                        }}
-                      >
-                        <input
-                          aria-label="Ask to change response"
-                          placeholder="Ask to change response"
-                          value={retryInstruction}
-                          onChange={(event) => setRetryInstruction(event.target.value)}
-                          onKeyDown={(event) => event.stopPropagation()}
-                        />
-                        <button
-                          type="submit"
-                          aria-label="Add change to draft"
-                          disabled={!retryInstruction.trim()}
-                        >
-                          <ArrowUp className="h-4 w-4" />
-                        </button>
-                      </form>
-                    )}
-                    <DropdownMenuItem onSelect={() => onRetry()}>
-                      <RefreshCw className="h-4 w-4" /> Try again
-                      {userTier === "free" && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <Brain className="h-4 w-4" />
-                          <span>Thinking</span>
-                        </>
-                      )}
+                  <DropdownMenuContent align="start" className="kova-response-menu w-60">
+                    <DropdownMenuItem onSelect={() => onRetry?.()} disabled={!onRetry}>
+                      <RefreshCw className="mr-2 h-4 w-4" />
+                      Try again
                     </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => onRetry({ webSearch: false })}>
-                      <Globe className="h-4 w-4" /> Don’t search the web
+                    <DropdownMenuItem onSelect={() => onBranch?.()} disabled={!onBranch}>
+                      <GitBranch className="mr-2 h-4 w-4" />
+                      Branch into new chat
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    ref={responseMoreRef}
-                    className="kova-message-icon-action inline-flex items-center justify-center text-muted-foreground hover:text-foreground p-1.5 rounded-lg hover:bg-accent"
-                    title="More actions"
-                    aria-label="More actions"
-                  >
-                    <MoreHorizontal className="w-4 h-4" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="start"
-                  className="kova-response-menu w-60"
-                  onCloseAutoFocus={(event) => {
-                    const focusDraft = responseDraftFocusRef.current;
-                    if (focusDraft) {
-                      responseDraftFocusRef.current = null;
-                      event.preventDefault();
-                      focusDraft();
-                      return;
-                    }
-                    if (memoryReviewOpeningRef.current) {
-                      memoryReviewOpeningRef.current = false;
-                      event.preventDefault();
-                      return;
-                    }
-                    if (!studyOpeningRef.current) return;
-                    studyOpeningRef.current = false;
-                    event.preventDefault();
-                  }}
-                >
-                  <div className="px-3 py-2 text-xs text-muted-foreground">
-                    {message.createdAt ? (
-                      <time dateTime={new Date(message.createdAt).toISOString()}>
-                        {formatDisplayDateTime(message.createdAt, timeFormat, {
-                          weekday: "long",
-                          year: "numeric",
-                          month: "long",
-                          day: "numeric",
-                          hour: "numeric",
-                          minute: "2-digit",
-                          second: "2-digit",
-                          timeZoneName: "short",
-                        })}
-                      </time>
-                    ) : (
-                      "Time unavailable"
-                    )}
-                  </div>
-                  <DropdownMenuItem onClick={onBranch} disabled={!onBranch}>
-                    <GitBranch className="mr-2 h-4 w-4" /> Branch into new chat
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
             </div>
           )}
         </div>
@@ -1490,12 +1283,15 @@ function ChatMessageInner({
       {!isUser &&
         !streaming &&
         !message.generationStatus &&
-        onSelectSuggestion &&
+        onFollowUp &&
         normalizeResponseFollowups(message.followups).length > 0 && (
-          <nav className="kova-response-followups" aria-label="Suggested follow-ups">
+          <nav
+            className="mx-auto kova-message-reading-column kova-response-followups"
+            aria-label="Suggested follow-ups"
+          >
             {normalizeResponseFollowups(message.followups).map((suggestion) => (
-              <button type="button" key={suggestion} onClick={() => onSelectSuggestion(suggestion)}>
-                <Sparkles aria-hidden="true" />
+              <button type="button" key={suggestion} onClick={() => onFollowUp(suggestion)}>
+                <CornerDownRight aria-hidden="true" />
                 <span>{suggestion}</span>
               </button>
             ))}
@@ -1548,12 +1344,14 @@ function ChatMessageInner({
       )}
       {sourcesOpen && sourcesSession && message.sources?.length ? (
         <Dialog
+          sourcePreview
           open={sourcesOpen}
           onOpenChange={(open) => {
             if (!open) closeSources();
           }}
         >
           <DialogContent
+            sourcePreview
             id={`message-sources-${message.id}`}
             className="kova-sources-inspector"
             aria-describedby="response-sources-description"
@@ -1575,71 +1373,137 @@ function ChatMessageInner({
               restoreDialogFocus(sourcesSession.trigger, sourcesSession.openedUrl);
             }}
           >
-            <DialogHeader>
-              <DialogTitle>Sources</DialogTitle>
-              <DialogDescription id="response-sources-description">
+            <div className="kova-pages-handle" aria-hidden="true" />
+            <DialogHeader className="kova-pages-heading text-center">
+              <DialogTitle>Pages</DialogTitle>
+              <DialogDescription id="response-sources-description" className="sr-only">
                 Sources returned with this response. Select a citation to inspect its supporting
                 passage.
               </DialogDescription>
             </DialogHeader>
-            <ol className="space-y-4 overflow-y-auto">
+            <ol className="kova-pages-list">
               {message.sources.map((source) => {
                 const retrievedAt = normalizeSourceRetrievedAt(source.retrievedAt);
                 return (
                   <li
                     key={source.id}
                     id={`source-${source.id}`}
-                    className={`rounded-xl border p-4 ${source.id === activeSourceId ? "border-ring" : "border-border"}`}
+                    className="kova-pages-row"
+                    data-active={source.id === activeSourceId}
                   >
-                    <p className="text-xs text-muted-foreground">Web page</p>
-                    <h3 className="mt-1 text-base font-medium">{source.title}</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">Publisher: {source.domain}</p>
-                    {source.publishedAt && (
-                      <p className="text-sm text-muted-foreground">
-                        Published: {source.publishedAt}
-                      </p>
-                    )}
-                    <p className="text-sm text-muted-foreground">
-                      {retrievedAt ? (
-                        <>
-                          Retrieved:{" "}
-                          <time dateTime={retrievedAt}>
-                            {formatDisplayDateTime(retrievedAt, timeFormat)}
-                          </time>{" "}
-                          (device time zone)
-                        </>
-                      ) : (
-                        "Retrieval time not provided"
-                      )}
-                    </p>
-                    {source.snippet ? (
-                      <p className="mt-3 text-sm leading-relaxed">{source.snippet}</p>
-                    ) : (
-                      <p className="mt-3 text-sm text-muted-foreground">
-                        No supporting passage was provided.
-                      </p>
-                    )}
-                    <a
-                      className="mt-3 block break-all text-sm underline"
-                      href={source.url}
-                      target="_blank"
-                      rel="noreferrer noopener"
+                    <button
+                      type="button"
+                      className="kova-pages-article"
+                      onClick={() => {
+                        setExternalSource({ session: sourcesSession, url: source.url });
+                      }}
                     >
-                      {source.url}
-                      <span className="sr-only"> (opens in a new tab)</span>
-                    </a>
+                      <span className="kova-pages-title">{source.title}</span>
+                      <span className="kova-pages-snippet">
+                        {source.snippet || "No supporting passage was provided."}
+                      </span>
+                      <span className="kova-pages-domain">
+                        <ResponseSourceIcon
+                          hostname={source.domain}
+                          className="kova-response-source-icon"
+                        />
+                        {source.domain}
+                      </span>
+                    </button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="kova-pages-menu"
+                          aria-label={`Options for ${source.title}`}
+                        >
+                          <MoreHorizontal aria-hidden="true" className="h-5 w-5" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="kova-pages-options border-0">
+                        <DropdownMenuItem asChild>
+                          <a href="/contact-support">Report issue</a>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <div className="kova-pages-metadata">
+                      <p className="text-sm text-muted-foreground">Web page</p>
+                      {source.publishedAt && (
+                        <p className="text-sm text-muted-foreground">
+                          Published: {source.publishedAt}
+                        </p>
+                      )}
+                      <p className="text-sm text-muted-foreground">
+                        {retrievedAt ? (
+                          <>
+                            Retrieved:{" "}
+                            <time dateTime={retrievedAt}>
+                              {formatDisplayDateTime(retrievedAt, timeFormat)}
+                            </time>{" "}
+                            (device time zone)
+                          </>
+                        ) : (
+                          "Retrieval time not provided"
+                        )}
+                      </p>
+                    </div>
                   </li>
                 );
               })}
             </ol>
             <button
               type="button"
-              className="min-h-11 rounded-lg border border-border px-4"
+              className="min-h-11 rounded-lg bg-accent px-4 kova-pages-close"
               onClick={closeSources}
             >
               Close Sources
             </button>
           </DialogContent>
+          {externalUrl && (
+            <Dialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setExternalSource(null);
+              }}
+            >
+              <DialogContent className="kova-external-source-warning border-0">
+                <DialogHeader>
+                  <DialogTitle>You're leaving KovaGPT</DialogTitle>
+                  <DialogDescription>
+                    This link opens a website on the internet. KovaGPT does not control or verify
+                    its content. External sites may contain misleading information, scams, unsafe
+                    downloads or requests for personal information.
+                  </DialogDescription>
+                </DialogHeader>
+                <p className="break-all text-sm text-muted-foreground">{externalUrl}</p>
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    className="min-h-11 rounded-full bg-foreground px-4 text-background"
+                    onClick={() => {
+                      try {
+                        const url = new URL(externalUrl);
+                        if (url.protocol !== "https:" && url.protocol !== "http:") return;
+                        if (url.username || url.password) return;
+                        window.open(url.href, "_blank", "noopener,noreferrer");
+                      } finally {
+                        setExternalSource(null);
+                      }
+                    }}
+                  >
+                    Continue to site
+                  </button>
+                  <button
+                    type="button"
+                    className="min-h-11 rounded-full bg-accent px-4"
+                    onClick={() => setExternalSource(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          )}
         </Dialog>
       ) : null}
       {selectionAskOpen && (
@@ -1717,7 +1581,7 @@ function ChatMessageInner({
             }}
           >
             <DialogHeader>
-              <DialogTitle>Copy response</DialogTitle>
+              <DialogTitle>{copyFallbackText ? "Copy public link" : "Copy response"}</DialogTitle>
               <DialogDescription>
                 Copy is unavailable here. Select this text and copy it manually.
               </DialogDescription>
@@ -1725,8 +1589,8 @@ function ChatMessageInner({
             <textarea
               ref={copyFallbackRef}
               readOnly
-              value={message.content}
-              aria-label="Response text to copy"
+              value={copyFallbackText ?? message.content}
+              aria-label={copyFallbackText ? "Public link to copy" : "Response text to copy"}
               rows={10}
               className="max-h-[50vh] w-full resize-y rounded-xl border border-border bg-background px-3 py-2 text-sm"
             />
@@ -1908,7 +1772,7 @@ function ChatMessageInner({
                   ]
                 : []),
               {
-                label: saved ? "Saved" : "Save to Library",
+                label: saved ? "Remove from Library" : "Save to Library",
                 icon: Bookmark,
                 onClick: () => {
                   saveItem();

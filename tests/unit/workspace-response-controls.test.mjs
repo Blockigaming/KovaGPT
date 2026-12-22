@@ -103,11 +103,17 @@ test("imported interface preferences are bounded and cannot inject arbitrary CSS
     settingsNavigationWidth: 320,
     interfaceAccent: "#12abcd",
   });
-  assert.equal(root.style.fontSize, "17.6px");
+  assert.equal(properties.get("--kova-interface-scale"), "1.1");
   assert.equal(properties.get("--kova-settings-navigation-width"), "320px");
   assert.equal(properties.get("--primary"), "#12abcd");
+  assert.equal(properties.get("--kova-message-accent"), "#12abcd");
+  assert.equal(properties.get("--kova-message-accent-text"), "#000000");
+  applyReadingPreferences(root, { interfaceAccent: "#123456" });
+  assert.equal(properties.get("--kova-message-accent-text"), "#ffffff");
   applyReadingPreferences(root, {});
   assert.equal(properties.has("--primary"), false);
+  assert.equal(properties.has("--kova-message-accent"), false);
+  assert.equal(properties.has("--kova-message-accent-text"), false);
 });
 
 test("daily message quota rejects with the popup category while unavailable accounting remains a service error", async () => {
@@ -139,7 +145,7 @@ test("daily message quota rejects with the popup category while unavailable acco
     userId: "owner",
     supabaseAdmin: { rpc: () => Promise.resolve(result) },
   });
-  const rejected = await enforce(caller({ data: false, error: null }), "free", false);
+  const rejected = await enforce(caller({ data: "five_hour", error: null }), "free", false);
   assert.equal(rejected.status, 429);
   assert.equal((await rejected.json()).category, "quota_exceeded");
   const unavailable = await enforce(
@@ -168,7 +174,7 @@ test("daily message quota rejects with the popup category while unavailable acco
     ["pro", "kova-neon-4.6", "instant"],
     ["pro", "kova-xenon-5", "instant"],
   ]) {
-    const exhausted = caller({ data: tier === "free" ? false : "weekly", error: null });
+    const exhausted = caller({ data: tier === "free" ? "five_hour" : "weekly", error: null });
     assert.equal(
       (await enforce(exhausted, tier, mode !== "instant", undefined, { modelId, mode })).status,
       429,

@@ -6,6 +6,12 @@ import { useUser } from "@/components/auth/ClerkSafe";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
 import { getSubscriptionSummary } from "@/utils/payments.functions";
 import { EnterpriseContactDialog } from "@/components/EnterpriseContactDialog";
+import { TEAM_PRICES } from "@/lib/team-billing-policy.mjs";
+import {
+  WORKPLACE_REQUIREMENTS,
+  ENTERPRISE_REQUIREMENTS,
+  ENTERPRISE_API_CREDIT_COPY,
+} from "@/lib/workplace-offerings.mjs";
 
 export function PublicPlans() {
   const [group, setGroup] = useState<"individual" | "business">("individual");
@@ -87,16 +93,15 @@ export function PublicPlans() {
           aria-pressed={group === "business"}
           onClick={() => setGroup("business")}
         >
-          Team and Enterprise
+          Business and Enterprise
         </button>
       </div>
       {group === "individual" ? (
         <div className="public-plan-grid">
-          {(["free", "plus", "pro"] as const).map((tier, index) => {
+          {(["free", "plus", "pro"] as const).map((tier) => {
             const plan = CAPABILITY_REGISTRY.plans[tier];
             return (
               <article className="public-plan-card" key={tier}>
-                <PlanGlyph level={index + 1} />
                 <h3>{tier === "free" ? "Free" : `Kova ${plan.name}`}</h3>
                 <p className="public-plan-description">
                   {tier === "free"
@@ -129,7 +134,7 @@ export function PublicPlans() {
                 <p className="public-plan-cancel">
                   {tier === "free" ? "No subscription required" : "Cancel through account billing"}
                 </p>
-                <ul>
+                <ul className="public-plan-benefits">
                   {plan.features.map((feature) => (
                     <li key={feature}>
                       <Check size={18} aria-hidden="true" />
@@ -146,49 +151,77 @@ export function PublicPlans() {
         </div>
       ) : (
         <div className="public-plan-grid public-business-plans">
-          {(["Team", "Enterprise"] as const).map((name) => (
-            <article className="public-plan-card" key={name}>
-              <PlanGlyph level={name === "Team" ? 2 : 3} />
-              <p className="public-plan-badge">Coming soon</p>
-              <h3>{name}</h3>
-              <p className="public-plan-description">
-                {name === "Team"
-                  ? "Discuss your team’s workflow"
-                  : "Evaluate your organization’s requirements"}
-              </p>
-              <p className="public-business-copy">
-                {name === "Team"
-                  ? "Team subscriptions and shared seat billing are not currently offered for purchase. Tell us how your team would use KovaGPT."
-                  : "Enterprise terms, support commitments, and deployment requirements need a scoped review. No compliance certification or service level is promised."}
-              </p>
-              <ul>
-                {(name === "Team"
-                  ? [
-                      "Discuss account and access needs",
-                      "Describe collaboration workflows",
-                      "Review availability before adoption",
-                    ]
-                  : [
-                      "Discuss identity and permissions",
-                      "Review retention requirements",
-                      "Scope procurement and support",
-                    ]
-                ).map((text) => (
-                  <li key={text}>
-                    <Check size={18} aria-hidden="true" />
-                    <span>{text}</span>
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                className="public-plan-action public-primary"
-                onClick={() => setContactOpen(true)}
-              >
-                Contact KovaGPT
-              </button>
-            </article>
-          ))}
+          <article className="public-plan-card">
+            <h3>Business</h3>
+            <p className="public-plan-description">For collaborative teams</p>
+            <div className="public-plan-price">
+              ${TEAM_PRICES.standard_month.amount / 100}
+              <span>/seat/month</span>
+            </div>
+            <p className="public-plan-period">
+              Standard seats · Billed monthly in USD · 2-seat minimum
+            </p>
+            <Link to="/team" className="public-plan-action public-primary">
+              Get Business
+            </Link>
+            <p className="public-plan-cancel">
+              Premium seats: ${TEAM_PRICES.premium_month.amount / 100}/seat/month
+            </p>
+            <p className="public-workplace-note">
+              Planned Business capabilities are subject to implementation and verification.
+            </p>
+            <ul className="public-plan-benefits">
+              <li>
+                <Check size={18} aria-hidden="true" />
+                <span>Shared seat billing and verified member invitations</span>
+              </li>
+              {WORKPLACE_REQUIREMENTS.map((feature) => (
+                <li key={feature}>
+                  <Check size={18} aria-hidden="true" />
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="public-workplace-note">Choose seats and member emails before payment.</p>
+          </article>
+          <article className="public-plan-card">
+            <h3>Enterprise</h3>
+            <p className="public-plan-description">For organization-wide deployment</p>
+            <div className="public-plan-price">Custom pricing</div>
+            <p className="public-plan-period">One agreed workspace subscription</p>
+            <button
+              type="button"
+              className="public-plan-action public-primary"
+              onClick={() => setContactOpen(true)}
+            >
+              Contact KovaGPT
+            </button>
+            <p className="public-plan-cancel">Everything in Business, plus:</p>
+            <p className="public-workplace-note">
+              Planned Enterprise capabilities are subject to contract and verification.
+            </p>
+            <ul className="public-plan-benefits">
+              <li>
+                <Check size={18} aria-hidden="true" />
+                <span>
+                  Invite members within your contracted capacity at no additional per-member charge
+                </span>
+              </li>
+              <li>
+                <Check size={18} aria-hidden="true" />
+                <span>{ENTERPRISE_API_CREDIT_COPY}</span>
+              </li>
+              {ENTERPRISE_REQUIREMENTS.map((feature) => (
+                <li key={feature}>
+                  <Check size={18} aria-hidden="true" />
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
+            <Link className="public-plan-details" to={"/business/enterprise" as never}>
+              View Enterprise plan
+            </Link>
+          </article>
         </div>
       )}
       <p className="public-plan-tax">
@@ -202,40 +235,5 @@ export function PublicPlans() {
       )}
       <EnterpriseContactDialog open={contactOpen} onOpenChange={setContactOpen} />
     </section>
-  );
-}
-
-function PlanGlyph({ level }: { level: number }) {
-  return (
-    <svg
-      className="public-plan-glyph"
-      width="58"
-      height="64"
-      viewBox="0 0 58 64"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      aria-hidden="true"
-    >
-      <circle cx="29" cy="13" r="10" />
-      <circle cx="29" cy="13" r="4" />
-      <path d="M29 17v43M29 43 12 33m17 10 17-10" />
-      <circle cx="11" cy="32" r="4" />
-      <circle cx="47" cy="32" r="4" />
-      {level > 1 && (
-        <>
-          <path d="m29 57-17-9m17 9 17-9" />
-          <circle cx="11" cy="47" r="4" />
-          <circle cx="47" cy="47" r="4" />
-        </>
-      )}
-      {level > 2 && (
-        <>
-          <path d="m29 29-14-7m14 7 14-7" />
-          <circle cx="12" cy="21" r="3" />
-          <circle cx="46" cy="21" r="3" />
-        </>
-      )}
-    </svg>
   );
 }

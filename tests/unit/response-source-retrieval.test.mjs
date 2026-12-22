@@ -115,6 +115,12 @@ const renderSources = (sources, timeFormat = "system") =>
       React,
       message: { sources },
       activeSourceId: null,
+      ResponseSourceIcon: () => null,
+      MoreHorizontal: () => null,
+      DropdownMenu: ({ children }) => children,
+      DropdownMenuTrigger: ({ children }) => children,
+      DropdownMenuContent: () => null,
+      DropdownMenuItem: ({ children }) => children,
       normalizeSourceRetrievedAt,
       formatDisplayDateTime,
       timeFormat,
@@ -314,13 +320,25 @@ test("Sources visibly separates old publication and new retrieval and honors all
     assert.match(html, /device time zone/);
     assert.doesNotMatch(html, /Retrieval time not provided/);
     assert.match(html, /Web page/);
-    assert.match(html, /rel="noreferrer noopener"/);
+    assert.match(html, /<button type="button" class="kova-pages-article">/);
+    assert.doesNotMatch(html, /href="https:\/\/example\.test\/report"/);
   }
   assert.match(
     message.getText(),
     /useTimeFormatPreference\(userKey, principalResolved\)/,
     "the display uses the existing principal-aware preference hook",
   );
+});
+
+test("external source navigation requires confirmation and protects the opener", () => {
+  const code = message.getText();
+  assert.match(code, /setExternalSource\(\{ session: sourcesSession, url: source\.url \}\)/);
+  assert.match(code, /externalSource\.session === sourcesSession && sourcesOpen/);
+  assert.match(code, /url\.protocol !== "https:" && url\.protocol !== "http:"/);
+  assert.match(code, /if \(url\.username \|\| url\.password\) return/);
+  assert.match(code, /window\.open\(url\.href, "_blank", "noopener,noreferrer"\)/);
+  assert.match(code, /Continue to site/);
+  assert.match(code, /Cancel/);
 });
 
 test("reopening a source without either date never creates evidence or a supporting passage", () => {

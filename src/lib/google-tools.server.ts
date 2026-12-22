@@ -10,10 +10,14 @@
 
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { connectorWriteAllowed, type WritableConnector } from "@/lib/connector-write-policy.server";
 import {
   getValidGoogleAccessToken,
+  canUsePaidGoogleConnector,
+  GOOGLE_DOCS_MIME_TYPE,
   getGoogleConnection,
   getGoogleConnectionHealth,
+  getGoogleAccountsHealth,
   getGoogleExecutionBinding,
   type GoogleAccountBinding,
   logAudit,
@@ -25,7 +29,14 @@ import {
 } from "@/lib/google-write-validation.server.mjs";
 import { hasGoogleCapability, googleToolCapability } from "@/lib/google-account-policy.mjs";
 import { safeConnectorError } from "@/lib/connectors.server";
+import { countLabel, searchSummary } from "@/lib/activity-summary.mjs";
 import { LockdownPolicyError, assertLockdownAllows } from "@/lib/lockdown-policy.mjs";
+import { resolveEffectiveBillingTier } from "@/lib/billing-entitlement.server";
+import {
+  chatAccountQuestion,
+  chatConnectorMatches,
+  chooseChatAccount,
+} from "@/lib/chat-connection-routing.mjs";
 
 // OpenAI-compatible function tool schema.
 export type ToolDef = {
@@ -279,6 +290,8 @@ const SUPPORTED_WRITE_TOOLS = new Set([
   "gmail_send",
   "calendar_create_event",
 ]);
+const googleWriteConnector = (name: string): WritableConnector =>
+  name.startsWith("gmail_") ? "gmail" : "google-calendar";
 export const ALL_TOOLS: ToolDef[] = [
   ...READ_ONLY_TOOLS,
   ...WRITE_TOOLS.filter((tool) => SUPPORTED_WRITE_TOOLS.has(tool.function.name)),
@@ -289,17 +302,93 @@ export async function getAvailableGoogleTools(
   binding?: GoogleAccountBinding,
 ): Promise<ToolDef[]> {
   await assertLockdownAllows(admin(), userId, "connector_read");
+  // Fail closed for Gmail when billing is unreachable, but avoid disabling
+  // the separately entitled free Calendar/Drive tools.
+  let paid = false;
+  try {
+    paid = (await resolveEffectiveBillingTier(admin(), userId)) !== "free";
+  } catch {
+    paid = false;
+  }
   const health = await getGoogleConnectionHealth(userId, binding?.connectionId);
   if (!health.connected) return [];
-  return ALL_TOOLS.filter((tool) =>
-    hasGoogleCapability(health.scopes, googleToolCapability(tool.function.name)),
+  const writeAccess = new Set<string>();
+  if (health.id) {
+    const accountId = health.id;
+    await Promise.all(
+      (["gmail", "google-calendar"] as const).map(async (connector) => {
+        // Write policy availability must not hide independently authorized read tools.
+        const allowed = await connectorWriteAllowed(userId, connector, accountId).catch(
+          () => false,
+        );
+        if (allowed) writeAccess.add(connector);
+      }),
+    );
+  }
+  return ALL_TOOLS.filter(
+    (tool) =>
+      (paid || !tool.function.name.startsWith("gmail_")) &&
+      (!WRITE_TOOL_NAMES.has(tool.function.name) ||
+        writeAccess.has(googleWriteConnector(tool.function.name))) &&
+      hasGoogleCapability(health.scopes, googleToolCapability(tool.function.name)),
   );
 }
 
-export async function getGoogleToolContext(userId: string) {
+export async function getGoogleToolContext(
+  userId: string,
+  options?: { connectorIds: string[]; selectionText: string },
+) {
   try {
-    const binding = await getGoogleExecutionBinding(userId);
-    return { binding, tools: await getAvailableGoogleTools(userId, binding) };
+    let connectionId: string | undefined;
+    if (options) {
+      await assertLockdownAllows(admin(), userId, "connector_read");
+      let paid = false;
+      try {
+        paid = (await resolveEffectiveBillingTier(admin(), userId)) !== "free";
+      } catch {
+        paid = false;
+      }
+      const requested = options.connectorIds.filter((id) => paid || id !== "gmail");
+      if (!requested.length) return { binding: null, tools: [] as ToolDef[] };
+      const health = await getGoogleAccountsHealth(userId);
+      const accounts = health.accounts.filter(
+        (account) =>
+          account.id &&
+          account.connected &&
+          requested.some((id) =>
+            id === "gmail"
+              ? account.has.gmail || account.has.gmailWrite
+              : id === "google-calendar"
+                ? account.has.calendar || account.has.calendarWrite
+                : id === "google-drive" && account.has.drive,
+          ),
+      );
+      const eligible = accounts.map((account) => ({ ...account, id: account.id! }));
+      const choice = chooseChatAccount(
+        eligible,
+        options.selectionText,
+        health.selectedConnectionId,
+      );
+      if (choice.ambiguous)
+        return {
+          binding: null,
+          tools: [] as ToolDef[],
+          clarification: chatAccountQuestion("Google", eligible),
+          eligibleConnectorIds: requested,
+        };
+      if (!choice.account) return { binding: null, tools: [] as ToolDef[] };
+      connectionId = choice.account.id;
+    }
+    const binding = await getGoogleExecutionBinding(userId, connectionId);
+    const tools = await getAvailableGoogleTools(userId, binding);
+    return {
+      binding,
+      tools: options
+        ? tools.filter((tool) =>
+            options.connectorIds.some((id) => chatConnectorMatches(id, tool.function.name)),
+          )
+        : tools,
+    };
   } catch {
     return { binding: null, tools: [] as ToolDef[] };
   }
@@ -394,6 +483,12 @@ export async function runGoogleTool(
     }
     throw error;
   }
+  if (
+    name.startsWith("gmail_") &&
+    (await resolveEffectiveBillingTier(admin(), userId)) === "free"
+  ) {
+    return { error: "gmail_plan_required", message: "Gmail requires Kova Plus or Pro." };
+  }
   if (WRITE_TOOL_NAMES.has(name)) {
     return {
       error: "requires_confirmation",
@@ -407,12 +502,26 @@ export async function runGoogleTool(
       ...binding,
       capability: googleToolCapability(name),
     });
-  } catch {
-    return {
-      error: "google_not_connected",
-      message:
-        "The user has not connected their Google account. Ask them to connect it on the Apps page.",
-    };
+  } catch (error) {
+    switch (error instanceof Error ? error.message : "") {
+      case "google_reauthorization_required":
+      case "google_connection_changed":
+        return {
+          error: "google_reauthorization_required",
+          message:
+            "Google authorization needs to be renewed. Reconnect the account on Connections.",
+        };
+      case "google_permission_incomplete":
+        return {
+          error: "google_permission_incomplete",
+          message: "The selected Google account needs permission for this operation.",
+        };
+      default:
+        return {
+          error: "google_temporarily_unavailable",
+          message: "KovaGPT could not open the selected Google connection. Try again shortly.",
+        };
+    }
   }
   const H: HeadersInit = { Authorization: `Bearer ${token}` };
 
@@ -468,7 +577,7 @@ export async function runGoogleTool(
         userId,
         provider: "gmail",
         action: "search",
-        summary: `Searched Gmail: "${q}" (${messages.length} results)`,
+        summary: searchSummary("Gmail", q, messages.length, "result"),
       });
       return { _warning: UNTRUSTED_WARNING, messages };
     }
@@ -547,7 +656,7 @@ export async function runGoogleTool(
         userId,
         provider: "calendar",
         action: "list",
-        summary: `Listed ${events.length} calendar event(s)`,
+        summary: `Listed ${countLabel(events.length, "calendar event")}`,
       });
       return { _warning: UNTRUSTED_WARNING, events };
     }
@@ -555,10 +664,14 @@ export async function runGoogleTool(
     if (name === "drive_search") {
       const q = String(args.query ?? "").slice(0, 200);
       const max = Math.min(25, Math.max(1, Number(args.max_results ?? 10)));
+      const docsAllowed = await canUsePaidGoogleConnector(userId);
       const driveQ = q
         ? `name contains '${q.replace(/'/g, "\\'")}' and trashed=false`
         : "trashed=false";
-      const url = `${DRIVE}/files?pageSize=${max}&fields=files(id,name,mimeType,modifiedTime,webViewLink,size,owners(displayName))&q=${encodeURIComponent(driveQ)}&orderBy=modifiedTime desc`;
+      const visibleDriveQuery = docsAllowed
+        ? driveQ
+        : `${driveQ} and mimeType != '${GOOGLE_DOCS_MIME_TYPE}'`;
+      const url = `${DRIVE}/files?pageSize=${max}&fields=files(id,name,mimeType,modifiedTime,webViewLink,size,owners(displayName))&q=${encodeURIComponent(visibleDriveQuery)}&orderBy=modifiedTime desc`;
       const r = await fetch(url, { headers: H });
       if (!r.ok) throw new Error(`drive list ${r.status}`);
       const j = (await r.json()) as {
@@ -585,7 +698,7 @@ export async function runGoogleTool(
         userId,
         provider: "drive",
         action: "search",
-        summary: `Searched Drive: "${q}" (${files.length} files)`,
+        summary: searchSummary("Drive", q, files.length, "file"),
       });
       return { _warning: UNTRUSTED_WARNING, files };
     }
@@ -605,6 +718,9 @@ export async function runGoogleTool(
       };
       let content = "";
       const mt = meta.mimeType ?? "";
+      if (mt === GOOGLE_DOCS_MIME_TYPE && !(await canUsePaidGoogleConnector(userId))) {
+        return { error: "Google Docs requires Kova Plus or Pro." };
+      }
       if (mt.startsWith("application/vnd.google-apps.")) {
         const exportMime = mt.includes("spreadsheet")
           ? "text/csv"
@@ -755,6 +871,8 @@ export async function stagePendingAction(
   binding?: GoogleAccountBinding,
 ): Promise<PendingAction> {
   await assertLockdownAllows(admin(), userId, "connector_write");
+  if (tool.startsWith("gmail_") && (await resolveEffectiveBillingTier(admin(), userId)) === "free")
+    throw new Error("Gmail requires Kova Plus or Pro.");
   const validated = validateSupportedWrite(tool, args);
   const connection = await getGoogleConnection(userId, binding?.connectionId);
   const stagedGoogleSub =
@@ -767,6 +885,8 @@ export async function stagePendingAction(
   ) {
     throw new Error("Reconnect Google before preparing this action.");
   }
+  if (!(await connectorWriteAllowed(userId, googleWriteConnector(tool), connection.id)))
+    throw new Error("Enable write access for this Google account in Connections.");
   const summarized = summarizeWriteTool(tool, validated);
   const summary = `${summarized.summary} · Google account: ${connection.email ?? "Selected account"}`;
   const preview = {
@@ -874,6 +994,14 @@ export async function executePendingAction(
     };
   }
   if (pendingRow.status === "cancelled") return { ok: false, error: "Action was cancelled." };
+  if (pendingRow.tool.startsWith("gmail_")) {
+    try {
+      if ((await resolveEffectiveBillingTier(db, userId)) === "free")
+        return { ok: false, error: "Gmail requires Kova Plus or Pro." };
+    } catch {
+      return { ok: false, error: "Your plan could not be verified. Try again later." };
+    }
+  }
   try {
     await assertLockdownAllows(db, userId, "connector_write");
   } catch (error) {
@@ -1010,7 +1138,13 @@ export async function executePendingAction(
       expectedGoogleSub: stagedGoogleSub,
       capability: googleToolCapability(claimedTool),
     });
+    if (
+      !(await connectorWriteAllowed(userId, googleWriteConnector(claimedTool), stagedConnectionId))
+    )
+      throw new Error("google_connector_write_disabled");
   } catch (error) {
+    const writeDisabled =
+      error instanceof Error && error.message === "google_connector_write_disabled";
     const connectionChanged =
       error instanceof Error && error.message === "google_connection_changed";
     const { data: released, error: releaseError } = await (db as unknown as SupabaseQueryLike)
@@ -1035,7 +1169,9 @@ export async function executePendingAction(
       ok: false,
       error: connectionChanged
         ? "The connected Google account changed. Prepare this action again."
-        : "Google needs to be reconnected before this action can run.",
+        : writeDisabled
+          ? "Write access for this Google account is off in Connections."
+          : "Google needs to be reconnected before this action can run.",
     };
   }
   const H: HeadersInit = {

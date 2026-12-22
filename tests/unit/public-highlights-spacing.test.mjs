@@ -9,6 +9,7 @@ const { PublicDetailPageView, PublicPageView } = loadUiModule(
   {
     "@tanstack/react-router": { Link: "Link" },
     "lucide-react": { ArrowRight: "ArrowRight", CheckCircle2: "CheckCircle2" },
+    "@/components/public/PhonePageOutline": { PhonePageOutline: "PhonePageOutline" },
     "@/components/public/PublicFaq": { PublicFaq: "PublicFaq" },
     "@/components/public/PublicShell": { PublicShell: "PublicShell" },
   },
@@ -57,7 +58,9 @@ test("Academy highlights grid is exempt from both section-padding rules while ro
     "sm:grid-cols-3",
   ])
     assert.ok(classes(grid).includes(token), token);
-  assert.equal(classes(section).includes("bg-muted/25"), true);
+  // The band keeps the page background so wide screens show no lighter side panels.
+  assert.equal(classes(section).includes("bg-background"), true);
+  assert.equal(classes(section).includes("bg-muted/25"), false);
   assert.deepEqual(paddingRules(section, grid), []);
   assert.equal(
     classes(grid).some((token) => /^(?:[\w-]+:)?p(?:y|t|b)?-/.test(token)),
@@ -119,6 +122,7 @@ test("removing the named exemption would reproduce both unwanted grid padding ma
         .join(" "),
     },
   };
-  assert.equal(paddingRules(section, withoutScope).length, 2);
+  // Only the max-w-7xl rule can reach this band now that it keeps the page background.
+  assert.equal(paddingRules(section, withoutScope).length, 1);
   assert.equal(paddingRules(section, grid).length, 0);
 });

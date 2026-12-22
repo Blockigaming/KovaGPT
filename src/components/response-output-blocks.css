@@ -2,18 +2,21 @@
 .kova-response-output {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "header actions" "body body" "error error";
+  grid-template-areas: "header actions" "body body" "toggle toggle" "error error";
   width: 100%;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
   margin-block: 16px;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--kova-radius-output);
   background: var(--surface-secondary, var(--card));
   color: var(--foreground);
   box-shadow: none;
+}
+.dark .kova-response-output {
+  background: var(--surface-secondary, var(--card));
 }
 .kova-response-output-header {
   grid-area: header;
@@ -24,11 +27,11 @@
   gap: 8px;
   padding-inline: 16px;
   min-width: 0;
-  border-bottom: 1px solid var(--border);
   font-size: 13px;
   line-height: 18px;
 }
 .kova-response-output-label {
+  color: var(--muted-foreground);
   overflow-wrap: anywhere;
 }
 .kova-response-output-language {
@@ -43,10 +46,10 @@
   user-select: text;
   font-family: inherit;
 }
-.kova-response-output-content > :first-child {
+.kova-response-output-inner > :first-child {
   margin-top: 0;
 }
-.kova-response-output-content > :last-child {
+.kova-response-output-inner > :last-child {
   margin-bottom: 0;
 }
 .prose-chat .kova-response-output pre {
@@ -76,7 +79,6 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  border-bottom: 1px solid var(--border);
 }
 .kova-response-copy-button,
 .kova-response-download-button {
@@ -108,7 +110,9 @@
   outline-offset: 2px;
 }
 .kova-response-copy-panel button:disabled {
-  opacity: 0.6;
+  color: var(--muted-foreground);
+  background: var(--surface-secondary);
+  cursor: not-allowed;
 }
 .kova-copy-mobile-label {
   display: none;
@@ -129,14 +133,77 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+@media (width < 1024px) and (pointer: coarse) {
+  .kova-image-actions button[aria-busy="true"] .kova-image-busy-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .prose-chat a {
+    text-underline-offset: 0.2em;
+  }
+
+  .prose-chat :is(a, .kova-citation-link) + :is(a, .kova-citation-link) {
+    margin-inline-start: 8px;
+  }
+
+  .prose-chat .kova-citation-link {
+    min-height: 24px;
+    padding-inline: 4px;
+  }
+}
 .kova-table-scroll {
   overflow-x: auto;
   max-width: 100%;
   overscroll-behavior-x: contain;
 }
+.kova-response-math {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  padding-block: 0.25em;
+}
+.kova-response-math > .katex {
+  display: inline-block;
+  min-width: max-content;
+}
+.kova-response-math:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
 .kova-response-image {
+  position: relative;
   display: block;
   max-width: 100%;
+}
+.kova-image-hover-detail {
+  display: none;
+}
+@media (width >= 1024px) and (hover: hover) and (pointer: fine) {
+  .kova-response-image > img:is(:hover, :focus-visible) + .kova-image-hover-detail {
+    position: absolute;
+    inset-block-start: 8px;
+    inset-inline-start: 8px;
+    display: block;
+    max-width: calc(100% - 16px);
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--kova-radius-compact);
+    background: var(--surface-secondary);
+    color: var(--foreground);
+    padding: 4px 8px;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+  }
 }
 .kova-response-image img {
   display: block;
@@ -158,32 +225,6 @@
 .kova-response-image a svg {
   width: 16px;
   height: 16px;
-}
-@media (max-width: 767px) {
-  .kova-response-output {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "header" "body" "actions" "error";
-  }
-  .kova-response-copy-panel {
-    flex-direction: row;
-    flex-wrap: wrap;
-    padding: 8px;
-    gap: 8px;
-    border-top: 1px solid var(--border);
-    border-bottom: 0;
-  }
-  .kova-response-copy-panel button {
-    flex: 1 1 auto;
-    width: auto;
-    min-height: 44px;
-    border-radius: var(--kova-radius-button);
-  }
-  .kova-copy-mobile-label {
-    display: inline;
-  }
-  .kova-copy-desktop-label {
-    display: none;
-  }
 }
 .kova-image-actions {
   display: flex;
@@ -207,7 +248,9 @@
   height: 20px;
 }
 .kova-image-actions button:disabled {
-  opacity: 0.6;
+  color: var(--muted-foreground);
+  background: var(--surface-secondary);
+  cursor: not-allowed;
 }
 
 /* ChatGPT inline code uses a quiet neutral chip, separate from fenced output. */
@@ -258,37 +301,6 @@ body .prose-chat .kova-table-scroll:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-.kova-response-followups {
-  display: grid;
-  gap: 2px;
-  max-width: 100%;
-  margin-top: 6px;
-}
-.kova-response-followups button {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-height: 44px;
-  padding: 12px;
-  border-radius: var(--kova-radius-button);
-  color: var(--muted-foreground);
-  text-align: start;
-}
-.kova-response-followups button:hover {
-  background: var(--accent);
-  color: var(--foreground);
-}
-.kova-response-followups svg {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-  margin-top: 3px;
-}
-.kova-response-followups span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 /* A text cue outside the horizontal scrolling region, never an overlay. */
 .kova-table-overflow-cue {
   padding: 8px;
@@ -306,4 +318,304 @@ body .prose-chat .kova-table-scroll:focus-visible {
 .kova-copy-label-reserve {
   visibility: hidden;
   pointer-events: none;
+}
+
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.2em;
+}
+
+.kova-image-zoom {
+  align-self: flex-start;
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--kova-radius-button);
+}
+
+.kova-image-zoom[aria-pressed="true"] {
+  background: var(--accent);
+}
+
+.kova-image-zoom:focus-visible,
+.kova-image-view-scroll:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.kova-image-view-scroll {
+  min-width: 0;
+  max-height: 65dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex-shrink: 0;
+}
+
+.kova-image-view-scroll[data-zoomed="true"] > [data-chat-image] {
+  width: var(--image-zoom-width, 200%);
+  max-width: none;
+}
+
+[data-kova-response-image-view] .kova-image-view-scroll[data-zoomed="true"] img {
+  width: 100%;
+  max-height: none;
+}
+
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  .kova-response-image img {
+    width: 100%;
+  }
+
+  [data-kova-response-image-view] {
+    inset: 0;
+    background: #111;
+    color: #fff;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    translate: none;
+    border: 0;
+    border-radius: 0;
+    padding: max(16px, var(--safe-top)) max(16px, var(--safe-right)) max(16px, var(--safe-bottom))
+      max(16px, var(--safe-left));
+  }
+
+  [data-kova-response-image-view] [data-kova-dialog-close] {
+    inset-block-start: max(8px, var(--safe-top));
+    inset-inline-end: max(8px, var(--safe-right));
+    width: 44px;
+    height: 44px;
+  }
+
+  [data-kova-response-image-view] h2 {
+    padding-inline-end: 44px;
+  }
+
+  [data-kova-response-image-view] .kova-image-view-scroll {
+    touch-action: none;
+  }
+
+  [data-kova-response-image-view] img {
+    margin-inline: auto;
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 80px);
+  }
+}
+
+/* GFM checklists: real checkboxes, aligned with the first line of each item. */
+.prose-chat .contains-task-list {
+  padding-inline-start: 0.25em;
+  list-style: none;
+}
+.prose-chat .task-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.prose-chat .task-list-item > input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 0.3em;
+  accent-color: var(--foreground);
+}
+.prose-chat .task-list-item:has(> input:checked) {
+  color: var(--muted-foreground);
+}
+/* Footnotes: small superscript references and a quiet note list. */
+.prose-chat sup > a[data-footnote-ref] {
+  padding: 0 2px;
+  font-size: 0.75em;
+  text-decoration: none;
+}
+.prose-chat section[data-footnotes] {
+  margin-top: 1.5em;
+  padding-top: 0.75em;
+  border-top: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
+  color: var(--muted-foreground);
+  font-size: 0.875em;
+}
+.prose-chat section[data-footnotes] h2 {
+  font-size: 0.875rem;
+}
+.prose-chat del {
+  opacity: 0.75;
+}
+.prose-chat mark {
+  padding: 0 0.15em;
+  border-radius: 3px;
+  background: color-mix(in oklab, #facc15 45%, transparent);
+  color: inherit;
+}
+.prose-chat sub,
+.prose-chat sup {
+  font-size: 0.75em;
+  line-height: 0;
+}
+
+/* Image canvas: every image in the chat, selectable with notes. */
+.kova-image-view-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+.kova-image-view-tabs button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  cursor: pointer;
+}
+.kova-image-view-tabs button[aria-pressed="true"] {
+  background: var(--background);
+  color: var(--foreground);
+}
+.kova-image-canvas {
+  display: grid;
+  gap: 12px;
+  max-height: 72dvh;
+  overflow: auto;
+}
+.kova-image-canvas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kova-image-canvas-grid li {
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+}
+.kova-image-canvas-grid li[data-selected] {
+  border-color: var(--ring);
+}
+.kova-image-canvas-pick {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.kova-image-canvas-pick input {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--foreground);
+}
+.kova-image-canvas-pick img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.kova-image-canvas-note textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 13px;
+  resize: vertical;
+}
+.kova-image-canvas-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.kova-image-canvas-actions button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  font-weight: 500;
+  cursor: pointer;
+}
+.kova-image-canvas-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* One header and one collapse control for all output types and screen sizes. */
+.kova-response-output-inner {
+  min-width: 0;
+  line-height: 24px;
+}
+.kova-response-output-content[data-collapsed] {
+  max-height: 480px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, black 82%, transparent);
+}
+.kova-response-output[data-output-kind="code"] .kova-response-output-content[data-collapsed] {
+  max-height: 440px;
+}
+.kova-response-output-toggle {
+  grid-area: toggle;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.kova-response-output-toggle:hover {
+  color: var(--foreground);
+}
+.kova-response-output-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+}
+.kova-response-copy-panel {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.kova-response-copy-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.kova-response-copy-panel button:hover {
+  background: transparent;
+}
+.kova-response-copy-panel button:disabled {
+  background: transparent;
+}
+.kova-response-output .kova-copy-label-stack {
+  display: none;
+}
+.kova-response-output .kova-code-tools button {
+  border: 0;
+}
+.kova-response-copy-error {
+  border-top: 0;
+}
+@media (max-width: 480px) {
+  .kova-response-output-header {
+    padding-inline: 12px;
+    font-size: 12px;
+  }
+  .kova-response-download-button {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
 }

@@ -1,26 +1,36 @@
-import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
-import { PLAN_USAGE_FACTOR } from "@/lib/plan-usage-policy.mjs";
+import { useRef, useState } from "react";
+import { CAPABILITY_REGISTRY, PLAN_ALLOWANCE_COPY } from "@/lib/capability-registry";
 
 const tiers = ["free", "plus", "pro"] as const;
 const rows = [
   {
-    label: "Usage",
-    values: [
-      "Very limited",
-      `${PLAN_USAGE_FACTOR.plus / PLAN_USAGE_FACTOR.free}× Free`,
-      `${PLAN_USAGE_FACTOR.pro / PLAN_USAGE_FACTOR.free}× Free (${PLAN_USAGE_FACTOR.pro}× Plus)`,
-    ],
+    label: "Chat modes",
+    values: tiers.map((tier) =>
+      CAPABILITY_REGISTRY.modesByTier[tier].map((mode) => mode.label).join(", "),
+    ),
   },
-  { label: "Basic chat", values: ["Limited", "Limited", "Unlimited with Argon Lite"] },
+  {
+    label: "Usage",
+    values: ["Very limited", "Expanded dynamic usage", "Highest dynamic usage"],
+  },
+  { label: "Basic chat", values: ["Limited", "Expanded", "Highest allowance"] },
   {
     label: "Advanced chat",
-    values: ["Argon Medium, limited", "Argon and Neon, limited", "All advanced models, limited"],
+    values: ["Argon Medium, limited", "All models, limited", "All advanced models, limited"],
   },
   { label: "Images and files", values: ["Limited", "Expanded", "Highest allowance"] },
   { label: "Cloud storage", values: ["Included", "Included", "Included"] },
+  {
+    label: "Cloud Browser (coming soon)",
+    values: [
+      "Up to 1 hour per week. Free requests wait when capacity is reserved for Plus and Pro.",
+      "Priority access ahead of Free, behind Pro.",
+      "Highest priority when browser capacity is limited.",
+    ],
+  },
 ] as const;
 
-export function PlanComparison() {
+export function PlanComparison({ detailed = false }: { detailed?: boolean } = {}) {
   return (
     <section className="public-plan-comparison mt-12" aria-labelledby="plan-comparison-title">
       <h2 id="plan-comparison-title" className="text-2xl font-semibold tracking-tight">
@@ -29,6 +39,21 @@ export function PlanComparison() {
       <p className="mb-6 mt-3 text-sm leading-6 text-muted-foreground">
         Model access and relative usage for each individual plan.
       </p>
+      <div className="public-phone-plan-comparison" role="region" aria-label="Plan comparison">
+        {rows.map(({ label, values }) => (
+          <section key={label} className="public-phone-plan-row">
+            <h3>{label}</h3>
+            <dl>
+              {tiers.map((tier, index) => (
+                <div key={tier}>
+                  <dt>{CAPABILITY_REGISTRY.plans[tier].name}</dt>
+                  <dd>{values[index]}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
       <div
         className="public-table-scroll overflow-x-auto rounded-2xl border border-border"
         role="region"
@@ -50,14 +75,6 @@ export function PlanComparison() {
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <th scope="row">Chat modes</th>
-              {tiers.map((tier) => (
-                <td key={tier}>
-                  {CAPABILITY_REGISTRY.modesByTier[tier].map((mode) => mode.label).join(", ")}
-                </td>
-              ))}
-            </tr>
             {rows.map((row) => (
               <tr key={row.label}>
                 <th scope="row">{row.label}</th>
@@ -69,6 +86,183 @@ export function PlanComparison() {
           </tbody>
         </table>
       </div>
+      {detailed ? <DetailedPlanComparison /> : null}
     </section>
+  );
+}
+
+type DetailRow = { label: string; values: readonly string[] };
+type DetailGroup = { name: string; rows: readonly DetailRow[] };
+
+function detailedGroups(): readonly DetailGroup[] {
+  const same = (label: string, value: string): DetailRow => ({
+    label,
+    values: tiers.map(() => value),
+  });
+  // Use the published tier copy and capability descriptions, not new quotas.
+  return [
+    {
+      name: "Models and memory",
+      rows: [
+        {
+          label: "Memory capacity",
+          values: tiers.map((tier) =>
+            CAPABILITY_REGISTRY.plans[tier].features.at(-1)!.replace(" memory", ""),
+          ),
+        },
+        same("Chat usage limits", "Apply to all chat models"),
+      ],
+    },
+    {
+      name: "Images, files and creation",
+      rows: [
+        {
+          label: "Image generation",
+          values: tiers.map((tier) =>
+            PLAN_ALLOWANCE_COPY[tier].image.replace("image generation", "allowance"),
+          ),
+        },
+        same("Image editing", "Provider dependent"),
+        {
+          label: "File uploads",
+          values: tiers.map((tier) =>
+            PLAN_ALLOWANCE_COPY[tier].upload.replace("file uploads", "allowance"),
+          ),
+        },
+        same("Document analysis", "Limited text extraction"),
+        same("Data analysis", "Tables and charts; limited"),
+        same("Canvas", "Editor and export; session-only versions"),
+      ],
+    },
+    {
+      name: "Workspace and tools",
+      rows: [
+        same("Projects", "Included"),
+        same("Library", "Included"),
+        same("Search", "Provider dependent"),
+        same("Connections", "Provider dependent"),
+        same("Conversation history", "Account sync when available"),
+        same("Voice", "Provider dependent"),
+        same("Multi-factor authentication", "Supported sign-in methods"),
+        same("Scheduled execution", "Unavailable until an approved scheduler is connected"),
+      ],
+    },
+  ];
+}
+
+function DetailedPlanComparison() {
+  const [query, setQuery] = useState("");
+  const [differences, setDifferences] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const normalized = query.trim().toLowerCase();
+  const groups = detailedGroups()
+    .map((group) => ({
+      ...group,
+      rows: group.rows.filter(
+        (row) =>
+          (!differences || new Set(row.values).size > 1) &&
+          [group.name, row.label, ...row.values].join(" ").toLowerCase().includes(normalized),
+      ),
+    }))
+    .filter((group) => group.rows.length > 0);
+  const count = groups.reduce((total, group) => total + group.rows.length, 0);
+
+  return (
+    <details className="pricing-detailed-comparison">
+      <summary>
+        <span>See all plan features</span>
+        <span className="pricing-detail-indicator" aria-hidden="true" />
+      </summary>
+      <div className="pricing-detail-content">
+        <div className="pricing-detail-controls">
+          <label className="pricing-detail-search">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m16 16 4 4" />
+            </svg>
+            <input
+              ref={input}
+              type="search"
+              aria-label="Find a feature"
+              placeholder="Find a feature"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <label className="pricing-detail-differences">
+            <input
+              type="checkbox"
+              checked={differences}
+              onChange={(event) => setDifferences(event.target.checked)}
+            />
+            Show only differences
+          </label>
+          <span role="status" className="pricing-detail-count">
+            {count} {count === 1 ? "feature" : "features"}
+          </span>
+        </div>
+        {groups.map((group) => (
+          <section className="pricing-detail-group" key={group.name}>
+            <h3>{group.name}</h3>
+            <div className="pricing-detail-table" role="table" aria-label={group.name}>
+              <div className="pricing-detail-row pricing-detail-header" role="row">
+                <div role="columnheader">Included</div>
+                {tiers.map((tier) => (
+                  <div key={tier} role="columnheader">
+                    {CAPABILITY_REGISTRY.plans[tier].name}
+                  </div>
+                ))}
+              </div>
+              {group.rows.map((row) => (
+                <div
+                  className="pricing-detail-row pricing-detail-feature"
+                  key={row.label}
+                  role="row"
+                >
+                  <div role="rowheader">{row.label}</div>
+                  {tiers.map((tier, index) => (
+                    <div
+                      key={tier}
+                      role="cell"
+                      aria-label={CAPABILITY_REGISTRY.plans[tier].name + ": " + row.values[index]}
+                    >
+                      <span className="pricing-detail-phone-label" aria-hidden="true">
+                        {CAPABILITY_REGISTRY.plans[tier].name}
+                      </span>
+                      {row.values[index]}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+        {count === 0 && (
+          <div className="pricing-detail-empty">
+            <p>No matching features.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setDifferences(false);
+                input.current?.focus();
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
+        <p className="pricing-detail-note">
+          Service-dependent features require configured providers, eligible plans, account
+          permissions and available allowances. These comparisons do not imply unlimited usage.
+        </p>
+      </div>
+    </details>
   );
 }

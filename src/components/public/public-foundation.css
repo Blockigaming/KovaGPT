@@ -76,7 +76,8 @@
   color: var(--foreground);
   border-color: var(--border);
 }
-[data-public-shell] :is(.public-action, .public-table-scroll):focus-visible {
+:is([data-public-shell], [data-billing-page])
+  :is(.public-action, .public-table-scroll):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
@@ -175,29 +176,29 @@
   padding-block: var(--public-section-space);
   text-align: center;
 }
-[data-public-shell] .public-plan-comparison {
+:is([data-public-shell], [data-billing-page]) .public-plan-comparison {
   margin-block-start: 5rem;
 }
-[data-public-shell] .public-plan-comparison h2 {
+:is([data-public-shell], [data-billing-page]) .public-plan-comparison h2 {
   font-size: clamp(1.5rem, 3vw, 2rem);
   font-weight: 500;
   letter-spacing: -0.025em;
 }
-[data-public-shell] .public-table-scroll {
+:is([data-public-shell], [data-billing-page]) .public-table-scroll {
   max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   border: 1px solid var(--border);
   border-radius: var(--kova-radius-output);
 }
-[data-public-shell] .public-table-scroll table {
+:is([data-public-shell], [data-billing-page]) .public-table-scroll table {
   width: 100%;
   min-width: 42rem;
   border-collapse: collapse;
   table-layout: fixed;
   text-align: start;
 }
-[data-public-shell] .public-table-scroll :is(th, td) {
+:is([data-public-shell], [data-billing-page]) .public-table-scroll :is(th, td) {
   padding: 1.25rem;
   border-bottom: 1px solid var(--border);
   text-align: start;
@@ -206,16 +207,16 @@
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
-[data-public-shell] .public-table-scroll th {
+:is([data-public-shell], [data-billing-page]) .public-table-scroll th {
   font-weight: 500;
 }
-[data-public-shell] .public-table-scroll thead {
+:is([data-public-shell], [data-billing-page]) .public-table-scroll thead {
   background: var(--muted);
 }
-[data-public-shell] .public-table-scroll td {
+:is([data-public-shell], [data-billing-page]) .public-table-scroll td {
   color: var(--muted-foreground);
 }
-[data-public-shell] .public-table-scroll tbody tr:last-child > * {
+:is([data-public-shell], [data-billing-page]) .public-table-scroll tbody tr:last-child > * {
   border-bottom: 0;
 }
 @media (max-width: 767px) {
@@ -445,6 +446,247 @@
   [data-public-shell] .public-plan-band {
     align-items: start;
     flex-direction: column;
+  }
+}
+
+.public-phone-outline,
+.public-phone-plan-comparison {
+  display: none;
+}
+
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  [data-public-shell][data-ui="modern"] {
+    --public-section-space: clamp(26px, 8vi, 46px);
+  }
+
+  [data-public-shell]
+    .public-editorial-page
+    > .public-editorial-intro
+    > .public-editorial-intro-inner {
+    padding-block: 22px 30px;
+  }
+
+  [data-public-shell] .public-editorial-intro [aria-label="Breadcrumb"] {
+    margin-block-end: 16px;
+  }
+
+  [data-public-shell] .public-editorial-intro .public-editorial-eyebrow {
+    margin-block: 0;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+  }
+
+  [data-public-shell] .public-editorial-intro h1 {
+    margin-block-start: 8px;
+    font-size: clamp(1.875rem, 8.4vi, 2.55rem);
+    font-weight: 600;
+    line-height: 1.12;
+    text-wrap: pretty;
+  }
+
+  [data-public-shell] .public-editorial-intro .public-editorial-summary {
+    margin-block-start: 12px;
+    line-height: 1.55;
+  }
+
+  [data-public-shell] .public-editorial-intro .public-editorial-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-block-start: 20px;
+  }
+
+  [data-public-shell] .public-editorial-actions > a {
+    min-height: 48px;
+    white-space: normal;
+  }
+
+  [data-public-shell] .public-editorial-page .public-highlights-grid > div {
+    min-height: 52px;
+    padding-block: 10px;
+  }
+
+  [data-public-shell] .public-editorial-page .public-editorial-notes {
+    gap: 12px;
+    padding-block: 16px 28px;
+  }
+
+  [data-public-shell]
+    :is(.public-editorial-notes > article, .public-editorial-panels > div > section) {
+    padding: 16px;
+    border-radius: var(--kova-radius-card);
+  }
+
+  [data-public-shell] .public-editorial-notes :is(.public-note-number, ul:empty) {
+    display: none;
+  }
+
+  [data-public-shell] .public-editorial-notes :is(h2, p, ul) {
+    margin-block-start: 10px;
+  }
+
+  [data-public-shell] .public-editorial-notes h2 {
+    margin-block-start: 0;
+  }
+
+  [data-public-shell] :is(.public-editorial-notes > article, .public-article-body section)[id] {
+    scroll-margin-block-start: calc(var(--kova-public-header-height, 56px) + 12px);
+  }
+
+  [data-public-shell] .public-phone-outline {
+    display: block;
+    min-width: 0;
+    margin: 16px max(16px, var(--safe-right)) 0 max(16px, var(--safe-left));
+    border: 1px solid var(--border);
+    border-radius: var(--kova-radius-card);
+    background: var(--card);
+  }
+
+  [data-public-shell] .public-phone-outline summary {
+    display: flex;
+    min-height: 48px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: calc(var(--kova-radius-card) - 1px);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  [data-public-shell] .public-phone-outline summary::-webkit-details-marker {
+    display: none;
+  }
+
+  [data-public-shell] .public-phone-outline[open] summary svg {
+    rotate: 180deg;
+  }
+
+  [data-public-shell] .public-phone-outline nav {
+    max-height: min(48dvh, 20rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 8px 6px;
+  }
+
+  [data-public-shell] .public-phone-outline a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 6px;
+    border-top: 1px solid var(--border);
+    color: var(--foreground);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  [data-public-shell] .public-localized-home {
+    min-height: 0;
+    justify-content: flex-start;
+    padding-block: 28px 36px;
+    padding-left: max(16px, var(--safe-left));
+    padding-right: max(16px, var(--safe-right));
+    overflow-wrap: anywhere;
+  }
+
+  [data-public-shell] .public-localized-home h1 {
+    margin-block-start: 8px;
+    font-size: clamp(1.875rem, 8.4vi, 2.55rem);
+    font-weight: 600;
+    line-height: 1.15;
+  }
+
+  [data-public-shell] .public-localized-home h1 + p {
+    margin-block-start: 14px;
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+
+  [data-public-shell] .public-localized-home > a {
+    width: 100%;
+    min-height: 48px;
+    justify-content: center;
+    margin-block-start: 20px;
+  }
+
+  [data-public-shell] .public-localized-home > label {
+    margin-block-start: 20px;
+  }
+
+  [data-public-shell] .public-localized-home > label button {
+    min-height: 44px;
+  }
+
+  [data-public-shell][data-ui="modern"] .legal-hero {
+    padding-block-start: 28px;
+  }
+
+  [data-public-shell][data-ui="modern"] .legal-doc {
+    margin-block-start: 24px;
+  }
+
+  :is([data-public-shell], [data-billing-page]) .public-plan-comparison > .public-table-scroll {
+    display: none;
+  }
+
+  :is([data-public-shell], [data-billing-page]) .public-phone-plan-comparison {
+    display: grid;
+    gap: 10px;
+  }
+
+  :is([data-public-shell], [data-billing-page]) .public-phone-plan-row {
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--kova-radius-card);
+    background: var(--card);
+  }
+
+  :is([data-public-shell], [data-billing-page]) .public-phone-plan-row dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-block-start: 8px;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+
+  :is([data-public-shell], [data-billing-page]) .public-phone-plan-row dl > div {
+    padding: 8px;
+    border-radius: var(--kova-radius-compact);
+    background: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  :is([data-public-shell], [data-billing-page]) .public-phone-plan-row dt {
+    font-weight: 600;
+  }
+
+  :is([data-public-shell], [data-billing-page]) .public-phone-plan-row dd {
+    margin: 3px 0 0;
+    color: var(--muted-foreground);
+  }
+
+  [data-billing-page] > section[aria-labelledby="pricing-title"] {
+    text-align: start;
+  }
+
+  [data-billing-page] [aria-label="Plan types"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    width: 100%;
+    margin-block-start: 18px;
+  }
+
+  [data-billing-page] [aria-label="Plan types"] > button {
+    padding-inline: 8px;
+  }
+
+  [data-billing-page] > section[aria-label="KovaGPT plans"] {
+    margin-block-start: 24px;
+    gap: 12px;
   }
 }
 
@@ -893,5 +1135,248 @@
   }
   [data-public-shell] .public-example-composer {
     margin-inline: 1rem;
+  }
+}
+
+/* Public site motion system: transform/opacity only, no scroll-jacking. */
+[data-public-shell] {
+  --kova-page-progress: 0;
+  overflow-x: clip;
+}
+[data-public-shell]::before {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  z-index: 65;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 2px;
+  transform: scaleX(var(--kova-page-progress));
+  transform-origin: left center;
+  background: color-mix(in srgb, var(--foreground) 70%, transparent);
+  opacity: 0.55;
+}
+@keyframes kova-public-enter {
+  from {
+    opacity: 0.55;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+[data-public-shell] [data-kova-revealed="true"] {
+  animation: kova-public-enter 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--kova-reveal-delay, 0ms);
+}
+[data-public-shell]
+  :is(.public-use-case, .public-plan-card, .public-workflow-example, .kova-public-interactive) {
+  position: relative;
+  isolation: isolate;
+  transition:
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 420ms ease;
+}
+[data-public-shell]
+  :is(
+    .public-use-case,
+    .public-plan-card,
+    .public-workflow-example,
+    .kova-public-interactive
+  )::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    360px circle at var(--kova-pointer-x, 50%) var(--kova-pointer-y, 50%),
+    color-mix(in srgb, var(--foreground) 10%, transparent),
+    transparent 70%
+  );
+  transition: opacity 260ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell]
+    :is(
+      .public-use-case,
+      .public-plan-card,
+      .public-workflow-example,
+      .kova-public-interactive
+    ):hover {
+    transform: translate3d(0, -6px, 0);
+    box-shadow: 0 18px 42px -24px color-mix(in srgb, var(--foreground) 22%, transparent);
+  }
+  [data-public-shell]
+    :is(
+      .public-use-case,
+      .public-plan-card,
+      .public-workflow-example,
+      .kova-public-interactive
+    ):hover::before {
+    opacity: 1;
+  }
+  [data-public-shell] :is(.public-action, [data-public-primary]):hover {
+    transform: translate3d(0, -2px, 0);
+  }
+}
+[data-public-shell] :is(.public-action, [data-public-primary]) {
+  transition:
+    transform 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 200ms ease;
+}
+[data-public-shell] :is([data-public-primary], main a.min-h-11) {
+  /* Keep the rendered target above 44px at fractional animation offsets. */
+  min-height: 45px;
+}
+[data-public-shell] :is(.public-hero, main > section:first-of-type) {
+  position: relative;
+  isolation: isolate;
+}
+[data-public-shell] :is(.public-hero, main > section:first-of-type)::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: -12% 0 auto 10%;
+  height: min(46vw, 520px);
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--foreground) 6%, transparent),
+    transparent 68%
+  );
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-public-shell]::before {
+    display: none;
+  }
+  [data-public-shell] [data-kova-revealed="true"] {
+    animation: none;
+  }
+  [data-public-shell]
+    :is(
+      .public-action,
+      .public-use-case,
+      .public-plan-card,
+      .public-workflow-example,
+      .kova-public-interactive
+    ) {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Reviewed public pages use static content and color-only interaction feedback. */
+html:has([data-public-motion="none"]) {
+  scroll-behavior: auto;
+}
+
+[data-public-shell][data-public-motion="none"]::before,
+[data-public-shell][data-public-motion="none"]
+  :is(.public-hero, main > section:first-of-type)::after,
+[data-public-shell][data-public-motion="none"]
+  :is(
+    .public-use-case,
+    .public-plan-card,
+    .public-workflow-example,
+    .kova-public-interactive
+  )::before {
+  display: none;
+}
+
+[data-public-shell][data-public-motion="none"] [data-kova-revealed="true"] {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+
+[data-public-shell][data-public-motion="none"]
+  :is(
+    .public-action,
+    [data-public-primary],
+    .public-use-case,
+    .public-plan-card,
+    .public-workflow-example,
+    .kova-public-interactive
+  ),
+[data-public-shell][data-public-motion="none"]
+  :is(
+    .public-action,
+    [data-public-primary],
+    .public-use-case,
+    .public-plan-card,
+    .public-workflow-example,
+    .kova-public-interactive
+  ):hover {
+  transform: none;
+  transition-property: background-color, border-color, color, opacity, box-shadow;
+  transition-duration: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-public-shell][data-public-motion="none"] * {
+    transition-duration: 0ms;
+  }
+}
+
+/* Shared mobile launch treatment for the seven owner-reviewed routes.
+   Preserve the desktop control and maintain a 44px pointer/touch area. */
+@media (max-width: 1023px) {
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch {
+    position: relative;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-inline-start: auto;
+    min-height: 34px;
+    height: 34px;
+    min-width: clamp(96px, 35vw, 112px);
+    padding: 0 18px;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch::after {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch-desktop {
+    display: none;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch-phone {
+    display: inline;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] > nav:first-child > button {
+    margin-inline-start: 0;
+  }
+
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] .kova-public-launch-menu {
+    min-height: 44px;
+    border-radius: 9999px;
+  }
+}
+
+/* A single wide, rounded mobile navigation surface, directly below the
+   header. Keep the logo, launch control and close button outside the panel. */
+@media (max-width: 1023px) {
+  [data-public-shell] .kova-public-header[data-compact-launch="true"] #public-mobile-navigation {
+    position: absolute;
+    inset: 100% max(4px, env(safe-area-inset-right)) auto max(4px, env(safe-area-inset-left));
+    max-height: calc(100dvh - var(--kova-public-header-height, 56px) - 8px);
+    padding: 6px 6px 12px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--background);
+    box-shadow: 0 8px 24px color-mix(in srgb, black 9%, transparent);
   }
 }

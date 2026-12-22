@@ -5,7 +5,11 @@ const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024;
 const RASTER_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
 export type ChatImageAttachmentHandler = (file: File, isCurrent: () => boolean) => Promise<void>;
-export type ChatImageAttachmentRequest = { accept: (handler: ChatImageAttachmentHandler) => void };
+export type ChatImageAttachmentRequest = {
+  accept: (handler: ChatImageAttachmentHandler) => void;
+  /** Optional: the composer also hands back a guarded "append text" function. */
+  acceptText?: (append: (text: string) => void) => void;
+};
 
 /** Capture the current composer's own guarded file handler before any image read. */
 export function prepareChatImageAttachment(
@@ -36,6 +40,38 @@ export function prepareChatImageAttachment(
   );
   if (!attach) throw new Error("The message box is not ready. Try again.");
   return attach;
+}
+
+/** Capture this chat's composer image handler and text appender together. */
+export function prepareChatComposer(principal: string, chatId: string) {
+  let appendText: ((text: string) => void) | undefined;
+  const boxes = document.querySelectorAll<HTMLElement>("[data-chat-image-context]");
+  const target = Array.from(boxes).find((box) => {
+    if (!box.getClientRects().length) return false;
+    try {
+      const context = JSON.parse(box.getAttribute("data-chat-image-context") ?? "null");
+      return Array.isArray(context) && context[0] === principal && context[1] === chatId;
+    } catch {
+      return false;
+    }
+  });
+  if (!target) throw new Error("Open this chat's message box first.");
+  let attach: ChatImageAttachmentHandler | undefined;
+  target.dispatchEvent(
+    new CustomEvent<ChatImageAttachmentRequest>("kova:prepare-chat-image-attachment", {
+      bubbles: true,
+      detail: {
+        accept: (handler) => {
+          attach ??= handler;
+        },
+        acceptText: (append) => {
+          appendText ??= append;
+        },
+      },
+    }),
+  );
+  if (!attach || !appendText) throw new Error("The message box is not ready. Try again.");
+  return { attach, appendText };
 }
 
 export function chatImageUrl(src: string): string {
@@ -168,7 +204,23 @@ export function copyChatImage(src: string, allowed: () => boolean): Promise<void
 }
 
 export async function chatImageFile(src: string, allowed: () => boolean): Promise<File> {
-  let blob = await readChatImage(src, allowed);
+  return chatImageBlobFile(
+    await readChatImage(src, allowed),
+    allowed,
+    `kova-image-${chatImageFingerprint(src)}`,
+  );
+}
+
+/** Prepare already authorized Library bytes with the same bounded image attachment policy. */
+export async function chatImageBlobFile(
+  source: Blob,
+  allowed: () => boolean,
+  name = "kova-image",
+): Promise<File> {
+  current(allowed);
+  if (!RASTER_TYPES.has(source.type) || !source.size || source.size > MAX_IMAGE_BYTES)
+    throw new Error("This image format or size is not supported.");
+  let blob = source;
   if (blob.size > MAX_ATTACHMENT_BYTES) {
     const canvas = await imageCanvas(blob, 2048);
     blob = await pngBlob(canvas);
@@ -189,7 +241,11 @@ export async function chatImageFile(src: string, allowed: () => boolean): Promis
   if (blob.size > MAX_ATTACHMENT_BYTES)
     throw new Error("Could not fit this image into a chat attachment.");
   const extension = blob.type === "image/jpeg" ? "jpg" : blob.type.slice(6);
-  return new File([blob], `kova-image-${chatImageFingerprint(src)}.${extension}`, {
+  const basename = name
+    .replace(/\.[a-z0-9]+$/iu, "")
+    .replace(/[\\/\p{Cc}]/gu, "_")
+    .slice(0, 200);
+  return new File([blob], `${basename || "kova-image"}.${extension}`, {
     type: blob.type,
   });
 }
@@ -224,4 +280,18 @@ export function openChatImage(src: string) {
   const url = URL.createObjectURL(inlineImageBlob(safe));
   clickImageLink(url);
   setTimeout(() => URL.revokeObjectURL(url), 5 * 60_000);
+}
+
+export async function shareChatImage(src: string, allowed: () => boolean) {
+  const file = await chatImageFile(src, allowed);
+  if (!allowed()) return;
+  if (!navigator.canShare?.({ files: [file] })) {
+    await copyChatImage(src, allowed);
+    return "copied";
+  }
+  try {
+    await navigator.share({ files: [file] });
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
+  }
 }

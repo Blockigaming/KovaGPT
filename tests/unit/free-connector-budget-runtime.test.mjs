@@ -37,6 +37,7 @@ const seams = {
     "getGenerationTokenHeadroom",
     "hashGuestIp",
   ],
+  "@/lib/scheduled-tasks.functions": ["persistScheduledTask"],
   "@/lib/runtime-env.server": ["runtimeEnv"],
   "@/integrations/supabase/client.server": ["supabaseAdmin"],
 };
@@ -126,7 +127,8 @@ const github = createGitHubChatTools({
     },
   },
 });
-const tool = (await github.getContext(owner)).tools[0];
+const githubContext = await github.getContext(owner);
+const tool = githubContext.tools[0];
 assert.ok(tool);
 // Exercise all five actual Google read schemas alongside the granted GitHub schema.
 const googleAst = ts.createSourceFile(
@@ -195,9 +197,11 @@ vm.runInNewContext(
     accountColumns: "offline-fixture-columns",
     assertLockdownAllows: async () => {},
     configuredOAuthProviders: () => [{ id: "linear" }],
+    configuredKeyProviders: () => [],
+    renewalDue: () => false,
     CONNECTION_FLOWS,
     canReadConnection,
-    githubChatTools: { getContext: async () => ({ tools: [tool] }) },
+    githubChatTools: { getContext: async () => githubContext },
   },
 );
 const allConnectedTools = (await connectedExports.getConnectedToolContext(owner)).tools;
@@ -221,6 +225,7 @@ function fixture(options = {}) {
     settlements = [],
     providers = [],
     normalizedProviders = [],
+    discoveries = [],
     reads = [],
     logs = [],
     messageReservations = [];
@@ -237,7 +242,12 @@ function fixture(options = {}) {
   const backend = {
     from(table) {
       const result = () => ({
-        data: table === "user_preferences" ? { settings: {} } : null,
+        data:
+          table === "user_preferences"
+            ? { settings: {} }
+            : table === "user_library_items"
+              ? (options.libraryRow ?? null)
+              : null,
         error: null,
       });
       const q = {
@@ -254,16 +264,15 @@ function fixture(options = {}) {
       return q;
     },
     rpc(name, args) {
-      const paid = (options.tier ?? "free") !== "free";
-      assert.equal(name, paid ? "try_consume_paid_message" : "try_consume_daily_message");
+      assert.equal(name, "try_consume_paid_message");
       assert.equal(args._user_id, owner);
+      assert.ok(Number.isInteger(args._weekly_limit) && args._weekly_limit > 0);
+      const shortWindow = args._short_limit;
+      assert.ok(shortWindow === null || Number.isInteger(shortWindow));
+      if (shortWindow !== null) assert.ok(shortWindow > 0);
       messageReservations.push(args);
       const result = {
-        data: paid
-          ? options.messageQuota !== false
-            ? "allowed"
-            : "five_hour"
-          : options.messageQuota !== false,
+        data: options.messageQuota !== false ? "allowed" : "five_hour",
         error: null,
       };
       const query = {
@@ -294,14 +303,19 @@ function fixture(options = {}) {
       enforceQuota: noop,
     },
     "@/lib/account-identity.server.mjs": { readAccountIdentity: noop },
+    "@/lib/scheduled-tasks.functions": { persistScheduledTask: denied },
     "@/lib/google-tools.server": {
-      getGoogleToolContext: async () =>
-        options.googleTools
-          ? {
-              binding: { connectionId: "google-fixture" },
-              tools: options.googleTools === "all" ? allGoogleTools : googleTools,
-            }
-          : null,
+      getGoogleToolContext: async (_owner, request) => {
+        discoveries.push({ provider: "google", request });
+        return options.googleClarification
+          ? { binding: null, tools: [], clarification: options.googleClarification }
+          : options.googleTools
+            ? {
+                binding: { connectionId: "google-fixture" },
+                tools: options.googleTools === "all" ? allGoogleTools : googleTools,
+              }
+            : null;
+      },
       TOOL_ACTIVITY: {},
       WRITE_TOOL_NAMES: new Set(),
       runGoogleTool: options.planningCalls
@@ -313,12 +327,22 @@ function fixture(options = {}) {
       stagePendingAction: denied,
     },
     "@/integrations/connected-tools.server": {
-      getConnectedToolContext: async () =>
-        options.noTools
-          ? null
-          : { tools: options.connectedTools ?? (options.linear ? allConnectedTools : [tool]) },
+      getConnectedToolContext: async (_owner, request) => {
+        discoveries.push({ provider: "other", request });
+        return (
+          options.connectedContext ??
+          (options.noTools
+            ? null
+            : {
+                accounts: options.linear ? [linkedAccount] : [],
+                github: githubContext,
+                tools: options.connectedTools ?? (options.linear ? allConnectedTools : [tool]),
+              })
+        );
+      },
       runConnectedTool: async (...args) => {
         reads.push(args);
+        if (options.readGate) await options.readGate;
         if (options.abortAfterRead) abort.abort();
         return (
           options.toolResult ?? { path: "README.md", content: "A real offline repository fixture." }
@@ -360,7 +384,7 @@ function fixture(options = {}) {
     fixture: fixtures,
     provider: async (body, init, scope, execution) => {
       providers.push(structuredClone(body));
-      normalizedProviders.push(context.prepareConnectorRequest(body));
+      normalizedProviders.push(context.prepareConnectorRequest(body, execution?.freeChat));
       assert.equal(acquisitions.length, 1, "Provider work must follow authoritative admission");
       assert.ok(!options.rejection);
       if (options.abortPlanning && !body.stream) {
@@ -431,35 +455,237 @@ function fixture(options = {}) {
     settlements,
     providers,
     normalizedProviders,
+    discoveries,
     messageReservations,
     reads,
     logs,
-    async post() {
-      const response = await context.module.exports.Route.server.handlers.POST({
-        request: new Request("https://kova.test/api/chat", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "idempotency-key": "offline-generation-001",
-          },
-          body: JSON.stringify({
-            mode: options.mode ?? "instant",
-            messages: options.messages ?? [
-              {
-                role: "user",
-                content: options.prompt ?? "Read README.md in my connected GitHub repository.",
-              },
-            ],
-            user: { customInstructions: "FINAL_CONTEXT_FIXTURE" },
-          }),
-          signal: abort.signal,
+    async post({ streamOnly = false, compatibleRequest = false } = {}) {
+      const native = new Request("https://kova.test/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "idempotency-key": "offline-generation-001",
+        },
+        body: JSON.stringify({
+          mode: options.mode ?? "instant",
+          hostedModel: options.hostedModel,
+          messages: options.messages ?? [
+            {
+              role: "user",
+              content: options.prompt ?? "Read README.md in my connected GitHub repository.",
+            },
+          ],
+          user: { customInstructions: "FINAL_CONTEXT_FIXTURE" },
         }),
+        signal: abort.signal,
       });
+      const response = await context.module.exports.Route.server.handlers.POST({
+        request: compatibleRequest
+          ? {
+              url: native.url,
+              method: native.method,
+              headers: native.headers,
+              body: native.body,
+              signal: native.signal,
+            }
+          : native,
+      });
+      if (streamOnly) return response;
       const text = await response.text();
       return { response, text };
     },
   };
 }
+
+test("live activity wraps Request-compatible runtime objects using public request fields", async () => {
+  const f = fixture();
+  const { response, text } = await f.post({ compatibleRequest: true });
+  assert.equal(response.status, 200, text);
+  assert.match(text, /Read the repository fixture/);
+  assert.equal(f.acquisitions.length, 1);
+  assert.equal(f.reads.length, 1);
+  assert.equal(f.settlements.length, 1);
+});
+
+test("automatic GitHub discovery needs no manual connector field and excludes unrelated services", async () => {
+  const f = fixture({ googleTools: "all", linear: true });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 200, text);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.discoveries)), [
+    { provider: "other", request: { connectorIds: ["github"] } },
+  ]);
+  assert.deepEqual(
+    f.providers[0].tools.map(({ function: fn }) => fn.name),
+    ["github_read"],
+  );
+  assert.equal(f.reads.length, 1);
+  assert.deepEqual(
+    f.reads[0][3].github.repositories.map(({ name }) => name),
+    ["owner/repo"],
+  );
+});
+
+test("ordinary requests never discover or refresh connected services", async () => {
+  const f = fixture({
+    googleTools: "all",
+    linear: true,
+    prompt: "Explain the water cycle in a paragraph.",
+  });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 200, text);
+  assert.deepEqual(f.discoveries, []);
+  assert.equal(f.providers[0].tools, undefined);
+  assert.equal(f.reads.length, 0);
+});
+
+test("ambiguous automatic Google account choice completes a clarification without generation or reads", async () => {
+  const f = fixture({
+    prompt: "Check my Google Calendar",
+    googleClarification: "Which connected Google account should I use: Personal or Work?",
+  });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 200, text);
+  assert.match(text, /Which connected Google account/);
+  assert.match(text, /\[DONE\]/);
+  assert.equal(f.providers.length, 0);
+  assert.equal(f.reads.length, 0);
+  assert.equal(f.acquisitions.length, 0);
+});
+
+test("ambiguous repository scope completes before a provider can choose private data", async () => {
+  const other = { ...githubContext.repositories[0], id: 9, name: "owner/other" };
+  const f = fixture({
+    connectedContext: {
+      accounts: [],
+      tools: [tool],
+      github: { ...githubContext, repositories: [...githubContext.repositories, other] },
+    },
+  });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 200, text);
+  assert.match(text, /Which GitHub repository/);
+  assert.equal(f.providers.length, 0);
+  assert.equal(f.reads.length, 0);
+  assert.equal(f.acquisitions.length, 0);
+});
+
+test("an actual account clarification reply retains its task and executes only the chosen GitHub login", async () => {
+  const first = { ...githubContext.repositories[0], accountLabel: "personal-login" };
+  const second = {
+    ...first,
+    id: 9,
+    accountId: "account-b",
+    installationId: 10,
+    accountLabel: "work-login",
+  };
+  const connectedContext = {
+    accounts: [],
+    tools: [tool],
+    github: { ...githubContext, repositories: [first, second] },
+  };
+  const prompt = "Read README.md in my connected GitHub repository.";
+  const initial = fixture({ prompt, connectedContext });
+  const result = await initial.post();
+  assert.equal(result.response.status, 200, result.text);
+  const frame = result.text.split("\n").find((line) => line.startsWith("data: {"));
+  const question = JSON.parse(frame.slice(6)).choices[0].delta.content;
+  assert.match(question, /Which connected GitHub account.*personal-login, work-login/);
+  assert.equal(initial.providers.length, 0);
+  assert.equal(initial.reads.length, 0);
+  const followup = fixture({
+    connectedContext,
+    messages: [
+      { role: "user", content: prompt },
+      { role: "assistant", content: question },
+      { role: "user", content: "work-login" },
+    ],
+  });
+  const completed = await followup.post();
+  assert.equal(completed.response.status, 200, completed.text);
+  assert.match(completed.text, /Read the repository fixture/);
+  assert.equal(followup.reads.length, 1);
+  assert.equal(followup.reads[0][0], owner);
+  assert.deepEqual(
+    followup.reads[0][3].github.repositories.map(({ accountId }) => accountId),
+    ["account-b"],
+  );
+  assert.deepEqual(followup.providers[0].tools[0].function.parameters.properties.repository.enum, [
+    "owner/repo",
+  ]);
+  const plannerUserText = followup.providers[0].messages
+    .filter(({ role }) => role === "user")
+    .map(({ content }) => content)
+    .join("\n");
+  assert.ok(plannerUserText.includes(prompt));
+  assert.ok(plannerUserText.includes("work-login"));
+});
+
+test("Library attachment content is pinned to its saved generation when supplied", async () => {
+  const generation = "11111111-1111-4111-8111-111111111111";
+  for (const requested of [generation, "22222222-2222-4222-8222-222222222222", undefined]) {
+    const f = fixture({
+      noTools: true,
+      libraryRow: {
+        content_text: "PRIVATE_LIBRARY_VERSION_FIXTURE",
+        content_generation: generation,
+      },
+      messages: [
+        {
+          role: "user",
+          content: "Quote the first sentence from this attached file.",
+          attachments: [
+            {
+              kind: "library_file",
+              name: "notes.txt",
+              libraryItemId: "33333333-3333-4333-8333-333333333333",
+              ...(requested ? { libraryContentGeneration: requested } : {}),
+            },
+          ],
+        },
+      ],
+    });
+    const { response, text } = await f.post();
+    assert.equal(response.status, 200, text);
+    const sent = JSON.stringify(f.providers[0].messages);
+    assert.equal(
+      sent.includes("PRIVATE_LIBRARY_VERSION_FIXTURE"),
+      !requested || requested === generation,
+    );
+    if (requested && requested !== generation)
+      assert.ok(sent.includes("extracted content is unavailable"));
+  }
+});
+
+test("automatic file analysis cannot consume missing or replaced Library content", async () => {
+  const f = fixture({
+    noTools: true,
+    env: { KOVA_OPENAI_SERVICES_ENABLED: "true" },
+    libraryRow: {
+      content_text: "REPLACED_PRIVATE_LIBRARY_CONTENT",
+      content_generation: "11111111-1111-4111-8111-111111111111",
+    },
+    messages: [
+      {
+        role: "user",
+        content: "Search the attached file for the total.",
+        attachments: [
+          {
+            kind: "library_file",
+            name: "report.txt",
+            libraryItemId: "33333333-3333-4333-8333-333333333333",
+            libraryContentGeneration: "22222222-2222-4222-8222-222222222222",
+          },
+        ],
+      },
+    ],
+  });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 400, text);
+  assert.equal(JSON.parse(text).code, "analysis_file_required");
+  assert.equal(f.acquisitions.length, 0);
+  assert.equal(f.providers.length, 0);
+  assert.equal(f.reads.length, 0);
+});
 
 for (const mode of ["instant", "thinking"]) {
   test(`Free ${mode} reads a connector with two bounded provider calls inside the unchanged daily allowance`, async () => {
@@ -508,7 +734,11 @@ test("oversized source data is marked as an excerpt and tool-call identity survi
 });
 
 test("Free Thinking fits the real Gmail, Calendar, Drive and GitHub tool schemas together", async () => {
-  const f = fixture({ mode: "thinking", googleTools: true });
+  const f = fixture({
+    mode: "thinking",
+    googleTools: true,
+    prompt: "Read my Gmail, Google Calendar, Google Drive and GitHub repository.",
+  });
   const { response, text } = await f.post();
   assert.equal(response.status, 200, text);
   assert.equal(f.providers[0].tools.length, 6);
@@ -523,7 +753,12 @@ test("Free Thinking fits the real Gmail, Calendar, Drive and GitHub tool schemas
 });
 
 test("a Free connector request fits the remaining allowance after an ordinary chat", async () => {
-  const f = fixture({ googleTools: "all", linear: true, usedToday: 1_953 });
+  const f = fixture({
+    googleTools: "all",
+    linear: true,
+    usedToday: 1_953,
+    prompt: "Read my Gmail, Google Calendar, Google Drive, GitHub repository and Linear issues.",
+  });
   const { response, text } = await f.post();
   assert.equal(response.status, 200, `${text}; reserved=${f.acquisitions[0]?.reservedTokens}`);
   assert.ok(f.acquisitions[0].reservedTokens <= 8_047);
@@ -549,10 +784,16 @@ test("five minimal connector results fit after prior usage without losing any to
     type: "function",
     function: { name, arguments: JSON.stringify(args) },
   }));
-  const f = fixture({ googleTools: "all", linear: true, usedToday: 1_953, planningCalls });
+  const f = fixture({
+    googleTools: "all",
+    linear: true,
+    usedToday: 1_953,
+    planningCalls,
+    prompt: "Read my Gmail, Google Calendar, Google Drive, GitHub repository and Linear issues.",
+  });
   const { response, text } = await f.post();
   assert.equal(response.status, 200, text);
-  assert.equal(f.providers.length, 2);
+  assert.equal(f.providers.length, 2, text);
   assert.equal(f.reads.length, 5);
   assert.ok(f.acquisitions[0].reservedTokens <= 8_047);
   assert.deepEqual(
@@ -683,6 +924,34 @@ const oversizedCatalog = [
     function: { ...tool.function, description: "Permitted connector schema. ".repeat(15000) },
   },
 ];
+test("a relevant oversized connector catalog keeps an honest bounded single-call fallback", async () => {
+  const f = fixture({ connectedTools: oversizedCatalog });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 200, text);
+  assert.equal(f.providers.length, 1);
+  assert.equal(f.providers[0].tools, undefined);
+  assert.equal(f.reads.length, 0);
+  const sent = JSON.stringify(f.providers[0].messages);
+  assert.ok(sent.includes("Connected tools were not run"));
+  assert.ok(sent.includes("Never invent retrieved data or claim an action succeeded"));
+  assert.ok(
+    estimateProviderInput(f.normalizedProviders[0]).tokens +
+      f.normalizedProviders[0].max_output_tokens <=
+      f.acquisitions[0].reservedTokens,
+  );
+});
+test("Free requests for rich output receive the expanded response instructions", async () => {
+  const f = fixture({
+    noTools: true,
+    prompt: "Make a diagram and flashcards about photosynthesis.",
+  });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 200, text);
+  const prompt = f.providers[0].messages.find((message) => message.role === "system").content;
+  assert.ok(prompt.includes('diagram: {"version":1'));
+  assert.ok(prompt.includes('flashcards: {"version":1'));
+});
+
 const ordinaryFollowUp = [
   { role: "user", content: "Hi" },
   { role: "assistant", content: "Hi! How can I help?" },
@@ -712,8 +981,9 @@ test("ordinary Free follow-ups survive an oversized optional connector catalog w
   const sent = JSON.stringify(f.providers[0].messages);
   for (const message of ordinaryFollowUp) assert.ok(sent.includes(message.content));
   assert.ok(sent.includes("FINAL_CONTEXT_FIXTURE"));
-  assert.ok(sent.includes("Connected tools were not run"));
-  assert.ok(sent.includes("Never invent retrieved data or claim an action succeeded"));
+  assert.equal(sent.includes("secondsPerQuestion"), false);
+  assert.equal(sent.includes("Connected tools were not run"), false);
+  assert.ok(sent.includes("Describe only capabilities confirmed by trusted runtime information"));
   assert.equal(f.settlements.length, 1);
   assert.equal(f.settlements[0].inputTokens, 300);
   assert.equal(f.settlements[0].outputTokens, 200);
@@ -744,7 +1014,7 @@ test("the ordinary fallback still obeys the authoritative account quota and oper
   assert.equal(cost.reads.length, 0);
 });
 
-for (const mode of ["instant", "default"]) {
+for (const mode of ["instant", "default", "thinking"]) {
   for (const connectors of [false, true]) {
     test(`Free ${mode} fits a short reply into remaining daily headroom${connectors ? " after optional connector fallback" : " without connectors"}`, async () => {
       const f = fixture({
@@ -756,7 +1026,7 @@ for (const mode of ["instant", "default"]) {
         finalText: "156",
         env: {
           KOVA_HOSTED_INFERENCE_ENABLED: "true",
-          OPENROUTER_API_KEY: "offline-fixture-hosted-key",
+          OPENAI_API_KEY: "offline-fixture-hosted-key",
           KOVA_MODEL_DEFAULT_CHAT: "kova-argon-4.6",
         },
       });
@@ -769,16 +1039,20 @@ for (const mode of ["instant", "default"]) {
       assert.equal(f.acquisitions.length, 1);
       assert.ok(f.acquisitions[0].reservedTokens <= 4_201);
       const normalized = f.normalizedProviders[0];
-      const output = normalized.max_tokens;
+      assert.equal(normalized.model, "gpt-6-luna");
+      const effort = mode === "thinking" ? "low" : "none";
+      assert.equal(JSON.stringify(normalized.reasoning), JSON.stringify({ effort }));
+      assert.ok(normalized.instructions.includes("You are Kova Argon 4.6,"));
+      const output = normalized.max_output_tokens;
       assert.ok(output > 0);
-      assert.ok(output < (mode === "instant" ? 1_200 : 4_000));
+      assert.ok(output < (mode === "thinking" ? 4_000 : 1_200));
       assert.ok(
         estimateProviderInput(normalized).tokens + output <= f.acquisitions[0].reservedTokens,
       );
       const sent = JSON.stringify(f.providers[0].messages);
       for (const message of ordinaryFollowUp) assert.ok(sent.includes(message.content));
       assert.ok(sent.includes("FINAL_CONTEXT_FIXTURE"));
-      assert.equal(sent.includes("Connected tools were not run"), connectors);
+      assert.equal(sent.includes("Connected tools were not run"), false);
       assert.equal(f.settlements.length, 1);
       assert.equal(f.settlements[0].status, "completed");
     });
@@ -847,14 +1121,59 @@ for (const prompt of [
 
 test("cancellation after a connector read settles planning usage without a final request", async () => {
   const f = fixture({ abortAfterRead: true });
-  const { response } = await f.post();
-  assert.equal(response.status, 499);
+  const { response, text } = await f.post();
+  // The live operation has already opened SSE; cancellation terminates that
+  // stream and still settles the exact planning usage without a final call.
+  assert.equal(response.status, 200);
+  assert.match(text, /"status":"running"/);
+  assert.doesNotMatch(text, /"status":"done"|\[DONE\]/);
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(f.providers.length, 1);
   assert.equal(f.reads.length, 1);
   assert.equal(f.settlements.length, 1);
   assert.equal(f.settlements[0].inputTokens, 100);
   assert.equal(f.settlements[0].outputTokens, 120);
 });
+
+test(
+  "actual chat route streams a provider read before it finishes and reuses its operation identity",
+  { timeout: 5000 },
+  async () => {
+    let finishRead;
+    const readGate = new Promise((resolve) => {
+      finishRead = resolve;
+    });
+    const f = fixture({ readGate });
+    const response = await f.post({ streamOnly: true });
+    const reader = response.body.getReader();
+    const first = new TextDecoder().decode((await reader.read()).value);
+    assert.match(first, /"tool":"github_read"/);
+    assert.match(first, /"status":"running"/);
+    assert.equal(f.providers.length, 1);
+    assert.equal(f.reads.length, 1);
+    finishRead();
+    let rest = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      rest += new TextDecoder().decode(value);
+    }
+    const operationId = JSON.parse(first.slice(6)).choices[0].delta.activity_id;
+    const events = rest
+      .split("\n")
+      .filter((line) => line.startsWith("data: {"))
+      .map((line) => JSON.parse(line.slice(6)));
+    assert.ok(
+      events.some(
+        (event) =>
+          event.choices?.[0]?.delta?.activity_id === operationId &&
+          event.choices[0].delta.status === "done",
+      ),
+    );
+    assert.equal(f.providers.length, 2);
+    assert.equal(f.settlements.length, 1);
+  },
+);
 
 test("a missing planning usage receipt retains its bounded fallback instead of reporting zero spend", async () => {
   const f = fixture({ planningUsage: {} });
@@ -927,12 +1246,14 @@ const hostedRouting = {
   KOVA_MODEL_PREMIUM_REASONING: "kova-xenon-5",
 };
 for (const [tier, mode, alias, foundation] of [
-  ["free", "instant", "kova-argon-4.6", "deepseek/deepseek-v4-flash-0731"],
-  ["plus", "thinking", "kova-neon-4.6", "meta-llama/llama-4-maverick"],
-  ["pro", "max", "kova-xenon-5", "moonshotai/kimi-k3"],
+  ["free", "instant", "kova-argon-4.6", "gpt-6-luna"],
+  ["plus", "thinking", "kova-neon-4.6", "gpt-6.1-terra"],
+  ["pro", "max", "kova-xenon-5", "gpt-6.1-sol"],
+  ["plus", "max", "kova-xenon-6.1", "gpt-6-astra"],
+  ["pro", "ultra", "kova-xenon-6.1", "gpt-6-astra"],
 ]) {
   test(`actual chat route admits ${alias} with its selected model and unchanged account admission`, async () => {
-    const f = fixture({ tier, mode, noTools: true, env: hostedRouting });
+    const f = fixture({ tier, mode, hostedModel: alias, noTools: true, env: hostedRouting });
     const { response, text } = await f.post();
     assert.equal(response.status, 200, text);
     assert.equal(f.providers.length, 1);
@@ -953,10 +1274,13 @@ test("Argon connector fallback retains the selected hosted model and complete co
   const { response, text } = await f.post();
   assert.equal(response.status, 200, text);
   assert.equal(f.providers.length, 1);
-  assert.equal(f.normalizedProviders[0].model, "deepseek/deepseek-v4-flash-0731");
-  const sent = JSON.stringify(f.normalizedProviders[0].messages);
+  assert.equal(f.normalizedProviders[0].model, "gpt-6-luna");
+  const sent = JSON.stringify({
+    input: f.normalizedProviders[0].input,
+    instructions: f.normalizedProviders[0].instructions,
+  });
   for (const message of ordinaryFollowUp) assert.ok(sent.includes(message.content));
-  assert.ok(sent.includes("Connected tools were not run"));
+  assert.equal(sent.includes("Connected tools were not run"), false);
   assert.equal(f.reads.length, 0);
   assert.equal(f.acquisitions.length, 1);
   assert.equal(f.settlements.length, 1);

@@ -33,6 +33,8 @@ test("account gate covers application tools while public help and shared links r
     "/apps/github/connect",
     "/apps/google-drive/private-action",
     "/writing/paragraph-rewriter",
+    "/code-helper/private-action",
+    "/research-assistant/private-action",
     "/translate/english-to-french",
     "/projects/one",
     "/work",
@@ -52,6 +54,10 @@ test("account gate covers application tools while public help and shared links r
     "/share/opaque",
     "/auth/callback",
     "/connect",
+    "/code-helper",
+    "/research-assistant",
+    "/code-helper?from=learn",
+    "/research-assistant#examples",
     "/ai-writer",
     "/ai-image-generator",
     "/ai-humanizer",
@@ -150,7 +156,11 @@ test("public links use unguessable tokens, store only digests and share a fixed 
   assert.equal(snapshot.snapshot.messages[0].content, "Hello");
   assert.equal(JSON.stringify(snapshot).includes("secret"), false);
   assert.throws(() => publicShareSnapshot({ ...chat, temporary: true }));
-  assert.throws(() => publicShareSnapshot({ messages: [] }));
+  assert.deepEqual(publicShareSnapshot({ messages: [] }).snapshot.messages, []);
+  const content = "A".repeat(51_000);
+  const large = Array.from({ length: 501 }, () => ({ role: "user", content }));
+  assert.equal(publicShareSnapshot({ messages: large }).snapshot.messages.length, 501);
+  assert.equal(publicShareSnapshot({ messages: large }).snapshot.messages[500].content, content);
 });
 test("guided diagnostics vary by actual setup without generating duplicate article records", () => {
   const faq = { category: "Chat & modes", answer: "Check your draft." };
@@ -166,7 +176,10 @@ test("guided diagnostics vary by actual setup without generating duplicate artic
   });
   assert.notDeepEqual(offline, online);
   assert.match(offline.join(" "), /Reconnect/);
-  assert.match(online.join(" "), /100× Free usage.*unlimited basic chat with Argon Lite/);
+  assert.match(
+    online.join(" "),
+    /highest dynamic chat allowance.*All chat models have usage limits/,
+  );
   assert.equal(diagnosticCoverage(100), 115200);
   assert.throws(() =>
     contextualHelp(faq, { environment: "fake", connection: "online", plan: "pro" }),

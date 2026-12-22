@@ -18,11 +18,7 @@ import {
   loadConversations,
   saveConversations,
 } from "@/lib/chat-store";
-import {
-  canSendChatHistory,
-  CHAT_HISTORY_CHANGED_EVENT,
-  chatHistorySnapshot,
-} from "@/lib/chat-history-bridge";
+import { canSendChatHistory, CHAT_HISTORY_CHANGED_EVENT } from "@/lib/chat-history-bridge";
 import { completeProjectChatMove } from "@/lib/project-chat-move.mjs";
 import { listProjects, type ProjectSummary } from "@/lib/projects.functions";
 import { importChatToProject } from "@/lib/project-workspace.functions";
@@ -36,11 +32,13 @@ export function ChatProjectDialog({
   open,
   onOpenChange,
   conversation,
+  onMoved,
   initialProjectId = "",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   conversation: Conversation | null;
+  onMoved?: (source: Conversation) => void;
   initialProjectId?: string;
 }) {
   const { user, isLoaded, isSignedIn } = useUser();
@@ -235,13 +233,13 @@ export function ChatProjectDialog({
           readActive: () => loadConversations(principalId),
           archive: async () =>
             !conversation.messages.some((message) => message.attachments?.length),
-          remove: (items) =>
-            saveConversations(principalId, items, { snapshot: chatHistorySnapshot(principalId) }),
+          remove: (items) => saveConversations(principalId, items),
         });
       } catch {
         /* The confirmed project copy remains available; keep the original on uncertainty. */
       }
       if (!isCurrent()) return;
+      if (moved) onMoved?.(conversation);
       setAdded({ id: result.id, projectId: selected.id, name: selected.name, moved });
     } catch {
       if (isCurrent()) {

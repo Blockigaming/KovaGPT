@@ -23,6 +23,7 @@ function fixture(list) {
       "@/lib/time-format": { formatDisplayDateTime: (value) => value },
       "@/components/AppShell": { AppShell: "AppShell" },
       "@/components/WorkspacePageHeader": { WorkspacePageHeader: "WorkspacePageHeader" },
+      "@/components/DestinationLoading": { NotificationLoadingRows: "NotificationLoadingRows" },
       "@/components/states": { EmptyState: "EmptyState", ErrorState: "ErrorState" },
       "@/lib/notification-center.functions": {
         listNotifications: () => list(owner),

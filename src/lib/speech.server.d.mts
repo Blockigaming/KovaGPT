@@ -44,6 +44,9 @@ export function createSpeechHandler(deps: {
     secret?: string;
   };
   fetchImpl?: typeof fetch;
+  quota?(auth: HttpAuthedCaller, signal: AbortSignal): Promise<Response | null>;
+  streamModelId?: string;
+  now?: () => number;
   admit?(input: {
     request: Request;
     ownerId: string;

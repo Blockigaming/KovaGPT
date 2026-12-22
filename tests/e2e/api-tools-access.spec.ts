@@ -17,11 +17,23 @@ test("attachment menu stays focused on attachments and image creation without in
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await input.fill("Keep this unsent draft.");
   const menu = await openComposerAddMenu(page);
-  const expected =
-    page.viewportSize()!.width < 1024
-      ? ["Camera", "Photos", "Files", "Projects", "Create Image", "Drawing"]
-      : ["Files", "Library", "Projects", "Create Image", "Drawing"];
-  await expect(menu.locator(".kova-composer-quick-menu button")).toHaveText(expected);
+  const expected = [
+    "Add photos & files",
+    "Add from Library",
+    "Create an image",
+    "Create document",
+    "Create presentation",
+    "Create spreadsheet",
+    "Web search",
+    "Work in a project",
+    "Drawing",
+  ];
+  const rows = menu.locator(".kova-composer-quick-menu > button");
+  await expect(rows).toHaveCount(expected.length);
+  await expect(menu.locator(".kova-composer-plugin")).toHaveCount(0);
+  await expect(rows.last()).toContainText("Explain with a more visual approach");
+  for (const [index, label] of expected.entries())
+    await expect(rows.nth(index)).toHaveAccessibleName(label);
   expect(writes).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Attach", exact: true })).toBeFocused();
