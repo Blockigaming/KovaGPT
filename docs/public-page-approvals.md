@@ -94,7 +94,7 @@ The owner requested a fresh sequential approval pass, starting with Page 001 and
 
 ## Owner scope expansion and Page 001 correction
 
-The complete program includes every applicable item in all 25 sections of the retained master sitemap: the public site, articles and Academy, actual authenticated app and settings, developer documentation and console, functioning API endpoints and SDKs, live-capable integrations and their authorization/revocation/error flows, billing and account flows, trust and safety, advertising and merchant workflows, and native application experiences. The owner's latest pasted copy ends after section 8; retain sections 9–25 from the complete specification already in this repository. Deep Research and Maps remain excluded; Kovas are specialized chats. The historical statement that separately owned implementation work was outside this public PR does not exclude any such work from the overall completion target. Coordinate and link the existing implementation PRs rather than overwriting parallel changes or falsely marking dependencies complete. Conditional offerings remain unapproved until actually implemented and verified.
+The complete program includes every applicable item in all 25 sections of the retained master sitemap: the public site, articles and Academy, actual authenticated app and settings, developer documentation and console, functioning API endpoints and SDKs, live-capable integrations and their authorization/revocation/error flows, billing and account flows, trust and safety, advertising and merchant workflows, and native application experiences. The owner reconfirmed the complete 25-section specification on December 18. Track each individual article, console view and linked destination through its own verification. Deep Research and Maps remain excluded; Kovas are specialized chats. The historical statement that separately owned implementation work was outside this public PR does not exclude any such work from the overall completion target. Coordinate and link the existing implementation PRs rather than overwriting parallel changes or falsely marking dependencies complete. Conditional offerings remain unapproved until actually implemented and verified.
 
 For Page 001, every expanded question must have its own softly filled, rounded surface with space between adjacent questions; multiple open questions must remain visibly separate. Provide actual images inline in the owner conversation for every supported control and state in desktop light/dark and mobile light/dark, with real mouse hover on desktops and real touch/tap on mobile. If a control is intentionally absent on one viewport, show and label the actual absence rather than invent a state. External native handoffs must be identified as such and cannot be counted as proof of delivery. No approval or release may be inferred from a screenshot or a green check alone. Do not advance until the owner explicitly approves the current page.
 
@@ -569,3 +569,189 @@ The owner approved the final seven-model directory and article design, including
 ## December 10 — Page 025 owner approval and release authorization
 
 The owner explicitly approved the final centered Web search design and requested all 25 pages go live. Preserve the centered title, lede, unframed editable search composer, borderless content cards and related links; the Plus and Search controls have neutral hover-only backgrounds, no desktop or phone outline, and normal CSS pixel sizing. Preserve the approved model articles and mobile composer treatment on Page 024, the shared shell and all earlier approvals. The isolated previews and prepared bundles are design evidence only. Integrate the final source and verify all 25 built states, including the 250 viewport/theme checks, authenticated launch behavior and all required CI, before release through GitHub to Azure. Design approvals: 25/25. Production is not yet verified.
+
+## Batch 2 — Pages 026–050 (December 15, 2026)
+
+Separate review branch from the released Batch 1 commit `a50cd6d9fcd1c2ae812cbe5ce5c06f76ee52bf78`. Preserve all prior approvals. Parallel application/interface PRs remain separately owned; the owner directed this workstream to proceed independently. Production navigation flashing remains an open dependency, not a passed check.
+
+| Page | Scope                                                          | Design   | Functional | Production |
+| ---- | -------------------------------------------------------------- | -------- | ---------- | ---------- |
+| 026  | Kovas — specialized chats (`/gpts`)                            | Approved | Partial    | Pending    |
+| 027  | Thinking (`/features/reasoning`)                               | Approved | Partial    | Pending    |
+| 028  | Create images (`/features/images`)                             | Approved | Partial    | Pending    |
+| 029  | Work with files (`/features/files`)                            | Approved | Partial    | Pending    |
+| 030  | Projects (`/features/projects`)                                | Approved | Partial    | Pending    |
+| 031  | Library (`/features/library`)                                  | Approved | Partial    | Pending    |
+| 032  | Memory (`/features/memory`)                                    | Approved | Partial    | Pending    |
+| 033  | Personalization (`/features/personalization`)                  | Approved | Partial    | Pending    |
+| 034  | Security controls (`/features/security`)                       | Approved | Partial    | Pending    |
+| 035  | KovaGPT on mobile (`/features/mobile`)                         | Approved | Partial    | Pending    |
+| 036  | GitHub connection (`/connections/github`)                      | Approved | Partial    | Pending    |
+| 037  | Google Drive connection (`/connections/google-drive`)          | Approved | Partial    | Pending    |
+| 038  | Gmail connection (`/connections/gmail`)                        | Approved | Partial    | Pending    |
+| 039  | Google Calendar connection (`/connections/google-calendar`)    | Approved | Partial    | Pending    |
+| 040  | Notion connection (`/connections/notion`)                      | Approved | Partial    | Pending    |
+| 041  | Linear connection (`/connections/linear`)                      | Approved | Partial    | Pending    |
+| 042  | Microsoft Teams connection (`/connections/microsoft-teams`)    | Approved | Partial    | Pending    |
+| 043  | SharePoint connection (`/connections/sharepoint`)              | Approved | Partial    | Pending    |
+| 044  | Outlook connection (`/connections/outlook`)                    | Approved | Partial    | Pending    |
+| 045  | Outlook Calendar connection (`/connections/outlook-calendar`)  | Approved | Partial    | Pending    |
+| 046  | OneDrive connection (`/connections/onedrive`)                  | Approved | Partial    | Pending    |
+| 047  | Slack connection (`/connections/slack`)                        | Approved | Partial    | Pending    |
+| 048  | Android Health Connect (`/connections/android-health-connect`) | Approved | Partial    | Pending    |
+| 049  | Apple Health (`/connections/apple-health`)                     | Approved | Partial    | Pending    |
+| 050  | eToro (`/connections/etoro`)                                   | Approved | Partial    | Pending    |
+
+Page 026 is selected from the master sitemap as the first outstanding product feature. Assign subsequent pages after canonical route reconciliation. Every linked destination requires independent owner approval; approval of a parent page does not approve its destinations. Require actual full-page browser captures at desktop, tablet and phone widths in both themes and individually named interaction states. Do not merge or deploy until all 25 pages and applicable release gates are accepted.
+
+### Mandatory independent destination backfill
+
+Page 026 is the existing public product overview at `/gpts` (Kovas — specialized chats). The public community directory at `/assistants` and the authenticated management and creation workspace at `/kovas` are separate destination reviews; no destination is implicitly approved by the overview. Preserve all 25 prior page design approvals without treating those approvals as evidence for other routes or previously unseen states.
+
+This rule is retroactive to all Batch 1 links, including header/footer, support and help answer links, pricing/checkout and authentication flows, all 37 Academy readers, articles, model details, localized pages, and destinations reachable through a menu, filter, form, expandable control, or button. Keep a durable source-to-destination queue for all batches. Record requested URL (including meaningful parameters), final route after any redirect, originating page, control label, state, review evidence, and separate owner approval. Record in-page anchors as distinct interaction states rather than new pages. An exact unchanged previously approved destination may retain its existing individual approval, but its new handoff and any new state still need verification. Unverified destinations, newly discovered links, conditional content, and programmatic navigation without a resolved destination remain pending; never silently remove them.
+
+Present actual captures directly in the review conversation, not only artifact links. For each page, provide full desktop, tablet, and mobile light/dark views and each individual applicable interactive state. A source inventory, fixture, screenshot artifact, or passing navigation test does not constitute owner approval. Do not advance beyond Page 026 without its explicit design approval. Keep destination backfill independently tracked through the end of the program; no release gate is waived.
+
+### December 15 — About-inspired Page 026 revision and Batch 1 image quality
+
+Owner requested the same editorial atmosphere as the approved About page rather than the initial generic four-card layout. Use the actual About typography, centered hero, alternating editorial sections, neutral borderless surfaces, restrained accent artwork, and existing shared navigation. Page 026 now includes illustrative examples of specialized chats, a clearly labeled configuration illustration, the existing directory and workspace handoffs, plan and privacy links, and four native FAQ disclosures. No simulated live output or claims of published example Kovas. All earlier Page 026 captures are superseded; obtain fresh full-page and individual-state captures in all six viewport/theme combinations before approval.
+
+The owner expanded PR #831 to include a retroactive Batch 1 image-quality audit and corrective asset changes alongside Pages 026–050. Keep unchanged approved layouts, copy, geometry, and functional controls; preserve original artwork when a genuine higher-resolution source exists. Do not mistake enlarged pixel dimensions, screenshot DPI, or sharpen filters for restored original detail. Record intrinsic raster dimensions, actual rendered crop scale, responsive source selection, device pixel ratio, decoding, CSS image/filter properties, and native-resolution visual evidence. Audit all 24 distinct Batch 1 routes (25 approvals) at desktop 1x/2x, tablet 2x and mobile 3x in both themes. Include image-bearing disclosures, galleries and alternate states; any missing states remain explicit pending work. Confirmed initial source deficiencies: About vision 512 × 580, future 503 × 77 and structure 221 × 96; Overview watercolor atlas 1024 × 680 (eight individual 512 × 170 crops). Features assets 640 × 470, 1400 × 400 and 640 × 476 require actual crop/density review. The prior source artwork for the tiny About crops is not available at higher resolution in the inspected repository or Library; do not claim fidelity recovery from upsampling alone. New replacement art needs its own before/after design approval. Intentional softness in approved watercolor or abstract color fields is distinct from unintended low-resolution blur.
+
+Keep all fixes in PR #831. Preserve independent destination backfill and prior unchanged approvals. Nothing is merged or deployed until the applicable gates pass and the owner approves the affected states.
+
+### Integrated Page 026 evidence and account handoffs
+
+Candidate `a47bdde42367114fe5c0acb3cef52a05d23b112d` built successfully and produced all six default integrated screenshots and individual control/disclosure evidence. The initial guest handoff test incorrectly expected the signed-in directory heading on `/assistants`; the actual settled page is the normal account-entry gate. Both `/assistants` and `/kovas` are protected by the existing `requiresAppAccount` policy. Preserve that policy and test the actual guest gate and all eight main action handoffs, including repeated buttons, without bypassing authentication. Guest evidence does not approve the signed-in destinations, which still require independent review. The 144 Batch 1 destination-discovery cases and 192 image-quality inventory cases passed execution, not owner approval or proof of image sharpness. Asset remediation and individual destination backfill remain pending. Apply the exact hosted formatting diff; no visual design changes are implied by formatting alone.
+
+### December 15 — Page 026 approved; Page 027 active
+
+Owner explicitly approved Page 026 after seeing actual integrated captures from commit `721d409640146b0ba327e70fcbfa1c76d0f54f14` (workflow 49565262079; artifact 16891534465). Preserve the About-inspired layout and three equal, standalone title-only example cards with colored icons and no enclosing surface. Six built browser cases passed, including guest handoffs; the signed-in directory and workspace still need individual review. The owner approved the displayed layout, not unseen interaction evidence or every linked destination. Batch 2 design approvals: 1/25. Previous 25 unchanged Batch 1 approvals remain intact. Continue with existing Thinking route `/features/reasoning`, the next outstanding feature after Kovas in the master sitemap. The next-page numbering choice does not remove the independent destination queue.
+
+For all subsequent owner reviews, display genuine integrated browser captures directly in the conversation, each full width and split vertically into readable, sequential sections. Do not shrink entire long pages into tiny images, juxtapose two themes at half width, or require opening external links. Include desktop, tablet, and mobile light/dark, headers, footers, and individual interaction states. Batch 1 image corrections remain part of this PR.
+
+### December 15 — Thinking continuation and Create images review
+
+The owner reported green and directed continuation after receiving the revised Page 027 workflow link. Treat that as acceptance for sequencing the next design, not a separate approval of every interaction or linked destination. The six integrated layouts at `1cc9c3aedf3eaabebaedf0af9009ed98737895b2` passed (run 49575686948, artifact 16901110662), and were displayed header-to-footer in full-width sequential sections. The six effort levels, guest sign-in handoff, direct signed-in and post-auth fixture dispatch, and new plan text are exercised. The real signup, production authentication/provider behavior, and destination reviews remain pending. Preserve the unframed composer, exact revised Free copy and unchanged Plus/Pro copy. Broader formatting and auth-test fixture failures were identified and corrected in source; their new CI results are pending.
+
+Continue with Page 028, the existing `/features/images` public information route. Research/Deep Research is not added to this batch. Use the original in-app style previews at native resolution, explicitly label them as examples rather than live generation, and verify actual preview selection, clipboard, image decoding, and destination handoffs. No paid inference or live provider call is performed in the browser fixture. Review the protected Images workspace separately.
+
+### December 15 — Page 028 editorial revision
+
+Owner rejected the initial Create images gallery layout and requested a polished, image-led feature page consistent with Page 027 and the other approved pages. The revised design uses the same centered hero, About typography and spacing, alternating editorial sections, borderless neutral surfaces, plan cards, FAQ disclosures, and closing actions. Five prominent existing style illustrations show distinct visual possibilities (cinematic, 3D illustration, watercolor, interior design, comic book). Images retain their native aspect ratios, with responsive width limits chosen for the tested pixel densities. These are illustrative existing presets, not evidence of new live KovaGPT generations. The selected sample updates the suggested prompt; the clipboard action uses the real clipboard. All eight main action handoffs and all five image style states require integrated evidence and separate applicable approval.
+
+Use this editorial structure for subsequent feature pages. Adapt the prominent visual examples and functional demonstration to each feature rather than copying identical generic cards or claiming unavailable capabilities. The current revised Page 028 design remains pending owner approval. No other approved page is redesigned by this change.
+
+### December 15 — Page 028 continuation and Page 029 active
+
+The owner reported green and requested continuation. The integrated Page 028 review passed at `45e4c8819ae36178a07e12c059463e8ec6f2bb6a` (run 49596194822, artifact 16908498771). Accept this as permission to sequence the next design, not approval of every individual screenshot or linked destination. Apply the exact hosted formatting diff for the image showcase CSS and browser spec without altering the accepted design. Broader verification must still be green before release.
+
+Page 029 uses the next existing canonical feature route, `/features/files`. The master sitemap also calls for separate image editing and image understanding coverage; these do not yet have canonical feature routes and remain outstanding. The new Files page uses the shared About/Thinking editorial layout, interactive sample document, spreadsheet and presentation previews, supported-format guidance, plan allowances from the capability registry, FAQs and real application handoffs. Samples are illustrative local content, not real uploaded files, extracted documents or AI analysis. Do not claim execution or original Office rendering. Actual signed-in uploads, extraction, file retrieval and all destination approvals remain separate gates.
+
+### December 15 — Owner correction: explicit design approval required
+
+The owner clarified that only Page 026 is approved. Pages 027 and 028 are not design-approved; green CI and requests to continue do not constitute approval or permission to skip visual review. Page 029 is an unapproved draft. This correction supersedes all earlier continuation/acceptance entries. Freeze new page authoring, review Page 027 first, then Page 028, then Page 029, presenting genuine full-page browser screenshots in all six viewport/theme combinations and the applicable individual states. Only an explicit owner design approval advances the review. Batch 2 design approvals: 1/25. Do not merge or deploy.
+
+### December 15 — Explicit Page 027 owner approval
+
+Owner explicitly replied “Approved” after receiving the Page 027 PDF review of all six default layouts from the integrated evidence at `45e4c8819ae36178a07e12c059463e8ec6f2bb6a` (artifact 16910012913). Batch 2 design approvals: 2/25. This approval covers the displayed design, not unreviewed interaction states, production inference, or separate destinations. Continue visual review of Page 028 only; Page 029 remains an unapproved draft. Use a paginated PDF for review because inline screenshot delivery failed. No merge or deployment.
+
+### December 15 — Resting navigation and hover evidence correction
+
+The owner questioned the heavy KovaGPT header wordmark and decorative highlights visible without hovering. Compared the actual prior integrated Page 028 capture with the approved Batch 1 audit: the public shell already uses the semibold wordmark (font-semibold, 600); retain its font, weight, logo, size and geometry. The app home uses a distinct header and is not changed. The previously selected-section fill resembled hover. Remove the resting filled pill from shared PublicShell navigation while retaining current-route semantics and accessible focus indicators. Page 028 image labels, 0.1px outlines and 32px lift now respond only to true desktop hover; keep separate keyboard focus styling and no persistent touch highlight. Default and other full-page captures park the pointer away from controls; explicit hover and focus captures are isolated. Shared-header correction needs new integrated evidence across reviewed pages; their body approvals remain intact. Page 028 is still pending approval, Page 029 remains an unapproved draft, and Batch 2 has 2/25 body design approvals. No merge or deployment.
+
+### December 15 — Explicit Page 028 owner approval
+
+Owner explicitly approved Page 028 after reviewing the six uncropped built-browser layouts and the separate gallery hover/header/aspect-ratio captures from `b4860cf030fbab5a899a6a03dfae903d097a1e57`, run 49632529544, artifact 16927035360. All six Page 028 cases passed. Batch 2 design approvals: 3/25. The independent linked destinations and remaining functional/release gates are not waived. Page 029 Work with files is the next visual review; its six browser cases passed in the same run (artifact 16926900666). It remains pending explicit owner approval. Application Interface Fit and Public design captures were still failing at that candidate. No merge or deployment.
+
+### December 15 — Page 029 owner-requested design refinement
+
+Remove the enclosing Files demo background and padding. Keep the individual sample file and filename surfaces independent. The document and spreadsheet use the muted gray surface in both themes; in dark mode, all sample previews and table/slide surfaces use subdued dark backgrounds with readable text. Match the existing Connections primary segmented control with one rounded muted track, equal inset choices, a selected app surface, transparent inactive choices, and intentional hover/focus states. Hide decorative selector icons at narrow phone widths so all three labels remain connected on one row. Preserve the example content, interactions and destinations. Apply the exact formatting-only corrections reported by the previous hosted check. Page 029 remains pending owner approval; Batch 2 remains 3/25 approved. No merge or deployment.
+
+### December 15 — Page 029 approval and Page 030 review
+
+The owner explicitly approved the revised Page 029 visual design after reviewing the six local full-page previews and three example selector states derived from candidate `9d46ce7d0f57b5b3ac9c92d8f44893d1928a9507`. This is a design approval of the shown local rendering, not acceptance of the as-yet-unverified integrated build. Require the actual updated six-layout captures and applicable independent interactions, destinations, and release gates before deployment. Batch 2 design approvals: 4/25. Page 030 is the canonical marketing route `/features/projects`. Preserve the shared header, theme-aware surfaces, connected segmented control, and responsive layout. Use an illustrative Community garden workspace to explain chats, files, and project instructions; do not create actual account data or claim live project operation from a marketing demo. Verify guest handoffs and separately review real signed-in and shared-project controls. No merge or deployment.
+
+### December 16 — Page 030 owner approval; Page 031 active
+
+The owner approved the blue-folder Projects design after reviewing the six actual browser layouts and selector states for commit `3d3333757c0bad0175a024931c06f4e22da54b7e` (run 49698701749, artifact 16956670920). Batch 2 design approvals: 5/25. The illustrated workspace does not establish live project operations or approve separate destinations. The blue is a chosen value pending confirmation against the existing accent token. Continue with the existing Library feature route `/features/library` as Page 031, subject to independent design and functional review. No merge or deployment.
+
+### December 17 — Page 031 approved; Page 032 active
+
+Owner explicitly approved the five-item Library PDF from `593b71859cd56668913e2ffcaf6865f75b104c7f`, run 49897411219, artifact 17053154187. Batch 2: 6/25 design approvals. Restore the approved Library CSS after an intervening commit hid items on smaller screens. The next canonical feature is Memory. Its interactive demonstration uses local illustrative state only; it does not access or change account memory. Linked destinations remain separate pending reviews. One combined PDF per page; no merge or deployment.
+
+### December 17 — Page 032 accepted; Page 033 active
+
+Owner confirmed continuation to Page 033 after the seven-page approval recap. Record Page 032 Memory design acceptance; refreshed typography visual evidence and independent destinations remain outstanding. Batch 2: 7/25. Page 033 Personalization uses illustrative response preferences and existing Settings handoffs; no account settings are changed. Await explicit design approval. No merge or deployment.
+
+### December 17 — Page 033 design approved
+
+The owner approved the Personalization design shown in the browser captures from a83656ac (artifact 17175398359). Batch 2 has 8/25 design approvals. The Settings redirect test was corrected in fd23057f. Guest verification, signed-in preferences and independent destination approvals remain separate. No merge or deployment authorized.
+
+### December 18 — Security controls approved, mobile review pending
+
+The owner approved Page 034 from dec15cfb, run 50209911960, artifact 17190643895. All six browser cases passed. Batch 2 has 9/25 design approvals. Page 035 uses illustrative mobile browser examples. Linked destinations require independent review. No merge or deployment.
+
+### December 18 — Page 035 design approved
+
+The owner approved the local Chromium review of KovaGPT on mobile from 748539b5. Batch 2 has 10/25 design approvals. Integrated browser checks and independent destination reviews remain separate. No merge or deployment.
+
+### December 18 — Page 036 design approved
+
+The owner approved the GitHub connection walkthrough at 0813b94e. Batch 2 has 11/25 design approvals. Page 037 follows GitHub in the Connections footer. The Google Drive examples use fictional files. Independent destination reviews and signed-in tests remain pending. No merge or deployment.
+
+### December 18 — Page 037 design approved
+
+The owner approved the Google Drive walkthrough at 00a878e3. Batch 2 has 12/25 design approvals. Gmail is next in the Connections footer. The examples on Page 038 use fictional messages. Destination approval and signed-in mailbox verification remain separate. No merge or deployment.
+
+### December 18 — Page 038 and wider phone selectors approved
+
+The owner approved Gmail and the wider phone selectors for Pages 036–038 at 4072be9b. Batch 2 has 13/25 design approvals. Page 039 follows Gmail in the Connections footer. Calendar previews use fictional events. Signed-in calendar access and independent destination reviews remain pending. No merge or deployment.
+
+### December 18 — Page 039 design approved
+
+The owner approved the Google Calendar walkthrough at f6e7f499. Batch 2 has 14/25 design approvals. Page 040 follows Google Calendar in the Connections footer. Notion examples are fictional. Signed-in workspace access and independent destination reviews remain pending. No merge or deployment.
+
+### December 18 — Page 040 design approved
+
+The owner approved the Notion walkthrough at 2b8b8eb0. Batch 2 has 15/25 design approvals. Page 041 follows Notion in the Connections footer. Linear examples are fictional. Signed-in workspace access and independent destination reviews remain pending. No merge or deployment.
+
+### December 18 — Page 041 design approved
+
+The owner approved the revised Linear examples at beb9930a. Batch 2 has 16/25 design approvals. Page 042 uses fictional Microsoft Teams conversations, channels and meetings. Signed-in access and independent destination reviews remain pending. No merge or deployment.
+
+### December 18 — Page 042 design approved
+
+The owner approved the Microsoft Teams review at fd8049cf. Batch 2 has 17/25 design approvals. Page 043 uses fictional SharePoint libraries, sites and lists. Separate account access and destination verification remain pending. No merge or deployment.
+
+### December 18 — Page 043 design approved
+
+The owner approved the SharePoint review at 18d858c2. Batch 2 has 18/25 design approvals. Page 044 uses fictional Outlook mail examples for Inbox, Threads and Drafts. Separate account access and destination verification remain pending. No merge or deployment.
+
+### December 18 — Page 044 design approved
+
+The owner approved the Outlook mail review at 9450cb0c. Batch 2 has 19/25 design approvals. Page 045 illustrates read-only default calendar titles and times. Provider and destination verification remain separate. No deployment.
+
+### December 18 — Page 045 design approved
+
+The owner approved the Outlook Calendar review at 594fb6b9. Batch 2 has 20/25 design approvals. Page 046 illustrates OneDrive file references using fictional documents. Provider and destination verification remain separate. No deployment.
+
+### December 18 — Page 046 design approved
+
+The owner approved the OneDrive review at 46ab2292. Batch 2 has 21/25 design approvals. Page 047 illustrates authorized Slack discussions using fictional messages. Provider and destination verification remain separate. No deployment.
+
+### December 18 — Page 047 design approved
+
+The owner approved the Slack review at 8f05137e. Batch 2 has 22/25 design approvals. Page 048 illustrates steps, sleep and heart rate with fictional readings. Provider and destination verification remain separate. No deployment.
+
+### December 18 — Page 048 design approved
+
+The owner approved the Android Health Connect review at 5589573e. Batch 2 has 23/25 design approvals. Page 049 illustrates Apple Health trends using fictional readings and user-provided context. Provider and destination verification remain separate. No deployment.
+
+### December 18 — Page 049 design approved
+
+The owner approved the Apple Health review at 59f49adc. Batch 2 has 24/25 design approvals. Page 050 illustrates eToro account snapshots with fictional balances and user-supplied comparisons. Provider and destination verification remain separate. No deployment.
+
+### December 18 — Page 050 design approved
+
+The owner approved the eToro review at 84b9d018. All 25 Batch 2 designs and all 50 designs across the two batches have owner approval. Release requires functional verification and passing checks before deployment. Page 013 is the expanded comparison on Page 012. Verify all 49 routes and this additional state at each width in both themes. Production verification is separate.

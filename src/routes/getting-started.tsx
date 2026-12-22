@@ -111,7 +111,7 @@ const PROMPTS = [
     "Images",
     "Describe a visual idea",
     "Create an illustration of a quiet city at sunrise, with soft colors and a clean editorial style.",
-    "/images",
+    "/",
   ],
 ] as const;
 

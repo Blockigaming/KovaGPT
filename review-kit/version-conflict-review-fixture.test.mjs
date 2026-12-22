@@ -2,13 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createCollaborationClient } from "../src/lib/collaboration-client.mjs";
 import { readResponseBytesBounded } from "../src/lib/endpoint-reliability.mjs";
-import {
-  createHookHarness,
-  elements,
-  loadUiModule,
-  settle,
-  text,
-} from "../tests/helpers/ui-state-harness.mjs";
+import { loadUiModule } from "../tests/helpers/ui-state-harness.mjs";
 import {
   createVersionConflictReviewFixture,
   installLibraryVersionConflictSample,
@@ -96,12 +90,15 @@ const itemQuery = `?id=${libraryId}&generation=${generation}`;
 test("conflict scenarios expose fixed owner-scoped samples and disclose inert save behavior", () => {
   assert.deepEqual(
     VERSION_CONFLICT_REVIEW_OPTIONS.map(({ id }) => id),
-    ["result-version-conflict", "library-version-conflict"],
+    ["result-version-conflict"],
   );
   for (const option of VERSION_CONFLICT_REVIEW_OPTIONS)
     assert.deepEqual(option.accounts, ["free", "plus", "pro"]);
   assert.match(VERSION_CONFLICT_REVIEW_DISCLOSURE, /No authored draft is saved or echoed/);
-  assert.match(VERSION_CONFLICT_REVIEW_DISCLOSURE, /Refresh Library, then reopen Versions/);
+  assert.doesNotMatch(
+    VERSION_CONFLICT_REVIEW_DISCLOSURE,
+    /reopen Versions|Save text as new version/,
+  );
   const chat = versionConflictConversation();
   assert.equal(chat.id, chatId);
   assert.equal(chat.messages[1].content, initialContent);
@@ -345,10 +342,8 @@ test("Library conflict setup pins the installed synthetic item and invalid write
   assert.equal(f.installedLibraryItem.content_revision, 1);
 });
 
-test("actual Library client and Versions dialog retain draft and dirty-close protection after fixture 409", async () => {
+test("actual Library client preserves historical reads and rejects stale rows after a storage conflict", async () => {
   const f = fixture("library-version-conflict");
-  const hooks = createHookHarness();
-  const callbacks = [];
   const requests = [];
   const client = loadUiModule(
     "src/lib/library-items-client.ts",
@@ -393,107 +388,53 @@ test("actual Library client and Versions dialog retain draft and dirty-close pro
   const initialRow = (await list()).items[0];
   assert.equal(initialRow.content_loaded, false);
   assert.equal(initialRow.content_revision, 1);
-  const primitives = new Proxy({}, { get: (_target, name) => name });
-  const createDialog = (harness) =>
-    loadUiModule(
-      "src/components/LibraryVersionsDialog.tsx",
-      {
-        react: harness.react,
-        "@/components/ui/dialog": primitives,
-        "@/components/ui/alert-dialog": primitives,
-        "@/components/ui/button": { Button: "button" },
-        "@/lib/dialog-return-focus": {},
-        "@/lib/work-view-lifetime.mjs": {
-          createWorkViewLifetime: () => {
-            const controller = new AbortController();
-            return { controller, dispose: () => controller.abort() };
-          },
-        },
-        "@/lib/library-items-client": client,
-        "@/lib/library-original-client": {},
-      },
-      {
-        Error,
-        HTMLElement: class {},
-        window: { location: { href: "http://127.0.0.1:4189/library" } },
-      },
-    );
-  const { LibraryVersionsDialog } = createDialog(hooks);
-  const props = {
-    ownerId: owner,
-    item: await client.readLibraryItem(owner, initialRow, new AbortController().signal),
-    onUpdated: () => callbacks.push("updated"),
-    onClose: () => callbacks.push("closed"),
-  };
-  const render = () => hooks.render(LibraryVersionsDialog, props);
-  const flush = async () => {
-    for (let i = 0; i < 5; i++) {
-      render();
-      await settle();
-    }
-    return render();
-  };
-  let tree = await flush();
-  elements(tree, (n) => n.type === "textarea")[0].props.onChange({
-    target: { value: "Fictional unsaved local change" },
-  });
-  tree = render();
-  elements(
-    tree,
-    (n) => n.type === "button" && text(n) === "Save text as new version",
-  )[0].props.onClick();
-  tree = await flush();
-  assert.match(text(tree), /Library could not confirm this request/);
-  assert.match(text(tree), /Your unsaved text is still here/);
-  assert.match(text(tree), /Refresh Library, then reopen Versions/);
-  assert.equal(
-    elements(tree, (n) => n.type === "textarea")[0].props.value,
-    "Fictional unsaved local change",
+  const initialItem = await client.readLibraryItem(owner, initialRow, new AbortController().signal);
+  const draft = "Fictional unsaved local change";
+  await assert.rejects(
+    client.libraryItemsRequest(owner, "", new AbortController().signal, {
+      operation: "replace_text",
+      id: libraryId,
+      generation,
+      revision: 1,
+      text: draft,
+    }),
+    (error) => error.status === 409 && /Library could not confirm/.test(error.message),
   );
-  assert.deepEqual(callbacks, []);
   assert.deepEqual(requests.at(-1), {
     operation: "replace_text",
     id: libraryId,
     generation,
     revision: 1,
-    text: "Fictional unsaved local change",
+    text: draft,
   });
-  elements(tree, (n) => n.type === "Dialog")[0].props.onOpenChange(false);
-  assert.equal(elements(render(), (n) => n.type === "AlertDialog")[0].props.open, true);
-  assert.equal(
-    props.item.content_revision,
-    1,
-    "A stored revision change must not mutate the open dialog's loaded item",
-  );
+  assert.equal(initialItem.content_revision, 1);
+  assert.equal(initialRow.content_revision, 1);
   assert.equal(f.installedLibraryItem.content_revision, 2);
-  hooks.unmount();
-
-  // withItem deliberately pins the list row's revision. Reopening without an
-  // explicit list refresh must reject the fixed newer detail, not bypass it.
+  assert.notEqual(f.installedLibraryItem.content_text, draft);
   await assert.rejects(
     client.readLibraryItem(owner, initialRow, new AbortController().signal),
     /This item changed\. Refresh Library to open its current version/,
   );
-  assert.equal(initialRow.content_revision, 1, "The stale list row remains detached");
   const refreshedRow = (await list()).items[0];
   assert.equal(refreshedRow.content_loaded, false);
   assert.equal(refreshedRow.content_revision, 2);
-  const freshItem = await client.readLibraryItem(owner, refreshedRow, new AbortController().signal);
-  assert.equal(freshItem.content_revision, refreshedRow.content_revision);
-  const reopenedHooks = createHookHarness();
-  const { LibraryVersionsDialog: ReopenedDialog } = createDialog(reopenedHooks);
-  const reopen = () => reopenedHooks.render(ReopenedDialog, { ...props, item: freshItem });
-  for (let i = 0; i < 5; i++) {
-    reopen();
-    await settle();
-  }
-  const reopened = reopen();
-  assert.match(text(reopened), /Text from version\s+2/);
-  assert.equal(
-    elements(reopened, (n) => n.type === "textarea")[0].props.value,
-    currentLibraryContent,
+  const current = await client.readLibraryItem(owner, refreshedRow, new AbortController().signal);
+  assert.equal(current.content_revision, 2);
+  assert.equal(current.content_text, currentLibraryContent);
+  const history = await client.libraryItemsRequest(
+    owner,
+    itemQuery + "&history=1",
+    new AbortController().signal,
   );
-  assert.ok(elements(reopened, (n) => n.props["aria-label"] === "Read version 1").length);
-  assert.deepEqual(callbacks, [], "Reopening a fixed newer version is not a save-success callback");
-  reopenedHooks.unmount();
+  assert.deepEqual(
+    Array.from(history.versions, ({ revision }) => revision),
+    [2, 1],
+  );
+  const previous = await client.libraryItemsRequest(
+    owner,
+    itemQuery + "&revision=1",
+    new AbortController().signal,
+  );
+  assert.equal(previous.content_revision, 1);
+  assert.equal(previous.content_text, initialItem.content_text);
 });

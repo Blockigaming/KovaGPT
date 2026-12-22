@@ -39,7 +39,13 @@ const compile = (code, dependencies) =>
 function fixture() {
   const hooks = createHookHarness();
   const focused = [];
-  const window = { location: { href: "https://local.invalid/chat/a" } };
+  const events = new EventTarget();
+  const window = {
+    location: { href: "https://local.invalid/chat/a" },
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+    dispatchEvent: events.dispatchEvent.bind(events),
+  };
   const document = { body: {}, activeElement: null };
   document.activeElement = document.body;
   class HTMLElement {

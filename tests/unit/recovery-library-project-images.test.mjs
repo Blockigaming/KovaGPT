@@ -4,13 +4,12 @@ import test from "node:test";
 import ts from "typescript";
 
 const read = (name) => readFileSync(new URL(`../../src/routes/${name}`, import.meta.url), "utf8");
-const images = read("images.tsx");
-const library = read("library.tsx");
-const project = read("projects.$projectId.tsx");
-const versions = readFileSync(
-  new URL("../../src/components/LibraryVersionsDialog.tsx", import.meta.url),
+const images = readFileSync(
+  new URL("../../src/components/ImageWorkspace.tsx", import.meta.url),
   "utf8",
 );
+const library = read("library.tsx");
+const project = read("projects.$projectId.tsx");
 const management = readFileSync(
   new URL("../../src/styles/spec400-management.css", import.meta.url),
   "utf8",
@@ -119,16 +118,14 @@ test("successful image generation does not clear a newer prompt draft", async ()
   assert.equal(state.history.length, 1);
 });
 
-test("Library shared preview and item/version inspectors keep bounded, padded scroll surfaces", () => {
+test("Library shared and typed file previews keep bounded, padded scroll surfaces", () => {
   const libraryContents = dialogContents(library);
-  const versionContents = dialogContents(versions);
   assert.equal(
     libraryContents.length,
     2,
     "Library retains its item and existing snapshot inspectors",
   );
   assert.doesNotMatch(library, /<ChatTrashPanel/);
-  assert.equal(versionContents.length, 1, "Version history uses its own inspector component");
   const shared = libraryContents.find((surface) => surface.className.startsWith("mx-auto gap-0"));
   assert.ok(shared, "Shared snapshots keep their centered responsive preview");
   assert.match(shared.className, /mx-auto gap-0 overflow-hidden p-0 sm:mx-0/);
@@ -141,11 +138,9 @@ test("Library shared preview and item/version inspectors keep bounded, padded sc
     surface.source.includes('"spec400-library-inspector"'),
   );
   assert.ok(item, "Saved items use the approved viewport inspector");
-  assert.equal(versionContents[0].className, "spec400-library-inspector");
-  for (const inspector of [item, versionContents[0]]) {
-    assert.match(inspector.source, /className="spec400-inspector-body(?:[ "])/);
-  }
-  assert.match(library, /<LibraryVersionsDialog\s/);
+  assert.match(item.source, /className="spec400-inspector-body(?:[ "])/);
+  assert.doesNotMatch(library, /LibraryVersionsDialog|Versions and replacement/);
+  assert.match(library, /<LibraryTypedPreview/);
   assert.match(
     item.source,
     /<pre className="max-w-full whitespace-pre-wrap break-words \[overflow-wrap:anywhere\]/,

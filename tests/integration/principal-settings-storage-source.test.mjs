@@ -8,7 +8,7 @@ test("settings wait for an authenticated principal and never render stale accoun
   const [home, root, images, shell, hook] = await Promise.all([
     read("src/routes/index.tsx"),
     read("src/routes/__root.tsx"),
-    read("src/routes/images.tsx"),
+    read("src/components/ImageWorkspace.tsx"),
     read("src/components/AppShell.tsx"),
     read("src/lib/use-nova-settings.ts"),
   ]);
@@ -70,7 +70,7 @@ test("account, memory, and local-device deletion keep their storage scopes disti
   const [settings, home, images, policy] = await Promise.all([
     read("src/components/SettingsDialog.tsx"),
     read("src/routes/index.tsx"),
-    read("src/routes/images.tsx"),
+    read("src/components/ImageWorkspace.tsx"),
     read("src/lib/account-lifecycle-policy.mjs"),
   ]);
 

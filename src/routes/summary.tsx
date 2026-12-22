@@ -442,12 +442,6 @@ function SummaryPage() {
       to: "/",
       hint: "Keep it at the top of the sidebar.",
     });
-  if ((qImages.data ?? []).length === 0)
-    suggestions.push({
-      label: "Generate your first image",
-      to: "/images",
-      hint: "Describe it and pick a style.",
-    });
 
   if (!isLoaded || !isSignedIn) {
     return (
@@ -493,7 +487,6 @@ function SummaryPage() {
               <div className="flex flex-wrap gap-2">
                 {[
                   { label: "New chat", icon: Plus, to: "/" },
-                  { label: "New image", icon: ImageIcon, to: "/images" },
                   { label: "New project", icon: FolderKanban, to: "/projects" },
                   { label: "Library", icon: FolderOpen, to: "/library" },
                   { label: "Scheduled", icon: Clock, to: "/scheduled-tasks" },
@@ -633,8 +626,8 @@ function SummaryPage() {
               icon={ImageIcon}
               onDismiss={hide}
               action={
-                <Link to="/images" className="text-xs text-muted-foreground hover:text-foreground">
-                  All
+                <Link to="/library" className="text-xs text-muted-foreground hover:text-foreground">
+                  Open Library
                 </Link>
               }
             >
