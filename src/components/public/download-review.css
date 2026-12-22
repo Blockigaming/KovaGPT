@@ -1,0 +1,508 @@
+/* Page 014: scoped, owner-reviewed device selector and installation guide. */
+.download-review {
+  --download-fg: #161616;
+  --download-bg: #ffffff;
+  --download-surface: #ededed;
+  --download-sub: #f5f5f5;
+  --download-dim: #606060;
+  --download-hover: #e3e3e3;
+  width: min(1200px, calc(100% - 96px));
+  min-width: 0;
+  margin-inline: auto;
+  padding: 64px 0 72px;
+  color: var(--download-fg);
+  font-family: "Kova DM Sans", Arial, sans-serif;
+}
+.dark .download-review {
+  --download-fg: #f4f4f4;
+  --download-bg: #191919;
+  --download-surface: #262626;
+  --download-sub: #222222;
+  --download-dim: #b9b9b9;
+  --download-hover: #303030;
+}
+.download-review :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.download-review .download-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+  max-width: 760px;
+  margin: 0 auto 48px;
+  text-align: center;
+}
+.download-review .download-eyebrow {
+  font-size: 13px;
+  color: var(--download-dim);
+}
+.download-review h1 {
+  max-width: 740px;
+  font-size: clamp(44px, 5vw, 68px);
+  font-weight: 400;
+  letter-spacing: -0.055em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+.download-review .download-lead {
+  max-width: 570px;
+  font-size: 18px;
+  color: var(--download-dim);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.download-review .download-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-block-start: 6px;
+}
+.download-review :is(.download-cta, .download-secondary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.download-review .download-cta {
+  background: var(--download-fg);
+  color: var(--download-bg);
+}
+.download-review .download-cta:hover {
+  opacity: 0.84;
+}
+.download-review .download-secondary {
+  background: var(--download-surface);
+  color: var(--download-fg);
+}
+.download-review .download-secondary:hover {
+  background: var(--download-hover);
+}
+.download-review .download-actions :is(a, button) {
+  min-height: 46px;
+  padding: 11px 22px;
+}
+.download-review .download-install-status {
+  color: var(--download-dim);
+  font-size: 13px;
+}
+.download-review .download-install-status:empty {
+  display: none;
+}
+.download-review #platforms {
+  scroll-margin-top: 84px;
+}
+.download-review .download-platform-label {
+  margin-block-end: 18px;
+  font-size: 27px;
+  font-weight: 400;
+  letter-spacing: -0.035em;
+}
+.download-review .download-platforms {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.download-review .download-platform {
+  --download-icon-fill: var(--download-surface);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 172px;
+  padding: 24px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--download-surface);
+  color: var(--download-fg);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 160ms,
+    color 160ms;
+}
+.download-review .download-platform:hover:not([aria-pressed="true"]) {
+  background: var(--download-hover);
+}
+.download-review .download-platform[aria-pressed="true"] {
+  --download-icon-fill: #d4d4d4;
+  background: #d4d4d4;
+  color: var(--download-fg);
+}
+.dark .download-review .download-platform[aria-pressed="true"] {
+  --download-icon-fill: var(--download-fg);
+  background: var(--download-fg);
+  color: var(--download-bg);
+}
+.download-review .download-platform > svg {
+  width: 52px;
+  height: 48px;
+  flex-shrink: 0;
+}
+.download-review .download-device-name {
+  margin-block-start: 18px;
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.download-review .download-browser-name {
+  margin-block-start: 6px;
+  font-size: 13px;
+  opacity: 0.8;
+}
+.download-review .download-chosen {
+  position: absolute;
+  top: 17px;
+  right: 17px;
+  display: none;
+}
+.download-review .download-platform[aria-pressed="true"] .download-chosen {
+  display: block;
+}
+.download-review .download-chosen svg {
+  width: 20px;
+  height: 20px;
+}
+.download-review .download-guide {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr);
+  align-items: start;
+  gap: 52px;
+  min-width: 0;
+  margin-block-start: 12px;
+  padding: 34px 32px;
+  border-radius: 24px;
+  background: var(--download-surface);
+}
+.download-review .download-guide h2 {
+  margin-block-start: 11px;
+  font-size: 34px;
+  font-weight: 400;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.download-review .download-guide p {
+  margin-block-start: 12px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--download-dim);
+}
+.download-review .download-guide .download-eyebrow {
+  margin: 0;
+  font-size: 12px;
+}
+.download-review .download-guide .download-cta {
+  margin-block-start: 22px;
+  max-width: 100%;
+}
+.download-review .download-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.download-review .download-step {
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px;
+  border-radius: 15px;
+  background: var(--download-bg);
+}
+.download-review .download-number {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  background: var(--download-surface);
+  font-size: 13px;
+  font-weight: 500;
+}
+.download-review .download-step h3 {
+  margin: 2px 0 3px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.download-review .download-step p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.download-review .download-availability {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 960px;
+  padding: 18px 4px 0;
+  color: var(--download-dim);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.download-review .download-availability svg {
+  flex: 0 0 18px;
+  margin-block-start: 1px;
+}
+.download-review .download-native {
+  padding: 8px 4px 0;
+  color: var(--download-dim);
+  font-size: 13px;
+}
+.download-review :is(.download-native, .download-faq p) a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.download-review .download-native a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.download-review .download-faq {
+  margin-block-start: 64px;
+}
+.download-review .download-faq h2 {
+  margin-block-end: 20px;
+  font-size: 34px;
+  font-weight: 400;
+  letter-spacing: -0.035em;
+}
+.download-review .download-faq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 10px 14px;
+}
+.download-review .download-faq details {
+  padding-inline: 18px;
+  border-radius: 14px;
+  background: var(--download-surface);
+}
+.download-review .download-faq summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+}
+.download-review .download-faq summary::-webkit-details-marker {
+  display: none;
+}
+.download-review .download-faq summary span::before {
+  content: "+";
+  font-size: 22px;
+  font-weight: 400;
+}
+.download-review .download-faq details[open] summary span::before {
+  content: "−";
+}
+.download-review .download-faq p {
+  padding-block-end: 16px;
+  color: var(--download-dim);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.download-review .download-support {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  margin-block-start: 52px;
+  padding: 28px 32px;
+  border-radius: 22px;
+  background: var(--download-sub);
+}
+.download-review .download-support h2 {
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: -0.035em;
+}
+.download-review .download-support p {
+  margin-block-start: 5px;
+  color: var(--download-dim);
+  font-size: 14px;
+}
+.download-review .download-support a {
+  flex-shrink: 0;
+}
+.download-review :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+@media (max-width: 1023px) {
+  .download-review {
+    width: calc(100% - 40px);
+  }
+  .download-review .download-platforms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .download-review .download-guide {
+    gap: 24px;
+  }
+}
+@media (max-width: 767px) {
+  .download-review {
+    width: calc(100% - 32px);
+    padding: 30px 0 40px;
+  }
+  .download-review #platforms {
+    scroll-margin-top: 76px;
+  }
+  .download-review .download-intro {
+    gap: 12px;
+    margin-block-end: 30px;
+  }
+  .download-review h1 {
+    font-size: 40px;
+    line-height: 1.06;
+    letter-spacing: -0.045em;
+  }
+  .download-review .download-lead {
+    max-width: 340px;
+    font-size: 15px;
+  }
+  .download-review .download-actions {
+    gap: 6px;
+  }
+  .download-review .download-actions :is(a, button) {
+    min-height: 44px;
+    padding: 10px 16px;
+    font-size: 13px;
+  }
+  .download-review .download-platform-label {
+    margin-block-end: 13px;
+    font-size: 23px;
+  }
+  .download-review .download-platforms {
+    gap: 8px;
+  }
+  .download-review .download-platform {
+    min-height: 122px;
+    padding: 16px 14px;
+    border-radius: 18px;
+  }
+  .download-review .download-platform > svg {
+    width: 38px;
+    height: 36px;
+  }
+  .download-review .download-device-name {
+    margin-block-start: 12px;
+    font-size: 18px;
+  }
+  .download-review .download-browser-name {
+    margin-block-start: 4px;
+    font-size: 11px;
+  }
+  .download-review .download-chosen {
+    top: 11px;
+    right: 11px;
+  }
+  .download-review .download-chosen svg {
+    width: 17px;
+    height: 17px;
+  }
+  .download-review .download-guide {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 19px;
+    margin-block-start: 9px;
+    padding: 20px;
+    border-radius: 20px;
+  }
+  .download-review .download-guide h2 {
+    margin-block-start: 5px;
+    font-size: 26px;
+  }
+  .download-review .download-guide p {
+    margin-block-start: 8px;
+    font-size: 14px;
+  }
+  .download-review .download-guide .download-cta {
+    width: 100%;
+    margin-block-start: 14px;
+  }
+  .download-review .download-steps {
+    gap: 7px;
+  }
+  .download-review .download-step {
+    grid-template-columns: 29px minmax(0, 1fr);
+    gap: 9px;
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .download-review .download-number {
+    width: 27px;
+    height: 27px;
+    font-size: 12px;
+  }
+  .download-review .download-step h3 {
+    font-size: 14px;
+    margin-block-start: 2px;
+  }
+  .download-review .download-step p {
+    margin: 0;
+    font-size: 13px;
+  }
+  .download-review .download-availability {
+    gap: 8px;
+    padding: 14px 1px 0;
+    font-size: 12px;
+  }
+  .download-review .download-native {
+    font-size: 12px;
+  }
+  .download-review .download-faq {
+    margin-block-start: 40px;
+  }
+  .download-review .download-faq h2 {
+    margin-block-end: 14px;
+    font-size: 27px;
+  }
+  .download-review .download-faq-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .download-review .download-faq summary {
+    min-height: 56px;
+    font-size: 14px;
+  }
+  .download-review .download-support {
+    display: block;
+    margin-block-start: 32px;
+    padding: 20px;
+    border-radius: 18px;
+  }
+  .download-review .download-support h2 {
+    font-size: 24px;
+  }
+  .download-review .download-support a {
+    width: 100%;
+    margin-block-start: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .download-review .download-platform {
+    transition: none;
+  }
+}

@@ -122,11 +122,14 @@ function BestAiAssistantsPage() {
             pages before paying.
           </p>
 
-          <aside className="my-8 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+          <div
+            role="note"
+            className="my-8 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground"
+          >
             KovaGPT publishes this guide. KovaGPT is independently developed and is not affiliated
             with, endorsed by, or sponsored by the third-party products named here. Product names
             belong to their respective owners.
-          </aside>
+          </div>
 
           <h2 className="mt-10 text-2xl font-semibold">Use a task-based comparison</h2>
           <ul>

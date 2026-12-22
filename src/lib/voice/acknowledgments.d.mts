@@ -14,7 +14,7 @@ export function createAcknowledgmentPolicy(options?: { delays?: Record<AckKind, 
   realSpeechStarted(): void;
   due(): AckKind | null;
 };
-export function createAckCache(options?: { fetchImpl?: typeof fetch }): {
+export function createAckCache(options?: { fetchImpl?: typeof fetch; useManifest?: boolean }): {
   get(
     voiceId: string,
     kind: string,

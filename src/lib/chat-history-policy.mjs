@@ -1,5 +1,5 @@
 import { normalizeVoiceAcknowledgment } from "./voice/acknowledgment-transcript.mjs";
-import { normalizeResponseFollowups } from "./response-followups.mjs";
+import { normalizeResponseFollowups, STORED_FOLLOWUP_LIMIT } from "./response-followups.mjs";
 import {
   normalizeTaskCreatedReceipt,
   normalizeTaskCreationFailureReceipt,
@@ -88,7 +88,11 @@ function attachment(value) {
       if (!text(value.content, 262144)) throw new Error("chat_history_invalid");
       result.content = value.content;
       if (value.pasted === true) result.pasted = true;
-    } else result.libraryItemId = chatHistoryUuid(value.libraryItemId);
+    } else {
+      result.libraryItemId = chatHistoryUuid(value.libraryItemId);
+      if (value.libraryContentGeneration !== undefined)
+        result.libraryContentGeneration = chatHistoryUuid(value.libraryContentGeneration);
+    }
     if (value.fileType != null) {
       if (!text(value.fileType, 100)) throw new Error("chat_history_invalid");
       result.fileType = value.fileType;
@@ -199,7 +203,9 @@ export function normalizeChatHistory(value, ownerId) {
           : undefined;
       if (spoken) item.voiceAcknowledgment = spoken;
       const followups =
-        message.role === "assistant" ? normalizeResponseFollowups(message.followups) : [];
+        message.role === "assistant"
+          ? normalizeResponseFollowups(message.followups, STORED_FOLLOWUP_LIMIT)
+          : [];
       if (followups.length) item.followups = followups;
       if (message.attachments !== undefined) {
         if (!Array.isArray(message.attachments) || message.attachments.length > 20)

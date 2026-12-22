@@ -39,9 +39,10 @@ test("project archive writes require an owner row and the control cannot report 
   assert.match(route, /disabled=\{archiveBusy\}/);
   assert.match(
     route,
-    /<DropdownMenuItem disabled=\{archiveBusy\} onSelect=\{\(\) => void toggleArchive\(\)\}/,
+    /<Button onClick=\{\(\) => void toggleArchive\(\)\} disabled=\{archiveBusy\}/,
   );
-  assert.match(route, /archiveBusy\s*\? archived\s*\? "Restoring…"\s*: "Archiving…"/);
+  assert.match(route, /archiveBusy \? "Restoring…" : "Restore project"/);
+  assert.doesNotMatch(route, /<DropdownMenuItem[^>]*onSelect=\{\(\) => void toggleArchive/);
   assert.match(route, /if \(archiveBusy\) return/);
   assert.match(route, /currentRequestKeyRef\.current !== operationRequestKey/);
   assert.match(route, /catch \(error\)[\s\S]{0,240}toast\.error/);

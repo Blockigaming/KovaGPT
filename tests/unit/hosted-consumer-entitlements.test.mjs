@@ -20,6 +20,7 @@ const models = exports.KOVA_HOSTED_TEXT_MODELS;
 const source = readFileSync(new URL("../../src/routes/api/chat.ts", import.meta.url), "utf8");
 const file = ts.createSourceFile("chat.ts", source, ts.ScriptTarget.Latest, true);
 let gate;
+const catalogEstimates = [];
 function visit(node) {
   if (
     ts.isIfStatement(node) &&
@@ -27,6 +28,12 @@ function visit(node) {
     node.expression.getText(file).includes("KOVA_HOSTED_TEXT_MODELS")
   )
     gate = node;
+  if (
+    ts.isCallExpression(node) &&
+    node.expression.getText(file) === "estimateMaximumCostUsd" &&
+    node.arguments[0]?.getText(file) === "catalogModel"
+  )
+    catalogEstimates.push(node);
   ts.forEachChild(node, visit);
 }
 visit(file);
@@ -70,10 +77,12 @@ for (const [tier, expected] of Object.entries(entitled)) {
   });
 }
 test("hosted entitlement guard runs before web search and generation reservations", () => {
-  for (const marker of [
-    "const explicitWebSearch =",
-    "let maximumProviderCalls =",
-    "estimateMaximumCostUsd(catalogModel",
-  ])
-    assert.ok(source.indexOf(marker) > end, marker);
+  for (const marker of [/const explicitWebSearch\s*=/, /let maximumProviderCalls\s*=/])
+    assert.ok(source.search(marker) > end, marker.source);
+  assert.ok(catalogEstimates.length > 0, "catalog model cost estimates must exist");
+  for (const estimate of catalogEstimates)
+    assert.ok(
+      estimate.getStart(file) > end,
+      "catalog model cost estimate precedes entitlement guard",
+    );
 });

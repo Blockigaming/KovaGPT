@@ -118,6 +118,23 @@ test("newer edits prevent replay of a stale autosave", async () => {
   assert.equal(local.messages[0].content, "new draft");
 });
 
+test("manual retry recovers an autosave after a native IndexedDB connection failure", async () => {
+  let closed = false;
+  const h = harness(async () => {
+    if (closed) throw new DOMException("Connection closing", "InvalidStateError");
+  });
+  await h.controller.initialize();
+  closed = true;
+  h.controller.markDirty();
+  assert.equal(await h.controller.write([chat("keep me")], false, true), false);
+  assert.equal(h.statuses.at(-1).phase, "recovering_device");
+  closed = false;
+  await h.controller.retry();
+  assert.equal(h.controller.dirty, false);
+  assert.equal(h.controller.getState().records.chat.local.messages[0].content, "keep me");
+  assert.ok(h.statuses.some((s) => s.deviceSaved && s.phase === "pending"));
+});
+
 test("failed initialization never publishes an uncommitted cache", async () => {
   let unavailable = true;
   const h = harness(async () => {

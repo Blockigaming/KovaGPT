@@ -5,7 +5,18 @@ import ts from "typescript";
 
 const source = readFileSync("src/routes/pricing.tsx", "utf8");
 const css = readFileSync("src/components/account-surfaces.css", "utf8");
-const compiled = ts.transpileModule(source.slice(source.indexOf("function PlanCard(")), {
+const file = ts.createSourceFile(
+  "pricing.tsx",
+  source,
+  ts.ScriptTarget.Latest,
+  true,
+  ts.ScriptKind.TSX,
+);
+const planCard = file.statements.find(
+  (node) => ts.isFunctionDeclaration(node) && node.name?.text === "PlanCard",
+);
+assert.ok(planCard, "PlanCard must remain a real rendered component");
+const compiled = ts.transpileModule(planCard.getText(file), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
 }).outputText;
 const React = { createElement: (type, props, ...children) => ({ type, props, children }) };

@@ -50,7 +50,12 @@ function chatHistoryPresentation(
   const waiting = ["connecting", "saving_device", "syncing", "pending"].includes(next.phase);
   const recoveryPhase = recoverable
     ? next.phase
-    : previous.ownerId === next.ownerId && waiting
+    : previous.ownerId === next.ownerId &&
+        waiting &&
+        !(
+          next.deviceSaved &&
+          ["device_error", "device_recovery_delayed"].includes(previous.recoveryPhase ?? "")
+        )
       ? previous.recoveryPhase
       : undefined;
   return { ...next, recoveryPhase };

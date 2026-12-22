@@ -98,8 +98,11 @@ test("the comparison landing keeps KovaGPT dominant and avoids unverified claims
 test("the public status page does not invent live monitoring state", async () => {
   const status = await readSource("src/routes/status.tsx");
 
-  assert.match(status, /not connected to automated incident monitoring/u);
-  assert.match(status, /does not claim that all\s+systems are operational/u);
+  assert.match(status, /Incident monitoring is not connected/u);
+  assert.match(
+    status,
+    /application check does not rule out an issue with an individual feature or provider/u,
+  );
   assert.match(status, /href="\/api\/health"/u);
   assert.doesNotMatch(status, /No known issues|All systems operational/iu);
 });
@@ -111,7 +114,8 @@ test("public discovery actions lead to populated Kova surfaces", async () => {
   ]);
 
   assert.match(academyRoute, /Start Academy guides[\s\S]*\/academy\/ai-fundamentals/u);
-  assert.match(academyRoute, /PUBLIC_ACADEMY_PAGES\.map/u);
+  assert.match(academyRoute, /PUBLIC_ACADEMY_PAGES\.slice\(0, INITIAL_ARTICLE_COUNT\)\.map/u);
+  assert.match(academyRoute, /PUBLIC_ACADEMY_PAGES\.slice\(INITIAL_ARTICLE_COUNT\)\.map/u);
   assert.match(
     publicSlugRoute,
     /economic-research-exchange[\s\S]*Explore KovaGPT research[\s\S]*\/research-assistant/u,

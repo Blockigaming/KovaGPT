@@ -26,7 +26,7 @@ export function ResponseMap({ block }: { block: ResponseMapBlock }) {
   return (
     <section
       aria-labelledby={id}
-      className="my-3 grid min-w-0 gap-3 rounded-2xl border border-border bg-card p-4"
+      className="my-2 grid min-w-0 gap-2 rounded-2xl border-0 bg-card p-4"
     >
       <h3 id={id} className="font-semibold">
         {block.title}

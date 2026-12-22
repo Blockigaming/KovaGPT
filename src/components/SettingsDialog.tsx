@@ -1,3 +1,4 @@
+import { SettingsFiles } from "@/components/SettingsFiles";
 import {
   settingsSearchMatches,
   settingsSearchParts,
@@ -13,6 +14,7 @@ import { PublicShareLinks } from "@/components/PublicShareLinks";
 import { PlanUsageBars } from "@/components/PlanUsageBars";
 import "@/styles/billing-surfaces.css";
 import { BillingWorkspace, BillingSubscriptionFacts } from "@/components/BillingWorkspace";
+import { IOSSubscriptionPanel } from "@/components/IOSSubscriptionPanel";
 import "@/styles/settings-reference.css";
 import "@/styles/settings-page-layout.css";
 import { WorkspacePageUtilities } from "@/components/WorkspacePageUtilities";
@@ -26,6 +28,8 @@ import { AccountEmailPreferences } from "@/components/AccountEmailPreferences";
 import { AccountExportPanel } from "@/components/AccountExportPanel";
 import { TRASH_RETENTION_OPTIONS } from "@/lib/chat-trash-policy.mjs";
 import { PwaSettings } from "@/components/PwaSettings";
+import { useIOSApp } from "@/hooks/use-ios-app";
+import { nativeKovaPlatform } from "@/lib/kova-native";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -67,7 +71,7 @@ import {
   Bell,
   Baby,
   Database,
-  HardDrive,
+  Globe,
   Bug,
   LifeBuoy,
   LogOut,
@@ -228,15 +232,15 @@ const SETTINGS_DESCRIPTIONS: Record<string, string> = {
   billing: "Your plan, payments, and usage in one place.",
   help: "Find answers, get support, or report a problem.",
   security: "Sign-in methods, trusted devices, and account protection.",
-  email: "Your account email and email preferences.",
-  parental: "Manage parental controls for this account.",
+  email: "Your account email address.",
+  parental: "Where to set up parental controls for now.",
   voice: "Choose how Live Voice looks and responds.",
   storage: "Review and manage your stored files.",
   shortcuts: "Keyboard shortcuts for working faster on desktop.",
   usage: "Your current usage and plan allowances.",
   "cloud-browser": "Browser permissions, websites, and saved rules.",
   family: "Manage family access and shared plan settings.",
-  location: "Control how your location is used.",
+  location: "How Kova uses your location.",
   report: "Tell us what went wrong so we can help.",
   about: "App information and important links.",
 };
@@ -286,11 +290,11 @@ const TAB_GROUPS: TabGroup[] = [
       {
         v: "cloud-browser",
         label: "Cloud Browser",
-        icon: ShieldCheck,
+        icon: Globe,
         keywords: ["permissions", "websites", "login", "rules"],
       },
       { v: "data", label: "Data control", icon: Database },
-      { v: "storage", label: "Storage", icon: HardDrive },
+      { v: "storage", label: "Storage", icon: Archive },
     ],
   },
   {
@@ -380,6 +384,7 @@ export function SettingsDialog({
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const pendingMobileFocusRef = useRef<"content" | "navigation" | null>(null);
   const [mobileFocusRequest, setMobileFocusRequest] = useState(0);
+  const isIOSApp = useIOSApp();
   const [subSummary, setSubSummary] = useState<SubscriptionSummary | null>(null);
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
   const [subscriptionError, setSubscriptionError] = useState<string | null>(null);
@@ -643,6 +648,7 @@ export function SettingsDialog({
   }, [open, loggedIn, tab, userKey]);
 
   const handleManageBilling = async () => {
+    if (nativeKovaPlatform() === "ios") return;
     if (
       !open ||
       !loggedIn ||
@@ -942,7 +948,7 @@ export function SettingsDialog({
           setDeleteAccountOpen(false);
           setDeleteConfirmation("");
           toast.success(
-            "Account deletion is scheduled after 30 days. Recover before the deadline in Data controls. Billing is unchanged; cancel separately in Billing if needed.",
+            "Account deletion is scheduled after 30 days. Recover before the deadline in Data controls. Billing is unchanged; cancel separately in Subscriptions if needed.",
           );
           if (body?.emailNotification === "unconfirmed")
             toast.warning(
@@ -1095,6 +1101,15 @@ export function SettingsDialog({
   const ownSubscriptionWithFamilyUpgrade =
     familyTierUpgrade && subSummary.activeSubscriptionCount > 0;
   const displayedSubscriptionTier = subSummary?.effectiveTier;
+  let nativePlanStatus = "Plan status is unavailable.";
+  if (!loggedIn) {
+    nativePlanStatus = "Sign in to view your plan.";
+  } else if (subscriptionLoading) {
+    nativePlanStatus = "Checking your plan…";
+  } else if (!subscriptionError && !subSummary?.billingConflict && displayedSubscriptionTier) {
+    const names = { free: "Free", plus: "Plus", pro: "Pro" };
+    nativePlanStatus = `KovaGPT ${names[displayedSubscriptionTier]}`;
+  }
 
   // "Saved" indicator: whenever settings change while the dialog is open, show
   // a subtle pill for ~1.5s. Skips the very first render so it doesn't fire on
@@ -1137,7 +1152,7 @@ export function SettingsDialog({
         { v: "email", label: "Account", icon: Mail, keywords: ["email"] },
         { v: "parental", label: "Parental controls", icon: Baby },
         { v: "voice", label: "Live Voice", icon: Mic, keywords: ["microphone", "audio"] },
-        { v: "storage", label: "Storage", icon: HardDrive },
+        { v: "storage", label: "Storage", icon: Archive },
         {
           v: "data",
           label: "Data controls",
@@ -1156,7 +1171,7 @@ export function SettingsDialog({
         {
           v: "cloud-browser",
           label: "Cloud Browser",
-          icon: ShieldCheck,
+          icon: Globe,
           keywords: ["permissions", "websites", "login", "rules"],
         },
         { v: "family", label: "Family Center", icon: Users },
@@ -1523,8 +1538,12 @@ export function SettingsDialog({
               </div>
               <TabsList className="kova-settings-nav" aria-orientation="vertical">
                 {groups.map((group) => (
-                  <section key={group.title} aria-label={group.title}>
-                    <p className="kova-settings-nav-group">{t(group.title)}</p>
+                  // The tablist must own its tabs directly, so the group wrapper and its
+                  // visible title are presentational; each tab keeps its own accessible name.
+                  <section key={group.title} role="presentation">
+                    <p className="kova-settings-nav-group" role="presentation">
+                      {t(group.title)}
+                    </p>
                     {group.tabs.map(({ v, icon: Icon, label }) => (
                       <TabsTrigger
                         key={v}
@@ -1733,9 +1752,7 @@ export function SettingsDialog({
                 <section className="space-y-3">
                   <h3 className="text-sm font-semibold">Custom instructions and personality</h3>
                   <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">
-                      Additional response style
-                    </label>
+                    <label className="mb-2 block">Additional response style</label>
                     <Select
                       value={settings.mood}
                       onValueChange={(v) => onChange({ ...settings, mood: v as Mood })}
@@ -1767,10 +1784,7 @@ export function SettingsDialog({
                     instructions in your current chat take precedence.
                   </p>
                   <div>
-                    <label
-                      htmlFor="settings-custom-instructions"
-                      className="text-xs text-muted-foreground mb-1 block"
-                    >
+                    <label htmlFor="settings-custom-instructions" className="mb-2 block">
                       Custom instructions for this account on this device
                     </label>
                     <textarea
@@ -1789,10 +1803,7 @@ export function SettingsDialog({
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="settings-extra-facts"
-                      className="text-xs text-muted-foreground mb-1 block"
-                    >
+                    <label htmlFor="settings-extra-facts" className="mb-2 block">
                       Anything KovaGPT should know about you
                     </label>
                     <textarea
@@ -1887,6 +1898,13 @@ export function SettingsDialog({
                       }}
                     />
                     <p className="text-xs text-muted-foreground">
+                      Turning off Use saved memory stops Kova from reading saved memory or saving
+                      new summaries from chats sent in this browser. It does not delete summaries
+                      already saved to your account. Non-personalized Temporary Chat does not use
+                      saved memory. Personalized Temporary Chat can read saved context, but neither
+                      mode adds new saved memories.
+                    </p>
+                    <p className="text-xs text-muted-foreground">
                       {tier === "pro"
                         ? "Pro has the largest memory and brings more relevant notes into each chat."
                         : tier === "plus"
@@ -1897,12 +1915,6 @@ export function SettingsDialog({
                       ownerId={userKey}
                       automaticMemory={settings.rememberAcross && settings.automaticMemory === true}
                     />
-                    <p className="text-xs text-muted-foreground">
-                      Turning this off stops saved-memory reads and new summary POSTs from chats
-                      sent in this browser. It does not delete summaries already saved to your
-                      account. Temporary Chat never sends profile, custom-instruction, or
-                      personality settings and never reads or writes saved memory.
-                    </p>
                   </>
                 </section>
 
@@ -1942,13 +1954,10 @@ export function SettingsDialog({
                   <SignInGate label="Connections" />
                 ) : (
                   <section className="space-y-4">
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-semibold">Connections</h3>
-                      <p className="text-xs text-muted-foreground">
-                        Open a connection to see its status, change permissions, reconnect, or
-                        disconnect. Status is verified from the server-backed Apps page.
-                      </p>
-                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Open a connection to see its status, change permissions, reconnect, or
+                      disconnect on the Connections page.
+                    </p>
                     <ul className="grid min-w-0 gap-2">
                       {MASTER_PLUGIN_REVIEW_CATALOG.filter(
                         (entry) => entry.availability === "implemented",
@@ -2009,8 +2018,8 @@ export function SettingsDialog({
               {/* EMAIL */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="email">
                 <h3 className="text-sm font-semibold">Email address</h3>
-                <div className="rounded-lg border border-border p-4">
-                  <div className="text-sm font-medium">Primary email</div>
+                <div className="rounded-2xl border border-border bg-card/60 p-5">
+                  <div className="text-sm font-semibold">Primary email</div>
                   <div className="text-sm text-muted-foreground mt-1">
                     {user?.primaryEmailAddress?.emailAddress ?? "No email on file"}
                   </div>
@@ -2061,13 +2070,15 @@ export function SettingsDialog({
                     Free and Plus have a 5-hour chat limit and a weekly limit. Pro has a weekly chat
                     limit. Each meter shows its next reset or refresh.
                   </p>
-                  <Link
-                    to="/pricing"
-                    onClick={closeForNavigation}
-                    className="mt-4 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
-                  >
-                    Compare Kova plans
-                  </Link>
+                  {!isIOSApp && (
+                    <Link
+                      to="/pricing"
+                      onClick={closeForNavigation}
+                      className="mt-4 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+                    >
+                      Compare Kova plans
+                    </Link>
+                  )}
                 </section>
               </TabsContent>
 
@@ -2078,6 +2089,19 @@ export function SettingsDialog({
                 className="kova-billing-details kova-adapted-controls"
               >
                 <BillingWorkspace
+                  nativeReadOnly={isIOSApp}
+                  nativeSummary={
+                    <section className="space-y-4" aria-label="iOS subscription status">
+                      <IOSSubscriptionPanel
+                        ownerId={loggedIn ? userKey : null}
+                        planStatus={nativePlanStatus}
+                        onPlanChanged={() => {
+                          void handleRestore();
+                        }}
+                      />
+                      {loggedIn && usage && <PlanUsageBars usage={usage} />}
+                    </section>
+                  }
                   key={`${userKey}:${open}`}
                   timeFormat={settings.timeFormat}
                   summary={subSummary}
@@ -2160,11 +2184,13 @@ export function SettingsDialog({
                             ["active", "trialing"].includes(subSummary.status ?? "")) &&
                           !inheritedSubscription && (
                             <div className="kova-billing-copy kova-billing-plan-note">
-                              {subSummary.cancelAtPeriodEnd
-                                ? `Cancels on ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}. You keep access until then.`
-                                : subSummary.trialing
-                                  ? `Trial ends ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })} - billing starts then unless you cancel.`
-                                  : `Renews on ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}.`}
+                              {subSummary.managedByApple
+                                ? `Access through ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}. Renewal settings are managed by Apple.`
+                                : subSummary.cancelAtPeriodEnd
+                                  ? `Cancels on ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}. You keep access until then.`
+                                  : subSummary.trialing
+                                    ? `Trial ends ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })} - billing starts then unless you cancel.`
+                                    : `Renews on ${formatDisplayDateTime(subSummary.currentPeriodEnd, settings.timeFormat, { dateStyle: "medium", timeStyle: "short" })}.`}
                             </div>
                           )}
                       </div>
@@ -2172,6 +2198,7 @@ export function SettingsDialog({
                         !subscriptionError &&
                         displayedSubscriptionTier === "free" &&
                         !subSummary?.billingConflict &&
+                        !subSummary?.managedByApple &&
                         !subSummary?.hasBillingAccount && (
                           <Link
                             to="/pricing"
@@ -2241,34 +2268,49 @@ export function SettingsDialog({
                               ? "Checking the billing account linked to this KovaGPT account."
                               : subSummary?.billingConflict
                                 ? "A billing conflict was detected. Contact support@kovagpt.com so the subscriptions can be reconciled."
-                                : inheritedSubscription
-                                  ? "This shared plan is managed by the Family Sharing owner."
-                                  : subSummary?.hasBillingAccount &&
-                                      subSummary.billingPortalAvailable
-                                    ? "Manage payment methods, invoices, account details, and cancellation. Opens the external Stripe billing portal in this tab."
-                                    : subSummary?.hasBillingAccount
-                                      ? "A Stripe billing account is linked, but the self-service portal is not configured. Contact support@kovagpt.com for billing help."
-                                      : "No Stripe billing account is linked to this KovaGPT account."}
+                                : subSummary?.managedByApple
+                                  ? "Apple manages your subscription and renewal. Any previous Stripe receipts remain in Invoices."
+                                  : inheritedSubscription
+                                    ? "This shared plan is managed by the Family Sharing owner."
+                                    : subSummary?.hasBillingAccount &&
+                                        subSummary.billingPortalAvailable
+                                      ? "Manage payment methods, invoices, account details, and cancellation. Opens the external Stripe billing portal in this tab."
+                                      : subSummary?.hasBillingAccount
+                                        ? "A Stripe billing account is linked, but the self-service portal is not configured. Contact support@kovagpt.com for billing help."
+                                        : "No Stripe billing account is linked to this KovaGPT account."}
                         </p>
                       </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleManageBilling}
-                        className="kova-billing-manage-button"
-                        disabled={
-                          portalLoading ||
-                          subscriptionLoading ||
-                          !!subscriptionError ||
-                          !subSummary?.hasBillingAccount ||
-                          !subSummary.billingPortalAvailable ||
-                          inheritedSubscription
-                        }
-                        aria-describedby="billing-management-status"
-                      >
-                        <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                        {portalLoading ? "Opening…" : "Manage subscription"}
-                      </Button>
+                      {subSummary?.managedByApple ? (
+                        <a
+                          href="https://apps.apple.com/account/subscriptions"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-11 items-center gap-2 underline"
+                          onClick={closeForNavigation}
+                        >
+                          Manage Apple subscription{" "}
+                          <ExternalLink aria-hidden="true" className="h-4 w-4" />
+                        </a>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleManageBilling}
+                          className="kova-billing-manage-button"
+                          disabled={
+                            portalLoading ||
+                            subscriptionLoading ||
+                            !!subscriptionError ||
+                            !subSummary?.hasBillingAccount ||
+                            !subSummary.billingPortalAvailable ||
+                            inheritedSubscription
+                          }
+                          aria-describedby="billing-management-status"
+                        >
+                          <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                          {portalLoading ? "Opening…" : "Manage subscription"}
+                        </Button>
+                      )}
                     </div>
                     <div className="kova-billing-management-row">
                       <span className="kova-billing-row-label">Billing status</span>
@@ -2287,6 +2329,7 @@ export function SettingsDialog({
                   </section>
 
                   {subSummary?.hasBillingAccount &&
+                    !subSummary.managedByApple &&
                     !inheritedSubscription &&
                     displayedSubscriptionTier !== "free" && (
                       <section className="kova-billing-secondary-section">
@@ -2301,10 +2344,17 @@ export function SettingsDialog({
 
                   <section className="kova-billing-secondary-section">
                     <h3>Account and data deletion</h3>
+                    {subSummary?.managedByApple && (
+                      <p className="text-sm text-muted-foreground">
+                        Deleting your Kova account does not cancel your Apple subscription. Cancel
+                        renewal in Apple subscription settings to stop future charges.
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Use Privacy and data to schedule deletion after a 30-day recovery window.
-                      Scheduling and recovery keep your subscription and discount unchanged; use
-                      Billing to cancel separately. For help or a specific privacy request, contact{" "}
+                      Use Data controls to schedule deletion after a 30-day recovery window.
+                      Scheduling and recovery keep your subscription and discount unchanged, so
+                      cancel your plan here separately. For help or a specific privacy request,
+                      contact{" "}
                       <a
                         href="mailto:support@kovagpt.com"
                         className="underline hover:text-foreground"
@@ -2364,45 +2414,47 @@ export function SettingsDialog({
               {/* APPEARANCE */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="appearance">
                 <AppearanceSettings settings={settings} onChange={onChange} />
-                <section className="space-y-3">
-                  <h3>Inbox appearance</h3>
-                  <label className="flex flex-wrap items-center justify-between gap-3">
-                    Message density
-                    <select
-                      className="rounded-lg border bg-background p-2"
+                <section
+                  className="kova-localization kova-inbox-appearance"
+                  aria-labelledby="inbox-appearance-heading"
+                >
+                  <h3 id="inbox-appearance-heading">Inbox appearance</h3>
+                  <div className="kova-preference-row">
+                    <label id="inbox-appearance-density" className="font-medium">
+                      Message density
+                    </label>
+                    <Select
                       value={settings.inboxDensity === "compact" ? "compact" : "comfortable"}
-                      onChange={(event) =>
+                      onValueChange={(value) =>
                         onChange({
                           ...settings,
-                          inboxDensity:
-                            event.target.value === "compact" ? "compact" : "comfortable",
+                          inboxDensity: value === "compact" ? "compact" : "comfortable",
                         })
                       }
                     >
-                      <option value="comfortable">Comfortable</option>
-                      <option value="compact">Compact</option>
-                    </select>
-                  </label>
-                  <label className="flex items-center justify-between gap-3">
-                    Show message previews
-                    <input
-                      type="checkbox"
-                      checked={settings.inboxShowPreview !== false}
-                      onChange={(event) =>
-                        onChange({ ...settings, inboxShowPreview: event.target.checked })
-                      }
-                    />
-                  </label>
-                  <label className="flex items-center justify-between gap-3">
-                    Show unread messages first
-                    <input
-                      type="checkbox"
-                      checked={settings.inboxUnreadFirst === true}
-                      onChange={(event) =>
-                        onChange({ ...settings, inboxUnreadFirst: event.target.checked })
-                      }
-                    />
-                  </label>
+                      <SelectTrigger aria-labelledby="inbox-appearance-density">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="comfortable">Comfortable</SelectItem>
+                        <SelectItem value="compact">Compact</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <ToggleRow
+                    title="Show message previews"
+                    checked={settings.inboxShowPreview !== false}
+                    onCheckedChange={(checked) =>
+                      onChange({ ...settings, inboxShowPreview: checked })
+                    }
+                  />
+                  <ToggleRow
+                    title="Show unread messages first"
+                    checked={settings.inboxUnreadFirst === true}
+                    onCheckedChange={(checked) =>
+                      onChange({ ...settings, inboxUnreadFirst: checked })
+                    }
+                  />
                 </section>
                 <LocalizationSettings />
               </TabsContent>
@@ -2415,33 +2467,22 @@ export function SettingsDialog({
 
               {/* PARENTAL */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="parental">
-                <h3 className="text-sm font-semibold">Parental controls</h3>
                 <FamilyControlsUnavailable />
-                <p className="text-xs text-muted-foreground">
-                  For full device-level parental controls (screen time, app restrictions), use your
-                  device's built-in settings.
-                </p>
               </TabsContent>
 
               {/* KEYBOARD SHORTCUTS */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="shortcuts">
-                <div>
-                  <h3 className="text-sm font-semibold">Keyboard shortcuts</h3>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Customize shortcuts for common actions. Click a combo to record a new one.
-                  </p>
-                </div>
+                <p className="text-xs text-muted-foreground">
+                  Customize shortcuts for common actions. Click a combo to record a new one.
+                </p>
                 <ShortcutsEditor userKey={userKey} principalResolved={isLoaded} />
               </TabsContent>
 
               {/* LOCATION */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="location">
-                <div>
-                  <h3 className="text-sm font-semibold">Location</h3>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Location-based personalization is not connected to chat or Maps yet.
-                  </p>
-                </div>
+                <p className="text-xs text-muted-foreground">
+                  Location-based personalization is not connected to chat or Maps yet.
+                </p>
                 <LocationControlsUnavailable />
               </TabsContent>
 
@@ -2450,12 +2491,12 @@ export function SettingsDialog({
                 <Link
                   to="/trusted-contacts"
                   onClick={closeForNavigation}
-                  className="block rounded-lg border p-4 text-sm hover:bg-accent"
+                  className="block rounded-2xl border border-border bg-card/60 p-5 text-sm font-semibold hover:bg-accent"
                 >
-                  Manage voluntary trusted contacts
+                  Manage trusted contacts
                 </Link>
-                <div className="rounded-lg border border-border p-4">
-                  <div className="text-sm font-medium">Signed in as</div>
+                <div className="rounded-2xl border border-border bg-card/60 p-5">
+                  <div className="text-sm font-semibold">Signed in as</div>
                   <div className="text-sm text-muted-foreground mt-1">
                     {user?.primaryEmailAddress?.emailAddress ?? user?.firstName ?? "your account"}
                   </div>
@@ -2593,10 +2634,10 @@ export function SettingsDialog({
                   }
                   body={
                     deletionScheduled
-                      ? `Recovery deadline: ${deletionDeadline}. Your data remains intact during the 30-day recovery window. Billing continues unchanged; use Billing to cancel separately.`
+                      ? `Recovery deadline: ${deletionDeadline}. Your data remains intact during the 30-day recovery window. Billing continues unchanged; use Subscriptions to cancel separately.`
                       : deletionPending
                         ? "Deletion is pending or its status is unverified. Check its status before assuming recovery or final cleanup. No local data is removed by a status check."
-                        : "Schedule deletion after a 30-day recovery window. Your subscription and discount remain unchanged; use Billing to cancel separately. Final deletion removes your account and private data. Legally required billing, security, and backup records may be retained."
+                        : "Schedule deletion after a 30-day recovery window. Your subscription and discount remain unchanged; use Subscriptions to cancel separately. Final deletion removes your account and private data. Legally required billing, security, and backup records may be retained."
                   }
                   actionLabel={
                     deletionRecoverable
@@ -2630,14 +2671,15 @@ export function SettingsDialog({
               {/* STORAGE */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="storage">
                 <StorageDashboard signedIn={loggedIn} />
+                {loggedIn && userKey && <SettingsFiles key={userKey} owner={userKey} />}
                 <div className="rounded-xl border border-border bg-card/60 p-5 space-y-3">
                   <h3 className="text-sm font-semibold">Local device data</h3>
                   <p className="text-xs text-muted-foreground">
-                    Resets chats, drafts, handoffs, work data, image history, and account
-                    preferences stored for this KovaGPT profile on this browser. Ownerless private
-                    data, including transitional values from older versions, is also removed so
-                    another profile cannot receive it. Other profiles' scoped data, device-wide
-                    display preferences, and cloud data are preserved.
+                    Removes this account's chats, drafts, handoffs, work data, image history, and
+                    preferences saved in this browser. Older saved data that isn't tied to any
+                    account is removed too, so no one else who signs in here can see it. Other
+                    accounts' data on this browser, display settings for this device, and your cloud
+                    data stay as they are.
                   </p>
                   <Button
                     variant="destructive"
@@ -2653,7 +2695,23 @@ export function SettingsDialog({
 
               {/* FAMILY CENTER */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="family">
-                {!loggedIn ? <SignInGate label="Family Sharing" /> : <FamilySharingPanel />}
+                {!loggedIn ? (
+                  <SignInGate label="Family Sharing" />
+                ) : (
+                  <FamilySharingPanel
+                    plansLink={
+                      isIOSApp ? null : (
+                        <Link
+                          to="/pricing"
+                          onClick={closeForNavigation}
+                          className="mt-2 inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
+                        >
+                          Compare Kova plans
+                        </Link>
+                      )
+                    }
+                  />
+                )}
               </TabsContent>
 
               {/* REPORT ISSUE */}
@@ -2661,7 +2719,7 @@ export function SettingsDialog({
                 <p className="text-xs text-muted-foreground">
                   Found a bug or something off? Send it to our team and we'll take a look.
                 </p>
-                <Button size="sm" asChild className="kova-settings-support-link">
+                <Button size="sm" asChild className="kova-settings-support-link self-start">
                   <Link to="/help" hash="support-form" onClick={closeForNavigation}>
                     <Bug className="w-4 h-4" />
                     Open bug report form
@@ -2671,10 +2729,7 @@ export function SettingsDialog({
 
               {/* HELP CENTER */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="help">
-                <p className="text-xs text-muted-foreground">
-                  Get help, contact support, or browse common questions.
-                </p>
-                <Button size="sm" asChild className="kova-settings-support-link">
+                <Button size="sm" asChild className="kova-settings-support-link self-start">
                   <Link to="/help" onClick={closeForNavigation}>
                     <LifeBuoy className="w-4 h-4" />
                     Open help center
@@ -2751,10 +2806,10 @@ export function SettingsDialog({
           <AlertDialogHeader>
             <AlertDialogTitle>Reset this profile's local data?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes this profile's chats, drafts, local handoffs, work data,
-              image history, and account preferences from this browser. Ownerless private data from
-              older versions is also removed. Other profiles' scoped data, device-wide display
-              preferences, and cloud data are preserved. This cannot be undone.
+              This permanently removes this account's chats, drafts, handoffs, work data, image
+              history, and preferences from this browser, along with older saved data that isn't
+              tied to any account. Other accounts' data on this browser, display settings for this
+              device, and your cloud data stay as they are. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -2835,7 +2890,7 @@ export function SettingsDialog({
                 ? `Recover before ${deletionDialogView.deadline} to keep the same account and data. Your subscription and discount are unchanged; recovery does not cancel billing.`
                 : deletionDialogView.pending
                   ? "The recovery deadline may have passed or deletion status needs verification. A status check does not recover the account, start cleanup or change billing."
-                  : "Your account and data stay recoverable for 30 days before final deletion. Scheduling does not cancel billing or change your discount; cancel separately in Billing if desired. Legally required billing, security, and backup records may be retained. Type DELETE to schedule."}
+                  : "Your account and data stay recoverable for 30 days before final deletion. Scheduling does not cancel billing or change your discount; cancel separately in Subscriptions if desired. Legally required billing, security, and backup records may be retained. Type DELETE to schedule."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {!deletionDialogView.pending && (
@@ -3404,7 +3459,11 @@ function ShortcutsEditor({
   };
   return (
     <div className="space-y-2" aria-busy={!ready || pending}>
-      <p ref={headingRef} tabIndex={-1} className="text-sm text-muted-foreground">
+      <p
+        ref={headingRef}
+        tabIndex={-1}
+        className={pending ? "text-sm text-muted-foreground" : "sr-only"}
+      >
         {pending ? "Saving keyboard shortcuts…" : "Keyboard shortcut preferences"}
       </p>
       {visibleFailure && (
@@ -3480,8 +3539,7 @@ function ShortcutsEditor({
         </Button>
       </div>
       <p className="text-[11px] text-muted-foreground">
-        Shortcuts stay in this browser when storage is available. "Mod" is ⌘ on macOS, Ctrl
-        elsewhere.
+        Shortcuts stay in this browser when storage is available.
       </p>
     </div>
   );
@@ -3525,7 +3583,7 @@ function ShortcutRow({
         aria-label={`${recording ? "Stop recording" : "Change"} shortcut for ${label}`}
         aria-pressed={recording}
         onClick={recording ? onCancel : onRecord}
-        className={`min-h-11 text-xs px-3 py-1.5 rounded-md border font-mono min-w-[6rem] text-center transition ${
+        className={`min-h-11 text-xs px-3 py-1.5 rounded-md border font-mono min-w-[8rem] text-center transition ${
           recording
             ? "border-primary bg-primary/10 text-primary animate-pulse"
             : "border-border hover:bg-accent"

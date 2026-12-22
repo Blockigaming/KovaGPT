@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import {
   TEAM_PRICES,
+  findTeamSubscriptionPrice,
+  validateTeamSubscriptionPrice,
   validateTeamSelection,
   validateTeamPrice,
   teamCheckoutUrl,
@@ -26,7 +28,7 @@ test("Team selection enforces bounds and the exact four seat prices", () => {
     assert.throws(() => validateTeamSelection(value));
   assert.deepEqual(
     Object.values(TEAM_PRICES).map((v) => v.amount),
-    [2500, 24000, 12500, 120000],
+    [2000, 24000, 12500, 120000],
   );
   for (const definition of Object.values(TEAM_PRICES)) {
     const price = {
@@ -55,6 +57,29 @@ test("Team selection enforces bounds and the exact four seat prices", () => {
   );
   assert.throws(() => teamCheckoutUrl("https://checkout.stripe.com.evil.example"));
 });
+test("new Business pricing does not retire existing Standard subscriptions", () => {
+  const legacy = findTeamSubscriptionPrice("kova_team_standard_monthly");
+  assert.equal(legacy.kind, "standard");
+  assert.equal(legacy.definition.amount, 2500);
+  assert.equal(TEAM_PRICES.standard_month.amount, 2000);
+  assert.notEqual(legacy.definition.key, TEAM_PRICES.standard_month.key);
+  const archived = {
+    id: "price_Legacy",
+    active: false,
+    livemode: true,
+    currency: "usd",
+    lookup_key: legacy.definition.key,
+    unit_amount: 2500,
+    billing_scheme: "per_unit",
+    recurring: { interval: "month", interval_count: 1, usage_type: "licensed" },
+  };
+  assert.equal(validateTeamSubscriptionPrice(archived, legacy.definition), "price_Legacy");
+  assert.throws(() => validateTeamPrice(archived, legacy.definition));
+  assert.throws(() =>
+    validateTeamSubscriptionPrice({ ...archived, unit_amount: 2000 }, legacy.definition),
+  );
+});
+
 test("Team database enforces owner authority, paid seat capacity, verified invitations, and downgrades", async () => {
   const db = new PGlite();
   try {

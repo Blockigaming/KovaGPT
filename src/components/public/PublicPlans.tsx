@@ -6,6 +6,12 @@ import { useUser } from "@/components/auth/ClerkSafe";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
 import { getSubscriptionSummary } from "@/utils/payments.functions";
 import { EnterpriseContactDialog } from "@/components/EnterpriseContactDialog";
+import { TEAM_PRICES } from "@/lib/team-billing-policy.mjs";
+import {
+  WORKPLACE_REQUIREMENTS,
+  ENTERPRISE_REQUIREMENTS,
+  ENTERPRISE_API_CREDIT_COPY,
+} from "@/lib/workplace-offerings.mjs";
 
 export function PublicPlans() {
   const [group, setGroup] = useState<"individual" | "business">("individual");
@@ -87,7 +93,7 @@ export function PublicPlans() {
           aria-pressed={group === "business"}
           onClick={() => setGroup("business")}
         >
-          Team and Enterprise
+          Business and Enterprise
         </button>
       </div>
       {group === "individual" ? (
@@ -145,48 +151,77 @@ export function PublicPlans() {
         </div>
       ) : (
         <div className="public-plan-grid public-business-plans">
-          {(["Team", "Enterprise"] as const).map((name) => (
-            <article className="public-plan-card" key={name}>
-              <p className="public-plan-badge">Coming soon</p>
-              <h3>{name}</h3>
-              <p className="public-plan-description">
-                {name === "Team"
-                  ? "Discuss your team’s workflow"
-                  : "Evaluate your organization’s requirements"}
-              </p>
-              <p className="public-business-copy">
-                {name === "Team"
-                  ? "Team subscriptions and shared seat billing are not currently offered for purchase. Tell us how your team would use KovaGPT."
-                  : "Enterprise terms, support commitments, and deployment requirements need a scoped review. No compliance certification or service level is promised."}
-              </p>
-              <ul>
-                {(name === "Team"
-                  ? [
-                      "Discuss account and access needs",
-                      "Describe collaboration workflows",
-                      "Review availability before adoption",
-                    ]
-                  : [
-                      "Discuss identity and permissions",
-                      "Review retention requirements",
-                      "Scope procurement and support",
-                    ]
-                ).map((text) => (
-                  <li key={text}>
-                    <Check size={18} aria-hidden="true" />
-                    <span>{text}</span>
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                className="public-plan-action public-primary"
-                onClick={() => setContactOpen(true)}
-              >
-                Contact KovaGPT
-              </button>
-            </article>
-          ))}
+          <article className="public-plan-card">
+            <h3>Business</h3>
+            <p className="public-plan-description">For collaborative teams</p>
+            <div className="public-plan-price">
+              ${TEAM_PRICES.standard_month.amount / 100}
+              <span>/seat/month</span>
+            </div>
+            <p className="public-plan-period">
+              Standard seats · Billed monthly in USD · 2-seat minimum
+            </p>
+            <Link to="/team" className="public-plan-action public-primary">
+              Get Business
+            </Link>
+            <p className="public-plan-cancel">
+              Premium seats: ${TEAM_PRICES.premium_month.amount / 100}/seat/month
+            </p>
+            <p className="public-workplace-note">
+              Planned Business capabilities are subject to implementation and verification.
+            </p>
+            <ul className="public-plan-benefits">
+              <li>
+                <Check size={18} aria-hidden="true" />
+                <span>Shared seat billing and verified member invitations</span>
+              </li>
+              {WORKPLACE_REQUIREMENTS.map((feature) => (
+                <li key={feature}>
+                  <Check size={18} aria-hidden="true" />
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="public-workplace-note">Choose seats and member emails before payment.</p>
+          </article>
+          <article className="public-plan-card">
+            <h3>Enterprise</h3>
+            <p className="public-plan-description">For organization-wide deployment</p>
+            <div className="public-plan-price">Custom pricing</div>
+            <p className="public-plan-period">One agreed workspace subscription</p>
+            <button
+              type="button"
+              className="public-plan-action public-primary"
+              onClick={() => setContactOpen(true)}
+            >
+              Contact KovaGPT
+            </button>
+            <p className="public-plan-cancel">Everything in Business, plus:</p>
+            <p className="public-workplace-note">
+              Planned Enterprise capabilities are subject to contract and verification.
+            </p>
+            <ul className="public-plan-benefits">
+              <li>
+                <Check size={18} aria-hidden="true" />
+                <span>
+                  Invite members within your contracted capacity at no additional per-member charge
+                </span>
+              </li>
+              <li>
+                <Check size={18} aria-hidden="true" />
+                <span>{ENTERPRISE_API_CREDIT_COPY}</span>
+              </li>
+              {ENTERPRISE_REQUIREMENTS.map((feature) => (
+                <li key={feature}>
+                  <Check size={18} aria-hidden="true" />
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
+            <Link className="public-plan-details" to={"/business/enterprise" as never}>
+              View Enterprise plan
+            </Link>
+          </article>
         </div>
       )}
       <p className="public-plan-tax">

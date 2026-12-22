@@ -21,6 +21,8 @@ import {
   Ellipsis,
   Link2,
   Sparkles,
+  CreditCard,
+  Heart,
   Layers3,
   Folder,
   Calendar,
@@ -77,6 +79,7 @@ import {
   PLUGIN_LIST_STORAGE_BASE,
 } from "@/lib/management-list-preferences.mjs";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
+import { ConnectionsLoading, ConnectionsLoadingDirectory } from "@/components/DestinationLoading";
 import { toast } from "sonner";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import "@/styles/spec400-plugins.css";
@@ -137,6 +140,8 @@ const categoryIcons: Partial<Record<ConnectorItem["category"], typeof Layers3>> 
   "Notes & Docs": StickyNote,
   Development: Code2,
   "Social & Media": Image,
+  Finance: CreditCard,
+  "Health & Fitness": Heart,
 };
 
 export const Route = createFileRoute("/apps")({
@@ -1490,11 +1495,16 @@ function AppsPage() {
     otherConnections.data?.configuredProviders.some(({ id }) => id === "notion") === true;
   const readinessOf = (id: string) =>
     otherConnections.data?.readiness?.find((check) => check.id === id)?.state;
+  // Until the provider list arrives, these connections are still being checked, not "Coming soon".
+  const providerListPending =
+    Boolean(isLoaded && isSignedIn) && !otherConnections.data && !otherConnections.error;
   const configuredOf = (id: string) => {
     const readiness = readinessOf(id);
     if (readiness === "deployment_setup_required" || readiness === "adapter_unavailable")
       return false;
     if (id === "github") return visibleGithubData?.configured !== false;
+    if (providerListPending && (id === "notion" || id === "oura" || CONNECTION_FLOWS[id]))
+      return true;
     if (id === "notion") return notionKeyConfigured || notionOAuthConfigured;
     if (NATIVE_HEALTH_IDS.has(id)) return true;
     if (id === "oura")
@@ -1543,7 +1553,7 @@ function AppsPage() {
       return "idle";
     }
     if (id === "oura") {
-      if (otherConnections.loading) return "syncing";
+      if (otherConnections.loading || providerListPending) return "syncing";
       if (otherConnections.error || !configuredOf(id)) return "temporarily_unavailable";
       const accounts =
         otherConnections.data?.accounts.filter((account) => account.provider_id === id) ?? [];
@@ -1558,7 +1568,7 @@ function AppsPage() {
       return accounts.length ? "reauthorize" : "idle";
     }
     if (CONNECTION_FLOWS[id]) {
-      if (otherConnections.loading) return "syncing";
+      if (otherConnections.loading || providerListPending) return "syncing";
       if (otherConnections.error || !configuredOf(id)) return "temporarily_unavailable";
       if (
         id === "notion" &&
@@ -1760,6 +1770,13 @@ function AppsPage() {
         ),
       ].slice(0, 4)
     : [];
+  if (!isLoaded || !activityReady)
+    return (
+      <AppShell hideUtilities>
+        <ConnectionsLoading search={searchString} />
+      </AppShell>
+    );
+
   const developerView = routeSearch.get("directory");
   if (developerView === "submissions" || developerView === "guide")
     return (
@@ -2430,19 +2447,7 @@ function AppsPage() {
               </p>
             )}
             {!isLoaded ? (
-              <section
-                role="status"
-                aria-label="Loading connections"
-                className="spec400-plugin-grid"
-              >
-                {[1, 2, 3, 4, 5, 6].map((item) => (
-                  <div
-                    key={item}
-                    aria-hidden="true"
-                    className="spec400-plugin-skeleton animate-pulse motion-reduce:animate-none"
-                  />
-                ))}
-              </section>
+              <ConnectionsLoadingDirectory />
             ) : (
               <>
                 {!isSignedIn && (

@@ -65,6 +65,28 @@ async function simulateKeyboard(page: Page, height: number, top: number) {
   await expect(page.locator("html")).toHaveAttribute("data-kova-keyboard");
 }
 
+test("rich replies preserve nested bullets and name checklist items", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone-390");
+  await fixture(page, "light", true, true, "plus", {
+    savedMessages: [
+      {
+        id: "ratio-rich-list",
+        role: "assistant",
+        content: "1. Check the result\n   - Verify the preview\n\n- [x] Confirm the checklist",
+      },
+    ],
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+
+  const reply = page.locator(".kova-assistant-message .prose-chat");
+  const bullet = reply.locator("ol > li > ul > li").filter({ hasText: "Verify the preview" });
+  await expect(bullet).toHaveCSS("list-style-type", "disc");
+  const task = reply.getByRole("checkbox", { name: "Confirm the checklist", exact: true });
+  await expect(task).toBeChecked();
+  await expect(task).toBeDisabled();
+});
+
 test("history recovery beyond the former retry limit sends the retained draft automatically", async ({
   page,
 }, info) => {
@@ -356,7 +378,7 @@ for (const theme of ["light", "dark"] as const) {
           name: "Mobile image.png",
           mimeType: "image/png",
           buffer: Buffer.from(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zf1sAAAAASUVORK5CYII=",
+            "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKUlEQVR4nO3NMQEAAAjDsIF/z2ACvlRAU8nks369AwAAAAAAAAAAgMMWocYBP7wfsd0AAAAASUVORK5CYII=",
             "base64",
           ),
         },
@@ -406,6 +428,7 @@ for (const theme of ["light", "dark"] as const) {
       );
       await expect(input).toHaveCSS("overflow-y", "auto");
       const imageChip = page.locator('.spec400-attachment-chip[data-kind="image"]');
+      await expect(imageChip.locator("img")).toHaveJSProperty("naturalWidth", 32);
       await expect(imageChip).toHaveCSS("height", "108px");
       await expect(imageChip).toHaveCSS("width", "108px");
       const removeImage = page.getByLabel("Remove Mobile image.png", { exact: true });
@@ -430,11 +453,13 @@ for (const theme of ["light", "dark"] as const) {
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
     const draft = "An unsent draft that must survive rotation.\n".repeat(8);
     await input.fill(draft);
+    await expect(input).toHaveValue(draft);
     await page.getByLabel("Choose files", { exact: true }).setInputFiles({
       name: "Rotation notes.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("Synthetic notes."),
     });
+    await expect(input).toHaveValue(draft);
     const trigger = page.getByRole("button", { name: "Expand input", exact: true });
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "Expand input", exact: true });
@@ -546,6 +571,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(failed).toContainText("Generation interrupted. Retry the response.");
     await expect(failed.getByRole("button")).toBeDisabled();
     const group = page.locator(".kova-step-group").first();
+    await expect(group).not.toHaveAttribute("open", "");
+    await group.locator("summary").click();
     await expect(group).toHaveAttribute("open", "");
     await expect(group.getByText("Located document")).toBeVisible();
     const emphasis = page.locator(".kova-response-emphasis").first();
@@ -605,6 +632,94 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+test("a late history notice cannot move an activity disclosure during its press", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "landscape-844", "Short landscape disclosure regression");
+  await fixture(page, "dark", true, true, "plus", {
+    savedMessages: [
+      {
+        id: "ratio-notice-press",
+        role: "assistant",
+        content: "A response with activity to inspect.",
+        workedMs: 2000,
+        activities: [
+          {
+            activityId: "ratio-notice-step",
+            tool: "github_search",
+            label: "Reviewed the repository",
+            status: "done",
+            at: 0,
+          },
+        ],
+      },
+    ],
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await expect(page.locator("[data-chat-history-migration]")).toBeVisible();
+  const region = page.locator("[data-chat-notice-region]");
+  const group = page.locator(".kova-step-group").first();
+  const summary = group.locator("summary");
+  await expect(group).not.toHaveAttribute("open", "");
+  await summary.click();
+  await expect(group).toHaveAttribute("open", "");
+  await summary.scrollIntoViewIfNeeded();
+  const before = (await summary.boundingBox())!;
+  const regionHeight = await region.evaluate((element) => element.getBoundingClientRect().height);
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  try {
+    await region.evaluate((element) => {
+      const notice = document.createElement("div");
+      notice.dataset.testLateNotice = "";
+      notice.style.height = "52px";
+      notice.setAttribute("aria-hidden", "true");
+      element.appendChild(notice);
+    });
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    const held = (await summary.boundingBox())!;
+    expect(Math.abs(held.y - before.y)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(
+        (await region.evaluate((element) => element.getBoundingClientRect().height)) - regionHeight,
+      ),
+    ).toBeLessThanOrEqual(1);
+  } finally {
+    await page.mouse.up();
+  }
+  await expect(group).not.toHaveAttribute("open", "");
+  await expect
+    .poll(() => region.evaluate((element) => element.getBoundingClientRect().height))
+    .toBeGreaterThanOrEqual(regionHeight + 51);
+  await region.locator("[data-test-late-notice]").evaluate((element) => element.remove());
+  await summary.click();
+  await expect(group).toHaveAttribute("open", "");
+});
+
+test("composer accepts the first native keyboard edit and replacement", async ({ page }) => {
+  test.skip(
+    ![320, 768].includes(page.viewportSize()?.width ?? 0),
+    "Narrow phone and tablet input regression",
+  );
+  await fixture(page, "dark", true, false, "plus");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await expect(input).toBeEnabled();
+  await input.click();
+  await expect(input).toBeFocused();
+  await input.pressSequentially("Open browser");
+  await expect(input).toHaveValue("Open browser");
+  await input.fill("Open a website");
+  await expect(input).toHaveValue("Open a website");
+  await input.press("End");
+  await input.press("Backspace");
+  await expect(input).toHaveValue("Open a websit");
+});
+
 test("mobile browser handoff fits its response and opens a contained workspace", async ({
   page,
 }) => {
@@ -639,7 +754,11 @@ test("mobile browser handoff fits its response and opens a contained workspace",
   await waitForKovaHydration(page);
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await expect(input).toBeEnabled();
-  await input.fill("Open browser");
+  // Exercise the handoff through the same focused native typing path as the
+  // tablet input regression above, rather than an unfocused bulk value insert.
+  await input.click();
+  await expect(input).toBeFocused();
+  await input.pressSequentially("Open browser");
   await expect(input).toHaveValue("Open browser");
   const send = page.getByRole("button", { name: "Send message", exact: true });
   await expect(send).toBeEnabled();
@@ -701,10 +820,15 @@ test("a browser request without a URL keeps its address form within the chat", a
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
-  await page
-    .getByRole("textbox", { name: "Message KovaGPT", exact: true })
-    .fill("Open cloud browser");
-  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const composer = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await expect(composer).toBeEnabled();
+  await composer.click();
+  await expect(composer).toBeFocused();
+  await composer.pressSequentially("Open cloud browser");
+  await expect(composer).toHaveValue("Open cloud browser");
+  const send = page.getByRole("button", { name: "Send message", exact: true });
+  await expect(send).toBeEnabled();
+  await send.click();
   const form = page.locator(".kova-browser-destination-form");
   await expect(form).toBeVisible();
   const input = form.getByRole("textbox", { name: "Website address" });

@@ -201,7 +201,7 @@ test("compact composer groups actions and preserves message editing and markdown
   for (const label of ["Attach"]) assert.ok(chatInput.includes(`aria-label="${label}"`));
   assert.match(chatInput, /renderComposerActions\(isMobileLayout\)/);
   assert.match(chatInput, /section === "files"/);
-  assert.match(chatInput, /<ComposerPluginList/);
+  assert.doesNotMatch(chatInput, /ComposerPluginList/);
   assert.match(chatInput, /<span>Work in a project<\/span>/);
   assert.match(chatInput, /setProjectPickerOpen\(true\)/);
   assert.match(chatInput, /chooseTool\(COMPOSER_TOOLS\.find/);

@@ -12,20 +12,33 @@ test("unresolved account state renders a neutral shell on home and protected rou
     "@tanstack/react-router": { useRouterState: () => pathname },
     "@/components/auth/ClerkSafe": { useUser: () => status },
     "@/lib/app-access-policy.mjs": { requiresAppAccount },
+    "@/components/RouteLoading": { RouteLoading: "RouteLoading" },
   });
-  for (const path of ["/", "/library", "/projects"]) {
+  for (const path of ["/", "/library", "/projects", "/apps", "/scheduled-tasks"]) {
     pathname = path;
     const result = AppAccountGate({ children: "account-page" });
-    assert.equal(result.type.name, "SessionLoading");
+    assert.equal(result.type, "div");
+    assert.equal(result.props["aria-busy"], "true");
     status = { isLoaded: true, isSignedIn: true };
     assert.equal(AppAccountGate({ children: "account-page" }), "account-page");
     status = { isLoaded: false, isSignedIn: false };
   }
+  pathname = "/";
   status = { isLoaded: true, isSignedIn: false };
-  assert.equal(AppAccountGate({ children: "account-page" }).props.children.type, "AccountWelcome");
-  pathname = "/about";
-  status = { isLoaded: false, isSignedIn: false };
-  assert.equal(AppAccountGate({ children: "public-page" }), "public-page");
+  const guest = AppAccountGate({ children: "account-page" });
+  assert.equal(guest.props.children.type, "AccountWelcome");
+  assert.equal(guest.props.fallback.type, "RouteLoading");
+  pathname = "/library";
+  const library = AppAccountGate({ children: "account-page" });
+  assert.equal(library.props.fallback.type, "RouteLoading");
+  assert.equal(library.props.fallback.props.pathname, "/library");
+  for (const path of ["/about", "/code-helper", "/research-assistant"]) {
+    pathname = path;
+    status = { isLoaded: false, isSignedIn: false };
+    assert.equal(AppAccountGate({ children: "public-page" }), "public-page");
+    status = { isLoaded: true, isSignedIn: false };
+    assert.equal(AppAccountGate({ children: "public-page" }), "public-page");
+  }
 });
 test("settings block every sidebar setter without overwriting the saved preference", () => {
   const hooks = createHookHarness(),

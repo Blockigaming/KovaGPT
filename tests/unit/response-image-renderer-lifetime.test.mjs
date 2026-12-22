@@ -18,6 +18,8 @@ import {
 const IMAGE = "data:image/png;base64," + "A".repeat(1200);
 const imageMarkdown = (src = IMAGE, alt = "Generated landscape") => `![${alt}](${src})`;
 
+const externalImage = (components, src, node) => components.img({ src, alt: "Chart", node });
+
 // Run the installed Markdown parser and real source renderers, then model the
 // type/key boundary that React uses to retain image state. This is synthetic
 // component evidence, not DOM, browser, or Radix focus-trap evidence.
@@ -69,23 +71,27 @@ function fixture(initial = {}) {
     },
     { Error },
   );
-  const markdown = loadUiModule("src/components/ResponseMarkdown.tsx", {
-    react,
-    "react-markdown": { __esModule: true, default: ReactMarkdown, defaultUrlTransform },
-    "remark-gfm": { __esModule: true, default: remarkGfm },
-    "remark-math": { __esModule: true, default: remarkMath },
-    "rehype-katex": { __esModule: true, default: rehypeKatex },
-    "katex/dist/katex.min.css": {},
-    "./ResponseImage": image,
-    "lucide-react": icons,
-    "./response-output-blocks.css": {},
-    "@/lib/table-overflow": { observeTableOverflow },
-    "@/lib/response-files.mjs": responseFiles,
-    "./ResponseFileCard": { ResponseFileCard: () => null },
-    "@/lib/response-table.mjs": responseTable,
-    "@/lib/remark-inline-marks.mjs": { __esModule: true, default: () => () => {} },
-    "./response-enhanced/ResponseEnhanced": { default: () => null },
-  });
+  const markdown = loadUiModule(
+    "src/components/ResponseMarkdown.tsx",
+    {
+      react,
+      "react-markdown": { __esModule: true, default: ReactMarkdown, defaultUrlTransform },
+      "remark-gfm": { __esModule: true, default: remarkGfm },
+      "remark-math": { __esModule: true, default: remarkMath },
+      "rehype-katex": { __esModule: true, default: rehypeKatex },
+      "katex/dist/katex.min.css": {},
+      "./ResponseImage": image,
+      "lucide-react": icons,
+      "./response-output-blocks.css": {},
+      "@/lib/table-overflow": { observeTableOverflow },
+      "@/lib/response-files.mjs": responseFiles,
+      "./ResponseFileCard": { ResponseFileCard: () => null },
+      "@/lib/response-table.mjs": responseTable,
+      "@/lib/remark-inline-marks.mjs": { __esModule: true, default: () => () => {} },
+      "./response-enhanced/ResponseEnhanced": { default: () => null },
+    },
+    { URL },
+  );
   const markdownHooks = createHookHarness();
   let imageHooks;
   let previousIdentity;
@@ -123,6 +129,11 @@ function fixture(initial = {}) {
     if (!path) return;
     const imageNode = path.at(-1);
     const response = imageNode.type(imageNode.props);
+    // Outside images become a plain link, which has no image viewer to mount.
+    if (typeof response.type !== "function") {
+      tree = response;
+      return;
+    }
     const identity = [...path, response].flatMap((node) => [node.type, node.key]);
     if (
       !previousIdentity ||
@@ -365,3 +376,37 @@ test("chat renders accessible equations while leaving dollar prices as prose", (
   const math = elements(view.parsed, (node) => node.type === "math");
   assert.equal(math.length, 2);
 });
+
+for (const remote of [
+  "https://attacker.example/p.png?d=private-connector-result",
+  "http://attacker.example/p.png",
+  "//attacker.example/p.png",
+]) {
+  test(`model output never loads an outside image by itself: ${remote}`, () => {
+    const view = fixture();
+    const link = externalImage(view.components, remote);
+    assert.equal(link.type, "a");
+    assert.equal(link.props.href, remote);
+    assert.equal(link.props.target, "_blank");
+    assert.equal(link.props.rel, "noreferrer noopener");
+    assert.match(text(link), /Chart \(attacker\.example\)/);
+    assert.equal(elements(link, (node) => node.type === "img").length, 0);
+  });
+}
+
+test("a linked outside image does not nest a second link", () => {
+  const view = fixture();
+  const output = externalImage(view.components, "https://attacker.example/p.png", {
+    data: { kovaLinkedImage: true },
+  });
+  assert.equal(output.type, "span");
+});
+
+for (const local of [IMAGE, "blob:https://kovagpt.com/1234", "/library/image.png"]) {
+  test(`inline and same-site images still render: ${local.slice(0, 24)}`, () => {
+    const view = fixture();
+    const output = externalImage(view.components, local);
+    assert.notEqual(output.type, "a");
+    assert.equal(output.props.src, local);
+  });
+}

@@ -352,23 +352,44 @@ export async function refreshExpiringConnection(
 
 export async function getConnectedToolContext(
   ownerId: string,
-  selected?: { accountId: string; providerId: string },
+  options: { connectorIds?: readonly string[]; accountId?: string; providerId?: string } = {},
 ): Promise<ConnectedToolContext> {
   await assertLockdownAllows(supabaseAdmin, ownerId, "connector_read");
+  const requested = options.connectorIds ? new Set(options.connectorIds) : null;
+  if (requested?.has("hubspot")) requested.add("hubspot-contacts");
+  if (requested?.has("notion")) requested.add("notion-private");
+  if (requested?.has("ms-teams")) requested.add("ms-teams-messages");
+  const requestedProviders = requested
+    ? new Set(
+        Object.entries(CONNECTION_FLOWS)
+          .filter(([id]) => requested.has(id))
+          .map(([, flow]) => flow.provider),
+      )
+    : null;
   const configured = new Set<string>(configuredOAuthProviders().map((provider) => provider.id));
   for (const { id } of configuredKeyProviders()) configured.add(id);
-  const query = db
-    .from("integration_linked_accounts")
-    .select(accountColumns)
-    .eq("owner_id", ownerId)
-    .is("workspace_id", null)
-    .is("deleted_at", null)
-    .eq("status", "connected");
-  const { data, error } = await (selected
-    ? query.eq("id", selected.accountId).eq("provider_id", selected.providerId).limit(1)
-    : query.order("created_at").limit(100));
+  // Metadata discovery never refreshes a credential for an unrelated provider.
+  // GitHub-only requests also avoid the other provider account table entirely.
+  const { accountId, providerId } = options;
+  const exactAccount = accountId !== undefined && providerId !== undefined;
+  const connectedAccounts = () =>
+    db
+      .from("integration_linked_accounts")
+      .select(accountColumns)
+      .eq("owner_id", ownerId)
+      .is("workspace_id", null)
+      .is("deleted_at", null)
+      .eq("status", "connected");
+  const { data, error } =
+    requestedProviders?.size === 0
+      ? { data: [], error: null }
+      : await (exactAccount
+          ? connectedAccounts().eq("id", accountId).eq("provider_id", providerId).limit(1)
+          : connectedAccounts().order("created_at").limit(100));
   if (error) throw new Error("connection_status_unavailable");
-  const accounts = (data ?? []) as BoundAccount[];
+  const accounts = ((data ?? []) as BoundAccount[]).filter(
+    (account) => !requestedProviders || requestedProviders.has(account.provider_id),
+  );
   let refreshes = 0;
   for (let index = 0; index < accounts.length; index += 1) {
     const account = accounts[index];
@@ -379,6 +400,7 @@ export async function getConnectedToolContext(
     }
   }
   const tools: ToolDef[] = Object.entries(CONNECTION_FLOWS).flatMap(([id, flow]) => {
+    if (requested && !requested.has(id)) return [];
     const allowed = accounts.filter(
       (account) => configured.has(flow.provider) && canReadConnection(account, id),
     );
@@ -411,9 +433,10 @@ export async function getConnectedToolContext(
     ];
   });
   // An unavailable GitHub binding must not hide other providers' usable tools.
-  const github = selected
-    ? undefined
-    : await githubChatTools.getContext(ownerId).catch(() => undefined);
+  const github =
+    !exactAccount && (!requested || requested.has("github"))
+      ? await githubChatTools.getContext(ownerId).catch(() => undefined)
+      : undefined;
   return { accounts, tools: [...tools, ...(github?.tools ?? [])], github };
 }
 

@@ -47,13 +47,19 @@ export function createChatHistoryController({
     operations = result.catch(() => {});
     return result;
   };
-  const summary = (phase, error = null) => {
+  const transientDeviceError = (error) =>
+    error?.message === "chat_history_device_unavailable" ||
+    ["InvalidStateError", "TransactionInactiveError", "UnknownError", "AbortError"].includes(
+      error?.name,
+    );
+  const summary = (phase, error = null, deviceSaved = false) => {
     if (!alive()) return;
     const rows = Object.values(state?.records ?? {});
     status({
       ownerId,
       retryAt,
       phase,
+      deviceSaved,
       error,
       pending: rows.filter((r) => r.dirty).length,
       migration: rows.filter((r) => r.migration).length,
@@ -78,7 +84,7 @@ export function createChatHistoryController({
       } catch (error) {
         // Retry actual device I/O, never validation, quota or account failures.
         const delay = delays[attempt];
-        const transient = error?.message === "chat_history_device_unavailable";
+        const transient = transientDeviceError(error);
         if (!alive() || delay === undefined || !transient) throw error;
         await new Promise((resolve) => {
           const finish = () => {
@@ -160,7 +166,7 @@ export function createChatHistoryController({
     for (const item of items)
       if (next.records[item.id]) inputs.set(item, next.records[item.id].localHash);
     if (generation === dirtyGeneration) dirty = false;
-    summary("pending");
+    summary("pending", null, !dirty);
   }
   async function write(items, archived, automatic = false) {
     const generation = dirtyGeneration;
@@ -182,7 +188,7 @@ export function createChatHistoryController({
         try {
           await commitLocal(next);
         } catch (error) {
-          if (alive() && automatic && error?.message === "chat_history_device_unavailable") {
+          if (alive() && automatic && transientDeviceError(error)) {
             pendingLocal = { next, items, generation, previous: state, since: now() };
             localRetryAt = now() + 3000;
           }
