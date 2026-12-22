@@ -2632,6 +2632,11 @@ export function ChatInput({
                 type="button"
                 className="spec400-selected-tool min-w-0"
                 disabled={isStreaming}
+                onPointerDown={(event) => {
+                  // A blur can move this button into the resource row before click.
+                  if (event.button === 0 && document.activeElement === ref.current)
+                    event.preventDefault();
+                }}
                 onClick={() => onProjectContext?.(null)}
                 aria-label={`Remove project ${projectContext.name}`}
               >
