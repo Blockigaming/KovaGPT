@@ -2427,12 +2427,9 @@ export function SettingsDialog({
 
               {/* LOCATION */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="location">
-                <div>
-                  <h3 className="text-sm font-semibold">Location</h3>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Optionally provide a city or region for relevant chat responses. Off by default.
-                  </p>
-                </div>
+                <p className="text-xs text-muted-foreground">
+                  Optionally provide a city or region for relevant chat responses. Off by default.
+                </p>
                 <section className="space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <label htmlFor="kova-location-enabled" className="text-sm font-medium">
