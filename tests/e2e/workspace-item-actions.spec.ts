@@ -86,7 +86,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(preview).toBeVisible();
     await expect(preview.locator(".typed-file-stage")).toContainText("Research.csv");
     await expect(preview.locator(".typed-file-stage")).toContainText(project.system_prompt);
-    await preview.getByRole("button", { name: "Close", exact: true }).click();
+    // The preview's own close, in its header, replaces the dialog's corner one.
+    await preview.getByRole("button", { name: "Close preview", exact: true }).click();
     await expect(preview).toHaveCount(0);
 
     await menu.click();
