@@ -204,27 +204,27 @@ import { Route as ApiSecurityLockdownRouteImport } from './routes/api/security/l
 import { Route as ApiTasksEventSourcesRouteImport } from './routes/api/tasks/event-sources'
 import { Route as ApiV1AgentTurnsRouteImport } from './routes/api/v1/agent-turns'
 import { Route as ApiV1AgentsRouteImport } from './routes/api/v1/agents'
-import { Route as ApiV1BrowserRouteImport } from './routes/api/v1/browser'
-import { Route as ApiV1ComputerUseRouteImport } from './routes/api/v1/computer-use'
 import { Route as ApiV1AnalysisRouteImport } from './routes/api/v1/analysis'
 import { Route as ApiV1AutomationsRouteImport } from './routes/api/v1/automations'
 import { Route as ApiV1BatchesRouteImport } from './routes/api/v1/batches'
-import { Route as ApiV1ResponseJobsRouteImport } from './routes/api/v1/response-jobs'
-import { Route as ApiV1RealtimeSessionsRouteImport } from './routes/api/v1/realtime-sessions'
+import { Route as ApiV1BrowserRouteImport } from './routes/api/v1/browser'
 import { Route as ApiV1BrowserSessionsRouteImport } from './routes/api/v1/browser-sessions'
-import { Route as ApiV1RealtimeRouteImport } from './routes/api/v1/realtime'
-import { Route as ApiV1ResearchRunsRouteImport } from './routes/api/v1/research-runs'
-import { Route as ApiV1McpConnectionsRouteImport } from './routes/api/v1/mcp-connections'
+import { Route as ApiV1ComputerUseRouteImport } from './routes/api/v1/computer-use'
 import { Route as ApiV1ConversationsRouteImport } from './routes/api/v1/conversations'
 import { Route as ApiV1DecisionsRouteImport } from './routes/api/v1/decisions'
 import { Route as ApiV1EmbeddingsRouteImport } from './routes/api/v1/embeddings'
 import { Route as ApiV1FileSearchRouteImport } from './routes/api/v1/file-search'
 import { Route as ApiV1FilesRouteImport } from './routes/api/v1/files'
 import { Route as ApiV1ImagesRouteImport } from './routes/api/v1/images'
+import { Route as ApiV1McpConnectionsRouteImport } from './routes/api/v1/mcp-connections'
 import { Route as ApiV1ModelsRouteImport } from './routes/api/v1/models'
 import { Route as ApiV1ModerationsRouteImport } from './routes/api/v1/moderations'
 import { Route as ApiV1PromptsRouteImport } from './routes/api/v1/prompts'
 import { Route as ApiV1QuotesRouteImport } from './routes/api/v1/quotes'
+import { Route as ApiV1RealtimeRouteImport } from './routes/api/v1/realtime'
+import { Route as ApiV1RealtimeSessionsRouteImport } from './routes/api/v1/realtime-sessions'
+import { Route as ApiV1ResearchRunsRouteImport } from './routes/api/v1/research-runs'
+import { Route as ApiV1ResponseJobsRouteImport } from './routes/api/v1/response-jobs'
 import { Route as ApiV1ResponsesRouteImport } from './routes/api/v1/responses'
 import { Route as ApiV1SearchRouteImport } from './routes/api/v1/search'
 import { Route as ApiV1SkillsRouteImport } from './routes/api/v1/skills'
@@ -1273,16 +1273,6 @@ const ApiV1AgentsRoute = ApiV1AgentsRouteImport.update({
   path: '/api/v1/agents',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiV1BrowserRoute = ApiV1BrowserRouteImport.update({
-  id: '/api/v1/browser',
-  path: '/api/v1/browser',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiV1ComputerUseRoute = ApiV1ComputerUseRouteImport.update({
-  id: '/api/v1/computer-use',
-  path: '/api/v1/computer-use',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiV1AnalysisRoute = ApiV1AnalysisRouteImport.update({
   id: '/api/v1/analysis',
   path: '/api/v1/analysis',
@@ -1298,14 +1288,9 @@ const ApiV1BatchesRoute = ApiV1BatchesRouteImport.update({
   path: '/api/v1/batches',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiV1ResponseJobsRoute = ApiV1ResponseJobsRouteImport.update({
-  id: '/api/v1/response-jobs',
-  path: '/api/v1/response-jobs',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiV1RealtimeSessionsRoute = ApiV1RealtimeSessionsRouteImport.update({
-  id: '/api/v1/realtime-sessions',
-  path: '/api/v1/realtime-sessions',
+const ApiV1BrowserRoute = ApiV1BrowserRouteImport.update({
+  id: '/api/v1/browser',
+  path: '/api/v1/browser',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1BrowserSessionsRoute = ApiV1BrowserSessionsRouteImport.update({
@@ -1313,19 +1298,9 @@ const ApiV1BrowserSessionsRoute = ApiV1BrowserSessionsRouteImport.update({
   path: '/api/v1/browser-sessions',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiV1RealtimeRoute = ApiV1RealtimeRouteImport.update({
-  id: '/api/v1/realtime',
-  path: '/api/v1/realtime',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiV1ResearchRunsRoute = ApiV1ResearchRunsRouteImport.update({
-  id: '/api/v1/research-runs',
-  path: '/api/v1/research-runs',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiV1McpConnectionsRoute = ApiV1McpConnectionsRouteImport.update({
-  id: '/api/v1/mcp-connections',
-  path: '/api/v1/mcp-connections',
+const ApiV1ComputerUseRoute = ApiV1ComputerUseRouteImport.update({
+  id: '/api/v1/computer-use',
+  path: '/api/v1/computer-use',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1ConversationsRoute = ApiV1ConversationsRouteImport.update({
@@ -1358,6 +1333,11 @@ const ApiV1ImagesRoute = ApiV1ImagesRouteImport.update({
   path: '/api/v1/images',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1McpConnectionsRoute = ApiV1McpConnectionsRouteImport.update({
+  id: '/api/v1/mcp-connections',
+  path: '/api/v1/mcp-connections',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1ModelsRoute = ApiV1ModelsRouteImport.update({
   id: '/api/v1/models',
   path: '/api/v1/models',
@@ -1376,6 +1356,26 @@ const ApiV1PromptsRoute = ApiV1PromptsRouteImport.update({
 const ApiV1QuotesRoute = ApiV1QuotesRouteImport.update({
   id: '/api/v1/quotes',
   path: '/api/v1/quotes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1RealtimeRoute = ApiV1RealtimeRouteImport.update({
+  id: '/api/v1/realtime',
+  path: '/api/v1/realtime',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1RealtimeSessionsRoute = ApiV1RealtimeSessionsRouteImport.update({
+  id: '/api/v1/realtime-sessions',
+  path: '/api/v1/realtime-sessions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ResearchRunsRoute = ApiV1ResearchRunsRouteImport.update({
+  id: '/api/v1/research-runs',
+  path: '/api/v1/research-runs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ResponseJobsRoute = ApiV1ResponseJobsRouteImport.update({
+  id: '/api/v1/response-jobs',
+  path: '/api/v1/response-jobs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1ResponsesRoute = ApiV1ResponsesRouteImport.update({
@@ -1570,11 +1570,12 @@ const ApiV1AudioSpeechRoute = ApiV1AudioSpeechRouteImport.update({
   path: '/api/v1/audio/speech',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiV1AudioTranscriptionsRoute = ApiV1AudioTranscriptionsRouteImport.update({
-  id: '/api/v1/audio/transcriptions',
-  path: '/api/v1/audio/transcriptions',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const ApiV1AudioTranscriptionsRoute =
+  ApiV1AudioTranscriptionsRouteImport.update({
+    id: '/api/v1/audio/transcriptions',
+    path: '/api/v1/audio/transcriptions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1AudioTranslationsRoute = ApiV1AudioTranslationsRouteImport.update({
   id: '/api/v1/audio/translations',
   path: '/api/v1/audio/translations',
@@ -1830,27 +1831,27 @@ export interface FileRoutesByFullPath {
   '/api/tasks/event-sources': typeof ApiTasksEventSourcesRoute
   '/api/v1/agent-turns': typeof ApiV1AgentTurnsRoute
   '/api/v1/agents': typeof ApiV1AgentsRoute
-  '/api/v1/browser': typeof ApiV1BrowserRoute
-  '/api/v1/computer-use': typeof ApiV1ComputerUseRoute
   '/api/v1/analysis': typeof ApiV1AnalysisRoute
   '/api/v1/automations': typeof ApiV1AutomationsRoute
   '/api/v1/batches': typeof ApiV1BatchesRoute
-  '/api/v1/response-jobs': typeof ApiV1ResponseJobsRoute
-  '/api/v1/realtime-sessions': typeof ApiV1RealtimeSessionsRoute
+  '/api/v1/browser': typeof ApiV1BrowserRoute
   '/api/v1/browser-sessions': typeof ApiV1BrowserSessionsRoute
-  '/api/v1/realtime': typeof ApiV1RealtimeRoute
-  '/api/v1/research-runs': typeof ApiV1ResearchRunsRoute
-  '/api/v1/mcp-connections': typeof ApiV1McpConnectionsRoute
+  '/api/v1/computer-use': typeof ApiV1ComputerUseRoute
   '/api/v1/conversations': typeof ApiV1ConversationsRoute
   '/api/v1/decisions': typeof ApiV1DecisionsRoute
   '/api/v1/embeddings': typeof ApiV1EmbeddingsRoute
   '/api/v1/file-search': typeof ApiV1FileSearchRoute
   '/api/v1/files': typeof ApiV1FilesRoute
   '/api/v1/images': typeof ApiV1ImagesRoute
+  '/api/v1/mcp-connections': typeof ApiV1McpConnectionsRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
   '/api/v1/moderations': typeof ApiV1ModerationsRoute
   '/api/v1/prompts': typeof ApiV1PromptsRoute
   '/api/v1/quotes': typeof ApiV1QuotesRoute
+  '/api/v1/realtime': typeof ApiV1RealtimeRoute
+  '/api/v1/realtime-sessions': typeof ApiV1RealtimeSessionsRoute
+  '/api/v1/research-runs': typeof ApiV1ResearchRunsRoute
+  '/api/v1/response-jobs': typeof ApiV1ResponseJobsRoute
   '/api/v1/responses': typeof ApiV1ResponsesRoute
   '/api/v1/search': typeof ApiV1SearchRoute
   '/api/v1/skills': typeof ApiV1SkillsRoute
@@ -2096,27 +2097,27 @@ export interface FileRoutesByTo {
   '/api/tasks/event-sources': typeof ApiTasksEventSourcesRoute
   '/api/v1/agent-turns': typeof ApiV1AgentTurnsRoute
   '/api/v1/agents': typeof ApiV1AgentsRoute
-  '/api/v1/browser': typeof ApiV1BrowserRoute
-  '/api/v1/computer-use': typeof ApiV1ComputerUseRoute
   '/api/v1/analysis': typeof ApiV1AnalysisRoute
   '/api/v1/automations': typeof ApiV1AutomationsRoute
   '/api/v1/batches': typeof ApiV1BatchesRoute
-  '/api/v1/response-jobs': typeof ApiV1ResponseJobsRoute
-  '/api/v1/realtime-sessions': typeof ApiV1RealtimeSessionsRoute
+  '/api/v1/browser': typeof ApiV1BrowserRoute
   '/api/v1/browser-sessions': typeof ApiV1BrowserSessionsRoute
-  '/api/v1/realtime': typeof ApiV1RealtimeRoute
-  '/api/v1/research-runs': typeof ApiV1ResearchRunsRoute
-  '/api/v1/mcp-connections': typeof ApiV1McpConnectionsRoute
+  '/api/v1/computer-use': typeof ApiV1ComputerUseRoute
   '/api/v1/conversations': typeof ApiV1ConversationsRoute
   '/api/v1/decisions': typeof ApiV1DecisionsRoute
   '/api/v1/embeddings': typeof ApiV1EmbeddingsRoute
   '/api/v1/file-search': typeof ApiV1FileSearchRoute
   '/api/v1/files': typeof ApiV1FilesRoute
   '/api/v1/images': typeof ApiV1ImagesRoute
+  '/api/v1/mcp-connections': typeof ApiV1McpConnectionsRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
   '/api/v1/moderations': typeof ApiV1ModerationsRoute
   '/api/v1/prompts': typeof ApiV1PromptsRoute
   '/api/v1/quotes': typeof ApiV1QuotesRoute
+  '/api/v1/realtime': typeof ApiV1RealtimeRoute
+  '/api/v1/realtime-sessions': typeof ApiV1RealtimeSessionsRoute
+  '/api/v1/research-runs': typeof ApiV1ResearchRunsRoute
+  '/api/v1/response-jobs': typeof ApiV1ResponseJobsRoute
   '/api/v1/responses': typeof ApiV1ResponsesRoute
   '/api/v1/search': typeof ApiV1SearchRoute
   '/api/v1/skills': typeof ApiV1SkillsRoute
@@ -2363,27 +2364,27 @@ export interface FileRoutesById {
   '/api/tasks/event-sources': typeof ApiTasksEventSourcesRoute
   '/api/v1/agent-turns': typeof ApiV1AgentTurnsRoute
   '/api/v1/agents': typeof ApiV1AgentsRoute
-  '/api/v1/browser': typeof ApiV1BrowserRoute
-  '/api/v1/computer-use': typeof ApiV1ComputerUseRoute
   '/api/v1/analysis': typeof ApiV1AnalysisRoute
   '/api/v1/automations': typeof ApiV1AutomationsRoute
   '/api/v1/batches': typeof ApiV1BatchesRoute
-  '/api/v1/response-jobs': typeof ApiV1ResponseJobsRoute
-  '/api/v1/realtime-sessions': typeof ApiV1RealtimeSessionsRoute
+  '/api/v1/browser': typeof ApiV1BrowserRoute
   '/api/v1/browser-sessions': typeof ApiV1BrowserSessionsRoute
-  '/api/v1/realtime': typeof ApiV1RealtimeRoute
-  '/api/v1/research-runs': typeof ApiV1ResearchRunsRoute
-  '/api/v1/mcp-connections': typeof ApiV1McpConnectionsRoute
+  '/api/v1/computer-use': typeof ApiV1ComputerUseRoute
   '/api/v1/conversations': typeof ApiV1ConversationsRoute
   '/api/v1/decisions': typeof ApiV1DecisionsRoute
   '/api/v1/embeddings': typeof ApiV1EmbeddingsRoute
   '/api/v1/file-search': typeof ApiV1FileSearchRoute
   '/api/v1/files': typeof ApiV1FilesRoute
   '/api/v1/images': typeof ApiV1ImagesRoute
+  '/api/v1/mcp-connections': typeof ApiV1McpConnectionsRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
   '/api/v1/moderations': typeof ApiV1ModerationsRoute
   '/api/v1/prompts': typeof ApiV1PromptsRoute
   '/api/v1/quotes': typeof ApiV1QuotesRoute
+  '/api/v1/realtime': typeof ApiV1RealtimeRoute
+  '/api/v1/realtime-sessions': typeof ApiV1RealtimeSessionsRoute
+  '/api/v1/research-runs': typeof ApiV1ResearchRunsRoute
+  '/api/v1/response-jobs': typeof ApiV1ResponseJobsRoute
   '/api/v1/responses': typeof ApiV1ResponsesRoute
   '/api/v1/search': typeof ApiV1SearchRoute
   '/api/v1/skills': typeof ApiV1SkillsRoute
@@ -2631,27 +2632,27 @@ export interface FileRouteTypes {
     | '/api/tasks/event-sources'
     | '/api/v1/agent-turns'
     | '/api/v1/agents'
-    | '/api/v1/browser'
-    | '/api/v1/computer-use'
     | '/api/v1/analysis'
     | '/api/v1/automations'
     | '/api/v1/batches'
-    | '/api/v1/response-jobs'
-    | '/api/v1/realtime-sessions'
+    | '/api/v1/browser'
     | '/api/v1/browser-sessions'
-    | '/api/v1/realtime'
-    | '/api/v1/research-runs'
-    | '/api/v1/mcp-connections'
+    | '/api/v1/computer-use'
     | '/api/v1/conversations'
     | '/api/v1/decisions'
     | '/api/v1/embeddings'
     | '/api/v1/file-search'
     | '/api/v1/files'
     | '/api/v1/images'
+    | '/api/v1/mcp-connections'
     | '/api/v1/models'
     | '/api/v1/moderations'
     | '/api/v1/prompts'
     | '/api/v1/quotes'
+    | '/api/v1/realtime'
+    | '/api/v1/realtime-sessions'
+    | '/api/v1/research-runs'
+    | '/api/v1/response-jobs'
     | '/api/v1/responses'
     | '/api/v1/search'
     | '/api/v1/skills'
@@ -2897,27 +2898,27 @@ export interface FileRouteTypes {
     | '/api/tasks/event-sources'
     | '/api/v1/agent-turns'
     | '/api/v1/agents'
-    | '/api/v1/browser'
-    | '/api/v1/computer-use'
     | '/api/v1/analysis'
     | '/api/v1/automations'
     | '/api/v1/batches'
-    | '/api/v1/response-jobs'
-    | '/api/v1/realtime-sessions'
+    | '/api/v1/browser'
     | '/api/v1/browser-sessions'
-    | '/api/v1/realtime'
-    | '/api/v1/research-runs'
-    | '/api/v1/mcp-connections'
+    | '/api/v1/computer-use'
     | '/api/v1/conversations'
     | '/api/v1/decisions'
     | '/api/v1/embeddings'
     | '/api/v1/file-search'
     | '/api/v1/files'
     | '/api/v1/images'
+    | '/api/v1/mcp-connections'
     | '/api/v1/models'
     | '/api/v1/moderations'
     | '/api/v1/prompts'
     | '/api/v1/quotes'
+    | '/api/v1/realtime'
+    | '/api/v1/realtime-sessions'
+    | '/api/v1/research-runs'
+    | '/api/v1/response-jobs'
     | '/api/v1/responses'
     | '/api/v1/search'
     | '/api/v1/skills'
@@ -3163,27 +3164,27 @@ export interface FileRouteTypes {
     | '/api/tasks/event-sources'
     | '/api/v1/agent-turns'
     | '/api/v1/agents'
-    | '/api/v1/browser'
-    | '/api/v1/computer-use'
     | '/api/v1/analysis'
     | '/api/v1/automations'
     | '/api/v1/batches'
-    | '/api/v1/response-jobs'
-    | '/api/v1/realtime-sessions'
+    | '/api/v1/browser'
     | '/api/v1/browser-sessions'
-    | '/api/v1/realtime'
-    | '/api/v1/research-runs'
-    | '/api/v1/mcp-connections'
+    | '/api/v1/computer-use'
     | '/api/v1/conversations'
     | '/api/v1/decisions'
     | '/api/v1/embeddings'
     | '/api/v1/file-search'
     | '/api/v1/files'
     | '/api/v1/images'
+    | '/api/v1/mcp-connections'
     | '/api/v1/models'
     | '/api/v1/moderations'
     | '/api/v1/prompts'
     | '/api/v1/quotes'
+    | '/api/v1/realtime'
+    | '/api/v1/realtime-sessions'
+    | '/api/v1/research-runs'
+    | '/api/v1/response-jobs'
     | '/api/v1/responses'
     | '/api/v1/search'
     | '/api/v1/skills'
@@ -3420,27 +3421,27 @@ export interface RootRouteChildren {
   ApiTasksEventSourcesRoute: typeof ApiTasksEventSourcesRoute
   ApiV1AgentTurnsRoute: typeof ApiV1AgentTurnsRoute
   ApiV1AgentsRoute: typeof ApiV1AgentsRoute
-  ApiV1BrowserRoute: typeof ApiV1BrowserRoute
-  ApiV1ComputerUseRoute: typeof ApiV1ComputerUseRoute
   ApiV1AnalysisRoute: typeof ApiV1AnalysisRoute
   ApiV1AutomationsRoute: typeof ApiV1AutomationsRoute
   ApiV1BatchesRoute: typeof ApiV1BatchesRoute
-  ApiV1ResponseJobsRoute: typeof ApiV1ResponseJobsRoute
-  ApiV1RealtimeSessionsRoute: typeof ApiV1RealtimeSessionsRoute
+  ApiV1BrowserRoute: typeof ApiV1BrowserRoute
   ApiV1BrowserSessionsRoute: typeof ApiV1BrowserSessionsRoute
-  ApiV1RealtimeRoute: typeof ApiV1RealtimeRoute
-  ApiV1ResearchRunsRoute: typeof ApiV1ResearchRunsRoute
-  ApiV1McpConnectionsRoute: typeof ApiV1McpConnectionsRoute
+  ApiV1ComputerUseRoute: typeof ApiV1ComputerUseRoute
   ApiV1ConversationsRoute: typeof ApiV1ConversationsRoute
   ApiV1DecisionsRoute: typeof ApiV1DecisionsRoute
   ApiV1EmbeddingsRoute: typeof ApiV1EmbeddingsRoute
   ApiV1FileSearchRoute: typeof ApiV1FileSearchRoute
   ApiV1FilesRoute: typeof ApiV1FilesRoute
   ApiV1ImagesRoute: typeof ApiV1ImagesRoute
+  ApiV1McpConnectionsRoute: typeof ApiV1McpConnectionsRoute
   ApiV1ModelsRoute: typeof ApiV1ModelsRoute
   ApiV1ModerationsRoute: typeof ApiV1ModerationsRoute
   ApiV1PromptsRoute: typeof ApiV1PromptsRoute
   ApiV1QuotesRoute: typeof ApiV1QuotesRoute
+  ApiV1RealtimeRoute: typeof ApiV1RealtimeRoute
+  ApiV1RealtimeSessionsRoute: typeof ApiV1RealtimeSessionsRoute
+  ApiV1ResearchRunsRoute: typeof ApiV1ResearchRunsRoute
+  ApiV1ResponseJobsRoute: typeof ApiV1ResponseJobsRoute
   ApiV1ResponsesRoute: typeof ApiV1ResponsesRoute
   ApiV1SearchRoute: typeof ApiV1SearchRoute
   ApiV1SkillsRoute: typeof ApiV1SkillsRoute
@@ -4856,20 +4857,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AgentsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/v1/browser': {
-      id: '/api/v1/browser'
-      path: '/api/v1/browser'
-      fullPath: '/api/v1/browser'
-      preLoaderRoute: typeof ApiV1BrowserRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/v1/computer-use': {
-      id: '/api/v1/computer-use'
-      path: '/api/v1/computer-use'
-      fullPath: '/api/v1/computer-use'
-      preLoaderRoute: typeof ApiV1ComputerUseRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/v1/analysis': {
       id: '/api/v1/analysis'
       path: '/api/v1/analysis'
@@ -4891,18 +4878,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1BatchesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/v1/response-jobs': {
-      id: '/api/v1/response-jobs'
-      path: '/api/v1/response-jobs'
-      fullPath: '/api/v1/response-jobs'
-      preLoaderRoute: typeof ApiV1ResponseJobsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/v1/realtime-sessions': {
-      id: '/api/v1/realtime-sessions'
-      path: '/api/v1/realtime-sessions'
-      fullPath: '/api/v1/realtime-sessions'
-      preLoaderRoute: typeof ApiV1RealtimeSessionsRouteImport
+    '/api/v1/browser': {
+      id: '/api/v1/browser'
+      path: '/api/v1/browser'
+      fullPath: '/api/v1/browser'
+      preLoaderRoute: typeof ApiV1BrowserRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/browser-sessions': {
@@ -4912,25 +4892,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1BrowserSessionsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/v1/realtime': {
-      id: '/api/v1/realtime'
-      path: '/api/v1/realtime'
-      fullPath: '/api/v1/realtime'
-      preLoaderRoute: typeof ApiV1RealtimeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/v1/research-runs': {
-      id: '/api/v1/research-runs'
-      path: '/api/v1/research-runs'
-      fullPath: '/api/v1/research-runs'
-      preLoaderRoute: typeof ApiV1ResearchRunsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/v1/mcp-connections': {
-      id: '/api/v1/mcp-connections'
-      path: '/api/v1/mcp-connections'
-      fullPath: '/api/v1/mcp-connections'
-      preLoaderRoute: typeof ApiV1McpConnectionsRouteImport
+    '/api/v1/computer-use': {
+      id: '/api/v1/computer-use'
+      path: '/api/v1/computer-use'
+      fullPath: '/api/v1/computer-use'
+      preLoaderRoute: typeof ApiV1ComputerUseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/conversations': {
@@ -4975,6 +4941,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1ImagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/mcp-connections': {
+      id: '/api/v1/mcp-connections'
+      path: '/api/v1/mcp-connections'
+      fullPath: '/api/v1/mcp-connections'
+      preLoaderRoute: typeof ApiV1McpConnectionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/models': {
       id: '/api/v1/models'
       path: '/api/v1/models'
@@ -5001,6 +4974,34 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/quotes'
       fullPath: '/api/v1/quotes'
       preLoaderRoute: typeof ApiV1QuotesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/realtime': {
+      id: '/api/v1/realtime'
+      path: '/api/v1/realtime'
+      fullPath: '/api/v1/realtime'
+      preLoaderRoute: typeof ApiV1RealtimeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/realtime-sessions': {
+      id: '/api/v1/realtime-sessions'
+      path: '/api/v1/realtime-sessions'
+      fullPath: '/api/v1/realtime-sessions'
+      preLoaderRoute: typeof ApiV1RealtimeSessionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/research-runs': {
+      id: '/api/v1/research-runs'
+      path: '/api/v1/research-runs'
+      fullPath: '/api/v1/research-runs'
+      preLoaderRoute: typeof ApiV1ResearchRunsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/response-jobs': {
+      id: '/api/v1/response-jobs'
+      path: '/api/v1/response-jobs'
+      fullPath: '/api/v1/response-jobs'
+      preLoaderRoute: typeof ApiV1ResponseJobsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/responses': {
@@ -5651,27 +5652,27 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTasksEventSourcesRoute: ApiTasksEventSourcesRoute,
   ApiV1AgentTurnsRoute: ApiV1AgentTurnsRoute,
   ApiV1AgentsRoute: ApiV1AgentsRoute,
-  ApiV1BrowserRoute: ApiV1BrowserRoute,
-  ApiV1ComputerUseRoute: ApiV1ComputerUseRoute,
   ApiV1AnalysisRoute: ApiV1AnalysisRoute,
   ApiV1AutomationsRoute: ApiV1AutomationsRoute,
   ApiV1BatchesRoute: ApiV1BatchesRoute,
-  ApiV1ResponseJobsRoute: ApiV1ResponseJobsRoute,
-  ApiV1RealtimeSessionsRoute: ApiV1RealtimeSessionsRoute,
+  ApiV1BrowserRoute: ApiV1BrowserRoute,
   ApiV1BrowserSessionsRoute: ApiV1BrowserSessionsRoute,
-  ApiV1RealtimeRoute: ApiV1RealtimeRoute,
-  ApiV1ResearchRunsRoute: ApiV1ResearchRunsRoute,
-  ApiV1McpConnectionsRoute: ApiV1McpConnectionsRoute,
+  ApiV1ComputerUseRoute: ApiV1ComputerUseRoute,
   ApiV1ConversationsRoute: ApiV1ConversationsRoute,
   ApiV1DecisionsRoute: ApiV1DecisionsRoute,
   ApiV1EmbeddingsRoute: ApiV1EmbeddingsRoute,
   ApiV1FileSearchRoute: ApiV1FileSearchRoute,
   ApiV1FilesRoute: ApiV1FilesRoute,
   ApiV1ImagesRoute: ApiV1ImagesRoute,
+  ApiV1McpConnectionsRoute: ApiV1McpConnectionsRoute,
   ApiV1ModelsRoute: ApiV1ModelsRoute,
   ApiV1ModerationsRoute: ApiV1ModerationsRoute,
   ApiV1PromptsRoute: ApiV1PromptsRoute,
   ApiV1QuotesRoute: ApiV1QuotesRoute,
+  ApiV1RealtimeRoute: ApiV1RealtimeRoute,
+  ApiV1RealtimeSessionsRoute: ApiV1RealtimeSessionsRoute,
+  ApiV1ResearchRunsRoute: ApiV1ResearchRunsRoute,
+  ApiV1ResponseJobsRoute: ApiV1ResponseJobsRoute,
   ApiV1ResponsesRoute: ApiV1ResponsesRoute,
   ApiV1SearchRoute: ApiV1SearchRoute,
   ApiV1SkillsRoute: ApiV1SkillsRoute,
