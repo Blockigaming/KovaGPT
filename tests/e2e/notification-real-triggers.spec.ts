@@ -689,6 +689,8 @@ test("[notice:reminder_ready] an inbox reminder opens the private scheduled resu
   const time = new Date().toISOString();
   const privateMessage = "Bring the signed school form.";
   let readAt: string | null = null;
+  // Leave the first page before answering, or it can show this reminder and mark it seen.
+  await page.goto("about:blank");
   await page.route("**/_serverFn/**", async (route) => {
     const request = route.request();
     const name = serverFunctionName(request.url());
@@ -758,7 +760,7 @@ test("[notice:reminder_ready] an inbox reminder opens the private scheduled resu
     return route.fallback();
   });
 
-  await page.reload();
+  await page.goto("/");
   await waitForKovaHydration(page);
   const notice = page.locator("[data-sonner-toast]").filter({ hasText: "Reminder ready" });
   await expect(notice).toHaveCount(1);
