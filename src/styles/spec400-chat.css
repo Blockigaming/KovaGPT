@@ -2427,7 +2427,7 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   list-style: disc;
 }
 .kova-formatted-prompt :is(h1, h2, h3) {
-  font-weight: 650;
+  font-weight: 600;
 }
 .kova-formatted-prompt h1 {
   font-size: 1.4em;
