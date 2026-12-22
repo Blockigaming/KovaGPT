@@ -472,7 +472,7 @@ function OwnedDeveloperConsole({
             ? "More than 5,000 matching records. Narrow the date range or choose a project."
             : result.error?.code === "developer_summary_range_invalid"
               ? "Select a date range of 93 days or less."
-              : (result.error?.message ?? "Could not load analytics."),
+              : developerConsoleErrorText(result, "Could not load analytics."),
         );
       if (!controller.signal.aborted && summaryAbort.current === controller) {
         setSummary({ query: summaryQuery, data: result.summary, readAt: result.summaryReadAt });
@@ -519,7 +519,7 @@ function OwnedDeveloperConsole({
         throw new Error(
           result.error?.code === "developer_summary_range_too_large"
             ? "More than 5,000 matching records. Choose a narrower date range."
-            : (result.error?.message ?? "Export could not be completed."),
+            : developerConsoleErrorText(result, "Export could not be completed."),
         );
       if (!controller.signal.aborted && exportAbort.current === controller)
         downloadUsageCsv(result.exportRows, `kova-api-usage-${dateFilter}-${endDateFilter}.csv`);
@@ -635,7 +635,10 @@ function OwnedDeveloperConsole({
           typeof value.accountId !== "string" ||
           typeof value.projectId !== "string"
         )
-          throw new Error(value.error?.message ?? "Workspace setup could not be confirmed.");
+          throw new ErrordeveloperConsoleErrorText(
+            value,
+            "Workspace setup could not be confirmed.",
+          );
         if (!controller.signal.aborted && ownerRef.current === userId) {
           setAccount(value.accountId);
           setProject(value.projectId);
@@ -1408,7 +1411,10 @@ function OwnedDeveloperConsole({
                       );
                       const value = await response.json();
                       if (!response.ok)
-                        throw new Error(value.error?.message ?? "Could not load audit history.");
+                        throw new ErrordeveloperConsoleErrorText(
+                          value,
+                          "Could not load audit history.",
+                        );
                       setServiceAudit({ account, events: value.events });
                     } catch (cause) {
                       setError(
@@ -1556,7 +1562,7 @@ function OwnedDeveloperConsole({
                     ["Per UTC month", monthly, setMonthly],
                     ["Concurrent requests", concurrent, setConcurrent],
                   ].map(([label, value, setter]) => (
-                    <label key={String(label)} className="block">
+                    <label key={String(label)} className="flex flex-col justify-end">
                       {String(label)}
                       <Input
                         className={fieldClass}

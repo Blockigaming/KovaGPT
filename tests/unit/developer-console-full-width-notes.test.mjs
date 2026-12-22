@@ -7,8 +7,8 @@ const source = readFileSync(
   "utf8",
 );
 
-test("the MCP link and console messages span both columns instead of taking a card's place", () => {
-  assert.match(source, /to="\/developers\/connections"\s+className="[^"]*md:col-span-2/);
+test("the MCP link stays with its project and console messages span the full width", () => {
+  assert.match(source, /to="\/developers\/connections"\s+className="[^"]*min-h-10[^"]*underline/);
   assert.match(source, /role="alert" className="text-destructive md:col-span-2"/);
   assert.match(source, /role="status" className="md:col-span-2"/);
 });
