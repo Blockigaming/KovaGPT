@@ -1669,7 +1669,7 @@ for (const surface of SURFACES) {
 // menu or dialog it opens, however deep they go. Fixture runs only, on the
 // synthetic review account; nothing here touches the deployed site.
 
-const MAX_CONTROLS = 800;
+const MAX_CONTROLS = 1500;
 
 // A control's key is the menu or dialog it sits in ("page" for none), this
 // mark, then its role, name and place among controls of the same name.
@@ -2583,9 +2583,9 @@ for (const surface of INTERACTION_SURFACES) {
         page,
       }, info) => {
         // Up to MAX_CONTROLS controls at several seconds each; the busiest
-        // pages, like chat with its history (over 600 controls) and Settings
-        // notifications, ran out of 90 minutes.
-        test.setTimeout(150 * 60_000);
+        // page, chat with its history, uses about 800 once every control is
+        // followed as deep as it goes.
+        test.setTimeout(210 * 60_000);
         const problems = watchProblems(page);
         // Requests the review account's fake server has no answer for, named by
         // their address or server function, so the fake server can learn them.
@@ -2816,8 +2816,16 @@ for (const surface of INTERACTION_SURFACES) {
               check: "review server",
               detail: `${label}: the review server has no answer for ${asked.join(", ")}`,
             });
+          // Settings opened from another page, like the account menu on chat,
+          // is the same dialog the Settings tests open, and they use every
+          // control in each of its sections; here it only has to open.
+          const settingsElsewhere =
+            outcome.opened === 'dialog "Settings"' && !surface.name.startsWith("settings ");
+          if (settingsElsewhere)
+            lines.push(`${label} | its controls are used by the Settings tests`);
           if (
             outcome.opened &&
+            !settingsElsewhere &&
             (await onThisPage()) &&
             (await markScope(page, outcome.opened, key))
           )
