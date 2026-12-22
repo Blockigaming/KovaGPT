@@ -27,6 +27,7 @@ function harness() {
   const lifetime = new AbortController();
   const requests = [];
   const events = [];
+  const retryTimers = new Map();
   const view = { writable: false };
   let initialized = 0;
   const context = {
@@ -37,6 +38,24 @@ function harness() {
     legacy: { active: [], archived: [] },
     controls: new Map(),
     channel: null,
+    AbortController,
+    AbortSignal,
+    setTimeout(callback, delay) {
+      const id = Symbol();
+      retryTimers.set(id, { callback, delay });
+      return id;
+    },
+    clearTimeout(id) {
+      retryTimers.delete(id);
+    },
+    timer: undefined,
+    handoffTimer: undefined,
+    releaseWriter: undefined,
+    document: { hasFocus: () => true },
+    requestWriter: () => events.push("requested"),
+    onLockError: (error) => {
+      throw error;
+    },
     event: (phase) => events.push(phase),
     readOnlyRefresh: async () => {},
     loadChatHistoryDevice: async () => null,
@@ -73,7 +92,16 @@ function harness() {
     },
   };
   const acquire = vm.runInNewContext(executable, context);
-  return { acquire, context, lifetime, requests, events, view, initialized: () => initialized };
+  return {
+    acquire,
+    context,
+    lifetime,
+    requests,
+    events,
+    view,
+    retryTimers,
+    initialized: () => initialized,
+  };
 }
 
 const flush = async () => {
@@ -88,14 +116,14 @@ test("a blocked tab waits without stealing or writing and resumes on release", a
   await flush();
   assert.equal(h.view.writable, false);
   assert.equal(h.initialized(), 0);
-  assert.deepEqual(h.events, ["other_tab"]);
+  assert.deepEqual(h.events, ["other_tab", "requested"]);
   assert.equal(h.requests.length, 1);
   const request = h.requests[0];
   const owned = request.acquire({ name: "kova-chat-history:owner-a" });
   await flush();
   assert.equal(h.initialized(), 1);
   assert.equal(h.view.writable, true);
-  assert.deepEqual(h.events, ["other_tab", "connecting"]);
+  assert.deepEqual(h.events, ["other_tab", "requested", "connecting"]);
   h.lifetime.abort();
   await owned;
   request.resolve();
@@ -173,5 +201,103 @@ test("cancelled initialization cannot restore a stopped owner's writable state",
   fail(new DOMException("Aborted", "AbortError"));
   await owned;
   assert.equal(h.view.writable, false);
+  assert.deepEqual(h.events, ["connecting"]);
+});
+
+test("a live writer yields and rejoins behind the requesting tab", async () => {
+  const h = harness();
+  const owned = h.acquire({ name: "kova-chat-history:owner-a" });
+  await flush();
+  assert.equal(h.view.writable, true);
+  const writer = h.context.controller;
+  h.context.releaseWriter();
+  assert.equal(h.view.writable, false);
+  await owned;
+  assert.notEqual(h.context.controller, writer);
+  assert.equal(h.context.controls.size, 0);
+  assert.equal(h.requests.length, 1);
+  const nextOwner = h.requests[0].acquire({ name: "kova-chat-history:owner-a" });
+  await flush();
+  assert.equal(h.view.writable, true);
+  assert.equal(h.initialized(), 2);
+  h.lifetime.abort();
+  await nextOwner;
+  h.requests[0].resolve();
+});
+
+test("a transient device failure recovers without displaying an error or requiring a click", async () => {
+  const h = harness();
+  let attempts = 0;
+  h.context.createChatHistoryController = () => ({
+    initialize: async () => {
+      if (++attempts === 1) throw new Error("chat_history_device_unavailable");
+    },
+  });
+  const owned = h.acquire({ name: "kova-chat-history:owner-a" });
+  await flush();
+  assert.equal(attempts, 1);
+  assert.equal(h.view.writable, false);
+  assert.deepEqual(h.events, ["connecting"]);
+  const retry = [...h.retryTimers.values()][0];
+  assert.equal(retry.delay, 250);
+  retry.callback();
+  await flush();
+  assert.equal(attempts, 2);
+  assert.equal(h.view.writable, true);
+  assert.deepEqual(h.events, ["connecting"]);
+  assert.equal(h.retryTimers.size, 0);
+  h.lifetime.abort();
+  await owned;
+});
+
+test("persistent initialization failures surface a warning only after bounded retries", async () => {
+  const h = harness();
+  let attempts = 0;
+  h.context.createChatHistoryController = () => ({
+    initialize: async () => {
+      attempts++;
+      if (attempts <= 4) throw new Error("chat_history_device_unavailable");
+    },
+  });
+  const owned = h.acquire({ name: "kova-chat-history:owner-a" });
+  await flush();
+  for (const delay of [250, 750, 1500]) {
+    assert.deepEqual(h.events, ["connecting"]);
+    const retry = [...h.retryTimers.values()][0];
+    assert.equal(retry.delay, delay);
+    retry.callback();
+    await flush();
+  }
+  assert.equal(attempts, 4);
+  assert.equal(h.view.writable, false);
+  assert.deepEqual(h.events, ["connecting", "device_error"]);
+  const recovery = [...h.retryTimers.values()][0];
+  assert.equal(recovery.delay, 15000);
+  recovery.callback();
+  await flush();
+  assert.equal(attempts, 5);
+  assert.equal(h.view.writable, true);
+  assert.equal(h.retryTimers.size, 0);
+  h.lifetime.abort();
+  await owned;
+});
+
+test("sign-out cancels the scheduled retry without restoring the old owner's writer", async () => {
+  const h = harness();
+  let attempts = 0;
+  h.context.createChatHistoryController = () => ({
+    initialize: async () => {
+      attempts++;
+      throw new Error("chat_history_device_unavailable");
+    },
+  });
+  const owned = h.acquire({ name: "kova-chat-history:owner-a" });
+  await flush();
+  assert.equal(h.retryTimers.size, 1);
+  h.lifetime.abort();
+  await owned;
+  assert.equal(attempts, 1);
+  assert.equal(h.view.writable, false);
+  assert.equal(h.retryTimers.size, 0);
   assert.deepEqual(h.events, ["connecting"]);
 });

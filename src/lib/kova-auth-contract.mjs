@@ -17,7 +17,17 @@ const OPAQUE_SESSION_TOKEN = /^[A-Za-z0-9_-]{43,128}$/u;
 export function resolveKovaAuthMode(env = process.env) {
   const raw = env?.[KOVA_AUTH_MODE_ENV];
   if (raw == null || raw === "") return "supabase";
-  if (KOVA_AUTH_MODES.includes(raw)) return raw;
+  if (KOVA_AUTH_MODES.includes(raw)) {
+    // Deployed production and staging must not restore retired owned authority.
+    if (
+      env.AZURE_ENVIRONMENT === "production" ||
+      env.AZURE_ENVIRONMENT === "staging" ||
+      env.CONTAINER_APP_NAME === "kovagpt-prod-web" ||
+      env.CONTAINER_APP_NAME === "ca-kovagpt-staging"
+    )
+      return "supabase";
+    return raw;
+  }
   throw new Error(`${KOVA_AUTH_MODE_ENV} must be one of: ${KOVA_AUTH_MODES.join(", ")}`);
 }
 
@@ -91,7 +101,7 @@ export function clearKovaSessionCookie() {
  * token, which would make logout and revocation bypassable.
  */
 export function selectAuthCredential(request, mode = resolveKovaAuthMode()) {
-  const kova = readKovaSessionToken(request);
+  const kova = kovaAuthEnabled(mode) ? readKovaSessionToken(request) : null;
   const authorization = request.headers.get("authorization");
   const hasSupabaseBearer =
     typeof authorization === "string" && /^Bearer[ \t]+[^\s]+$/iu.test(authorization);

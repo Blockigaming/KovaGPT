@@ -117,7 +117,7 @@ test("opening and cancelling reset never deletes; Cancel receives initial focus 
   assert.deepEqual(f.calls, []);
   assert.deepEqual(f.focus, ["cancel", "trigger"]);
   assert.equal(f.deps.localResetConfirmationRef.current, null);
-  assert.match(source, /chats, drafts, local handoffs, work data/);
+  assert.match(source, /chats, drafts, handoffs, work data, image\s+history/);
   assert.match(source, /This cannot be undone\./);
 });
 

@@ -1,3 +1,6 @@
+import { KOVA_NATIVE_BACK, nativeKovaPlatform, sendNativeKovaMessage } from "@/lib/kova-native";
+import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
+import { startLocalization, t, useLocalization } from "@/lib/localization";
 import { readChatDeleteIntents, subscribeChatDeleteIntents } from "@/lib/chat-delete-undo";
 import { resumePendingChatDeletions } from "@/lib/permanent-chat-delete";
 import {
@@ -16,8 +19,6 @@ import {
 import {
   Archive,
   Brain,
-  Heart,
-  CreditCard,
   Bell,
   PanelLeft,
   ArrowLeft,
@@ -26,6 +27,13 @@ import {
   LogOut,
   Map,
   CircleHelp,
+  Bug,
+  Download,
+  FileText,
+  Info,
+  Keyboard,
+  ListChecks,
+  ShieldCheck,
   Copy as CopyIcon,
   Ellipsis,
   Pin,
@@ -38,6 +46,7 @@ import {
   X,
   UserRound,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -51,6 +60,10 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuPortal,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ChatProjectSubmenu } from "@/components/ChatProjectSubmenu";
@@ -59,7 +72,11 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useChatReplyActivity } from "@/hooks/useChatReplyActivity";
 import { useTier } from "@/hooks/useTier";
-import type { Conversation } from "@/lib/chat-store";
+import { archiveConversation, type Conversation } from "@/lib/chat-store";
+import { chatHistoryView } from "@/lib/chat-history-bridge";
+import { useOnline } from "@/hooks/use-online";
+import { MobileBottomSheet } from "@/components/MobileBottomSheet";
+import { toast } from "sonner";
 import { searchConversations } from "@/lib/conversation-search";
 import {
   isPrincipalBrowserStorageClearedEvent,
@@ -79,6 +96,7 @@ import {
 } from "@/lib/sidebar-layout.mjs";
 import "@/styles/sidebar-personalization.css";
 import { requestDrawerNavigationFocus } from "@/lib/drawer-navigation-focus";
+import { focusReopenedSidebar } from "@/lib/sidebar-keyboard-focus";
 import { isClearSidebarSwipe } from "@/lib/sidebar-swipe.mjs";
 
 const SHORTCUT_ICONS: Record<SidebarShortcutId, SidebarGlyph> = {
@@ -87,8 +105,6 @@ const SHORTCUT_ICONS: Record<SidebarShortcutId, SidebarGlyph> = {
   projects: ProjectsGlyph,
   "scheduled-tasks": TasksGlyph,
   apps: PluginsGlyph,
-  health: Heart,
-  finances: CreditCard,
   maps: Map,
   memory: Brain,
   settings: SettingsGlyph,
@@ -100,8 +116,27 @@ const ChatProjectDialog = lazy(() =>
   })),
 );
 
+function HeldChatPreview({ conversation }: { conversation: Conversation }) {
+  const message = conversation.messages
+    .slice()
+    .reverse()
+    .find((entry) => entry.content.trim() || entry.attachments?.length);
+  return (
+    <div className="kova-held-chat-preview">
+      <strong>{conversation.title}</strong>
+      {message?.content && <p>{message.content.slice(0, 1200)}</p>}
+      {message?.attachments?.slice(0, 2).map((attachment, index) => (
+        <span key={index}>
+          <FileText size={16} />
+          {attachment.kind === "image" ? "Image" : attachment.name}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function isMobileViewport() {
-  return typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
+  return typeof window !== "undefined" && window.matchMedia(SIDEBAR_DRAWER_QUERY).matches;
 }
 
 function RailTooltip({ label, children }: { label: string; children: React.ReactElement }) {
@@ -120,17 +155,19 @@ export function Sidebar({
   onSelect,
   onNew,
   onDelete,
+  onArchived,
+  onMoved,
   deleteReady = true,
   onRename,
   onShare,
   onDuplicate,
   onTogglePin,
   open,
+  workspaceSearchOpen = false,
   onToggle,
+  onExpand,
   onOpenSettings,
   onOpenHelp,
-  onOpenWorkspaceSearch,
-  workspaceSearchOpen: externalWorkspaceSearchOpen = false,
   hideGuestLogin = false,
   mapsReleaseApproved = false,
   compactOnly = false,
@@ -141,21 +178,25 @@ export function Sidebar({
   onSelect: (id: string) => void;
   onNew: () => void;
   onDelete: (id: string) => void;
+  onArchived?: (id: string) => void;
+  onMoved?: (source: Conversation) => void;
   deleteReady?: boolean;
   onRename?: (id: string, title: string) => void | boolean | Promise<void | boolean>;
   onShare?: (id: string) => void;
   onDuplicate?: (id: string) => void;
   onTogglePin?: (id: string) => void;
   open: boolean;
+  workspaceSearchOpen?: boolean;
   onToggle: () => void;
+  onExpand?: () => void;
   onOpenSettings: (tab?: string) => void;
   onOpenHelp: () => void;
-  onOpenWorkspaceSearch?: () => void;
-  workspaceSearchOpen?: boolean;
   hideGuestLogin?: boolean;
   mapsReleaseApproved?: boolean;
   compactOnly?: boolean;
 }) {
+  useLocalization();
+  useEffect(startLocalization, []);
   const { user, isSignedIn, isLoaded } = useUser();
   const unreadReplyIds = useChatReplyActivity(
     trackBackgroundReplies && isLoaded && isSignedIn ? user?.id : undefined,
@@ -218,6 +259,7 @@ export function Sidebar({
   const { tier, status: tierStatus } = useTier();
   const drawerRef = useRef<HTMLElement | null>(null);
   const expandButtonRef = useRef<HTMLButtonElement | null>(null);
+  const railKeyboardTriggerRef = useRef<HTMLButtonElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const navigationOwnsFocusRef = useRef(false);
   const renameDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -237,15 +279,29 @@ export function Sidebar({
     frame: number | null;
   } | null>(null);
   const selectTimerRef = useRef<number | null>(null);
+  const [mobileChatMenuId, setMobileChatMenuId] = useState<string | null>(null);
+  const chatHoldRef = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const heldChatRef = useRef<string | null>(null);
+  const cancelChatHold = useCallback(() => {
+    if (chatHoldRef.current) window.clearTimeout(chatHoldRef.current.timer);
+    chatHoldRef.current = null;
+  }, []);
+  useEffect(() => cancelChatHold, [cancelChatHold]);
+  useEffect(() => {
+    if (open) return;
+    cancelChatHold();
+    setMobileChatMenuId(null);
+  }, [open, cancelChatHold]);
   const selectionPointerTypeRef = useRef<string | null>(null);
   const renameOperationRef = useRef<object | null>(null);
   const accountRef = useRef(user?.id);
   accountRef.current = user?.id;
   const [searchOpen, setSearchOpen] = useState(false);
+  const navigationCovered = searchOpen || workspaceSearchOpen;
+  const online = useOnline();
+  const [confirmDelete, setConfirmDelete] = useState<Conversation | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const localSearchOpen = searchOpen && !onOpenWorkspaceSearch;
-  const workspaceSearchOpen = externalWorkspaceSearchOpen || localSearchOpen;
   const searchDialogRef = useRef<HTMLDialogElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -258,10 +314,11 @@ export function Sidebar({
     if (searchOwnerRef.current === user?.id) return;
     searchOwnerRef.current = user?.id;
     closeChatSearch();
+    setConfirmDelete(null);
   }, [user?.id, closeChatSearch]);
   useLayoutEffect(() => {
     const dialog = searchDialogRef.current;
-    if (!localSearchOpen || !dialog) return;
+    if (!searchOpen || !dialog) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     if (!dialog.open) dialog.showModal();
@@ -275,7 +332,7 @@ export function Sidebar({
           target.focus({ preventScroll: true });
       });
     };
-  }, [localSearchOpen]);
+  }, [searchOpen]);
   const [renameChat, setRenameChat] = useState<Conversation | null>(null);
   const [renameTitle, setRenameTitle] = useState("");
   const [projectChat, setProjectChat] = useState<Conversation | null>(null);
@@ -289,6 +346,10 @@ export function Sidebar({
     if (renameDiscard) keepRenameRef.current?.focus();
   }, [renameDiscard]);
   const [mobileViewport, setMobileViewport] = useState(false);
+  const [isIOSApp, setIsIOSApp] = useState(false);
+  useLayoutEffect(() => {
+    setIsIOSApp(nativeKovaPlatform() === "ios");
+  }, []);
   const railDialogRef = useRef<HTMLDialogElement | null>(null);
   const railReturnFocusRef = useRef<HTMLElement | null>(null);
   const [railDialogOwner, setRailDialogOwner] = useState<string | null>(null);
@@ -306,11 +367,16 @@ export function Sidebar({
   } | null>(null);
   const [resizing, setResizing] = useState(false);
   const signedIn = isLoaded && isSignedIn;
+  // Saved chats arrive from the server after sign-in, so an empty list can mean they are still on the way.
+  const chatsSyncing = signedIn && chatHistoryView(user?.id ?? null)?.ready !== true;
   const railOwner = signedIn ? user?.id : undefined;
   const layout =
     railPreferences.owner === railOwner ? railPreferences.layout : { ...DEFAULT_SIDEBAR_LAYOUT };
   const railShortcuts = layout.shortcuts;
   const railDialogOpen = Boolean(railOwner && railDialogOwner === railOwner);
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
   const availableShortcuts = SIDEBAR_ITEMS.filter(
     (shortcut) => shortcut.id !== "maps" || mapsReleaseApproved,
   );
@@ -319,9 +385,16 @@ export function Sidebar({
     "--sidebar-expanded": `${layout.width}px`,
   } as React.CSSProperties;
   const collapsed = !open;
-  const pathname = useRouterState({
-    select: (state) => state.location.pathname,
-  });
+  useLayoutEffect(() => {
+    const trigger = railKeyboardTriggerRef.current;
+    railKeyboardTriggerRef.current = null;
+    if (!open || !trigger || navigationCovered || compactOnly || isMobileViewport()) return;
+    return focusReopenedSidebar(
+      trigger,
+      () =>
+        drawerRef.current?.querySelector<HTMLElement>('[aria-label="Collapse sidebar"]') ?? null,
+    );
+  }, [open, navigationCovered, compactOnly, pathname]);
   const chatActionContext = `${user?.id ?? ""}:${isLoaded}:${isSignedIn}:${pathname}:${open}`;
   const chatActionContextRef = useRef(chatActionContext);
   chatActionContextRef.current = chatActionContext;
@@ -487,13 +560,9 @@ export function Sidebar({
   const changeRailShortcuts = (shortcuts: readonly SidebarShortcutId[]) =>
     changeLayout({ shortcuts: [...shortcuts] });
   const openChatSearch = (event?: { currentTarget: HTMLElement }) => {
-    if (onOpenWorkspaceSearch) {
-      cancelPendingSelection();
-      onOpenWorkspaceSearch();
-    } else {
-      if (event?.currentTarget) searchReturnFocusRef.current = event.currentTarget;
-      setSearchOpen((value) => !value);
-    }
+    cancelPendingSelection();
+    if (event?.currentTarget) searchReturnFocusRef.current = event.currentTarget;
+    setSearchOpen(true);
   };
   const searchButton = (rail = false) => {
     const button = (
@@ -504,7 +573,7 @@ export function Sidebar({
         }
         aria-label="Search chats"
         aria-haspopup="dialog"
-        aria-expanded={onOpenWorkspaceSearch ? workspaceSearchOpen : searchOpen}
+        aria-expanded={searchOpen}
         onClick={openChatSearch}
       >
         <SearchGlyph aria-hidden="true" />
@@ -532,7 +601,7 @@ export function Sidebar({
     setSearchOpen(false);
   }, [user?.id, isLoaded, isSignedIn, cancelPendingSelection]);
   useLayoutEffect(() => {
-    const media = window.matchMedia("(max-width: 1023px)");
+    const media = window.matchMedia(SIDEBAR_DRAWER_QUERY);
     const update = () => setMobileViewport(media.matches);
     update();
     media.addEventListener("change", update);
@@ -579,6 +648,7 @@ export function Sidebar({
           return;
       }
       const touch = event.touches[0];
+      if (touch.clientX > 32) return;
       gesture = {
         id: touch.identifier,
         x: touch.clientX,
@@ -601,12 +671,12 @@ export function Sidebar({
       }
       const dx = touch.clientX - gesture.x;
       const dy = Math.abs(touch.clientY - gesture.y);
-      if (event.timeStamp - gesture.time > 750 || dx > 24 || (dy > 24 && dy > Math.abs(dx))) {
+      if (event.timeStamp - gesture.time > 750 || dx < -24 || (dy > 24 && dy > Math.abs(dx))) {
         reset();
         return;
       }
-      // Right-to-left opens, as requested; clear horizontal intent is required.
-      if (isClearSidebarSwipe({ open: false, dx, dy, elapsedMs: event.timeStamp - gesture.time })) {
+      // Open only from the leading edge so ordinary horizontal gestures stay native.
+      if (isClearSidebarSwipe({ dx, dy, elapsedMs: event.timeStamp - gesture.time })) {
         reset();
         swipeToggleRef.current();
       }
@@ -623,7 +693,7 @@ export function Sidebar({
     };
   }, [open]);
 
-  // Close the mobile drawer with a deliberate right swipe, without stealing
+  // Close the mobile drawer with a deliberate left swipe, without stealing
   // vertical scrolling or horizontal gestures from nested scrollable controls.
   useEffect(() => {
     if (!open) return;
@@ -643,7 +713,7 @@ export function Sidebar({
       if (
         !(target instanceof Element) ||
         target.closest(
-          'button:not(.kova-sidebar-scrim), a, input, textarea, select, [role="button"], [role="link"], [role="slider"], [contenteditable="true"]',
+          'button:not(.kova-chat-row-main), a, input, textarea, select, [role="button"], [role="link"], [role="slider"], [contenteditable="true"]',
         )
       )
         return;
@@ -679,7 +749,7 @@ export function Sidebar({
         start = null;
         return;
       }
-      if (isClearSidebarSwipe({ open: true, dx, dy, elapsedMs: event.timeStamp - start.time })) {
+      if (isClearSidebarSwipe({ dx: -dx, dy, elapsedMs: event.timeStamp - start.time })) {
         start = null;
         swipeToggleRef.current();
       }
@@ -701,11 +771,6 @@ export function Sidebar({
 
   useEffect(() => {
     const openSearch = () => {
-      if (onOpenWorkspaceSearch) {
-        cancelPendingSelection();
-        onOpenWorkspaceSearch();
-        return;
-      }
       if (searchDialogRef.current?.open) {
         searchInputRef.current?.focus({ preventScroll: true });
         return;
@@ -717,7 +782,53 @@ export function Sidebar({
     };
     window.addEventListener("kova-open-search", openSearch);
     return () => window.removeEventListener("kova-open-search", openSearch);
-  }, [onOpenWorkspaceSearch, cancelPendingSelection]);
+  }, []);
+
+  useEffect(() => {
+    if (
+      !open ||
+      !mobileViewport ||
+      navigationCovered ||
+      confirmDelete ||
+      renameChat ||
+      projectChat ||
+      mobileChatMenuId
+    )
+      return;
+    const { CloseWatcher } = window as Window & {
+      CloseWatcher?: new () => EventTarget & { destroy: () => void };
+    };
+    const closeDrawer = (event?: Event) => {
+      if (
+        document.querySelector(
+          '[aria-modal="true"]:not(.kova-sidebar), [role="menu"][data-state="open"]',
+        )
+      )
+        return;
+      event?.preventDefault();
+      swipeToggleRef.current();
+    };
+    if (nativeKovaPlatform() === "android") {
+      sendNativeKovaMessage({ action: "watch-back", active: true });
+      window.addEventListener(KOVA_NATIVE_BACK, closeDrawer);
+      return () => {
+        sendNativeKovaMessage({ action: "watch-back", active: false });
+        window.removeEventListener(KOVA_NATIVE_BACK, closeDrawer);
+      };
+    }
+    if (!CloseWatcher) return;
+    const watcher = new CloseWatcher();
+    watcher.addEventListener("close", () => closeDrawer());
+    return () => watcher.destroy();
+  }, [
+    open,
+    mobileViewport,
+    navigationCovered,
+    confirmDelete,
+    renameChat,
+    projectChat,
+    mobileChatMenuId,
+  ]);
 
   useEffect(() => {
     if (!open || !mobileViewport) return;
@@ -840,7 +951,9 @@ export function Sidebar({
         if (previous?.isConnected && previous.offsetParent !== null) previous.focus();
         else
           document
-            .querySelector<HTMLElement>('[aria-label="Open menu"], [aria-label="Open sidebar"]')
+            .querySelector<HTMLElement>(
+              '[aria-label="Open menu"], [aria-label="Open sidebar"], [aria-label="Toggle sidebar"]',
+            )
             ?.focus();
       });
     };
@@ -870,6 +983,12 @@ export function Sidebar({
   const closeAfterMobileNavigation = (destination?: string) => {
     cancelPendingSelection();
     if (!open || !isMobileViewport()) return;
+    // Persist before the router can replace this drawer with its loading screen.
+    try {
+      safeBrowserStorage("localStorage")?.setItem("kova-mobile-sidebar-open", "0");
+    } catch {
+      // The in-memory drawer still closes when storage is unavailable.
+    }
     if (destination)
       navigationOwnsFocusRef.current = requestDrawerNavigationFocus({
         destination,
@@ -912,81 +1031,132 @@ export function Sidebar({
       <Icon />
     </span>
   );
-  const navLink = (to: string, label: string, Icon: SidebarGlyph, badge?: string) => (
-    <Link
-      key={to}
-      to={to.split("?")[0] as never}
-      search={
-        to.includes("?")
-          ? (Object.fromEntries(new URLSearchParams(to.split("?")[1])) as never)
-          : undefined
-      }
-      className={navRow(isOn(to))}
-      aria-current={isOn(to) ? "page" : undefined}
-      aria-label={collapsed ? label : undefined}
-      title={collapsed ? label : undefined}
-      onClick={(event) => {
-        if (
-          event.defaultPrevented ||
-          event.button !== 0 ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.shiftKey ||
-          event.altKey
-        )
-          return;
-        closeAfterMobileNavigation(to);
-      }}
-    >
-      {icon(Icon)}
-      <span className="kova-sidebar-label">{label}</span>
-      {badge ? <span className="kova-sidebar-badge">{badge}</span> : null}
-    </Link>
-  );
-  const railLink = (to: string, label: string, Icon: SidebarGlyph) => (
-    <RailTooltip key={to} label={label}>
+  const navLink = (to: string, english: string, Icon: SidebarGlyph, badge?: string) => {
+    const label = t(english);
+    return (
       <Link
+        key={to}
         to={to.split("?")[0] as never}
         search={
           to.includes("?")
             ? (Object.fromEntries(new URLSearchParams(to.split("?")[1])) as never)
             : undefined
         }
-        className="kova-rail-button relative"
-        aria-label={label}
+        className={navRow(isOn(to))}
         aria-current={isOn(to) ? "page" : undefined}
+        aria-label={collapsed ? label : undefined}
+        title={collapsed ? label : undefined}
+        onClick={(event) => {
+          if (
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
+          closeAfterMobileNavigation(to);
+        }}
       >
-        <Icon aria-hidden="true" />
+        {icon(Icon)}
+        <span className="kova-sidebar-label">{label}</span>
+        {badge ? <span className="kova-sidebar-badge">{badge}</span> : null}
       </Link>
-    </RailTooltip>
-  );
+    );
+  };
+  const railLink = (to: string, english: string, Icon: SidebarGlyph) => {
+    const label = t(english);
+    return (
+      <RailTooltip key={to} label={label}>
+        <Link
+          to={to.split("?")[0] as never}
+          search={
+            to.includes("?")
+              ? (Object.fromEntries(new URLSearchParams(to.split("?")[1])) as never)
+              : undefined
+          }
+          className="kova-rail-button relative"
+          aria-label={label}
+          aria-current={isOn(to) ? "page" : undefined}
+        >
+          <Icon aria-hidden="true" />
+        </Link>
+      </RailTooltip>
+    );
+  };
 
-  const query = localSearchOpen ? searchQuery.trim() : "";
+  const query = searchOpen ? searchQuery.trim() : "";
   const savedConversations = signedIn
     ? conversations.filter((chat) => !pendingDeleteIds.has(chat.id))
     : [];
-  const filtered = query
-    ? searchConversations(savedConversations, query).map((result) => result.conversation)
-    : savedConversations;
-  const pinned = filtered
+  const searchResults = query
+    ? searchConversations(savedConversations, query, { matchAny: true })
+    : null;
+  const searchClose = (
+    <button type="button" aria-label="Close chat search" onClick={closeChatSearch}>
+      {mobileViewport ? <ArrowLeft aria-hidden="true" /> : <X aria-hidden="true" />}
+    </button>
+  );
+  const pinned = savedConversations
     .filter((conversation) => conversation.pinned)
     .sort((a, b) => (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0));
-  const recents = filtered
+  const recents = savedConversations
     .filter((conversation) => !conversation.pinned)
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
+  const heldMenu =
+    mobileViewport && mobileChatMenuId !== null && heldChatRef.current === mobileChatMenuId;
   const chatRow = (conversation: Conversation) => (
     <div
       key={conversation.id}
-      className={`kova-chat-row group ${activeId === conversation.id ? "is-active" : ""}`}
+      className={`kova-chat-row group ${activeId === conversation.id ? "is-active" : ""} ${mobileChatMenuId === conversation.id ? "is-mobile-menu-open" : ""}`}
     >
       <button
         type="button"
         className="kova-chat-row-main"
         onPointerDown={(event) => {
           selectionPointerTypeRef.current = event.pointerType;
+          heldChatRef.current = null;
+          cancelChatHold();
+          if (event.pointerType !== "touch" || !event.isPrimary || !isMobileViewport()) return;
+          const { clientX: x, clientY: y } = event;
+          chatHoldRef.current = {
+            x,
+            y,
+            timer: window.setTimeout(() => {
+              chatHoldRef.current = null;
+              heldChatRef.current = conversation.id;
+              try {
+                if (!sendNativeKovaMessage({ action: "haptic" })) navigator.vibrate?.(12);
+              } catch {
+                // Haptics are optional and unavailable on some devices.
+              }
+              setMobileChatMenuId(conversation.id);
+            }, 400),
+          };
+        }}
+        onPointerMove={(event) => {
+          const hold = chatHoldRef.current;
+          if (hold && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 10)
+            cancelChatHold();
+        }}
+        onTouchEnd={(event) => {
+          // Suppress the synthetic tap that can land on the newly mounted overlay.
+          if (heldChatRef.current === conversation.id && event.cancelable) event.preventDefault();
+        }}
+        onPointerUp={cancelChatHold}
+        onPointerLeave={cancelChatHold}
+        onPointerCancel={cancelChatHold}
+        onContextMenu={(event) => {
+          if (selectionPointerTypeRef.current === "touch" && isMobileViewport())
+            event.preventDefault();
         }}
         onClick={(event) => {
+          if (heldChatRef.current === conversation.id && event.detail > 0) {
+            event.preventDefault();
+            return;
+          }
           const pointerType = selectionPointerTypeRef.current;
           const fineMouse =
             pointerType === "mouse" ||
@@ -1016,7 +1186,7 @@ export function Sidebar({
           event.preventDefault();
           beginRename(conversation, event.currentTarget);
         }}
-        aria-label={`Open chat ${conversation.title}`}
+        aria-label={`${t("Open chat")} ${conversation.title}`}
         aria-current={activeId === conversation.id ? "page" : undefined}
         aria-description={
           unreadReplyIds?.has(conversation.id) && activeId !== conversation.id
@@ -1049,7 +1219,21 @@ export function Sidebar({
           <Pin aria-hidden="true" fill={conversation.pinned ? "currentColor" : "none"} />
         </button>
       ) : null}
-      <DropdownMenu modal={false}>
+      {heldMenu &&
+        mobileChatMenuId === conversation.id &&
+        createPortal(<div aria-hidden="true" className="kova-held-chat-backdrop" />, document.body)}
+      <DropdownMenu
+        modal={false}
+        open={mobileViewport ? mobileChatMenuId === conversation.id : undefined}
+        onOpenChange={
+          mobileViewport
+            ? (isOpen) =>
+                setMobileChatMenuId((current) =>
+                  isOpen ? conversation.id : current === conversation.id ? null : current,
+                )
+            : undefined
+        }
+      >
         <DropdownMenuTrigger asChild>
           <button
             type="button"
@@ -1069,7 +1253,18 @@ export function Sidebar({
           sideOffset={mobileViewport ? 10 : 14}
           collisionPadding={12}
           className="kova-sidebar-chat-menu"
+          data-held-chat={(heldMenu && mobileChatMenuId === conversation.id) || undefined}
           data-sidebar-menu-placement="floating"
+          onInteractOutside={(event) => {
+            // Releasing a touch can focus the held row after the menu opens.
+            const target = event.target;
+            if (
+              heldChatRef.current === conversation.id &&
+              target instanceof Element &&
+              target.closest(".kova-chat-row-main")
+            )
+              event.preventDefault();
+          }}
           onCloseAutoFocus={(event) => {
             if (closePinMenu(conversation.id, event)) return;
             const pending = archiveReturnFocusRef.current;
@@ -1083,6 +1278,9 @@ export function Sidebar({
               );
           }}
         >
+          {heldMenu && mobileChatMenuId === conversation.id && (
+            <HeldChatPreview conversation={conversation} />
+          )}
           {onRename ? (
             <DropdownMenuItem onClick={() => beginRename(conversation)}>
               <Pencil aria-hidden="true" />
@@ -1109,11 +1307,37 @@ export function Sidebar({
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuSeparator />
+          {mobileViewport && onArchived && railOwner ? (
+            <DropdownMenuItem
+              disabled={!deleteReady}
+              onSelect={() => {
+                const owner = railOwner;
+                const context = chatActionContextRef.current;
+                archiveReturnFocusRef.current = { id: conversation.id, context };
+                void Promise.resolve(archiveConversation(owner, conversation))
+                  .then((saved) => {
+                    if (accountRef.current !== owner) return;
+                    if (!saved) throw new Error("archive_failed");
+                    onArchived(conversation.id);
+                    toast.success("Chat archived");
+                  })
+                  .catch(() => {
+                    if (accountRef.current === owner)
+                      toast.error("Could not archive this chat. Try again.");
+                  });
+              }}
+            >
+              <Archive aria-hidden="true" />
+              Archive
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
             className="text-destructive"
             disabled={!deleteReady}
             title={!deleteReady ? "Chat history is not ready to save changes yet." : undefined}
-            onClick={() => onDelete(conversation.id)}
+            onClick={() =>
+              mobileViewport ? setConfirmDelete(conversation) : onDelete(conversation.id)
+            }
           >
             <Trash2 />
             Delete
@@ -1160,10 +1384,91 @@ export function Sidebar({
             : "Free"
         : "Plan unavailable";
 
+  const [helpMenuGeometry, setHelpMenuGeometry] = useState({ height: 0, alignOffset: 0 });
+  const matchAccountMenuHeight = useCallback((submenu: HTMLDivElement | null) => {
+    if (!submenu) return;
+    const triggerId = submenu.getAttribute("aria-labelledby");
+    const trigger = triggerId ? document.getElementById(triggerId) : null;
+    const accountMenu = trigger?.closest<HTMLElement>(".kova-profile-menu");
+    if (!trigger || !accountMenu) return;
+    const syncHeight = () => {
+      const height = accountMenu.offsetHeight;
+      const alignOffset = (trigger.offsetHeight - height) / 2;
+      setHelpMenuGeometry((current) =>
+        current.height === height && current.alignOffset === alignOffset
+          ? current
+          : { height, alignOffset },
+      );
+    };
+    syncHeight();
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(accountMenu);
+    observer.observe(trigger);
+    return () => observer.disconnect();
+  }, []);
+
+  const renderHelpSubmenu = () => (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <CircleHelp aria-hidden="true" />
+        Help
+      </DropdownMenuSubTrigger>
+      <DropdownMenuPortal>
+        <DropdownMenuSubContent
+          alignOffset={helpMenuGeometry.alignOffset}
+          sideOffset={24}
+          style={{ height: helpMenuGeometry.height || undefined }}
+          className="kova-profile-help-menu"
+          ref={matchAccountMenuHeight}
+        >
+          <DropdownMenuItem onSelect={onOpenHelp}>
+            <CircleHelp aria-hidden="true" /> Help center
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onOpenSettings("data")}>
+            <ShieldCheck aria-hidden="true" /> Privacy center
+          </DropdownMenuItem>
+          {!isIOSApp && (
+            <>
+              <DropdownMenuItem asChild>
+                <Link to="/changelog">
+                  <ListChecks aria-hidden="true" /> Release notes
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/download">
+                  <Download aria-hidden="true" /> Download apps
+                </Link>
+              </DropdownMenuItem>
+            </>
+          )}
+          <DropdownMenuItem onSelect={() => onOpenSettings("shortcuts")}>
+            <Keyboard aria-hidden="true" /> Keyboard shortcuts
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link to="/terms">
+              <FileText aria-hidden="true" /> Terms of Service
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/privacy">
+              <Info aria-hidden="true" /> Privacy Policy
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/contact-support">
+              <Bug aria-hidden="true" /> Report a bug
+            </Link>
+          </DropdownMenuItem>
+        </DropdownMenuSubContent>
+      </DropdownMenuPortal>
+    </DropdownMenuSub>
+  );
+
   const renderAccountMenu = (rail = false) => (
     <DropdownMenuContent
       side={rail ? "right" : "top"}
-      align="end"
+      align={rail ? "end" : "start"}
       className="kova-profile-menu"
       data-rail={rail}
     >
@@ -1180,24 +1485,18 @@ export function Sidebar({
         </span>
       </DropdownMenuLabel>
       <DropdownMenuSeparator />
-      <DropdownMenuItem asChild>
-        <Link
-          to={tierStatus === "ready" && tier === "pro" ? "/pricing" : "/subscribe"}
-          search={
-            tier === "pro"
-              ? undefined
-              : ({ plan: tier === "plus" ? "pro_monthly" : "plus_monthly" } as never)
-          }
-          onClick={() => cancelPendingSelection()}
-        >
-          <Sparkles aria-hidden="true" />
-          {tierStatus === "ready" && tier === "pro" ? "View plans" : "Upgrade plan"}
-        </Link>
-      </DropdownMenuItem>
+      {!isIOSApp && (
+        <DropdownMenuItem asChild>
+          <Link to="/pricing" onClick={() => cancelPendingSelection()}>
+            <Sparkles aria-hidden="true" />
+            {tierStatus === "ready" && tier === "pro" ? "View plans" : "Upgrade plan"}
+          </Link>
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         onSelect={() => {
           cancelPendingSelection();
-          onOpenSettings("general");
+          onOpenSettings("memory");
         }}
       >
         <CustomizeGlyph aria-hidden="true" />
@@ -1215,22 +1514,26 @@ export function Sidebar({
       <DropdownMenuItem
         onSelect={() => {
           cancelPendingSelection();
-          onOpenSettings("appearance");
+          onOpenSettings();
         }}
       >
         <SettingsIcon aria-hidden="true" />
         Settings
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem
-        onSelect={() => {
-          cancelPendingSelection();
-          onOpenHelp();
-        }}
-      >
-        <CircleHelp aria-hidden="true" />
-        Help
-      </DropdownMenuItem>
+      {mobileViewport ? (
+        <DropdownMenuItem
+          onSelect={() => {
+            cancelPendingSelection();
+            onOpenHelp();
+          }}
+        >
+          <CircleHelp aria-hidden="true" />
+          Help
+        </DropdownMenuItem>
+      ) : (
+        renderHelpSubmenu()
+      )}
       <DropdownMenuItem
         onSelect={() => {
           cancelPendingSelection();
@@ -1353,7 +1656,7 @@ export function Sidebar({
           <fieldset className="kova-sidebar-layout-controls">
             <legend>Layout & appearance</legend>
             <label>
-              Search chats
+              {t("Search chats")}
               <select
                 aria-label="Search position"
                 value={layout.searchPosition}
@@ -1396,7 +1699,7 @@ export function Sidebar({
               Use theme color
             </button>
             <label className="kova-sidebar-shortcut-choice">
-              <span>New chat</span>
+              <span>{t("New chat")}</span>
               <Switch
                 aria-label="Show New chat"
                 checked={layout.newChat}
@@ -1404,7 +1707,7 @@ export function Sidebar({
               />
             </label>
             <label className="kova-sidebar-shortcut-choice">
-              <span>Recent chats</span>
+              <span>{t("Recent chats")}</span>
               <Switch
                 aria-label="Show recent chats"
                 checked={layout.recentChats}
@@ -1439,6 +1742,7 @@ export function Sidebar({
           <ChatProjectDialog
             open
             conversation={projectChat}
+            onMoved={onMoved}
             initialProjectId={projectChoice}
             onOpenChange={(value) => {
               if (!value) setProjectChat(null);
@@ -1600,11 +1904,11 @@ export function Sidebar({
       <button
         type="button"
         onClick={onToggle}
-        className="kova-sidebar-scrim fixed inset-0 z-30 bg-black/45 lg:hidden"
+        className="kova-sidebar-scrim lg:hidden"
         aria-label="Close navigation menu"
         data-state={open ? "open" : "closed"}
-        aria-hidden={!open || !mobileViewport || workspaceSearchOpen}
-        disabled={!open || workspaceSearchOpen}
+        aria-hidden={!open || !mobileViewport || navigationCovered}
+        disabled={!open || navigationCovered}
         tabIndex={-1}
       />
 
@@ -1616,36 +1920,45 @@ export function Sidebar({
             data-ui-reference="chatgpt-collapsed-sidebar"
             aria-label="Collapsed navigation"
             data-kova-core-rail=""
+            data-kova-signed-in=""
             data-kova-refined-sidebar=""
             data-state={collapsed ? "open" : "closed"}
-            aria-hidden={!collapsed || workspaceSearchOpen}
-            inert={!collapsed || workspaceSearchOpen}
+            aria-hidden={!collapsed || navigationCovered ? true : undefined}
+            inert={!collapsed || navigationCovered ? true : undefined}
           >
             <div className="kova-rail-header">
-              <RailTooltip label={compactOnly ? "Back to chat" : "Expand sidebar"}>
-                <button
-                  ref={expandButtonRef}
-                  type="button"
-                  onClick={(event) => {
-                    const keyboardActivated = event.detail === 0;
-                    onToggle();
-                    if (!keyboardActivated) return;
-                    requestAnimationFrame(() =>
-                      drawerRef.current
-                        ?.querySelector<HTMLElement>('[aria-label="Collapse sidebar"]')
-                        ?.focus({ preventScroll: true }),
-                    );
-                  }}
-                  className="kova-rail-button kova-sidebar-toggle"
-                  aria-label={compactOnly ? "Back to chat" : "Expand sidebar"}
-                >
-                  {compactOnly ? (
-                    <ArrowLeft aria-hidden="true" />
-                  ) : (
-                    <PanelLeft aria-hidden="true" />
-                  )}
-                </button>
-              </RailTooltip>
+              {/* Keep the opener independent of tooltip event handling. */}
+              <button
+                ref={expandButtonRef}
+                type="button"
+                onPointerUp={(event) => {
+                  // WebKit can lose the synthesized click during a concurrent
+                  // workspace update. Complete a primary mouse release on the
+                  // actual opener using the explicit, idempotent open action.
+                  // Touch and keyboard retain their native click activation.
+                  if (
+                    !compactOnly &&
+                    onExpand &&
+                    event.pointerType === "mouse" &&
+                    event.isPrimary &&
+                    event.button === 0 &&
+                    event.currentTarget.contains(event.target as Node)
+                  ) {
+                    onExpand();
+                  }
+                }}
+                onClick={(event) => {
+                  railKeyboardTriggerRef.current = event.detail === 0 ? event.currentTarget : null;
+                  (onExpand ?? onToggle)();
+                }}
+                className="kova-rail-button kova-sidebar-toggle"
+                aria-label={compactOnly ? "Back to chat" : "Expand sidebar"}
+                title={compactOnly ? "Back to chat" : "Expand sidebar"}
+                aria-controls="kova-primary-navigation"
+                aria-expanded={false}
+              >
+                {compactOnly ? <ArrowLeft aria-hidden="true" /> : <PanelLeft aria-hidden="true" />}
+              </button>
             </div>
             <div className="kova-rail-shortcuts">
               <div
@@ -1717,6 +2030,7 @@ export function Sidebar({
         ref={drawerRef}
         id="kova-primary-navigation"
         data-kova-core-sidebar=""
+        data-kova-signed-in={signedIn ? "" : undefined}
         data-kova-refined-sidebar=""
         style={sidebarStyle}
         data-resizing={resizing || undefined}
@@ -1724,9 +2038,9 @@ export function Sidebar({
         data-ui-reference="chatgpt-sidebar"
         aria-label="Primary navigation"
         data-state={open ? "open" : "closed"}
-        aria-modal={open && mobileViewport && !workspaceSearchOpen ? true : undefined}
-        aria-hidden={collapsed || workspaceSearchOpen ? true : undefined}
-        inert={collapsed || workspaceSearchOpen ? true : undefined}
+        aria-modal={open && mobileViewport && !navigationCovered ? true : undefined}
+        aria-hidden={collapsed || navigationCovered ? true : undefined}
+        inert={collapsed || navigationCovered ? true : undefined}
         role={open && mobileViewport ? "dialog" : "navigation"}
       >
         <div className="kova-sidebar-inner">
@@ -1781,7 +2095,7 @@ export function Sidebar({
                   aria-label="New chat"
                 >
                   {icon(NewChatGlyph)}
-                  <span>New chat</span>
+                  <span>{t("New chat")}</span>
                 </button>
               ) : null}
               {layout.searchPosition === "navigation" ? (
@@ -1790,29 +2104,28 @@ export function Sidebar({
                   className="kova-nav-row"
                   aria-label="Search chats"
                   aria-haspopup="dialog"
-                  aria-expanded={workspaceSearchOpen}
-                  onClick={(event) => {
-                    if (onOpenWorkspaceSearch) {
-                      cancelPendingSelection();
-                      onOpenWorkspaceSearch();
-                    } else {
-                      searchReturnFocusRef.current = event.currentTarget;
-                      setSearchOpen((value) => !value);
-                    }
-                  }}
+                  aria-expanded={searchOpen}
+                  onClick={openChatSearch}
                 >
                   <span className="kova-sidebar-icon" aria-hidden="true">
                     <SearchGlyph />
                   </span>
-                  <span>Search</span>
+                  <span>{t("Search")}</span>
                 </button>
               ) : null}
-              {railShortcuts
-                .filter((id) => !["discovery", "maps"].includes(id))
-                .map((id) => {
-                  const item = availableShortcuts.find((entry) => entry.id === id);
-                  return item ? navLink(item.to, item.label, SHORTCUT_ICONS[id]) : null;
-                })}
+              <div className="kova-sidebar-destinations">
+                {mobileViewport && !isOn("/") ? (
+                  <div className="kova-phone-destination">
+                    {navLink("/", "Chat", MessageSquare)}
+                  </div>
+                ) : null}
+                {railShortcuts
+                  .filter((id) => !["discovery", "maps"].includes(id))
+                  .map((id) => {
+                    const item = availableShortcuts.find((entry) => entry.id === id);
+                    return item ? navLink(item.to, item.label, SHORTCUT_ICONS[id]) : null;
+                  })}
+              </div>
               <details
                 className="kova-sidebar-more-disclosure"
                 data-ui-reference="gemini-sidebar-disclosure"
@@ -1820,10 +2133,19 @@ export function Sidebar({
               >
                 <summary className="kova-nav-row cursor-pointer">
                   {icon(MoreGlyph)}
-                  <span>More</span>
+                  <span>{t("More")}</span>
                 </summary>
                 {mapsReleaseApproved && railShortcuts.includes("maps")
                   ? navLink("/maps", "Maps", Map)
+                  : null}
+                {mobileViewport
+                  ? availableShortcuts
+                      .filter((item) => item.id !== "maps" && !railShortcuts.includes(item.id))
+                      .map((item) => (
+                        <div key={item.id} className="kova-phone-destination">
+                          {navLink(item.to, item.label, SHORTCUT_ICONS[item.id])}
+                        </div>
+                      ))
                   : null}
                 {signedIn ? (
                   <button
@@ -1848,7 +2170,7 @@ export function Sidebar({
                   <h2 id="sidebar-pinned-heading" tabIndex={-1}>
                     Pinned
                   </h2>
-                  {pinned.slice(0, 8).map(chatRow)}
+                  {pinned.map(chatRow)}
                 </div>
               ) : null}
               {recents.length > 0 || pinned.length === 0 ? (
@@ -1858,37 +2180,19 @@ export function Sidebar({
                     tabIndex={-1}
                     className={pinned.length > 0 ? "kova-recents-heading" : undefined}
                   >
-                    Recent chats
+                    {t("Recent chats")}
                   </h2>
-                  {recents.slice(0, 8).map(chatRow)}
+                  {recents.map(chatRow)}
                 </div>
-              ) : null}
-              {filtered.length > 0 ? (
-                <button
-                  className="kova-nav-row"
-                  type="button"
-                  onClick={(event) => {
-                    if (onOpenWorkspaceSearch) onOpenWorkspaceSearch();
-                    else {
-                      searchReturnFocusRef.current = event.currentTarget;
-                      setSearchOpen(true);
-                    }
-                  }}
-                >
-                  View all chats
-                </button>
               ) : null}
               {savedConversations.length === 0 ? (
                 <p className="kova-sidebar-empty">
-                  {!isLoaded
+                  {!isLoaded || chatsSyncing
                     ? "Loading chats…"
                     : signedIn
-                      ? "No saved chats yet."
+                      ? t("No saved chats yet.")
                       : "Log in to view saved chats."}
                 </p>
-              ) : null}
-              {query && savedConversations.length > 0 && filtered.length === 0 ? (
-                <p className="kova-sidebar-empty">No matches</p>
               ) : null}
             </section>
           </div>
@@ -1936,11 +2240,11 @@ export function Sidebar({
                     aria-label="Settings"
                     onClick={() => {
                       closeAfterMobileNavigation();
-                      onOpenSettings("general");
+                      onOpenSettings();
                     }}
                   >
                     {icon(SettingsGlyph)}
-                    <span>Settings</span>
+                    <span>{t("Settings")}</span>
                   </button>
                 </nav>
                 {!hideGuestLogin ? (
@@ -2030,18 +2334,47 @@ export function Sidebar({
           </div>
         ) : null}
       </aside>
-      {localSearchOpen ? (
+      {mobileViewport && confirmDelete && (
+        <MobileBottomSheet
+          open
+          onOpenChange={(open) => {
+            if (!open) setConfirmDelete(null);
+          }}
+          title="Delete chat?"
+        >
+          <p className="mb-4 break-words">
+            “{confirmDelete.title}” will be removed from your chat history.
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setConfirmDelete(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="min-h-11"
+              onClick={() => {
+                const id = confirmDelete.id;
+                setConfirmDelete(null);
+                onDelete(id);
+              }}
+            >
+              Delete chat
+            </Button>
+          </div>
+        </MobileBottomSheet>
+      )}
+      {searchOpen ? (
         <dialog
           ref={searchDialogRef}
           aria-label="Search chats"
           aria-modal="true"
-          aria-describedby="sidebar-chat-search-description"
-          className="pointer-events-auto m-auto overflow-hidden rounded-[var(--kova-radius-panel)] border-0 bg-popover p-0 text-popover-foreground shadow-2xl backdrop:bg-black/45"
-          style={{
-            width: "min(36rem, calc(100vw - 2rem))",
-            maxHeight:
-              "min(80dvh, calc(100dvh - max(1rem, var(--safe-top)) - max(1rem, var(--safe-bottom))))",
-          }}
+          className="kova-chat-search-dialog"
           onKeyDownCapture={(event) => {
             if (event.key !== "Escape") return;
             event.preventDefault();
@@ -2065,72 +2398,80 @@ export function Sidebar({
               closeChatSearch();
           }}
         >
-          <div className="flex min-h-0 max-h-[inherit] flex-col p-5">
-            <div className="flex shrink-0 items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold">Search chats</h2>
-              <button
-                type="button"
-                aria-label="Close chat search"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-accent"
-                onClick={closeChatSearch}
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
-            <p
-              id="sidebar-chat-search-description"
-              className="shrink-0 text-sm text-muted-foreground"
-            >
-              Find a saved chat by title or message.
-            </p>
-            <label className="sr-only" htmlFor="sidebar-chat-search">
-              Search chats
-            </label>
+          <div className="kova-chat-search-field">
+            {mobileViewport && searchClose}
+            <SearchGlyph aria-hidden="true" />
             <input
-              id="sidebar-chat-search"
               ref={searchInputRef}
+              type="search"
+              aria-label="Search chats"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Search chats"
-              className="kova-sidebar-search my-4 w-full shrink-0"
             />
-            <div
-              className="min-h-0 overflow-y-auto overscroll-contain"
-              style={{ maxHeight: "min(24rem, 50dvh)" }}
-            >
-              {!isLoaded ? (
-                <p role="status" className="px-3 py-4 text-sm text-muted-foreground">
-                  Loading chat history…
-                </p>
-              ) : !signedIn ? (
-                <p role="status" className="px-3 py-4 text-sm text-muted-foreground">
-                  Log in to search saved chats.
-                </p>
-              ) : filtered.length === 0 ? (
-                <p role="status" className="px-3 py-4 text-sm text-muted-foreground">
-                  No chats found.
-                </p>
-              ) : (
-                <ul aria-label="Chat search results" className="space-y-1">
-                  {filtered.map((conversation) => (
+            {mobileViewport && searchQuery && (
+              <button
+                type="button"
+                className="kova-chat-search-clear"
+                aria-label="Clear chat search"
+                onClick={() => {
+                  setSearchQuery("");
+                  searchInputRef.current?.focus({ preventScroll: true });
+                }}
+              >
+                <X aria-hidden="true" />
+              </button>
+            )}
+            {!mobileViewport && searchClose}
+          </div>
+          {isLoaded && signedIn && searchResults && (
+            <span className="sr-only" role="status">
+              {searchResults.length} matching {searchResults.length === 1 ? "chat" : "chats"}
+            </span>
+          )}
+          <div className="kova-chat-search-results">
+            {mobileViewport && !online && signedIn && (
+              <p role="status">Offline. Searching chats available on this device.</p>
+            )}
+            {!isLoaded ? (
+              <p role="status">Loading chat history…</p>
+            ) : !signedIn ? (
+              <p role="status">Log in to search saved chats.</p>
+            ) : (searchResults ?? savedConversations).length === 0 ? (
+              <p role="status">{query ? "No chats found." : "No saved chats yet."}</p>
+            ) : (
+              <>
+                <h2>{query ? "Results" : "Recent chats"}</h2>
+                <ul aria-label="Chat search results">
+                  {(
+                    searchResults ??
+                    [...savedConversations]
+                      .sort((a, b) => b.updatedAt - a.updatedAt)
+                      .map((conversation) => ({ conversation, snippet: "" }))
+                  ).map(({ conversation, snippet }) => (
                     <li key={conversation.id}>
                       <button
                         type="button"
-                        aria-label={`Open chat ${conversation.title}`}
-                        className="min-h-11 w-full break-words rounded-xl px-3 py-2 text-left text-sm hover:bg-accent"
+                        aria-label={`${t("Open chat")} ${conversation.title}`}
                         onClick={() => {
+                          searchReturnFocusRef.current = null;
                           closeChatSearch();
                           cancelPendingSelection();
+                          closeAfterMobileNavigation("/");
                           onSelect(conversation.id);
                         }}
                       >
-                        {conversation.title}
+                        <MessageSquare aria-hidden="true" />
+                        <span>
+                          <strong>{conversation.title}</strong>
+                          {snippet ? <small>{snippet}</small> : null}
+                        </span>
                       </button>
                     </li>
                   ))}
                 </ul>
-              )}
-            </div>
+              </>
+            )}
           </div>
         </dialog>
       ) : null}

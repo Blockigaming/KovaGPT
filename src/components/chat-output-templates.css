@@ -1,0 +1,280 @@
+.kova-starter-templates {
+  margin-bottom: 6px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--popover);
+  padding: 12px 16px 16px;
+}
+.kova-starter-templates header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.kova-starter-templates header h2 {
+  flex: 1;
+  font-size: 15px;
+}
+.kova-starter-templates header button {
+  min-height: 36px;
+  min-width: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+}
+.kova-starter-templates header button:hover:not(:disabled) {
+  background: var(--accent);
+}
+.kova-starter-templates header button:disabled {
+  opacity: 0.35;
+}
+.kova-template-custom {
+  border: 1px solid var(--border);
+  padding-inline: 10px;
+  font-size: 13px;
+}
+.kova-template-scroll {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 3px;
+  padding: 3px;
+}
+.kova-template-card {
+  flex: 0 0 calc((100% - 24px) / 3);
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  scroll-snap-align: start;
+  font-size: 13px;
+}
+.kova-template-frame {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  padding: 10px;
+}
+.kova-template-preview {
+  width: 80%;
+  text-align: left;
+  border-radius: 5px;
+  background: #f5f6f7;
+  color: #202631;
+  padding: 9px;
+  font-size: clamp(8px, 1vw, 12px);
+}
+.kova-template-preview i {
+  display: block;
+  height: 24px;
+  margin-top: 6px;
+  background: repeating-linear-gradient(to bottom, #a6abb35c 0 1px, transparent 1px 6px);
+}
+.kova-template-preview[data-format="docx"] {
+  width: 66%;
+  min-height: 82%;
+}
+.kova-template-preview[data-format="pptx"] {
+  background: #102f53;
+  color: #fff;
+  box-shadow:
+    0 -4px #375575,
+    0 -8px #627a93;
+}
+.kova-template-preview[data-format="pptx"][data-style="1"] {
+  background: #202124;
+}
+.kova-template-preview[data-format="xlsx"] i {
+  background:
+    repeating-linear-gradient(to right, #81939a66 0 1px, transparent 1px 20%),
+    repeating-linear-gradient(to bottom, #81939a66 0 1px, transparent 1px 6px);
+}
+@media (max-width: 600px) {
+  .kova-template-card {
+    flex-basis: 62%;
+  }
+}
+
+.kova-template-form {
+  display: grid;
+  gap: 8px;
+  margin-block: 8px 14px;
+  font-size: 13px;
+}
+.kova-template-form label {
+  display: grid;
+  gap: 4px;
+}
+.kova-template-form :is(input, textarea) {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  background: var(--background);
+}
+.kova-template-form button,
+.kova-template-saved span {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.kova-template-form button {
+  justify-self: end;
+  padding: 7px 10px;
+}
+.kova-template-form button:disabled {
+  opacity: 0.5;
+}
+.kova-template-saved {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.kova-template-saved span {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+.kova-template-saved button {
+  padding: 6px 8px;
+}
+.kova-template-saved button:hover,
+.kova-template-form button:hover:not(:disabled) {
+  background: var(--accent);
+}
+.kova-template-saved svg {
+  width: 14px;
+  height: 14px;
+}
+
+.kova-starter-templates header h2 {
+  min-width: 0;
+  font-weight: 600;
+  text-transform: none;
+}
+.kova-starter-templates header {
+  flex-wrap: wrap;
+}
+.kova-template-card {
+  text-align: left;
+  border-radius: 12px;
+  padding: 3px;
+}
+.kova-template-card:hover .kova-template-frame,
+.kova-template-card:focus-visible .kova-template-frame {
+  border-color: var(--foreground);
+}
+.kova-template-card:active {
+  transform: scale(0.98);
+}
+.kova-template-frame {
+  aspect-ratio: 4 / 3;
+  background: var(--muted);
+  padding: 12px;
+}
+.kova-template-preview {
+  box-shadow: 0 3px 10px #0002;
+  min-width: 0;
+  overflow: hidden;
+  font-size: clamp(8px, 1.1vw, 13px);
+}
+.kova-template-preview strong {
+  display: block;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.kova-preview-kicker {
+  display: block;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin-bottom: 5px;
+  opacity: 0.8;
+}
+.kova-template-preview[data-format="docx"] {
+  width: 72%;
+  height: 100%;
+  padding: 9px;
+  background: white;
+  border-top: 4px solid #3979c9;
+}
+.kova-template-preview[data-format="docx"] i {
+  height: 18px;
+}
+.kova-template-preview[data-format="docx"] i:last-child {
+  width: 75%;
+}
+.kova-template-preview[data-format="pptx"] {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 10px;
+  background: #79451e;
+  color: white;
+  box-shadow: 0 3px 10px #0003;
+}
+.kova-template-preview[data-format="pptx"][data-style="1"] {
+  background: #263c48;
+}
+.kova-template-preview[data-format="pptx"][data-style="2"] {
+  background: #945128;
+}
+.kova-preview-slide-art {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  height: 18px;
+  margin-top: 3px;
+}
+.kova-preview-slide-art i {
+  width: 18%;
+  height: 45%;
+  margin: 0;
+  border-radius: 2px 2px 0 0;
+  background: #ffffff75;
+}
+.kova-preview-slide-art i:nth-child(2) {
+  height: 72%;
+}
+.kova-preview-slide-art i:nth-child(3) {
+  height: 100%;
+}
+.kova-template-preview[data-format="xlsx"] {
+  width: 100%;
+  background: #fff;
+  border-top: 4px solid #27875a;
+}
+.kova-preview-sheet-head {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 5px;
+  background: #dceee4;
+  color: #225e40;
+  text-align: center;
+  font-size: 8px;
+}
+.kova-template-preview[data-format="xlsx"] i {
+  margin-top: 0;
+  height: 38px;
+  background:
+    repeating-linear-gradient(to right, #bdd0c5 0 1px, transparent 1px 25%),
+    repeating-linear-gradient(to bottom, #bdd0c5 0 1px, transparent 1px 8px);
+}
+@media (max-width: 600px) {
+  .kova-starter-templates {
+    padding-inline: 10px;
+  }
+  .kova-starter-templates header h2 {
+    flex-basis: 100%;
+  }
+  .kova-template-preview {
+    font-size: 10px;
+  }
+}

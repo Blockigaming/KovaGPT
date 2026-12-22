@@ -1,7 +1,23 @@
+import { observeElementWidth } from "@/lib/observe-element-width";
+import HomeAutocompleteHost from "@/components/HomeAutocompleteHost";
+import { ChatOutputTemplates } from "./ChatOutputTemplates";
+import { t } from "@/lib/localization";
+import {
+  chatOutputPrompt,
+  chatOutputTypes,
+  type ChatOutputFormat,
+} from "@/lib/chat-output-templates";
+import { Grid2X2, List as ListIcon, Settings as SettingsIcon } from "lucide-react";
+import {
+  AttachmentPreviewAsk,
+  AttachmentPreviewFileInfo,
+  AttachmentPreviewMobileHeader,
+} from "./AttachmentPreviewMobile";
+import { copyChatImage, downloadChatImage, shareChatImage } from "@/lib/chat-image-actions";
 import { ConsumerModelSelector } from "@/components/ConsumerModelSelector";
 import {
   CONSUMER_MODELS,
-  consumerModel,
+  DEFAULT_CONSUMER_MODEL,
   type ConsumerModelId,
 } from "@/lib/consumer-model-selection.mjs";
 import {
@@ -10,7 +26,6 @@ import {
   AudioLines,
   Mic,
   Paperclip,
-  Plug,
   Plus,
   Square,
   X,
@@ -18,7 +33,8 @@ import {
   ImagePlus,
   Globe,
   FileText,
-  Camera,
+  PanelsTopLeft,
+  Table2,
   BookOpen,
   Boxes,
   ChevronRight,
@@ -35,10 +51,22 @@ import { ExpandViewIcon } from "@/components/ui/ExpandViewIcon";
 
 import {
   attachmentPreviewWindow,
-  LOCAL_PASTE_THRESHOLD,
+  isFreePastedText,
   pasteAttachmentIntoDraft,
+  PASTED_TEXT_MAX_CHARACTERS,
+  PASTED_TEXT_MAX_PER_MESSAGE,
   prepareLocalPaste,
+  shouldCardPaste,
+  summarizeLocalPaste,
+  utf8TextBytes,
 } from "@/lib/composer-local-attachments.mjs";
+import { PastedTextCard } from "@/components/PastedTextCard";
+import {
+  FileAttachmentThumbnail,
+  TypedFilePreview,
+  type FilePreviewSource,
+} from "@/components/TypedFilePreview";
+import { useLibraryFilePreview } from "@/hooks/use-library-file-preview";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
 import type { Settings } from "@/components/SettingsDialog";
 import { ComposerPdfPages } from "@/components/ComposerPdfPages";
@@ -53,23 +81,38 @@ import { ComposerUploadAllowance } from "@/components/ComposerUploadAllowance";
 import { ComposerContextPanel } from "@/components/ComposerContextPanel";
 import { ComposerModelStatus } from "@/components/ComposerModelStatus";
 import { ComposerVoiceDialog } from "@/components/ComposerVoiceDialog";
-import type { ComposerVoiceTurn } from "@/lib/composer-voice-turn";
+import { primeVoiceAudio } from "@/lib/voice/webaudio-sink.mjs";
+import type {
+  ComposerVoiceSubmit,
+  ComposerVoiceTurn,
+  VoiceTurnEvents,
+} from "@/lib/composer-voice-turn";
 import { useUser, SignInButton } from "@/components/auth/ClerkSafe";
 import { useLibraryAttachmentAutoSave } from "@/hooks/use-library-attachment-auto-save";
 import { useLayout } from "@/hooks/use-mobile";
 import { composerKeyboardInset } from "@/lib/composer-keyboard-inset.mjs";
 import { useSharedSendOnEnter } from "@/lib/composer-preferences";
+import { KOVA_NATIVE_OPEN_VOICE, nativeKovaPlatform } from "@/lib/kova-native";
 
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
+  Fragment,
   type ReactNode,
+  useImperativeHandle,
+  type Ref,
 } from "react";
 import { toast } from "sonner";
+import { conversationLimitMessage, conversationLimitReached } from "@/lib/conversation-limits.mjs";
+import {
+  preloadActiveChatTranscript,
+  preloadConversationView,
+} from "@/lib/preload-conversation-view";
 import { ResponsiveModelSelector as ModelSelector } from "@/components/ResponsiveModelSelector";
 import { modesForTier, type ModeId, type Tier } from "@/lib/modes";
 import { shouldSubmitComposerOnEnter } from "@/lib/composer-keyboard.mjs";
@@ -87,13 +130,14 @@ import {
 } from "@/components/ui/dialog";
 import { OpenDesktopAppButton } from "@/components/OpenDesktopAppButton";
 import { ComposerDrawingDialog } from "@/components/ComposerDrawingDialog";
-import { ComposerPluginList } from "@/components/ComposerPluginList";
 import { LinkPreviewChip } from "@/components/LinkPreviewChip";
 import {
-  COMPOSER_LINK_MARKER,
+  canonicalComposerOffset,
+  composerLinkDisplay,
+  composerTextChange,
   firstLinkPreviewToken,
-  fromComposerLinkDisplay,
-  toComposerLinkDisplay,
+  linkPreviewTokens,
+  type ComposerLinkToken,
 } from "@/lib/link-preview.mjs";
 const ComposerSignInDialog = lazy(() =>
   import("@/components/ComposerSignInDialog").then((module) => ({
@@ -106,6 +150,11 @@ const ComposerProjectPicker = lazy(() =>
   })),
 );
 
+// Pasted cards are message text: they never take one of the two file slots.
+function fileSlotsUsed(items: PendingAttachment[]) {
+  return items.filter((item) => !item.pasted).length;
+}
+
 export type PendingAttachment = {
   clientId?: string;
   source?: "file_upload" | "library";
@@ -114,6 +163,9 @@ export type PendingAttachment = {
   textContent?: string;
   /** Local clipboard input; it is not uploaded or saved before explicit Send. */
   localPaste?: boolean;
+  /** Pasted message text shown as a card: no account, slot or upload allowance needed. */
+  pasted?: boolean;
+  pasteSummary?: string;
   pasteOrigin?: { original: string; start: number; end: number };
   name: string;
   size?: number;
@@ -126,6 +178,8 @@ export type PendingAttachment = {
   /** Subset of extracted pages currently composed into textContent. */
   selectedPdfPages?: number[];
   libraryItemId?: string;
+  /** Generation used for the owner-checked preview; chat still rechecks the saved reference. */
+  libraryContentGeneration?: string;
   fileType?: string | null;
   sourceProject?: string | null;
   createdAt?: string | null;
@@ -177,7 +231,7 @@ const SLASH_COMMANDS = [
 type SlashCommand = (typeof SLASH_COMMANDS)[number]["id"];
 
 const TEXT_LIKE_EXT =
-  /\.(txt|md|markdown|csv|tsv|json|jsonl|ya?ml|toml|xml|html?|css|scss|less|js|jsx|ts|tsx|mjs|cjs|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sql|sh|bash|zsh|fish|env|ini|conf|log|srt|vtt)$/i;
+  /\.(txt|md|markdown|csv|tsv|json|jsonl|excalidraw|ya?ml|toml|xml|html?|css|scss|less|js|jsx|ts|tsx|mjs|cjs|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sql|sh|bash|zsh|fish|env|ini|conf|log|srt|vtt)$/i;
 const MAX_TEXT_FILE_BYTES = 256 * 1024; // 256 KB inline cap to keep prompts reasonable
 const MAX_IMAGE_FILE_BYTES = 3 * 1024 * 1024; // bounded for inline vision requests and device history
 
@@ -192,13 +246,21 @@ const subscribeToOnlineStatus = (onStoreChange: () => void) => {
 const getOnlineStatusSnapshot = () => navigator.onLine !== false;
 const getServerOnlineStatusSnapshot = () => true;
 
+export type ChatActivityComposer = {
+  addFiles: (trigger: HTMLElement | null) => void;
+  openLibrary: (trigger: HTMLElement | null) => void;
+  openTemplates: (format: ChatOutputFormat) => void;
+};
+
+let handledHomeStartupFocus = false;
+
 export function ChatInput({
+  activityComposerRef,
   value,
   onChange,
   onSubmit,
+  onAskAttachment,
   onStop,
-  onSendNext,
-  sendNextDisabled = false,
   nextPromptPanel,
   requestStatusPanel,
   isStreaming,
@@ -206,7 +268,6 @@ export function ChatInput({
   sendOnEnter,
 
   disabled = false,
-  sendDisabled = false,
   showAddMenu = true,
   saveAttachmentsToLibrary = false,
   attachments,
@@ -215,7 +276,9 @@ export function ChatInput({
   onModeChange,
   hostedModel,
   onHostedModelChange,
+  recommendedModelSelection = false,
   userTier = "free",
+  messageCount,
   canChangeAgent = true,
   showModelStatus = false,
   readOnlyContext,
@@ -229,23 +292,29 @@ export function ChatInput({
   recentLibraryError = null,
   onRecentLibraryRetry,
   showChooseProject = false,
+  projectContext,
+  onProjectContext,
   showResources = true,
   savedConversations = [],
+  homeSuggestions = false,
   surface = "conversation",
+  viewportManaged = false,
+  focusOnHomeStartup,
   attachmentContext,
   latestAssistantText = "",
   latestAssistantReply,
   voiceMode,
+  voiceSessionContext,
   onVoiceModeChange,
   onVoiceSubmit,
+  onVoicePlaybackProgress,
 }: {
+  activityComposerRef?: Ref<ChatActivityComposer>;
   value: string;
   onChange: (v: string) => void;
   onSubmit: (tool?: ComposerToolId | null) => void | Promise<unknown>;
+  onAskAttachment?: (prompt: string, attachment: PendingAttachment) => boolean;
   onStop: () => void;
-  /** Explicitly snapshot one next message; ordinary typing and Enter never enqueue. */
-  onSendNext?: (tool?: ComposerToolId | null, trigger?: HTMLButtonElement | null) => boolean;
-  sendNextDisabled?: boolean;
   nextPromptPanel?: ReactNode;
   requestStatusPanel?: ReactNode | ((hasPendingMessage: boolean) => ReactNode);
   isStreaming: boolean;
@@ -255,7 +324,6 @@ export function ChatInput({
 
   /** Disables text entry and submission without changing existing callers. */
   disabled?: boolean;
-  sendDisabled?: boolean;
   /** Hides and disables attachments, tools, and prompt shortcuts. */
   showAddMenu?: boolean;
   /** Only persistent, authenticated chat may automatically retain uploads. */
@@ -265,8 +333,11 @@ export function ChatInput({
   mode?: ModeId;
   onModeChange?: (m: ModeId) => void;
   hostedModel?: ConsumerModelId;
-  onHostedModelChange?: (model: ConsumerModelId) => void;
+  onHostedModelChange?: (model: ConsumerModelId, recommended?: boolean) => void;
+  recommendedModelSelection?: boolean;
   userTier?: Tier;
+  /** Messages in the open conversation; undefined when signed out. */
+  messageCount?: number;
   /** Guests use the basic agent and cannot change versions or reasoning levels. */
   canChangeAgent?: boolean;
   /** Show grounded availability information without enabling model or agent selection. */
@@ -286,11 +357,17 @@ export function ChatInput({
   recentLibraryError?: string | null;
   onRecentLibraryRetry?: () => void;
   showChooseProject?: boolean;
+  projectContext?: { id: string; name: string } | null;
+  onProjectContext?: (project: { id: string; name: string } | null) => void;
   /** The welcome tray disappears once a conversation has messages. */
   showResources?: boolean;
   savedConversations?: readonly Conversation[];
+  homeSuggestions?: boolean;
   /** Controls whether the desktop add menu opens below the centered composer or above a docked one. */
   surface?: "empty" | "conversation";
+  viewportManaged?: boolean;
+  /** Undefined until the home route has restored the signed-in workspace. */
+  focusOnHomeStartup?: boolean;
   /** Invalidate pending reads when changing chat or entering/leaving prompt edit. */
   attachmentContext?: string;
   /** Completed assistant reply available for explicitly requested speech playback. */
@@ -299,9 +376,11 @@ export function ChatInput({
   latestAssistantReply?: { chatId: string; messageId: string; content: string };
   /** Controlled by the chat route so opening a new voice chat survives layout changes. */
   voiceMode?: "dictate" | "voice" | null;
+  voiceSessionContext?: string;
   onVoiceModeChange?: (mode: "dictate" | "voice" | null) => void;
   /** Uses the existing chat/history path and returns only a confirmed saved reply. */
-  onVoiceSubmit?: (text: string, signal: AbortSignal) => Promise<ComposerVoiceTurn>;
+  onVoiceSubmit?: ComposerVoiceSubmit;
+  onVoicePlaybackProgress?: (fraction: number | null) => void;
   responseSettings?: Pick<Settings, "responseLength" | "responseFormat" | "responseTone">;
   onResponseSettingsChange?: (
     change: Partial<Pick<Settings, "responseLength" | "responseFormat" | "responseTone">>,
@@ -330,19 +409,27 @@ export function ChatInput({
   const [pasteOffer, setPasteOffer] = useState<{
     id: string;
     text: string;
+    summary: string;
     original: string;
     start: number;
     end: number;
     size: number;
     error?: string;
   } | null>(null);
-  const [atomicLinkRaw, setAtomicLinkRaw] = useState<string | null>(null);
-  // Only the rendered composer collapses the URL. State, history and model
-  // requests retain the exact original characters.
-  const activeAtomicLink = atomicLinkRaw && value.includes(atomicLinkRaw) ? atomicLinkRaw : null;
-  const visibleComposerValue = activeAtomicLink
-    ? toComposerLinkDisplay(value, activeAtomicLink)
-    : value;
+  const [collapsedLinks, setCollapsedLinks] = useState<ComposerLinkToken[]>([]);
+  // Only the editor displays the compact tokens. The draft keeps exact URLs.
+  const draftLinks = linkPreviewTokens(value);
+  const activeLinks = draftLinks.filter((link) =>
+    collapsedLinks.some(({ start, raw }) => start === link.start && raw === link.raw),
+  );
+  const editor = composerLinkDisplay(value, activeLinks);
+  const previewLinks = draftLinks.filter(
+    (link) =>
+      link.end < value.length || /^https:\/\//iu.test(link.raw) || activeLinks.includes(link),
+  );
+  const mediaOrderRef = useRef<{ context: typeof attachmentContextRef.current; keys: string[] }>(
+    null,
+  );
   const composerStateRef = useRef({ value, attachments });
   composerStateRef.current = { value, attachments };
   const updateAttachments = (next: PendingAttachment[]) => {
@@ -352,7 +439,7 @@ export function ChatInput({
   const uploadBatchRef = useRef(false);
   useEffect(() => {
     setPasteOffer(null);
-    setAtomicLinkRaw(null);
+    setCollapsedLinks([]);
   }, [attachmentAutoSave.scope, attachmentContext]);
   const documentReadsRef = useRef(new Set<AbortController>());
   const documentReadIdsRef = useRef(new Map<string, AbortController>());
@@ -371,14 +458,63 @@ export function ChatInput({
   const isCoarsePointer = interaction === "touch";
 
   const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (focusOnHomeStartup === undefined || handledHomeStartupFocus) return;
+    handledHomeStartupFocus = true;
+    const input = ref.current;
+    const navigation = performance.getEntriesByType("navigation")[0] as
+      PerformanceNavigationTiming | undefined;
+    if (
+      !focusOnHomeStartup ||
+      !input ||
+      input.disabled ||
+      !navigation ||
+      navigation.type === "back_forward" ||
+      new URL(navigation.name).pathname !== "/" ||
+      window.location.pathname !== "/" ||
+      !window.matchMedia(
+        "(width < 768px) and (pointer: coarse), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
+      ).matches ||
+      document.visibilityState !== "visible" ||
+      document.activeElement !== document.body ||
+      document.querySelector('dialog[open], [aria-modal="true"]')
+    )
+      return;
+    input.focus({ preventScroll: true });
+  }, [focusOnHomeStartup]);
   const fileRef = useRef<HTMLInputElement>(null);
-  const photoRef = useRef<HTMLInputElement>(null);
-  const cameraRef = useRef<HTMLInputElement>(null);
   const plusTriggerRef = useRef<HTMLButtonElement>(null);
+  // Touch and mouse opens keep focus on the composer so the phone keyboard stays steady; a keyboard
+  // open must move focus into the menu or its items cannot be reached.
+  const plusOpenedByKeyboardRef = useRef(false);
   const [expanded, setExpanded] = useState(false);
-  const [previewAttachment, setPreviewAttachment] = useState<PendingAttachment | null>(null);
+  const [previewState, setPreviewState] = useState<{
+    attachment: PendingAttachment;
+    identity: typeof attachmentContextRef.current;
+  } | null>(null);
+  // Hide the previous owner/chat's content during render, before effect cleanup runs.
+  const previewSelection =
+    previewState?.identity === attachmentContextRef.current ? previewState.attachment : null;
+  const previewAttachment = previewSelection?.clientId
+    ? (attachments.find((item) => item.clientId === previewSelection.clientId) ?? null)
+    : previewSelection && attachments.includes(previewSelection)
+      ? previewSelection
+      : null;
+  const setPreviewAttachment = useCallback((attachment: PendingAttachment | null) => {
+    setPreviewState(attachment ? { attachment, identity: attachmentContextRef.current } : null);
+  }, []);
+  const [previewFullscreen, setPreviewFullscreen] = useState(false);
+  const libraryPreview = useLibraryFilePreview({
+    ownerId: isLoaded ? (user?.id ?? null) : null,
+    itemId:
+      previewAttachment?.kind === "library_file" ? (previewAttachment.libraryItemId ?? null) : null,
+    contentGeneration: previewAttachment?.libraryContentGeneration,
+    enabled: previewAttachment?.kind === "library_file" && previewAttachment.status === "complete",
+  });
   const [previewOffset, setPreviewOffset] = useState(0);
   const [pastePreviewOpen, setPastePreviewOpen] = useState(false);
+  /** Draft text while a pasted card is being edited in the preview dialog. */
+  const [pasteEditDraft, setPasteEditDraft] = useState<string | null>(null);
   const [removedPaste, setRemovedPaste] = useState<PendingAttachment | null>(null);
   const previewReturnToInputRef = useRef(false);
   const expandTriggerRef = useRef<HTMLButtonElement>(null);
@@ -388,8 +524,26 @@ export function ChatInput({
   selectedToolRef.current = selectedTool;
 
   const [plusOpen, setPlusOpen] = useState(false);
+  const [mobileIntelligenceOpen, setMobileIntelligenceOpen] = useState(false);
+  const sendHold = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const sendHoldConsumed = useRef(false);
+  const cancelSendHold = useCallback(() => {
+    if (sendHold.current) window.clearTimeout(sendHold.current.timer);
+    sendHold.current = null;
+  }, []);
+  useEffect(() => cancelSendHold, [cancelSendHold]);
+
   const [longDraft, setLongDraft] = useState(false);
   const composerAnchorRef = useRef<HTMLDivElement>(null);
+  const mobileMenuAnchor = useRef({
+    getBoundingClientRect() {
+      const anchor = composerAnchorRef.current?.getBoundingClientRect();
+      if (!anchor) return new DOMRect();
+      const viewportWidth = document.documentElement.clientWidth;
+      const width = Math.min(anchor.width, Math.max(0, viewportWidth - 16));
+      return new DOMRect((viewportWidth - width) / 2, anchor.y, width, anchor.height);
+    },
+  });
   const [slashIndex, setSlashIndex] = useState(0);
   const [slashDismissed, setSlashDismissed] = useState(false);
   const [slashModels, setSlashModels] = useState(false);
@@ -410,8 +564,13 @@ export function ChatInput({
   const [composerFocusOrigin, setComposerFocusOrigin] = useState<"keyboard" | "pointer">(
     "keyboard",
   );
-  const [utilityMenu, setUtilityMenu] = useState<"files" | "plugins" | null>(null);
+  const [utilityMenu, setUtilityMenu] = useState<"files" | null>(null);
+  const addMenuRef = useRef<HTMLDivElement>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryGrid, setLibraryGrid] = useState(false);
+  const [librarySort, setLibrarySort] = useState<"recent" | "name">("recent");
+  const [templateFormat, setTemplateFormat] = useState<ChatOutputFormat | null>(null);
+  const libraryReturnFocus = useRef<HTMLElement | null>(null);
   const [contextOpen, setContextOpen] = useState(false);
   const [projectPickerOpen, setProjectPickerOpen] = useState(false);
   const projectTriggerRef = useRef<HTMLElement | null>(null);
@@ -431,6 +590,7 @@ export function ChatInput({
     setContextOpen(false);
     setExpanded(false);
     setPreviewAttachment(null);
+    setPreviewFullscreen(false);
     setPreviewOffset(0);
     setPastePreviewOpen(false);
     setRemovedPaste(null);
@@ -439,9 +599,10 @@ export function ChatInput({
     setPlusOpen(false);
     setUtilityMenu(null);
     setLibraryOpen(false);
+    setTemplateFormat(null);
     setDrawingOpen(false);
     contextReturnToInputRef.current = false;
-  }, [isLoaded, user?.id, attachmentContext]);
+  }, [isLoaded, user?.id, attachmentContext, setPreviewAttachment]);
   const [drawingOpen, setDrawingOpen] = useState(false);
   const online = useSyncExternalStore(
     subscribeToOnlineStatus,
@@ -460,7 +621,7 @@ export function ChatInput({
       voiceModeRef.current = null;
     };
   }, []);
-  const voiceContextKey = attachmentContext ?? "composer";
+  const voiceContextKey = voiceSessionContext ?? attachmentContext ?? "composer";
   const voiceIdentityRef = useRef({
     isLoaded,
     userId: user?.id ?? null,
@@ -503,6 +664,7 @@ export function ChatInput({
   const voiceReturnUrlRef = useRef<string | undefined>(undefined);
   const voiceDraftAppliedRef = useRef(false);
   const setVoiceOpenMode = (next: "dictate" | "voice" | null) => {
+    if (voiceModeRef.current === "voice" && next !== "voice") onVoicePlaybackProgress?.(null);
     voiceModeRef.current = next;
     setLocalVoiceMode(next);
     voiceCallbacksRef.current.onVoiceModeChange?.(next);
@@ -515,25 +677,49 @@ export function ChatInput({
       voiceCallbacksRef.current.onVoiceModeChange?.(null);
     }
   }, [voiceScope, disabled, online]);
-  const openVoice = (next: "dictate" | "voice", trigger: HTMLElement) => {
-    const latest = voiceCallbacksRef.current;
-    if (
-      !voiceMountedRef.current ||
-      voiceIdentityRef.current !== voiceScope ||
-      !voiceScope.isLoaded ||
-      latest.disabled ||
-      latest.isStreaming ||
-      !latest.online ||
-      (next === "voice" &&
-        (!voiceScope.userId || !latest.onVoiceSubmit || latest.voiceOpeningBlocked))
-    )
-      return;
-    voiceTriggerRef.current = trigger;
-    voiceReturnUrlRef.current = window.location.href;
-    voiceDraftAppliedRef.current = false;
-    setPlusOpen(false);
-    setVoiceOpenMode(next);
-  };
+  const openVoice = useCallback(
+    (next: "dictate" | "voice", trigger: HTMLElement) => {
+      const latest = voiceCallbacksRef.current;
+      if (
+        !voiceMountedRef.current ||
+        voiceIdentityRef.current !== voiceScope ||
+        !voiceScope.isLoaded ||
+        latest.disabled ||
+        latest.isStreaming ||
+        !latest.online ||
+        (next === "voice" &&
+          (!voiceScope.userId || !latest.onVoiceSubmit || latest.voiceOpeningBlocked))
+      )
+        return;
+      // Unlock audio inside this tap so iOS lets the spoken reply play later.
+      if (next === "voice") primeVoiceAudio();
+      voiceTriggerRef.current = trigger;
+      voiceReturnUrlRef.current = window.location.href;
+      voiceDraftAppliedRef.current = false;
+      setPlusOpen(false);
+      voiceModeRef.current = next;
+      setLocalVoiceMode(next);
+      latest.onVoiceModeChange?.(next);
+    },
+    [voiceScope],
+  );
+  const nativeVoiceInvoker = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!nativeKovaPlatform() || !voiceScope.isLoaded) return;
+    const showVoice = () => {
+      const invoker = nativeVoiceInvoker.current;
+      if (invoker && !invoker.disabled && !invoker.hidden && voiceModeRef.current === null)
+        openVoice("voice", invoker);
+    };
+    window.addEventListener(KOVA_NATIVE_OPEN_VOICE, showVoice);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("native_voice") === "1") {
+      url.searchParams.delete("native_voice");
+      window.history.replaceState(window.history.state, "", url);
+      showVoice();
+    }
+    return () => window.removeEventListener(KOVA_NATIVE_OPEN_VOICE, showVoice);
+  }, [openVoice, voiceScope.isLoaded]);
   const acceptVoiceTranscript = (text: string) => {
     const latest = voiceCallbacksRef.current;
     if (
@@ -557,6 +743,8 @@ export function ChatInput({
   const submitVoiceTranscript = async (
     text: string,
     signal: AbortSignal,
+    realtime?: boolean,
+    events?: VoiceTurnEvents,
   ): Promise<ComposerVoiceTurn> => {
     const latest = voiceCallbacksRef.current;
     if (
@@ -573,7 +761,7 @@ export function ChatInput({
       !text.trim()
     )
       throw new Error("voice_turn_cancelled");
-    const reply = await latest.onVoiceSubmit(text.trim(), signal);
+    const reply = await latest.onVoiceSubmit(text.trim(), signal, realtime, events);
     if (
       !voiceMountedRef.current ||
       voiceIdentityRef.current !== voiceScope ||
@@ -588,6 +776,17 @@ export function ChatInput({
   };
   const [kbOffset, setKbOffset] = useState(0);
   const submittingRef = useRef(false);
+  // Signed-in users get the conversation view warmed so long chats open instantly.
+  const signedInChat = messageCount !== undefined;
+  useEffect(() => {
+    if (signedInChat) preloadConversationView();
+  }, [signedInChat]);
+  const hasComposerText = value.trim().length > 0;
+  useEffect(() => {
+    if (signedInChat && hasComposerText) {
+      void preloadActiveChatTranscript().catch(() => undefined);
+    }
+  }, [signedInChat, hasComposerText]);
   const streamingRef = useRef(isStreaming);
   streamingRef.current = isStreaming;
   const composingRef = useRef(false);
@@ -606,6 +805,7 @@ export function ChatInput({
         el.style.overflowY = "hidden";
         return;
       }
+      const hasExplicitLineBreak = el.value.includes("\n");
       const metrics = window.getComputedStyle(el);
       const singleLine = Math.max(
         parseFloat(metrics.minHeight) || 0,
@@ -614,7 +814,7 @@ export function ChatInput({
           parseFloat(metrics.paddingBottom),
       );
       const composer = el.closest<HTMLElement>(".spec400-composer");
-      if (composer && surface === "conversation" && !isMobileLayout && !isCoarsePointer) {
+      if (composer && surface === "conversation" && !isMobileLayout) {
         // Measure against the compact text slot even while the draft is expanded.
         // Measuring only the current wider row would repeatedly expand/collapse
         // drafts that fit one wide line but not the compact input slot.
@@ -646,12 +846,12 @@ export function ChatInput({
         const previousWidth = el.style.width;
         el.style.width = `${compactWidth}px`;
         el.style.height = "0px";
-        const multiline = String(el.scrollHeight > singleLine + 1);
+        const multiline = String(hasExplicitLineBreak || el.scrollHeight > singleLine + 1);
         if (el.dataset.multiline !== multiline) el.dataset.multiline = multiline;
         el.style.width = previousWidth;
       } else {
         el.style.height = "0px";
-        const multiline = String(el.scrollHeight > singleLine + 1);
+        const multiline = String(hasExplicitLineBreak || el.scrollHeight > singleLine + 1);
         if (el.dataset.multiline !== multiline) el.dataset.multiline = multiline;
       }
       const contentHeight = el.scrollHeight;
@@ -661,33 +861,16 @@ export function ChatInput({
       el.style.overflowY = contentHeight > limit ? "auto" : "hidden";
     };
     resize();
-    let width = el.getBoundingClientRect().width;
-    let resizeFrame: number | null = null;
-    const observer = new ResizeObserver(() => {
-      const nextWidth = el.getBoundingClientRect().width;
-      if (nextWidth !== width) {
-        width = nextWidth;
-        // Height writes during ResizeObserver delivery can trigger a loop error
-        // even when the next notification would be ignored by the width guard.
-        if (resizeFrame === null) {
-          resizeFrame = window.requestAnimationFrame(() => {
-            resizeFrame = null;
-            resize();
-            width = el.getBoundingClientRect().width;
-          });
-        }
-      }
-    });
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      if (resizeFrame !== null) window.cancelAnimationFrame(resizeFrame);
-    };
-  }, [value, isLoaded, user?.id, isMobileLayout, isCoarsePointer, surface]);
+    if (!value) return;
+    // The shell supplies the available width. The textarea itself changes size
+    // when we measure its content, and observing it can feed that change back.
+    const shell = el.closest<HTMLElement>(".spec400-composer");
+    if (shell) return observeElementWidth(shell, resize);
+  }, [value, isLoaded, user?.id, isMobileLayout, surface]);
 
   // Track on-screen keyboard on mobile so the composer floats above it.
   useEffect(() => {
-    if (!isMobileLayout || typeof window === "undefined") return;
+    if (viewportManaged || !isMobileLayout || typeof window === "undefined") return;
     const vv = window.visualViewport;
     if (!vv) return;
     const update = () => {
@@ -713,10 +896,13 @@ export function ChatInput({
       document.removeEventListener("focusout", update);
       setKbOffset(0);
     };
-  }, [isMobileLayout]);
+  }, [isMobileLayout, viewportManaged]);
 
   useEffect(() => {
-    if (!isStreaming) submittingRef.current = false;
+    if (!isStreaming) {
+      submittingRef.current = false;
+      setUploadAnnouncement((current) => (current === "Sending message…" ? "" : current));
+    }
   }, [isStreaming, value, attachments.length]);
 
   useEffect(() => {
@@ -784,10 +970,19 @@ export function ChatInput({
   };
 
   const triggerSubmit = () => {
-    if (disabled || sendDisabled || submittingRef.current || isStreaming || pasteOffer) return;
+    if (disabled || submittingRef.current || isStreaming || pasteOffer) return;
     if (!online) return;
     if (!value.trim() && !validAttachmentInstruction) return;
-    if ((attachments.length > 0 || selectedToolRef.current === "image") && !requireFileAccount())
+    if (messageCount !== undefined && conversationLimitReached(userTier, messageCount)) {
+      const limitMessage = conversationLimitMessage(userTier);
+      setUploadAnnouncement(limitMessage);
+      toast.error(limitMessage);
+      return;
+    }
+    if (
+      (fileSlotsUsed(attachments) > 0 || selectedToolRef.current === "image") &&
+      !requireFileAccount()
+    )
       return;
     if (blockedAttachmentMessage) {
       setUploadAnnouncement(blockedAttachmentMessage);
@@ -802,7 +997,10 @@ export function ChatInput({
       if (result && typeof result.then === "function")
         void result.then(
           () => {
-            if (!streamingRef.current) submittingRef.current = false;
+            if (!streamingRef.current) {
+              submittingRef.current = false;
+              setUploadAnnouncement((current) => (current === "Sending message…" ? "" : current));
+            }
           },
           () => {
             submittingRef.current = false;
@@ -817,56 +1015,62 @@ export function ChatInput({
     }
   };
 
-  const nextSubmittingRef = useRef(false);
-  useEffect(() => {
-    nextSubmittingRef.current = false;
-  }, [sendNextDisabled, isStreaming, attachmentContext]);
-  const triggerSendNext = (event?: React.MouseEvent<HTMLButtonElement>) => {
-    if (
-      !onSendNext ||
-      !isStreaming ||
-      sendNextDisabled ||
-      nextSubmittingRef.current ||
-      disabled ||
-      pasteOffer ||
-      !online
-    )
-      return;
-    if (!value.trim() && !validAttachmentInstruction) return;
-    if ((attachments.length > 0 || selectedToolRef.current === "image") && !requireFileAccount())
-      return;
-    if (blockedAttachmentMessage) {
-      setUploadAnnouncement(blockedAttachmentMessage);
-      return;
-    }
-    if (!requireAnalysisInput()) return;
-    nextSubmittingRef.current = true;
-    try {
-      if (onSendNext(selectedToolRef.current, event?.currentTarget))
-        setUploadAnnouncement(
-          "Next message queued. You can cancel it before this response finishes.",
-        );
-      else nextSubmittingRef.current = false;
-    } catch {
-      nextSubmittingRef.current = false;
-      setUploadAnnouncement("The next message was not queued. Your draft is still here.");
+  const editComposerDraft = (
+    start: number,
+    end: number,
+    text: string,
+    { completeLinks = false, visible }: { completeLinks?: boolean; visible?: string } = {},
+  ) => {
+    const next = value.slice(0, start) + text + value.slice(end);
+    const caret = start + text.length;
+    const shift = caret - end;
+    const remaining = activeLinks.filter((link) => link.end <= start || link.start >= end);
+    const collapsed = linkPreviewTokens(next).filter(
+      (link) =>
+        (completeLinks && link.end <= caret) ||
+        remaining.some(
+          (previous) =>
+            previous.raw === link.raw &&
+            (previous.end <= start ? previous.start : previous.start + shift) === link.start,
+        ),
+    );
+    setCollapsedLinks(collapsed);
+    onChange(next);
+    if (visible !== composerLinkDisplay(next, collapsed).text) {
+      const position = composerLinkDisplay(
+        next.slice(0, caret),
+        collapsed.filter((link) => link.end <= caret),
+      ).text.length;
+      window.requestAnimationFrame(() => ref.current?.setSelectionRange(position, position));
     }
   };
 
-  const updateComposerText = (visible: string) => {
-    if (activeAtomicLink) {
-      const kept = visible.includes(COMPOSER_LINK_MARKER);
-      onChange(kept ? fromComposerLinkDisplay(visible, activeAtomicLink) : visible);
-      if (!kept) setAtomicLinkRaw(null);
-      return;
-    }
-    onChange(visible);
-    // Typing an URL must not collapse it mid-word. Complete typed links when
-    // whitespace is entered; pasted links collapse immediately.
-    if (/\s$/u.test(visible)) {
-      const token = firstLinkPreviewToken(visible);
-      if (token) setAtomicLinkRaw(token.raw);
-    }
+  const updateComposerText = (visible: string, caret: number) => {
+    if (visible === editor.text) return;
+    const change = composerTextChange(editor.text, visible, caret);
+    const start = canonicalComposerOffset(editor, change.start);
+    const end = canonicalComposerOffset(editor, change.end);
+    // Typing a word immediately after a collapsed page starts new text.
+    const separator =
+      /^[\p{L}\p{N}]/u.test(change.text) && activeLinks.some((link) => link.end === start)
+        ? " "
+        : "";
+    editComposerDraft(start, end, separator + change.text, {
+      completeLinks: !composingRef.current && /\s$/u.test(change.text),
+      visible,
+    });
+  };
+
+  const openProjectPicker = (
+    startChat: boolean,
+    trigger: HTMLElement | null,
+    anchor: HTMLElement | null = composerAnchorRef.current,
+  ) => {
+    projectTriggerRef.current = trigger;
+    projectAnchorRef.current = anchor;
+    setStartProjectChat(startChat);
+    projectReturnUrlRef.current = window.location.href;
+    setProjectPickerOpen(true);
   };
 
   const selectSlashCommand = (command: SlashCommand, trigger: HTMLElement | null) => {
@@ -889,64 +1093,32 @@ export function ChatInput({
       const study = COMPOSER_TOOLS.find((tool) => tool.id === "study");
       if (study && onToolSelect) chooseTool(study);
     }
-    if (command === "project") {
-      projectTriggerRef.current = ref.current;
-      projectAnchorRef.current = composerAnchorRef.current;
-      setStartProjectChat(true);
-      projectReturnUrlRef.current = window.location.href;
-      setProjectPickerOpen(true);
-    }
+    if (command === "project") openProjectPicker(true, ref.current);
   };
 
   const handleKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // A link typed manually has the same one-keystroke removal behavior even
-    // before its title chip has collapsed the editor text.
+    // Erase the whole URL wherever a deletion touches a previewed link.
     if (
-      !activeAtomicLink &&
       !disabled &&
       (e.key === "Backspace" || e.key === "Delete") &&
       !(e.nativeEvent as KeyboardEvent).isComposing
     ) {
-      const token = firstLinkPreviewToken(value);
-      if (token) {
-        const start = e.currentTarget.selectionStart;
-        const end = e.currentTarget.selectionEnd;
-        const hitsToken =
-          start < end
-            ? start < token.end && end > token.start
-            : e.key === "Backspace"
-              ? start > token.start && start <= token.end
-              : start >= token.start && start < token.end;
-        if (hitsToken) {
-          e.preventDefault();
-          const from = start < end ? Math.min(start, token.start) : token.start;
-          const through = start < end ? Math.max(end, token.end) : token.end;
-          onChange(value.slice(0, from) + value.slice(through));
-          window.requestAnimationFrame(() => ref.current?.setSelectionRange(from, from));
-          return;
-        }
-      }
-    }
-    if (activeAtomicLink && (e.key === "Backspace" || e.key === "Delete")) {
-      const start = e.currentTarget.selectionStart;
-      const end = e.currentTarget.selectionEnd;
-      const markerAt = visibleComposerValue.indexOf(COMPOSER_LINK_MARKER);
-      const hitsToken =
-        markerAt >= 0 &&
-        (start < end
-          ? start <= markerAt && markerAt < end
-          : (e.key === "Backspace" && start === markerAt + 1) ||
-            (e.key === "Delete" && start === markerAt));
-      if (hitsToken) {
+      const start = canonicalComposerOffset(editor, e.currentTarget.selectionStart);
+      const end = canonicalComposerOffset(editor, e.currentTarget.selectionEnd);
+      const touched = previewLinks.filter((link) =>
+        start < end
+          ? start < link.end && end > link.start
+          : e.key === "Backspace"
+            ? start > link.start && start <= link.end
+            : start >= link.start && start < link.end,
+      );
+      if (touched.length) {
         e.preventDefault();
-        const next =
-          start < end
-            ? visibleComposerValue.slice(0, start) + visibleComposerValue.slice(end)
-            : visibleComposerValue.slice(0, markerAt) + visibleComposerValue.slice(markerAt + 1);
-        setAtomicLinkRaw(null);
-        onChange(next);
-        const caret = start < end ? start : markerAt;
-        window.requestAnimationFrame(() => ref.current?.setSelectionRange(caret, caret));
+        editComposerDraft(
+          Math.min(start, touched[0].start),
+          Math.max(end, touched.at(-1)!.end),
+          "",
+        );
         return;
       }
     }
@@ -1006,7 +1178,7 @@ export function ChatInput({
     const readContext = attachmentContextRef.current;
     const currentRead = () =>
       attachmentScopeRef.current === readScope && attachmentContextRef.current === readContext;
-    const availableSlots = Math.max(0, 2 - attachments.length);
+    const availableSlots = Math.max(0, 2 - fileSlotsUsed(attachments));
     if (availableSlots === 0) {
       setUploadAnnouncement("Remove an attachment before adding another.");
       toast.error("You can attach up to 2 files per message.");
@@ -1024,7 +1196,8 @@ export function ChatInput({
       const seen = new Set(nextAttachments.map((a) => `${a.name}:${a.size ?? 0}`));
 
       for (const f of files.slice(0, availableSlots)) {
-        const isImage = f.type.startsWith("image/");
+        const isExcalidraw = /\.excalidraw$/iu.test(f.name);
+        const isImage = !isExcalidraw && f.type.startsWith("image/");
         const isTextLike =
           f.type.startsWith("text/") || f.type === "application/json" || TEXT_LIKE_EXT.test(f.name);
 
@@ -1160,6 +1333,12 @@ export function ChatInput({
                 documentReadsRef.current.delete(controller);
                 documentReadIdsRef.current.delete(uploading.clientId!);
               }
+            } else if (isExcalidraw) {
+              const { prepareExcalidrawAttachment } = await import("@/lib/excalidraw-scene.mjs");
+              if (!currentRead()) return false;
+              const drawing = prepareExcalidrawAttachment(await f.text());
+              textContent = drawing.text;
+              extractionNote = drawing.note;
             } else textContent = await f.text();
             if (!currentRead()) return false;
             nextAttachments = composerStateRef.current.attachments;
@@ -1170,6 +1349,7 @@ export function ChatInput({
               extractionNote: extractionNote || undefined,
               pdf,
               status: "complete",
+              ...(isExcalidraw ? { fileType: "application/vnd.excalidraw+json" } : {}),
               ...(isDocument
                 ? {
                     name: `${f.name}.extracted.txt`,
@@ -1217,6 +1397,14 @@ export function ChatInput({
 
   const externalImageFiles = useRef(addFiles);
   externalImageFiles.current = addFiles;
+  // Text handed over with images (for example notes from the image canvas) appends to the draft.
+  const externalAppendText = useRef((text: string) => {
+    void text;
+  });
+  externalAppendText.current = (text: string) => {
+    const draft = composerStateRef.current.value;
+    onChange(draft.trim() ? `${draft.trimEnd()}\n\n${text}` : text);
+  };
   useEffect(() => {
     let mounted = true;
     const prepare = (event: Event) => {
@@ -1227,6 +1415,10 @@ export function ChatInput({
       if (!detail || typeof detail.accept !== "function") return;
       const context = attachmentContextRef.current;
       const scope = attachmentScopeRef.current;
+      detail.acceptText?.((text) => {
+        if (mounted && context === attachmentContextRef.current && typeof text === "string")
+          externalAppendText.current(text.slice(0, 4_000));
+      });
       detail.accept(async (file, isCurrent) => {
         const current = () =>
           mounted &&
@@ -1251,6 +1443,7 @@ export function ChatInput({
 
   const removeAttachment = (index: number) => {
     const attachment = attachments[index];
+    if (previewAttachment === attachment) closeAttachmentPreview();
     const id = attachment?.clientId;
     if (attachment?.localPaste) setRemovedPaste(attachment);
     if (id) documentReadIdsRef.current.get(id)?.abort();
@@ -1273,7 +1466,7 @@ export function ChatInput({
     if (disabled || !showAddMenu || !requireFileAccount()) return false;
     const current = composerStateRef.current;
     if (current.attachments.some((attachment) => attachment.clientId === paste.id)) return true;
-    if (current.attachments.length >= 2) {
+    if (fileSlotsUsed(current.attachments) >= 2) {
       setPasteOffer({
         ...paste,
         error: "Two files are already attached. Remove one or paste this text into the message.",
@@ -1291,6 +1484,7 @@ export function ChatInput({
         dataUrl: "",
         textContent: paste.text,
         localPaste: true,
+        pasteSummary: paste.summary,
         pasteOrigin: { original: paste.original, start: paste.start, end: paste.end },
         name: "pasted-text.txt",
         fileType: "text/plain",
@@ -1315,29 +1509,74 @@ export function ChatInput({
       // of individual characters. The canonical prompt still stores the URL.
       const plain = event.clipboardData.getData("text/plain");
       const target = event.target as HTMLElement;
-      const pastedToken = firstLinkPreviewToken(plain);
       if (
         !disabled &&
         target === ref.current &&
-        pastedToken &&
-        !activeAtomicLink &&
-        plain.length <= LOCAL_PASTE_THRESHOLD
+        !shouldCardPaste(plain) &&
+        firstLinkPreviewToken(plain)
       ) {
         event.preventDefault();
         const field = ref.current;
-        const start = field.selectionStart;
-        const end = field.selectionEnd;
-        const canonical = value.slice(0, start) + plain + value.slice(end);
-        setAtomicLinkRaw(pastedToken.raw);
-        onChange(canonical);
-        const position = start + plain.length - pastedToken.raw.length + 1;
-        window.requestAnimationFrame(() => {
-          if (ref.current) ref.current.setSelectionRange(position, position);
+        const start = canonicalComposerOffset(editor, field.selectionStart);
+        const end = canonicalComposerOffset(editor, field.selectionEnd);
+        const leadingSpace = /\S/u.test(value[start - 1] ?? "") && /^\S/u.test(plain) ? " " : "";
+        const trailingSpace = /\S/u.test(value[end] ?? "") && /\S$/u.test(plain) ? " " : "";
+        editComposerDraft(start, end, leadingSpace + plain + trailingSpace, {
+          completeLinks: true,
         });
         return;
       }
       // Native short-text paste remains untouched for other content.
-      if (disabled || !showAddMenu || plain.length <= LOCAL_PASTE_THRESHOLD) return;
+      if (disabled || !showAddMenu || !shouldCardPaste(plain)) return;
+      // Long text up to the typed-message limit becomes a "Pasted" card. It is message
+      // text, so guests can use it and it takes no file slot or upload allowance.
+      if (isFreePastedText(plain)) {
+        event.preventDefault();
+        const current = composerStateRef.current;
+        if (
+          current.attachments.filter((item) => item.pasted).length >= PASTED_TEXT_MAX_PER_MESSAGE
+        ) {
+          const message = `You can include up to ${PASTED_TEXT_MAX_PER_MESSAGE} pasted texts per message.`;
+          setUploadAnnouncement(message);
+          toast.error(message);
+          return;
+        }
+        const selectionPasteTarget = event.target as HTMLTextAreaElement | undefined;
+        const selectionTarget =
+          selectionPasteTarget?.tagName === "TEXTAREA" ? selectionPasteTarget : ref.current;
+        const start = selectionTarget?.selectionStart ?? current.value.length;
+        const end = selectionTarget?.selectionEnd ?? current.value.length;
+        // Pasted cards are never auto-saved to Library; they are message text.
+        const pasteId = crypto.randomUUID();
+        updateAttachments([
+          ...current.attachments,
+          {
+            clientId: pasteId,
+            source: "file_upload",
+            kind: "text_file",
+            dataUrl: "",
+            textContent: plain,
+            localPaste: true,
+            pasted: true,
+            pasteSummary: summarizeLocalPaste(plain),
+            pasteOrigin: {
+              original: current.value,
+              start:
+                selectionTarget === ref.current ? canonicalComposerOffset(editor, start) : start,
+              end: selectionTarget === ref.current ? canonicalComposerOffset(editor, end) : end,
+            },
+            name: "pasted-text.txt",
+            fileType: "text/plain",
+            size: utf8TextBytes(plain),
+            status: "complete",
+          },
+        ]);
+        setRemovedPaste(null);
+        setUploadAnnouncement(
+          "Long text pasted as a card. Select it to read or edit it, or put it back into the message.",
+        );
+        return;
+      }
       event.preventDefault();
       if (pasteOffer) {
         setUploadAnnouncement(
@@ -1350,12 +1589,14 @@ export function ChatInput({
         selectionPasteTarget?.tagName === "TEXTAREA" ? selectionPasteTarget : ref.current;
       try {
         const prepared = prepareLocalPaste(plain);
+        const start = selectionTarget?.selectionStart ?? value.length;
+        const end = selectionTarget?.selectionEnd ?? value.length;
         const paste = {
           ...prepared,
           id: crypto.randomUUID(),
           original: composerStateRef.current.value,
-          start: selectionTarget?.selectionStart ?? value.length,
-          end: selectionTarget?.selectionEnd ?? value.length,
+          start: selectionTarget === ref.current ? canonicalComposerOffset(editor, start) : start,
+          end: selectionTarget === ref.current ? canonicalComposerOffset(editor, end) : end,
         };
         if (generation !== pasteGenerationRef.current) return;
         setPasteOffer(paste);
@@ -1393,6 +1634,7 @@ export function ChatInput({
     setPasteOffer(null);
     setPastePreviewOpen(false);
     setPreviewAttachment(null);
+    setPasteEditDraft(null);
     setRemovedPaste(null);
     previewReturnToInputRef.current = true;
     setUploadAnnouncement("Exact pasted text restored to the message.");
@@ -1400,7 +1642,15 @@ export function ChatInput({
   };
 
   const undoPasteRemoval = () => {
-    if (!removedPaste || disabled || composerStateRef.current.attachments.length >= 2) return;
+    if (
+      !removedPaste ||
+      disabled ||
+      (removedPaste.pasted
+        ? composerStateRef.current.attachments.filter((item) => item.pasted).length >=
+          PASTED_TEXT_MAX_PER_MESSAGE
+        : fileSlotsUsed(composerStateRef.current.attachments) >= 2)
+    )
+      return;
     updateAttachments([...composerStateRef.current.attachments, removedPaste]);
     setRemovedPaste(null);
     setUploadAnnouncement("Pasted text attachment restored locally.");
@@ -1431,7 +1681,7 @@ export function ChatInput({
       toast.message(`${name} is already attached.`);
       return;
     }
-    if (attachments.length >= 2) {
+    if (fileSlotsUsed(attachments) >= 2) {
       setUploadAnnouncement("Remove an attachment before adding another.");
       toast.error("You can attach up to 2 files per message.");
       return;
@@ -1471,19 +1721,81 @@ export function ChatInput({
     );
   });
 
-  const renderRecentLibraryFiles = () => (
+  const sortedPickerFiles =
+    librarySort === "name"
+      ? [...visibleRecentLibraryFiles].sort((first, second) =>
+          (first.fileName || first.title).localeCompare(second.fileName || second.title),
+        )
+      : visibleRecentLibraryFiles;
+  const renderRecentLibraryFiles = (picker = false) => (
     <div className="kova-composer-library" aria-label="Saved Library files">
       {recentLibraryFiles.length > 0 || !recentLibraryLoading ? (
-        <label className="kova-composer-menu-search">
-          <Search aria-hidden="true" />
-          <span className="sr-only">Search Library files</span>
-          <input
-            value={recentQuery}
-            onChange={(event) => setRecentQuery(event.target.value)}
-            placeholder="Search Library files..."
-            className="w-full bg-transparent text-sm"
-          />
-        </label>
+        <div className="flex items-center gap-2">
+          <label className="kova-composer-menu-search flex-1">
+            <Search aria-hidden="true" />
+            <span className="sr-only">Search Library files</span>
+            <input
+              value={recentQuery}
+              onChange={(event) => setRecentQuery(event.target.value)}
+              placeholder={picker ? "Search Library" : "Search Library files..."}
+              className="w-full bg-transparent text-sm"
+            />
+          </label>
+          {picker && (
+            <>
+              <button
+                type="button"
+                className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-accent"
+                aria-label={libraryGrid ? "List view" : "Grid view"}
+                onClick={() => setLibraryGrid(!libraryGrid)}
+              >
+                {libraryGrid ? <ListIcon aria-hidden="true" /> : <Grid2X2 aria-hidden="true" />}
+              </button>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Library options"
+                    className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-accent"
+                  >
+                    <SettingsIcon aria-hidden="true" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" aria-label="Library options" className="z-[110] w-52">
+                  <fieldset className="grid gap-2 text-sm">
+                    <legend className="mb-2 text-muted-foreground">Sort files</legend>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        checked={librarySort === "recent"}
+                        onChange={() => setLibrarySort("recent")}
+                      />
+                      Most recent
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        checked={librarySort === "name"}
+                        onChange={() => setLibrarySort("name")}
+                      />
+                      Name
+                    </label>
+                  </fieldset>
+                  {onRecentLibraryRetry && (
+                    <button
+                      type="button"
+                      className="kova-library-refresh mt-3"
+                      onClick={onRecentLibraryRetry}
+                      disabled={recentLibraryLoading}
+                    >
+                      Refresh Library
+                    </button>
+                  )}
+                </PopoverContent>
+              </Popover>
+            </>
+          )}
+        </div>
       ) : null}
       {recentLibraryLoading ? (
         <div className="px-3 py-3 text-sm text-muted-foreground">Loading recent files…</div>
@@ -1505,8 +1817,14 @@ export function ChatInput({
           {recentQuery.trim() ? "No matching files." : "No saved files yet."}
         </div>
       ) : (
-        <div className="max-h-64 overflow-y-auto p-1">
-          {visibleRecentLibraryFiles.map((item) => {
+        <div
+          className={
+            picker
+              ? `max-h-[55dvh] overflow-y-auto p-1 ${libraryGrid ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "divide-y divide-border"}`
+              : "max-h-64 overflow-y-auto p-1"
+          }
+        >
+          {(picker ? sortedPickerFiles : visibleRecentLibraryFiles.slice(0, 12)).map((item) => {
             const name = item.fileName || item.title;
             return (
               <button
@@ -1556,9 +1874,9 @@ export function ChatInput({
 
   const renderComposerActions = (
     mobile: boolean,
-    section: "all" | "files" | "plugins" = "all",
+    section: "all" | "files" = "all",
     trigger: HTMLElement | null = plusTriggerRef.current,
-  ) => {
+  ): React.ReactNode => {
     const closeActions = () => {
       setPlusOpen(false);
       setUtilityMenu(null);
@@ -1571,24 +1889,10 @@ export function ChatInput({
     const openLibrary = () => {
       closeActions();
       if (!requireFileAccount(trigger)) return;
+      libraryReturnFocus.current = null;
       setLibraryOpen(true);
       onRecentLibraryRetry?.();
     };
-    if (section === "plugins") {
-      return (
-        <ComposerPluginList
-          userId={isLoaded ? (user?.id ?? null) : null}
-          authLoaded={isLoaded}
-          conversations={user ? savedConversations : []}
-          navigationBlocked={Boolean(value.length || attachments.length || isStreaming || disabled)}
-          onRequireSignIn={() => {
-            closeActions();
-            setSignInRequest({ description: "Sign in to manage your plugins.", trigger });
-          }}
-          onNavigate={closeActions}
-        />
-      );
-    }
     if (section === "files")
       return (
         <>
@@ -1651,6 +1955,26 @@ export function ChatInput({
           <span>Create an image</span>
           <small>Visualize anything</small>
         </button>
+        {(["docx", "pptx", "xlsx"] as const).map((format) => {
+          const Icon = { docx: FileText, pptx: PanelsTopLeft, xlsx: Table2 }[format];
+          return (
+            <button
+              key={format}
+              type="button"
+              aria-label={`Create ${chatOutputTypes[format].label}`}
+              className="kova-composer-action"
+              disabled={disabled || isStreaming || Boolean(activeVoiceMode)}
+              onClick={() => {
+                closeActions();
+                setTemplateFormat(format);
+              }}
+            >
+              <Icon className="kova-output-menu-icon" data-format={format} aria-hidden="true" />
+              <span>Create {chatOutputTypes[format].label}</span>
+              <small>Choose a starter template</small>
+            </button>
+          );
+        })}
         <button
           type="button"
           aria-label="Web search"
@@ -1671,11 +1995,7 @@ export function ChatInput({
           onClick={() => {
             closeActions();
             if (!requireFileAccount(trigger)) return;
-            projectTriggerRef.current = trigger;
-            projectAnchorRef.current = composerAnchorRef.current;
-            setStartProjectChat(true);
-            projectReturnUrlRef.current = window.location.href;
-            setProjectPickerOpen(true);
+            openProjectPicker(true, trigger);
           }}
         >
           <Folder aria-hidden="true" />
@@ -1684,6 +2004,7 @@ export function ChatInput({
         </button>
         <button
           type="button"
+          aria-label="Drawing"
           className="kova-composer-action"
           disabled={!isLoaded || disabled || isStreaming}
           onClick={() => {
@@ -1694,51 +2015,26 @@ export function ChatInput({
         >
           <Pencil aria-hidden="true" />
           <span>Drawing</span>
+          <small>Explain with a more visual approach</small>
         </button>
-        {mobile ? (
-          <button
-            type="button"
-            className="kova-composer-action"
-            onClick={() => pickFile(cameraRef)}
-          >
-            <Camera aria-hidden="true" />
-            <span>Camera</span>
-          </button>
-        ) : null}
-        {mobile ? (
-          <button type="button" className="kova-composer-action" onClick={() => pickFile(photoRef)}>
-            <ImageIcon aria-hidden="true" />
-            <span>Photos</span>
-          </button>
-        ) : null}
-        {user ? (
-          <ComposerPluginList
-            userId={user.id}
-            authLoaded={isLoaded}
-            conversations={savedConversations}
-            navigationBlocked={Boolean(
-              value.length || attachments.length || isStreaming || disabled,
-            )}
-            onNavigate={closeActions}
-            inline
-          />
-        ) : null}
       </div>
     );
   };
 
-  useEffect(() => {
-    const openFromHeader = (event: Event) => {
-      const detail = (event as CustomEvent<{ trigger?: HTMLElement }>).detail;
-      contextTriggerRef.current = detail?.trigger ?? null;
-      contextReturnToInputRef.current = false;
-      contextSwitchingDialogRef.current = false;
-      contextReturnUrlRef.current = window.location.href;
-      setContextOpen(true);
-    };
-    window.addEventListener("kova-open-message-context", openFromHeader);
-    return () => window.removeEventListener("kova-open-message-context", openFromHeader);
-  }, []);
+  useImperativeHandle(activityComposerRef, () => ({
+    addFiles(trigger) {
+      if (!disabled && !isStreaming && requireFileAccount(trigger)) fileRef.current?.click();
+    },
+    openLibrary(trigger) {
+      if (disabled || isStreaming || !requireFileAccount(trigger)) return;
+      libraryReturnFocus.current = trigger;
+      setLibraryOpen(true);
+      onRecentLibraryRetry?.();
+    },
+    openTemplates(format) {
+      if (!disabled && !isStreaming && !activeVoiceMode) setTemplateFormat(format);
+    },
+  }));
 
   const attachmentState = (attachment: PendingAttachment) =>
     attachment.status === "failed"
@@ -1754,10 +2050,16 @@ export function ChatInput({
               ? "Partial text · inspect page results"
               : "Ready"
             : "Queued";
+  const paidModelPicker =
+    userTier !== "free" &&
+    canChangeAgent &&
+    hostedModel &&
+    onHostedModelChange &&
+    mode &&
+    onModeChange;
   const canSubmit =
     !pasteOffer &&
     !disabled &&
-    !sendDisabled &&
     online &&
     Boolean(value.trim() || validAttachmentInstruction) &&
     !blockedAttachmentMessage;
@@ -1822,20 +2124,339 @@ export function ChatInput({
   const previewText = pastePreviewOpen ? pasteOffer?.text : previewAttachment?.textContent;
   const textWindow =
     previewText === undefined ? null : attachmentPreviewWindow(previewText, previewOffset);
-  const hasDraft = Boolean(value.trim() || attachments.length || pasteOffer);
-  const linkPreviewToken = firstLinkPreviewToken(value);
-  const linkPreviewUrl = linkPreviewToken?.url ?? null;
-  const removeLinkPreview = () => {
-    if (!linkPreviewToken || disabled) return;
-    setAtomicLinkRaw(null);
-    onChange(value.slice(0, linkPreviewToken.start) + value.slice(linkPreviewToken.end));
-    window.requestAnimationFrame(() => ref.current?.focus());
+  const previewImage = previewAttachment?.kind === "image" ? previewAttachment.dataUrl : null;
+  const useTypedPreview =
+    !!previewAttachment &&
+    !previewAttachment.pdf &&
+    !previewAttachment.localPaste &&
+    !pastePreviewOpen;
+  const typedSource: FilePreviewSource | null = !useTypedPreview
+    ? null
+    : previewAttachment.kind === "library_file"
+      ? libraryPreview.source
+      : previewAttachment.status === "complete"
+        ? {
+            name: previewAttachment.name,
+            mimeType: previewAttachment.fileType,
+            size: previewAttachment.size,
+            text: previewAttachment.textContent,
+            imageUrl: previewAttachment.kind === "image" ? previewAttachment.dataUrl : null,
+            textKind: /\.extracted\.txt$/iu.test(previewAttachment.name) ? "extracted" : "original",
+          }
+        : null;
+  const previewName = pastePreviewOpen
+    ? pasteOffer?.summary
+    : (previewAttachment?.pasteSummary ?? previewAttachment?.name);
+  const attachmentPreviewRef = useRef(previewAttachment);
+  attachmentPreviewRef.current = previewAttachment;
+  const previewOpenRef = useRef(previewAttachment !== null || pastePreviewOpen);
+  previewOpenRef.current = previewAttachment !== null || pastePreviewOpen;
+  const typedPreviewAllowed = (signal: AbortSignal) =>
+    !signal.aborted &&
+    attachmentPreviewRef.current === previewAttachment &&
+    previewState?.identity === attachmentContextRef.current;
+  const copyTypedPreview = async (signal: AbortSignal) => {
+    signal.throwIfAborted();
+    if (!typedPreviewAllowed(signal) || typeof typedSource?.text !== "string") return;
+    await navigator.clipboard.writeText(typedSource.text);
+    if (typedPreviewAllowed(signal)) toast.success("Text copied");
   };
+  const downloadTypedPreview = async (signal: AbortSignal) => {
+    signal.throwIfAborted();
+    if (!typedPreviewAllowed(signal) || !typedSource) return;
+    if (previewImage) {
+      await downloadChatImage(previewImage, () => typedPreviewAllowed(signal));
+      return;
+    }
+    if (typeof typedSource.text !== "string") return;
+    const name =
+      typedSource.textKind === "extracted" && !/\.txt$/iu.test(typedSource.name)
+        ? `${typedSource.name}.extracted.txt`
+        : typedSource.name;
+    const url = URL.createObjectURL(
+      new Blob([typedSource.text], { type: "text/plain;charset=utf-8" }),
+    );
+    try {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name.replace(/[\\/\p{Cc}]/gu, "_").slice(0, 240) || "text.txt";
+      if (typedPreviewAllowed(signal)) link.click();
+    } finally {
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    }
+  };
+  const runPreviewImageAction = async (
+    action: (src: string, allowed: () => boolean) => Promise<unknown>,
+  ) => {
+    if (!previewImage) return;
+    const allowed = () => attachmentPreviewRef.current === previewAttachment;
+    try {
+      await action(previewImage, allowed);
+    } catch (error) {
+      if (allowed()) toast.error(error instanceof Error ? error.message : "Image action failed.");
+    }
+  };
+  const closeAttachmentPreview = () => {
+    attachmentPreviewRef.current = null;
+    previewOpenRef.current = false;
+    setPreviewAttachment(null);
+    setPastePreviewOpen(false);
+    setPasteEditDraft(null);
+    setPreviewOffset(0);
+    setPreviewFullscreen(false);
+  };
+  const savePastedEdit = () => {
+    const target = previewAttachment;
+    const draft = pasteEditDraft;
+    if (!target || draft === null || disabled) return;
+    const current = composerStateRef.current.attachments;
+    const index = current.indexOf(target);
+    if (index < 0) return closeAttachmentPreview();
+    if (!draft.trim()) {
+      closeAttachmentPreview();
+      removeAttachment(index);
+      return;
+    }
+    if (target.pasted && draft.length > PASTED_TEXT_MAX_CHARACTERS) {
+      const message = `Pasted text can be up to ${PASTED_TEXT_MAX_CHARACTERS.toLocaleString()} characters. Shorten it or attach it as a file.`;
+      setUploadAnnouncement(message);
+      toast.error(message);
+      return;
+    }
+    const updated: PendingAttachment = {
+      ...target,
+      textContent: draft,
+      pasteSummary: summarizeLocalPaste(draft),
+      size: utf8TextBytes(draft),
+    };
+    updateAttachments(current.map((item, position) => (position === index ? updated : item)));
+    setPreviewAttachment(updated);
+    setPasteEditDraft(null);
+    setUploadAnnouncement("Pasted text updated.");
+  };
+  const hasDraft = Boolean(value.trim() || attachments.length || pasteOffer);
+
+  const mediaTiles = new Map<string, ReactNode>();
+  attachments.forEach((attachment, index) => {
+    if (attachment.kind === "text_file" && attachment.localPaste && attachment.textContent) {
+      // Long pastes are square cards that sit with photos at the front of the composer.
+      const pastedText = attachment.textContent;
+      mediaTiles.set(
+        `photo:paste:${attachment.clientId ?? index}`,
+        <li className="spec400-pasted-item" data-kind="pasted" data-status={attachment.status}>
+          <PastedTextCard
+            text={pastedText}
+            summary={attachment.pasteSummary}
+            inspectLabel={`Inspect ${attachment.name}`}
+            removeLabel={`Remove ${attachment.name}`}
+            status={attachment.status}
+            disabled={disabled}
+            onOpen={(trigger) => {
+              previewTriggerRef.current = trigger;
+              previewReturnToInputRef.current = false;
+              setPreviewOffset(0);
+              setPasteEditDraft(null);
+              setPreviewAttachment(attachment);
+            }}
+            onEdit={(trigger) => {
+              previewTriggerRef.current = trigger;
+              previewReturnToInputRef.current = false;
+              setPreviewOffset(0);
+              setPasteEditDraft(pastedText);
+              setPreviewAttachment(attachment);
+            }}
+            onRemove={() => removeAttachment(index)}
+          />
+        </li>,
+      );
+      return;
+    }
+    const isPhoto = attachment.kind === "image";
+    const group = isPhoto ? "photo" : "file";
+    const fileDetails = [
+      attachment.localPaste && "Local",
+      attachment.pdf &&
+        `${attachment.pdf.pageCount} ${attachment.pdf.pageCount === 1 ? "page" : "pages"}`,
+      attachment.pdf &&
+        attachment.status === "complete" &&
+        attachment.pdf.pages.some((page) => page.status === "failed") &&
+        "partial text",
+      attachment.selectedPdfPages &&
+        `Selected: ${formatPdfPageNumbers(attachment.selectedPdfPages)}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    mediaTiles.set(
+      `${group}:${attachment.clientId ?? `${attachment.name}:${index}`}`,
+      <li
+        className={
+          isPhoto
+            ? "spec400-attachment-chip"
+            : "spec400-attachment-chip spec400-composer-card spec400-file-preview-card"
+        }
+        data-status={attachment.status}
+        data-kind={attachment.kind}
+      >
+        <button
+          type="button"
+          className="spec400-chip-inspect"
+          data-attachment-preview-trigger=""
+          aria-label={`Inspect ${attachment.name}`}
+          aria-description={attachment.pasteSummary}
+          title={[
+            attachment.pasteSummary ?? attachment.name,
+            attachmentState(attachment),
+            fileDetails,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          onClick={(event) => {
+            previewTriggerRef.current = event.currentTarget;
+            previewReturnToInputRef.current = false;
+            setPreviewOffset(0);
+            setPreviewFullscreen(false);
+            setPreviewAttachment(attachment);
+          }}
+        >
+          {isPhoto ? (
+            <>
+              {attachment.dataUrl && (
+                <img
+                  className="spec400-attachment-thumb"
+                  src={attachment.dataUrl}
+                  alt=""
+                  decoding="async"
+                  aria-hidden="true"
+                />
+              )}
+              {attachment.status === "uploading" ? (
+                <Loader2
+                  className="spec400-attachment-image-state animate-spin"
+                  aria-hidden="true"
+                />
+              ) : attachment.status === "failed" ? (
+                <AlertCircle className="spec400-attachment-image-state" aria-hidden="true" />
+              ) : null}
+            </>
+          ) : attachment.status === "uploading" ? (
+            <Loader2 className="animate-spin" aria-hidden="true" />
+          ) : attachment.status === "failed" ? (
+            <AlertCircle aria-hidden="true" />
+          ) : (
+            <FileAttachmentThumbnail
+              source={{
+                name: attachment.name,
+                mimeType: attachment.fileType,
+                size: attachment.size,
+                text: attachment.textContent,
+              }}
+            />
+          )}
+          {isPhoto ? (
+            <span className="sr-only">{attachment.name}</span>
+          ) : (
+            <span className="spec400-chip-labels">
+              <span className="spec400-chip-name">
+                {attachment.pasteSummary ?? attachment.name}
+              </span>
+              {fileDetails && <small>{fileDetails}</small>}
+            </span>
+          )}
+          <span className="sr-only">{attachmentState(attachment)}</span>
+        </button>
+        <button
+          type="button"
+          className="spec400-chip-remove"
+          aria-label={`Remove ${attachment.name}`}
+          onClick={() => removeAttachment(index)}
+        >
+          <X aria-hidden="true" />
+        </button>
+      </li>,
+    );
+  });
+  if (pasteOffer) {
+    mediaTiles.set(
+      `file:pending:${pasteOffer.id}`,
+      <li className="spec400-attachment-chip spec400-composer-card" data-status="pending">
+        <button
+          type="button"
+          className="spec400-chip-inspect"
+          data-attachment-preview-trigger=""
+          aria-label="Inspect pending pasted text"
+          aria-description={pasteOffer.summary}
+          title={pasteOffer.summary}
+          onClick={(event) => {
+            previewTriggerRef.current = event.currentTarget;
+            previewReturnToInputRef.current = false;
+            setPreviewOffset(0);
+            setPastePreviewOpen(true);
+          }}
+        >
+          <FileText aria-hidden="true" />
+          <span className="spec400-chip-labels">
+            <span className="spec400-chip-name">{pasteOffer.summary}</span>
+            <small>Not attached</small>
+          </span>
+        </button>
+        <button
+          type="button"
+          className="spec400-chip-remove"
+          aria-label="Remove pending pasted text"
+          onClick={() => {
+            setPasteOffer(null);
+            setPastePreviewOpen(false);
+            window.requestAnimationFrame(() => ref.current?.focus());
+          }}
+        >
+          <X aria-hidden="true" />
+        </button>
+      </li>,
+    );
+  }
+  const linkCounts = new Map<string, number>();
+  for (const link of previewLinks) {
+    const occurrence = linkCounts.get(link.raw) ?? 0;
+    linkCounts.set(link.raw, occurrence + 1);
+    mediaTiles.set(
+      `link:${link.raw}:${occurrence}`,
+      <li className="spec400-composer-link spec400-composer-card">
+        <LinkPreviewChip
+          url={link.url}
+          placement="composer"
+          onRemove={() => {
+            if (disabled) return;
+            editComposerDraft(link.start, link.end, "");
+            window.requestAnimationFrame(() => ref.current?.focus());
+          }}
+        />
+      </li>,
+    );
+  }
+  // Preserve insertion order within each group while keeping photos at the front.
+  const mediaContext = attachmentContextRef.current;
+  const previousMediaOrder =
+    mediaOrderRef.current?.context === mediaContext ? mediaOrderRef.current.keys : [];
+  const mediaKeys = [
+    ...previousMediaOrder.filter((key) => mediaTiles.has(key)),
+    ...Array.from(mediaTiles.keys()).filter((key) => !previousMediaOrder.includes(key)),
+  ];
+  const mediaOrder = ["photo:", "file:", "link:"].flatMap((prefix) =>
+    mediaKeys.filter((key) => key.startsWith(prefix)),
+  );
+  const photoCount = attachments.filter(
+    (attachment) =>
+      attachment.kind === "image" || (attachment.kind === "text_file" && attachment.localPaste),
+  ).length;
+  useEffect(() => {
+    mediaOrderRef.current = { context: mediaContext, keys: mediaOrder };
+  });
 
   return (
     <div
       className="spec400-chat-input"
       data-composer-surface={surface}
+      data-voice-active={activeVoiceMode === "voice" || undefined}
       data-signed-in={isLoaded && user ? "true" : undefined}
       style={isMobileLayout && kbOffset > 0 ? { paddingBottom: `${kbOffset + 8}px` } : undefined}
       onPaste={handlePaste}
@@ -1850,6 +2471,71 @@ export function ChatInput({
           Offline. Your draft is preserved. Reconnect to send.
         </p>
       )}
+      {templateFormat && !isStreaming && !disabled && !activeVoiceMode && (
+        <ChatOutputTemplates
+          key={templateFormat}
+          format={templateFormat}
+          userKey={user?.id ?? null}
+          onClose={() => {
+            setTemplateFormat(null);
+            ref.current?.focus();
+          }}
+          onChoose={(template, instructions) => {
+            const prompt = chatOutputPrompt(templateFormat, template, instructions);
+            onChange(value.trim() ? `${value.trimEnd()}\n\n${prompt}` : prompt);
+            setTemplateFormat(null);
+            window.requestAnimationFrame(() => ref.current?.focus());
+          }}
+        />
+      )}
+      <ComposerVoiceDialog
+        open={activeVoiceMode !== null}
+        inlineDictation
+        autoStartVoice
+        mode={activeVoiceMode ?? "dictate"}
+        chatMode={mode}
+        onOpenChange={(open) => {
+          if (!open && voiceMountedRef.current && voiceIdentityRef.current === voiceScope)
+            setVoiceOpenMode(null);
+        }}
+        userId={isLoaded ? (user?.id ?? null) : null}
+        contextKey={voiceContextKey}
+        disabled={disabled || !online}
+        isStreaming={isStreaming}
+        latestAssistantText={latestAssistantText}
+        latestAssistantReply={latestAssistantReply}
+        conversationModelControl={
+          <ComposerModelStatus visible={showModelStatus && isLoaded && Boolean(user)} />
+        }
+        onTranscript={acceptVoiceTranscript}
+        onVoiceSubmit={onVoiceSubmit ? submitVoiceTranscript : undefined}
+        onVoicePlaybackProgress={onVoicePlaybackProgress}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (
+            !voiceMountedRef.current ||
+            voiceIdentityRef.current !== voiceScope ||
+            voiceCallbacksRef.current.disabled
+          )
+            return;
+          const invoker = voiceTriggerRef.current;
+          restoreDialogFocus(
+            voiceDraftAppliedRef.current || invoker?.hidden
+              ? ref.current
+              : (invoker ?? ref.current),
+            voiceReturnUrlRef.current,
+          );
+        }}
+      />
+      <HomeAutocompleteHost
+        anchor={composerAnchorRef}
+        enabled={surface === "empty"}
+        owner={isLoaded ? (user?.id ?? null) : null}
+        draft={value}
+        conversations={user ? savedConversations : []}
+        personalize={homeSuggestions}
+        onPick={onChange}
+      />
       <div
         ref={composerAnchorRef}
         className="spec400-composer"
@@ -1857,6 +2543,7 @@ export function ChatInput({
         data-chat-image-context={attachmentContext}
         data-ui-reference="chatgpt-composer"
         data-has-draft={hasDraft ? "true" : "false"}
+        data-has-text={value.length > 0 ? "true" : "false"}
         data-long-draft={longDraft || undefined}
         data-focus-origin={composerFocusOrigin}
         onPointerDownCapture={() => setComposerFocusOrigin("pointer")}
@@ -1864,161 +2551,112 @@ export function ChatInput({
           if (event.key === "Tab") setComposerFocusOrigin("keyboard");
         }}
       >
-        {(attachments.length > 0 || pasteOffer) && (
-          <ul className="spec400-attachment-chips" aria-label="Attachments">
-            {attachments.map((attachment, index) => (
-              <li
-                key={attachment.clientId ?? `${attachment.name}:${index}`}
-                className="spec400-attachment-chip"
-                data-status={attachment.status}
+        <div className="contents spec400-composer-content">
+          {mediaOrder.length > 0 && (
+            <ul
+              className="spec400-composer-media"
+              data-photo-count={photoCount}
+              aria-label="Attachments"
+            >
+              {mediaOrder.map((key) => (
+                <Fragment key={key}>{mediaTiles.get(key)}</Fragment>
+              ))}
+            </ul>
+          )}
+          <div className="spec400-input-region">
+            <textarea
+              ref={ref}
+              value={editor.text}
+              onInput={(event) => {
+                // Consume the browser's input event directly. The change-event
+                // value tracker can miss the first edit during Firefox startup.
+                const field = event.currentTarget;
+                const text = field.value;
+                const caret = field.selectionStart;
+                setSlashDismissed(false);
+                setSlashModels(false);
+                setSlashIndex(0);
+                updateComposerText(text, caret);
+              }}
+              onKeyDown={handleKey}
+              disabled={disabled}
+              onCompositionStart={() => {
+                composingRef.current = true;
+              }}
+              onCompositionEnd={() => {
+                composingRef.current = false;
+              }}
+              placeholder={placeholder ?? t("Work with KovaGPT")}
+              rows={1}
+              spellCheck
+              autoComplete="off"
+              autoCorrect="on"
+              autoCapitalize="sentences"
+              enterKeyHint={
+                effectiveSendOnEnter && !isMobileLayout && !isCoarsePointer ? "send" : "enter"
+              }
+              className="spec400-composer-input"
+              aria-label="Message KovaGPT"
+              aria-keyshortcuts={
+                isMobileLayout
+                  ? undefined
+                  : effectiveSendOnEnter
+                    ? "Enter Control+Enter Meta+Enter"
+                    : "Control+Enter Meta+Enter"
+              }
+            />
+            <button
+              ref={expandTriggerRef}
+              type="button"
+              className="spec400-expand-input"
+              aria-label="Expand input"
+              title="Expand input"
+              disabled={disabled}
+              onClick={() => setExpanded(true)}
+            >
+              <ExpandViewIcon />
+            </button>
+          </div>
+          {projectContext && (
+            <div
+              className="spec400-inline-project-context flex min-w-0 flex-wrap gap-2 px-3"
+              data-desktop-tray={
+                (showResources &&
+                  showChooseProject &&
+                  showAddMenu &&
+                  activeVoiceMode !== "dictate") ||
+                undefined
+              }
+            >
+              <button
+                type="button"
+                className="spec400-selected-tool min-w-0"
+                disabled={isStreaming}
+                onClick={() => onProjectContext?.(null)}
+                aria-label={`Remove project ${projectContext.name}`}
               >
-                <button
-                  type="button"
-                  className="spec400-chip-inspect"
-                  aria-label={`Inspect ${attachment.name}`}
-                  title={`${attachment.name} · ${attachmentState(attachment)}`}
-                  onClick={(event) => {
-                    previewTriggerRef.current = event.currentTarget;
-                    previewReturnToInputRef.current = false;
-                    setPreviewOffset(0);
-                    setPreviewAttachment(attachment);
-                  }}
-                >
-                  {attachment.status === "uploading" ? (
-                    <Loader2 className="animate-spin" aria-hidden="true" />
-                  ) : attachment.status === "failed" ? (
-                    <AlertCircle aria-hidden="true" />
-                  ) : attachment.kind === "image" ? (
-                    <ImageIcon aria-hidden="true" />
-                  ) : (
-                    <FileText aria-hidden="true" />
-                  )}
-                  <span className="spec400-chip-name">{attachment.name}</span>
-                  <span className="sr-only">{attachmentState(attachment)}</span>
-                  {attachment.localPaste && <small>Local</small>}
-                  {attachment.pdf && (
-                    <small>
-                      {attachment.pdf.pageCount} {attachment.pdf.pageCount === 1 ? "page" : "pages"}
-                      {attachment.status === "complete" &&
-                      attachment.pdf.pages.some((page) => page.status === "failed")
-                        ? " · partial text"
-                        : ""}
-                    </small>
-                  )}
-                  {attachment.selectedPdfPages && (
-                    <small>Selected: {formatPdfPageNumbers(attachment.selectedPdfPages)}</small>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  className="spec400-chip-remove"
-                  aria-label={`Remove ${attachment.name}`}
-                  onClick={() => removeAttachment(index)}
-                >
-                  <X aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-            {pasteOffer && (
-              <li className="spec400-attachment-chip" data-status="pending">
-                <button
-                  type="button"
-                  className="spec400-chip-inspect"
-                  aria-label="Inspect pending pasted text"
-                  onClick={(event) => {
-                    previewTriggerRef.current = event.currentTarget;
-                    previewReturnToInputRef.current = false;
-                    setPreviewOffset(0);
-                    setPastePreviewOpen(true);
-                  }}
-                >
-                  <FileText aria-hidden="true" />
-                  <span className="spec400-chip-name">pasted-text.txt</span>
-                  <small>Not attached</small>
-                </button>
-                <button
-                  type="button"
-                  className="spec400-chip-remove"
-                  aria-label="Remove pending pasted text"
-                  onClick={() => {
-                    setPasteOffer(null);
-                    setPastePreviewOpen(false);
-                    window.requestAnimationFrame(() => ref.current?.focus());
-                  }}
-                >
-                  <X aria-hidden="true" />
-                </button>
-              </li>
-            )}
-          </ul>
-        )}
-        {linkPreviewUrl && (
-          <LinkPreviewChip url={linkPreviewUrl} placement="composer" onRemove={removeLinkPreview} />
-        )}
-        <div className="spec400-input-region">
-          <textarea
-            ref={ref}
-            value={visibleComposerValue}
-            onChange={(event) => {
-              setSlashDismissed(false);
-              setSlashModels(false);
-              setSlashIndex(0);
-              updateComposerText(event.target.value);
-            }}
-            onKeyDown={handleKey}
-            disabled={disabled}
-            onCompositionStart={() => {
-              composingRef.current = true;
-            }}
-            onCompositionEnd={() => {
-              composingRef.current = false;
-            }}
-            placeholder={placeholder ?? "Work with KovaGPT"}
-            rows={1}
-            spellCheck
-            autoComplete="off"
-            autoCorrect="on"
-            autoCapitalize="sentences"
-            enterKeyHint={
-              effectiveSendOnEnter && !isMobileLayout && !isCoarsePointer ? "send" : "enter"
-            }
-            className="spec400-composer-input"
-            aria-label="Message KovaGPT"
-            aria-keyshortcuts={
-              isMobileLayout
-                ? undefined
-                : effectiveSendOnEnter
-                  ? "Enter Control+Enter Meta+Enter"
-                  : "Control+Enter Meta+Enter"
-            }
-          />
-          <button
-            ref={expandTriggerRef}
-            type="button"
-            className="spec400-expand-input"
-            aria-label="Expand input"
-            title="Expand input"
-            disabled={disabled}
-            onClick={() => setExpanded(true)}
-          >
-            <ExpandViewIcon />
-          </button>
-        </div>
-        {showAddMenu && selectedToolOption && ActiveToolIcon && onToolSelect && (
-          <button
-            type="button"
-            className="spec400-selected-tool"
-            disabled={disabled || isStreaming}
-            onClick={() => chooseTool(selectedToolOption)}
-            aria-label={`Remove ${selectedToolOption.label}`}
-          >
-            <ActiveToolIcon aria-hidden="true" />
-            {selectedToolOption.label}
-            <X aria-hidden="true" />
-          </button>
-        )}
-        <div aria-live="polite" className="sr-only">
-          {uploadAnnouncement}
+                <Folder aria-hidden="true" />
+                <span className="truncate">{projectContext.name}</span>
+                <X aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {showAddMenu && selectedToolOption && ActiveToolIcon && onToolSelect && (
+            <button
+              type="button"
+              className="spec400-selected-tool"
+              disabled={disabled || isStreaming}
+              onClick={() => chooseTool(selectedToolOption)}
+              aria-label={`Remove ${selectedToolOption.label}`}
+            >
+              <ActiveToolIcon aria-hidden="true" />
+              {selectedToolOption.label}
+              <X aria-hidden="true" />
+            </button>
+          )}
+          <div aria-live="polite" className="sr-only">
+            {uploadAnnouncement}
+          </div>
         </div>
         <div className="spec400-composer-toolbar" role="group" aria-label="Message tools">
           <div className="spec400-composer-tools">
@@ -2027,28 +2665,8 @@ export function ChatInput({
               aria-label="Choose files"
               disabled={disabled || isStreaming || !isLoaded || !user}
               type="file"
-              accept="image/*,text/*,.pdf,.docx,.xlsx,.pptx,.md,.markdown,.csv,.tsv,.json,.jsonl,.yml,.yaml,.toml,.xml,.html,.htm,.css,.scss,.less,.js,.jsx,.ts,.tsx,.mjs,.cjs,.py,.rb,.go,.rs,.java,.kt,.swift,.c,.h,.cc,.cpp,.hpp,.cs,.php,.sql,.sh,.bash,.env,.log,.srt,.vtt"
+              accept="image/*,text/*,.pdf,.docx,.xlsx,.pptx,.excalidraw,.md,.markdown,.csv,.tsv,.json,.jsonl,.yml,.yaml,.toml,.xml,.html,.htm,.css,.scss,.less,.js,.jsx,.ts,.tsx,.mjs,.cjs,.py,.rb,.go,.rs,.java,.kt,.swift,.c,.h,.cc,.cpp,.hpp,.cs,.php,.sql,.sh,.bash,.env,.log,.srt,.vtt"
               multiple
-              hidden
-              onChange={onFileChange}
-            />
-            <input
-              ref={photoRef}
-              aria-label="Choose photos"
-              disabled={disabled || isStreaming || !isLoaded || !user}
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              onChange={onFileChange}
-            />
-            <input
-              ref={cameraRef}
-              aria-label="Take a photo"
-              disabled={disabled || isStreaming || !isLoaded || !user}
-              type="file"
-              accept="image/*"
-              capture="environment"
               hidden
               onChange={onFileChange}
             />
@@ -2057,10 +2675,12 @@ export function ChatInput({
                 open={plusOpen}
                 onOpenChange={(next) => {
                   setPlusOpen(next);
-                  if (next) setSlashDismissed(true);
+                  if (next) {
+                    setSlashDismissed(true);
+                  }
                 }}
               >
-                <PopoverAnchor virtualRef={composerAnchorRef} />
+                <PopoverAnchor virtualRef={isMobileLayout ? mobileMenuAnchor : composerAnchorRef} />
                 <PopoverTrigger asChild>
                   <button
                     ref={plusTriggerRef}
@@ -2071,22 +2691,26 @@ export function ChatInput({
                     title="Add files and tools"
                     aria-haspopup="dialog"
                     aria-expanded={plusOpen}
+                    onClick={(event) => {
+                      plusOpenedByKeyboardRef.current = event.detail === 0;
+                    }}
                   >
                     <Plus aria-hidden="true" />
                     <span className="sr-only">Attach</span>
                   </button>
                 </PopoverTrigger>
                 <PopoverContent
+                  ref={addMenuRef}
                   role="dialog"
                   aria-label="Attach files and tools"
                   className="kova-composer-menu spec400-attach-menu kova-composer-full-menu"
                   side={longDraft ? "top" : "bottom"}
-                  align="start"
+                  align={isMobileLayout ? "center" : "start"}
                   sideOffset={5}
                   collisionPadding={8}
                   onKeyDown={handleMenuKeyDown}
                   onOpenAutoFocus={(event) => {
-                    if (isMobileLayout) event.preventDefault();
+                    if (isMobileLayout && !plusOpenedByKeyboardRef.current) event.preventDefault();
                   }}
                   onCloseAutoFocus={(event) => {
                     if (
@@ -2105,107 +2729,170 @@ export function ChatInput({
             )}
           </div>
           <div className="spec400-composer-trailing">
-            {userTier !== "free" && canChangeAgent && hostedModel && onHostedModelChange ? (
+            {userTier !== "free" &&
+            canChangeAgent &&
+            hostedModel &&
+            onHostedModelChange &&
+            mode &&
+            onModeChange ? (
               <ConsumerModelSelector
                 value={hostedModel}
                 onChange={onHostedModelChange}
+                recommendedSelection={recommendedModelSelection}
+                mode={mode}
+                onModeChange={onModeChange}
                 tier={userTier}
+                intelligenceOpen={mobileIntelligenceOpen}
+                onIntelligenceOpenChange={setMobileIntelligenceOpen}
                 disabled={disabled}
               />
-            ) : null}
-            {canChangeAgent && mode && onModeChange ? (
+            ) : canChangeAgent && mode && onModeChange ? (
               <ModelSelector
                 mode={mode}
                 onChange={onModeChange}
                 userTier={userTier}
-                modelLabel={CONSUMER_MODELS.find((model) => model.id === hostedModel)?.label}
+                modelLabel={
+                  CONSUMER_MODELS.find(
+                    (model) =>
+                      model.id === (userTier === "free" ? DEFAULT_CONSUMER_MODEL : hostedModel),
+                  )?.label
+                }
                 compact
               />
             ) : (
               <ComposerModelStatus visible={showModelStatus && isLoaded && Boolean(user)} />
             )}
-            <button
-              type="button"
-              ref={dictationTriggerRef}
-              data-testid="dictate-button"
-              className="spec400-toolbar-button spec400-toolbar-icon kova-dictation-button"
-              aria-label="Type with voice"
-              aria-controls="kova-inline-dictation"
-              aria-expanded={activeVoiceMode === "dictate"}
-              disabled={disabled || isStreaming || !isLoaded || !online}
-              title="Type with voice"
-              onClick={(event) => openVoice("dictate", event.currentTarget)}
-            >
-              <Mic aria-hidden="true" />
-              <span className="sr-only">Type with voice</span>
-            </button>
-            <button
-              type="button"
-              data-testid="voice-button"
-              className="spec400-send-button spec400-primary-voice"
-              hidden={hasDraft || isStreaming}
-              aria-label="Voice"
-              aria-haspopup="dialog"
-              aria-expanded={activeVoiceMode === "voice"}
-              disabled={
-                disabled ||
-                isStreaming ||
-                !isLoaded ||
-                !user ||
-                !online ||
-                !onVoiceSubmit ||
-                voiceOpeningBlocked
-              }
-              title={
-                onVoiceSubmit
-                  ? "Start a voice conversation"
-                  : "Voice conversations require a saved chat"
-              }
-              onClick={(event) => openVoice("voice", event.currentTarget)}
-            >
-              <AudioLines aria-hidden="true" />
-              <span className="sr-only">Voice</span>
-            </button>
-            {isStreaming ? (
+            <div className="spec400-composer-speech-actions">
               <button
                 type="button"
-                onPointerDown={(event) => {
-                  // Keep keyboard/viewport geometry stable until this click lands.
-                  if (event.button === 0) event.preventDefault();
-                }}
-                onClick={onStop}
-                className="spec400-send-button"
-                aria-label="Stop generating"
-                data-testid="stop-button"
+                ref={dictationTriggerRef}
+                data-testid="dictate-button"
+                className="spec400-toolbar-button spec400-toolbar-icon kova-dictation-button"
+                aria-label="Type with voice"
+                aria-controls="kova-inline-dictation"
+                aria-expanded={activeVoiceMode === "dictate"}
+                disabled={
+                  disabled || isStreaming || !isLoaded || !online || activeVoiceMode === "voice"
+                }
+                title="Type with voice"
+                onClick={(event) => openVoice("dictate", event.currentTarget)}
               >
-                <Square aria-hidden="true" />
-                <span>Stop</span>
+                <Mic aria-hidden="true" />
+                <span className="sr-only">Type with voice</span>
               </button>
-            ) : (
               <button
                 type="button"
-                onPointerDown={(event) => {
-                  if (event.button === 0) event.preventDefault();
-                }}
-                disabled={!canSubmit}
-                onClick={triggerSubmit}
-                className="spec400-send-button"
-                hidden={!hasDraft}
-                aria-label="Send message"
-                data-testid="send-button"
+                data-testid="voice-button"
+                className="spec400-send-button spec400-primary-voice"
+                hidden={activeVoiceMode !== "voice" && (hasDraft || isStreaming)}
+                aria-label={activeVoiceMode === "voice" ? "Stop voice" : "Voice"}
+                aria-controls={activeVoiceMode === "voice" ? "kova-inline-voice" : undefined}
+                aria-expanded={activeVoiceMode === "voice"}
+                disabled={
+                  activeVoiceMode !== "voice" &&
+                  (disabled ||
+                    isStreaming ||
+                    !isLoaded ||
+                    !user ||
+                    !online ||
+                    !onVoiceSubmit ||
+                    voiceOpeningBlocked)
+                }
                 title={
-                  disabled
-                    ? "Messaging is unavailable"
-                    : sendDisabled
-                      ? "Getting this chat ready…"
+                  activeVoiceMode === "voice"
+                    ? "Stop voice"
+                    : onVoiceSubmit
+                      ? "Start a voice conversation"
+                      : "Voice conversations require a saved chat"
+                }
+                ref={nativeVoiceInvoker}
+                onClick={(event) => {
+                  if (activeVoiceMode === "voice") setVoiceOpenMode(null);
+                  else openVoice("voice", event.currentTarget);
+                }}
+              >
+                {activeVoiceMode === "voice" ? (
+                  <Square aria-hidden="true" />
+                ) : (
+                  <AudioLines aria-hidden="true" />
+                )}
+                {activeVoiceMode === "voice" && <span>Stop</span>}
+              </button>
+              {isStreaming && activeVoiceMode !== "voice" ? (
+                <button
+                  type="button"
+                  onPointerDown={(event) => {
+                    // Keep keyboard/viewport geometry stable until this click lands.
+                    if (event.button === 0) event.preventDefault();
+                  }}
+                  onClick={onStop}
+                  className="spec400-send-button"
+                  aria-label="Stop generating"
+                  data-testid="stop-button"
+                >
+                  <Square aria-hidden="true" />
+                  <span>Stop</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onPointerDown={(event) => {
+                    if (!event.isPrimary || event.button !== 0) return;
+                    event.preventDefault();
+                    sendHoldConsumed.current = false;
+                    cancelSendHold();
+                    if (
+                      event.pointerType !== "touch" ||
+                      !paidModelPicker ||
+                      !isLoaded ||
+                      !user ||
+                      !window.matchMedia("(max-width: 767px)").matches
+                    )
+                      return;
+                    sendHold.current = {
+                      x: event.clientX,
+                      y: event.clientY,
+                      timer: window.setTimeout(() => {
+                        sendHold.current = null;
+                        sendHoldConsumed.current = true;
+                        setMobileIntelligenceOpen(true);
+                      }, 500),
+                    };
+                  }}
+                  onPointerMove={(event) => {
+                    const hold = sendHold.current;
+                    if (hold && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 10) {
+                      sendHoldConsumed.current = true;
+                      cancelSendHold();
+                    }
+                  }}
+                  onPointerUp={cancelSendHold}
+                  onPointerCancel={cancelSendHold}
+                  onPointerLeave={cancelSendHold}
+                  onContextMenu={(event) => {
+                    if (sendHold.current || sendHoldConsumed.current) event.preventDefault();
+                  }}
+                  disabled={!canSubmit}
+                  onClick={(event) => {
+                    if (event.detail > 0 && sendHoldConsumed.current) return;
+                    triggerSubmit();
+                  }}
+                  className="spec400-send-button"
+                  hidden={!hasDraft}
+                  aria-label="Send message"
+                  data-testid="send-button"
+                  title={
+                    disabled
+                      ? "Messaging is unavailable"
                       : (blockedAttachmentMessage ??
                         (!online ? "Reconnect to send" : "Send message"))
-                }
-              >
-                <ArrowUp aria-hidden="true" />
-                <span>Send</span>
-              </button>
-            )}
+                  }
+                >
+                  <ArrowUp aria-hidden="true" />
+                  <span>Send</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -2299,73 +2986,73 @@ export function ChatInput({
         aria-label="Chat resources"
       >
         {showChooseProject && showAddMenu ? (
-          <button
-            type="button"
-            className="kova-composer-tray-action"
-            aria-expanded={projectPickerOpen && !startProjectChat}
-            aria-haspopup="dialog"
-            disabled={!user || disabled || isStreaming}
-            onClick={(event) => {
-              projectTriggerRef.current = event.currentTarget;
-              projectAnchorRef.current = event.currentTarget;
-              setStartProjectChat(false);
-              projectReturnUrlRef.current = window.location.href;
-              setProjectPickerOpen(true);
-            }}
-          >
-            <Folder aria-hidden="true" />
-            <span>Choose project</span>
-          </button>
-        ) : null}
-        {showAddMenu
-          ? (["files", "plugins"] as const).map((section) => (
-              <Popover
-                key={section}
-                open={utilityMenu === section}
-                onOpenChange={(next) =>
-                  setUtilityMenu((current) =>
-                    next ? section : current === section ? null : current,
-                  )
-                }
+          <>
+            <button
+              type="button"
+              className="kova-composer-tray-action"
+              aria-expanded={projectPickerOpen && !startProjectChat}
+              aria-haspopup="dialog"
+              aria-label={
+                projectContext ? `Selected project ${projectContext.name}` : "Choose project"
+              }
+              disabled={!user || disabled || isStreaming}
+              onClick={(event) =>
+                openProjectPicker(false, event.currentTarget, event.currentTarget)
+              }
+            >
+              {projectContext ? (
+                <Globe aria-hidden="true" className="spec400-selected-project-icon" />
+              ) : (
+                <Folder aria-hidden="true" />
+              )}
+              <span>{projectContext?.name ?? "Choose project"}</span>
+            </button>
+            {projectContext ? (
+              <button
+                type="button"
+                className="kova-composer-tray-remove"
+                disabled={isStreaming}
+                aria-label={`Remove project ${projectContext.name}`}
+                title={`Remove project ${projectContext.name}`}
+                onClick={() => onProjectContext?.(null)}
               >
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    className="kova-composer-tray-action"
-                    disabled={disabled || isStreaming}
-                    aria-label={section === "files" ? "Files" : "Plugins"}
-                    aria-haspopup="dialog"
-                  >
-                    {section === "files" ? (
-                      <LibraryBig aria-hidden="true" />
-                    ) : (
-                      <Plug aria-hidden="true" />
-                    )}
-                    <span>{section === "files" ? "Files" : "Plugins"}</span>
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent
-                  role="dialog"
-                  aria-label={section === "files" ? "Choose files" : "Choose plugins"}
-                  className="kova-composer-menu"
-                  side="top"
-                  align="start"
-                  collisionPadding={12}
-                  onCloseAutoFocus={(event) => {
-                    if (
-                      (utilityMenu && utilityMenu !== section) ||
-                      libraryOpen ||
-                      contextOpen ||
-                      signInRequest
-                    )
-                      event.preventDefault();
-                  }}
-                >
-                  {renderComposerActions(false, section)}
-                </PopoverContent>
-              </Popover>
-            ))
-          : null}
+                <X aria-hidden="true" />
+              </button>
+            ) : null}
+          </>
+        ) : null}
+        {showAddMenu ? (
+          <Popover
+            open={utilityMenu === "files"}
+            onOpenChange={(next) => setUtilityMenu(next ? "files" : null)}
+          >
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="kova-composer-tray-action"
+                disabled={disabled || isStreaming}
+                aria-label="Files"
+                aria-haspopup="dialog"
+              >
+                <LibraryBig aria-hidden="true" />
+                <span>Files</span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              role="dialog"
+              aria-label="Choose files"
+              className="kova-composer-menu"
+              side="top"
+              align="start"
+              collisionPadding={12}
+              onCloseAutoFocus={(event) => {
+                if (libraryOpen || contextOpen || signInRequest) event.preventDefault();
+              }}
+            >
+              {renderComposerActions(false, "files")}
+            </PopoverContent>
+          </Popover>
+        ) : null}
         {isDesktop ? <OpenDesktopAppButton /> : null}
       </div>
 
@@ -2384,7 +3071,7 @@ export function ChatInput({
           <button
             type="button"
             className="spec400-paste-back"
-            disabled={disabled || attachments.length >= 2}
+            disabled={disabled || (removedPaste?.pasted ? false : fileSlotsUsed(attachments) >= 2)}
             ref={undoPasteButtonRef}
             onClick={undoPasteRemoval}
           >
@@ -2397,66 +3084,7 @@ export function ChatInput({
           {blockedAttachmentMessage}
         </p>
       )}
-      <ComposerVoiceDialog
-        open={activeVoiceMode !== null}
-        inlineDictation
-        autoStartVoice
-        mode={activeVoiceMode ?? "dictate"}
-        onOpenChange={(open) => {
-          if (!open && voiceMountedRef.current && voiceIdentityRef.current === voiceScope)
-            setVoiceOpenMode(null);
-        }}
-        userId={isLoaded ? (user?.id ?? null) : null}
-        contextKey={voiceContextKey}
-        disabled={disabled || !online}
-        isStreaming={isStreaming}
-        latestAssistantText={latestAssistantText}
-        latestAssistantReply={latestAssistantReply}
-        conversationModelControl={
-          <ComposerModelStatus visible={showModelStatus && isLoaded && Boolean(user)} />
-        }
-        onTranscript={acceptVoiceTranscript}
-        onVoiceSubmit={onVoiceSubmit ? submitVoiceTranscript : undefined}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          if (
-            !voiceMountedRef.current ||
-            voiceIdentityRef.current !== voiceScope ||
-            voiceCallbacksRef.current.disabled
-          )
-            return;
-          const invoker = voiceTriggerRef.current;
-          restoreDialogFocus(
-            voiceDraftAppliedRef.current || invoker?.hidden
-              ? ref.current
-              : (invoker ?? ref.current),
-            voiceReturnUrlRef.current,
-          );
-        }}
-      />
-      {isStreaming && onSendNext && (
-        <div className="flex justify-end px-3 pb-3">
-          <button
-            type="button"
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-primary px-3 text-sm text-primary-foreground disabled:opacity-50"
-            aria-label="Send next"
-            data-testid="send-next-button"
-            disabled={!canSubmit || sendNextDisabled}
-            onClick={triggerSendNext}
-          >
-            <ArrowUp className="h-4 w-4" aria-hidden="true" />
-            <span>Send next</span>
-          </button>
-        </div>
-      )}
       {nextPromptPanel}
-      {isStreaming && value.trim() && !nextPromptPanel && (
-        <p className="spec400-composer-hint">
-          {onSendNext
-            ? "Your next draft is kept here. Choose Send next to send this version after the response finishes."
-            : "Your next draft is kept here. Send it when this response finishes."}
-        </p>
-      )}
       <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>
         <DialogContent
           onCloseAutoFocus={(event) => {
@@ -2474,6 +3102,17 @@ export function ChatInput({
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent
           className="spec400-expanded-input"
+          onPointerDownCapture={(event) => {
+            // Blurring the textarea hides the keyboard and moves these controls
+            // between pointer-down and click. Keep their position until dismissal.
+            if (
+              event.button === 0 &&
+              document.documentElement.hasAttribute("data-kova-keyboard") &&
+              event.target instanceof Element &&
+              event.target.closest(".spec400-dialog-footer button, [data-kova-dialog-close]")
+            )
+              event.preventDefault();
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             expandTriggerRef.current?.focus({ preventScroll: true });
@@ -2481,7 +3120,7 @@ export function ChatInput({
         >
           <DialogHeader>
             <DialogTitle>Expand input</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="spec400-expanded-description">
               Edit the same draft. Closing this editor keeps your changes.
             </DialogDescription>
           </DialogHeader>
@@ -2516,147 +3155,349 @@ export function ChatInput({
         </DialogContent>
       </Dialog>
       <Dialog
+        attachmentPreview={previewFullscreen ? "fullscreen" : true}
         open={previewAttachment !== null || pastePreviewOpen}
         onOpenChange={(open) => {
-          if (!open) {
-            setPreviewAttachment(null);
-            setPastePreviewOpen(false);
-            setPreviewOffset(0);
-          }
+          if (!open) closeAttachmentPreview();
         }}
       >
         <DialogContent
-          className="spec400-attachment-preview"
+          attachmentPreview={previewFullscreen ? "fullscreen" : true}
+          className={`spec400-attachment-preview ${useTypedPreview ? "kova-typed-attachment-preview" : previewImage ? "kova-preview-mobile-image" : "kova-preview-mobile-file"}`}
+          closeLabel="Close preview"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
+            // Switching between the dock and fullscreen moves the portal. Keep
+            // focus inside the active viewer instead of dismissing it mid-move.
+            if (previewOpenRef.current) return;
             if (previewReturnToInputRef.current || !previewTriggerRef.current?.isConnected)
               ref.current?.focus({ preventScroll: true });
             else previewTriggerRef.current?.focus({ preventScroll: true });
             previewReturnToInputRef.current = false;
           }}
         >
-          <DialogHeader>
-            <DialogTitle>
-              {pastePreviewOpen ? "pasted-text.txt" : previewAttachment?.name}
-            </DialogTitle>
+          <DialogHeader className="kova-preview-mobile-description">
+            <DialogTitle>{previewName}</DialogTitle>
             <DialogDescription>
               {pastePreviewOpen
                 ? "Kept locally. Not attached or uploaded. Reloading discards this pasted text."
-                : previewAttachment?.localPaste
-                  ? "Exact clipboard text. Kept locally until you send. Reloading discards this pasted text."
-                  : previewAttachment
-                    ? attachmentState(previewAttachment)
-                    : "Attachment"}
+                : previewAttachment?.pasted
+                  ? "Pasted text. Sent with your message as part of the prompt; it is not uploaded as a file."
+                  : previewAttachment?.localPaste
+                    ? "Exact clipboard text. Kept locally until you send. Reloading discards this pasted text."
+                    : previewAttachment
+                      ? attachmentState(previewAttachment)
+                      : "Attachment"}
             </DialogDescription>
           </DialogHeader>
-          {previewAttachment?.pdf && (
-            <ComposerPdfPages
-              key={previewAttachment.clientId ?? previewAttachment.name}
-              pdf={previewAttachment.pdf}
-              selectedPages={previewAttachment.selectedPdfPages}
-              disabled={disabled || !isLoaded || !user || previewAttachment.status !== "complete"}
-              onSelect={updatePdfSelection}
-            />
+          {useTypedPreview ? (
+            typedSource ? (
+              <TypedFilePreview
+                source={typedSource}
+                scope={
+                  previewAttachment.kind === "library_file"
+                    ? libraryPreview.scope
+                    : `${user?.id ?? "guest"}:${previewAttachment.clientId ?? previewAttachment.name}`
+                }
+                onDownload={
+                  previewAttachment.kind === "library_file"
+                    ? libraryPreview.download
+                    : downloadTypedPreview
+                }
+                onCopy={typeof typedSource.text === "string" ? copyTypedPreview : undefined}
+                onShare={
+                  previewImage
+                    ? async (signal) => {
+                        await shareChatImage(previewImage, () => typedPreviewAllowed(signal));
+                      }
+                    : undefined
+                }
+                onClose={closeAttachmentPreview}
+                fullscreen={previewFullscreen}
+                onToggleFullscreen={() => setPreviewFullscreen((current) => !current)}
+              />
+            ) : (
+              <div className="flex min-h-64 flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center text-sm">
+                {previewAttachment.status === "failed" ||
+                libraryPreview.status === "error" ||
+                (previewAttachment.kind === "library_file" && !user) ? (
+                  <>
+                    <p role="alert">
+                      {previewAttachment.error ??
+                        libraryPreview.error ??
+                        "Sign in to open this Library file."}
+                    </p>
+                    {previewAttachment.kind === "library_file" && user && (
+                      <button
+                        type="button"
+                        className="kova-preview-action"
+                        onClick={libraryPreview.retry}
+                      >
+                        Try again
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <Loader2
+                      className="h-6 w-6 animate-spin text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <p role="status">Loading {previewAttachment.name}…</p>
+                  </>
+                )}
+              </div>
+            )
+          ) : (
+            <>
+              <AttachmentPreviewMobileHeader
+                title={previewImage ? undefined : previewName}
+                onDownload={
+                  previewImage ? () => void runPreviewImageAction(downloadChatImage) : undefined
+                }
+                onShare={
+                  previewImage ? () => void runPreviewImageAction(shareChatImage) : undefined
+                }
+                actions={
+                  previewImage ? (
+                    <button
+                      type="button"
+                      className="kova-preview-action"
+                      onClick={() => void runPreviewImageAction(copyChatImage)}
+                    >
+                      Copy image
+                    </button>
+                  ) : previewText !== undefined ? (
+                    <button
+                      type="button"
+                      className="kova-preview-action"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(previewText);
+                          toast.success("Text copied");
+                        } catch {
+                          toast.error("Could not copy the text.");
+                        }
+                      }}
+                    >
+                      Copy text
+                    </button>
+                  ) : (
+                    <p className="p-2 text-sm">
+                      {previewAttachment ? attachmentState(previewAttachment) : "Attachment"}
+                    </p>
+                  )
+                }
+              />
+              <div
+                className={previewImage ? "kova-preview-image-stage" : "kova-preview-file-stage"}
+              >
+                {previewAttachment &&
+                  !previewImage &&
+                  !previewAttachment.localPaste &&
+                  !pastePreviewOpen && (
+                    <AttachmentPreviewFileInfo
+                      name={previewAttachment.name}
+                      size={previewAttachment.size}
+                    />
+                  )}
+                {previewAttachment?.pdf && (
+                  <ComposerPdfPages
+                    key={previewAttachment.clientId ?? previewAttachment.name}
+                    pdf={previewAttachment.pdf}
+                    selectedPages={previewAttachment.selectedPdfPages}
+                    disabled={
+                      disabled || !isLoaded || !user || previewAttachment.status !== "complete"
+                    }
+                    onSelect={updatePdfSelection}
+                  />
+                )}
+                {previewPdfWithoutMetadata && (
+                  <p>
+                    Page count, page selection and page-read results are unavailable for this
+                    attachment. Saved text-only records do not retain PDF page metadata. Attach the
+                    original PDF again to inspect its pages.
+                  </p>
+                )}
+                {previewAttachment?.kind === "image" && previewAttachment.dataUrl ? (
+                  <img
+                    src={previewAttachment.dataUrl}
+                    alt={previewAttachment.name}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : pasteEditDraft !== null && previewAttachment?.localPaste ? (
+                  <>
+                    <label className="sr-only" htmlFor="kova-pasted-text-editor">
+                      Edit pasted text
+                    </label>
+                    <textarea
+                      id="kova-pasted-text-editor"
+                      className="kova-pasted-editor"
+                      value={pasteEditDraft}
+                      autoFocus
+                      spellCheck={false}
+                      disabled={disabled}
+                      onChange={(event) => setPasteEditDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                          event.preventDefault();
+                          savePastedEdit();
+                        }
+                      }}
+                    />
+                    <p className="spec400-preview-range" aria-live="polite">
+                      {pasteEditDraft.length.toLocaleString()} characters
+                      {previewAttachment.pasted
+                        ? ` of ${PASTED_TEXT_MAX_CHARACTERS.toLocaleString()}`
+                        : ""}
+                      . Press {"\u2318"}/Ctrl+Enter to save.
+                    </p>
+                  </>
+                ) : textWindow ? (
+                  <>
+                    <p className="spec400-preview-range">
+                      Characters {textWindow.start + 1}–{textWindow.end} of{" "}
+                      {textWindow.total.toLocaleString()}.{" "}
+                      {pastePreviewOpen
+                        ? "The full text is kept locally."
+                        : previewAttachment?.selectedPdfPages
+                          ? "Only the selected pages’ extracted text is attached; the full extraction is kept locally for Restore."
+                          : "The full text remains attached."}
+                    </p>
+                    <pre className="spec400-bounded-preview" tabIndex={0}>
+                      {textWindow.text}
+                    </pre>
+                    {textWindow.total > 4_000 && (
+                      <div
+                        className="spec400-preview-pages"
+                        role="group"
+                        aria-label="Text preview pages"
+                      >
+                        <button
+                          type="button"
+                          className="spec400-toolbar-button"
+                          disabled={textWindow.start === 0}
+                          onClick={() => setPreviewOffset(Math.max(0, textWindow.start - 4_000))}
+                        >
+                          Previous text
+                        </button>
+                        <button
+                          type="button"
+                          className="spec400-toolbar-button"
+                          disabled={textWindow.end >= textWindow.total}
+                          onClick={() => setPreviewOffset(textWindow.end)}
+                        >
+                          Next text
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p>
+                    {previewAttachment?.error ??
+                      "This saved reference is checked for readability when you send. The full file is available in Library."}
+                  </p>
+                )}
+                {previewAttachment?.extractionNote && <p>{previewAttachment.extractionNote}</p>}
+                {previewAttachment?.localPaste && pasteEditDraft !== null && (
+                  <div className="spec400-dialog-footer">
+                    <button
+                      type="button"
+                      className="spec400-toolbar-button"
+                      onClick={() => setPasteEditDraft(null)}
+                    >
+                      Cancel edit
+                    </button>
+                    <button
+                      type="button"
+                      className="spec400-toolbar-button kova-pasted-save"
+                      disabled={disabled || pasteEditDraft === previewAttachment.textContent}
+                      onClick={savePastedEdit}
+                    >
+                      Save changes
+                    </button>
+                  </div>
+                )}
+                {(pastePreviewOpen || previewAttachment?.localPaste) && pasteEditDraft === null && (
+                  <div className="spec400-dialog-footer">
+                    {previewAttachment?.localPaste && (
+                      <button
+                        type="button"
+                        className="spec400-toolbar-button"
+                        disabled={disabled}
+                        onClick={() => setPasteEditDraft(previewAttachment.textContent ?? "")}
+                      >
+                        Edit text
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="spec400-toolbar-button"
+                      onClick={() => pasteIntoMessage(previewAttachment ?? undefined)}
+                    >
+                      Back to text
+                    </button>
+                    {pastePreviewOpen && pasteOffer && (
+                      <button
+                        type="button"
+                        className="spec400-toolbar-button"
+                        disabled={disabled || !isLoaded || fileSlotsUsed(attachments) >= 2}
+                        onClick={() => attachLocalPaste(pasteOffer)}
+                      >
+                        Attach text
+                      </button>
+                    )}
+                  </div>
+                )}
+                {previewAttachment?.status === "failed" && (
+                  <button
+                    type="button"
+                    className="spec400-toolbar-button"
+                    onClick={() => {
+                      const index = attachments.indexOf(previewAttachment);
+                      if (index >= 0) removeAttachment(index);
+                      setPreviewAttachment(null);
+                      fileRef.current?.click();
+                    }}
+                  >
+                    Choose file again
+                  </button>
+                )}
+              </div>
+            </>
           )}
-          {previewPdfWithoutMetadata && (
-            <p>
+          {useTypedPreview && previewPdfWithoutMetadata && (
+            <p className="typed-file-notice">
               Page count, page selection and page-read results are unavailable for this attachment.
               Saved text-only records do not retain PDF page metadata. Attach the original PDF again
               to inspect its pages.
             </p>
           )}
-          {previewAttachment?.kind === "image" && previewAttachment.dataUrl ? (
-            <img
-              src={previewAttachment.dataUrl}
-              alt={previewAttachment.name}
-              loading="lazy"
-              decoding="async"
-            />
-          ) : textWindow ? (
-            <>
-              <p className="spec400-preview-range">
-                Characters {textWindow.start + 1}–{textWindow.end} of{" "}
-                {textWindow.total.toLocaleString()}.{" "}
-                {pastePreviewOpen
-                  ? "The full text is kept locally."
-                  : previewAttachment?.selectedPdfPages
-                    ? "Only the selected pages’ extracted text is attached; the full extraction is kept locally for Restore."
-                    : "The full text remains attached."}
-              </p>
-              <pre className="spec400-bounded-preview" tabIndex={0}>
-                {textWindow.text}
-              </pre>
-              {textWindow.total > 4_000 && (
-                <div className="spec400-preview-pages" role="group" aria-label="Text preview pages">
-                  <button
-                    type="button"
-                    className="spec400-toolbar-button"
-                    disabled={textWindow.start === 0}
-                    onClick={() => setPreviewOffset(Math.max(0, textWindow.start - 4_000))}
-                  >
-                    Previous text
-                  </button>
-                  <button
-                    type="button"
-                    className="spec400-toolbar-button"
-                    disabled={textWindow.end >= textWindow.total}
-                    onClick={() => setPreviewOffset(textWindow.end)}
-                  >
-                    Next text
-                  </button>
-                </div>
-              )}
-            </>
-          ) : (
-            <p>
-              {previewAttachment?.error ??
-                "This saved reference is checked for readability when you send. The full file is available in Library."}
-            </p>
-          )}
-          {previewAttachment?.extractionNote && <p>{previewAttachment.extractionNote}</p>}
-          {(pastePreviewOpen || previewAttachment?.localPaste) && (
-            <div className="spec400-dialog-footer">
-              <button
-                type="button"
-                className="spec400-toolbar-button"
-                onClick={() => pasteIntoMessage(previewAttachment ?? undefined)}
-              >
-                Back to text
-              </button>
-              {pastePreviewOpen && pasteOffer && (
-                <button
-                  type="button"
-                  className="spec400-toolbar-button"
-                  disabled={disabled || !isLoaded || attachments.length >= 2}
-                  onClick={() => attachLocalPaste(pasteOffer)}
-                >
-                  Attach text
-                </button>
-              )}
-            </div>
-          )}
-          {previewAttachment?.status === "failed" && (
-            <button
-              type="button"
-              className="spec400-toolbar-button"
-              onClick={() => {
-                const index = attachments.indexOf(previewAttachment);
-                if (index >= 0) removeAttachment(index);
-                setPreviewAttachment(null);
-                fileRef.current?.click();
-              }}
-            >
-              Choose file again
-            </button>
-          )}
+          {previewAttachment?.status === "complete" &&
+            !pastePreviewOpen &&
+            !previewAttachment.localPaste &&
+            !previewImage &&
+            onAskAttachment && (
+              <AttachmentPreviewAsk
+                onAsk={(prompt) => {
+                  if (!onAskAttachment(prompt, previewAttachment)) return false;
+                  closeAttachmentPreview();
+                  return true;
+                }}
+              />
+            )}
         </DialogContent>
       </Dialog>
       <Dialog open={libraryOpen} onOpenChange={setLibraryOpen}>
         <DialogContent
-          className="sm:max-w-lg"
+          className="sm:max-w-2xl rounded-[24px]"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            ref.current?.focus();
+            const target = libraryReturnFocus.current;
+            libraryReturnFocus.current = null;
+            if (target?.isConnected) target.focus();
+            else ref.current?.focus();
           }}
         >
           <DialogHeader>
@@ -2670,18 +3511,8 @@ export function ChatInput({
           <p className="spec400-attachment-limits">
             <ComposerUploadAllowance ownerId={isLoaded ? (user?.id ?? null) : null} />
           </p>
-          {user && onRecentLibraryRetry ? (
-            <button
-              type="button"
-              className="kova-library-refresh"
-              onClick={onRecentLibraryRetry}
-              disabled={recentLibraryLoading}
-            >
-              Refresh Library
-            </button>
-          ) : null}
           {user ? (
-            renderRecentLibraryFiles()
+            renderRecentLibraryFiles(true)
           ) : (
             <SignInButton mode="modal">
               <button type="button" className="kova-library-sign-in">
@@ -2779,8 +3610,11 @@ export function ChatInput({
           <ComposerProjectPicker
             open={projectPickerOpen}
             onOpenChange={setProjectPickerOpen}
+            onSelectProject={onProjectContext}
             navigationBlocked={Boolean(
-              value.length || attachments.length || isStreaming || disabled,
+              isStreaming ||
+              disabled ||
+              ((!onProjectContext || startProjectChat) && (value.length || attachments.length)),
             )}
             navigationBlockedReason="Send or clear this message and its attachments before opening a project. Your current chat will not be moved."
             anchorRef={projectAnchorRef}

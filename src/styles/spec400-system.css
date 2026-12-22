@@ -147,7 +147,7 @@ body :is(button, [role="button"]):active {
     scroll-behavior: auto !important;
   }
 }
-/* Settings is a routable page. The original modal remains for legacy callers. */
+/* Settings and workspace fields share the native select sizing. */
 body .kova-native-select {
   min-height: 44px;
   min-width: 0;
@@ -177,10 +177,30 @@ body .kova-assistant .kova-user-message {
 body .kova-assistant .kova-desktop-topbar {
   height: 64px !important;
   min-height: 64px !important;
-  border-bottom: 1px solid var(--border) !important;
+  border-bottom: 0 !important;
+  z-index: 3;
 }
-body :is(.kova-assistant, .kova-app-shell) .kova-topbar:not(.kova-desktop-topbar) {
-  min-height: 56px !important;
+@media (min-width: 1024px) {
+  /* The expanded navigation header is 56px; the chat toolbar is 64px.
+     Align their content centers without moving the frozen toolbar frame,
+     transcript, composer, or the 64px collapsed navigation rail. */
+  body .kova-assistant .kova-chat-main[data-sidebar="open"] .spec400-chat-title {
+    position: relative;
+    top: -4px;
+  }
+}
+body .kova-assistant .kova-desktop-topbar::after {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 16px;
+  background: linear-gradient(to bottom, var(--assistant-canvas), transparent);
+  pointer-events: none;
+  content: "";
+}
+body .kova-assistant .kova-topbar {
+  border-bottom: 0 !important;
+}
+body .kova-app-shell .kova-topbar:not(.kova-desktop-topbar) {
   border-bottom: 1px solid var(--border) !important;
 }
 body .kova-page,

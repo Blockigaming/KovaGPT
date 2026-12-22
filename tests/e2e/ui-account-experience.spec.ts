@@ -1,14 +1,24 @@
 import { expect, test } from "@playwright/test";
-import { fixture, functionNames, owner, planUsageFixture } from "./actual-app-fixture";
+import { fixture, owner, planUsageFixture } from "./actual-app-fixture";
+import { resolveFixtureFunctionName } from "./server-function-fixture";
 import { waitForKovaHydration } from "./hydration";
-import { revealSidebar } from "./current-ui";
+import { revealSidebar, usesSidebarDrawer } from "./current-ui";
 
 async function prepare(page: import("@playwright/test").Page) {
   await fixture(page, "dark", true, true, "free");
   await page.addInitScript(() => localStorage.setItem("kova-sidebar-open", "0"));
+  await page.route("**/api/memory?accountSummary=1", (route) =>
+    route.fulfill({
+      json: {
+        text: "I prefer concise answers.",
+        version: "fixture-summary-v1",
+        sourceId: "11111111-1111-4111-8111-111111111111",
+      },
+    }),
+  );
   await page.route("**/_serverFn/**", async (route) => {
     const name =
-      functionNames.get(new URL(route.request().url()).pathname.split("/").at(-1)!) ?? "";
+      resolveFixtureFunctionName(new URL(route.request().url()).pathname.split("/").at(-1)!) ?? "";
     const result = name.startsWith("getMyPlanTier_")
       ? { ownerId: owner, tier: "free" }
       : name.startsWith("getMyPlanUsage_")
@@ -18,22 +28,12 @@ async function prepare(page: import("@playwright/test").Page) {
               ...window,
               regularUsed: 12,
               thinkingUsed: 2,
+              costPercentUsed: window.id === "five_hour" ? 37 : 11,
             })),
             images: 1,
             uploads: 1,
           }
-        : name.startsWith("listMemoryCenter_")
-          ? [
-              {
-                id: "11111111-1111-4111-8111-111111111111",
-                title: "Response preferences",
-                content: "I prefer concise answers.",
-                source: "conversation",
-                category: "Conversation summary",
-                updatedAt: "2026-11-01T00:00:00Z",
-              },
-            ]
-          : undefined;
+        : undefined;
     if (result !== undefined) return route.fulfill({ json: { result, context: {} } });
     return route.fallback();
   });
@@ -48,7 +48,7 @@ test("collapsed sidebar is slim, hides search, and Connections uses compact unnu
   await expect(page.getByRole("tab", { name: "All", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Connected", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Discover", exact: true })).toHaveCount(0);
-  if (page.viewportSize()!.width >= 1024) {
+  if (!(await usesSidebarDrawer(page))) {
     const rail = page.getByRole("navigation", { name: "Collapsed navigation" });
     await expect(rail).toBeVisible();
     await expect(rail.getByRole("button", { name: "Search chats", exact: true })).toHaveCount(0);
@@ -68,12 +68,12 @@ test("Settings keeps a closed rail, shows percentage usage, and exposes editable
   await waitForKovaHydration(page);
   await expect(
     page.getByRole("progressbar", { name: "5-hour chat usage", exact: true }),
-  ).toHaveAttribute("aria-valuenow", "24");
+  ).toHaveAttribute("aria-valuenow", "37");
   await expect(
     page.getByRole("progressbar", { name: "Weekly chat usage", exact: true }),
-  ).toHaveAttribute("aria-valuenow", "3");
+  ).toHaveAttribute("aria-valuenow", "11");
   await expect(page.getByRole("progressbar")).toHaveCount(2);
-  await expect(page.getByText(/Usage percentages are estimates/)).toBeVisible();
+  await expect(page.getByText(/Usage percentages are estimates/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Close settings", exact: true })).toBeVisible();
   await page.goto("/settings/memory");
   await waitForKovaHydration(page);
@@ -97,7 +97,7 @@ test("secondary-page chat menus include Rename, Pin, Share, project choices, and
   page,
 }, info) => {
   test.skip(
-    page.viewportSize()!.width < 1024,
+    await usesSidebarDrawer(page),
     "Desktop submenu; mobile navigation is covered by the drawer suite",
   );
   await prepare(page);
@@ -122,7 +122,7 @@ test("secondary-page chat menus include Rename, Pin, Share, project choices, and
   await options.click();
   await expect(options).toHaveAttribute("aria-expanded", "true");
   const projectMenu = page.getByRole("menuitem", { name: "Move to project", exact: true });
-  if (await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches))
+  if (await page.evaluate(() => matchMedia("(width < 1024px) and (any-pointer: coarse)").matches))
     await projectMenu.click();
   else await projectMenu.hover();
   await expect(page.getByRole("menuitem", { name: "New project", exact: true })).toBeVisible();

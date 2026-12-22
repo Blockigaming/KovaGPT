@@ -83,7 +83,12 @@ function event() {
 }
 
 function fixture() {
-  const project = { id: "project-a", name: "Original name", description: "Original description" };
+  const project = {
+    id: "project-a",
+    name: "Original name",
+    description: "Original description",
+    role: "owner",
+  };
   const state = {
     userKey: "A",
     isLoaded: true,
@@ -537,7 +542,7 @@ test("discarding and opening another project clear the prior validation and save
   assert.equal(f.state.renameError, null);
   assert.equal(f.state.renameNameVisited, false);
   f.render();
-  f.ui.openRename({ id: "project-b", name: "", description: "Other project" });
+  f.ui.openRename({ id: "project-b", name: "", description: "Other project", role: "owner" });
   f.render();
   assert.equal(field(f.ui.dialog).props["aria-invalid"], false);
   assert.equal(form(f.ui.dialog).props["aria-describedby"], undefined);

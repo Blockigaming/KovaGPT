@@ -1,8 +1,10 @@
+import type { Message } from "../../src/lib/chat-store";
 import type { Page } from "@playwright/test";
 import { chatUsageWindows } from "../../src/lib/plan-usage-policy.mjs";
 import { installAuthenticatedFixture } from "./authenticated-fixture";
-import { functionNames } from "./server-function-fixture";
+import { resolveFixtureFunctionName } from "./server-function-fixture";
 import { loopbackPreviewHeaders } from "../helpers/loopback-preview-headers.mjs";
+import type { PlanUsageDto } from "../../src/utils/usage.functions";
 export { functionNames } from "./server-function-fixture";
 
 const applicationUrl = new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4189");
@@ -12,13 +14,14 @@ export const origin = applicationUrl.origin;
 export const owner = "22222222-2222-4222-8222-222222222222";
 export const chatA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 export const chatB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-export function planUsageFixture(tier: "free" | "plus" | "pro") {
+export function planUsageFixture(tier: "free" | "plus" | "pro"): PlanUsageDto {
   return {
     tier,
     windows: chatUsageWindows(tier).map((window) => ({
       ...window,
       regularUsed: 0,
       thinkingUsed: 0,
+      costPercentUsed: 0,
     })),
     images: 0,
     uploads: 0,
@@ -31,7 +34,11 @@ export async function fixture(
   signedIn = true,
   saved = false,
   tier: "free" | "plus" | "pro" = "free",
-  options: { preserveStorageOnReload?: boolean } = {},
+  options: {
+    preserveStorageOnReload?: boolean;
+    savedMessages?: Message[];
+    accountHistory?: boolean;
+  } = {},
 ) {
   await page.context().route("**/*", async (route) => {
     const url = new URL(route.request().url());
@@ -41,6 +48,13 @@ export async function fixture(
       // Retry one connection reset on this read-only document fetch. HTTP
       // failures still reach the browser and fail the original assertions.
       const response = await route.fetch({ maxRedirects: 0, maxRetries: 1 });
+      const location = response.headers().location;
+      if (response.status() >= 300 && response.status() < 400 && location) {
+        // WebKit and Firefox reject synthetic redirects from route.fulfill.
+        // Let the browser follow the original same-origin response.
+        if (new URL(location, url).origin !== origin) return route.abort("blockedbyclient");
+        return route.continue();
+      }
       return route.fulfill({
         response,
         headers: loopbackPreviewHeaders(url.href, response.headers()),
@@ -50,28 +64,29 @@ export async function fixture(
   });
   await page.context().routeWebSocket("**/*", (socket) => socket.close());
   if (signedIn) await installAuthenticatedFixture(page, { tier, ...options });
+  const timestamp = Date.now();
+  const conversations = [chatA, chatB].map((id, index) => ({
+    id,
+    title: index ? "Second review chat" : "Composer review chat",
+    mode: "instant",
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    messages: index
+      ? []
+      : (options.savedMessages ?? [
+          { id: "prompt-a", role: "user", content: "Draft a release checklist." },
+          {
+            id: "answer-a",
+            role: "assistant",
+            content:
+              "A practical release checklist:\n\n1. Review the draft.\n2. Verify the interaction.\n3. Record the result.",
+          },
+        ]),
+  }));
   await page.addInitScript(
-    ({ theme, owner, saved, chatA, chatB }) => {
+    ({ theme, owner, saved, chatA, chatB, conversations }) => {
       localStorage.setItem("kova-theme-mode", theme);
       if (saved) {
-        const conversations = [chatA, chatB].map((id, index) => ({
-          id,
-          title: index ? "Second review chat" : "Composer review chat",
-          mode: "instant",
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-          messages: index
-            ? []
-            : [
-                { id: "prompt-a", role: "user", content: "Draft a release checklist." },
-                {
-                  id: "answer-a",
-                  role: "assistant",
-                  content:
-                    "A practical release checklist:\n\n1. Review the draft.\n2. Verify the interaction.\n3. Record the result.",
-                },
-              ],
-        }));
         localStorage.setItem(
           `nova-gpt-conversations-v3:user:${owner}`,
           JSON.stringify(conversations),
@@ -87,24 +102,46 @@ export async function fixture(
         },
       });
     },
-    { theme, owner, saved, chatA, chatB },
+    { theme, owner, saved, chatA, chatB, conversations },
   );
   await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
-  await page.route("**/api/chat/history**", (route) =>
-    route.fulfill({
+  // Normal account reviews have matching account copies of the seeded chats.
+  // Leave the default legacy-device fixture unchanged for migration/recovery tests.
+  await page.route("**/api/chat/history**", (route) => {
+    const cursor = Number(new URL(route.request().url()).searchParams.get("cursor") ?? 0);
+    const account = saved && options.accountHistory === true;
+    const records =
+      account && cursor < conversations.length
+        ? [
+            {
+              id: conversations[cursor].id,
+              payload: conversations[cursor],
+              revision: 1,
+              sync_version: cursor + 1,
+              archived: false,
+              deleted_at: null,
+              mutation_id:
+                cursor === 0
+                  ? "55555555-5555-4555-8555-555555555555"
+                  : "66666666-6666-4666-8666-666666666666",
+            },
+          ]
+        : [];
+    const nextCursor = account ? cursor + records.length : 0;
+    return route.fulfill({
       json: {
         ownerId: owner,
         epoch: "44444444-4444-4444-8444-444444444444",
-        records: [],
-        nextCursor: 0,
-        currentVersion: 0,
-        hasMore: false,
+        records,
+        nextCursor,
+        currentVersion: account ? conversations.length : 0,
+        hasMore: account && nextCursor < conversations.length,
       },
-    }),
-  );
+    });
+  });
   await page.route("**/_serverFn/**", (route) => {
     const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
-    const name = functionNames.get(id) ?? "";
+    const name = resolveFixtureFunctionName(id) ?? "";
     const result = name.startsWith("getMyPlanTier_")
       ? { ownerId: owner, tier }
       : name.startsWith("listProjects_")

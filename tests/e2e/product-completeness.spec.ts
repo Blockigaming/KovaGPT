@@ -11,8 +11,11 @@ test.describe("product completeness responsive scaffolding", () => {
   test("help and support surfaces fit the configured viewport", async ({ page }) => {
     await page.goto("/help", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
-    await expect(page.getByText(/KovaGPT Help Center/i).first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: /How can we help/i })).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(
+      main.getByRole("heading", { name: "Help Center", level: 1, exact: true }),
+    ).toBeVisible();
+    await expect(main.getByRole("searchbox", { name: "Search help", exact: true })).toBeVisible();
     await expect(page.locator("body")).not.toHaveCSS("overflow-x", "scroll");
   });
 

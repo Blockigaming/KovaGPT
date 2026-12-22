@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { PanelLeft, MessageCircleOff, Sliders, SquarePen } from "lucide-react";
+import { TemporaryChatIcon } from "./TemporaryChatIcon";
+import { PanelLeft, Sliders, SquarePen } from "lucide-react";
 import { useUser, SignInButton, SignUpButton, clerkEnabled } from "@/components/auth/ClerkSafe";
 import type { ModeId, Tier } from "@/lib/modes";
 
@@ -57,7 +58,7 @@ export function MobileTopBar({
   return (
     <header
       data-ui-reference="chatgpt-mobile-topbar"
-      className="kova-topbar sticky top-0 z-30 lg:hidden"
+      className="kova-topbar sticky top-0 z-30 shrink-0 lg:hidden"
     >
       <div className="kova-topbar-inner grid min-h-14 grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-1 px-2 pb-1">
         <Button
@@ -78,7 +79,7 @@ export function MobileTopBar({
             data-kova-navigation-heading=""
             className="spec400-mobile-page-title min-w-0 truncate text-sm font-medium"
           >
-            {title || "KovaGPT"}
+            {chatStarted && title ? title : "KovaGPT"}
           </span>
           {skill ? (
             <Button
@@ -94,7 +95,6 @@ export function MobileTopBar({
             </Button>
           ) : null}
         </div>
-        {chatStarted && newChatButton}
         {showAuth && !chatStarted ? (
           <div className="flex items-center justify-end gap-1">
             <SignInButton mode="modal">
@@ -120,8 +120,8 @@ export function MobileTopBar({
           <div
             className={
               chatStarted
-                ? "kova-mobile-conversation-tools col-span-3 flex items-center justify-end gap-2"
-                : "flex items-center justify-end gap-0.5"
+                ? "kova-mobile-conversation-tools flex items-center justify-end"
+                : "kova-mobile-home-actions flex items-center justify-end gap-0.5"
             }
           >
             {conversationActions}
@@ -156,11 +156,12 @@ export function MobileTopBar({
                     : "text-foreground hover:bg-accent/70 active:bg-accent"
                 }`}
               >
-                <MessageCircleOff className="h-5 w-5" aria-hidden="true" />
+                <TemporaryChatIcon className="h-5 w-5" aria-hidden="true" />
               </Button>
             ) : null}
 
-            {!chatStarted && newChatButton}
+            {/* Home has no chat to leave, so the hat is the last action on the right. */}
+            {chatStarted ? newChatButton : null}
           </div>
         )}
       </div>

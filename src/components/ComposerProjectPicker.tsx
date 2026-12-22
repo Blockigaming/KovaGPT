@@ -24,6 +24,7 @@ export function ComposerProjectPicker({
   onOpenChange,
   navigationBlocked,
   navigationBlockedReason = "Send or clear your draft and attachments before opening a project.",
+  onSelectProject,
   anchorRef,
   startChat,
   side,
@@ -35,6 +36,7 @@ export function ComposerProjectPicker({
   /** Must include unsent text, attachments, streaming, and unresolved composer state. */
   navigationBlocked: boolean;
   navigationBlockedReason?: string;
+  onSelectProject?: (project: ProjectSummary) => void;
   anchorRef: RefObject<HTMLElement | null>;
   startChat: boolean;
   side: "top" | "bottom";
@@ -97,9 +99,10 @@ export function ComposerProjectPicker({
         active &&
         request === storageGeneration.current &&
         current.current.principalId === principalId;
-      void getProjects().then(
-        (projects) => {
+      void getProjects()
+        .then((projects) => {
           if (!isCurrent()) return;
+          if (!Array.isArray(projects)) throw new Error("Invalid project list");
           setSnapshot({
             principalId,
             projects: projects.filter(
@@ -107,16 +110,15 @@ export function ComposerProjectPicker({
             ),
             status: "ready",
           });
-        },
-        () => {
+        })
+        .catch(() => {
           if (!isCurrent()) return;
           setSnapshot((previous) =>
             previous?.principalId === principalId && previous.status === "ready"
               ? previous
               : { principalId, projects: [], status: "error" },
           );
-        },
-      );
+        });
     }
     return () => {
       active = false;
@@ -166,6 +168,12 @@ export function ComposerProjectPicker({
       )
     )
       return;
+    if (onSelectProject && !startChat) {
+      const project = visible.projects.find((item) => item.id === projectId);
+      if (project) onSelectProject(project);
+      onOpenChange(false);
+      return;
+    }
     navigationPending.current = true;
     setNavigating(projectId);
     setNavigationError("");
@@ -213,7 +221,11 @@ export function ComposerProjectPicker({
         aria-label="Choose project"
         side={side}
         align="start"
-        className={startChat ? "kova-composer-menu kova-composer-full-menu" : "kova-composer-menu"}
+        className={
+          startChat
+            ? "kova-composer-menu kova-composer-full-menu kova-composer-projects"
+            : "kova-composer-menu kova-composer-projects"
+        }
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           restoreDialogFocus(returnFocusTarget, returnFocusUrl, navigationPending.current);
@@ -236,7 +248,7 @@ export function ComposerProjectPicker({
             <Button
               type="button"
               variant="secondary"
-              className="min-h-11 w-full justify-start rounded-xl"
+              className="kova-composer-project-action min-h-11 w-full justify-start rounded-xl"
               disabled={navigationBlocked || navigating !== null}
               onClick={async () => {
                 if (navigationPending.current || navigationBlocked) return;
@@ -278,11 +290,7 @@ export function ComposerProjectPicker({
               Try again
             </Button>
           </div>
-        ) : visible.projects.length === 0 ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            No active projects found.
-          </p>
-        ) : (
+        ) : visible.projects.length === 0 ? null : (
           <div className="space-y-3">
             {navigationBlocked && (
               <p role="status" className="text-sm text-muted-foreground">
@@ -302,19 +310,23 @@ export function ComposerProjectPicker({
                       (startChat && project.role === "viewer")
                     }
                     onClick={() => void chooseProject(project.id)}
-                    className="h-auto min-h-11 w-full justify-between gap-3 whitespace-normal rounded-xl px-3 py-2 text-left"
-                    aria-label={`Open project ${project.name}`}
+                    className="kova-composer-project-action h-auto min-h-11 w-full justify-between gap-3 whitespace-normal rounded-xl px-3 py-2 text-left"
+                    aria-label={`${onSelectProject && !startChat ? "Add" : "Open"} project ${project.name}`}
                   >
-                    <span className="flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]">
-                      <Folder aria-hidden="true" />
-                      {project.name}
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Folder aria-hidden="true" className="shrink-0" />
+                      <span className="min-w-0 truncate" title={project.name}>
+                        {project.name}
+                      </span>
                     </span>
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {navigating === project.id
                         ? "Opening…"
                         : project.role === "viewer"
                           ? "View only"
-                          : "Open"}
+                          : onSelectProject && !startChat
+                            ? "Add"
+                            : "Open"}
                     </span>
                   </Button>
                 </li>

@@ -56,6 +56,7 @@ const renderSidebar = (node, dependencies) =>
 const emptyState = enclosingExpression(classElement("kova-sidebar-empty"));
 const footer = classElement("kova-sidebar-footer");
 const shared = {
+  t: (text) => text,
   hideGuestLogin: false,
   CircleHelp: "CircleHelp",
   CreditCard: "CreditCard",
@@ -67,25 +68,35 @@ const shared = {
 };
 
 test("empty chat history reports one accurate state without duplicate guest copy", () => {
-  for (const [isLoaded, signedIn, expected] of [
+  for (const [isLoaded, signedIn, expected, chatsSyncing = false] of [
     [false, false, "Loading chats…"],
     [true, false, "Log in to view saved chats."],
     [true, true, "No saved chats yet."],
+    // Saved chats still syncing from the server are not an empty history.
+    [true, true, "Loading chats…", true],
   ]) {
     const tree = compile(`return (${emptyState});`, {
+      t: (value) => value,
       savedConversations: [],
       isLoaded,
       signedIn,
+      chatsSyncing,
     });
     assert.equal(text(tree), expected);
   }
   assert.equal(
     compile(`return (${emptyState});`, {
+      t: (value) => value,
       savedConversations: [{ id: "saved" }],
       isLoaded: true,
       signedIn: true,
     }),
     null,
+  );
+  const source = read("src/components/Sidebar.tsx");
+  assert.match(
+    source,
+    /const chatsSyncing = signedIn && chatHistoryView\(user\?\.id \?\? null\)\?\.ready !== true;/,
   );
 });
 
@@ -153,14 +164,11 @@ function renderTopbar(props = {}, user = { isLoaded: true, isSignedIn: false }) 
   });
 }
 
-test("mobile home names KovaGPT and preserves specific destination and conversation titles", () => {
+test("mobile navigation uses the KovaGPT brand for every destination", () => {
   for (const [title, expected] of [
     [undefined, "KovaGPT"],
-    ["Projects", "Projects"],
-    [
-      "A saved conversation with a long descriptive title",
-      "A saved conversation with a long descriptive title",
-    ],
+    ["Projects", "KovaGPT"],
+    ["A saved conversation with a long descriptive title", "KovaGPT"],
   ]) {
     const tree = renderTopbar({ title });
     const heading = all(tree).find((node) => "data-kova-navigation-heading" in node.props);
@@ -172,7 +180,12 @@ test("mobile home names KovaGPT and preserves specific destination and conversat
 test("mobile menu and new-chat actions preserve callbacks and expose the controlled drawer", () => {
   const calls = [];
   const tree = renderTopbar(
-    { onOpenSidebar: () => calls.push("menu"), onNewChat: () => calls.push("new") },
+    {
+      onOpenSidebar: () => calls.push("menu"),
+      onNewChat: () => calls.push("new"),
+      // Home shows the temporary-chat hat instead; New chat appears inside a chat.
+      chatStarted: true,
+    },
     { isLoaded: true, isSignedIn: true },
   );
   const menu = all(tree).find((node) => node.props["aria-label"] === "Open menu");

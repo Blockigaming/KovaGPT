@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { fixture, functionNames, owner } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
-import { openComposerAddMenu } from "./current-ui";
+import { composerResourceTrigger, openComposerAddMenu, usesSidebarDrawer } from "./current-ui";
 
 async function start(page: Parameters<typeof fixture>[0], empty = false) {
   await fixture(page, "dark", true);
@@ -18,23 +19,115 @@ async function start(page: Parameters<typeof fixture>[0], empty = false) {
   await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeEnabled();
 }
 
+async function openResource(page: Parameters<typeof fixture>[0], name: "Choose project" | "Files") {
+  const trigger = await composerResourceTrigger(page, name);
+  const inAttachMenu = await trigger.evaluate(
+    (element) => !!element.closest(".spec400-attach-menu"),
+  );
+  await trigger.click();
+  return inAttachMenu ? page.getByRole("button", { name: "Attach", exact: true }) : trigger;
+}
+
+test("bottom composer keeps controls clear of the rounded edges", async ({ page }) => {
+  await fixture(page, "dark", true, false, "plus");
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"choices":[{"delta":{"content":"Ready to check composer spacing."}}]}\n\ndata: [DONE]\n\n',
+    }),
+  );
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Open a conversation");
+  await page.getByTestId("send-button").click();
+  await expect(page.getByText("Ready to check composer spacing.")).toBeVisible();
+  const frame = page.locator('[data-composer-surface="conversation"] .spec400-composer');
+  const input = frame.getByRole("textbox", { name: "Message KovaGPT" });
+  await expect(input).toBeVisible();
+
+  for (const draft of ["", "A short draft", "First line\nSecond line\nThird line"]) {
+    if (draft) await input.fill(draft);
+    const geometry = await frame.evaluate((surface) => {
+      const frame = surface.getBoundingClientRect();
+      const controls = [
+        ...surface.querySelectorAll<HTMLElement>("textarea, .spec400-composer-toolbar button"),
+      ];
+      const visible = controls
+        .map((control) => control.getBoundingClientRect())
+        .filter((rect) => rect.width > 0 && rect.height > 0);
+      const c = (r: DOMRect) => r.top + r.height / 2;
+      return {
+        clearance: Math.min(
+          ...visible.map((r) =>
+            Math.min(
+              r.left - frame.left,
+              frame.right - r.right,
+              r.top - frame.top,
+              frame.bottom - r.bottom,
+            ),
+          ),
+        ),
+        overlaps: visible.some((a, index) =>
+          visible
+            .slice(index + 1)
+            .some(
+              (b) =>
+                a.left < b.right - 1 &&
+                a.right > b.left + 1 &&
+                a.top < b.bottom - 1 &&
+                a.bottom > b.top + 1,
+            ),
+        ),
+        inlineOffset:
+          getComputedStyle(surface).display === "grid"
+            ? Math.abs(c(visible[0]) - c(visible.at(-1)!))
+            : 0,
+      };
+    });
+    expect(geometry.clearance).toBeGreaterThanOrEqual(6);
+    expect(geometry.overlaps).toBe(false);
+    expect(geometry.inlineOffset).toBeLessThanOrEqual(1);
+  }
+});
+
 test("requested: topbar, prompt insets and exact attachment actions", async ({ page }, info) => {
   await start(page);
   const input = page.getByRole("textbox", { name: "Message KovaGPT" });
   await expect(input).toHaveAttribute("placeholder", "Work with KovaGPT");
   const composer = page.locator(".spec400-composer");
-  const box = (await composer.boundingBox())!;
   const inset = await composer.evaluate((surface) => {
-    const text = surface.querySelector("textarea")!.getBoundingClientRect();
+    const input = surface.querySelector("textarea")!;
+    const text = input.getBoundingClientRect();
     const frame = surface.getBoundingClientRect();
-    return { x: text.x - frame.x, y: text.y - frame.y };
+    return {
+      x: text.x - frame.x + Number.parseFloat(getComputedStyle(input).paddingLeft),
+      y: text.y - frame.y,
+    };
   });
-  expect(inset.x).toBeLessThanOrEqual(18);
+  const phoneComposer = await page.evaluate(
+    () =>
+      matchMedia("(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)")
+        .matches,
+  );
+  const insetComposer = await page.evaluate(
+    () =>
+      matchMedia("(768px <= width < 1024px) and (height > 500px) and (pointer: coarse)").matches,
+  );
+  if (phoneComposer) expect(inset.x).toBeCloseTo(19, 0);
+  else {
+    if (insetComposer) expect(inset.x).toBeGreaterThanOrEqual(19);
+    expect(inset.x).toBeLessThanOrEqual(insetComposer ? 26 : 19);
+  }
   expect(inset.y).toBeLessThanOrEqual(20);
-  if (page.viewportSize()!.width >= 1024) {
-    const header = (await page.locator(".kova-desktop-topbar").boundingBox())!;
-    expect(header.y).toBeLessThanOrEqual(1);
+  if (!(await usesSidebarDrawer(page))) {
+    // Hydration can finish before the lazy desktop toolbar resolves. Measure
+    // the actual header, not its Suspense placeholder or a transient absence.
+    const header = page.locator("header.kova-desktop-topbar");
+    await expect(header).toBeVisible();
     await expect(page.getByRole("button", { name: "Open desktop app", exact: true })).toBeVisible();
+    await expect
+      .poll(async () => (await header.boundingBox())?.y ?? Infinity)
+      .toBeLessThanOrEqual(1);
   }
   await expect(
     page.locator(".kova-composer-tray").getByRole("button", { name: /^(Context|Options)$/ }),
@@ -43,45 +136,71 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   const menu = await openComposerAddMenu(page);
   const mobile = page.viewportSize()!.width < 1024;
   const buttons = menu.locator(".kova-composer-quick-menu > button");
-  await expect(buttons).toHaveCount(mobile ? 8 : 6);
+  await expect(buttons).toHaveCount(9);
+  await expect(menu.locator(".kova-composer-plugin")).toHaveCount(0);
+  await expect(buttons.last().locator("small")).toHaveText("Explain with a more visual approach");
   for (const [index, name] of [
     "Add photos & files",
     "Add from Library",
     "Create an image",
+    "Create document",
+    "Create presentation",
+    "Create spreadsheet",
     "Web search",
     "Work in a project",
     "Drawing",
   ].entries())
     await expect(buttons.nth(index)).toContainText(name);
   await expect(menu).toHaveCSS("border-top-width", "0px");
+  // Compare the open menu with its live anchor, not the pre-transition composer.
   await expect
-    .poll(async () => Math.abs((await menu.boundingBox())!.width - box.width))
+    .poll(async () => {
+      const menuBox = await menu.boundingBox();
+      const composerBox = await composer.boundingBox();
+      if (!menuBox || !composerBox) return Infinity;
+      return Math.abs(menuBox.width - composerBox.width);
+    })
     .toBeLessThan(3);
+  if (mobile) {
+    await expect
+      .poll(async () => {
+        const box = await menu.boundingBox();
+        return box ? Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2) : Infinity;
+      })
+      .toBeLessThan(2);
+  }
+  await expect(menu.getByRole("button", { name: /set a goal/i })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("requested-menu.png"), animations: "disabled" });
 });
 
-test("requested: empty project, plugin and file pickers contain no sample records", async ({
+test("requested: project and file pickers contain no sample records or plugin picker", async ({
   page,
 }) => {
   await start(page, true);
-  const tray = page.locator(".kova-composer-tray");
-  await tray.getByRole("button", { name: "Choose project", exact: true }).click();
+  await openResource(page, "Choose project");
   const projects = page.getByRole("dialog", { name: "Choose project", exact: true });
-  await expect(projects).toContainText("No active projects found.");
+  await expect(projects.getByRole("button", { name: "New project" })).toBeVisible();
+  await expect(projects.getByText("No active projects found.")).toHaveCount(0);
+  await expect(projects.getByRole("list")).toHaveCount(0);
+  if (await page.evaluate(() => matchMedia("(hover: hover)").matches)) {
+    const createProject = projects.getByRole("button", { name: "New project" });
+    await createProject.hover();
+    await expect(createProject).toHaveCSS("background-color", "rgb(58, 58, 58)");
+  }
   await expect(projects.getByRole("button", { name: "Review project", exact: true })).toHaveCount(
     0,
   );
   await page.keyboard.press("Escape");
-  await tray.getByRole("button", { name: "Files", exact: true }).click();
+  await expect(projects).toBeHidden();
+  await openResource(page, "Files");
   const files = page.getByRole("dialog", { name: "Choose files", exact: true });
   await expect(files).toContainText("No saved files yet.");
   await expect(files.locator(".kova-composer-library button")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await tray.getByRole("button", { name: "Plugins", exact: true }).click();
-  const plugins = page.getByRole("dialog", { name: "Choose plugins", exact: true });
-  await expect(plugins).toContainText("No connected plugins.");
-  await expect(plugins.locator(".kova-composer-plugin")).toHaveCount(0);
-  await expect(plugins).not.toContainText("Recommended plugins");
+  await expect(files).toBeHidden();
+  await expect(page.getByRole("button", { name: "Plugins", exact: true })).toHaveCount(0);
+  const menu = await openComposerAddMenu(page);
+  await expect(menu.getByRole("button", { name: "Connect plugins", exact: true })).toHaveCount(0);
 });
 
 test("opening Choose project uses the prefetched list", async ({ page }) => {
@@ -109,64 +228,157 @@ test("opening Choose project uses the prefetched list", async ({ page }) => {
   await page.goto("/");
   await waitForKovaHydration(page);
   await expect.poll(() => requests).toBe(1);
-  const trigger = page.getByRole("button", { name: "Choose project", exact: true });
-  await trigger.click();
+  const trigger = await openResource(page, "Choose project");
   const picker = page.getByRole("dialog", { name: "Choose project", exact: true });
   await expect(
-    picker.getByRole("button", { name: "Open project Prefetched project" }),
+    picker.getByRole("button", { name: "Add project Prefetched project" }),
   ).toBeVisible();
   expect(requests).toBe(1);
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await expect.poll(() => requests).toBe(2);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await input.fill("Keep this project draft");
+  await openResource(page, "Choose project");
+  await picker.getByRole("button", { name: "Add project Prefetched project" }).click();
+  await expect(input).toHaveValue("Keep this project draft");
+  await expect(
+    page.getByRole("button", { name: "Remove project Prefetched project" }),
+  ).toBeVisible();
 });
 
-test("requested: connected plugin rows come only from current account status", async ({ page }) => {
+test("selected project stays removable through resource row and keyboard changes", async ({
+  page,
+}) => {
+  await start(page);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await input.fill("Keep this project draft");
+  await openResource(page, "Choose project");
+  const picker = page.getByRole("dialog", { name: "Choose project", exact: true });
+  await picker.getByRole("button", { name: "Add project Review project" }).click();
+  await expect(picker).toBeHidden();
+  const removeProject = page.getByRole("button", { name: "Remove project Review project" });
+  const resources = page.getByRole("group", { name: "Chat resources", exact: true });
+  await expect(removeProject).toBeVisible();
+  const phoneLayout = await page.evaluate(
+    () =>
+      matchMedia("(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)")
+        .matches,
+  );
+  if (phoneLayout) {
+    const target = (await removeProject.boundingBox())!;
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    await page.getByLabel("Choose files", { exact: true }).setInputFiles({
+      name: "Project keyboard notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Keep this attachment while changing project context."),
+    });
+    const attachment = page.getByRole("button", {
+      name: "Remove Project keyboard notes.txt",
+      exact: true,
+    });
+    await expect(attachment).toBeVisible();
+    await input.click();
+    await expect(input).toBeFocused();
+    const originalViewport = await page.evaluate(() => {
+      const visual = window.visualViewport!;
+      const original = { height: visual.height, offsetTop: visual.offsetTop };
+      Object.defineProperties(visual, {
+        height: { configurable: true, value: Math.max(180, innerHeight - 300) },
+        offsetTop: { configurable: true, value: 0 },
+      });
+      visual.dispatchEvent(new Event("resize"));
+      visual.dispatchEvent(new Event("scroll"));
+      return original;
+    });
+    await expect(page.locator(".kova-assistant")).toHaveAttribute("data-keyboard-open", "true");
+    await expect(resources).toBeHidden();
+    await expect(removeProject).toBeVisible();
+    const visibleViewport = await page.evaluate(() => ({
+      x: visualViewport!.offsetLeft,
+      y: visualViewport!.offsetTop,
+      width: visualViewport!.width,
+      height: visualViewport!.height,
+    }));
+    for (const control of [input, removeProject, page.getByTestId("send-button")]) {
+      const box = (await control.boundingBox())!;
+      if (control !== input) {
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+      expect(box.x).toBeGreaterThanOrEqual(visibleViewport.x - 1);
+      expect(box.y).toBeGreaterThanOrEqual(visibleViewport.y - 1);
+      expect(box.x + box.width).toBeLessThanOrEqual(visibleViewport.x + visibleViewport.width + 1);
+      expect(box.y + box.height).toBeLessThanOrEqual(
+        visibleViewport.y + visibleViewport.height + 1,
+      );
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
+    await removeProject.click();
+    await expect(removeProject).toHaveCount(0);
+    await expect(input).toHaveValue("Keep this project draft");
+    await page.evaluate(({ height, offsetTop }) => {
+      const visual = window.visualViewport!;
+      Object.defineProperties(visual, {
+        height: { configurable: true, value: height },
+        offsetTop: { configurable: true, value: offsetTop },
+      });
+      visual.dispatchEvent(new Event("resize"));
+      visual.dispatchEvent(new Event("scroll"));
+    }, originalViewport);
+    await expect(resources).toBeVisible();
+    await expect(attachment).toBeVisible();
+    await attachment.click();
+  } else {
+    await removeProject.click();
+    await expect(removeProject).toHaveCount(0);
+    await expect(input).toHaveValue("Keep this project draft");
+  }
+
+  await openResource(page, "Choose project");
+  await picker.getByRole("button", { name: "Add project Review project" }).click();
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"choices":[{"delta":{"content":"Project context retained."}}]}\n\ndata: [DONE]\n\n',
+    }),
+  );
+  await page.getByTestId("send-button").click();
+  await expect(page.getByText("Project context retained.", { exact: true })).toBeVisible();
+  await expect(resources).toBeHidden();
+  await expect(removeProject).toBeVisible();
+  await removeProject.click();
+  await expect(removeProject).toHaveCount(0);
+});
+
+test("requested: connection requests submit from ordinary text without choosing a plugin", async ({
+  page,
+}) => {
   await fixture(page, "dark", true);
-  await page.route("**/api/google/status", (route) =>
-    route.fulfill({
-      json: {
-        configured: true,
-        connected: true,
-        state: "connected",
-        has: { gmail: true, gmailWrite: false, drive: true, calendar: false, calendarWrite: false },
-      },
-    }),
-  );
-  await page.route("**/api/integrations/accounts", (route) =>
-    route.fulfill({
-      json: {
-        configuredProviders: [{ id: "notion" }],
-        accounts: [
-          {
-            id: "fixture-notion",
-            user_id: owner,
-            provider_id: "notion",
-            status: "connected",
-            granted_scopes: [],
-            token_expires_at: null,
-            deleted_at: null,
-          },
-        ],
-      },
-    }),
-  );
+  let sent: Record<string, unknown> | undefined;
+  await page.route("**/api/chat", async (route) => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"choices":[{"delta":{"content":"The connected search request reached the planner."}}]}\n\ndata: [DONE]\n\n',
+    });
+  });
   await page.goto("/");
   await waitForKovaHydration(page);
-  await page
-    .locator(".kova-composer-tray")
-    .getByRole("button", { name: "Plugins", exact: true })
-    .click();
-  const plugins = page.getByRole("dialog", { name: "Choose plugins", exact: true });
-  await expect(plugins.locator(".kova-composer-plugin")).toHaveCount(3);
-  for (const name of ["Gmail", "Google Drive", "Notion"])
-    await expect(plugins.locator(".kova-composer-plugin").filter({ hasText: name })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Plugins", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Selected plugins" })).toHaveCount(0);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT" });
+  await input.fill("Find the release pull requests in GitHub.");
+  await page.getByTestId("send-button").click();
   await expect(
-    plugins.locator(".kova-composer-plugin").filter({ hasText: "Google Calendar" }),
-  ).toHaveCount(0);
+    page.getByText("The connected search request reached the planner.", { exact: true }),
+  ).toBeVisible();
+  expect(sent?.connectorIds).toEqual([]);
+  expect(JSON.stringify(sent?.messages)).toContain("Find the release pull requests in GitHub.");
 });
 
-test("requested: drawing supports pen, undo, redo, eraser, discard and PNG attachment", async ({
+test("requested: drawing supports history, discard, PNG attachments and Excalidraw file exchange", async ({
   page,
 }, info) => {
   await start(page);
@@ -215,6 +427,18 @@ test("requested: drawing supports pen, undo, redo, eraser, discard and PNG attac
   await expect(dialog.getByRole("button", { name: "Attach drawing", exact: true })).toBeDisabled();
   await dialog.getByRole("button", { name: "Redo", exact: true }).click();
   expect(await png()).toBe(drawn);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("button", { name: "Download Excalidraw file" }).click(),
+  ]);
+  const sceneFile = download.suggestedFilename();
+  expect(sceneFile).toMatch(/^Drawing-.*\.excalidraw$/);
+  const scene = await readFile(await download.path());
+  expect(JSON.parse(scene.toString())).toMatchObject({
+    type: "excalidraw",
+    version: 2,
+    elements: [{ type: "freedraw", isDeleted: false, points: expect.any(Array) }],
+  });
   await dialog.getByRole("button", { name: "Eraser", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "Eraser", exact: true })).toHaveAttribute(
     "aria-pressed",
@@ -231,24 +455,27 @@ test("requested: drawing supports pen, undo, redo, eraser, discard and PNG attac
   await expect(page.getByRole("button", { name: /^Inspect Drawing-.*\.png$/ })).toBeVisible();
   await expect(input).toHaveValue("Review this drawing");
   await expect(input).toBeFocused();
+  await page.getByLabel("Choose files", { exact: true }).setInputFiles({
+    name: sceneFile,
+    mimeType: "application/octet-stream",
+    buffer: scene,
+  });
+  await expect(
+    page.getByRole("button", { name: `Inspect ${sceneFile}`, exact: true }),
+  ).toBeVisible();
 });
 
-test("requested: desktop app control offers an installed-app link and honest installation fallback", async ({
+test("desktop app control opens installation options directly when browser installation is unavailable", async ({
   page,
 }) => {
   test.skip(page.viewportSize()!.width < 1024, "Desktop control");
   await start(page);
   await page.getByRole("button", { name: "Open desktop app", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "KovaGPT on your desktop", exact: true });
-  await expect(dialog.getByRole("link", { name: "Open installed desktop app" })).toHaveAttribute(
+  await expect(page).toHaveURL(/\/download$/);
+  await expect(page.getByRole("link", { name: "Open installed native app" })).toHaveAttribute(
     "href",
     "kovagpt://open",
   );
-  await expect(dialog.getByRole("link", { name: "See installation options" })).toHaveAttribute(
-    "href",
-    "/download",
-  );
-  await expect(dialog).toContainText("when released");
 });
 
 test("slash commands are selectable by keyboard and show the account model menu", async ({
@@ -270,4 +497,37 @@ test("slash commands are selectable by keyboard and show the account model menu"
   await input.press("Enter");
   await expect(input).toHaveValue("");
   await expect(page.getByRole("button", { name: /remove study/i })).toBeVisible();
+});
+
+test("empty chat starts Voice inline and keeps the composer visible", async ({ page }) => {
+  await start(page);
+  let release: () => void = () => {};
+  const connecting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/voice", async (route) => {
+    await connecting;
+    await route
+      .fulfill({
+        json: { configured: false, conversation: false, stt: false, voices: [] },
+      })
+      .catch(() => undefined);
+  });
+  try {
+    const button = page.getByTestId("voice-button");
+    await expect(button).toBeEnabled();
+    await button.click();
+    const voice = page.locator("#kova-inline-voice");
+    await expect(voice.getByRole("status")).toHaveText("Starting Voice…");
+    await expect(page.locator(".kova-empty-chat")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Voice", exact: true })).toHaveCount(0);
+    await expect(page.locator("[data-chat-transcript-loading]")).toHaveCount(0);
+    await expect(page.getByText("Original", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Stop voice", exact: true }).click();
+    await expect(voice).toHaveCount(0);
+    await expect(button).toBeFocused();
+  } finally {
+    release();
+  }
 });

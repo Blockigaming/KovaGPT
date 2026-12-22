@@ -52,7 +52,11 @@ for (const width of [680, 760, 900]) {
     assert.equal(properties.get("--kova-reading-width"), `${width}px`);
     assert.equal(properties.has("--chat-content-width"), false);
     assert.equal(properties.get("--kova-reading-size"), "20px");
-    assert.deepEqual(root.dataset, { kovaDensity: "compact", kovaMotion: "reduced" });
+    assert.deepEqual(root.dataset, {
+      kovaDensity: "compact",
+      kovaMotion: "reduced",
+      kovaContrast: "system",
+    });
   });
 }
 
@@ -122,6 +126,7 @@ test("appearance rows invoke every real preference and preview the reading value
     ["readingWidth", "680"],
     ["density", "comfortable"],
     ["motion", "full"],
+    ["contrast", "high"],
   ]) {
     appearanceSelect(f, key).props.onValueChange(value);
     await f.flush();
@@ -317,16 +322,17 @@ test("Responses owns custom instructions/personality, their scope and current-ch
   assert.doesNotMatch(account, /customInstructions|PersonalitySliders|settings\.mood/);
 });
 
-test("Settings utility and narrow headings use a page-only alignment rule; preview keeps original palette and motion override", () => {
+test("Settings deep links open the modal; narrow headings keep their safe-area layout and preview keeps its palette and motion override", () => {
   const route = readFileSync("src/routes/settings.$section.tsx", "utf8");
+  const chat = readFileSync("src/routes/index.tsx", "utf8");
   const layout = readFileSync("src/styles/settings-page-layout.css", "utf8");
   const preview = readFileSync("src/styles/appearance-settings.css", "utf8");
-  assert.doesNotMatch(route, /<AppShell/);
-  assert.match(route, /<SettingsDialog/);
+  assert.match(route, /redirect\(\{ to: "\/", search: \{ settings: section \}, replace: true \}\)/);
+  assert.doesNotMatch(route, /<SettingsDialog/);
   assert.match(layout, /@media \(max-width: 767px\)/);
   assert.match(
     layout,
-    /\.kova-settings-content-header\s*\{[\s\S]*?min-height: 68px;\s*padding: max\(10px, var\(--safe-top\)\) max\(16px, var\(--safe-right\)\) 10px\s+max\(16px, var\(--safe-left\)\);/,
+    /\.kova-settings-content-header\s*\{[^}]*min-height: 64px;[^}]*padding: max\(10px, var\(--safe-top, 0px\)\) max\(16px, var\(--safe-right, 0px\)\) 10px\s+max\(16px, var\(--safe-left, 0px\)\);/,
   );
   assert.match(preview, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(preview, /width: 100%/);

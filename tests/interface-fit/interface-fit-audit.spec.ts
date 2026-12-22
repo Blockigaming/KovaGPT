@@ -40,7 +40,17 @@ const workspaceRoutes = [
 
 function watchErrors(page: Page) {
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  // WebKit reports this benign layout notification as a page error; it is not a
+  // script exception and fires at random during resizes.
+  page.on("pageerror", (error) => {
+    if (
+      /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/.test(
+        error.message,
+      )
+    )
+      return;
+    errors.push(error.message);
+  });
   return errors;
 }
 
@@ -224,6 +234,7 @@ if (scope === "public") {
     // No legacy chats: background retries have no migration decision to show.
     // The pressed-control regression separately covers a pending migration.
     await fixture(page, "dark", true, false, "plus");
+    let requests = 0;
     let hold = false;
     let heldRequests = 0;
     let release!: () => void;
@@ -231,6 +242,7 @@ if (scope === "public") {
       release = resolve;
     });
     await page.route("**/api/chat/history**", async (route) => {
+      requests++;
       if (hold) {
         heldRequests++;
         await pending;
@@ -244,8 +256,12 @@ if (scope === "public") {
     await waitForKovaHydration(page);
     await page.evaluate(() => document.fonts.ready);
     const notice = page.getByLabel("Chat history synchronization", { exact: true });
-    const composer = page.locator(".spec400-composer");
-    await expect(composer).toBeVisible();
+    const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+    const composer = page.locator(".spec400-composer").filter({ has: input });
+    await expect(input).toBeEnabled();
+    // The first history request establishes that the hosted owner is initialized.
+    await expect.poll(() => requests, { timeout: 10_000 }).toBeGreaterThan(0);
+    await page.evaluate(() => document.fonts.ready);
     await expect(notice).toHaveCount(0);
     const beforeTop = (await composer.boundingBox())!.y;
     hold = true;
@@ -279,7 +295,7 @@ if (scope === "public") {
       await page.goto("/", { waitUntil: "domcontentloaded" });
       await waitForKovaHydration(page);
       await expect.poll(() => heldModules).toBeGreaterThan(0);
-      await expect(page.locator("[data-chat-transcript-loading]")).toBeVisible();
+      await expect(page.locator("[data-chat-transcript-loading]:visible").first()).toBeVisible();
       await expect(
         page.getByRole("textbox", { name: "Message KovaGPT", exact: true }),
       ).toBeVisible();
@@ -301,8 +317,14 @@ if (scope === "public") {
       test(`${theme} workspace fits: ${route}`, async ({ page }, info) => {
         const errors = watchErrors(page);
         await coreFixture(page, theme, "plus");
-        await page.goto(route, { waitUntil: "domcontentloaded" });
+        const url = route.startsWith("/settings/")
+          ? `/?settings=${route.slice("/settings/".length)}`
+          : route;
+        await page.goto(url, { waitUntil: "domcontentloaded" });
         await waitForKovaHydration(page);
+        if (url !== route) {
+          await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
+        }
         await expectContained(page, route);
         expect(errors, `${route}: client exceptions`).toEqual([]);
         if (["/", "/library", "/settings/appearance"].includes(route)) {
@@ -314,11 +336,98 @@ if (scope === "public") {
     }
   }
 
+  test("opening a select keeps the page where it was scrolled", async ({ page }) => {
+    await coreFixture(page, "dark", "plus");
+    await page.goto("/developers/console", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    const trigger = page.locator("#developer-console-account");
+    await trigger.scrollIntoViewIfNeeded();
+    const scrollTop = () => page.evaluate(() => document.scrollingElement!.scrollTop);
+    const before = await scrollTop();
+    await trigger.click();
+    const listbox = page.getByRole("listbox");
+    await expect(listbox).toBeVisible();
+    // The scroll lock used to move the page back to the top on phones and
+    // tablets, which left a docked list below the bottom of the screen. The
+    // trigger itself may still move a little where hiding a classic scrollbar
+    // widens the page past a breakpoint, so compare the scroll position.
+    expect(Math.abs((await scrollTop()) - before)).toBeLessThanOrEqual(1);
+    await expect
+      .poll(() =>
+        listbox.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          return box.top >= -1 && box.bottom <= innerHeight + 1;
+        }),
+      )
+      .toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(listbox).toHaveCount(0);
+    expect(Math.abs((await scrollTop()) - before)).toBeLessThanOrEqual(1);
+  });
+
+  test("a chosen language reaches settings text and labels that wrap a name", async ({ page }) => {
+    await coreFixture(page, "dark", "plus");
+    await page.addInitScript(() =>
+      localStorage.setItem("kova:localization:v1", JSON.stringify({ language: "es" })),
+    );
+    await page.goto("/images", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    await expect(page.locator("main")).toBeVisible();
+    await page.goto("/library", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    // A person's own title stays as they wrote it.
+    await expect(
+      page.locator('[aria-label="Acciones para Composer review chat"]').first(),
+    ).toBeAttached();
+    for (const name of ["Research $& Notes", "Watercolor"]) {
+      await page.evaluate((title) => {
+        const button = document.createElement("button");
+        button.id = "translation-title-regression";
+        button.setAttribute("aria-label", `Actions for ${title}`);
+        document.body.append(button);
+      }, name);
+      const action = page.locator("#translation-title-regression");
+      await expect(action).toHaveAttribute("aria-label", `Acciones para ${name}`);
+      await action.evaluate((element) => element.remove());
+    }
+    await page.goto("/?settings=general", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await expect(
+      page.getByText("Elige un ajuste predefinido y ajusta cinco rasgos de respuesta."),
+    ).toBeVisible();
+  });
+
+  test("the Attach menu stays inside the screen and centered on phones", async ({ page }) => {
+    await coreFixture(page, "dark", "plus");
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await page.getByRole("button", { name: "Attach", exact: true }).click();
+    const menu = page.getByRole("dialog", { name: "Attach files and tools", exact: true });
+    await expect(menu).toBeVisible();
+    await expect
+      .poll(() =>
+        menu.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          const frame = node.parentElement!.getBoundingClientRect();
+          const phone = innerWidth < 768;
+          return (
+            box.left >= frame.left - 0.5 &&
+            box.right <= frame.right + 0.5 &&
+            box.left >= -0.5 &&
+            box.right <= innerWidth + 0.5 &&
+            (!phone || Math.abs(box.left + box.width / 2 - innerWidth / 2) <= 1)
+          );
+        }),
+      )
+      .toBe(true);
+  });
+
   test("appearance controls reach both endpoints without clipped controls at enlarged UI size", async ({
     page,
   }, info) => {
     await coreFixture(page, "dark", "plus");
-    await page.goto("/settings/appearance", { waitUntil: "domcontentloaded" });
+    await page.goto("/?settings=appearance", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     const size = page.getByRole("slider", {
       name: "Interface size",
@@ -328,14 +437,19 @@ if (scope === "public") {
       name: "Settings sidebar width",
       exact: true,
     });
-    const phone = page.viewportSize()!.width < 768;
-    const controls = phone
+    const compactSettings = await page.evaluate(
+      () =>
+        matchMedia(
+          "(max-width: 767px), (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)",
+        ).matches,
+    );
+    const controls = compactSettings
       ? ([[size, "85", "125"]] as const)
       : ([
           [size, "85", "125"],
           [navigation, "200", "440"],
         ] as const);
-    if (phone) await expect(navigation).toBeHidden();
+    if (compactSettings) await expect(navigation).toBeHidden();
     for (const [slider, min, max] of controls) {
       await slider.scrollIntoViewIfNeeded();
       await slider.press("Home");
@@ -353,7 +467,7 @@ if (scope === "public") {
       .scrollIntoViewIfNeeded();
     await page.getByRole("button", { name: "Reset appearance", exact: true }).click();
     await expect(size).toHaveAttribute("aria-valuenow", "100");
-    if (!phone) await expect(navigation).toHaveAttribute("aria-valuenow", "280");
+    if (!compactSettings) await expect(navigation).toHaveAttribute("aria-valuenow", "280");
     await page.screenshot({ path: info.outputPath("appearance-reset.png") });
   });
 }

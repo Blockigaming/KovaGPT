@@ -2,17 +2,25 @@ import { lazy, type RefObject, type SetStateAction } from "react";
 import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import type { ResultDescriptor } from "@/components/ArtifactEditor";
 import type { GenerativeWidget } from "@/lib/generative-ui.mjs";
+import type { ResponseFile } from "@/lib/response-files.mjs";
 import { Button } from "@/components/ui/button";
 
 export type WorkspaceResultDescriptor = ResultDescriptor & {
   widget?: GenerativeWidget;
   canvasSourceKey?: string;
+  /** A named file from a reply: shown in the Preview/Code file pane. */
+  file?: ResponseFile;
+  /** Markdown renderer handed over by the chat that opened the file. */
+  renderMarkdown?: (text: string) => import("react").ReactNode;
 };
 
 const GenerativeCanvas = lazy(() =>
   import("@/components/generative-ui/GenerativeCanvas").then((module) => ({
     default: module.GenerativeCanvas,
   })),
+);
+const FilePreviewPane = lazy(() =>
+  import("@/components/FilePreviewPane").then((module) => ({ default: module.FilePreviewPane })),
 );
 const ArtifactEditor = lazy(() =>
   import("@/components/ArtifactEditor").then((module) => ({ default: module.ArtifactEditor })),
@@ -52,6 +60,14 @@ export function WorkspaceResultContent({
   setInput,
   setResultTab,
 }: WorkspaceResultContentProps) {
+  if (result.file)
+    return (
+      <FilePreviewPane
+        file={result.file}
+        onClose={closeResult}
+        renderMarkdown={result.renderMarkdown}
+      />
+    );
   return (
     <>
       {wideResult && (
@@ -148,49 +164,3 @@ export function WorkspaceResultContent({
 }
 
 /** Keep the wide result's resize controls with its deferred editor content. */
-export function WorkspaceResultDivider({
-  workspaceRef,
-  paneRatio,
-  setLayoutRatio,
-  setPaneRatio,
-}: {
-  workspaceRef: RefObject<HTMLDivElement | null>;
-  paneRatio: number;
-  setLayoutRatio: (next: number) => void;
-  setPaneRatio: (next: number) => void;
-}) {
-  return (
-    <div
-      role="separator"
-      aria-label="Resize conversation and result"
-      aria-orientation="vertical"
-      aria-valuemin={20}
-      aria-valuemax={80}
-      aria-valuenow={Math.round(paneRatio * 100)}
-      tabIndex={0}
-      className="spec400-pane-divider"
-      onPointerDown={(event) => {
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }}
-      onPointerMove={(event) => {
-        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-        const bounds = workspaceRef.current?.getBoundingClientRect();
-        if (bounds) setLayoutRatio((event.clientX - bounds.left) / bounds.width);
-      }}
-      onPointerUp={(event) => {
-        if (event.currentTarget.hasPointerCapture(event.pointerId))
-          event.currentTarget.releasePointerCapture(event.pointerId);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-          event.preventDefault();
-          setLayoutRatio(paneRatio + (event.key === "ArrowLeft" ? -0.02 : 0.02));
-        } else if (event.key === "Home") {
-          event.preventDefault();
-          setPaneRatio(0.45);
-        }
-      }}
-    />
-  );
-}
