@@ -330,15 +330,39 @@ if (scope === "public") {
 
   test("opening a select keeps the page where it was scrolled", async ({ page }) => {
     await coreFixture(page, "dark", "plus");
+    // The console keeps account selection disabled until its authenticated read succeeds.
+    await page.route("**/api/developer/console?**", (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      return route.fulfill({
+        json: {
+          enabled: true,
+          accounts: [
+            { account_id: "11111111-1111-4111-8111-111111111111", name: "Review account" },
+          ],
+          projects: [],
+          keys: [],
+          limits: [],
+          balances: [],
+          usage: [],
+          limitsPage: 0,
+          limitsHasMore: false,
+          usagePage: 0,
+          usageHasMore: false,
+        },
+      });
+    });
     await page.goto("/developers/console", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     const trigger = page.locator("#developer-console-account");
+    await expect(trigger).toBeEnabled();
+    await expect(trigger).toHaveText("Review account");
     await trigger.scrollIntoViewIfNeeded();
     const scrollTop = () => page.evaluate(() => document.scrollingElement!.scrollTop);
     const before = await scrollTop();
     await trigger.click();
     const listbox = page.getByRole("listbox");
     await expect(listbox).toBeVisible();
+    await expect(listbox.getByRole("option", { name: "Review account" })).toBeVisible();
     // The scroll lock used to move the page back to the top on phones and
     // tablets, which left a docked list below the bottom of the screen. The
     // trigger itself may still move a little where hiding a classic scrollbar
