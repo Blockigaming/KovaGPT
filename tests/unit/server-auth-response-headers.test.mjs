@@ -27,7 +27,8 @@ function serverWithRoute(fetch, enabled = false) {
     },
     "./lib/runtime-env.server": {
       withRuntimeBindings: (_env, operation) => operation(),
-      runtimeEnv: () => (enabled ? "true" : undefined),
+      // Only advertising is switched on here; other dormant flags stay off.
+      runtimeEnv: (name) => (enabled && name === "KOVA_ADSENSE_ENABLED" ? "true" : undefined),
     },
     "./lib/adsense-csp.mjs": { adSenseCsp, createCspNonce },
     "@tanstack/react-start/server-entry": { default: { fetch } },
