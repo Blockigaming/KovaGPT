@@ -8,6 +8,9 @@ for (const theme of ["dark", "light"] as const)
       await fixture(page, theme, true, false, "plus");
       await page.goto("/contact-support");
       await waitForKovaHydration(page);
+      await expect
+        .poll(() => page.locator("html").evaluate((el) => el.classList.contains("dark")))
+        .toBe(theme === "dark");
       const input = page.getByLabel("Search support", { exact: true });
       const field = page.locator(".kova-support-search-field");
       const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -104,41 +107,51 @@ for (const theme of ["dark", "light"] as const)
     },
   );
 
-test("Support search survives a delayed initial session check", async ({ page }, info) => {
-  await fixture(page, "light", true, false, "plus");
-  let release!: () => void;
-  const paused = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/auth/v1/user*", async (route) => {
-    await paused;
-    await route.fallback();
-  });
-  const requested = page.waitForRequest("**/auth/v1/user*");
-  const input = page.getByLabel("Search support", { exact: true });
-  try {
-    await page.goto("/contact-support", { waitUntil: "domcontentloaded" });
-    await requested;
-    await waitForKovaHydration(page);
-    if (info.project.use.hasTouch) await input.tap();
-    else await input.click();
-    await expect(input).toBeFocused();
-    await input.fill("image");
-    await expect(page.locator(".kova-support-answer").first()).toBeVisible();
-    // The signed-in shell requests its history after the account is resolved.
-    const ready = page.waitForResponse("**/api/chat/history**");
-    release();
-    await ready;
-    await expect(input).toBeFocused();
-    await expect(input).toHaveValue("image");
-    await expect(input).toBeInViewport();
-    await input.press("s");
-    await expect(input).toHaveValue("images");
-    await expect(page.locator(".kova-support-answer").first()).toBeVisible();
-    await page.goto("/contact-support", { waitUntil: "domcontentloaded" });
-    await waitForKovaHydration(page);
-    await expect(input).toHaveValue("");
-  } finally {
-    release();
-  }
-});
+for (const theme of ["light", "dark"] as const)
+  test(
+    theme + " Support search survives a delayed initial session check",
+    async ({ page }, info) => {
+      await fixture(page, theme, true, false, "plus");
+      let release!: () => void;
+      const paused = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route("**/auth/v1/user*", async (route) => {
+        await paused;
+        await route.fallback();
+      });
+      const requested = page.waitForRequest("**/auth/v1/user*");
+      const input = page.getByLabel("Search support", { exact: true });
+      try {
+        await page.goto("/contact-support", { waitUntil: "domcontentloaded" });
+        await requested;
+        await waitForKovaHydration(page);
+        await expect
+          .poll(() => page.locator("html").evaluate((el) => el.classList.contains("dark")))
+          .toBe(theme === "dark");
+        if (info.project.use.hasTouch) await input.tap();
+        else await input.click();
+        await expect(input).toBeFocused();
+        await input.fill("image");
+        await expect(page.locator(".kova-support-answer").first()).toBeVisible();
+        // The signed-in shell requests its history after the account is resolved.
+        const ready = page.waitForResponse("**/api/chat/history**");
+        release();
+        await ready;
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue("image");
+        await expect(input).toBeInViewport();
+        await input.press("s");
+        await expect(input).toHaveValue("images");
+        await expect(page.locator(".kova-support-answer").first()).toBeVisible();
+        await page.goto("/contact-support", { waitUntil: "domcontentloaded" });
+        await waitForKovaHydration(page);
+        await expect
+          .poll(() => page.locator("html").evaluate((el) => el.classList.contains("dark")))
+          .toBe(theme === "dark");
+        await expect(input).toHaveValue("");
+      } finally {
+        release();
+      }
+    },
+  );

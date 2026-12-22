@@ -1,0 +1,49 @@
+name: Images and support release matrix
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/images-support-matrix.yml"
+      - "playwright.matrix.config.ts"
+      - "tests/e2e/matrix-links.pw.ts"
+      - "tests/e2e/zz-media.pw.ts"
+      - "tests/e2e/support-*.ts"
+      - "tests/e2e/image-navigation.pw.ts"
+      - "tests/e2e/safari_release.py"
+permissions:
+  contents: read
+jobs:
+  interaction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, msedge, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - if: matrix.browser == 'webkit'
+        run: bash scripts/ci/install-playwright-browsers.sh webkit
+      - if: matrix.browser == 'chrome'
+        run: google-chrome --version
+      - if: matrix.browser == 'msedge'
+        run: microsoft-edge --version
+      - run: npm run build:azure
+      - run: npx playwright test -c playwright.matrix.config.ts --project="${{ matrix.browser }}-*" --reporter=list
+  safari-public:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/safari"
+          "$RUNNER_TEMP/safari/bin/pip" install selenium==4.32.0
+          sudo safaridriver --enable
+          "$RUNNER_TEMP/safari/bin/python" tests/e2e/safari_release.py
