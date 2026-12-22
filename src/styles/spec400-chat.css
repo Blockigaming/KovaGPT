@@ -248,6 +248,7 @@
 }
 .spec400-expand-input {
   position: absolute;
+  z-index: 1;
   right: 0;
   top: 0;
   translate: 4px -6px;
@@ -255,6 +256,7 @@
   opacity: 0;
   pointer-events: none;
 }
+.spec400-composer[data-long-draft="true"] .spec400-expand-input,
 .spec400-composer:has(.spec400-composer-input[data-multiline="true"]) .spec400-expand-input,
 .spec400-expand-input:focus-visible {
   opacity: 1;
@@ -340,7 +342,7 @@
   gap: 8px;
   min-height: 44px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9999px;
   padding: 8px 12px;
   font-size: 0.8125rem;
 }
@@ -982,8 +984,9 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 }
 .spec400-attachment-chip[data-kind="image"] {
   width: min(calc((100% - 8px) / 2), var(--composer-photo-size, 120px));
-  aspect-ratio: 1;
+  min-height: 64px;
   border-radius: 16px;
+  border: 0;
 }
 .spec400-chip-inspect {
   display: inline-flex;
@@ -1000,7 +1003,7 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 }
 .spec400-attachment-chip[data-kind="image"] .spec400-chip-inspect {
   width: 100%;
-  height: 100%;
+  height: auto;
   min-height: 0;
   padding: 0;
   overflow: hidden;
@@ -1008,8 +1011,41 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 .spec400-attachment-thumb {
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
+  max-height: 220px;
+  object-fit: contain;
+}
+.spec400-attachment-chip.spec400-file-preview-card {
+  height: auto;
+  min-height: 144px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface-secondary, var(--muted));
+}
+.spec400-file-preview-card .spec400-chip-inspect {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  padding: 0;
+}
+.spec400-file-preview-card .file-attachment-thumbnail {
+  width: 100%;
+  height: 108px;
+  border-radius: 0;
+}
+.spec400-file-preview-card .spec400-chip-labels {
+  width: 100%;
+  padding: 8px 10px;
+}
+.spec400-file-preview-card .spec400-chip-remove {
+  position: absolute;
+  inset: 5px 5px auto auto;
+  border-radius: 50%;
+  background: var(--surface-secondary, var(--muted));
+}
+.spec400-file-preview-card .spec400-chip-inspect > svg {
+  margin: 28px auto;
 }
 .spec400-attachment-image-state {
   position: absolute;
@@ -1936,7 +1972,10 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   max-width: none;
   max-height: none;
   transform: none;
-  translate: none;
+  /* Keep the individual translate reset through production CSS optimization. */
+  --tw-translate-x: 0px;
+  --tw-translate-y: 0px;
+  translate: 0px 0px !important;
   animation: none;
   border: 0;
   border-radius: 0;
@@ -2017,6 +2056,13 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 .kova-auth-authority-loading:focus-visible {
   outline: none;
 }
+/* A native dialog is hidden until showModal() runs. Before hydration, paint
+   only its public-safe destination skeleton; the protected subtree remains
+   hidden and inert. Once hydrated, native top-layer modality owns visibility. */
+:root[data-kova-hydration="pending"]
+  .kova-auth-authority-loading[data-kova-auth-pending]:not([open]) {
+  display: block;
+}
 .kova-loading-sidebar {
   display: none;
   flex: 0 0 var(--kova-sidebar-width, 260px);
@@ -2058,7 +2104,8 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 .kova-route-placeholder-list .kova-loading-bar:nth-child(even) {
   width: 65%;
 }
-@media (min-width: 768px) {
+/* Match the real sidebar, which stays a drawer below 1024px. */
+@media (min-width: 1024px) {
   .kova-loading-sidebar {
     display: block;
   }
@@ -2081,7 +2128,16 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   flex-direction: column;
   overflow: hidden;
   border-inline-end: 1px solid color-mix(in oklab, currentColor 15%, transparent);
+  border-radius: 0;
   background: var(--assistant-canvas, var(--background));
+}
+.kova-startup-shell .kova-startup-sidebar-rail[data-kova-core-rail] {
+  display: none;
+  transition: none;
+}
+:root[data-kova-startup-sidebar="closed"]
+  .kova-startup-sidebar:not([data-preference-ready="true"]) {
+  display: none;
 }
 .kova-startup-sidebar .kova-sidebar-header {
   padding-inline: 16px 12px;
@@ -2149,23 +2205,37 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 .kova-startup-shell .kova-startup-tray {
   display: none;
 }
-@media (min-width: 1024px) {
-  .kova-startup-shell .kova-empty-chat {
-    justify-content: center;
-    padding: 24px;
-  }
-}
 .kova-startup-shell .kova-home-composer-placeholder .spec400-composer-input {
   display: flex;
   align-items: center;
 }
+.kova-home-composer-placeholder .kova-startup-resource-tray {
+  display: none;
+}
+/* Use the same desktop home frame and top-aligned writing inset as the
+   interactive composer. Keep phone and touch-first loading geometry intact. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .kova-startup-shell .kova-home-composer-placeholder .spec400-composer-input {
+    align-items: flex-start;
+  }
+  .kova-home-composer-placeholder .kova-startup-resource-tray {
+    display: flex;
+  }
+}
 @media (min-width: 1024px) {
-  .kova-startup-sidebar,
+  .kova-startup-sidebar {
+    display: flex;
+  }
   .kova-startup-shell .kova-startup-tray {
     display: flex;
   }
   .kova-startup-tray > :last-child {
     margin-inline-start: auto;
+  }
+  .kova-startup-shell .kova-startup-sidebar-rail[data-preference-ready="true"][data-state="open"],
+  :root[data-kova-startup-sidebar="closed"]
+    .kova-startup-sidebar-rail:not([data-preference-ready="true"]) {
+    display: flex;
   }
   .kova-startup-compact-brand {
     visibility: hidden;

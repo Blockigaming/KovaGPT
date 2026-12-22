@@ -126,7 +126,7 @@ test("shared interaction styles cover composer, menus, motion, and narrow phones
   assert.match(composer, /const blockedAttachmentMessage = blockedAttachment/);
   assert.match(
     composer,
-    /const canSubmit =\s*!pasteOffer &&\s*!disabled &&\s*online &&\s*Boolean\(value\.trim\(\) \|\| validAttachmentInstruction\) &&\s*!blockedAttachmentMessage;/,
+    /const canSubmit =\s*!conversationAtLimit &&\s*!pasteOffer &&\s*!disabled &&\s*online &&\s*Boolean\(value\.trim\(\) \|\| validAttachmentInstruction\) &&\s*!blockedAttachmentMessage;/,
   );
   const sendButton = openingTag(
     composer,
@@ -139,7 +139,7 @@ test("shared interaction styles cover composer, menus, motion, and narrow phones
     sendButton,
     /if \(event\.detail > 0 && sendHoldConsumed\.current\) return;\s*triggerSubmit\(\);/,
   );
-  assert.match(sendButton, /hidden=\{!hasDraft\}/);
+  assert.match(sendButton, /hidden=\{!hasDraft && !conversationAtLimit\}/);
   const submit = composer.slice(
     composer.indexOf("const triggerSubmit ="),
     composer.indexOf("const nextSubmittingRef ="),
@@ -196,14 +196,24 @@ test("core chat surfaces use shared workspace primitives", () => {
   assert.doesNotMatch(home, /<NovaLogo/);
   assert.match(publicSite, /<PublicShell>/);
   assert.doesNotMatch(publicSite, /<NovaLogo/);
-  assert.match(openingTag(publicShell, "NovaLogo", /decorative/), /className="h-6 w-6"/);
+  const publicShellStart = publicShell.indexOf("export function PublicShell(");
+  assert.ok(publicShellStart > 0, "the public header and platform shell have separate owners");
+  const publicHeader = publicShell.slice(0, publicShellStart);
+  const platformShell = publicShell.slice(publicShellStart);
+  assert.match(openingTag(publicHeader, "NovaLogo", /decorative/), /className="h-6 w-6"/);
+  assert.match(openingTag(platformShell, "NovaLogo", /decorative/), /className="h-6 w-6"/);
+  assert.match(
+    platformShell,
+    /if \(isIOSApp\) \{\s*return \([\s\S]*?<NovaLogo decorative className="h-6 w-6" \/>\s*Back to KovaGPT[\s\S]*?\n\s*\);\s*\}\s*return \(/,
+    "the iOS return header is exclusive with the full public shell",
+  );
   const footerLogo = openingTag(publicFooter, "NovaLogo", /decorative/);
   assert.match(footerLogo, /\bmark\b/);
   assert.match(footerLogo, /className="h-6 w-6"/);
   assert.match(seoLanding, /<PublicShell>/);
   assert.doesNotMatch(seoLanding, /<NovaLogo/);
   assert.match(pricing, /data-billing-page/);
-  assert.doesNotMatch(pricing, /<PublicShell>/);
+  assert.match(pricing, /<PublicShell>/);
   assert.doesNotMatch(pricing, /<NovaLogo/);
   const recoveryLogo = openingTag(resetPassword, "NovaLogo", /\bmark\b/);
   assert.match(recoveryLogo, /className="mb-6 h-8 w-8"/);
@@ -297,7 +307,7 @@ test("canonical reference styles own shell and composer contracts without retire
 
   assert.match(message, /import "\.\/response-action-refinement\.css";/);
   const actionSelector =
-    ":is(.kova-assistant, .kova-project-chat) .kova-message-actions.kova-response-action-bar button.kova-message-icon-action";
+    ".kova-message .kova-message-actions.kova-response-action-bar button.kova-message-icon-action";
   const compactAction = declarations(responseStyles, actionSelector);
   const touchAction = declarations(
     responseStyles,
@@ -306,7 +316,7 @@ test("canonical reference styles own shell and composer contracts without retire
   );
   for (const key of ["width", "height", "min-width", "min-height"]) {
     assert.equal(compactAction[key], "28px");
-    assert.equal(touchAction[key], "44px");
+    assert.equal(touchAction[key], key.includes("height") ? "44px" : "36px");
   }
   assert.equal(declarations(responseStyles, ".kova-message-actions")["flex-wrap"], "wrap");
   assert.match(message, /kova-response-action-bar[^"\n]*overflow-x-auto/);
@@ -331,7 +341,7 @@ test("canonical reference styles own shell and composer contracts without retire
       '[role="dialog"]forminput.border-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"])',
       '[role="dialog"]form:is(label,div:has(>label)):has(+:is(input.border-input,textarea.border-input))',
       '[role="dialog"]formlabel>:is(input.border-input,textarea.border-input)',
-      ':root[data-kova-input-modality="pointer"]:is(button,a,[role="button"],[role="menu"],[role="menuitem"],[role="tab"],[data-slot="select-trigger"],[data-slot="select-item"],[data-slot="menu-item"],[role="option"],[role="combobox"]):focus',
+      ':root[data-kova-input-modality="pointer"]:is(button,a,[role="button"],[role="menu"],[role="menuitem"],[role="tab"],[data-slot="select-trigger"],[data-slot="select-item"],[data-slot="menu-item"],[role="option"],[role="combobox"],[tabindex="-1"]):focus',
       ':root:not([data-kova-input-modality="pointer"]):is(button,a,input,textarea,select,[tabindex],[role="option"],[role="menuitem"],[role="combobox"]):focus-visible',
     ],
     "only scoped dialog-field and accessible focus repairs may follow shared utilities",
@@ -359,7 +369,7 @@ test("composer focus, menu placement, and truthful guest controls cannot regress
   for (const className of ["kova-composer-menu spec400-attach-menu kova-composer-full-menu"]) {
     const popover = positionedPopovers.find((props) => props.includes(`className="${className}"`));
     assert.ok(popover, `${className} retains its positioned popover`);
-    assert.match(popover, /aria-label=\{[\s\S]*?"Attach files and tools"\s*\}/);
+    assert.match(popover, /aria-label="Attach files and tools"/);
     assert.match(popover, /side=\{longDraft \? "top" : "bottom"\}/);
     assert.match(popover, /sideOffset=\{5\}/);
     assert.match(popover, /collisionPadding=\{8\}/);

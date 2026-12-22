@@ -19,6 +19,27 @@ const websiteBrands = {
   "salesforce.com": "salesforce",
 };
 
+const toolBrandAliases: Readonly<Record<string, string>> = {
+  calendar: "google-calendar",
+  drive: "google-drive",
+  teams: "ms-teams",
+  healthkit: "apple-health",
+  "health-connect": "android-health-connect",
+  hyperframes: "hyperframes-heygen",
+  ibkr: "interactive-brokers",
+  bigquery: "google-bigquery",
+};
+
+function toolBrand(tool?: string) {
+  const name = tool?.toLowerCase().replaceAll("_", "-") ?? "";
+  const matches = (id: string) => new RegExp(`(?:^|-)${id}(?:-|$)`, "u").test(name);
+  return (
+    Object.keys(PLUGIN_BRAND_ASSET_URLS)
+      .sort((a, b) => b.length - a.length)
+      .find(matches) ?? Object.entries(toolBrandAliases).find(([id]) => matches(id))?.[1]
+  );
+}
+
 export function ResponseSourceIcon({
   hostname,
   tool,
@@ -36,12 +57,7 @@ export function ResponseSourceIcon({
     ? Object.entries(websiteBrands).find(
         ([host]) => domain === host || domain.endsWith(`.${host}`),
       )?.[1]
-    : Object.keys(PLUGIN_BRAND_ASSET_URLS).find((id) =>
-        tool
-          ?.split(/[_-]/)
-          .join("-")
-          .match(new RegExp(`(?:^|-)${id}(?:-|$)`)),
-      );
+    : toolBrand(tool);
   const asset = brand ? PLUGIN_BRAND_ASSET_URLS[brand] : undefined;
 
   return (

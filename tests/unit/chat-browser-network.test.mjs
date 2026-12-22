@@ -189,8 +189,45 @@ test("redirect continuations escape markup and never relay an HTTP Location head
   assert.doesNotMatch(html, /<script|\bLocation:/i);
 });
 
+test("an untracked page cannot borrow the active page's network authority", async () => {
+  const calls = [];
+  const page = { mainFrame: () => calls.push("inspect active page") };
+  const controller = new AbortController();
+  const handle = createChatBrowserNetwork({
+    state: () => ({
+      loading: false,
+      origin,
+      page,
+      identity: createBrowserIdentityScope(origin),
+      takeover: true,
+      privateAuth: true,
+      busy: true,
+    }),
+    signal: () => controller.signal,
+    authorizeDestination: async () => {
+      calls.push("authorize");
+    },
+    didSubmit: () => {
+      calls.push("submit");
+    },
+    exchange: async () => {
+      calls.push("exchange");
+    },
+  });
+  await handle({
+    request: () => ({
+      frame: () => ({ page: () => ({}) }),
+      url: () => origin + "/other-tab",
+    }),
+    abort: async (reason) => {
+      calls.push(reason);
+    },
+  });
+  assert.deepEqual(calls, ["aborted"]);
+});
+
 test("a late owner response cannot cross into a renewed reader command or restore private cookies", async () => {
-  const frame = {};
+  const frame = { page: () => page };
   const page = { url: () => origin + "/account", mainFrame: () => frame };
   let controller = new AbortController();
   const state = {
@@ -253,4 +290,108 @@ test("a late owner response cannot cross into a renewed reader command or restor
   await pending;
   assert.equal(fulfilled, 0);
   assert.equal(aborted, 1);
+});
+
+test("the cross-origin authorization code return carries no password, bearer, or CSRF credentials", () => {
+  const request = {
+    ...base,
+    pageUrl: provider + "/authorize",
+    url: origin + "/session/callback",
+    navigation: true,
+    resourceType: "document",
+    privateInputPending: false,
+    headers: {
+      ...base.headers,
+      origin: "null",
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: Buffer.from("code=opaque-code&state=registered-state"),
+    takeFormPost: () => true,
+  };
+  const result = authorizeChatBrowserRequest(request);
+  assert.equal(result.allowWrites, true);
+  assert.equal(result.headers.origin, provider);
+  assert.equal(result.headers.authorization, undefined);
+  assert.equal(result.headers["x-csrf-token"], undefined);
+  assert.equal(result.bodyBase64, request.body.toString("base64"));
+  const sessionState = Buffer.from(
+    "code=opaque-code&state=registered-state&session_state=opaque-session.fixture-salt",
+  );
+  assert.equal(
+    authorizeChatBrowserRequest({ ...request, body: sessionState }).bodyBase64,
+    sessionState.toString("base64"),
+  );
+  const cancelled = authorizeChatBrowserRequest({
+    ...request,
+    body: Buffer.from(
+      "error=access_denied&state=registered-state&error_description=private&error_uri=https%3A%2F%2Fexample.com&session_state=private-session",
+    ),
+  });
+  assert.equal(
+    Buffer.from(cancelled.bodyBase64, "base64").toString(),
+    "error=access_denied&state=registered-state",
+  );
+  for (const patch of [
+    { body: Buffer.from("error=arbitrary&state=registered-state") },
+    { body: Buffer.from("error=access_denied&state=registered-state&code=unexpected") },
+    { takeFormPost: undefined },
+    { takeFormPost: () => false },
+    { privateInputPending: true },
+    { navigation: false, resourceType: "fetch" },
+    { mainFrame: false },
+    { lane: "reader", readNavigation: request.url },
+    { body: Buffer.from("code=opaque-code&state=registered-state&password=credential") },
+    { body: Buffer.from("code=opaque-code&state=registered-state&session_state=") },
+    { body: Buffer.from("code=opaque-code&state=registered-state&session_state=contains+space") },
+    { body: Buffer.from("code=opaque-code&state=registered-state&session_state=contains%0Aline") },
+    {
+      body: Buffer.from(
+        "code=opaque-code&state=registered-state&session_state=first&session_state=duplicate",
+      ),
+    },
+    {
+      body: Buffer.from(
+        `code=opaque-code&state=registered-state&session_state=${"x".repeat(1025)}`,
+      ),
+    },
+    { body: Buffer.from("code=first&code=second&state=registered-state") },
+    { body: Buffer.from("code=opaque-code&state=first&state=second") },
+    { body: Buffer.from("code=opaque-code&state=registered-state&iss=https://other.example") },
+    { body: Buffer.from("code=opaque-code&state=registered-state&iss=not-a-url") },
+    {
+      body: Buffer.from(
+        "code=opaque-code&state=registered-state&iss=https://identity-provider.net/?secret=1",
+      ),
+    },
+  ])
+    assert.throws(() => authorizeChatBrowserRequest({ ...request, ...patch }), /request_denied/);
+});
+
+test("approved credentialed CORS binds the source, destination and preflight headers", () => {
+  const request = {
+    ...base,
+    url: provider + "/session",
+    reviewedCorsOrigin: provider,
+    privateInputPending: false,
+    method: "OPTIONS",
+    resourceType: "other",
+    body: Buffer.alloc(0),
+    headers: {
+      origin,
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "content-type",
+      cookie: "provider-session=fixture",
+    },
+  };
+  const approved = authorizeChatBrowserRequest(request);
+  assert.equal(approved.headers.origin, origin);
+  assert.equal(approved.headers["access-control-request-method"], "POST");
+  assert.equal(approved.headers.cookie, undefined);
+  for (const patch of [
+    { privateInputPending: true },
+    { reviewedCorsOrigin: undefined },
+    { headers: { ...request.headers, origin: provider } },
+    { headers: { ...request.headers, "access-control-request-headers": "authorization" } },
+  ])
+    assert.throws(() => authorizeChatBrowserRequest({ ...request, ...patch }), /request_denied/);
 });

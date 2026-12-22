@@ -21,12 +21,9 @@ import {
   VERSION_CONFLICT_CHAT_ID as chatId,
   VERSION_CONFLICT_MESSAGE_ID as messageId,
   VERSION_CONFLICT_DOCUMENT_ID as documentId,
-  VERSION_CONFLICT_LIBRARY_ID as libraryId,
-  VERSION_CONFLICT_LIBRARY_GENERATION as generation,
   VERSION_CONFLICT_INITIAL_CONTENT as initialContent,
   VERSION_CONFLICT_CURRENT_CONTENT as currentContent,
   versionConflictConversation,
-  versionConflictLibraryItem,
 } from "./version-conflict-review-fixture.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -64,8 +61,6 @@ const rpc = (session, operation, data, options = {}) =>
   });
 const open = { chatId, messageId, projectId: null, content: initialContent };
 const save = { documentId, expectedRevision: 1, content: "Fictional unsaved integration draft." };
-const libraryUrl = FIXTURE_ORIGIN + "/api/library/items";
-const itemQuery = `?id=${libraryId}&generation=${generation}`;
 
 test("conflict scenarios register only signed-in HTTP choices and Result history matches the active browser seed", async () => {
   for (const option of VERSION_CONFLICT_REVIEW_OPTIONS) {
@@ -113,11 +108,7 @@ test("explicit RPC review sessions pin one synthetic token across delayed refres
   const originalNow = Date.now;
   try {
     Date.now = () => 1792400000000;
-    for (const scenario of [
-      "result-version-conflict",
-      "library-version-conflict",
-      "project-populated-archive-review",
-    ]) {
+    for (const scenario of ["result-version-conflict", "project-populated-archive-review"]) {
       const session = await sessionFor({ scenario });
       const token = tokenFor(session);
       Date.now = () => session.authIssuedAt + 60_000;
@@ -176,93 +167,12 @@ test("registered Result RPC yields fixed revision 2 only after rejection and rej
   reset.dispose();
 });
 
-test("Library rejection preserves draft bytes while reopening and list reads expose fixed revision 2", async () => {
-  const baseline = await sessionFor({ scenario: "default" });
-  const listRequest = {
-    method: "POST",
-    body: { operation: "list", query: "", folder: "all", cursor: null },
-  };
-  const normal = await request(baseline, libraryUrl, listRequest);
-  baseline.dispose();
-  for (const account of ["free", "plus", "pro"]) {
-    const session = await sessionFor({ account, scenario: "library-version-conflict" });
-    assert.equal(session.selection.path, "/library");
-    const list = await request(session, libraryUrl, listRequest);
-    assert.deepEqual(
-      list.json.items.filter((item) => item.id !== libraryId),
-      normal.json.items,
-    );
-    assert.deepEqual(
-      list.json.items.find((item) => item.id === libraryId),
-      versionConflictLibraryItem(),
-    );
-    const before = await request(session, libraryUrl + itemQuery);
-    assert.deepEqual(before.json, versionConflictLibraryItem());
-    assert.equal(
-      (await request(session, libraryUrl + itemQuery + "&history=1")).json.versions[0].revision,
-      1,
-    );
-    const body = {
-      operation: "replace_text",
-      id: libraryId,
-      generation,
-      revision: 1,
-      text: "Fictional Library draft.",
-    };
-    for (let attempt = 0; attempt < 2; attempt++)
-      assert.equal((await request(session, libraryUrl, { method: "POST", body })).status, 409);
-    const current = (await request(session, libraryUrl + itemQuery)).json;
-    assert.deepEqual(current, versionConflictLibraryItem(2));
-    assert.notEqual(current.content_text, body.text);
-    assert.doesNotMatch(JSON.stringify(current), /Fictional Library draft/);
-    assert.deepEqual(
-      (await request(session, libraryUrl + itemQuery + "&revision=1")).json,
-      before.json,
-    );
-    const refreshed = await request(session, libraryUrl, listRequest);
-    assert.deepEqual(
-      refreshed.json.items.find((item) => item.id === libraryId),
-      current,
-    );
-    assert.deepEqual(
-      refreshed.json.items.filter((item) => item.id !== libraryId),
-      normal.json.items,
-    );
-    assert.deepEqual(
-      (await request(session, libraryUrl + itemQuery + "&history=1")).json.versions.map(
-        ({ revision }) => revision,
-      ),
-      [2, 1],
-    );
-    assert.equal(
-      (await request(session, libraryUrl, { method: "POST", body: { ...body, revision: 2 } }))
-        .status,
-      409,
-    );
-    assert.deepEqual((await request(session, libraryUrl + itemQuery)).json, current);
-    assert.equal(
-      (
-        await request(session, libraryUrl, {
-          method: "POST",
-          body: { ...body, operation: "delete" },
-        })
-      ).status,
-      503,
-    );
-    assert.equal(
-      (await request(session, libraryUrl + itemQuery, { headers: { "x-kova-owner": "other" } }))
-        .status,
-      401,
-    );
-    await session.registry.dispatch({ url: BACKEND_ORIGIN + "/auth/v1/logout", method: "POST" });
-    assert.equal((await request(session, libraryUrl + itemQuery)).status, 401);
-  }
-  const reset = await sessionFor({ scenario: "library-version-conflict" });
-  assert.deepEqual(
-    (await request(reset, libraryUrl + itemQuery)).json,
-    versionConflictLibraryItem(),
+test("retired Library versions screen is not offered as a review scenario", async () => {
+  assert.equal(
+    catalog.REVIEW_STATE_OPTIONS.some(({ id }) => id === "library-version-conflict"),
+    false,
   );
-  reset.dispose();
+  await assert.rejects(sessionFor({ scenario: "library-version-conflict" }), /Unknown/);
 });
 
 test("ordinary controller bootstrap and mocked refresh carry the same pinned token accepted by the HTTP fixture", async () => {

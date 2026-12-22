@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../public/segmentation/", import.meta.url));
@@ -29,10 +30,12 @@ for (const asset of [
   await copyFile(resolve(runtimeDist, asset), resolve(runtime, asset));
 }
 
-const existing = await readFile(model).catch(() => Buffer.alloc(0));
-if (!authentic(existing)) {
+async function downloadModel() {
   const response = await fetch(source, { signal: AbortSignal.timeout(60_000) });
-  if (!response.ok || !response.body) throw new Error("Could not download the U²-Net model.");
+  if (!response.ok || !response.body) {
+    await response.body?.cancel().catch(() => {});
+    throw new Error(`Could not download the U²-Net model (HTTP ${response.status}).`);
+  }
   const reader = response.body.getReader();
   const bytes = Buffer.alloc(expectedSize);
   let offset = 0;
@@ -51,6 +54,25 @@ if (!authentic(existing)) {
   }
   if (offset !== expectedSize || !authentic(bytes))
     throw new Error("U²-Net model checksum failed.");
+  return bytes;
+}
+
+async function downloadWithRetry() {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await downloadModel();
+    } catch (error) {
+      if (attempt >= 4) throw error;
+      const delay = 2000 * 2 ** (attempt - 1) + Math.floor(Math.random() * 1000);
+      console.warn(`U²-Net attempt ${attempt} failed (${error.message}). Retrying in ${delay}ms.`);
+      await sleep(delay);
+    }
+  }
+}
+
+const existing = await readFile(model).catch(() => Buffer.alloc(0));
+if (!authentic(existing)) {
+  const bytes = await downloadWithRetry();
   const temporary = `${model}.${process.pid}.tmp`;
   try {
     await writeFile(temporary, bytes, { flag: "wx" });

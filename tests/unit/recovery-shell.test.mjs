@@ -5,15 +5,13 @@ import postcss from "postcss";
 const read = (p) => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 test("principal transitions invalidate pending retry callbacks and dismiss account notices", () => {
   const s = read("src/routes/index.tsx");
-  const start = s.indexOf("// Load (or reload) settings whenever the signed-in user changes");
+  const start = s.indexOf("// Initialize the account and reset the outgoing draft");
   assert.ok(start >= 0);
   const effect = s.slice(start, s.indexOf("}, [", start));
   let previous = -1;
   for (const statement of [
     "storageGenerationRef.current += 1;",
     "retryGenerationRef.current += 1;",
-    "retryActionEpochRef.current.clear();",
-    "retryableFailedResponsesRef.current.clear();",
     "updateRequestNotice(null);",
     "toast.dismiss();",
     "abortRef.current?.abort();",

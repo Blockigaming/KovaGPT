@@ -78,7 +78,7 @@ test("workflow skill selection is principal-scoped and retained as IDs rather th
   assert.match(home, /installationId: selectedWorkflowSkill\.installationId/u);
   assert.match(home, /versionId: selectedWorkflowSkill\.versionId/u);
   const principalReset = home.slice(
-    home.indexOf("// Load (or reload) settings"),
+    home.indexOf("// Initialize the account and reset the outgoing draft"),
     home.indexOf("const loaded = loadSettings"),
   );
   assert.match(principalReset, /setPendingWorkflowSkill\(null\)/u);
@@ -155,7 +155,7 @@ test("workflow skills remain usable across durable chat, image requests, and ava
   );
   assert.match(chat, /workflowSkill\.toolPlanningBlock/u);
   const connectorGate = chat.slice(
-    chat.indexOf("const googleContext ="),
+    chat.indexOf("const allowConnectorDiscovery ="),
     chat.indexOf("const availableTools ="),
   );
   assert.match(connectorGate, /!hasAttachments/u);
@@ -170,7 +170,7 @@ test("workflow skills remain usable across durable chat, image requests, and ava
     planningContext,
     /let toolPlanningMessages[^=]*=\s*followBrowserLinks\s*\? finalMessages\s*:\s*scheduleRequest\s*\?[\s\S]*?: workflowSkill\s*\?/u,
   );
-  assert.match(planningContext, /\{ role: "user", content: lastText \}/u);
+  assert.match(planningContext, /\{ role: "user", content: connectionIntent\.selectionText \}/u);
   assert.doesNotMatch(planningContext, /finalMessages\.map/u);
   assert.doesNotMatch(
     planningContext,
@@ -195,7 +195,6 @@ test("workflow skills remain usable across durable chat, image requests, and ava
   );
   assert.match(clearSkill, /clearRetryTimer\(retryTimerRef\)/u);
   assert.match(clearSkill, /retryGenerationRef\.current \+= 1/u);
-  assert.match(clearSkill, /retryActionEpochRef\.current\.set/u);
   assert.match(desktopToolbar, /aria-label=\{`Clear workflow skill/u);
   assert.match(home, /skill=\{/u);
   assert.match(mobileTopBar, /aria-label=\{`Clear workflow skill/u);

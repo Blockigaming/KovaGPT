@@ -96,7 +96,9 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.locator(".kova-inbox-panel")).toBeVisible();
     await capture("inbox-list");
     const navigation = await revealSidebar(page);
-    await expect(navigation.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
+    await expect(
+      navigation.getByRole("link", { name: "Inbox", exact: true, includeHidden: true }),
+    ).toHaveCount(0);
     await capture("inbox-sidebar");
     await page.goto("/inbox");
     await expect(page.getByText(email.subject, { exact: true })).toBeVisible();

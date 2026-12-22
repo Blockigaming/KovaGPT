@@ -18,6 +18,8 @@ import {
   createTranscriptReadingAnchorController,
   type TranscriptReadingAnchor,
 } from "@/lib/chat-reading-anchor";
+import { watchTranscriptControlPress } from "@/lib/chat-history-notice-press";
+import { createChatNoticeLayoutController } from "@/lib/chat-notice-layout";
 
 type ReadingController = ReturnType<typeof createTranscriptReadingAnchorController>;
 export type TranscriptMessageRenderer = (
@@ -112,6 +114,12 @@ export function ActiveChatTranscript({
   useLayoutEffect(() => {
     const element = scrollRef.current;
     if (!hasTranscript || !element) return;
+    // Install with the transcript before its controls can receive a press. The
+    // notice region itself exists outside both lazy notice boundaries.
+    const noticeRegion = element
+      .closest("main")
+      ?.querySelector<HTMLElement>("[data-chat-notice-region]");
+    const noticeLayout = noticeRegion ? createChatNoticeLayoutController(noticeRegion) : null;
     const positions = readingPositionsRef.current;
     const remembered = positions.get(transcriptScope);
     nearBottomRef.current = !remembered || remembered.kind === "end";
@@ -122,6 +130,7 @@ export function ActiveChatTranscript({
       isFollowingBottom: () => nearBottomRef.current,
       initialAnchor: remembered,
     });
+    const stopWatchingPress = watchTranscriptControlPress(element);
     const canRemember = () =>
       readingPositionsRef.current === positions && !lastConversation.current.temporary;
     readingAnchorControllerRef.current = controller;
@@ -138,6 +147,8 @@ export function ActiveChatTranscript({
         }
       }
       controller.dispose();
+      stopWatchingPress?.();
+      noticeLayout?.dispose();
       if (readingAnchorControllerRef.current === controller)
         readingAnchorControllerRef.current = null;
     };

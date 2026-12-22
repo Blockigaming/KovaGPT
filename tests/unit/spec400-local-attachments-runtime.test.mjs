@@ -1,3 +1,4 @@
+import { chatOutputTypes } from "../../src/lib/chat-output-templates.ts";
 import * as webAudioSink from "../../src/lib/voice/webaudio-sink.mjs";
 import * as linkPreview from "../../src/lib/link-preview.mjs";
 import * as keyboardInset from "../../src/lib/composer-keyboard-inset.mjs";
@@ -123,6 +124,7 @@ function fixture(
       ];
     },
     useEffect() {},
+    useLayoutEffect() {},
     useCallback: (callback) => callback,
     useSyncExternalStore: () => true,
     lazy: (loader) => String(loader).match(/Composer[A-Za-z]+/)?.[0] ?? "Lazy",
@@ -131,7 +133,7 @@ function fixture(
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
     "./ChatOutputTemplates": { ChatOutputTemplates: "ChatOutputTemplates" },
-    "@/lib/chat-output-templates": {},
+    "@/lib/chat-output-templates": { chatOutputTypes },
     "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
     "./AttachmentPreviewMobile": Object.fromEntries(
       ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
@@ -139,6 +141,13 @@ function fixture(
       ),
     ),
     "@/lib/chat-image-actions": {},
+    "@/components/TypedFilePreview": {
+      TypedFilePreview: () => null,
+      FileAttachmentThumbnail: () => null,
+    },
+    "@/hooks/use-library-file-preview": {
+      useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
+    },
     "@/components/LinkPreviewChip": { LinkPreviewChip: "LinkPreviewChip" },
     "@/components/PastedTextCard": {
       // Stand-in exposing the card's real controls; never renders the full pasted text.
@@ -349,7 +358,7 @@ test("long paste becomes one exact local text attachment, with no save/read/uplo
   assert.equal(f.attachments()[0].textContent, exactText);
   assert.equal(f.attachments()[0].fileType, "text/plain");
   assert.equal(f.attachments()[0].dataUrl, "");
-  assert.equal(f.input().value, "Keep my draft");
+  assert.equal(f.input().defaultValue, "Keep my draft");
   assert.deepEqual([f.reads, f.saves, f.submissions], [[], [], []]);
   assert.deepEqual(f.quotas, []);
   assert.equal(f.nodes().filter((node) => node.type === "pre").length, 0);
@@ -384,7 +393,7 @@ test("Back to text restores exact paste at the original selection without auto-s
   f.button("Inspect pasted-text.txt").onClick({ currentTarget: {} });
   await f.flush();
   await f.click("Back to text");
-  assert.equal(f.input().value, "Keep" + exactText + "draft");
+  assert.equal(f.input().defaultValue, "Keep" + exactText + "draft");
   assert.equal(f.attachments().length, 0);
   assert.deepEqual(f.submissions, []);
 });
@@ -402,7 +411,7 @@ test("Back to text preserves a newer draft and removal Undo does not use quota a
   f.button("Inspect pasted-text.txt").onClick({ currentTarget: {} });
   await f.flush();
   await f.click("Back to text");
-  assert.equal(f.input().value, "New instructions\n\n" + exactText);
+  assert.equal(f.input().defaultValue, "New instructions\n\n" + exactText);
 });
 
 test("guest paste is local pending input, blocks omission on Send, and still requires sign-in to attach", async () => {
@@ -419,7 +428,7 @@ test("guest paste is local pending input, blocks omission on Send, and still req
   assert.ok(f.signIn());
   assert.deepEqual([f.quotas, f.saves, f.attachmentChanges], [[], [], []]);
   await f.click("Back to text");
-  assert.equal(f.input().value, "Keep" + exactText + "draft");
+  assert.equal(f.input().defaultValue, "Keep" + exactText + "draft");
 });
 
 test("local paste remove/re-add does not consume server upload allowance; daily Free allowance is three while per-message slots remain two", async () => {
@@ -463,7 +472,7 @@ test("two attachment slots do not silently drop new pasted text", async () => {
   assert.match(text(f.nodes()), /Two files are already attached/);
   await f.click("Back to text");
   assert.equal(f.attachments().length, 2);
-  assert.ok(f.input().value.includes(exactText));
+  assert.ok(f.input().defaultValue.includes(exactText));
 });
 
 test("explicit file selection preserves auto-save and images show a thumbnail before inspection", async () => {
@@ -490,7 +499,9 @@ test("explicit file selection preserves auto-save and images show a thumbnail be
   assert.equal(thumbnail.props.decoding, "async");
   image.button("Inspect large-image.png").onClick({ currentTarget: {} });
   await image.flush();
-  assert.equal(image.nodes().filter((node) => node.type === "img").length, 2);
+  const viewer = image.nodes().find((node) => node.props.source?.imageUrl);
+  assert.equal(viewer.props.source.imageUrl, "data:image/png;base64,existing-payload");
+  assert.equal(viewer.props.source.name, "large-image.png");
 });
 
 test("ordinary short rich text remains native plain-text input and is not converted", async () => {

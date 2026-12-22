@@ -7,6 +7,10 @@ import * as mcpReads from "../../src/integrations/mcp-provider-read.server.mjs";
 import * as salesforceCredentials from "../../src/integrations/salesforce-credential.server.mjs";
 import * as tokenRequests from "../../src/integrations/oauth-token-request.server.mjs";
 import { readProviderJsonObject } from "../../src/lib/provider-response.server.mjs";
+import {
+  chatConnectionIntent,
+  scopeChatConnectionTools,
+} from "../../src/lib/chat-connection-routing.mjs";
 
 function fixture() {
   const row = {
@@ -95,6 +99,7 @@ function fixture() {
     "@/lib/github-chat-tools.server": {
       githubChatTools: {
         getContext: async () => {
+          calls.push(["github_context"]);
           if (state.githubUnavailable) throw new Error("github_read_context_unavailable");
           return state.githubContext ?? { tools: [] };
         },
@@ -205,6 +210,96 @@ function fixture() {
   );
   return { ...exported, state, calls };
 }
+
+test("automatic discovery limits schemas and credentials to the requested service", async () => {
+  const f = fixture();
+  f.state.row.granted_scopes = ["Mail.Read", "Calendars.Read"];
+  const context = await f.getConnectedToolContext("owner-a", {
+    connectorIds: ["outlook-calendar"],
+  });
+  assert.deepEqual(
+    context.tools.map(({ function: fn }) => fn.name),
+    ["outlook_calendar_search"],
+  );
+  assert.equal(
+    f.calls.some(([kind]) => kind === "github_context"),
+    false,
+  );
+  assert.equal(f.state.decrypts, 0);
+  assert.equal(f.state.reads, 0);
+});
+
+test("GitHub-only discovery never reads or refreshes another provider account", async () => {
+  const f = fixture();
+  f.state.row.token_expires_at = new Date(Date.now() + 1000).toISOString();
+  const context = await f.getConnectedToolContext("owner-a", { connectorIds: ["github"] });
+  assert.deepEqual(context.accounts, []);
+  assert.equal(
+    f.calls.some(([table]) => table === "integration_linked_accounts"),
+    false,
+  );
+  assert.equal(f.calls.filter(([kind]) => kind === "github_context").length, 1);
+  assert.equal(f.state.decrypts, 0);
+  assert.equal(f.state.refreshCalls ?? 0, 0);
+});
+
+test("unrelated expiring provider credentials are not refreshed during source discovery", async () => {
+  const f = fixture();
+  f.state.row.token_expires_at = new Date(Date.now() + 1000).toISOString();
+  const context = await f.getConnectedToolContext("owner-a", { connectorIds: ["linear"] });
+  assert.deepEqual(context.accounts, []);
+  assert.deepEqual(context.tools, []);
+  assert.equal(f.state.decrypts, 0);
+  assert.equal(f.state.refreshCalls ?? 0, 0);
+});
+
+test("empty automatic scope performs no account discovery or provider work", async () => {
+  const f = fixture();
+  const context = await f.getConnectedToolContext("owner-a", { connectorIds: [] });
+  assert.deepEqual(context.accounts, []);
+  assert.deepEqual(context.tools, []);
+  assert.equal(
+    f.calls.some(([table]) => table === "integration_linked_accounts"),
+    false,
+  );
+  assert.equal(
+    f.calls.some(([kind]) => kind === "github_context"),
+    false,
+  );
+  assert.equal(f.state.reads, 0);
+});
+
+test("automatic account narrowing is enforced by the real executor before decryption", async () => {
+  const f = fixture();
+  const second = {
+    ...f.state.row,
+    id: "00000000-0000-4000-8000-000000000002",
+    account_label: "Work",
+  };
+  f.state.rows.push(second);
+  const context = await f.getConnectedToolContext("owner-a", { connectorIds: ["outlook"] });
+  const scoped = scopeChatConnectionTools(
+    chatConnectionIntent({ text: "Read my Outlook inbox using Work" }),
+    null,
+    context,
+  );
+  assert.equal(scoped.clarification, null);
+  assert.deepEqual(
+    scoped.connectedContext.accounts.map(({ id }) => id),
+    [second.id],
+  );
+  await assert.rejects(
+    f.runConnectedTool(
+      "owner-a",
+      "outlook_search",
+      { account_id: f.state.row.id, query: "private" },
+      scoped.connectedContext,
+    ),
+    /connection_account_not_allowed/,
+  );
+  assert.equal(f.state.decrypts, 0);
+  assert.equal(f.state.reads, 0);
+});
 
 test("calendar tools bind to the selected Microsoft account and discard results after scope removal", async () => {
   const f = fixture();

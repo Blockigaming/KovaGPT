@@ -1,3 +1,6 @@
+import { ProjectWorkspaceLoading } from "@/components/DestinationLoading";
+import { ProjectPreviewDialog } from "@/components/ProjectPreviewDialog";
+import { stageFreshChatContext } from "@/lib/fresh-chat-handoff.mjs";
 import { ChatLoadingIndicator } from "@/components/StreamingStatus";
 import { ProjectAppearanceEditor, ProjectIcon } from "@/components/ProjectAppearanceEditor";
 import { projectAppearance, type ProjectAppearance } from "@/lib/project-appearance";
@@ -54,6 +57,11 @@ import {
   ChevronRight,
   FolderInput,
   MoreHorizontal,
+  Eye,
+  Pencil,
+  MessageSquarePlus,
+  Link as LinkIcon,
+  Share2,
   Clock,
   Loader2,
   Users,
@@ -70,7 +78,6 @@ import {
   Brain,
   Activity,
   Search,
-  Archive,
   ArchiveRestore,
   Upload,
   Download,
@@ -123,6 +130,8 @@ import {
 
 export const Route = createFileRoute("/projects/$projectId")({
   component: ProjectDetailRoute,
+  validateSearch: (search: Record<string, unknown>): { section?: "members" } =>
+    search.section === "members" ? { section: "members" } : {},
   head: () => ({
     meta: [{ title: "KovaGPT Project" }, { name: "robots", content: "noindex" }],
   }),
@@ -139,6 +148,7 @@ function ProjectDetailRoute() {
 
 function ProjectDetailPage() {
   const { projectId } = Route.useParams();
+  const { section } = Route.useSearch();
   const { isSignedIn, isLoaded, user } = useUser();
   const userKey = user?.id ?? null;
   const requestKey = userKey ? `${userKey}:${projectId}` : null;
@@ -151,7 +161,14 @@ function ProjectDetailPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [resolvedRequestKey, setResolvedRequestKey] = useState<string | null>(null);
-  const [tab, setTab] = useState("chats");
+  const [tab, setTab] = useState(section ?? "chats");
+  const [previewProjectKey, setPreviewProjectKey] = useState<string | null>(null);
+  const projectPreviewOriginRef = useRef<{ key: string; url: string } | null>(null);
+  const projectPreviewOpenRef = useRef(false);
+  projectPreviewOpenRef.current = Boolean(
+    isLoaded && isSignedIn && previewProjectKey === requestKey && requestKey,
+  );
+  const renameFocusRequested = useRef<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [creatingProjectChat, setCreatingProjectChat] = useState(false);
   const creatingProjectChatRef = useRef(false);
@@ -297,7 +314,10 @@ function ProjectDetailPage() {
     setInvites([]);
     setChats([]);
     setLoadError(null);
-    setTab("chats");
+    setTab(section ?? "chats");
+    setPreviewProjectKey(null);
+    projectPreviewOriginRef.current = null;
+    renameFocusRequested.current = null;
     setSearchOpen(false);
     setArchiveBusy(false);
     setDeletionBusy(false);
@@ -313,7 +333,7 @@ function ProjectDetailPage() {
 
     setResolvedRequestKey(null);
     void refresh();
-  }, [isLoaded, isSignedIn, refresh, requestKey]);
+  }, [isLoaded, isSignedIn, refresh, requestKey, section]);
 
   type MemberRemovalTarget = {
     kind: "member" | "invite";
@@ -434,26 +454,13 @@ function ProjectDetailPage() {
 
   if (isLoading)
     return (
-      <AppShell>
-        <main
-          id="main-content"
-          tabIndex={-1}
-          aria-busy="true"
-          className="mx-auto grid w-full flex-1 place-items-center p-4 md:p-8"
-        >
-          <section
-            role="status"
-            aria-labelledby="project-loading-title"
-            className="flex min-h-40 items-center gap-2 text-muted-foreground"
-          >
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            <h1 id="project-loading-title" className="text-sm font-normal">
-              Loading project…
-            </h1>
-          </section>
-        </main>
+      <AppShell hideUtilities>
+        <div aria-busy="true" inert>
+          <ProjectWorkspaceLoading />
+        </div>
       </AppShell>
     );
+
   if (!isSignedIn) {
     return (
       <AppShell>
@@ -583,6 +590,44 @@ function ProjectDetailPage() {
     );
   }
 
+  function startFreshCurrentProjectChat() {
+    if (
+      !isLoaded ||
+      !isSignedIn ||
+      !userKey ||
+      currentRequestKeyRef.current !== requestKey ||
+      !project ||
+      project.archived_at ||
+      project.deletion_requested_at
+    )
+      return;
+    if (
+      !stageFreshChatContext(userKey, {
+        kind: "project",
+        project: { id: project.id, name: project.name },
+      })
+    ) {
+      toast.error("This project could not be attached to a new chat. Try again.");
+      return;
+    }
+    window.location.href = "/";
+  }
+  async function copyCurrentProjectLink() {
+    if (!isLoaded || !isSignedIn || !requestKey || currentRequestKeyRef.current !== requestKey)
+      return;
+    const ownerKey = requestKey;
+    try {
+      await navigator.clipboard.writeText(
+        new URL(`/projects/${encodeURIComponent(projectId)}`, window.location.origin).href,
+      );
+      if (currentRequestKeyRef.current === ownerKey)
+        toast.success("Link copied. Project access is still required.");
+    } catch {
+      if (currentRequestKeyRef.current === ownerKey)
+        toast.error("The project link could not be copied. Try again.");
+    }
+  }
+
   async function toggleArchive() {
     if (archiveBusy) return;
     const operationRequestKey = requestKey;
@@ -607,6 +652,7 @@ function ProjectDetailPage() {
       <main
         id="main-content"
         tabIndex={-1}
+        data-project-preview-host=""
         className="spec400-management spec400-project-detail kova-project-workspace"
         data-ui-reference="claude.projects.workspace"
       >
@@ -697,53 +743,69 @@ function ProjectDetailPage() {
                   <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => openProjectSearch(projectMoreRef.current)}>
-                  <Search aria-hidden="true" />
-                  Search this project
+              <DropdownMenuContent
+                align="end"
+                onCloseAutoFocus={(event) => {
+                  const requestedKey = renameFocusRequested.current;
+                  if (!requestedKey) return;
+                  renameFocusRequested.current = null;
+                  if (
+                    !isOwner ||
+                    archived ||
+                    requestedKey !== requestKey ||
+                    currentRequestKeyRef.current !== requestedKey
+                  )
+                    return;
+                  // Rename deliberately moves focus into Settings after the menu
+                  // closes. An earlier effect loses focus to Radix's trigger reset.
+                  event.preventDefault();
+                  document.getElementById("project-settings-name")?.focus({ preventScroll: true });
+                }}
+              >
+                <DropdownMenuItem
+                  onSelect={() => {
+                    if (!requestKey || currentRequestKeyRef.current !== requestKey) return;
+                    projectPreviewOriginRef.current = {
+                      key: requestKey,
+                      url: window.location.href,
+                    };
+                    setPreviewProjectKey(requestKey);
+                  }}
+                >
+                  <Eye aria-hidden="true" /> Preview
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setTab("members")}>
-                  <Users aria-hidden="true" />
-                  {isOwner && !archived ? "Share project" : "People"}
+                <DropdownMenuItem
+                  disabled={!isOwner || archived}
+                  onSelect={() => {
+                    if (
+                      !isOwner ||
+                      archived ||
+                      !requestKey ||
+                      currentRequestKeyRef.current !== requestKey
+                    )
+                      return;
+                    renameFocusRequested.current = requestKey;
+                    setTab("settings");
+                  }}
+                >
+                  <Pencil aria-hidden="true" /> Rename
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setTab("timers")}>
-                  <Clock aria-hidden="true" />
-                  Timers
+                <DropdownMenuItem disabled={archived} onSelect={startFreshCurrentProjectChat}>
+                  <MessageSquarePlus aria-hidden="true" /> Use in chat
                 </DropdownMenuItem>
-                {isOwner && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem disabled={archiveBusy} onSelect={() => void toggleArchive()}>
-                      {archived ? (
-                        <ArchiveRestore aria-hidden="true" />
-                      ) : (
-                        <Archive aria-hidden="true" />
-                      )}
-                      {archiveBusy
-                        ? archived
-                          ? "Restoring…"
-                          : "Archiving…"
-                        : archived
-                          ? "Restore project"
-                          : "Archive project"}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => openProjectDelete()}>
-                      <Trash2 className="text-destructive" aria-hidden="true" />
-                      Delete project
-                    </DropdownMenuItem>
-                  </>
-                )}
-                {!isOwner && (
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      projectActionUrlRef.current = window.location.href;
-                      projectActionTriggerRef.current = projectMoreRef.current;
-                      setLeaveOpen(true);
-                    }}
-                  >
-                    Leave project
-                  </DropdownMenuItem>
-                )}
+                <DropdownMenuItem onSelect={() => void copyCurrentProjectLink()}>
+                  <LinkIcon aria-hidden="true" /> Copy link
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={!isOwner || archived}
+                  onSelect={() => setTab("members")}
+                >
+                  <Share2 aria-hidden="true" /> Share
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled={!isOwner} onSelect={() => openProjectDelete()}>
+                  <Trash2 className="text-destructive" aria-hidden="true" /> Delete
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -1076,8 +1138,42 @@ function ProjectDetailPage() {
             </TabsContent>
           )}
         </Tabs>
+        <div id="library-attachment-preview-dock" />
       </main>
 
+      {previewProjectKey === requestKey && requestKey && userKey ? (
+        <ProjectPreviewDialog
+          key={requestKey}
+          owner={userKey}
+          projectId={projectId}
+          isCurrent={() =>
+            currentRequestKeyRef.current === requestKey &&
+            projectPreviewOriginRef.current?.key === requestKey &&
+            projectPreviewOriginRef.current.url === window.location.href
+          }
+          onClose={() => setPreviewProjectKey(null)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (projectPreviewOpenRef.current) return;
+            const origin = projectPreviewOriginRef.current;
+            projectPreviewOriginRef.current = null;
+            restoreDialogFocus(
+              projectMoreRef.current,
+              origin?.url,
+              origin?.key !== currentRequestKeyRef.current,
+            );
+          }}
+          onShare={
+            isOwner && !archived
+              ? () => {
+                  setPreviewProjectKey(null);
+                  setTab("members");
+                }
+              : undefined
+          }
+          onUseInChat={archived ? undefined : startFreshCurrentProjectChat}
+        />
+      ) : null}
       <SearchDialog
         projectId={projectId}
         open={searchOpen}
@@ -1431,13 +1527,8 @@ function ChatsTab({
     source: HTMLElement | null,
   ) => { complete: () => void; cancel: () => void } | null;
 }) {
-  const navigate = useNavigate();
-  const fnCreate = useServerFn(createProjectChat);
   const fnDeleteChat = useServerFn(deleteProjectChat);
   const [deletingChat, setDeletingChat] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [title, setTitle] = useState("New chat");
-  const [busy, setBusy] = useState(false);
   const { isSignedIn, user } = useUser();
   const requestKey = isSignedIn && user?.id ? JSON.stringify([user.id, projectId]) : null;
   const moveScope = useMemo(() => ({ key: requestKey, active: false }), [requestKey]);
@@ -1585,23 +1676,6 @@ function ChatsTab({
     }
   }
 
-  async function handleCreate() {
-    if (!title.trim()) return;
-    setBusy(true);
-    try {
-      const { id } = await fnCreate({
-        data: { project_id: projectId, title: title.trim(), messages: [] },
-      });
-      setCreating(false);
-      await onRefresh();
-      navigate({ to: "/projects/$projectId/chat/$chatId", params: { projectId, chatId: id } });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div
       ref={chatsRegionRef}
@@ -1618,12 +1692,6 @@ function ChatsTab({
             {chats.length} chat{chats.length === 1 ? "" : "s"} in this project
           </p>
         </div>
-        {canEdit && (
-          <Button size="sm" onClick={() => setCreating(true)}>
-            <Plus className="w-4 h-4" />
-            New chat
-          </Button>
-        )}
       </div>
       {chats.length === 0 ? (
         <EmptyState
@@ -1861,29 +1929,6 @@ function ChatsTab({
               onClick={handleMove}
             >
               {moving ? "Moving…" : "Move chat"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>New chat</DialogTitle>
-          </DialogHeader>
-          <Input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={200}
-            autoFocus
-          />
-          {busy && <ChatLoadingIndicator label="Creating chat" />}
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setCreating(false)}>
-              Cancel
-            </Button>
-            <Button disabled={busy || !title.trim()} onClick={handleCreate}>
-              Create
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -3610,8 +3655,15 @@ function SettingsTab({
     <div className="space-y-6">
       <div className="border rounded-xl p-4 space-y-3">
         <div>
-          <label className="text-sm font-medium mb-1 block">Name</label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
+          <label htmlFor="project-settings-name" className="text-sm font-medium mb-1 block">
+            Name
+          </label>
+          <Input
+            id="project-settings-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={100}
+          />
         </div>
         <div>
           <label className="text-sm font-medium mb-1 block">Description</label>

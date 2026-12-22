@@ -8,13 +8,18 @@
  */
 const SKIP =
   ".prose-chat, .kova-user-message, [data-message-role='user'], [data-no-translate], pre, code, kbd, textarea, input, select, [contenteditable='true'], script, style, svg, .kova-pasted-card-snippet, .kova-file-preview-body";
+// A user's message row still holds app-owned buttons ("Copy prompt", "Edit message"), so
+// the walk goes into it; the row stays in SKIP above, which keeps every text node there as typed.
 // Form fields have no translatable text of their own, but their placeholders are labels.
 const WALK_SKIP =
-  ".prose-chat, .kova-user-message, [data-message-role='user'], [data-no-translate], pre, code, kbd, [contenteditable='true'], script, style, svg, .kova-pasted-card-snippet, .kova-file-preview-body";
+  ".prose-chat, .kova-user-message, [data-no-translate], pre, code, kbd, [contenteditable='true'], script, style, svg, .kova-pasted-card-snippet, .kova-file-preview-body";
 const ATTRIBUTES = ["placeholder", "title", "aria-label"] as const;
 
 let dictionary: Record<string, string> = {};
 let reverse = new Map<string, string>();
+// Labels that wrap a name, such as "Options for {name}". Only attribute values use
+// these, so a sentence in visible text is never rewritten by a loose match.
+let patterns: { match: RegExp; translation: string; translateName: boolean }[] = [];
 let observer: MutationObserver | null = null;
 const original = new WeakMap<Node, string>();
 
@@ -22,15 +27,32 @@ function skipped(element: Element | null) {
   return !element || Boolean(element.closest(SKIP));
 }
 
+function translatedLabel(source: string) {
+  return Object.hasOwn(dictionary, source) ? dictionary[source] : undefined;
+}
+
 function translateText(node: Text) {
   const value = node.nodeValue ?? "";
   const trimmed = value.trim();
   if (!trimmed || skipped(node.parentElement)) return;
   const source = reverse.get(trimmed) ?? trimmed;
-  const next = dictionary[source];
+  const next = translatedLabel(source);
   if (!next || next === trimmed) return;
-  if (!original.has(node)) original.set(node, source);
+  original.set(node, source);
   node.nodeValue = value.replace(trimmed, next);
+}
+
+function translatedAttribute(source: string) {
+  const exact = translatedLabel(source);
+  if (exact !== undefined) return exact;
+  for (const { match, translation, translateName } of patterns) {
+    const name = match.exec(source)?.[1];
+    if (name) {
+      const label = translateName ? (translatedLabel(name) ?? name) : name;
+      return translation.replace("{name}", () => label);
+    }
+  }
+  return undefined;
 }
 
 function translateAttributes(element: Element) {
@@ -39,7 +61,7 @@ function translateAttributes(element: Element) {
     const value = element.getAttribute(name);
     if (!value) continue;
     const source = reverse.get(value) ?? value;
-    const next = dictionary[source];
+    const next = translatedAttribute(source);
     if (next && next !== value) {
       element.setAttribute(`data-kova-i18n-${name}`, source);
       element.setAttribute(name, next);
@@ -81,14 +103,20 @@ function restore() {
       const source = original.get(node);
       if (source) {
         const value = node.nodeValue ?? "";
-        node.nodeValue = value.replace(value.trim(), source);
+        const trimmed = value.trim();
+        if (trimmed === translatedLabel(source)) {
+          node.nodeValue = value.replace(trimmed, source);
+        }
         original.delete(node);
       }
     } else {
       for (const name of ATTRIBUTES) {
         const source = (node as Element).getAttribute(`data-kova-i18n-${name}`);
         if (source) {
-          (node as Element).setAttribute(name, source);
+          const element = node as Element;
+          if (element.getAttribute(name) === translatedAttribute(source)) {
+            element.setAttribute(name, source);
+          }
           (node as Element).removeAttribute(`data-kova-i18n-${name}`);
         }
       }
@@ -102,6 +130,15 @@ export function applyInterfaceTranslation(next: Record<string, string>) {
   restore();
   dictionary = next;
   reverse = new Map(Object.entries(next).map(([english, translated]) => [translated, english]));
+  patterns = Object.entries(next)
+    .filter(([english, translated]) => english.includes("{name}") && translated.includes("{name}"))
+    .map(([english, translation]) => ({
+      match: new RegExp(
+        `^${english.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("\\{name\\}", "(.+)")}$`,
+      ),
+      translation,
+      translateName: english === "Use {name} style",
+    }));
   if (!Object.keys(next).length) return;
   walk(document.body);
   observer = new MutationObserver((records) => {

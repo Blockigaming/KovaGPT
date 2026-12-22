@@ -28,7 +28,7 @@ test("Azure deployment identity is non-secret, no-store, digest-bound, and verif
 });
 
 test("Images starts closed, has no dead attachment control, and isolates generations", () => {
-  const source = read("src/routes/images.tsx");
+  const source = read("src/components/ImageWorkspace.tsx");
   assert.match(source, /useState\(false\);[\s\S]*generationControllerRef/);
   assert.match(source, /generationControllerRef\.current\?\.abort\(\)/);
   assert.match(source, /generation !== generationRef\.current/);

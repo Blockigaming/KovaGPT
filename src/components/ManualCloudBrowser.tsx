@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { BrowserWorkspace } from "./BrowserWorkspace";
 import { BrowserDormantScreen } from "./BrowserDormantScreen";
 import { CloudBrowserTakeover } from "./CloudBrowserTakeover";
@@ -56,7 +55,6 @@ export function ManualCloudBrowser({
         if (controller.signal.aborted) return;
         const message = failure instanceof Error ? failure.message : unavailable;
         setError(message);
-        toast.error(message);
       }
     })();
     return () => controller.abort();

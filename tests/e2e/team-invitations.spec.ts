@@ -60,6 +60,7 @@ test.beforeAll(async () => {
                     : `export const getTeamWorkspace=async()=>window.teamFixture.workspace;
  export const reviewTeamInvitation=async({data})=>{const f=window.teamFixture;f.calls.push({name:'review',data});return{id:'33333333-3333-4333-8333-333333333333',state:'draft',quote:{added:f.added,interval:'month',recurring:f.added?2500:0,beforeTax:f.added?1250:0,total:f.added?1328:0}}};
  export const sendTeamInvitation=async({data})=>{const f=window.teamFixture;f.calls.push({name:'send',data});if(f.failSend)throw new Error('Payment needs confirmation. No invitation was sent.');return{ready:true,emailSent:true,paymentUrl:null}};
+ export const sendCheckoutTeamInvitation=async()=>{throw new Error('Checkout invitations are not configured in this invitation-review fixture.');};
  export const manageTeamInvitation=async({data})=>{window.teamFixture.calls.push({name:'manage',data});return{ok:true}};
  export const createTeamCheckout=async()=>({url:'https://checkout.stripe.com/fixture'});export const createTeamPortal=async()=>({url:'https://billing.stripe.com/p/session/fixture'});export const cancelTeamCheckout=async()=>({ok:true});export const mutateTeamMember=async()=>({ok:true});`,
           }));

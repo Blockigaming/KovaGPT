@@ -542,12 +542,12 @@
       "specified_unimplemented": 1,
       "not_verified": 1
     },
-    "evidencePaths": 165,
+    "evidencePaths": 167,
     "missingEvidencePaths": 0,
     "retainedLegacyTests": 135,
     "missingRetainedLegacyTests": 0,
-    "currentTestFiles": 1194,
-    "currentTestInventorySha256": "d3ca25d4e3779b67396fb7cc7d48df0432fb30b0e5751a6d6f242fb98238300b",
+    "currentTestFiles": 1362,
+    "currentTestInventorySha256": "6afe5ce475d4d0aaede87d362fdd553241c95a92161a0b5fc4ebc48e60075fdc",
     "statusCounts": {
       "partial": 22,
       "verified_for_implemented_scope": 27,
@@ -1154,7 +1154,7 @@
       "id": "10.source",
       "stage": "source",
       "status": "partial",
-      "requirement": "Folders, originals, private images, versions, replacement, search, organization, and quota contracts are integrated.",
+      "requirement": "Folders, originals, typed previews, search, organization and quota contracts exist; version storage/APIs remain after retiring their menu screen.",
       "evidence": [
         "src/routes/library.tsx",
         "src/lib/library-original-files.server.mjs",
@@ -1173,7 +1173,9 @@
       "evidence": [
         "tests/unit/library-versions-migration.test.mjs",
         "tests/unit/library-original-runtime.test.mjs",
-        "tests/e2e/library-version-history.spec.ts"
+        "tests/unit/library-versions-runtime.test.mjs",
+        "tests/unit/workspace-item-actions.test.mjs",
+        "tests/unit/fresh-chat-attachment.test.mjs"
       ],
       "boundary": "Passing tests verify the implemented slice, not the missing source requirement.",
       "finalGoalRequirementIds": ["FG-03", "FG-06", "FG-08", "FG-X2", "FG-X3"]

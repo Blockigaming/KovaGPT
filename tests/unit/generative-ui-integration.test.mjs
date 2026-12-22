@@ -331,7 +331,7 @@ test("the schema instruction stays in final API content across isolated workflow
   assert.equal(property(isolatedPlanner.elements[1], "role").initializer.text, "user");
   assert.equal(
     property(isolatedPlanner.elements[1], "content").initializer.getText(source),
-    "lastText",
+    "connectionIntent.selectionText",
   );
   const isolatedSystem = property(isolatedPlanner.elements[0], "content").initializer.getText(
     source,
@@ -371,9 +371,20 @@ test("the schema instruction stays in final API content across isolated workflow
   const normalized = ts
     .createPrinter({ removeComments: true })
     .printNode(ts.EmitHint.Expression, planner, source);
+  // Final responses and isolated workflow planning must both disclose missing
+  // live evidence rather than treating untrusted search results as ground truth.
+  for (const prompt of [systemContent.getText(source), normalized]) {
+    assert.match(prompt, /web search block as evidence, check corroboration and dates/);
+    assert.match(
+      prompt,
+      /If live evidence is missing, stale or unavailable, disclose that limitation/,
+    );
+    assert.doesNotMatch(prompt, /Never punt with|web search block as ground truth/);
+  }
+  assert.match(normalized, /content: connectionIntent\.selectionText/);
   assert.equal(
     createHash("sha256").update(normalized).digest("hex"),
-    "4c0d44266fbd01384ba7de4bd223aa4a3a9db9af0a460792c24674eb3977de72",
+    "722cd21208e942eb833c9aa4b247b0f9497e18885ce4cf37de4619c0763c92e5",
   );
   assert.equal(
     declaration("workingMessages").initializer.getText(source),

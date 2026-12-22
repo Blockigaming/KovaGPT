@@ -67,7 +67,7 @@ test("shared composer defaults preserve existing callers while supporting projec
   assert.match(chatInput, /showAddMenu\?: boolean/);
   assert.match(
     chatInput,
-    /if \(disabled \|\| submittingRef\.current \|\| \(isStreaming && !canQueue\) \|\| pasteOffer\) return/,
+    /if\s*\(\s*disabled\s*\|\|\s*conversationAtLimit\s*\|\|\s*submittingRef\.current\s*\|\|\s*\(isStreaming && !canQueue\)\s*\|\|\s*pasteOffer\s*\)\s*return/,
   );
   assert.match(chatInput, /disabled=\{disabled\}/);
   assert.match(

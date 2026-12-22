@@ -20,7 +20,6 @@ import {
   Archive,
   Brain,
   Bell,
-  Mail,
   PanelLeft,
   ArrowLeft,
   MessageSquare,
@@ -51,7 +50,6 @@ import { createPortal } from "react-dom";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { useInboxAccounts } from "@/hooks/use-inbox-accounts";
 import { useAccountProfile } from "@/lib/use-account-profile";
 import { SignInButton, useClerkSafe, useUser } from "@/components/auth/ClerkSafe";
 import { LogoutConfirmDialog } from "@/components/LogoutConfirmDialog";
@@ -75,6 +73,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useChatReplyActivity } from "@/hooks/useChatReplyActivity";
 import { useTier } from "@/hooks/useTier";
 import { archiveConversation, type Conversation } from "@/lib/chat-store";
+import { chatHistoryView } from "@/lib/chat-history-bridge";
 import { useOnline } from "@/hooks/use-online";
 import { MobileBottomSheet } from "@/components/MobileBottomSheet";
 import { toast } from "sonner";
@@ -97,6 +96,7 @@ import {
 } from "@/lib/sidebar-layout.mjs";
 import "@/styles/sidebar-personalization.css";
 import { requestDrawerNavigationFocus } from "@/lib/drawer-navigation-focus";
+import { focusReopenedSidebar } from "@/lib/sidebar-keyboard-focus";
 import { isClearSidebarSwipe } from "@/lib/sidebar-swipe.mjs";
 
 const SHORTCUT_ICONS: Record<SidebarShortcutId, SidebarGlyph> = {
@@ -109,14 +109,7 @@ const SHORTCUT_ICONS: Record<SidebarShortcutId, SidebarGlyph> = {
   memory: Brain,
   settings: SettingsGlyph,
   notifications: Bell,
-  inbox: Mail,
 };
-const MobileDrawerShortcuts = lazy(() =>
-  import("@/components/MobileDrawerShortcuts").then((module) => ({
-    default: module.MobileDrawerShortcuts,
-  })),
-);
-
 const ChatProjectDialog = lazy(() =>
   import("@/components/ChatProjectDialog").then((module) => ({
     default: module.ChatProjectDialog,
@@ -163,6 +156,7 @@ export function Sidebar({
   onNew,
   onDelete,
   onArchived,
+  onMoved,
   deleteReady = true,
   onRename,
   onShare,
@@ -185,6 +179,7 @@ export function Sidebar({
   onNew: () => void;
   onDelete: (id: string) => void;
   onArchived?: (id: string) => void;
+  onMoved?: (source: Conversation) => void;
   deleteReady?: boolean;
   onRename?: (id: string, title: string) => void | boolean | Promise<void | boolean>;
   onShare?: (id: string) => void;
@@ -264,6 +259,7 @@ export function Sidebar({
   const { tier, status: tierStatus } = useTier();
   const drawerRef = useRef<HTMLElement | null>(null);
   const expandButtonRef = useRef<HTMLButtonElement | null>(null);
+  const railKeyboardTriggerRef = useRef<HTMLButtonElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const navigationOwnsFocusRef = useRef(false);
   const renameDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -303,7 +299,6 @@ export function Sidebar({
   const [searchOpen, setSearchOpen] = useState(false);
   const navigationCovered = searchOpen || workspaceSearchOpen;
   const online = useOnline();
-  const [exploreOpen, setExploreOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<Conversation | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -320,7 +315,6 @@ export function Sidebar({
     searchOwnerRef.current = user?.id;
     closeChatSearch();
     setConfirmDelete(null);
-    setExploreOpen(false);
   }, [user?.id, closeChatSearch]);
   useLayoutEffect(() => {
     const dialog = searchDialogRef.current;
@@ -352,6 +346,10 @@ export function Sidebar({
     if (renameDiscard) keepRenameRef.current?.focus();
   }, [renameDiscard]);
   const [mobileViewport, setMobileViewport] = useState(false);
+  const [isIOSApp, setIsIOSApp] = useState(false);
+  useLayoutEffect(() => {
+    setIsIOSApp(nativeKovaPlatform() === "ios");
+  }, []);
   const railDialogRef = useRef<HTMLDialogElement | null>(null);
   const railReturnFocusRef = useRef<HTMLElement | null>(null);
   const [railDialogOwner, setRailDialogOwner] = useState<string | null>(null);
@@ -369,6 +367,8 @@ export function Sidebar({
   } | null>(null);
   const [resizing, setResizing] = useState(false);
   const signedIn = isLoaded && isSignedIn;
+  // Saved chats arrive from the server after sign-in, so an empty list can mean they are still on the way.
+  const chatsSyncing = signedIn && chatHistoryView(user?.id ?? null)?.ready !== true;
   const railOwner = signedIn ? user?.id : undefined;
   const layout =
     railPreferences.owner === railOwner ? railPreferences.layout : { ...DEFAULT_SIDEBAR_LAYOUT };
@@ -377,17 +377,24 @@ export function Sidebar({
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const inboxAccounts = useInboxAccounts(railOwner, pathname);
   const availableShortcuts = SIDEBAR_ITEMS.filter(
-    (shortcut) =>
-      (shortcut.id !== "maps" || mapsReleaseApproved) &&
-      (shortcut.id !== "inbox" || inboxAccounts.accounts.length > 0),
+    (shortcut) => shortcut.id !== "maps" || mapsReleaseApproved,
   );
   const sidebarStyle = {
     ...sidebarColors(layout.color),
     "--sidebar-expanded": `${layout.width}px`,
   } as React.CSSProperties;
   const collapsed = !open;
+  useLayoutEffect(() => {
+    const trigger = railKeyboardTriggerRef.current;
+    railKeyboardTriggerRef.current = null;
+    if (!open || !trigger || navigationCovered || compactOnly || isMobileViewport()) return;
+    return focusReopenedSidebar(
+      trigger,
+      () =>
+        drawerRef.current?.querySelector<HTMLElement>('[aria-label="Collapse sidebar"]') ?? null,
+    );
+  }, [open, navigationCovered, compactOnly, pathname]);
   const chatActionContext = `${user?.id ?? ""}:${isLoaded}:${isSignedIn}:${pathname}:${open}`;
   const chatActionContextRef = useRef(chatActionContext);
   chatActionContextRef.current = chatActionContext;
@@ -782,7 +789,6 @@ export function Sidebar({
       !open ||
       !mobileViewport ||
       navigationCovered ||
-      exploreOpen ||
       confirmDelete ||
       renameChat ||
       projectChat ||
@@ -818,7 +824,6 @@ export function Sidebar({
     open,
     mobileViewport,
     navigationCovered,
-    exploreOpen,
     confirmDelete,
     renameChat,
     projectChat,
@@ -946,7 +951,9 @@ export function Sidebar({
         if (previous?.isConnected && previous.offsetParent !== null) previous.focus();
         else
           document
-            .querySelector<HTMLElement>('[aria-label="Open menu"], [aria-label="Open sidebar"]')
+            .querySelector<HTMLElement>(
+              '[aria-label="Open menu"], [aria-label="Open sidebar"], [aria-label="Toggle sidebar"]',
+            )
             ?.focus();
       });
     };
@@ -1179,7 +1186,7 @@ export function Sidebar({
           event.preventDefault();
           beginRename(conversation, event.currentTarget);
         }}
-        aria-label={`Open chat ${conversation.title}`}
+        aria-label={`${t("Open chat")} ${conversation.title}`}
         aria-current={activeId === conversation.id ? "page" : undefined}
         aria-description={
           unreadReplyIds?.has(conversation.id) && activeId !== conversation.id
@@ -1420,16 +1427,20 @@ export function Sidebar({
           <DropdownMenuItem onSelect={() => onOpenSettings("data")}>
             <ShieldCheck aria-hidden="true" /> Privacy center
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/changelog">
-              <ListChecks aria-hidden="true" /> Release notes
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/download">
-              <Download aria-hidden="true" /> Download apps
-            </Link>
-          </DropdownMenuItem>
+          {!isIOSApp && (
+            <>
+              <DropdownMenuItem asChild>
+                <Link to="/changelog">
+                  <ListChecks aria-hidden="true" /> Release notes
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/download">
+                  <Download aria-hidden="true" /> Download apps
+                </Link>
+              </DropdownMenuItem>
+            </>
+          )}
           <DropdownMenuItem onSelect={() => onOpenSettings("shortcuts")}>
             <Keyboard aria-hidden="true" /> Keyboard shortcuts
           </DropdownMenuItem>
@@ -1474,16 +1485,18 @@ export function Sidebar({
         </span>
       </DropdownMenuLabel>
       <DropdownMenuSeparator />
-      <DropdownMenuItem asChild>
-        <Link to="/pricing" onClick={() => cancelPendingSelection()}>
-          <Sparkles aria-hidden="true" />
-          {tierStatus === "ready" && tier === "pro" ? "View plans" : "Upgrade plan"}
-        </Link>
-      </DropdownMenuItem>
+      {!isIOSApp && (
+        <DropdownMenuItem asChild>
+          <Link to="/pricing" onClick={() => cancelPendingSelection()}>
+            <Sparkles aria-hidden="true" />
+            {tierStatus === "ready" && tier === "pro" ? "View plans" : "Upgrade plan"}
+          </Link>
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         onSelect={() => {
           cancelPendingSelection();
-          onOpenSettings("general");
+          onOpenSettings("memory");
         }}
       >
         <CustomizeGlyph aria-hidden="true" />
@@ -1729,6 +1742,7 @@ export function Sidebar({
           <ChatProjectDialog
             open
             conversation={projectChat}
+            onMoved={onMoved}
             initialProjectId={projectChoice}
             onOpenChange={(value) => {
               if (!value) setProjectChat(null);
@@ -1909,34 +1923,42 @@ export function Sidebar({
             data-kova-signed-in=""
             data-kova-refined-sidebar=""
             data-state={collapsed ? "open" : "closed"}
-            aria-hidden={!collapsed || navigationCovered}
-            inert={!collapsed || navigationCovered}
+            aria-hidden={!collapsed || navigationCovered ? true : undefined}
+            inert={!collapsed || navigationCovered ? true : undefined}
           >
             <div className="kova-rail-header">
-              <RailTooltip label={compactOnly ? "Back to chat" : "Expand sidebar"}>
-                <button
-                  ref={expandButtonRef}
-                  type="button"
-                  onClick={(event) => {
-                    const keyboardActivated = event.detail === 0;
-                    (onExpand ?? onToggle)();
-                    if (!keyboardActivated) return;
-                    requestAnimationFrame(() =>
-                      drawerRef.current
-                        ?.querySelector<HTMLElement>('[aria-label="Collapse sidebar"]')
-                        ?.focus({ preventScroll: true }),
-                    );
-                  }}
-                  className="kova-rail-button kova-sidebar-toggle"
-                  aria-label={compactOnly ? "Back to chat" : "Expand sidebar"}
-                >
-                  {compactOnly ? (
-                    <ArrowLeft aria-hidden="true" />
-                  ) : (
-                    <PanelLeft aria-hidden="true" />
-                  )}
-                </button>
-              </RailTooltip>
+              {/* Keep the opener independent of tooltip event handling. */}
+              <button
+                ref={expandButtonRef}
+                type="button"
+                onPointerUp={(event) => {
+                  // WebKit can lose the synthesized click during a concurrent
+                  // workspace update. Complete a primary mouse release on the
+                  // actual opener using the explicit, idempotent open action.
+                  // Touch and keyboard retain their native click activation.
+                  if (
+                    !compactOnly &&
+                    onExpand &&
+                    event.pointerType === "mouse" &&
+                    event.isPrimary &&
+                    event.button === 0 &&
+                    event.currentTarget.contains(event.target as Node)
+                  ) {
+                    onExpand();
+                  }
+                }}
+                onClick={(event) => {
+                  railKeyboardTriggerRef.current = event.detail === 0 ? event.currentTarget : null;
+                  (onExpand ?? onToggle)();
+                }}
+                className="kova-rail-button kova-sidebar-toggle"
+                aria-label={compactOnly ? "Back to chat" : "Expand sidebar"}
+                title={compactOnly ? "Back to chat" : "Expand sidebar"}
+                aria-controls="kova-primary-navigation"
+                aria-expanded={false}
+              >
+                {compactOnly ? <ArrowLeft aria-hidden="true" /> : <PanelLeft aria-hidden="true" />}
+              </button>
             </div>
             <div className="kova-rail-shortcuts">
               <div
@@ -2118,11 +2140,7 @@ export function Sidebar({
                   : null}
                 {mobileViewport
                   ? availableShortcuts
-                      .filter(
-                        (item) =>
-                          ["library", "projects", "apps"].includes(item.id) &&
-                          !railShortcuts.includes(item.id),
-                      )
+                      .filter((item) => item.id !== "maps" && !railShortcuts.includes(item.id))
                       .map((item) => (
                         <div key={item.id} className="kova-phone-destination">
                           {navLink(item.to, item.label, SHORTCUT_ICONS[item.id])}
@@ -2169,7 +2187,7 @@ export function Sidebar({
               ) : null}
               {savedConversations.length === 0 ? (
                 <p className="kova-sidebar-empty">
-                  {!isLoaded
+                  {!isLoaded || chatsSyncing
                     ? "Loading chats…"
                     : signedIn
                       ? t("No saved chats yet.")
@@ -2178,23 +2196,6 @@ export function Sidebar({
               ) : null}
             </section>
           </div>
-
-          {mobileViewport && railOwner && (
-            <Suspense fallback={null}>
-              <MobileDrawerShortcuts
-                key={railOwner}
-                owner={railOwner}
-                shortcuts={availableShortcuts}
-                initialPins={railShortcuts}
-                icons={SHORTCUT_ICONS}
-                exploreOpen={exploreOpen}
-                onExploreOpenChange={setExploreOpen}
-                onNavigate={closeAfterMobileNavigation}
-                onOpenSettings={() => onOpenSettings()}
-                isCurrent={isOn}
-              />
-            </Suspense>
-          )}
 
           <footer className="kova-sidebar-footer">
             {signedIn ? (
@@ -2451,7 +2452,7 @@ export function Sidebar({
                     <li key={conversation.id}>
                       <button
                         type="button"
-                        aria-label={`Open chat ${conversation.title}`}
+                        aria-label={`${t("Open chat")} ${conversation.title}`}
                         onClick={() => {
                           searchReturnFocusRef.current = null;
                           closeChatSearch();

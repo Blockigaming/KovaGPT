@@ -135,10 +135,17 @@ for (const viewport of viewports) {
           });
         }
         await test.step("long select options and keyboard selection", async () => {
+          // The previous pointer test leaves the cursor over the opening menu.
+          // Keep hover out of this keyboard-only interaction while the list animates.
+          await page.mouse.move(0, 0);
           await visit("select");
           await page.getByTestId("trigger").focus();
           await page.keyboard.press("ArrowDown");
           await bounded(page.getByTestId("surface"), page);
+          // The menu can be visible before Radix transfers focus from the trigger.
+          await expect(
+            page.getByRole("option", { name: "Choose an example project", exact: true }),
+          ).toBeFocused();
           await page.keyboard.press("End");
           // Radix schedules keyboard focus; await the actual target, not a timer.
           await expect(

@@ -119,7 +119,7 @@ test("sidebar search and all main destinations keep honest service states", asyn
       await page.getByPlaceholder("Search Library", { exact: true }).fill("Release notes");
       await page.getByRole("button", { name: /^Release notes(?:\s|$)/ }).click();
       const preview = page.getByRole("dialog", { name: "Release notes", exact: true });
-      await preview.getByRole("button", { name: "Extracted text", exact: true }).click();
+      await expect(preview).toBeVisible();
       await expect(preview).toContainText(
         "Synthetic review content. No account records are included.",
       );
@@ -209,9 +209,10 @@ test("sidebar search and all main destinations keep honest service states", asyn
   }
   await expect(page).toHaveURL(/\/help$/);
   await expect(
-    page.getByRole("main").getByRole("heading", { name: "How can we help?" }),
+    page.getByRole("main").getByRole("heading", { name: "Help Center", level: 1, exact: true }),
   ).toBeVisible();
-  await page.getByRole("textbox", { name: "Search help", exact: true }).fill("cancel subscription");
+  const searchHelp = page.getByRole("searchbox", { name: "Search help", exact: true });
+  await searchHelp.fill("cancel subscription");
   await expect(
     page.getByRole("main").getByRole("heading", { name: "Search results", exact: true }),
   ).toBeVisible();

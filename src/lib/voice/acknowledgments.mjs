@@ -130,9 +130,43 @@ export function createAcknowledgmentPolicy({ delays = ACK_DELAYS_MS } = {}) {
 }
 
 /** In-memory cache of the static clips; a missing clip is remembered and skipped. */
-export function createAckCache({ fetchImpl = fetch } = {}) {
+export function createAckCache({ fetchImpl = fetch, useManifest = false } = {}) {
   const clips = new Map();
   const cursors = new Map();
+  let manifest = null;
+  let manifestRequest;
+  const discover = () => {
+    if (!useManifest) return Promise.resolve();
+    manifestRequest ??= fetchImpl("/voice-acks/manifest.json", { credentials: "same-origin" })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body = await response.text();
+        if (body.length > 2 * 1024 * 1024) return;
+        const value = JSON.parse(body);
+        if (value && typeof value === "object" && !Array.isArray(value)) manifest = value;
+      })
+      .catch(() => undefined);
+    return manifestRequest;
+  };
+  const available = (voiceId, kind) => {
+    if (!useManifest) return ACK_VARIANTS[kind].map((_, index) => index);
+    const inventory = manifest && Object.hasOwn(manifest, voiceId) ? manifest[voiceId] : null;
+    // Keep the original same-voice clip available for old deployments. New
+    // alternatives are eligible only when the generated asset is in the manifest.
+    return ACK_VARIANTS[kind].flatMap((entry, index) => {
+      if (index === 0) return [index];
+      const meta = inventory && Object.hasOwn(inventory, entry.id) ? inventory[entry.id] : null;
+      return meta?.provider === "elevenlabs" &&
+        meta.text === entry.text &&
+        Number.isSafeInteger(meta.bytes) &&
+        meta.bytes > 0 &&
+        meta.bytes <= 256 * 1024 &&
+        /^[a-f0-9]{64}$/u.test(meta.sha256 ?? "") &&
+        /^[a-f0-9]{64}$/u.test(meta.voiceFingerprint ?? "")
+        ? [index]
+        : [];
+    });
+  };
   const load = (voiceId, kind, variant = 0) => {
     const url = ackClipUrl(voiceId, kind, variant);
     if (!url) return Promise.resolve(null);
@@ -162,17 +196,19 @@ export function createAckCache({ fetchImpl = fetch } = {}) {
   return {
     async get(voiceId, kind) {
       if (!ackClipUrl(voiceId, kind)) return null;
-      const variants = ACK_VARIANTS[kind];
+      // Inventory discovery is not on the critical path for the first clip.
+      // Before it resolves, play the original rather than guessing asset URLs.
+      void discover();
+      const variants = available(voiceId, kind);
       const key = voiceId + ":" + kind;
-      const start = cursors.get(key) ?? 0;
-      // Advance even if an asset has not been generated. Only one variant
-      // plus the original fallback can be requested per turn, regardless of
-      // catalog size. Never use a clip recorded for another voice.
+      const start = (cursors.get(key) ?? 0) % variants.length;
+      const variant = variants[start];
       cursors.set(key, (start + 1) % variants.length);
-      const clip = await load(voiceId, kind, start);
-      return clip ?? (start === 0 ? null : await load(voiceId, kind, 0));
+      const clip = await load(voiceId, kind, variant);
+      return clip ?? (variant === 0 ? null : await load(voiceId, kind, 0));
     },
-    /** Warm just the three original clips; alternatives load on demand. */
-    warm: (voiceId) => Promise.all(Object.keys(ACK_KINDS).map((kind) => load(voiceId, kind))),
+    /** Warm the three original clips and discover recorded alternatives in parallel. */
+    warm: (voiceId) =>
+      Promise.all([discover(), ...Object.keys(ACK_KINDS).map((kind) => load(voiceId, kind))]),
   };
 }

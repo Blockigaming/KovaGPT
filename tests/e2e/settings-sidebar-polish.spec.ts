@@ -3,7 +3,7 @@ import { fixture } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 import { revealSidebar } from "./current-ui";
 
-test("sidebar and rail match the workspace while navigation menus stay usable", async ({
+test("sidebar and rail stay square while menus remain rounded and usable", async ({
   page,
 }, info) => {
   test.skip(info.project.name !== "desktop-1440x900");
@@ -11,6 +11,7 @@ test("sidebar and rail match the workspace while navigation menus stay usable", 
   await page.goto("/");
   await waitForKovaHydration(page);
   const sidebar = page.getByRole("navigation", { name: "Primary navigation", exact: true });
+  const corners = ["top-left", "top-right", "bottom-left", "bottom-right"];
   const workspaceColor = await page
     .getByRole("main")
     .evaluate((main) => getComputedStyle(main).backgroundColor);
@@ -21,6 +22,35 @@ test("sidebar and rail match the workspace while navigation menus stay usable", 
   );
   await expect(sidebar).toHaveCSS("border-top-right-radius", "0px");
   await expect(sidebar).toHaveCSS("border-inline-end-width", "1px");
+  for (const corner of ["top-left", "top-right", "bottom-left", "bottom-right"]) {
+    await expect(sidebar).toHaveCSS(`border-${corner}-radius`, "0px");
+  }
+  const search = sidebar.getByRole("button", { name: "Search chats", exact: true });
+  const collapse = sidebar.getByRole("button", { name: "Collapse sidebar", exact: true });
+  await expect(search).toBeVisible();
+  await expect(collapse).toBeVisible();
+  for (const control of [search, collapse]) {
+    await expect(control).toHaveCSS("width", "32px");
+    await expect(control).toHaveCSS("height", "32px");
+    const buttonBox = (await control.boundingBox())!;
+    const iconBox = (await control.locator("svg").boundingBox())!;
+    expect(
+      Math.abs(buttonBox.x + buttonBox.width / 2 - (iconBox.x + iconBox.width / 2)),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(buttonBox.y + buttonBox.height / 2 - (iconBox.y + iconBox.height / 2)),
+    ).toBeLessThanOrEqual(1);
+    await page.mouse.move(0, 0);
+    const idle = await control.evaluate((element) => getComputedStyle(element).backgroundColor);
+    await control.hover();
+    await expect
+      .poll(() => control.evaluate((element) => getComputedStyle(element).backgroundColor))
+      .not.toBe(idle);
+  }
+  const searchBox = (await search.boundingBox())!;
+  const collapseBox = (await collapse.boundingBox())!;
+  expect(Math.abs(collapseBox.x - (searchBox.x + searchBox.width))).toBeLessThanOrEqual(1);
+  await page.mouse.move(0, 0);
   const chat = page.getByRole("button", { name: "Open chat Composer review chat", exact: true });
   const row = sidebar.locator(".kova-chat-row").filter({ has: chat });
   const pin = row.getByRole("button", { name: "Pin Composer review chat", exact: true });
@@ -39,6 +69,15 @@ test("sidebar and rail match the workspace while navigation menus stay usable", 
   await expect(options).toHaveCSS("opacity", "1");
   await options.click();
   const chatMenu = page.locator(".kova-sidebar-chat-menu");
+  for (const corner of corners) {
+    expect(
+      await chatMenu.evaluate(
+        (element, property) =>
+          Number.parseFloat(getComputedStyle(element).getPropertyValue(property)),
+        `border-${corner}-radius`,
+      ),
+    ).toBeGreaterThan(0);
+  }
   await expect(chatMenu).toHaveCSS("border-top-width", "0px");
   await expect
     .poll(async () => {
@@ -64,6 +103,15 @@ test("sidebar and rail match the workspace while navigation menus stay usable", 
   await rail.getByRole("button", { name: "Account menu", exact: true }).click();
   const accountMenu = page.locator(".kova-profile-menu");
   await expect(accountMenu).toBeVisible();
+  for (const corner of corners) {
+    expect(
+      await accountMenu.evaluate(
+        (element, property) =>
+          Number.parseFloat(getComputedStyle(element).getPropertyValue(property)),
+        `border-${corner}-radius`,
+      ),
+    ).toBeGreaterThan(0);
+  }
   await expect(accountMenu).toHaveCSS("border-top-width", "0px");
   await page.keyboard.press("Escape");
   await rail.getByRole("button", { name: "Expand sidebar", exact: true }).click();

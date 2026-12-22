@@ -138,6 +138,78 @@ test("workspace search cancels an in-progress drawer closing swipe", async ({ pa
   await expect(sidebar).toHaveAttribute("data-state", "open");
 });
 
+test("restoring a saved chat keeps the sidebar in the correct viewport mode", async ({ page }) => {
+  await coreFixture(page, "dark");
+  await page.addInitScript((query) => {
+    const media = matchMedia(query);
+    const recordLayout = () => {
+      const shouldUseDrawer = window.innerWidth < 1024;
+      if (
+        document.querySelector('.kova-assistant[data-sidebar-ready="true"]') &&
+        media.matches !== shouldUseDrawer
+      ) {
+        performance.mark("sidebar-viewport-mismatch");
+      }
+    };
+    media.addEventListener("change", recordLayout);
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => {
+        new ResizeObserver(recordLayout).observe(document.documentElement);
+      },
+      { once: true },
+    );
+  }, SIDEBAR_DRAWER_QUERY);
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const sidebar = await revealSidebar(page);
+  await expect(page.getByRole("article", { name: "KovaGPT response" })).toBeVisible();
+  await expect(sidebar).toHaveAttribute("data-state", "open");
+  expect(
+    await page.evaluate(() => performance.getEntriesByName("sidebar-viewport-mismatch").length),
+  ).toBe(0);
+});
+
+test("the 1024px rail opens on the first native activation", async ({ page }) => {
+  test.skip(page.viewportSize()?.width !== 1024, "Exact desktop/tablet breakpoint regression");
+  await coreFixture(page, "dark");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await expect(page.locator(".kova-assistant")).toHaveAttribute("data-sidebar-ready", "true");
+  await expect(page.locator(".kova-auth-authority-loading[open]")).toHaveCount(0);
+  const sidebar = page.locator("#kova-primary-navigation");
+  // WebKit can miss a nested role query during shell hydration even when the
+  // failure snapshot contains the named, visible rail and opener. Target the
+  // mounted native control and assert its accessibility and interactivity separately.
+  const rail = page.locator("nav[data-kova-core-rail]");
+  const expand = rail.locator("button.kova-sidebar-toggle");
+  const expectOpenRail = async () => {
+    await expect(rail).toHaveAttribute("data-state", "open");
+    await expect(rail).toBeVisible();
+    await expect(rail).not.toHaveAttribute("aria-hidden", "true");
+    await expect(rail).toHaveJSProperty("inert", false);
+    await expect(rail).toHaveRole("navigation");
+    await expect(rail).toHaveAccessibleName("Collapsed navigation");
+    await expect(expand).toHaveRole("button");
+    await expect(expand).toHaveAccessibleName("Expand sidebar");
+    await expect(expand).toBeVisible();
+    await expect(expand).toBeEnabled();
+  };
+  await expect(sidebar).toHaveAttribute("data-state", "closed");
+  await expectOpenRail();
+  await expand.click();
+  await expect(sidebar).toHaveAttribute("data-state", "open");
+  const collapse = sidebar.getByRole("button", { name: "Collapse sidebar", exact: true });
+  for (let index = 0; index < 3; index++) {
+    await collapse.click();
+    await expect(sidebar).toHaveAttribute("data-state", "closed");
+    await expectOpenRail();
+    await expand.press("Enter");
+    await expect(sidebar).toHaveAttribute("data-state", "open");
+    await expect(collapse).toBeFocused();
+  }
+});
+
 test("search takes keyboard focus before the next animation frame", async ({ page }) => {
   await coreFixture(page, "dark");
   await page.goto("/", { waitUntil: "domcontentloaded" });

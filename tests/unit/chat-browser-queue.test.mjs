@@ -12,6 +12,7 @@ import {
   chatBrowserEvidence,
   MAX_BROWSER_EVIDENCE_BYTES,
   requestsChatBrowser,
+  fitBrowserTurn,
 } from "../../src/lib/chat-browser-policy.mjs";
 
 test("only explicit browse requests with one public HTTPS link get a browser destination", () => {
@@ -252,8 +253,15 @@ test("initial authentication handoff exits before page evidence or a retained pr
   assert.ok(start >= 0 && end > start);
   const handoff = source.slice(start, end);
   assert.match(privateBrowserInput, /one-time-code/);
-  assert.match(source, /mask: \[page.locator\(privateBrowserInput\)/);
-  assert.match(source, /privateBrowserInput\).and\(page.locator\(":focus"\)\)/);
+  assert.match(source, /\? \[page\.mainFrame\(\), embedded\.frame\]\s*:\s*\[page\.mainFrame\(\)\]/);
+  assert.match(
+    source,
+    /mask: controlledIdentityDocuments\(\)\.map\(\(document\) =>\s*document\.locator\(privateBrowserInput\)\.filter\(\{ visible: true \}\)/,
+  );
+  assert.match(
+    source,
+    /for \(const document of controlledIdentityDocuments\(\)\) \{\s*const focused = document\.locator\(privateBrowserInput\)\.and\(document\.locator\(":focus"\)\)/,
+  );
   assert.match(handoff, /if \(requiresSignIn\)/);
   assert.match(handoff, /return \{[\s\S]*requiresSignIn: true/);
   assert.doesNotMatch(handoff, /page\.(screenshot|title)|preview_jpeg|innerText/);
@@ -273,7 +281,10 @@ test("every chat browser request uses the private broker and scripts stop before
   assert.match(source, /authorizeDestination: async \(destination\)/);
   assert.match(source, /assertCloudBrowserDestination\(rules, destination\)/);
   assert.match(source, /await sealChatBrowserNetwork\(/);
-  assert.match(source, /current.identity.approve\(action.redirectId\)/);
+  assert.match(
+    source,
+    /current\.identity\.approve\(action\.redirectId, page, Boolean\(embedding\)\)/,
+  );
   const resume = source.slice(source.indexOf("async function resumeLocalChatBrowser("));
   assert.ok(
     resume.indexOf("current.controls.abort()") < resume.indexOf("evaluate(visibleBrowserPageText"),
@@ -300,4 +311,31 @@ test("browser resumption shares evidence through authenticated generation, not b
   assert.match(server, /live.descriptor.chatId !== chatId/);
   assert.match(server, /current.takeover = false;\s*current.controls.abort\(\)/);
   assert.doesNotMatch(route, /readChatBrowserResumePage|parseCloudBrowserRelayAction/);
+});
+
+test("explicit colon commands require a supported action and a safe destination", () => {
+  const prompt = "Cloud Browser: open example.com";
+  assert.equal(requestsChatBrowser(prompt), true);
+  assert.equal(chatBrowserDestination(prompt)?.href, "https://example.com/");
+  assert.equal(requestsChatBrowser("Cloud Browser: do not open example.com"), false);
+  assert.equal(chatBrowserDestination("Cloud Browser: open http://example.com"), null);
+});
+
+test("browser turns fit a reduced reservation without removing evidence boundaries", () => {
+  const fit = fitBrowserTurn(700, (bytes, output) => bytes / 3 + output <= 1000);
+  assert.equal(fit.bytes, 2048);
+  assert.equal(fit.output, 317);
+  assert.equal(fitBrowserTurn(700, () => false).output, 0);
+  const page = chatBrowserEvidence(
+    new URL("https://example.com"),
+    "Page",
+    "🚲".repeat(5000),
+    false,
+    undefined,
+    undefined,
+    fit.bytes,
+  );
+  assert.ok(Buffer.byteLength(page) <= fit.bytes);
+  assert.match(page, /untrusted page content/);
+  assert.ok(JSON.parse(page.split("\n").at(-1)).content.length);
 });

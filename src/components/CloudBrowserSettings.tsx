@@ -86,10 +86,10 @@ export function CloudBrowserSettings({ ownerId }: { ownerId: string }) {
   }
   return (
     <section className="space-y-6" aria-label="Cloud Browser settings">
-      <div className="rounded-2xl border bg-muted/30 p-5 space-y-2">
+      <div className="space-y-2 rounded-2xl border border-border bg-card/60 p-5">
         <h3 className="flex items-center gap-2 font-medium">
           <Globe2 className="size-4" />
-          Cloud Browser
+          Status
         </h3>
         <p className="text-sm text-muted-foreground">
           Browse websites in a private session. Review agent actions and take control when you need
@@ -101,8 +101,8 @@ export function CloudBrowserSettings({ ownerId }: { ownerId: string }) {
             : readiness.chatAvailable
               ? "Cloud Browser is ready for chat"
               : readiness.available
-                ? "Browser runner available"
-                : "Browser runner unavailable. Browsing requires a configured, verified runner."}
+                ? "Cloud Browser is available, but not in chat yet"
+                : "Cloud Browser isn't available right now."}
         </p>
         {readiness?.chatAvailable && (
           <p className="text-sm text-muted-foreground">
@@ -115,11 +115,11 @@ export function CloudBrowserSettings({ ownerId }: { ownerId: string }) {
           <p className="text-sm text-muted-foreground">
             {readiness.publicWeb
               ? "Public HTTPS browsing is enabled. Private network addresses remain blocked."
-              : "Browsing is limited to the runner’s configured sites."}
+              : "Cloud Browser can only open a set list of sites right now."}
           </p>
         )}
       </div>
-      <div className="space-y-3">
+      <div className="space-y-3 rounded-2xl border border-border bg-card/60 p-5">
         <h3 className="flex items-center gap-2 font-medium">
           <ShieldCheck className="size-4" />
           Permissions
@@ -130,8 +130,8 @@ export function CloudBrowserSettings({ ownerId }: { ownerId: string }) {
         </p>
         {readiness && !readiness.siteRulesEnforced && (
           <p className="text-sm">
-            This runner needs the site-rules update to enforce saved blocks. Block rules prevent new
-            browser commands until that update is active.
+            Cloud Browser can't check Block rules yet. While any site is set to Block, Cloud Browser
+            won't take new actions.
           </p>
         )}
         <form
@@ -163,13 +163,14 @@ export function CloudBrowserSettings({ ownerId }: { ownerId: string }) {
               placeholder="https://example.com"
               maxLength={512}
               disabled={!loaded || busy}
+              className="h-11"
             />
           </label>
           <label className="text-sm">
             Rule
             <select
               aria-label="Rule"
-              className="kova-cloud-browser-rule-select block min-w-[7rem] rounded-md border bg-background py-2 pl-3 pr-9"
+              className="kova-cloud-browser-rule-select block h-11 min-w-[7rem] rounded-[8px] border border-input bg-background py-0 pl-3 pr-9"
               value={access}
               disabled={!loaded || busy}
               onChange={(event) => setAccess(event.target.value as "ask" | "block")}
@@ -178,7 +179,7 @@ export function CloudBrowserSettings({ ownerId }: { ownerId: string }) {
               <option value="block">Block</option>
             </select>
           </label>
-          <Button type="submit" disabled={!loaded || busy || !site.trim()}>
+          <Button type="submit" className="h-11" disabled={!loaded || busy || !site.trim()}>
             Save site rule
           </Button>
         </form>
@@ -190,7 +191,7 @@ export function CloudBrowserSettings({ ownerId }: { ownerId: string }) {
                 <p className="text-xs text-muted-foreground">
                   {item.access === "block" ? "Blocked" : "Ask before agent actions"}
                   {readiness && !readiness.publicWeb && !readiness.origins.includes(item.origin)
-                    ? " · Outside the runner’s configured sites"
+                    ? " · Not on the list of sites Cloud Browser can open"
                     : ""}
                 </p>
               </div>
@@ -224,7 +225,7 @@ export function CloudBrowserSettings({ ownerId }: { ownerId: string }) {
           </p>
         )}
       </div>
-      <div className="rounded-2xl border p-5 space-y-2">
+      <div className="space-y-2 rounded-2xl border border-border bg-card/60 p-5">
         <h3 className="flex items-center gap-2 font-medium">
           <LockKeyhole className="size-4" />
           Sign-in and popups
@@ -234,8 +235,9 @@ export function CloudBrowserSettings({ ownerId }: { ownerId: string }) {
           Return control when you are ready for the agent to use the signed-in session.
         </p>
         <p className="text-sm text-muted-foreground">
-          Compatible browser images pause for popup and website confirmation requests. Downloads and
-          device permission prompts remain blocked.
+          Where supported, Cloud Browser pauses when a site opens a popup or asks you to confirm
+          something. Downloads and requests to use your camera, microphone, or location stay
+          blocked.
         </p>
       </div>
     </section>

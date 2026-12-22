@@ -109,6 +109,7 @@ function fixture(
       ];
     },
     useEffect() {},
+    useLayoutEffect() {},
     useCallback: (callback) => callback,
     useSyncExternalStore: () => true,
     lazy: (loader) => String(loader).match(/Composer[A-Za-z]+/)?.[0] ?? "Lazy",
@@ -117,7 +118,13 @@ function fixture(
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
     "./ChatOutputTemplates": { ChatOutputTemplates: "ChatOutputTemplates" },
-    "@/lib/chat-output-templates": {},
+    "@/lib/chat-output-templates": {
+      chatOutputTypes: {
+        docx: { label: "document" },
+        pptx: { label: "presentation" },
+        xlsx: { label: "spreadsheet" },
+      },
+    },
     "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
     "./AttachmentPreviewMobile": Object.fromEntries(
       ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
@@ -125,6 +132,13 @@ function fixture(
       ),
     ),
     "@/lib/chat-image-actions": {},
+    "@/components/TypedFilePreview": {
+      TypedFilePreview: () => null,
+      FileAttachmentThumbnail: () => null,
+    },
+    "@/hooks/use-library-file-preview": {
+      useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
+    },
     "@/components/LinkPreviewChip": { LinkPreviewChip: "LinkPreviewChip" },
     "@/components/PastedTextCard": { PastedTextCard: "PastedTextCard" },
     "@/components/ChatGoalRow": { ChatGoalRow: "ChatGoalRow" },
@@ -353,7 +367,7 @@ for (const entry of [
     assert.equal(f.signIn().hasPendingMessage, true);
     assert.ok(f.signIn().returnFocusTarget);
     assert.match(f.signIn().description, /Sign in to upload or create files and images/);
-    assert.equal(f.input().value, "Keep my draft");
+    assert.equal(f.input().defaultValue, "Keep my draft");
     assert.deepEqual(
       [f.reads, f.saves, f.quotas, f.changes, f.attachmentChanges, f.choosers],
       [[], [], [], [], [], []],
@@ -363,7 +377,7 @@ for (const entry of [
     f.signIn().onClose();
     await f.flush();
     assert.equal(f.signIn(), undefined);
-    assert.equal(f.input().value, "Keep my draft");
+    assert.equal(f.input().defaultValue, "Keep my draft");
   });
 
 test("guest pasted-text attachment requires sign-in but ordinary text pasting remains available", async () => {
@@ -386,7 +400,7 @@ test("guest pasted-text attachment requires sign-in but ordinary text pasting re
   assert.ok(f.signIn());
   assert.equal(f.signIn().hasPendingMessage, true, "The paste offer is also an unsaved draft");
   assert.deepEqual([f.quotas, f.attachmentChanges], [[], []]);
-  assert.equal(f.input().value, "");
+  assert.equal(f.input().defaultValue, "");
 });
 
 test("signed-in file selection, reads and drawing creation keep working", async () => {
@@ -401,7 +415,7 @@ test("signed-in file selection, reads and drawing creation keep working", async 
   assert.equal(f.signIn(), undefined);
   await f.click("Drawing");
   assert.equal(f.drawing().open, true);
-  assert.equal(f.input().value, "Keep my draft");
+  assert.equal(f.input().defaultValue, "Keep my draft");
 });
 
 test("loading auth and stale signed-in callbacks cannot start a file operation", async () => {
@@ -434,8 +448,8 @@ test("guest attachment or image-tool submission is stopped before sending", asyn
   assert.deepEqual(f.toolChanges, []);
 });
 
-test("guest phone Photos and Camera require sign-in before the native chooser", async () => {
-  for (const action of ["Photos", "Camera", "Add photos & files"]) {
+test("guest phone attachment action requires sign-in before the native chooser", async () => {
+  for (const action of ["Add photos & files"]) {
     const f = fixture(
       {},
       { isLoaded: true, user: null },
@@ -467,7 +481,7 @@ test("signed-in pasted-text attachment remains available without replacing the d
   assert.equal(f.attachmentChanges.at(-1)[0].name, "pasted-text.txt");
   assert.equal(f.attachmentChanges.at(-1)[0].textContent, "x".repeat(40_001));
   assert.deepEqual(f.saves, []);
-  assert.equal(f.input().value, "Keep my draft");
+  assert.equal(f.input().defaultValue, "Keep my draft");
   assert.equal(f.signIn(), undefined);
 });
 
@@ -516,7 +530,7 @@ test("composer PDF range updates only the sendable text, retains source and rest
   assert.equal(f.attachmentChanges.at(-1)[0].selectedPdfPages, undefined);
   assert.deepEqual(f.saves, []);
   assert.deepEqual(f.quotas, []);
-  assert.equal(f.input().value, "Keep my draft");
+  assert.equal(f.input().defaultValue, "Keep my draft");
   controls = f.nodes().find((node) => node.type === "ComposerPdfPages").props;
   await f.click(`Remove ${attachment.name}`);
   assert.match(controls.onSelect("1"), /no longer available/);
@@ -540,6 +554,48 @@ test("historical PDF text without structured metadata never gains inferred count
   assert.equal(await inspect(f, "Historic.pdf.extracted.txt"), undefined);
   assert.match(text(f.nodes()), /Saved text-only records do not retain PDF page metadata/);
   assert.equal(f.attachmentChanges.length, 0);
+});
+
+test("an open file preview follows its completed read and hides after removal or an account transition", async () => {
+  const pending = {
+    clientId: "44444444-4444-4444-8444-444444444444",
+    kind: "text_file",
+    name: "pending.csv",
+    dataUrl: "",
+    status: "uploading",
+  };
+  const f = fixture({ attachments: [pending] }, { isLoaded: true, user: { id: "owner-a" } });
+  await f.click("Inspect pending.csv");
+  assert.equal(
+    f.nodes().some((node) => node.props.source?.text),
+    false,
+  );
+  const complete = {
+    ...pending,
+    status: "complete",
+    textContent: "product,quantity\nNotebook,4",
+    fileType: "text/csv",
+  };
+  await f.update({ attachments: [complete] });
+  const source = f.nodes().find((node) => node.props.scope && node.props.source)?.props.source;
+  assert.equal(source?.text, complete.textContent);
+  await f.account({ isLoaded: true, user: { id: "owner-b" } });
+  assert.equal(
+    f.nodes().some((node) => node.props.scope && node.props.source),
+    false,
+  );
+  await f.account({ isLoaded: true, user: { id: "owner-a" } });
+  assert.equal(
+    f.nodes().some((node) => node.props.scope && node.props.source),
+    false,
+    "A→B→A must not reopen the prior preview",
+  );
+  await f.click("Inspect pending.csv");
+  await f.update({ attachments: [] });
+  assert.equal(
+    f.nodes().some((node) => node.props.scope && node.props.source),
+    false,
+  );
 });
 
 test("signed-in PDF upload carries real page observations into preview and saves the unchanged original extraction once", async () => {
@@ -720,7 +776,7 @@ test("Analyze files rejects missing, failed, pending, image and opaque attachmen
     );
     await f.click("Send message");
     assert.deepEqual(f.submittedTools, []);
-    assert.equal(f.input().value, "Keep my draft");
+    assert.equal(f.input().defaultValue, "Keep my draft");
     assert.deepEqual(f.attachmentChanges, []);
     assert.match(text(f.nodes()), /Attach a text file|Wait for|Remove or retry/);
   }
@@ -777,28 +833,19 @@ test("plus menus contain exactly the requested actions on each layout", () => {
     const labels = nodes(menu)
       .filter((node) => node.type === "button")
       .map((node) => node.props["aria-label"] ?? text(node.props.children));
-    assert.deepEqual(
-      labels,
-      mobile
-        ? [
-            "Add photos & files",
-            "Add from Library",
-            "Create an image",
-            "Web search",
-            "Work in a project",
-            "Drawing",
-            "Camera",
-            "Photos",
-          ]
-        : [
-            "Add photos & files",
-            "Add from Library",
-            "Create an image",
-            "Web search",
-            "Work in a project",
-            "Drawing",
-          ],
-    );
+    assert.deepEqual(labels, [
+      "Add photos & files",
+      "Add from Library",
+      "Create an image",
+      "Create document",
+      "Create presentation",
+      "Create spreadsheet",
+      "Web search",
+      "Work in a project",
+      "Drawing",
+    ]);
+    assert.equal(nodes(menu).filter((node) => node.type === "ComposerPluginList").length, 0);
+    assert.match(text(menu.props.children), /Explain with a more visual approach/);
     assert.deepEqual([f.submissions, f.saves, f.reads], [[], [], []]);
   }
 });

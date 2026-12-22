@@ -1,3 +1,4 @@
+import { reactFixture } from "../helpers/kova-react-fixture.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -10,9 +11,31 @@ import {
 import {
   parseCloudBrowserControl,
   parseCloudBrowserRelayAction,
+  sameShareableBrowserFrame,
 } from "../../src/lib/cloud-browser-control.ts";
 
 const chatId = "75361397-312d-4be8-8123-9f6de919b17a";
+test("a passive refresh preserves share consent only for the same visible public page", () => {
+  const frame = {
+    id: "first",
+    siteOrigin: "https://example.com",
+    activeTabId: "a",
+    jpeg: "visible",
+  };
+  assert.equal(sameShareableBrowserFrame(frame, { ...frame }), true);
+  assert.equal(sameShareableBrowserFrame(frame, null), false);
+  for (const change of [
+    { id: "second" },
+    { activeTabId: "b" },
+    { jpeg: "changed" },
+    { siteOrigin: "https://elsewhere.example" },
+    { sleeping: true },
+    { identityRedirect: {} },
+    { deviceReviewId: "pending" },
+    { deviceLogin: "remote" },
+  ])
+    assert.equal(sameShareableBrowserFrame(frame, { ...frame, ...change }), false);
+});
 const state = {
   actualChatId: chatId,
   chatId,
@@ -185,4 +208,69 @@ test("sequential browser capabilities bind to the authorized turn, page and expi
     }).grant,
     undefined,
   );
+});
+
+test("Share waits for a passive refresh once and cancels if the frame changes or the panel closes", async () => {
+  for (const scenario of ["unchanged", "changed", "closed", "input"]) {
+    const frame = { id: "one", jpeg: "page", siteOrigin: state.origin, width: 700, height: 500 };
+    let refresh;
+    const resumed = [];
+    const pending = Promise.withResolvers();
+    const props = {
+      browser: { hostname: "example.com", previewPath: "/api/browser/preview/" + chatId },
+      ownerId: "owner",
+      initialFrame: frame,
+      onClose: () => {},
+      onResume: (follow) => {
+        resumed.push(follow);
+        return true;
+      },
+    };
+    const ui = reactFixture(
+      "src/components/CloudBrowserTakeover.tsx",
+      (m) => () => m.CloudBrowserTakeover(props),
+      {
+        globals: {
+          AbortController,
+          window: {
+            setTimeout: (fn) => {
+              refresh = fn;
+              return 1;
+            },
+            clearTimeout: () => {},
+          },
+          document: {
+            visibilityState: "visible",
+            addEventListener: () => {},
+            removeEventListener: () => {},
+          },
+        },
+        modules: {
+          "./BrowserWorkspace": { BrowserWorkspace: "workspace" },
+          "./BrowserDormantScreen": {},
+          "./CloudBrowserDeviceLogin": {},
+          "./CloudBrowserViewport": { CloudBrowserViewport: "viewport" },
+          "./CloudBrowserPreview": {},
+          "@/lib/auth-fetch": { fetchWithTimeoutAuthenticated: () => pending.promise },
+          "@/lib/browser-activity-contract.mjs": {},
+          "@/lib/cloud-browser-control": { sameShareableBrowserFrame, cloudBrowserTabLimit: 4 },
+        },
+      },
+    );
+    await ui.flush();
+    refresh();
+    await ui.click("Share page and continue");
+    await ui.click("Share page and allow up to 3 reading steps");
+    assert.deepEqual(resumed, []);
+    if (scenario === "closed") ui.unmount();
+    if (scenario === "input") ui.find("viewport").props.onInput({ kind: "key", key: "Enter" });
+    pending.resolve(
+      Response.json({
+        frame: scenario === "changed" ? { ...frame, id: "two", jpeg: "other" } : frame,
+      }),
+    );
+    await ui.flush();
+    assert.deepEqual(resumed, scenario === "unchanged" ? [false] : [], scenario);
+    ui.unmount();
+  }
 });

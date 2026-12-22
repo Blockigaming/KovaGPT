@@ -38,15 +38,11 @@ export async function openComposerAddMenu(page: Page) {
   return menu;
 }
 
-export async function composerResourceTrigger(
-  page: Page,
-  name: "Choose project" | "Files" | "Plugins",
-) {
+export async function composerResourceTrigger(page: Page, name: "Choose project" | "Files") {
   await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeEnabled();
   const trayAction = page.locator(".kova-composer-tray").getByRole("button", { name, exact: true });
-  if (await trayAction.isVisible()) return trayAction;
-  const menu = await openComposerAddMenu(page);
-  return menu.getByRole("button", { name, exact: true });
+  await expect(trayAction).toBeVisible();
+  return trayAction;
 }
 
 export async function revealSidebar(page: Page) {
@@ -237,4 +233,24 @@ export async function confirmChatDeletionIfDrawer(page: Page) {
   await expect(confirmation.getByRole("button", { name: "Cancel", exact: true })).toBeEnabled();
   await confirmation.getByRole("button", { name: "Delete chat", exact: true }).click();
   await expect(confirmation).toBeHidden();
+}
+
+// The loading placeholders reuse both the Search tasks placeholder and filter
+// styling. Only measure the accessible, editable toolbar after account checks.
+export async function expectTaskToolbar(page: Page) {
+  const main = page.getByRole("main", { name: "Scheduled tasks", exact: true });
+  const search = main.getByRole("textbox", { name: "Search scheduled tasks", exact: true });
+  const filters = main.getByRole("tablist", { name: "Task filters", exact: true });
+  await expect(search).toBeVisible();
+  await expect(search).toBeEditable();
+  await expect(search).toHaveAttribute("placeholder", "Search tasks");
+  await expect(filters).toBeVisible();
+  await expect(filters.getByRole("tab")).toHaveCount(3);
+  const [searchHeight, filterHeight] = await Promise.all(
+    [search, filters].map((control) =>
+      control.evaluate((element) => element.getBoundingClientRect().height),
+    ),
+  );
+  expect(Math.min(searchHeight, filterHeight)).toBeGreaterThan(0);
+  expect(Math.abs(searchHeight - filterHeight)).toBeLessThanOrEqual(1);
 }

@@ -99,3 +99,8 @@ export function replacementHistory<T extends { id: string }>(
     (message) => message.id !== target.userMessageId && message.id !== target.assistantMessageId,
   );
 }
+
+export function keptQuotaDraftLimitMessage(drafts: NextPrompt[], scope: NextPromptScope) {
+  if (drafts.filter((draft) => sameNextPromptScope(draft.scope, scope)).length < 3) return null;
+  return "Three messages are kept after usage limits. Restore or discard a kept version before sending another message.";
+}

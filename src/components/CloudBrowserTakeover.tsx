@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Pause, Plus, RefreshCw, X } from "lucide-react";
+import { CloudBrowserDeviceLogin } from "./CloudBrowserDeviceLogin";
 import { BrowserWorkspace } from "./BrowserWorkspace";
 import { BrowserDormantScreen } from "./BrowserDormantScreen";
 import { CloudBrowserPreview } from "./CloudBrowserPreview";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/browser-activity-contract.mjs";
 import {
   cloudBrowserTabLimit,
+  sameShareableBrowserFrame,
   resolveCloudBrowserAddress,
   type CloudBrowserControl,
   type CloudBrowserFrame,
@@ -50,6 +52,10 @@ export function CloudBrowserTakeover({
   const leaving = useRef(false);
   const acquired = useRef(Boolean(initialFrame));
   const pending = useRef(0);
+  const refreshRequest = useRef<Promise<boolean> | null>(null);
+  const refreshedFrame = useRef<CloudBrowserFrame | null>(null);
+  const sharing = useRef(false);
+  const [approvedProvider, setApprovedProvider] = useState<CloudBrowserFrame["identityRedirect"]>();
   const path = browser.previewPath;
 
   useEffect(() => {
@@ -105,7 +111,8 @@ export function CloudBrowserTakeover({
             return false;
           }
           setMessage("");
-          setFrame(body.frame as CloudBrowserFrame);
+          refreshedFrame.current = body.frame as CloudBrowserFrame;
+          setFrame(refreshedFrame.current);
           return true;
         } catch {
           if (!signal.aborted && !leaving.current)
@@ -115,6 +122,7 @@ export function CloudBrowserTakeover({
       })
       .finally(() => pending.current--);
     queue.current = next;
+    if (action.kind === "frame") refreshRequest.current = next;
     return next;
   }
 
@@ -122,7 +130,8 @@ export function CloudBrowserTakeover({
     if (!frame || !holding || frame.sleeping || navigating) return;
     const needsResize = size && (size.width !== frame.width || size.height !== frame.height);
     const refreshFrame = () => {
-      if (document.visibilityState === "visible") void send({ kind: "frame", ...size });
+      if (document.visibilityState === "visible" && !sharing.current && !pending.current)
+        void send({ kind: "frame", ...size });
     };
     const refresh = window.setTimeout(refreshFrame, needsResize ? 100 : 2500);
     document.addEventListener("visibilitychange", refreshFrame);
@@ -156,12 +165,24 @@ export function CloudBrowserTakeover({
     if (navigating || !holding) return;
     setAddressError("");
     setNavigating(true);
-    await send(action);
+    const succeeded = await send(action);
+    if (action.kind === "approve-identity-redirect") {
+      setApprovedProvider(
+        succeeded && action.redirectId === frame?.identityRedirect?.id
+          ? frame.identityRedirect
+          : undefined,
+      );
+    } else if (action.kind === "dismiss-identity-redirect") setApprovedProvider(undefined);
     if (!leaving.current) setNavigating(false);
   }
 
   const hostname = frame?.siteOrigin ? new URL(frame.siteOrigin).hostname : browser.hostname;
   const identityRedirect = frame?.identityRedirect;
+  const canSharePage =
+    hostname === browser.hostname &&
+    !identityRedirect &&
+    !frame?.deviceReviewId &&
+    (!frame?.deviceLogin || frame.deviceLogin === "local");
 
   function submitAddress() {
     if (!hostname || identityRedirect) return;
@@ -182,10 +203,29 @@ export function CloudBrowserTakeover({
     onClose();
   }
 
-  function resume(followLinks = false) {
-    if (!onResume || !holding || navigating || identityRedirect || pending.current > 0) {
+  async function resume(followLinks = false) {
+    if (sharing.current || leaving.current) return;
+    if (!onResume || !holding || navigating || !canSharePage || !frame || frame.sleeping) {
       setMessage("Finish the current browser action before continuing.");
       return;
+    }
+    // A passive screenshot can be in flight when the owner clicks Share.
+    // Only carry consent across an unchanged frame, never across user input.
+    if (pending.current > 0) {
+      const refresh = refreshRequest.current;
+      if (!refresh || pending.current !== 1 || queue.current !== refresh) {
+        setMessage("Finish the current browser action before continuing.");
+        return;
+      }
+      const signal = controller.current?.signal;
+      sharing.current = true;
+      const ok = await refresh;
+      sharing.current = false;
+      if (!signal || signal.aborted || leaving.current || !ok) return;
+      if (queue.current !== refresh || !sameShareableBrowserFrame(frame, refreshedFrame.current)) {
+        setMessage("The page changed. Review it before sharing again.");
+        return;
+      }
     }
     if (onResume(followLinks)) close(false);
     else setMessage("Finish the current chat request before sharing this page.");
@@ -383,7 +423,17 @@ export function CloudBrowserTakeover({
             </div>
             {addressError && <p role="alert">{addressError}</p>}
           </form>
-          {onResume && (
+          {frame.deviceLogin && !identityRedirect && !navigating && (
+            <CloudBrowserDeviceLogin
+              kind={frame.deviceLogin}
+              siteOrigin={frame.siteOrigin}
+              hostname={browser.hostname}
+              reviewId={frame.deviceReviewId}
+              approvedProvider={approvedProvider}
+              onRefresh={() => void navigate({ kind: "reload" })}
+            />
+          )}
+          {onResume && canSharePage && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3 text-sm">
               <p className="text-muted-foreground">
                 Share the current page's visible text with Kova to continue your request. Finish
@@ -393,7 +443,7 @@ export function CloudBrowserTakeover({
                 <Button
                   type="button"
                   disabled={navigating || Boolean(identityRedirect)}
-                  onClick={() => resume(false)}
+                  onClick={() => void resume(false)}
                 >
                   Share page and continue
                 </Button>
@@ -401,7 +451,7 @@ export function CloudBrowserTakeover({
                   type="button"
                   variant="outline"
                   disabled={navigating || Boolean(identityRedirect)}
-                  onClick={() => resume(true)}
+                  onClick={() => void resume(true)}
                 >
                   Share page and allow up to 3 reading steps
                 </Button>

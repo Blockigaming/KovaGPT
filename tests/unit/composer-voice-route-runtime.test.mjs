@@ -1,8 +1,14 @@
+import * as conversationLimits from "../../src/lib/conversation-limits.mjs";
 import {
   chatBrowserDestination,
   CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
 } from "../../src/lib/chat-browser-policy.mjs";
-import { browserAddressReply, chatRequestHeaders } from "../../src/lib/chat-summary-snapshot.mjs";
+import {
+  browserAddressReply,
+  chatRequestHeaders,
+  createHomeChatStreamReceiver,
+  homeChatFailureMessage,
+} from "../../src/lib/chat-summary-snapshot.mjs";
 import { chatResponseError, cloudBrowserErrorKind } from "../../src/lib/chat-sse-client.mjs";
 import { completedChatReply, extractResponseFollowups } from "../../src/lib/response-followups.mjs";
 import assert from "node:assert/strict";
@@ -78,10 +84,13 @@ globalThis.setSelectedTool = ${arrow("setSelectedTool")};
 globalThis.startLifetime = () => () => undefined;`);
 const sendFixtureFactory = vm.runInNewContext(`(${fixtureSource})`, {
   helpers,
+  conversationLimits,
   completedChatReply,
   extractResponseFollowups,
   chatRequestHeaders,
   browserAddressReply,
+  createHomeChatStreamReceiver,
+  homeChatFailureMessage,
   chatBrowserDestination,
   CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
   chatResponseError,

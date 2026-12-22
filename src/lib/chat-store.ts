@@ -1,7 +1,8 @@
+import { conversationMessageText } from "./conversation-limits.mjs";
 import { normalizeVoiceAcknowledgment } from "./voice/acknowledgment-transcript.mjs";
 import type { PendingAttachment } from "@/components/ChatInput";
 import type { ConsumerModelId } from "./consumer-model-selection.mjs";
-import { normalizeResponseFollowups } from "./response-followups.mjs";
+import { normalizeResponseFollowups, STORED_FOLLOWUP_LIMIT } from "./response-followups.mjs";
 import {
   normalizeTaskCreatedReceipt,
   normalizeTaskCreationFailureReceipt,
@@ -74,6 +75,7 @@ export type Attachment =
   | {
       kind: "library_file";
       libraryItemId: string;
+      libraryContentGeneration?: string;
       name: string;
       fileType?: string | null;
       size?: number | null;
@@ -85,6 +87,9 @@ export function storedMessageAttachments(items: PendingAttachment[]): Attachment
       ? {
           kind: "library_file" as const,
           libraryItemId: a.libraryItemId || "",
+          ...(a.libraryContentGeneration && {
+            libraryContentGeneration: a.libraryContentGeneration,
+          }),
           name: a.name,
           fileType: a.fileType ?? null,
           size: a.size ?? null,
@@ -130,6 +135,7 @@ export function pendingMessageAttachments(items: Message["attachments"]): Pendin
             name: attachment.name,
             size: attachment.size ?? undefined,
             libraryItemId: attachment.libraryItemId,
+            libraryContentGeneration: attachment.libraryContentGeneration,
             fileType: attachment.fileType,
             sourceProject: attachment.sourceProject,
             status: COMPLETE,
@@ -235,7 +241,10 @@ export function markAssistantStopped(messages: Message[], assistantMessageId: st
 /** Only content is replayed; attribution IDs and other response metadata stay private. */
 export function chatRequestMessages(previous: Message[], latest: Message) {
   return [
-    ...previous.map(({ role, content }) => ({ role, content })),
+    ...previous.map((message) => ({
+      role: message.role,
+      content: conversationMessageText(message),
+    })),
     { role: latest.role, content: latest.content, attachments: latest.attachments },
   ];
 }
@@ -392,7 +401,7 @@ function sanitizeMessageMemorySources(
     return {
       ...rest,
       ...(message.role === "assistant" && normalizeResponseFollowups(rawFollowups).length
-        ? { followups: normalizeResponseFollowups(rawFollowups) }
+        ? { followups: normalizeResponseFollowups(rawFollowups, STORED_FOLLOWUP_LIMIT) }
         : {}),
       ...(activities?.length ? { activities } : {}),
       ...(memorySources ? { memorySources } : {}),

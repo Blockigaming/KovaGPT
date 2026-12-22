@@ -36,13 +36,15 @@ test("every dynamically loaded public detail family is included in browser rende
     assert.ok(fixture.includes(`@/lib/${family}`), `Missing ${family}`);
 });
 
-test("sales keeps native validation and the existing unsent email-draft boundary", () => {
+test("sales keeps native validation and the direct fixed-route submission boundary", () => {
   const source = read("src/components/EnterpriseContactDialog.tsx");
   assert.match(source, /<DialogFooter/);
   assert.match(source, /openerRef\.current\?\.isConnected/);
   assert.match(source, /onCloseAutoFocus/);
   assert.match(source, /type="email"/);
-  assert.match(source, /mailto:\$\{SALES_EMAIL\}/);
-  assert.match(source, /Nothing has been sent by KovaGPT/);
-  assert.doesNotMatch(source, /fetch\(/);
+  assert.match(source, /fetchJsonWithTimeout/);
+  assert.match(source, /variant: "enterprise"/);
+  assert.match(source, /accepted for delivery/);
+  assert.match(source, /status === "uncertain"/);
+  assert.doesNotMatch(source, /mailto:|window\.location\.href\s*=/);
 });

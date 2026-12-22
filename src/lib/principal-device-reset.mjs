@@ -40,6 +40,8 @@ export async function resetPrincipalDeviceData(userKey, options = {}) {
   try {
     if (options.clearPwaData) await options.clearPwaData(userKey);
     else {
+      if (typeof window !== "undefined")
+        await (await import("./pwa/apple-device.ts")).clearAppleTaskPush(userKey);
       if (typeof window !== "undefined" && window.kovaNative)
         await (await import("./pwa/android-device.ts")).clearAndroidTaskPush(userKey);
       if (typeof navigator !== "undefined" && "serviceWorker" in navigator)

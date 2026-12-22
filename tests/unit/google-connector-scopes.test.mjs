@@ -142,8 +142,8 @@ test("actual auth endpoint validates connector before starting an OAuth attempt"
 test("actual chat Google-tool gate permits signed-in Default while retaining context isolation", () => {
   const source = readFileSync("src/routes/api/chat.ts", "utf8");
   const expression = source.slice(
-    source.indexOf("const googleContext =") + "const googleContext =".length,
-    source.indexOf("? ((await preflight.run", source.indexOf("const googleContext =")),
+    source.indexOf("const allowConnectorDiscovery =") + "const allowConnectorDiscovery =".length,
+    source.indexOf(";", source.indexOf("const allowConnectorDiscovery =")),
   );
   // Extract the real declarations, not unrelated statements between them and
   // the connector gate. Prompt assembly can move independently of this policy.
@@ -163,11 +163,12 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
     .map((name) => `const ${declarations.get(name)};`)
     .join("\n");
   const enabled = (input) =>
-    vm.runInNewContext(`${greeting} Boolean(${expression})`, {
+    vm.runInNewContext(`${greeting} Boolean(googleConnectorIds.length && (${expression}))`, {
+      connectorId: null,
       selectedHostedTool: null,
       scheduleRequest: null,
       explicitBrowser: false,
-      connectorId: undefined,
+      googleConnectorIds: ["gmail"],
       auth: { userId: "owner" },
       usesExistingContext: true,
       customKova: null,
@@ -187,10 +188,16 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
   ])
     assert.equal(enabled({ lastText }), true);
   for (const input of [
+    {
+      lastText:
+        "Find the official NASA Europa Clipper mission page and return its title and one source link",
+    },
+    { lastText: "Do not use tools. Reply with one word." },
     { lastText: "Hi" },
     { lastText: "  Hello there!  " },
     { lastText: "Reply exactly: KovaGPT production chat verified." },
     { lastText: "What is 2 + 2?" },
+    { googleConnectorIds: [] },
     { auth: null },
     { usesExistingContext: false },
     { hasAttachments: true },

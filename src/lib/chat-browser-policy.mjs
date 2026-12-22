@@ -1,7 +1,7 @@
 import { cloudBrowserOrigin } from "./cloud-browser-rules.mjs";
 
 export function requestsChatBrowser(text) {
-  return /^(?:please\s+)?(?:(?:use|open|start|launch)\s+(?:the\s+)?cloud browser\b|(?:open|visit|read|summarize|browse)\b[^\n]*\b(?:in|with|via)\s+(?:the\s+)?cloud browser\b)/i.test(
+  return /^(?:please\s+)?(?:cloud browser\s*:\s*(?:open|visit|read|summarize|browse)\b|(?:use|open|start|launch)\s+(?:the\s+)?cloud browser\b|(?:open|visit|read|summarize|browse)\b[^\n]*\b(?:in|with|via)\s+(?:the\s+)?cloud browser\b)/i.test(
     text.trim(),
   );
 }
@@ -72,7 +72,36 @@ export const chatBrowserReadControlTool = {
   },
 };
 
-export function chatBrowserEvidence(url, title, content, resumed = false, links, controls) {
+// Reserve the largest page excerpt that still leaves space for a useful reply.
+// The caller prices the complete provider request, including mandatory instructions.
+export function fitBrowserTurn(maxOutput, fits, resumed = false) {
+  const minimum = resumed ? 2048 : 1024;
+  const preferred = Math.min(128, maxOutput);
+  let bytes = MAX_BROWSER_EVIDENCE_BYTES;
+  while (bytes > minimum && !fits(bytes, preferred)) {
+    bytes /= 2;
+  }
+  let low = 0;
+  let high = maxOutput;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (fits(bytes, mid)) low = mid;
+    else high = mid - 1;
+  }
+  return { bytes, output: low };
+}
+
+export function chatBrowserEvidence(
+  url,
+  title,
+  content,
+  resumed = false,
+  links,
+  controls,
+  maxBytes = MAX_BROWSER_EVIDENCE_BYTES,
+) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_BROWSER_EVIDENCE_BYTES)
+    throw new Error("Invalid browser evidence reservation.");
   const opening = resumed
     ? "The user explicitly shared the current page of the same Cloud Browser session. Continue the original request using this evidence. Do not claim a new website action was executed."
     : "Cloud Browser opened the user-supplied link.";
@@ -95,7 +124,11 @@ export function chatBrowserEvidence(url, title, content, resumed = false, links,
         ...(links ? { links } : {}),
         ...(controls ? { controls } : {}),
       });
-    if (encode.encode(evidence).byteLength <= MAX_BROWSER_EVIDENCE_BYTES) return evidence;
+    if (encode.encode(evidence).byteLength <= maxBytes) return evidence;
+    if (!content && title) {
+      title = title.slice(0, Math.floor(title.length / 2));
+      continue;
+    }
     if (!content) throw new Error("Cloud Browser evidence is too large.");
     content = content.slice(0, Math.floor(content.length / 2));
   }

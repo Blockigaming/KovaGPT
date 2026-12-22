@@ -8,9 +8,13 @@ import {
 } from "@/lib/chat-scheduled-task.server";
 import type { Activity } from "@/lib/chat-store";
 import { RESPONSE_FOLLOWUP_INSTRUCTIONS } from "@/lib/response-followups.mjs";
-import { READ_ONLY_PLUGIN_TOOLS } from "@/lib/composer-plugin-usage.mjs";
+import {
+  GOOGLE_CHAT_CONNECTORS,
+  chatConnectionIntent,
+  scopeChatConnectionTools,
+} from "@/lib/chat-connection-routing.mjs";
+import { inferHostedAnalysisTool } from "@/lib/chat-hosted-tool-intent.mjs";
 import { CONNECTION_FLOWS } from "@/integrations/connection-flows.mjs";
-import { MEMORY_TIERS } from "@/lib/memory-tier-policy.mjs";
 import { enforceDailyMessageQuota } from "@/lib/message-quota.server";
 import { reserveUploads } from "@/lib/upload-quota.server.mjs";
 import { memorySourcesDelta, type MemorySourceRef } from "@/lib/memory-sources.mjs";
@@ -62,7 +66,11 @@ import {
   searchWeb,
   shouldRunWebSearch,
 } from "@/lib/ai/search.server";
-import { isExplicitWebSearchRequest } from "@/lib/ai/search-policy.mjs";
+import {
+  isExplicitWebSearchRequest,
+  webResearchPlan,
+  webSearchOptOut,
+} from "@/lib/ai/search-policy.mjs";
 import {
   boundedImageProviderPrompt,
   imagePaletteInstruction,
@@ -72,9 +80,12 @@ import {
 } from "@/lib/ai/image-prompt-policy.mjs";
 import { createSearchProgressStream } from "@/lib/ai/search-progress-stream.server";
 import { activityToSseDelta, createToolActivityEvent } from "@/lib/ai/activity.server";
+import { createLiveActivityResponse } from "@/lib/live-activity-response.server.mjs";
+import { visualizationInstructionsForRequest } from "@/lib/visualization-catalog.mjs";
 import {
   chatBrowserDestination,
   chatBrowserEvidence,
+  fitBrowserTurn,
   chatBrowserReadLinkTool,
   chatBrowserReadControlTool,
   CLOUD_BROWSER_RESUME_LINK_PROMPT,
@@ -83,6 +94,7 @@ import {
   requestsChatBrowser,
 } from "@/lib/chat-browser-policy.mjs";
 import { isCrossSiteMutation } from "@/lib/auth-security.mjs";
+import { azureStagingMutationOrigin } from "@/lib/azure-direct-origin.server.mjs";
 import type { KovaSource } from "@/lib/ai/sources.server";
 import { normalizeSourceRetrievedAt } from "@/lib/response-source-time.mjs";
 
@@ -111,6 +123,11 @@ import {
   FreeConnectorBudget,
   connectedToolsUnavailableMessages,
 } from "@/lib/ai/free-connector-budget.server";
+import {
+  CONVERSATION_LIMIT_MESSAGE,
+  conversationTokenLimit,
+  conversationTokens,
+} from "@/lib/conversation-limits.mjs";
 import { planAllowance } from "@/lib/plan-usage-policy.mjs";
 
 import { routeAiModel, modelForRole } from "@/lib/ai/model-router.server";
@@ -118,7 +135,8 @@ import { consumerModel } from "@/lib/consumer-model-selection.mjs";
 import { modeUpgradeRequired } from "@/lib/ai/model-router.mjs";
 import { buildKovaModelIdentityInstructions } from "@/lib/kova-model-identity.mjs";
 
-import { formatMemoryBlock, selectRelevantMemories, type KovaMemory } from "@/lib/ai/memory.server";
+import { formatAccountMemoryBlock } from "@/lib/account-memory-summary.mjs";
+import { readAccountMemorySummary } from "@/lib/account-memory-summary.server";
 import {
   CHAT_BODY_LIMIT_BYTES,
   ChatIngressError,
@@ -219,12 +237,12 @@ const FILE_OUTPUT_INSTRUCTION = `
 When the user asks you to make, create, build or write a file (a web page, game, script, stylesheet, config, component, data file or similar), put the complete file in one fenced code block whose opening line has the language and a quoted filename, for example: \`\`\`html filename="game.html". Use a short, descriptive filename based on this task, with the actual extension or conventional basename for any programming language or file format. Preserve any name the user specifies. Never use a generic filename or emit an empty placeholder for requested content. Use a fence longer than any matching backtick run in the source when the file contains Markdown or embedded code fences. A self-contained web page or game goes in a single .html file with its CSS and JavaScript inline and no external network requests. Keep the explanation around the file brief, and do not repeat the file's contents outside the block. For PDF requests, use a named pdf fence containing only the document's Markdown text (an empty fence for a blank page); the application generates the actual PDF bytes. Never invent PDF binary syntax or base64. Ordinary short code examples that are not files need no filename.`;
 const COMPACT_CHART_INSTRUCTION = `
 
-When the user requests a chart, graph or plot, render it by emitting a complete fenced kova-chart JSON block using this shape: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Supported types are bar, line, pie, donut and scatter. Use numeric values for the plotted series and numeric x values for scatter. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. A response can combine charts, kova-ui widgets and kova-interactive controls when each helps the user.`;
+For requested charts, graphs or plots, emit a complete kova-chart JSON fence shaped like: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Types: bar, line, pie, donut, scatter. Plot numeric series; scatter also needs numeric x values. Use hex colors. Fence only the JSON object; close with three backticks on their own line. Keep explanations outside. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. Combine charts, kova-ui widgets and kova-interactive controls when useful.`;
 const FINAL_CHART_INSTRUCTION = `
 
 Use double-dollar TeX for inline equations and put double-dollar delimiters on separate lines for display equations. Leave ordinary currency as plain text. Use a Mermaid fence for flowcharts, decision trees, swimlanes (subgraphs), process and organization charts, mind maps, UML class, sequence, state, entity-relationship and software architecture diagrams. Use short labels and few nodes per row. Use native kova-chart customer-journey, pert, and critical-path types for journey scores and project schedules when the necessary data is available. For a number line, coordinate plane or geometry with adjustable values, use a local interactive program where possible.
 
-When the user requests a chart, graph or plot, render it by emitting a complete fenced kova-chart JSON block using this shape: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Supported types are bar, horizontal-bar, stacked-bar, line, step, area, stacked-area, pie, donut, scatter, radar, heatmap, histogram, percent-stacked-bar, funnel, candlestick, bubble, treemap, sankey, waterfall and range. Waterfall rows are signed changes in order; range rows need numeric low and high. Sankey uses data rows with source and target labels and positive numeric value, with no directed cycles. Bubble charts need a numeric xKey, one y series in keys, and a nonnegative sizeKey (default size). For treemaps, the first numeric series represents the size of each category. Use individual numeric observations for a histogram, nonnegative series for percentages and funnels, and named open/high/low/close values for each candle. More types: grouped-bar, diverging-bar, dot, lollipop, slope (two keys), bump, streamgraph, sparkline, small-multiples, polar-area, connected-scatter, function and combo (first key bars, rest lines) use xKey and keys; strip, box, violin, density and ridgeline use keys as columns of raw observations; calendar-heatmap uses an xKey of YYYY-MM-DD dates; sunburst and icicle use an xKey of "A/B/C" paths with a positive value key; alluvial and chord use source/target/value rows; gantt rows need start and end (numbers or YYYY-MM-DD); timeline rows need a date and a descriptive label (use a timeline for historical events rather than invented quantities); ohlc and volume use open/high/low/close (plus volume); error-bars need an error value; confidence-band and interval need low and high; contour, surface, mesh and wireframe need a full x/y/z grid; scatter-3d, line-3d and bar-3d need x/y/z (line-3d connects in row order), and volume-3d uses x/y/z/value samples of a scalar field; vector-field needs x/y/dx/dy; choropleth uses an xKey of country or US state names with a value key; point-map, route-map (in order) and density-map need lat and lon. Use numeric values for the plotted series and numeric x values for scatter. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. A response can combine charts, kova-ui widgets and kova-interactive controls when each helps the user.`;
+When the user requests a chart, graph or plot, render it by emitting a complete fenced kova-chart JSON block using this shape: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Supported types are bar, horizontal-bar, stacked-bar, line, step, area, stacked-area, pie, donut, scatter, radar, heatmap, histogram, percent-stacked-bar, funnel, candlestick, bubble, treemap, sankey, waterfall and range. Waterfall rows are signed changes in order; range rows need numeric low and high. Sankey uses data rows with source and target labels and positive numeric value, with no directed cycles. Bubble charts need a numeric xKey, one y series in keys, and a nonnegative sizeKey (default size). For treemaps, the first numeric series represents the size of each category. Use individual numeric observations for a histogram, nonnegative series for percentages and funnels, and named open/high/low/close values for each candle. More types: grouped-bar, diverging-bar, dot, lollipop, slope (two keys), bump, streamgraph, sparkline, small-multiples, polar-area, connected-scatter, function and combo (first key bars, rest lines) use xKey and keys; strip, box, violin, density and ridgeline use keys as columns of raw observations; calendar-heatmap uses an xKey of YYYY-MM-DD dates; sunburst and icicle use an xKey of "A/B/C" paths with a positive value key; alluvial and chord use source/target/value rows; gantt rows need start and end (numbers or YYYY-MM-DD); timeline rows need a date and a descriptive label (use a timeline for historical events rather than invented quantities); ohlc and volume use open/high/low/close (plus volume); error-bars need an error value; confidence-band and interval need low and high; contour, surface and mesh need a full x/y/z grid; scatter-3d needs x/y/z; vector-field needs x/y/dx/dy; choropleth uses an xKey of country or US state names with a value key; point-map, route-map (in order) and density-map need lat and lon. Use numeric values for the plotted series and numeric x values for scatter. Use hex color strings. Put only the JSON object inside the chart fence, close it with three backticks on their own line, and keep all explanations outside. Prefer useful ordinary text before the chart, with text between or after when clearer. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. A response can combine charts, kova-ui widgets and kova-interactive controls when each helps the user.`;
 // The file-output protocol is only sent when the turn plausibly asks for a file, so
 // ordinary Free turns keep their token headroom.
 const FILE_OUTPUT_REQUEST =
@@ -593,13 +611,34 @@ export const Route = createFileRoute("/api/chat")({
     handlers: {
       POST: async ({ request }) => {
         const requestId = newRequestId();
+        const activityStream = createLiveActivityResponse(request.signal, requestId);
+        // Nitro may provide a Request-compatible proxy rather than an Undici
+        // instance. Copy public fields instead of probing native private state.
+        request = new Request(request.url, {
+          method: request.method,
+          headers: request.headers,
+          signal: activityStream.signal,
+          ...(!["GET", "HEAD"].includes(request.method)
+            ? { body: request.body, duplex: "half" as const }
+            : {}),
+        });
         const startedAt = Date.now();
         const logContext: SafeLogContext = { requestId, startedAt };
         const searchProgress =
           request.headers.get("X-Kova-Search-Progress") === "1"
             ? createSearchProgressStream(request.signal, requestId, sseEvent)
             : undefined;
-        if (searchProgress) request = new Request(request, { signal: searchProgress.signal });
+        if (searchProgress) {
+          // Nitro supplies a Request proxy. Build from its public fields so
+          // Undici never tries to read the proxy's private Request state.
+          request = new Request(request.url, {
+            method: request.method,
+            headers: request.headers,
+            body: request.body,
+            duplex: "half",
+            signal: searchProgress.signal,
+          } as RequestInit & { duplex: "half" });
+        }
         const withRequestId = async (res: Response): Promise<Response> => {
           try {
             const h = new Headers(res.headers);
@@ -757,7 +796,10 @@ export const Route = createFileRoute("/api/chat")({
               connectorId: legacyConnectorId,
               connectorIds,
             } = ingress;
-            if (resumeBrowserSessionId && isCrossSiteMutation(request))
+            if (
+              resumeBrowserSessionId &&
+              isCrossSiteMutation(request, azureStagingMutationOrigin(request))
+            )
               return Response.json({ error: "Cross-site request blocked." }, { status: 403 });
             const selectedConnectorIds = [
               ...new Set(
@@ -837,13 +879,27 @@ export const Route = createFileRoute("/api/chat")({
 
             const lastUser = [...messages].reverse().find((m) => m.role === "user");
             const currentAttachments = lastUser?.attachments ?? [];
+            const lastText = lastUser?.content?.trim() ?? "";
+            const connectionIntent = chatConnectionIntent({
+              text: lastText,
+              messages,
+              connectorIds: selectedConnectorIds,
+            });
             // Pasted cards are message text within the typed-message limit (validated at
             // ingress), so they never need sign-in, an upload slot or the daily allowance.
             const uploadedAttachments = currentAttachments.filter(
               (attachment) => !(attachment.kind === "text_file" && attachment.pasted),
             );
-            const explicitHostedTool =
-              clientTool === "data_analysis" || clientTool === "file_analysis";
+            const selectedHostedTool =
+              clientTool === "data_analysis" || clientTool === "file_analysis"
+                ? clientTool
+                : !clientTool &&
+                    !capture &&
+                    !connectionIntent.explicitIds.length &&
+                    (currentAttachments.length > 0 || !connectionIntent.connectorIds.length)
+                  ? inferHostedAnalysisTool(lastText, currentAttachments)
+                  : null;
+            const explicitHostedTool = selectedHostedTool !== null;
             if (explicitHostedTool) {
               if (!auth) {
                 return Response.json(
@@ -868,10 +924,11 @@ export const Route = createFileRoute("/api/chat")({
                 );
               }
               if (
-                clientTool === "file_analysis" &&
+                selectedHostedTool === "file_analysis" &&
                 !currentAttachments.some(
                   (attachment) =>
-                    attachment.kind === "text_file" && Boolean(attachment.content?.trim()),
+                    (attachment.kind === "text_file" && Boolean(attachment.content?.trim())) ||
+                    attachment.kind === "library_file",
                 )
               ) {
                 return Response.json(
@@ -885,13 +942,13 @@ export const Route = createFileRoute("/api/chat")({
             }
 
             // Detect image-generation intent on the latest user message
-            const lastText = lastUser?.content?.trim() ?? "";
             const scheduleRequest =
               !resumeBrowserSessionId &&
               auth?.emailVerified &&
               !capture &&
               !temporary &&
               !clientTool &&
+              !explicitHostedTool &&
               !ingress.kova &&
               !ingress.skill &&
               !connectorId &&
@@ -906,6 +963,7 @@ export const Route = createFileRoute("/api/chat")({
             const explicitBrowser =
               !scheduleRequest &&
               !clientTool &&
+              !explicitHostedTool &&
               (Boolean(resumeBrowserSessionId) || requestsChatBrowser(lastText));
             let isImageRequest =
               !scheduleRequest &&
@@ -1072,12 +1130,43 @@ export const Route = createFileRoute("/api/chat")({
                   { error: "Image generation is disabled for this Kova." },
                   { status: 403 },
                 );
+              if (selectedHostedTool && !customKova.allows("files"))
+                return Response.json(
+                  { error: "Data and file analysis are disabled for this Kova." },
+                  { status: 403 },
+                );
               if (!customKova.attachmentsAllowed(messages))
                 return Response.json(
                   { error: "Attachments are disabled for this Kova." },
                   { status: 403 },
                 );
               if (!customKova.allows("images")) isImageRequest = false;
+            }
+
+            // SECURITY: Server-side tier enforcement. Client-supplied `mode` is
+            // only honored if the user's resolved tier permits it; anything
+            // above a paid tier is downgraded to "auto". Free requests were rejected
+            // above before quota/provider work. Owner resolves to the Pro tier.
+            // Study needs enough structured-output capacity for its six-card JSON.
+            // Select it from the server-authoritative tier so paid users do not
+            // silently fall back when the client sends the Free Study mode.
+            const requested = getMode(
+              !customKova && clientTool === "study" && auth
+                ? studyModeForTier(callerTier)
+                : (customKova?.config.mode ?? mode ?? "auto"),
+            );
+            const allowed = isOwner || isModeAllowedForTier(callerTier, requested.id);
+            // Guests always receive the basic instant agent, even if a custom
+            // client attempts to submit a higher mode directly to the API.
+            const m = !auth ? getMode("instant") : allowed ? requested : getMode("auto");
+            if (
+              conversationTokens(messages) >
+              conversationTokenLimit(callerTier, Boolean(m.reasoning))
+            ) {
+              return Response.json(
+                { code: "conversation_limit_reached", error: CONVERSATION_LIMIT_MESSAGE },
+                { status: 413 },
+              );
             }
 
             // Workflow skills are exact, owner-scoped instruction/resource
@@ -1179,22 +1268,6 @@ export const Route = createFileRoute("/api/chat")({
               await assertSelectedContextsCurrent(request.signal);
             }
 
-            // SECURITY: Server-side tier enforcement. Client-supplied `mode` is
-            // only honored if the user's resolved tier permits it; anything
-            // above a paid tier is downgraded to "auto". Free requests were rejected
-            // above before quota/provider work. Owner resolves to the Pro tier.
-            // Study needs enough structured-output capacity for its six-card JSON.
-            // Select it from the server-authoritative tier so paid users do not
-            // silently fall back when the client sends the Free Study mode.
-            const requested = getMode(
-              !customKova && clientTool === "study" && auth
-                ? studyModeForTier(callerTier)
-                : (customKova?.config.mode ?? mode ?? "auto"),
-            );
-            const allowed = isOwner || isModeAllowedForTier(callerTier, requested.id);
-            // Guests always receive the basic instant agent, even if a custom
-            // client attempts to submit a higher mode directly to the API.
-            const m = !auth ? getMode("instant") : allowed ? requested : getMode("auto");
             const MAX_ATTACHMENTS_PER_REQUEST = 2;
             // Quotas apply to files submitted in this turn, not attachments in
             // older conversation history. This also keeps edit/regenerate from
@@ -1257,6 +1330,10 @@ export const Route = createFileRoute("/api/chat")({
             const trimmedMessages =
               messages.length > HISTORY_TURNS ? messages.slice(-HISTORY_TURNS) : messages;
 
+            let analysisFileAvailable = currentAttachments.some(
+              (attachment) =>
+                attachment.kind === "text_file" && Boolean(attachment.content?.trim()),
+            );
             const transformed = await Promise.all(
               trimmedMessages.map(async (msg) => {
                 // SECURITY: client-supplied "system" messages would otherwise sit
@@ -1291,16 +1368,24 @@ export const Route = createFileRoute("/api/chat")({
                           () =>
                             auth.supabaseAdmin
                               .from("user_library_items")
-                              .select("content_text")
+                              .select("content_text,content_generation")
                               .eq("id", att.libraryItemId)
                               .eq("user_id", auth.userId)
                               .maybeSingle(),
                           { required: false },
                         );
                         const data = libraryResult?.data;
-                        const row = data as { content_text?: unknown } | null;
-                        if (typeof row?.content_text === "string") {
+                        const row = data as {
+                          content_text?: unknown;
+                          content_generation?: unknown;
+                        } | null;
+                        if (
+                          typeof row?.content_text === "string" &&
+                          (!att.libraryContentGeneration ||
+                            row.content_generation === att.libraryContentGeneration)
+                        ) {
                           libraryContent = row.content_text.slice(0, MAX_TEXT_ATTACHMENT_CHARS);
+                          if (libraryContent.trim()) analysisFileAvailable = true;
                         }
                       }
                       parts.push({
@@ -1316,6 +1401,19 @@ export const Route = createFileRoute("/api/chat")({
                 return { role: safeRole, content: msg.content };
               }),
             );
+            if (
+              (selectedHostedTool === "file_analysis" ||
+                (selectedHostedTool && !clientTool && currentAttachments.length > 0)) &&
+              !analysisFileAvailable
+            )
+              return Response.json(
+                {
+                  error:
+                    "The attached file's extracted text is unavailable. Attach a readable text file to run analysis.",
+                  code: "analysis_file_required",
+                },
+                { status: 400, headers: { "Cache-Control": "no-store" } },
+              );
 
             // Centralized server-side routing validates a named consumer alias
             // against its exact trusted role and plan. Legacy callers without
@@ -1434,12 +1532,30 @@ export const Route = createFileRoute("/api/chat")({
               hasAssistantHistory: transformed.some((message) => message.role === "assistant"),
             });
 
-            // Instant stays fast for incidental time-sensitive words, but an
-            // explicit request to search must retrieve sources or fail clearly.
+            // Select live research from the current request, not from a manual
+            // chip alone. The server-authorized effort bounds the research.
+            const searchOptOut = webSearchOptOut(lastText);
+            const inferredWebSearch =
+              !connectionIntent.connectorIds.length &&
+              !clientTool &&
+              !currentAttachments.length &&
+              !workflowSkill &&
+              isExplicitWebSearchRequest(lastText);
             const explicitWebSearch =
-              clientTool === "web_search" || isExplicitWebSearchRequest(lastText);
+              !searchOptOut && (clientTool === "web_search" || inferredWebSearch);
+            const researchPlan = webResearchPlan(m.id, lastText);
             let webBlock = "";
             let webSources: KovaSource[] = [];
+            let webActivity:
+              | {
+                  activity_id: string;
+                  tool: string;
+                  label: string;
+                  status: "done" | "failed";
+                  count?: number;
+                  durationMs?: number;
+                }
+              | undefined;
             if (
               !scheduleRequest &&
               !explicitHostedTool &&
@@ -1448,24 +1564,75 @@ export const Route = createFileRoute("/api/chat")({
               lastText &&
               !hasImages &&
               !explicitBrowser &&
-              (m.id !== "instant" || explicitWebSearch)
+              !searchOptOut
             ) {
               if (
                 explicitWebSearch ||
-                (!connectorId && shouldRunWebSearch(lastText, personalContext?.webSearch))
+                (auth &&
+                  !connectionIntent.connectorIds.length &&
+                  !clientTool &&
+                  !currentAttachments.length &&
+                  !workflowSkill &&
+                  shouldRunWebSearch(lastText, personalContext?.webSearch))
               ) {
                 const search = async (signal: AbortSignal) => {
                   await assertSelectedContextsCurrent(signal);
-                  return searchWeb(lastText, {
-                    wantsNews: NEWS_TRIGGER.test(lastText),
-                    signal,
-                    requestId,
-                    onStart: !capture && !ingress.voice ? searchProgress?.start : undefined,
+                  const activity = createToolActivityEvent(
+                    "search_web",
+                    "Searching the web",
+                    "running",
+                  );
+                  const searchStartedAt = Date.now();
+                  activityStream.emit({
+                    activity_id: activity.id,
+                    tool: activity.type,
+                    label: activity.label,
+                    status: "running",
                   });
+                  try {
+                    const result = await searchWeb(lastText, {
+                      wantsNews: NEWS_TRIGGER.test(lastText),
+                      onStart: !capture && !ingress.voice ? searchProgress?.start : undefined,
+                      signal,
+                      requestId,
+                      researchMode: m.id,
+                      timeoutMs: explicitWebSearch ? 20_000 : researchPlan.timeoutMs,
+                    });
+                    const count = result.kovaSources.length;
+                    webActivity = {
+                      activity_id: activity.id,
+                      tool: "search_web",
+                      label:
+                        result.status === "ok"
+                          ? `Searched ${count} ${count === 1 ? "source" : "sources"}`
+                          : "Web search unavailable",
+                      status: result.status === "ok" ? "done" : "failed",
+                      count,
+                      durationMs: Date.now() - searchStartedAt,
+                    };
+                    activityStream.emit({ ...webActivity, duration_ms: webActivity.durationMs });
+                    return result;
+                  } catch (error) {
+                    webActivity = {
+                      activity_id: activity.id,
+                      tool: "search_web",
+                      label: "Web search unavailable",
+                      status: "failed",
+                      durationMs: Date.now() - searchStartedAt,
+                    };
+                    activityStream.emit({ ...webActivity, duration_ms: webActivity.durationMs });
+                    throw error;
+                  }
                 };
                 const pendingSearch = explicitWebSearch
-                  ? preflight.run("web_search", search, { required: true, timeoutMs: 20_000 })
-                  : preflight.run("web_search", search, { required: false, timeoutMs: 8_000 });
+                  ? preflight.run("web_search", search, {
+                      required: true,
+                      timeoutMs: 20_000,
+                    })
+                  : preflight.run("web_search", search, {
+                      required: false,
+                      timeoutMs: researchPlan.timeoutMs,
+                    });
                 const result = await pendingSearch.then(
                   (value) => {
                     searchProgress?.complete(value);
@@ -1488,51 +1655,29 @@ export const Route = createFileRoute("/api/chat")({
                   webBlock = formatSearchResultsForPrompt(result) ?? "";
                   webSources = result.kovaSources;
                 }
+                if (!webBlock) {
+                  webBlock =
+                    "\n\nLive web research was attempted but returned no usable sources. Do not claim to have verified current facts, invent citations, or present uncertain current details as confirmed.";
+                }
               }
             }
 
-            // Cross-chat memory: for Plus+ signed-in users, inject short
-            // summaries of their recent past chats so KovaGPT can recall
-            // context across conversations. Consent is opt-in. A personalized
-            // Temporary Chat may read existing memory but never writes it.
+            // All personalized chats receive the same owner-editable account
+            // summary, without keyword retrieval or per-note truncation.
+            // Non-personalized temporary chats and disabled memory never read it.
             let memoryBlock = "";
             const memorySourceRefs: MemorySourceRef[] = [];
             if (auth && personalContext?.rememberAcross === true && usesExistingContext) {
               try {
-                const memoryResult = await preflight.run(
+                const summary = await preflight.run(
                   "memory_context",
-                  () =>
-                    (
-                      auth.supabaseAdmin as unknown as {
-                        from: (t: string) => ChainableQueryLike;
-                      }
-                    )
-                      .from("chat_memories")
-                      .select("id, title, summary, updated_at")
-                      .eq("user_id", auth.userId)
-                      .order("updated_at", { ascending: false })
-                      .limit(MEMORY_TIERS[callerTier].returned),
+                  (signal) => readAccountMemorySummary(auth, signal),
                   { required: false },
                 );
-                const memRows = memoryResult?.data;
-                if (Array.isArray(memRows) && memRows.length > 0) {
-                  const memories = (
-                    memRows as { id: string; title?: string | null; summary: string }[]
-                  ).map((r): KovaMemory => ({
-                    id: r.id,
-                    userId: auth.userId,
-                    content: `${r.title ? `${r.title}: ` : ""}${r.summary}`,
-                    category: "personal_context",
-                  }));
-                  const selectedMemories = selectRelevantMemories(memories, lastText, {
-                    enabled: personalContext.rememberAcross === true,
-                    temporary: !usesExistingContext,
-                    maxItems: MEMORY_TIERS[callerTier].returned,
-                  });
-                  memoryBlock = formatMemoryBlock(selectedMemories);
-                  memorySourceRefs.push(
-                    ...selectedMemories.map(({ id }) => ({ kind: "chat_memory" as const, id })),
-                  );
+                if (summary) {
+                  memoryBlock = formatAccountMemoryBlock(summary.text, true, usesExistingContext);
+                  if (memoryBlock && summary.sourceId)
+                    memorySourceRefs.push({ kind: "chat_memory", id: summary.sourceId });
                 }
               } catch (error) {
                 if (error instanceof ChatPreflightError) throw error;
@@ -1738,17 +1883,17 @@ export const Route = createFileRoute("/api/chat")({
 
             const toolInstruction =
               clientTool === "web_search"
-                ? "\n\nWEB SEARCH MODE: Use live web results above when present, cite source titles/domains naturally, and never fabricate links or citations."
+                ? "\n\nWEB SEARCH MODE: Use live web evidence above when present, check freshness and conflicting claims, cite source titles/domains naturally, and never fabricate links or citations."
                 : clientTool === "study"
                   ? "\n\nSTUDY MODE: Teach step by step, check understanding, and end with a short quiz."
-                  : clientTool === "data_analysis" || clientTool === "file_analysis"
+                  : selectedHostedTool
                     ? "\n\nANALYSIS MODE: Inspect provided text, images, or tabular data carefully. Summarize findings, caveats, and next steps. Use charts only when useful and supported by data."
                     : "";
 
             // Include the expanded schemas only for turns that request rich output.
             const useRichResponseCatalog =
               clientTool === "study" ||
-              clientTool === "data_analysis" ||
+              selectedHostedTool !== null ||
               clientTool === "file_analysis" ||
               RICH_RESPONSE_REQUEST.test(lastText) ||
               /\b(?:gantt|ohlc|renko|kagi|heikin[- ]ashi|cartogram|choropleth|dendrogram|spectrogram|waveform|number line|coordinate plane|geometric demonstration|probability tree|critical path|swimlane|mind map|pert)\b/i.test(
@@ -1813,26 +1958,38 @@ export const Route = createFileRoute("/api/chat")({
                     TONE_INSTRUCTION +
                     ADAPTIVE_INSTRUCTION +
                     UNRESTRICTED_INSTRUCTION +
-                    ACCURACY_INSTRUCTION +
+                    (explicitBrowser && callerTier === "free"
+                      ? "\nAnswer directly. Ask before consequential actions."
+                      : ACCURACY_INSTRUCTION) +
                     (callerTier !== "free"
                       ? DELIVERABLE_OUTPUT_INSTRUCTION
                       : DELIVERABLE_OUTPUT_REQUEST.test(lastText)
                         ? COMPACT_DELIVERABLE_OUTPUT_INSTRUCTION
                         : "") +
-                    "\nUse Markdown bold sparingly for important terms and key results in written answers.\n" +
+                    (explicitBrowser && callerTier === "free"
+                      ? ""
+                      : "\nUse Markdown bold sparingly for important terms and key results in written answers.\n") +
                     (FILE_OUTPUT_REQUEST.test(lastText) &&
                     (!FILE_READ_REQUEST.test(lastText) || FILE_CREATION_REQUEST.test(lastText))
                       ? FILE_OUTPUT_INSTRUCTION
                       : "") +
                     (scheduleRequest ? chatScheduleInstructions + "\n" : "") +
-                    (useRichResponseCatalog
-                      ? `${FINAL_CHART_INSTRUCTION}\n${SPECIALTY_CHART_INSTRUCTIONS}`
-                      : COMPACT_CHART_INSTRUCTION) +
-                    GENERATIVE_UI_INSTRUCTIONS +
-                    "\n\n" +
-                    (useRichInteractiveCatalog
-                      ? INTERACTIVE_UI_INSTRUCTIONS
-                      : COMPACT_INTERACTIVE_UI_INSTRUCTIONS) +
+                    (explicitBrowser &&
+                    callerTier === "free" &&
+                    !useRichResponseCatalog &&
+                    !useRichInteractiveCatalog
+                      ? "\nRespond in plain Markdown for this browser read.\n"
+                      : (visualizationInstructionsForRequest(lastText) ||
+                          (useRichResponseCatalog
+                            ? `${FINAL_CHART_INSTRUCTION}\n${SPECIALTY_CHART_INSTRUCTIONS}`
+                            : selfContainedTurn && callerTier === "free"
+                              ? "\nAnswer this simple request directly in ordinary text. Do not add a kova-chart.\n"
+                              : COMPACT_CHART_INSTRUCTION)) +
+                        GENERATIVE_UI_INSTRUCTIONS +
+                        "\n\n" +
+                        (useRichInteractiveCatalog
+                          ? INTERACTIVE_UI_INSTRUCTIONS
+                          : COMPACT_INTERACTIVE_UI_INSTRUCTIONS)) +
                     (inlineCustomAppRequest
                       ? `\n${INLINE_CUSTOM_APP_INSTRUCTION}\n`
                       : inlineAppRequest
@@ -1858,9 +2015,11 @@ export const Route = createFileRoute("/api/chat")({
                     webBlock +
                     toolInstruction +
                     (callerTier === "plus" || callerTier === "pro"
-                      ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as ground truth, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If information is stale or missing, say so directly and offer the next best step. Never punt with "I can't browse the web" - live results are provided when relevant and you should use them.`
+                      ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If live evidence is missing, stale or unavailable, disclose that limitation instead of claiming verification.`
                       : "") +
-                    `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
+                    (explicitBrowser && callerTier === "free"
+                      ? "\nUse hyphens instead of en or em dashes."
+                      : `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.`) +
                     buildCurrentDateInstruction(timezone, locale, lastText) +
                     modelIdentityInstructions +
                     browserEvidenceReservation +
@@ -1869,7 +2028,7 @@ export const Route = createFileRoute("/api/chat")({
                 ...transformed,
               ],
             };
-            const browserEvidenceEnd =
+            let browserEvidenceEnd =
               String((body.messages as ChatMsg[])[0].content).length - followupInstruction.length;
             const browserEvidenceStart = browserEvidenceEnd - browserEvidenceReservation.length;
             // Cost control: cap output length per mode from the router config.
@@ -1914,8 +2073,26 @@ export const Route = createFileRoute("/api/chat")({
             //
             // If any step fails, or the user has no Google connection, we fall
             // through to the original streaming behavior with zero change.
-            const selectedHostedTool = explicitHostedTool ? clientTool : null;
-            const googleContext =
+            const hostedToolReserveUsd =
+              selectedHostedTool === "data_analysis"
+                ? 0.03
+                : selectedHostedTool === "file_analysis"
+                  ? 0.01
+                  : 0;
+            const googleConnectorIds = connectionIntent.connectorIds.filter(
+              (id) =>
+                GOOGLE_CHAT_CONNECTORS.includes(id) &&
+                (!customKova || customKova.config.apps.includes(id.replace(/^google-/u, ""))),
+            );
+            const otherConnectorIds = connectionIntent.connectorIds.filter(
+              (id) =>
+                !GOOGLE_CHAT_CONNECTORS.includes(id) &&
+                (!customKova ||
+                  customKova.filterTools([
+                    { function: { name: CONNECTION_FLOWS[id]?.tool ?? "github_read" } },
+                  ]).length > 0),
+            );
+            const allowConnectorDiscovery =
               !scheduleRequest &&
               !explicitBrowser &&
               !selectedHostedTool &&
@@ -1924,63 +2101,84 @@ export const Route = createFileRoute("/api/chat")({
               (!customKova || customKova.config.apps.length > 0) &&
               !hasAttachments &&
               lastText.length > 0 &&
-              (connectorId || !selfContainedTurn)
+              !/\b(?:do not|don't|never) use (?:any )?(?:tools|connected accounts|connectors|email)\b/i.test(
+                lastText,
+              ) &&
+              (connectorId ||
+                (!selfContainedTurn &&
+                  !(
+                    /\b(?:official|public)\b/i.test(lastText) &&
+                    /\b(?:website|webpage|page|link|url)\b/i.test(lastText) &&
+                    !/\b(?:my|our|inbox|email|mail|calendar|outlook|drive|slack|connected)\b/i.test(
+                      lastText,
+                    )
+                  )));
+            const googleContext =
+              allowConnectorDiscovery && googleConnectorIds.length > 0
                 ? ((await preflight.run(
                     "connector_tools",
-                    () => getGoogleToolContext(auth.userId),
+                    () =>
+                      getGoogleToolContext(auth.userId, {
+                        connectorIds: googleConnectorIds,
+                        selectionText: connectionIntent.selectionText,
+                      }),
                     { required: false },
                   )) ?? null)
                 : null;
-            const connectedContext =
-              !scheduleRequest &&
-              !explicitBrowser &&
-              !selectedHostedTool &&
-              auth &&
-              usesExistingContext &&
-              (!customKova || customKova.config.apps.length > 0) &&
-              !hasAttachments &&
-              lastText.length > 0 &&
-              (connectorId || !selfContainedTurn)
+            let connectedContext =
+              allowConnectorDiscovery && otherConnectorIds.length > 0
                 ? ((await preflight.run(
                     "other_connector_tools",
-                    () => getConnectedToolContext(auth.userId),
+                    () => getConnectedToolContext(auth.userId, { connectorIds: otherConnectorIds }),
                     { required: false },
                   )) ?? null)
                 : null;
-            const connectionTools = [
-              ...(googleContext?.tools ?? []),
-              ...(connectedContext?.tools ?? []),
-            ];
-            const permittedTools = customKova
-              ? customKova.filterTools(connectionTools)
-              : connectionTools;
+            const scopedConnections = scopeChatConnectionTools(
+              connectionIntent,
+              googleContext && {
+                ...googleContext,
+                tools: customKova
+                  ? customKova.filterTools(googleContext.tools)
+                  : googleContext.tools,
+              },
+              connectedContext && {
+                ...connectedContext,
+                tools: customKova
+                  ? customKova.filterTools(connectedContext.tools)
+                  : connectedContext.tools,
+              },
+            );
+            if (scopedConnections.clarification) {
+              // A model cannot choose among the user's private accounts or
+              // repositories. Resolve ambiguity before any provider read or
+              // generation reservation, using only authorized account metadata.
+              return new Response(sseChunk(scopedConnections.clarification) + sseDone(), {
+                headers: {
+                  "Content-Type": "text/event-stream",
+                  "Cache-Control": "no-store",
+                  "X-Request-Id": requestId,
+                },
+              });
+            }
+            connectedContext = scopedConnections.connectedContext;
             const availableTools = resumeBrowserSessionId
               ? followBrowserLinks
                 ? [chatBrowserReadLinkTool, chatBrowserReadControlTool]
                 : []
               : scheduleRequest
                 ? [chatScheduledTaskTool]
-                : connectorId
-                  ? permittedTools.filter(({ function: { name } }) =>
-                      selectedConnectorIds.some(
-                        (id) =>
-                          READ_ONLY_PLUGIN_TOOLS[name] === id ||
-                          CONNECTION_FLOWS[id]?.tool === name ||
-                          (id === "hubspot" &&
-                            CONNECTION_FLOWS["hubspot-contacts"].tool === name) ||
-                          (id === "notion" && CONNECTION_FLOWS["notion-private"].tool === name) ||
-                          (id === "ms-teams" &&
-                            CONNECTION_FLOWS["ms-teams-messages"].tool === name),
-                      ),
-                    )
-                  : permittedTools;
+                : scopedConnections.tools;
             const googleBinding = googleContext?.binding ?? undefined;
             let enableTools = availableTools.length > 0;
 
             const freeConnectorRequest = enableTools && callerTier === "free";
             let finalMessages = body.messages as unknown as ChatMsg[];
-            if (connectorId && !enableTools)
+            if (connectionIntent.connectorIds.length > 0 && !enableTools) {
               finalMessages = connectedToolsUnavailableMessages(finalMessages);
+              // This truthful availability notice is part of the real input,
+              // including when a paid effort reserves additional review calls.
+              body.messages = finalMessages;
+            }
             // A selected workflow resource may have influenced any earlier
             // assistant response (and therefore a durable conversation summary).
             // Tool planning gets a fresh, provenance-isolated transcript: only
@@ -2019,13 +2217,13 @@ export const Route = createFileRoute("/api/chat")({
                           workflowSkill.toolPlanningBlock +
                           toolInstruction +
                           (callerTier === "plus" || callerTier === "pro"
-                            ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as ground truth, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If information is stale or missing, say so directly and offer the next best step. Never punt with "I can't browse the web" - live results are provided when relevant and you should use them.`
+                            ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If live evidence is missing, stale or unavailable, disclose that limitation instead of claiming verification.`
                             : "") +
                           `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
-                          buildCurrentDateInstruction(timezone, locale, lastText) +
+                          buildCurrentDateInstruction(timezone, locale) +
                           modelIdentityInstructions,
                       },
-                      { role: "user", content: lastText },
+                      { role: "user", content: connectionIntent.selectionText },
                     ]
                   : freeConnectorRequest
                     ? [
@@ -2050,9 +2248,13 @@ export const Route = createFileRoute("/api/chat")({
             const productModel = [...OPENAI_TEXT_MODELS, ...KOVA_HOSTED_TEXT_MODELS].find(
               (entry) => entry.id === model,
             );
-            const foundationModel = freeChatModel
-              ? OPENAI_TEXT_MODELS.find((entry) => entry.id === freeChatModel.foundation)
-              : productModel;
+            // A Free profile using the selected alias's actual foundation must use
+            // its reviewed hosted catalog rate. Only a distinct, explicitly
+            // registered OpenAI override may use a different foundation rate.
+            const foundationModel =
+              freeChatModel && freeChatModel.foundation !== HOSTED_MODEL_MAP[model]
+                ? OPENAI_TEXT_MODELS.find((entry) => entry.id === freeChatModel.foundation)
+                : productModel;
             if (!productModel || !foundationModel) {
               return Response.json(
                 { error: "AI model configuration is unavailable." },
@@ -2077,14 +2279,12 @@ export const Route = createFileRoute("/api/chat")({
                 ? browserLinkLimit
                 : 3;
             let maximumProviderCalls = enableTools ? paidToolHopLimit + 1 : 1;
-            let estimatedCost =
-              estimateMaximumCostUsd(catalogModel, inputEstimate.tokens, outputCeiling) *
-                maximumProviderCalls +
-              (selectedHostedTool === "data_analysis"
-                ? 0.03
-                : selectedHostedTool === "file_analysis"
-                  ? 0.01
-                  : 0);
+            let estimatedCost = estimateMaximumCostUsd(
+              catalogModel,
+              inputEstimate.tokens,
+              outputCeiling,
+            );
+            estimatedCost = estimatedCost * maximumProviderCalls + hostedToolReserveUsd;
             let runtimeConfig;
             try {
               runtimeConfig = getAiRuntimeConfig();
@@ -2183,7 +2383,8 @@ export const Route = createFileRoute("/api/chat")({
               );
               if (
                 followupInstruction &&
-                freeHeadroom.tokenLimit - withFollowups.tokens < Math.min(outputCeiling, 128)
+                (explicitBrowser ||
+                  freeHeadroom.tokenLimit - withFollowups.tokens < Math.min(outputCeiling, 128))
               ) {
                 const initialSystem = (body.messages as ChatMsg[])[0];
                 for (const system of new Set([initialSystem, finalMessages[0]])) {
@@ -2200,14 +2401,93 @@ export const Route = createFileRoute("/api/chat")({
               inputEstimate = estimateProviderInput(
                 prepareChatResponsesRequest({ ...body, stream: true }, freeChat),
               );
-              outputCeiling = Math.min(
-                outputCeiling,
-                freeHeadroom.tokenLimit - inputEstimate.tokens,
-              );
+              if (explicitBrowser && !followBrowserLinks && maximumProviderCalls === 1) {
+                // The placeholder consists of one ASCII byte per reserved byte.
+                // Reprice inputs at their actual catalog rate on cost-managed plans.
+                // Legacy token ledgers continue to enforce the full token count.
+                const headroom = freeHeadroom;
+                const messages = body.messages as ChatMsg[];
+                const systemText = String(messages[0].content);
+                let measuredBytes = browserEvidenceReservation.length;
+                let input = inputEstimate.tokens;
+                // Older deployments enforce both cost windows and a token ledger.
+                // Use the latter only as a sizing hint. Cost-only installations
+                // must still reach atomic admission when the old ledger is full.
+                const legacy =
+                  auth && headroom.availableUsd !== undefined
+                    ? await preflight.run(
+                        "usage_headroom",
+                        (signal) =>
+                          getGenerationTokenHeadroom({ userId: auth.userId, plan: "free", signal }),
+                        { required: false },
+                      )
+                    : null;
+                const sizeTurn = (limit: number) =>
+                  fitBrowserTurn(
+                    outputCeiling,
+                    (bytes, output) => {
+                      if (measuredBytes !== bytes) {
+                        const content =
+                          systemText.slice(0, browserEvidenceStart + bytes) +
+                          systemText.slice(browserEvidenceEnd);
+                        input = estimateProviderInput(
+                          prepareChatResponsesRequest(
+                            {
+                              ...body,
+                              messages: [{ ...messages[0], content }, ...messages.slice(1)],
+                              stream: true,
+                            },
+                            freeChat,
+                          ),
+                        ).tokens;
+                        measuredBytes = bytes;
+                      }
+                      const budget = isKovaHostedModelId(model)
+                        ? hostedEffortBudget(model, m.id, input, output)
+                        : { inputTokens: input, outputTokens: output };
+                      if (budget.inputTokens + budget.outputTokens > limit) return false;
+                      if (headroom.availableUsd === undefined)
+                        return budget.inputTokens + budget.outputTokens <= headroom.tokenLimit;
+                      return (
+                        estimateMaximumCostUsd(
+                          catalogModel,
+                          budget.inputTokens,
+                          budget.outputTokens,
+                        ) <= headroom.availableUsd
+                      );
+                    },
+                    Boolean(resumeBrowserSessionId),
+                  );
+                const bounded = legacy && sizeTurn(legacy.tokenLimit);
+                const fit = bounded?.output ? bounded : sizeTurn(Infinity);
+                if (fit.bytes < browserEvidenceReservation.length) {
+                  const end = browserEvidenceStart + fit.bytes;
+                  for (const system of new Set([
+                    (body.messages as ChatMsg[])[0],
+                    finalMessages[0],
+                  ])) {
+                    if (typeof system.content === "string")
+                      system.content =
+                        system.content.slice(0, end) + system.content.slice(browserEvidenceEnd);
+                  }
+                  browserEvidenceEnd = end;
+                  inputEstimate = estimateProviderInput(
+                    prepareChatResponsesRequest({ ...body, stream: true }, freeChat),
+                  );
+                }
+                outputCeiling = fit.output;
+              } else {
+                outputCeiling = Math.min(
+                  outputCeiling,
+                  freeHeadroom.tokenLimit - inputEstimate.tokens,
+                );
+              }
               if (outputCeiling < 1) {
                 return Response.json(
                   {
-                    error: "Your generation allowance has been reached. Try again when it resets.",
+                    error: explicitBrowser
+                      ? "This browser request needs more generation capacity than is available. Try a shorter request in a new chat or wait for your allowance to reset."
+                      : "Your generation allowance has been reached. Try again when it resets.",
                     code: freeHeadroom.limitingQuota,
                     category: "quota_exceeded",
                     retryable: false,
@@ -2217,13 +2497,12 @@ export const Route = createFileRoute("/api/chat")({
                 );
               }
               body.max_completion_tokens = outputCeiling;
-              estimatedCost =
-                estimateMaximumCostUsd(catalogModel, inputEstimate.tokens, outputCeiling) +
-                (selectedHostedTool === "data_analysis"
-                  ? 0.03
-                  : selectedHostedTool === "file_analysis"
-                    ? 0.01
-                    : 0);
+              estimatedCost = estimateMaximumCostUsd(
+                catalogModel,
+                inputEstimate.tokens,
+                outputCeiling,
+              );
+              estimatedCost += hostedToolReserveUsd;
             }
             const hostedExecutionBudget = isKovaHostedModelId(model)
               ? hostedEffortBudget(
@@ -2235,17 +2514,12 @@ export const Route = createFileRoute("/api/chat")({
                 )
               : null;
             if (hostedExecutionBudget) {
-              estimatedCost =
-                estimateMaximumCostUsd(
-                  catalogModel,
-                  hostedExecutionBudget.inputTokens,
-                  hostedExecutionBudget.outputTokens,
-                ) +
-                (selectedHostedTool === "data_analysis"
-                  ? 0.03
-                  : selectedHostedTool === "file_analysis"
-                    ? 0.01
-                    : 0);
+              estimatedCost = estimateMaximumCostUsd(
+                catalogModel,
+                hostedExecutionBudget.inputTokens,
+                hostedExecutionBudget.outputTokens,
+              );
+              estimatedCost += hostedToolReserveUsd;
             }
             if (estimatedCost > runtimeConfig.maxCostUsdPerRequest) {
               return Response.json(
@@ -2306,9 +2580,13 @@ export const Route = createFileRoute("/api/chat")({
                   {
                     error: duplicate
                       ? "This generation was already submitted. Check the conversation before retrying; the previous attempt may have completed."
-                      : quota
-                        ? "Your generation allowance has been reached. Try again when it resets."
-                        : "Too many generation requests are running. Please try again shortly.",
+                      : acquisition.rejection === "daily_tokens"
+                        ? "This request exceeds the remaining daily token allowance. It resets at midnight UTC, separately from the five-hour and weekly usage meters."
+                        : acquisition.rejection === "monthly_tokens"
+                          ? "This request exceeds the remaining monthly token allowance. It resets on the first day of the month at midnight UTC."
+                          : quota
+                            ? "Your generation allowance has been reached. Try again when it resets."
+                            : "Too many generation requests are running. Please try again shortly.",
                     code: acquisition.rejection,
                     category: quota ? "quota_exceeded" : duplicate ? "bad_request" : "rate_limit",
                     retryable: !quota && !duplicate,
@@ -2337,6 +2615,18 @@ export const Route = createFileRoute("/api/chat")({
             // browser endpoint uses the separate Browserbase time reservation.
             let browserActivity: ReturnType<typeof createToolActivityEvent> | undefined;
             if (explicitBrowser && auth) {
+              browserActivity = createToolActivityEvent(
+                "browser_interact",
+                browserUrl ? `Opening ${browserUrl.hostname}` : "Resuming browser",
+                "running",
+              );
+              const browserStartedAt = Date.now();
+              activityStream.emit({
+                activity_id: browserActivity.id,
+                tool: browserActivity.type,
+                label: browserActivity.label,
+                status: "running",
+              });
               try {
                 const { readChatBrowserPage, readChatBrowserResumePage } =
                   await import("@/lib/chat-browser.server");
@@ -2374,6 +2664,7 @@ export const Route = createFileRoute("/api/chat")({
                   Boolean(resumeBrowserSessionId),
                   "links" in page ? page.links : undefined,
                   "controls" in page ? page.controls : undefined,
+                  browserEvidenceEnd - browserEvidenceStart,
                 );
                 const initialSystem = (body.messages as ChatMsg[])[0];
                 for (const system of new Set([initialSystem, finalMessages[0]])) {
@@ -2388,13 +2679,29 @@ export const Route = createFileRoute("/api/chat")({
                     ? prepareChatResponsesRequest({ ...body, stream: true }, freeChat)
                     : { messages: body.messages, tools: availableTools },
                 );
-                browserActivity = createToolActivityEvent(
-                  "browser_interact",
-                  `${resumeBrowserSessionId ? "Resumed" : "Opened"} ${url.hostname}`,
-                  "running",
-                  { browser: page.browser },
-                );
+                browserActivity = {
+                  ...browserActivity,
+                  label: `${resumeBrowserSessionId ? "Resumed" : "Opened"} ${url.hostname}`,
+                  status: "complete",
+                  browser: page.browser,
+                };
+                activityStream.emit({
+                  activity_id: browserActivity.id,
+                  tool: browserActivity.type,
+                  label: browserActivity.label,
+                  status: "done",
+                  duration_ms: Date.now() - browserStartedAt,
+                });
               } catch (error) {
+                activityStream.emit({
+                  activity_id: browserActivity.id,
+                  tool: browserActivity.type,
+                  label: browserUrl
+                    ? `Could not open ${browserUrl.hostname}`
+                    : "Could not resume browser",
+                  status: "failed",
+                  duration_ms: Date.now() - browserStartedAt,
+                });
                 await finalizeGeneration({
                   eventId: usageEventId,
                   status: request.signal.aborted ? "client_disconnected" : "aborted",
@@ -2427,31 +2734,27 @@ export const Route = createFileRoute("/api/chat")({
             };
             const activityEvents: Array<
               Pick<Activity, "tool" | "label" | "taskReceipt" | "taskFailure"> & {
-                status?: "done" | "failed";
+                activity_id?: string;
+                status?: "done" | "failed" | "paused";
                 count?: number;
                 durationMs?: number;
               }
             > = [];
-            if (webSources.length) {
-              const activity = createToolActivityEvent(
-                "search_web",
-                `Searched ${webSources.length} ${webSources.length === 1 ? "source" : "sources"}`,
-                "complete",
-              );
-              activityEvents.push({
-                tool: activity.type,
-                label: activity.label,
-                count: webSources.length,
-              });
-            }
+            if (webActivity) activityEvents.push(webActivity);
 
+            let connectorDisconnectionSettled = false;
             const settleDisconnectedConnector = async () => {
-              if (!freeConnectorBudget) return;
+              if (connectorDisconnectionSettled) return;
+              connectorDisconnectionSettled = true;
               await finalizeGeneration({
                 eventId: usageEventId,
                 status: "client_disconnected",
                 model: catalogModel,
-                ...freeConnectorBudget.usage(),
+                inputTokens: inputEstimate.tokens * providerCalls + hostedInternalUsage.input,
+                outputTokens: hostedInternalUsage.output,
+                cachedInputTokens: hostedInternalUsage.cachedInput,
+                reasoningTokens: hostedInternalUsage.reasoning,
+                ...freeConnectorBudget?.usage(),
                 latencyMs: Date.now() - startedAt,
                 toolCalls: activityEvents.length,
                 error: "client_disconnected",
@@ -2485,6 +2788,10 @@ export const Route = createFileRoute("/api/chat")({
 
               let scheduledTaskAttempt: ReturnType<typeof createChatScheduledTask> | undefined;
               for (let hop = 0; hop < MAX_TOOL_HOPS; hop++) {
+                if (request.signal.aborted) {
+                  await settleDisconnectedConnector();
+                  return new Response(null, { status: 499 });
+                }
                 // Per-hop abort: user disconnect OR 25s timeout, whichever first.
                 const hopCtl = new AbortController();
                 const hopTimer = setTimeout(() => hopCtl.abort(), PER_HOP_TIMEOUT_MS);
@@ -2553,6 +2860,10 @@ export const Route = createFileRoute("/api/chat")({
                   parsedHop = parseToolHopResponse(rawHop);
                 } catch {
                   parsedHop = null;
+                }
+                if (request.signal.aborted) {
+                  await settleDisconnectedConnector();
+                  return new Response(null, { status: 499 });
                 }
                 if (planningUsageExceeded) {
                   await finalizeGeneration({
@@ -2738,7 +3049,7 @@ export const Route = createFileRoute("/api/chat")({
                   tool_calls: msg.tool_calls,
                 });
                 const results = await Promise.all(
-                  msg.tool_calls.map(async (tc): Promise<ToolResultMsg> => {
+                  msg.tool_calls.map(async (tc, toolIndex): Promise<ToolResultMsg> => {
                     if (!availableTools.some((tool) => tool.function.name === tc.function.name))
                       return {
                         role: "tool",
@@ -2746,7 +3057,9 @@ export const Route = createFileRoute("/api/chat")({
                         content: JSON.stringify({ error: "tool_not_allowed" }),
                       };
                     try {
+                      request.signal.throwIfAborted();
                       await assertSelectedContextsCurrent(request.signal);
+                      request.signal.throwIfAborted();
                     } catch {
                       return {
                         role: "tool",
@@ -2864,7 +3177,18 @@ export const Route = createFileRoute("/api/chat")({
                         content: cached,
                       };
                     }
+                    const connectedLabel =
+                      Object.values(CONNECTION_FLOWS).find((flow) => flow.tool === tc.function.name)
+                        ?.label ?? (tc.function.name.startsWith("github_") ? "GitHub" : undefined);
+                    const publicToolName = connectedLabel ?? tc.function.name.replaceAll("_", " ");
+                    const activityId = `tool-${hop}-${toolIndex}`;
                     if (WRITE_TOOL_NAMES.has(tc.function.name)) {
+                      activityStream.emit({
+                        activity_id: activityId,
+                        tool: tc.function.name,
+                        label: "Preparing an action for your review",
+                        status: "running",
+                      });
                       try {
                         const staged = await stagePendingAction(
                           auth!.userId,
@@ -2878,6 +3202,14 @@ export const Route = createFileRoute("/api/chat")({
                           summary: staged.summary,
                           args_preview: staged.args_preview,
                         });
+                        const activity = {
+                          activity_id: activityId,
+                          tool: tc.function.name,
+                          label: "Waiting for your confirmation",
+                          status: "paused" as const,
+                        };
+                        activityEvents.push(activity);
+                        activityStream.emit(activity);
                         const content = JSON.stringify({
                           status: "awaiting_user_confirmation",
                           summary: staged.summary,
@@ -2887,6 +3219,14 @@ export const Route = createFileRoute("/api/chat")({
                         dedupCache.set(key, content);
                         return { role: "tool", tool_call_id: tc.id, content };
                       } catch {
+                        const activity = {
+                          activity_id: activityId,
+                          tool: tc.function.name,
+                          label: "Could not prepare the action",
+                          status: "failed" as const,
+                        };
+                        activityEvents.push(activity);
+                        activityStream.emit(activity);
                         return {
                           role: "tool",
                           tool_call_id: tc.id,
@@ -2898,6 +3238,13 @@ export const Route = createFileRoute("/api/chat")({
                       }
                     }
                     const toolStartedAt = Date.now();
+                    activityStream.emit({
+                      activity_id: activityId,
+                      tool: tc.function.name,
+                      label:
+                        TOOL_ACTIVITY[tc.function.name]?.running ?? `Checking ${publicToolName}`,
+                      status: "running",
+                    });
                     try {
                       const out = connectedContext?.tools.some(
                         (tool) => tool.function.name === tc.function.name,
@@ -2914,23 +3261,33 @@ export const Route = createFileRoute("/api/chat")({
                             parsedArgs,
                             googleBinding,
                           );
-                      activityEvents.push({
+                      const failed = Boolean(out && typeof out === "object" && "error" in out);
+                      const activity = {
+                        activity_id: activityId,
                         tool: tc.function.name,
-                        label: activityLabel,
-                        status:
-                          out && typeof out === "object" && "error" in out ? "failed" : "done",
+                        label: failed
+                          ? `${publicToolName} request failed`
+                          : connectedLabel
+                            ? `Checked ${connectedLabel}`
+                            : activityLabel,
+                        status: failed ? ("failed" as const) : ("done" as const),
                         durationMs: Date.now() - toolStartedAt,
-                      });
+                      };
+                      activityEvents.push(activity);
+                      activityStream.emit({ ...activity, duration_ms: activity.durationMs });
                       const content = JSON.stringify(out).slice(0, 24000);
                       dedupCache.set(key, content);
                       return { role: "tool", tool_call_id: tc.id, content };
                     } catch {
-                      activityEvents.push({
+                      const activity = {
+                        activity_id: activityId,
                         tool: tc.function.name,
-                        label: activityLabel,
-                        status: "failed",
+                        label: `${publicToolName} request failed`,
+                        status: "failed" as const,
                         durationMs: Date.now() - toolStartedAt,
-                      });
+                      };
+                      activityEvents.push(activity);
+                      activityStream.emit({ ...activity, duration_ms: activity.durationMs });
                       return {
                         role: "tool",
                         tool_call_id: tc.id,
@@ -2943,11 +3300,11 @@ export const Route = createFileRoute("/api/chat")({
                   }),
                 );
                 for (const r of results) appendToolMessage(r);
-                if (finish === "stop") break;
                 if (request.signal?.aborted) {
                   await settleDisconnectedConnector();
                   return new Response(null, { status: 499 });
                 }
+                if (finish === "stop") break;
               }
               if (hopFailed) {
                 workingMessages.length = 0;
@@ -2962,6 +3319,10 @@ export const Route = createFileRoute("/api/chat")({
                 }
               ).__pending = pendingConfirms;
             }
+            if (request.signal.aborted) {
+              await settleDisconnectedConnector();
+              return new Response(null, { status: 499 });
+            }
 
             // === FINAL STREAMING CALL =============================================
             const finalBody = {
@@ -2973,7 +3334,7 @@ export const Route = createFileRoute("/api/chat")({
                 workflowSkill ||
                 freeConnectorBudget ||
                 scheduleRequest ||
-                (connectorId && !enableTools)
+                (connectionIntent.connectorIds.length > 0 && !enableTools)
                   ? [...finalMessages, ...finalToolMessages]
                   : workingMessages,
               stream: true,
@@ -3009,6 +3370,7 @@ export const Route = createFileRoute("/api/chat")({
               (activityEvents as unknown as { __pending?: unknown[] }).__pending?.length ?? 0;
             const hasStreamedActivity = activityCount > 0 || pendingCount > 0;
             let upstream: Response;
+            let estimatedToolCostUsd = 0;
             try {
               await assertSelectedContextsCurrent(request.signal);
               if (
@@ -3040,7 +3402,6 @@ export const Route = createFileRoute("/api/chat")({
                   });
               }
               freeConnectorBudget?.startFinal(finalBody.messages);
-              providerCalls += 1;
               const hostedTool = selectedHostedTool;
               if (hostedTool) {
                 const { hostedChatCompletion } = await import("@/lib/ai/hosted-chat.server");
@@ -3050,6 +3411,10 @@ export const Route = createFileRoute("/api/chat")({
                   lastText,
                   auth!.userId,
                   request.signal,
+                  () => {
+                    providerCalls += 1;
+                    estimatedToolCostUsd = hostedToolReserveUsd;
+                  },
                 );
                 await assertSelectedContextsCurrent(request.signal);
                 activityEvents.push({
@@ -3057,7 +3422,8 @@ export const Route = createFileRoute("/api/chat")({
                   label:
                     hostedTool === "data_analysis" ? "Analyzed data" : "Searched attached files",
                 });
-              } else
+              } else {
+                providerCalls += 1;
                 upstream = await chatCompletions(
                   finalBody,
                   {
@@ -3070,6 +3436,7 @@ export const Route = createFileRoute("/api/chat")({
                   },
                   hostedExecution,
                 );
+              }
             } catch (error) {
               const contextFailure = error instanceof ChatPreflightError;
               await finalizeGeneration({
@@ -3089,6 +3456,7 @@ export const Route = createFileRoute("/api/chat")({
                 reasoningTokens: hostedInternalUsage.reasoning,
                 cachedInputTokens: hostedInternalUsage.cachedInput,
                 ...freeConnectorBudget?.usage(),
+                ...(estimatedToolCostUsd > 0 ? { estimatedToolCostUsd } : {}),
                 latencyMs: Date.now() - startedAt,
                 toolCalls: activityEvents.length,
                 error: request.signal.aborted
@@ -3136,6 +3504,7 @@ export const Route = createFileRoute("/api/chat")({
                 cachedInputTokens: hostedInternalUsage.cachedInput,
                 reasoningTokens: hostedInternalUsage.reasoning,
                 ...freeConnectorBudget?.usage(),
+                ...(estimatedToolCostUsd > 0 ? { estimatedToolCostUsd } : {}),
                 latencyMs: Date.now() - startedAt,
                 toolCalls: activityEvents.length,
                 error: `provider_http_${upstream.status}`,
@@ -3250,6 +3619,7 @@ export const Route = createFileRoute("/api/chat")({
                 reasoningTokens: hostedInternalUsage.reasoning,
                 cachedInputTokens: hostedInternalUsage.cachedInput,
                 ...freeConnectorBudget?.usage(),
+                ...(estimatedToolCostUsd > 0 ? { estimatedToolCostUsd } : {}),
                 latencyMs: Date.now() - startedAt,
                 toolCalls: activityEvents.length,
                 error: request.signal.aborted ? "client_disconnected" : "invalid_provider_stream",
@@ -3347,6 +3717,7 @@ export const Route = createFileRoute("/api/chat")({
                   outputTokens: (reported?.output ?? outputFallback) + hostedInternalUsage.output,
                   reasoningTokens: (reported?.reasoning ?? 0) + hostedInternalUsage.reasoning,
                   ...freeConnectorBudget?.usage(),
+                  ...(estimatedToolCostUsd > 0 ? { estimatedToolCostUsd } : {}),
                   latencyMs: Date.now() - startedAt,
                   toolCalls: activityEvents.length,
                   error,
@@ -3573,7 +3944,7 @@ export const Route = createFileRoute("/api/chat")({
             preflight.close();
           }
         };
-        const pending = run();
+        const pending = activityStream.run(run);
         return await withRequestId(await (searchProgress?.attach(pending) ?? pending));
       },
     },

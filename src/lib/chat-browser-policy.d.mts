@@ -33,6 +33,11 @@ export const chatBrowserReadControlTool: {
     };
   };
 };
+export function fitBrowserTurn(
+  maxOutput: number,
+  fits: (bytes: number, output: number) => boolean,
+  resumed?: boolean,
+): { bytes: number; output: number };
 export function chatBrowserEvidence(
   url: URL,
   title: string,
@@ -40,4 +45,5 @@ export function chatBrowserEvidence(
   resumed?: boolean,
   links?: { id: string; label: string }[],
   controls?: { id: string; label: string }[],
+  maxBytes?: number,
 ): string;

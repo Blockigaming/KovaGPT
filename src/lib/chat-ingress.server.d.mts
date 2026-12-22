@@ -39,6 +39,7 @@ export type ChatAttachment =
   | {
       kind: "library_file";
       libraryItemId: string;
+      libraryContentGeneration?: string;
       name: string;
       fileType?: string;
       size?: number;

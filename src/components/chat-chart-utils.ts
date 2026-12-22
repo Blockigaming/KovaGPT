@@ -5,6 +5,8 @@ import {
   specialtyChartFits,
 } from "./specialty-chart-data.ts";
 import { responseFences } from "../lib/response-fences.mjs";
+import { getVisualization } from "../lib/visualization-catalog.mjs";
+import { catalogRowsFit } from "../lib/chart-catalog-math.mjs";
 import {
   calendarCells,
   chordLayout,
@@ -38,7 +40,7 @@ export const CHART_TYPES = [
   "range",
 ] as const;
 /** Extended families, each with its own data shape; they render in ChatChartExtra. */
-export const EXTRA_CHART_TYPES = [
+const EXTRA_RENDERERS = [
   "grouped-bar",
   "diverging-bar",
   "dot",
@@ -88,13 +90,53 @@ export const EXTRA_CHART_TYPES = [
   "combo",
   ...SPECIALTY_CHART_TYPES,
 ] as const;
-export type ExtraChartType = (typeof EXTRA_CHART_TYPES)[number];
-export type ChartType = (typeof CHART_TYPES)[number] | ExtraChartType;
+export type ExtraChartType = (typeof EXTRA_RENDERERS)[number];
+export const CATALOG_CHART_TYPES = [
+  "scene",
+  "unit",
+  "gauge",
+  "progress-rings",
+  "radial-bar",
+  "polar-line",
+  "network",
+  "parallel-coordinates",
+  "ternary",
+  "beeswarm",
+  "ecdf",
+  "rug",
+  "stem-leaf",
+  "frequency-polygon",
+  "hexbin",
+  "percent-stacked-area",
+  "heikin-ashi",
+  "word-cloud",
+  "donut-rings",
+  "exploded-pie",
+  "raincloud",
+  "globe",
+  "satellite-map",
+  "movement-map",
+  "volume-rendering",
+] as const;
+// List each chart name once, but keep alternate renderers for unnumbered specialty data.
+export const EXTRA_CHART_TYPES = EXTRA_RENDERERS.filter(
+  (type) => !(CATALOG_CHART_TYPES as readonly string[]).includes(type),
+);
+export type CatalogChartType = (typeof CATALOG_CHART_TYPES)[number];
+export type ChartType = (typeof CHART_TYPES)[number] | ExtraChartType | CatalogChartType;
+export const isCatalogChartType = (type: string): type is CatalogChartType =>
+  (CATALOG_CHART_TYPES as readonly string[]).includes(type);
 export const isExtraChartType = (type: string): type is ExtraChartType =>
-  (EXTRA_CHART_TYPES as readonly string[]).includes(type);
+  (EXTRA_RENDERERS as readonly string[]).includes(type);
 
 const num = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
+const chartTime = (value: unknown) => {
+  if (num(value)) return true;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
 
 /** Does the data fit the extended type's shape? Mirrors what ChatChartExtra needs. */
 export function extraChartFits(spec: ChartSpec): boolean {
@@ -130,22 +172,24 @@ export function extraChartFits(spec: ChartSpec): boolean {
     case "chord":
       return !!chordLayout(rows);
     case "timeline":
-      return rows.every(
-        (row) => num(row.date) || /^\d{4}-\d{2}-\d{2}/.test(String(row.date ?? row.start ?? "")),
-      );
+      return rows.every((row) => chartTime(row.date ?? row.start));
     case "gantt":
       return rows.every(
         (row) =>
           (num(row.start) && num(row.end) && (row.end as number) >= (row.start as number)) ||
-          (/^\d{4}-\d{2}-\d{2}/.test(String(row.start)) &&
-            /^\d{4}-\d{2}-\d{2}/.test(String(row.end)) &&
+          (chartTime(row.start) &&
+            chartTime(row.end) &&
+            typeof row.start === typeof row.end &&
             String(row.end) >= String(row.start)),
       );
     case "ohlc":
     case "volume":
       return !!candlestickRows({ ...spec, type: "candlestick" });
     case "error-bars":
-      return !!keys[0] && rows.every((row) => num(row.error) || Array.isArray(row.error));
+      return (
+        !!keys[0] &&
+        rows.every((row) => num(row[keys[0]]) && num(row.error) && Number(row.error) >= 0)
+      );
     case "confidence-band":
     case "interval":
       return rows.every(
@@ -214,11 +258,15 @@ export function extraChartFits(spec: ChartSpec): boolean {
 
 export type ChartSpec = {
   type: ChartType;
+  catalogId?: number;
+  visualization?: string;
+  description?: string;
   title?: string;
   xKey?: string;
   keys?: string[];
   sizeKey?: string;
   window?: number;
+  secondaryKey?: string;
   colors?: string[];
   data: Array<Record<string, string | number>>;
 };
@@ -346,23 +394,87 @@ export function rangeChartRows(spec: ChartSpec, key?: string) {
   return rows.length ? rows : null;
 }
 
+// Several names have both a catalog schema and a specialty schema.
+// A numbered chart must satisfy its catalog contract. Unnumbered charts
+// may use a specialty layout when the catalog renderer cannot draw the rows.
+export function catalogRenderer(spec: ChartSpec): CatalogChartType | null {
+  if (!isCatalogChartType(spec.type)) return null;
+  return spec.catalogId !== undefined ||
+    !isSpecialtyType(spec.type) ||
+    catalogRowsFit(spec.type, spec)
+    ? spec.type
+    : null;
+}
+
 export function parseChartSpec(raw: string): ChartSpec | null {
   if (raw.length > 64_000) return null;
   try {
     const value: unknown = JSON.parse(raw);
     if (!value || typeof value !== "object") return null;
-    const object = value as Partial<ChartSpec>;
+    let object = value as Partial<ChartSpec>;
+    if (
+      object.catalogId !== undefined &&
+      (!Number.isInteger(object.catalogId) || object.catalogId < 1 || object.catalogId > 340)
+    )
+      return null;
+    if (
+      object.visualization !== undefined &&
+      (typeof object.visualization !== "string" || object.visualization.length > 160)
+    )
+      return null;
+    if (
+      object.catalogId !== undefined &&
+      object.visualization !== undefined &&
+      getVisualization(object.visualization)?.id !== object.catalogId
+    )
+      return null;
+    const named = object.catalogId ?? object.visualization;
+    const knownType =
+      (CHART_TYPES as readonly string[]).includes(String(object.type)) ||
+      isExtraChartType(String(object.type)) ||
+      isCatalogChartType(String(object.type));
+    const entry = getVisualization(
+      named ?? (knownType || chartVariant(object.type) ? undefined : object.type),
+    );
+    if (named !== undefined && !entry) return null;
+    if (entry) {
+      if (entry.status === "requires-specialized-runtime") return null;
+      // A catalog ID cannot relabel a different chart as this visualization.
+      if (
+        object.type &&
+        object.type !== entry.renderer &&
+        String(object.type) !== "catalog" &&
+        String(object.type) !== entry.slug &&
+        String(object.type) !== entry.name
+      )
+        return null;
+      object = {
+        ...object,
+        type: entry.renderer as ChartType,
+        catalogId: entry.id,
+        title: object.title ?? entry.name,
+      };
+    }
     if (
       !(
         (CHART_TYPES as readonly string[]).includes(object.type as string) ||
         isExtraChartType(String(object.type)) ||
+        isCatalogChartType(String(object.type)) ||
         chartVariant(object.type)
       ) ||
       !Array.isArray(object.data) ||
       object.data.length === 0 ||
-      object.data.length > 500 ||
+      object.data.length > (object.type === "volume-rendering" ? 4096 : 500) ||
       (object.title !== undefined && typeof object.title !== "string") ||
+      (object.title !== undefined && object.title.length > 200) ||
+      (object.description !== undefined &&
+        (typeof object.description !== "string" || object.description.length > 2000)) ||
       (object.xKey !== undefined && typeof object.xKey !== "string") ||
+      (object.secondaryKey !== undefined &&
+        (typeof object.secondaryKey !== "string" ||
+          !object.secondaryKey.trim() ||
+          object.secondaryKey.length > 120 ||
+          !["bar", "line", "step", "area"].includes(String(object.type)))) ||
       (object.sizeKey !== undefined &&
         (typeof object.sizeKey !== "string" ||
           !object.sizeKey.trim() ||
@@ -391,9 +503,11 @@ export function parseChartSpec(raw: string): ChartSpec | null {
       )
     )
       return null;
+    if (new Set(object.data.flatMap(Object.keys)).size > 25) return null;
     const spec = normalizeChartVariant(object as ChartSpec, String(object.type));
     if (!spec) return null;
-    if (isSpecialtyType(spec.type))
+    const catalog = catalogRenderer(spec);
+    if (!catalog && isSpecialtyType(spec.type))
       return specialtyChartFits({ ...spec, type: spec.type }) ? spec : null;
     if (spec.type === "conversion-funnel") {
       const xKey = spec.xKey ?? "name";
@@ -410,19 +524,50 @@ export function parseChartSpec(raw: string): ChartSpec | null {
         return null;
       return { ...spec, keys: [key] };
     }
+
+    const xKey = spec.xKey ?? "name";
+    const series = spec.keys?.length
+      ? spec.keys
+      : [...new Set(spec.data.flatMap(Object.keys))].filter(
+          (key) => key !== xKey && spec.data.some((row) => typeof row[key] === "number"),
+        );
+    if (
+      spec.type === "scatter" &&
+      (!series.length || !spec.data.every((row) => num(row[xKey]) && num(row[series[0]])))
+    )
+      return null;
+    if (
+      spec.type === "bubble" &&
+      (!series.length ||
+        !spec.data.every(
+          (row) =>
+            num(row[xKey]) &&
+            num(row[series[0]]) &&
+            num(row[spec.sizeKey ?? "size"]) &&
+            Number(row[spec.sizeKey ?? "size"]) >= 0,
+        ))
+    )
+      return null;
+    if (
+      ["pie", "donut", "treemap", "funnel", "percent-stacked-bar"].includes(spec.type) &&
+      (!series.length ||
+        !spec.data.every((row) => series.every((key) => num(row[key]) && Number(row[key]) >= 0)) ||
+        !spec.data.some((row) => Number(row[series[0]]) > 0))
+    )
+      return null;
+    if (
+      [91, 94, 110].includes(spec.catalogId ?? 0) &&
+      !spec.data.every((row) => [row.sourceX, row.sourceY, row.targetX, row.targetY].every(num))
+    )
+      return null;
+    if (spec.secondaryKey && !spec.data.some((row) => typeof row[spec.secondaryKey!] === "number"))
+      return null;
+    if (catalog && !catalogRowsFit(catalog, spec)) return null;
     if (spec.type === "candlestick" && !candlestickRows(spec)) return null;
     if (spec.type === "sankey" && !sankeyData(spec)) return null;
-    // Data that doesn't match its requested family still draws: it falls back to the
-    // closest general chart (bar when there are numbers, otherwise the data table).
-    if (isExtraChartType(spec.type) && !extraChartFits(spec)) {
-      if (
-        ["dot-density-map", "cartogram", "geographic-flow", "geographic-contour"].includes(
-          spec.type,
-        )
-      )
-        return null;
-      return { ...spec, type: "bar" };
-    }
+    // Reject incompatible data. A bar chart is not a faithful substitute for a
+    // requested scientific, geographic or statistical visualization.
+    if (!catalog && isExtraChartType(spec.type) && !extraChartFits(spec)) return null;
     if (["waterfall", "range"].includes(spec.type) && !rangeChartRows(spec, spec.keys?.[0]))
       return null;
     return spec;
@@ -432,35 +577,103 @@ export function parseChartSpec(raw: string): ChartSpec | null {
 }
 
 function csvCell(value: string | number) {
-  const text = String(value ?? "");
+  const text =
+    typeof value === "string" && /^[\t\r\n ]*[=+@-]/.test(value)
+      ? `'${value}`
+      : String(value ?? "");
   return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
 export function chartToCsv(spec: ChartSpec) {
   const columns = [...new Set(spec.data.flatMap((row) => Object.keys(row)))];
   return [
-    columns.join(","),
+    columns.map(csvCell).join(","),
     ...spec.data.map((row) => columns.map((column) => csvCell(row[column] ?? "")).join(",")),
   ].join("\n");
 }
 
-export function extractCharts(
-  content: string,
-): Array<{ kind: "text"; value: string } | { kind: "chart"; spec: ChartSpec }> {
-  if (!content.includes("kova-chart") || content.length > 128 * 1024)
+type ChartPart =
+  | { kind: "text"; value: string }
+  | { kind: "chart"; spec: ChartSpec }
+  | { kind: "chart-unavailable" };
+
+/** Find one balanced JSON object at the start of a reserved chart fence.
+ * JSON.parse and the existing bounded schema validator still validate it.
+ */
+function chartJsonEnd(body: string): number | null {
+  const start = body.search(/\S/u);
+  if (start < 0 || body[start] !== "{") return null;
+  const stack: string[] = [];
+  let quoted = false;
+  let escaped = false;
+  for (let index = start; index < Math.min(body.length, 64_000); index++) {
+    const char = body[index];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') quoted = false;
+      continue;
+    }
+    if (char === '"') quoted = true;
+    else if (char === "{" || char === "[") stack.push(char);
+    else if (char === "}" || char === "]") {
+      if (stack.pop() !== (char === "}" ? "{" : "[")) return null;
+      if (!stack.length) return index + 1;
+    }
+  }
+  return null;
+}
+
+export function extractCharts(content: string): ChartPart[] {
+  if (!/kova-chart/i.test(content) || content.length > 128 * 1024)
     return [{ kind: "text", value: content }];
-  const parts: Array<{ kind: "text"; value: string } | { kind: "chart"; spec: ChartSpec }> = [];
+
+  const parts: ChartPart[] = [];
   let lastIndex = 0;
   let count = 0;
-  for (const { info, start, body, end } of responseFences(content)) {
-    if (count === 8) break;
-    if (info !== "kova-chart" || body.length > 64_000) continue;
-    const spec = parseChartSpec(body);
-    if (!spec) continue;
-    if (start > lastIndex) parts.push({ kind: "text", value: content.slice(lastIndex, start) });
-    parts.push({ kind: "chart", spec });
-    lastIndex = end;
-    count += 1;
+  let scanStart = 0;
+  // Unclosed top-level chart fences occur during streaming and when a
+  // provider forgets the closing delimiter. Nested examples remain literal.
+  while (scanStart < content.length) {
+    let restartAt: number | null = null;
+    for (const fence of responseFences(content.slice(scanStart), true)) {
+      const { info, body } = fence;
+      if (info.toLowerCase() !== "kova-chart") continue;
+      const start = scanStart + fence.start;
+      const end = scanStart + fence.end;
+      if (start > lastIndex) parts.push({ kind: "text", value: content.slice(lastIndex, start) });
+
+      const jsonEnd = chartJsonEnd(body);
+      const spec = jsonEnd !== null && count < 8 ? parseChartSpec(body.slice(0, jsonEnd)) : null;
+      if (spec) {
+        parts.push({ kind: "chart", spec });
+        count += 1;
+      } else {
+        // A reserved chart payload is not user-facing code.
+        parts.push({ kind: "chart-unavailable" });
+      }
+
+      if (jsonEnd !== null) {
+        // After a complete object, another fenced block belongs to the response.
+        // Its closing delimiter must not be consumed as this chart's missing close.
+        const trailing = body.slice(jsonEnd);
+        const nextFence = responseFences(trailing, true).next().value;
+        if (nextFence) {
+          const explanation = trailing.slice(0, nextFence.start);
+          if (explanation.trim()) parts.push({ kind: "text", value: explanation });
+          const bodyStart = content.indexOf("\n", start) + 1;
+          const nextStart = bodyStart + jsonEnd + nextFence.start;
+          restartAt = nextStart;
+          lastIndex = nextStart;
+          break;
+        }
+        // Preserve explanatory Markdown when the close was omitted or came after prose.
+        if (trailing.trim()) parts.push({ kind: "text", value: trailing });
+      }
+      lastIndex = end;
+    }
+    if (restartAt === null) break;
+    scanStart = restartAt;
   }
   if (lastIndex < content.length) parts.push({ kind: "text", value: content.slice(lastIndex) });
   if (!parts.length) parts.push({ kind: "text", value: content });

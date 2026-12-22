@@ -308,7 +308,7 @@ function DensityPlot({ spec, keys, colors, ridgeline }: Props & { ridgeline?: bo
 }
 
 function StripPlot({ spec, keys, colors }: Props) {
-  const tip = useChartTooltip();
+  const { interaction } = useLayout();
   const points = keys.flatMap((key, group) =>
     numbersOf(spec.data, key).map((value, index) => ({
       x: group + 1 + jitter(index * 31 + group) * 0.5,
@@ -329,7 +329,19 @@ function StripPlot({ spec, keys, colors }: Props) {
           tick={AXIS}
         />
         <YAxis type="number" dataKey="y" tick={AXIS} />
-        {tip}
+        {/* Jitter coordinates are layout details, not data. */}
+        <Tooltip
+          trigger={interaction === "touch" ? "click" : "hover"}
+          content={({ active, payload }) => {
+            const point = payload?.[0]?.payload;
+            if (!active || !point) return null;
+            return (
+              <div className="max-w-32 rounded-lg bg-popover px-2 py-1 text-xs text-popover-foreground [overflow-wrap:anywhere]">
+                {point.key}: {point.y}
+              </div>
+            );
+          }}
+        />
         {keys.map((key, index) => (
           <Scatter
             key={key}
@@ -625,11 +637,7 @@ function SmallMultiples({ spec, xKey, keys, colors, sparkline }: Props & { spark
         const last = values.at(-1);
         const first = values[0];
         return (
-          <div
-            key={key}
-            role="listitem"
-            className={sparkline ? "kova-sparkline-row" : "rounded-xl border border-border p-2"}
-          >
+          <div key={key} role="listitem" className={sparkline ? "kova-sparkline-row" : "min-w-0"}>
             <span className="text-xs font-medium">{key}</span>
             <div className={sparkline ? "h-8 w-32" : "h-28 w-full"} aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
@@ -857,7 +865,7 @@ function Alluvial({ spec, colors }: Props) {
 
 /* ---------------- Time ---------------- */
 
-function CalendarHeatmap({ spec, xKey, keys }: Props) {
+function CalendarHeatmap({ spec, xKey, keys, colors }: Props) {
   const cells = calendarCells(spec.data, xKey, keys[0]) ?? [];
   const values = cells.map((cell) => cell.value);
   const min = Math.min(...values);
@@ -892,7 +900,7 @@ function CalendarHeatmap({ spec, xKey, keys }: Props) {
             width={size - 2}
             height={size - 2}
             rx={2}
-            fill={`color-mix(in srgb, var(--primary) ${Math.round(15 + ((cell.value - min) / (max - min || 1)) * 85)}%, var(--card))`}
+            fill={`color-mix(in srgb, ${colors[0]} ${Math.round(15 + ((cell.value - min) / (max - min || 1)) * 85)}%, var(--card))`}
           >
             <title>{`${cell.date}: ${fmt(cell.value)}`}</title>
           </rect>
@@ -1593,14 +1601,14 @@ const COUNTRY_ALIASES: Record<string, string> = {
 };
 
 type GeoFeature = { id?: string | number; properties: { name: string }; geometry: unknown };
-type GeoModule = {
+export type GeoModule = {
   path: (feature: GeoFeature) => string | null;
   point: (lon: number, lat: number) => [number, number] | null;
   features: GeoFeature[];
   scope: "world" | "us";
 };
 
-async function loadGeo(scope: "world" | "us"): Promise<GeoModule> {
+export async function loadGeo(scope: "world" | "us"): Promise<GeoModule> {
   const [{ geoAlbersUsa, geoNaturalEarth1, geoPath }, { feature }, atlas] = await Promise.all([
     import("d3-geo"),
     import("topojson-client"),
@@ -1989,23 +1997,10 @@ export function ChatChartExtra(props: Props) {
   }, [props]);
   return (
     content ?? (
-      // A family that can't draw this data falls back to a plain line chart of its numbers.
-      <Frame label="Line chart">
-        <LineChart data={props.spec.data}>
-          {GRID}
-          <XAxis dataKey={props.xKey} tick={AXIS} />
-          <YAxis tick={AXIS} />
-          {tip}
-          {props.keys.map((key, index) => (
-            <Line
-              key={key}
-              dataKey={key}
-              stroke={props.colors[index % props.colors.length]}
-              strokeWidth={2}
-            />
-          ))}
-        </LineChart>
-      </Frame>
+      <p role="status" className="text-sm text-muted-foreground">
+        This chart needs data compatible with its requested visualization. The original values are
+        preserved in the data table.
+      </p>
     )
   );
 }

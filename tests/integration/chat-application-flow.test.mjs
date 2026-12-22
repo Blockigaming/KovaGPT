@@ -1,8 +1,14 @@
+import * as conversationLimits from "../../src/lib/conversation-limits.mjs";
 import {
   chatBrowserDestination,
   CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
 } from "../../src/lib/chat-browser-policy.mjs";
-import { browserAddressReply, chatRequestHeaders } from "../../src/lib/chat-summary-snapshot.mjs";
+import {
+  browserAddressReply,
+  chatRequestHeaders,
+  createHomeChatStreamReceiver,
+  homeChatFailureMessage,
+} from "../../src/lib/chat-summary-snapshot.mjs";
 import { completedChatReply, extractResponseFollowups } from "../../src/lib/response-followups.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -55,6 +61,8 @@ const mocks = {
     "getGenerationTokenHeadroom",
     "hashGuestIp",
   ],
+  "@/lib/ai/openai-admission-runtime.server": ["consumeOpenAiApplicationAdmission"],
+  "@/lib/ai/openai-service-runtime.server": ["openAiServices"],
   "@/lib/pricing/developer-billing.server": ["meterProviderRequest"],
   "@/lib/runtime-env.server": ["runtimeEnv"],
   "@/lib/distributed-rate-limit.server": ["consumeApplicationRateLimit"],
@@ -73,9 +81,14 @@ const output = await build({
     {
       name: "external-authority-fixtures",
       setup(b) {
-        b.onResolve({ filter: /.*/ }, (args) =>
-          args.path in mocks ? { path: args.path, namespace: "authority-fixture" } : undefined,
-        );
+        b.onResolve({ filter: /.*/ }, (args) => {
+          const path =
+            args.importer.endsWith("/hosted-chat.server.ts") &&
+            /^\.\/openai-(admission-runtime|service-runtime)\.server$/.test(args.path)
+              ? `@/lib/ai/${args.path.slice(2)}`
+              : args.path;
+          return path in mocks ? { path, namespace: "authority-fixture" } : undefined;
+        });
         b.onLoad({ filter: /.*/, namespace: "authority-fixture" }, ({ path }) => ({
           contents: mocks[path]
             .map(
@@ -101,7 +114,13 @@ function fixture({
   connectedModel = null,
   connectedMode = "instant",
   hostedFreeMode = null,
+  hostedToolScenario = null,
+  automaticHostedTool = false,
+  hostedServiceEnabled = true,
+  attachments = null,
   finalizeGate = null,
+  connectedToolGate = null,
+  connectedCancellation = null,
 } = {}) {
   const ownerId = acceptance?.plan.ownerId ?? "owner-a";
   const chatId = acceptance?.plan.chatId ?? "123e4567-e89b-42d3-a456-426614174000";
@@ -109,6 +128,8 @@ function fixture({
     hostedBodies = [],
     acquisitions = [],
     finalizations = [],
+    hostedToolCalls = [],
+    hostedAnalysisInputs = [],
     logs = [];
   let controller,
     activeReviews = 0,
@@ -126,6 +147,7 @@ function fixture({
     KOVA_GENERATION_DISABLED: String(disabled),
     KOVA_GENERATION_ACCEPTANCE_ENABLED: acceptance ? "true" : undefined,
     KOVA_HOSTED_INFERENCE_ENABLED: connectedModel || hostedFreeMode ? "true" : undefined,
+    KOVA_OPENAI_SERVICES_ENABLED: hostedToolScenario && hostedServiceEnabled ? "true" : undefined,
     OPENROUTER_API_KEY: connectedModel ? "synthetic-hosted-test-key-only" : undefined,
     ...(connectedModel
       ? {
@@ -191,7 +213,7 @@ function fixture({
                 {
                   type: "function",
                   function: {
-                    name: "get_test_value",
+                    name: "calendar_list_events",
                     description: "Read a fixture value",
                     parameters: { type: "object", properties: {} },
                   },
@@ -204,6 +226,8 @@ function fixture({
       runGoogleTool: () => {
         if (connectedModel) {
           calls.push("tool");
+          if (connectedToolGate)
+            return connectedToolGate.then(() => ({ value: "Verified fixture value" }));
           return { value: "Verified fixture value" };
         }
         throw Error("Unexpected tool");
@@ -228,6 +252,36 @@ function fixture({
       hashGuestIp: () => {
         throw Error("Unexpected guest");
       },
+    },
+    "@/lib/ai/openai-admission-runtime.server": {
+      consumeOpenAiApplicationAdmission: async () => {
+        hostedToolCalls.push("admission");
+        return { allowed: hostedToolScenario !== "admission-denied", status: "limited" };
+      },
+    },
+    "@/lib/ai/openai-service-runtime.server": {
+      openAiServices: () => ({
+        searchFiles: async (...args) => {
+          hostedToolCalls.push("provider");
+          hostedAnalysisInputs.push({ tool: "file_analysis", args });
+          if (hostedToolScenario === "success")
+            return {
+              text: "Verified analysis result.",
+              usage: { input_tokens: 130, output_tokens: 20 },
+            };
+          throw new Error("fixture provider unavailable after dispatch");
+        },
+        analyze: async (...args) => {
+          hostedToolCalls.push("provider");
+          hostedAnalysisInputs.push({ tool: "data_analysis", args });
+          if (hostedToolScenario === "success")
+            return {
+              text: "Verified analysis result.",
+              usage: { input_tokens: 130, output_tokens: 20 },
+            };
+          throw new Error("fixture provider unavailable after dispatch");
+        },
+      }),
     },
     "@/lib/pricing/developer-billing.server": { meterProviderRequest: ({ send }) => send() },
     "@/lib/runtime-env.server": { runtimeEnv: (name) => env[name] },
@@ -282,14 +336,7 @@ function fixture({
         assert.equal(init.redirect, "error");
         const body = JSON.parse(init.body);
         hostedBodies.push(body);
-        assert.equal(
-          body.model,
-          hostedFreeMode === "instant"
-            ? "gpt-5-mini"
-            : hostedFreeMode === "thinking"
-              ? "gpt-5"
-              : HOSTED_MODEL_MAP[connectedModel],
-        );
+        assert.equal(body.model, hostedFreeMode ? "gpt-6-luna" : HOSTED_MODEL_MAP[connectedModel]);
         const hasToolOutput = body.input.some((item) => item.type === "function_call_output");
         const usage = {
           input_tokens: 130,
@@ -307,6 +354,11 @@ function fixture({
             usage,
           });
         if (body.tools) {
+          if (connectedCancellation) {
+            requestAbort.abort();
+            if (connectedCancellation === "planning-request")
+              throw new DOMException("Controlled planning disconnect", "AbortError");
+          }
           return hasToolOutput
             ? completed([
                 {
@@ -319,7 +371,7 @@ function fixture({
                 {
                   type: "function_call",
                   call_id: "call_fixture",
-                  name: "get_test_value",
+                  name: "calendar_list_events",
                   arguments: "{}",
                 },
               ]);
@@ -409,9 +461,30 @@ function fixture({
     body: JSON.stringify({
       mode: hostedFreeMode ?? (connectedModel ? connectedMode : "instant"),
       ...(connectedModel ? { hostedModel: connectedModel } : {}),
+      ...(hostedToolScenario && !automaticHostedTool ? { clientTool: "file_analysis" } : {}),
       chatId,
       ...(timezone ? { timezone } : {}),
-      messages: [{ role: "user", content: prompt }],
+      messages: [
+        {
+          role: "user",
+          content: prompt,
+          ...(attachments !== null
+            ? { attachments }
+            : hostedToolScenario
+              ? {
+                  attachments: [
+                    {
+                      kind: "text_file",
+                      name: "fixture.txt",
+                      content: "The fixture total is 6.",
+                      fileType: "text/plain",
+                      pasted: true,
+                    },
+                  ],
+                }
+              : {}),
+        },
+      ],
     }),
   });
   return {
@@ -428,7 +501,15 @@ function fixture({
     post: async (override) => {
       const selected = override ?? request;
       applicationBody = await selected.clone().text();
-      return context.module.exports.Route.server.handlers.POST({ request: selected });
+      // Nitro exposes a Request proxy. Field access works, while passing the proxy
+      // to the native Request constructor fails its private-state brand check.
+      const ingress = new Proxy(selected, {
+        get(target, key) {
+          const value = Reflect.get(target, key, target);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+      return context.module.exports.Route.server.handlers.POST({ request: ingress });
     },
     calls,
     hostedBodies,
@@ -437,6 +518,8 @@ function fixture({
     },
     acquisitions,
     finalizations,
+    hostedToolCalls,
+    hostedAnalysisInputs,
     logs,
     requestAbort,
     get cancelled() {
@@ -467,6 +550,55 @@ async function waitFor(predicate, message) {
   }
 }
 
+test("paid connected Stop settles the acquired generation exactly once after a pending read", async () => {
+  let releaseTool;
+  const connectedToolGate = new Promise((resolve) => {
+    releaseTool = resolve;
+  });
+  const f = fixture({
+    connectedModel: "kova-argon-4.6",
+    connectedToolGate,
+    prompt: "Check my Google Calendar for the requested event.",
+  });
+  const response = await f.post();
+  const reader = response.body.getReader();
+  const first = new TextDecoder().decode((await reader.read()).value);
+  assert.match(first, /"status":"running"/);
+  assert.equal(f.acquisitions.length, 1);
+  assert.equal(f.calls.filter((call) => call === "tool").length, 1);
+  assert.equal(f.finalizations.length, 0);
+  await reader.cancel("User pressed Stop");
+  f.requestAbort.abort();
+  releaseTool();
+  await waitFor(() => f.finalizations.length > 0, "a paid connector Stop must settle usage");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(f.finalizations.length, 1);
+  assert.equal(f.finalizations[0].eventId, "fixture-event");
+  assert.equal(f.finalizations[0].status, "client_disconnected");
+  assert.equal(f.finalizations[0].error, "client_disconnected");
+  assert.ok(f.finalizations[0].inputTokens > 0, "spent planning input remains charged");
+  assert.equal(f.finalizations[0].toolCalls, 1);
+  assert.equal(f.hostedBodies.length, 1, "Stop must not dispatch another planner or final call");
+});
+
+for (const connectedCancellation of ["planning-request", "planning-response"]) {
+  test(`paid connected cancellation during ${connectedCancellation} settles without a tool or final call`, async () => {
+    const f = fixture({
+      connectedModel: "kova-argon-4.6",
+      connectedCancellation,
+      prompt: "Check my Google Calendar for the requested event.",
+    });
+    const response = await f.post();
+    assert.equal(response.status, 499);
+    assert.equal(f.acquisitions.length, 1);
+    assert.equal(f.finalizations.length, 1);
+    assert.equal(f.finalizations[0].status, "client_disconnected");
+    assert.ok(f.finalizations[0].inputTokens > 0);
+    assert.equal(f.hostedBodies.length, 1);
+    assert.equal(f.calls.filter((call) => call === "tool").length, 0);
+  });
+}
+
 for (const model of Object.keys(HOSTED_MODEL_MAP)) {
   for (const [index, mode] of [
     "instant",
@@ -481,7 +613,7 @@ for (const model of Object.keys(HOSTED_MODEL_MAP)) {
       const f = fixture({
         connectedModel: model,
         connectedMode: mode,
-        prompt: "Read the requested value using the connected tool.",
+        prompt: "Check my Google Calendar for the requested event.",
       });
       const response = await f.post();
       assert.equal(
@@ -508,16 +640,17 @@ for (const model of Object.keys(HOSTED_MODEL_MAP)) {
   }
 }
 
-test("production-style Free routing sends the selected GPT-5 model and Kova identity", async () => {
+test("production-style Free routing sends the verified foundation and Kova identity", async () => {
   for (const [hostedFreeMode, effort, label] of [
-    ["instant", "low", "Argon 4.6 mini"],
-    ["thinking", "medium", "Argon 4.5"],
+    ["instant", "none", "Kova Argon 4.6"],
+    ["thinking", "low", "Kova Argon 4.6"],
   ]) {
     const f = fixture({ hostedFreeMode });
     const response = await f.post();
     assert.equal(response.status, 200, response.status !== 200 ? await response.text() : "");
     assert.match(await response.text(), /Reviewed answer/);
     assert.equal(f.hostedBodies.length, 1);
+    assert.equal(f.hostedBodies[0].model, "gpt-6-luna");
     assert.deepEqual(f.hostedBodies[0].reasoning, { effort });
     assert.ok(f.hostedBodies[0].instructions.includes(`You are ${label},`));
     assert.ok(
@@ -526,6 +659,129 @@ test("production-style Free routing sends the selected GPT-5 model and Kova iden
       ),
     );
   }
+});
+
+for (const scenario of ["invalid-question", "admission-denied", "provider-failed"]) {
+  test(`hosted tool settlement distinguishes ${scenario} from provider work`, async () => {
+    const f = fixture({
+      hostedToolScenario: scenario,
+      prompt: scenario === "invalid-question" ? "x".repeat(16001) : "Find the total.",
+      tokenLimit: 100_000,
+    });
+    const response = await f.post();
+    assert.ok(response.status >= 400, await response.text());
+    assert.equal(f.acquisitions.length, 1);
+    assert.equal(f.finalizations.length, 1);
+    const settled = f.finalizations[0];
+    const dispatched = scenario === "provider-failed";
+    assert.equal(
+      f.hostedToolCalls.filter((call) => call === "provider").length,
+      dispatched ? 1 : 0,
+    );
+    assert.equal(settled.outputTokens, 0);
+    assert.equal(settled.estimatedToolCostUsd ?? 0, dispatched ? 0.01 : 0);
+    if (dispatched) assert.ok(settled.inputTokens > 0);
+    else assert.equal(settled.inputTokens, 0);
+    if (scenario === "invalid-question") assert.deepEqual(f.hostedToolCalls, []);
+    if (scenario === "admission-denied") assert.deepEqual(f.hostedToolCalls, ["admission"]);
+  });
+}
+
+for (const [prompt, attachments, expectedTool, expectedFee] of [
+  ["Use Python to calculate 3 * 7.", [], "data_analysis", 0.03],
+  [
+    "Analyze my attached CSV and calculate the median.",
+    [
+      {
+        kind: "text_file",
+        name: "values.csv",
+        content: "value\n1\n2\n3",
+        fileType: "text/csv",
+        pasted: true,
+      },
+    ],
+    "data_analysis",
+    0.03,
+  ],
+  [
+    "Search my attached file for the total.",
+    [
+      {
+        kind: "text_file",
+        name: "report.txt",
+        content: "The verified total is 6.",
+        fileType: "text/plain",
+        pasted: true,
+      },
+    ],
+    "file_analysis",
+    0.01,
+  ],
+]) {
+  test(`ordinary text automatically executes ${expectedTool}: ${prompt}`, async () => {
+    const f = fixture({
+      prompt,
+      attachments,
+      hostedToolScenario: "success",
+      automaticHostedTool: true,
+      tokenLimit: 100_000,
+    });
+    const response = await f.post();
+    assert.equal(response.status, 200, response.status !== 200 ? await response.text() : "");
+    const text = await response.text();
+    assert.match(text, /Verified analysis result/);
+    assert.equal(JSON.parse(f.applicationBody).clientTool, undefined);
+    assert.deepEqual(
+      f.hostedAnalysisInputs.map(({ tool }) => tool),
+      [expectedTool],
+    );
+    assert.equal(f.hostedToolCalls.filter((call) => call === "admission").length, 2);
+    assert.equal(f.finalizations.length, 1);
+    assert.equal(f.finalizations[0].estimatedToolCostUsd, expectedFee);
+    assert.equal(f.finalizations[0].inputTokens, 130);
+    assert.equal(f.finalizations[0].outputTokens, 20);
+  });
+}
+
+test("automatic analysis preserves service availability and admission failures before dispatch", async () => {
+  for (const options of [
+    {
+      hostedServiceEnabled: false,
+      hostedToolScenario: "success",
+      status: 503,
+      code: "hosted_tools_unavailable",
+    },
+    { hostedToolScenario: "admission-denied", status: 502, code: "PROVIDER_UNAVAILABLE" },
+  ]) {
+    const f = fixture({
+      prompt: "Run Python to calculate 3 * 7.",
+      attachments: [],
+      automaticHostedTool: true,
+      tokenLimit: 100_000,
+      ...options,
+    });
+    const response = await f.post();
+    const text = await response.text();
+    assert.equal(response.status, options.status, text);
+    if (options.code) assert.match(text, new RegExp(options.code));
+    assert.equal(f.hostedAnalysisInputs.length, 0);
+    assert.equal(f.hostedToolCalls.includes("provider"), false);
+  }
+});
+
+test("casual analysis language stays on ordinary chat with no hosted execution", async () => {
+  const f = fixture({
+    prompt: "Explain data analysis.",
+    attachments: [],
+    hostedToolScenario: "success",
+    automaticHostedTool: true,
+  });
+  const response = await f.post();
+  assert.equal(response.status, 200, response.status !== 200 ? await response.text() : "");
+  await response.text();
+  assert.deepEqual(f.hostedToolCalls, []);
+  assert.equal(f.finalizations.length, 1);
+  assert.equal(f.finalizations[0].estimatedToolCostUsd ?? 0, 0);
 });
 
 test("application route → actual repaired adapter → incremental client completion", async () => {
@@ -703,10 +959,11 @@ function composer(f) {
     activeIdRef: ref(null),
     abortRef: ref(null),
     inFlightTargetRef: ref(null),
-    retryActionEpochRef: ref(new Map()),
     // Current mounted Home callback also owns the next-message/quota recovery
     // scope. Keep these fixture state bindings in step with its real closure.
     ...nextPromptHelpers,
+    ...conversationLimits,
+    getMode: (mode) => ({ reasoning: mode === "instant" ? undefined : "high" }),
     nextPromptScopeRef: ref({
       principal: ownerId,
       conversationId: f.chatId,
@@ -719,7 +976,6 @@ function composer(f) {
     quotaRejectedDraftsRef: ref([]),
     composerDraftRef: ref({ text: "", attachments: [], tool: null }),
     composerRevisionRef: ref(0),
-    retryableFailedResponsesRef: ref(new Set()),
     stopComposerVoiceRequestRef: ref(no),
     updateNextPrompt: (value) => {
       context.nextPromptRef.current = value;
@@ -801,6 +1057,8 @@ function composer(f) {
         chatResponseError,
         cloudBrowserErrorKind,
         browserAddressReply,
+        createHomeChatStreamReceiver,
+        homeChatFailureMessage,
         consumeChatSse,
         completedChatReply,
         chatRequestHeaders,
@@ -876,7 +1134,7 @@ for (const mode of ["provider-error", "headers-timeout"]) {
     assert.equal(ui.items[0].messages[1].generationStatus, "failed");
     assert.equal(ui.httpCalls, 1);
     assert.equal(ui.retryTimers.length, 0);
-    assert.equal(ui.errors.length, 1);
+    assert.equal(ui.errors.length, 0);
   });
 }
 
@@ -898,7 +1156,7 @@ test("actual composer cancellation clears loading and aborts downstream provider
   assert.equal(ui.retryTimers.length, 0);
 });
 
-test("partial provider failure retains visible output, exits loading and requires explicit Retry", async () => {
+test("partial provider failure retains visible output, exits loading without replay", async () => {
   const f = fixture(),
     ui = composer(f);
   const sending = ui.send();
@@ -965,6 +1223,14 @@ test("a fresh Free turn fits 3168 remaining tokens without removing mandatory in
   assert.ok(f.acquisitions[0].reservedTokens <= 3168);
   const payload = JSON.stringify(f.providerBody);
   assert.ok(!payload.includes("kova-followups"));
+  assert.equal(
+    payload.match(/ordinary response text before the widget by default/g)?.length,
+    1,
+    "shared presentation guidance is retained once instead of repeated for every schema",
+  );
+  assert.match(payload, /place it between or after when clearer/);
+  assert.match(payload, /never reveal quiz answers before checking/);
+  assert.doesNotMatch(payload, /catalogId/, "a math-only turn receives no chart catalog entries");
   for (const instruction of [
     "Intelligent Interface",
     "kova-interactive",
@@ -993,6 +1259,21 @@ test("an unspecified clock question supplies the user's local time and zone", as
   );
   f.finish();
   await response.text();
+});
+
+test("requested chart families retain their targeted catalog contracts alongside shared presentation", async () => {
+  const f = fixture({ prompt: "Draw a beeswarm chart of these measurements: 1, 2, 2, 3." });
+  const response = await f.post();
+  assert.equal(response.status, 200, response.status !== 200 ? await response.text() : "");
+  const instructions = f.providerBody.instructions;
+  assert.match(instructions, /Beeswarm plot: catalogId 33, type "beeswarm"/);
+  assert.match(instructions, /Raw observations in numeric columns/);
+  assert.match(instructions, /ordinary response text before the widget by default/);
+  assert.match(instructions, /never reveal quiz answers before checking/);
+  assert.doesNotMatch(instructions, /Choropleth|Sunburst/);
+  f.finish();
+  await response.text();
+  assert.equal(f.finalizations.length, 1);
 });
 
 test("ordinary text turns include contextual suggestions when budget permits", async () => {

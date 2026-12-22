@@ -21,7 +21,7 @@ export const CHAT_MAX_ANON_BUCKETS = 4096;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SINGLE_LINE_PATTERN = /^[^\u0000-\u001f\u007f]*$/u;
 const MULTILINE_PATTERN = /^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]*$/u;
-const MIME_PATTERN = /^(?:text\/[a-z0-9!#$&^_.+-]+|application\/json)$/i;
+const MIME_PATTERN = /^(?:text\/[a-z0-9!#$&^_.+-]+|application\/(?:json|vnd\.excalidraw\+json))$/i;
 const IMAGE_DATA_URL_PATTERN = /^data:image\/(png|jpe?g|webp|gif);base64,([a-z0-9+/]*={0,2})$/i;
 
 const MODE_ALIASES = Object.freeze({
@@ -256,6 +256,8 @@ function normalizeAttachment(value) {
     const name = optionalTrimmedString(value.name, "attachment_name", 255);
     if (!libraryItemId || !name) invalid("invalid_library_attachment");
     const result = { kind: "library_file", libraryItemId, name };
+    const generation = optionalUuid(value.libraryContentGeneration, "library_content_generation");
+    if (generation !== undefined) result.libraryContentGeneration = generation;
     const fileType = normalizeFileType(value.fileType, "attachment_file_type");
     const size = optionalFiniteSize(value.size, "attachment_size", 512 * 1024 * 1024);
     const sourceProject = optionalTrimmedString(value.sourceProject, "source_project", 255);

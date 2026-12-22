@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { responsesStreamToChatStream } from "../../src/lib/ai/responses-compat.server.mjs";
+import { webResearchPlan } from "../../src/lib/ai/search-policy.mjs";
 
 const chatRoute = readFileSync("src/routes/api/chat.ts", "utf8");
 const homeChat = readFileSync("src/routes/index.tsx", "utf8");
@@ -44,13 +45,14 @@ test("optional chat enrichment stages fail open behind explicit short bounds", (
     "project_retrieval",
     "chat_workspace",
     "connector_tools",
+    "other_connector_tools",
   ]) {
     const stageMatch = new RegExp(`preflight\\.run\\(\\s*"${stage}"`, "u").exec(chatRoute);
     assert.ok(stageMatch, `${stage} must be bounded`);
     const stageAt = stageMatch.index;
     const nextStageAt = chatRoute.indexOf("preflight.run(", stageAt + stageMatch[0].length);
     const stageCall = chatRoute.slice(stageAt, nextStageAt === -1 ? chatRoute.length : nextStageAt);
-    assert.match(stageCall, /\{ required: false(?:, timeoutMs: [\d_]+)? \}/u);
+    assert.match(stageCall, /\{\s*required: false(?:,\s*timeoutMs: [\d_]+)?,?\s*\}/u);
   }
   assert.match(chatRoute, /\[chat\] preflight stage/u);
 });
@@ -62,9 +64,25 @@ test("explicit search requires a completed bounded search instead of an ordinary
   );
   assert.match(
     chatRoute,
-    /preflight\.run\("web_search", search, \{\s*required: false,\s*timeoutMs: 8_000,?\s*\}\)/u,
+    /if \(explicitWebSearch && result\?\.status !== "ok"\)\s*return Response\.json\(/u,
   );
-  assert.match(chatRoute, /web_search_unavailable/u);
+  assert.match(chatRoute, /code: "web_search_unavailable",\s*\},\s*\{ status: 503,/u);
+});
+
+test("automatic research uses the authorized effort and bounded deadlines", () => {
+  assert.match(chatRoute, /const researchPlan = webResearchPlan\(m\.id, lastText\);/u);
+  assert.match(chatRoute, /researchMode: m\.id,/u);
+  assert.match(chatRoute, /timeoutMs: explicitWebSearch \? 20_000 : researchPlan\.timeoutMs,/u);
+  assert.match(
+    chatRoute,
+    /preflight\.run\("web_search", search, \{\s*required: false,\s*timeoutMs: researchPlan\.timeoutMs,\s*\}\)/u,
+  );
+  assert.match(chatRoute, /Live web research was attempted but returned no usable sources/u);
+  const modes = ["instant", "thinking", "high", "extra_high", "max", "ultra"];
+  const deadlines = modes.map((mode) => webResearchPlan(mode, "GTA 6").timeoutMs);
+  assert.deepEqual(deadlines, [8_000, 10_000, 12_000, 14_000, 17_000, 18_000]);
+  assert.ok(deadlines.every((deadline) => deadline < 20_000));
+  assert.equal(webResearchPlan("unknown", "GTA 6").timeoutMs, 8_000);
 });
 
 test("inline chat attachments consume upload quota but not durable storage quota", () => {

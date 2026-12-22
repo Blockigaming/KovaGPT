@@ -642,7 +642,7 @@ body .prose-chat .kova-table-scroll:focus-visible {
   width: var(--kova-code-icon-size);
   height: var(--kova-code-icon-size);
 }
-@media (max-width: 600px), (pointer: coarse) {
+@media (max-width: 1024px), (any-pointer: coarse) {
   .kova-response-output[data-output-kind="code"] .kova-response-copy-panel {
     --kova-code-action-size: 44px;
     --kova-code-icon-size: 16px;

@@ -155,7 +155,7 @@ test("bounded metadata snapshot counts every selected row without retaining text
   assert.equal(snapshot.count, 4);
   assert.equal(snapshot.eligibleCount, 1);
   assert.equal(snapshot.unsupportedCount, 3);
-  assert.match(snapshot.entries[1].reason, /Preview or Reuse in chat/);
+  assert.match(snapshot.entries[1].reason, /Preview or Use in chat/);
   assert.match(snapshot.entries[3].reason, /no longer loaded/);
   assert.equal("content_text" in snapshot.entries[0].item, false);
   items[0].title = "New title";
@@ -180,7 +180,7 @@ test("bounded metadata snapshot counts every selected row without retaining text
   );
 });
 
-test("unsupported linked files direct people to the individual menu and large files fail eligibility", () => {
+test("unsupported linked files direct people to Preview and large files fail eligibility", () => {
   const { helper } = fixture();
   const items = [
     makeItem({ original_generation: undefined, file_url: "https://example.test/file" }),
@@ -188,7 +188,7 @@ test("unsupported linked files direct people to the individual menu and large fi
   ];
   const snapshot = helper.selectedLibraryDownloadSnapshot([id, second], items, owner);
   assert.equal(snapshot.eligibleCount, 0);
-  assert.match(snapshot.entries[0].reason, /Actions → Open or download/);
+  assert.match(snapshot.entries[0].reason, /Preview this linked item/);
   assert.match(snapshot.entries[1].reason, /size limit/);
   assert.equal(helper.selectedLibraryDownloadSnapshot([id], [makeItem()], null).eligibleCount, 0);
 });
