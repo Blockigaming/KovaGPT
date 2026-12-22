@@ -41,7 +41,16 @@ export async function requestKovas<T>(
     timeoutMs: 15000,
   });
   if (combined.aborted) throw new DOMException("Canceled", "AbortError");
-  const data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  let data: unknown = null;
+  try {
+    data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    // A page instead of data (for example an outage page) must not reach people as a parser error.
+    if (response.ok)
+      throw Object.assign(new Error("Kovas are unavailable. Your draft remains here."), {
+        status: 502,
+      });
+  }
   if (!response.ok)
     throw Object.assign(
       new Error(

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -10,9 +10,24 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Settings } from "@/lib/settings-types";
-import { appearanceValues, resetAppearance } from "@/lib/appearance-preferences.mjs";
+import {
+  appearanceValues,
+  currentThemeColor,
+  resetAppearance,
+} from "@/lib/appearance-preferences.mjs";
 import { applyThemeMode } from "@/lib/theme";
 import "@/styles/appearance-settings.css";
+
+const INTERFACE_COLOR_FIELDS = [
+  ["background", "Background"],
+  ["foreground", "Text"],
+  ["card", "Panels"],
+  ["border", "Borders"],
+  ["sidebar", "Sidebar"],
+  ["muted", "Muted surfaces"],
+  ["muted-foreground", "Secondary text"],
+  ["accent", "Selected items"],
+] as const;
 
 export function AppearanceSettings({
   settings,
@@ -25,6 +40,18 @@ export function AppearanceSettings({
   const [notice, setNotice] = useState("");
   const [interfaceSizeDraft, setInterfaceSizeDraft] = useState<number | null>(null);
   const [navigationWidthDraft, setNavigationWidthDraft] = useState<number | null>(null);
+  // Uncustomized color pickers show the color the theme uses right now.
+  const [themeColors, setThemeColors] = useState<Record<string, string>>({});
+  const customColorKey = JSON.stringify(values.interfaceColors);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    setThemeColors(
+      Object.fromEntries(
+        INTERFACE_COLOR_FIELDS.map(([key]) => [key, currentThemeColor(root, key)]),
+      ),
+    );
+  }, [values.mode, values.contrast, customColorKey]);
   const change = (patch: Partial<Settings>) => {
     setNotice("");
     if (patch.mode) applyThemeMode(patch.mode);
@@ -148,8 +175,8 @@ export function AppearanceSettings({
             }}
           />
           <div className="kova-preference-slider-range" aria-hidden="true">
-            <span>200 px</span>
-            <span>440 px</span>
+            <span>200px</span>
+            <span>440px</span>
           </div>
         </div>
       </section>
@@ -185,21 +212,12 @@ export function AppearanceSettings({
             </Select>
           </div>
         ))}
-        {[
-          ["background", "Background"],
-          ["foreground", "Text"],
-          ["card", "Panels"],
-          ["border", "Borders"],
-          ["sidebar", "Sidebar"],
-          ["muted", "Muted surfaces"],
-          ["muted-foreground", "Secondary text"],
-          ["accent", "Selected items"],
-        ].map(([key, label]) => (
+        {INTERFACE_COLOR_FIELDS.map(([key, label]) => (
           <label className="kova-preference-row" key={key}>
             <span>{label}</span>
             <input
               type="color"
-              value={values.interfaceColors[key] || "#808080"}
+              value={values.interfaceColors[key] || themeColors[key] || "#808080"}
               onChange={(event) =>
                 change({
                   interfaceColors: { ...values.interfaceColors, [key]: event.target.value },
@@ -229,7 +247,7 @@ export function AppearanceSettings({
       </section>
       <div className="flex flex-wrap items-center gap-3 mt-5">
         <Button
-          variant="ghost"
+          variant="outline"
           className="h-auto min-w-0 max-w-full gap-2 whitespace-normal"
           onClick={() => {
             setInterfaceSizeDraft(null);

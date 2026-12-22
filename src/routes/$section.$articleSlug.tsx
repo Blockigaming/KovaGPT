@@ -1,18 +1,17 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { PublicDetailPageView, PublicPageView } from "@/components/public/PublicSite";
+import { AcademyCover } from "@/components/public/AcademyCover";
 import { isPublicIndexableRoute } from "@/lib/seo-policy.mjs";
 import { ReviewWorkspace } from "@/components/public/ReviewWorkspace";
-import { PUBLIC_WEBSITE_ROUTE_BY_PATH } from "@/lib/public-website-route-index.mjs";
-import { PublicWebsiteArticle, websitePageHead } from "@/components/public/PublicWebsiteArticle";
+import { EditorialArticle } from "@/components/public/EditorialArchive";
+import { loadPublicWebsitePage } from "@/lib/public-website-paths.mjs";
+import { PublicWebsiteArticle } from "@/components/public/PublicWebsiteArticle";
+import { websitePageHead } from "@/lib/public-website-head";
 export const Route = createFileRoute("/$section/$articleSlug")({
   loader: async ({ params }) => {
     const key = `${params.section}/${params.articleSlug}`;
-    const websitePath = `/${key}`;
-    if (PUBLIC_WEBSITE_ROUTE_BY_PATH.has(websitePath)) {
-      const { PUBLIC_WEBSITE_PAGE_BY_PATH } = await import("@/lib/public-website-catalog.mjs");
-      const websitePage = PUBLIC_WEBSITE_PAGE_BY_PATH.get(websitePath);
-      if (websitePage) return { kind: "website" as const, item: websitePage };
-    }
+    const websitePage = await loadPublicWebsitePage(`/${key}`);
+    if (websitePage) return { kind: "website" as const, item: websitePage };
     const { findReviewPage } = await import("@/lib/review-page-content");
     const reviewPage = findReviewPage(key);
     if (reviewPage) return { kind: "review" as const, item: reviewPage };
@@ -32,6 +31,11 @@ export const Route = createFileRoute("/$section/$articleSlug")({
       "api/changelog": "/changelog",
     };
     if (aliases[key]) throw redirect({ to: aliases[key] as never, replace: true });
+    if (params.section === "changelog") {
+      const { EDITORIAL_DRAFT_BY_SLUG } = await import("@/lib/editorial-drafts");
+      const item = EDITORIAL_DRAFT_BY_SLUG.get(params.articleSlug);
+      if (item) return { kind: "editorial" as const, item };
+    }
     const { PUBLICATION_BY_KEY } = await import("@/lib/publications");
     const publication = PUBLICATION_BY_KEY.get(key);
     if (publication) return { kind: "publication" as const, item: publication };
@@ -78,7 +82,7 @@ export const Route = createFileRoute("/$section/$articleSlug")({
   head: ({ loaderData: data }) =>
     data?.kind === "website"
       ? websitePageHead(data.item)
-      : data?.kind === "review"
+      : data?.kind === "review" || data?.kind === "editorial"
         ? {
             meta: [
               { title: `${data.item.title} | KovaGPT` },
@@ -118,7 +122,14 @@ function Article() {
   const data = Route.useLoaderData();
   if (data.kind === "website") return <PublicWebsiteArticle item={data.item} />;
   if (data.kind === "review") return <ReviewWorkspace key={data.item.slug} page={data.item} />;
-  if (data.kind === "detail") return <PublicDetailPageView item={data.item} />;
+  if (data.kind === "detail")
+    return (
+      <PublicDetailPageView
+        item={data.item}
+        cover={data.item.section === "academy" ? <AcademyCover slug={data.item.slug} /> : undefined}
+      />
+    );
+  if (data.kind === "editorial") return <EditorialArticle item={data.item} />;
   const item = data.item;
   return (
     <PublicPageView

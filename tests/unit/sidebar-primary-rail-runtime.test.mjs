@@ -71,6 +71,7 @@ function fixture(options = {}) {
     mapsReleaseApproved: false,
     inboxAccounts: { accounts: [] },
     mobileViewport: false,
+    isIOSApp: false,
     railShortcuts: [],
     collapsed: true,
     compactOnly: false,
@@ -85,9 +86,11 @@ function fixture(options = {}) {
     onOpenHelp: () => calls.push(["help"]),
     setLogoutConfirmOpen: (next) => calls.push(["logout", next]),
     expandButtonRef: { current: null },
+    railKeyboardTriggerRef: { current: null },
     drawerRef: { current: null },
     onNew: () => calls.push(["new"]),
     onToggle: () => calls.push(["toggle"]),
+    onExpand: undefined,
     onOpenWorkspaceSearch: () => calls.push(["search"]),
     setSearchOpen: (value) =>
       calls.push(["local-search", typeof value === "function" ? value(false) : value]),
@@ -192,12 +195,25 @@ test("phone navigation keeps a direct Chat link and access to hidden workspace s
     railShortcuts: ["library", "projects"],
     path: "/library",
   });
-  assert.deepEqual(
-    controls(f.tree)
-      .filter(({ type }) => type === "Link")
-      .map(({ props }) => props.to),
-    ["/", "/library", "/projects", "/apps"],
+  const destinations = all(f.tree).find(
+    ({ props }) => props.className === "kova-sidebar-destinations",
   );
+  const more = all(f.tree).find(({ type }) => type === "details");
+  const links = (tree) =>
+    controls(tree)
+      .filter(({ type }) => type === "Link")
+      .map(({ props }) => props.to);
+  assert.deepEqual(links(destinations), ["/", "/library", "/projects"]);
+  assert.deepEqual(links(more), [
+    "/scheduled-tasks",
+    "/apps",
+    "/memory",
+    "/settings/general",
+    "/notifications",
+  ]);
+  assert.equal(more.props.open, undefined);
+  const paths = links(f.tree);
+  assert.equal(new Set(paths).size, paths.length, "each destination appears only once");
 });
 
 test("More never displays Work, including on the direct Work route", () => {
@@ -255,16 +271,20 @@ test("all chosen tools are configurable and Maps retains its release gate", () =
   );
 });
 
-test("Inbox is selectable only for an active mail connection", () => {
+test("Inbox is absent even with a saved shortcut and active mail connection", () => {
   const options = { railShortcuts: ["inbox", "library"] };
   const disconnected = fixture(options);
   const connected = fixture({ ...options, inboxAccounts: { accounts: [{ id: "mail" }] } });
-  const links = (f) => controls(f.find("Additional shortcuts")).map(({ props }) => props.to);
-  const hasInbox = (f) => f.deps.availableShortcuts.some((item) => item.id === "inbox");
-  assert.deepEqual(links(disconnected), ["/library"]);
-  assert.deepEqual(links(connected), ["/inbox", "/library"]);
-  assert.equal(hasInbox(connected), true);
-  assert.equal(hasInbox(disconnected), false);
+  for (const f of [disconnected, connected]) {
+    assert.deepEqual(
+      controls(f.find("Additional shortcuts")).map(({ props }) => props.to),
+      ["/library"],
+    );
+    assert.equal(
+      f.deps.availableShortcuts.some((item) => item.id === "inbox"),
+      false,
+    );
+  }
 });
 
 test("guest/auth and scheduling gates are unchanged and hidden expanded rail is inert", () => {
@@ -371,15 +391,19 @@ test("legacy Images is filtered without losing other stored choices", () => {
   assert.match(source, /<legend>Navigation items<\/legend>/);
 });
 
-test("every collapsed action is wrapped in the shared pointer-and-keyboard Tooltip primitive", () => {
+test("collapsed destinations use shared tooltips while the opener stays independently operable", () => {
   const f = fixture({
     railShortcuts: ["images", "discovery", "maps"],
     mapsReleaseApproved: true,
   });
   const wrappers = all(f.tree).filter(({ type }) => type === "RailTooltip");
-  // The account dropdown trigger owns its own focus and menu affordance.
+  // The account menu and WebKit-safe opener own their native event handling.
+  const opener = f.find("Expand sidebar");
+  assert.equal(opener.props.title, "Expand sidebar");
+  assert.equal(typeof opener.props.onPointerUp, "function");
   const navigationControls = controls(f.tree).filter(
-    ({ props }) => props["aria-label"] && props["aria-label"] !== "Account menu",
+    ({ props }) =>
+      props["aria-label"] && !["Account menu", "Expand sidebar"].includes(props["aria-label"]),
   );
   assert.equal(wrappers.length, navigationControls.length);
   for (const wrapper of wrappers) {
@@ -444,4 +468,29 @@ test("rail geometry has a single shared owner and expands touch controls without
   assert.equal(property(touch, "min-height"), "44px");
   dialog.walkRules((rule) => assert.ok(!rule.selector.includes(".kova-sidebar-rail")));
   assert.equal(fixture().find("Collapsed navigation").props["aria-label"], "Collapsed navigation");
+});
+
+test("collapsed rail explicitly opens rather than toggling a restored sidebar closed", () => {
+  let open = true;
+  let expansions = 0;
+  const f = fixture({
+    onExpand: () => {
+      expansions++;
+      open = true;
+    },
+    onToggle: () => (open = !open),
+  });
+  f.find("Expand sidebar").props.onClick({ detail: 1 });
+  assert.equal(expansions, 1);
+  assert.equal(open, true);
+});
+
+test("keyboard rail activation records the trigger for the committed sidebar focus handoff", () => {
+  const trigger = {};
+  const f = fixture();
+  f.find("Expand sidebar").props.onClick({ detail: 0, currentTarget: trigger });
+  assert.equal(f.deps.railKeyboardTriggerRef.current, trigger);
+  assert.deepEqual(f.calls, [["toggle"]]);
+  f.find("Expand sidebar").props.onClick({ detail: 1, currentTarget: trigger });
+  assert.equal(f.deps.railKeyboardTriggerRef.current, null);
 });

@@ -5,7 +5,6 @@ import { useComposerPluginConnections } from "./ComposerPluginList";
 import { composerPluginConnection } from "@/lib/composer-plugin-usage.mjs";
 import { CONNECTION_FLOWS, canReadConnection } from "@/integrations/connection-flows.mjs";
 import { MEMORY_SOURCES_CHANGED_EVENT } from "@/lib/memory-sources.mjs";
-import "./home-prompt-autocomplete.css";
 
 export default function HomePromptAutocomplete({
   owner,
@@ -46,7 +45,7 @@ export default function HomePromptAutocomplete({
         const body = await response.json();
         if (abort.signal.aborted || ticket !== request || !Array.isArray(body.memories)) return;
         const titles = body.memories
-          .slice(0, 40)
+          .slice(0, 80)
           .filter((item: { title?: unknown }) => typeof item?.title === "string")
           .map((item: { title: string }) => ({ title: item.title }));
         setMemory({ owner, titles });
@@ -84,7 +83,7 @@ export default function HomePromptAutocomplete({
     memory && memory.owner === owner ? memory.titles : [],
     connectedIds,
   );
-  if (!desktop || !suggestions.length) return null;
+  if (!desktop || draft.length === 0 || suggestions.length === 0) return null;
   return (
     <ul className="kova-home-autocomplete" aria-label="Prompt suggestions">
       {suggestions.map((suggestion) => (
@@ -102,8 +101,8 @@ export default function HomePromptAutocomplete({
               });
             }}
           >
-            <span>{suggestion.slice(0, draft.trimEnd().length)}</span>
-            {suggestion.slice(draft.trimEnd().length)}
+            <span>{suggestion.slice(0, draft.length)}</span>
+            {suggestion.slice(draft.length)}
           </button>
         </li>
       ))}

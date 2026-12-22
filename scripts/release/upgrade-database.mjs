@@ -515,7 +515,7 @@ export function rehearseUpgrade({
   let canonicalTableBaseline;
   let canonicalTableBytes;
   try {
-    supabase(["start", "-x", "studio,imgproxy,edge-runtime,logflare,vector,supavisor"]);
+    supabase(["start", "-x", "studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit"]);
     supabase(["db", "reset", "--local", "--no-seed"]);
     sql(
       historyAssertion(

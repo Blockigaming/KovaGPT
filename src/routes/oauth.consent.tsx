@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type { OAuthAuthorizationDetails, OAuthRedirect, Session } from "@supabase/supabase-js";
 import { resolveLegacyAuthContext } from "@/integrations/supabase/client";
@@ -273,7 +273,12 @@ function LegacyConsentRoute({ context }: { context: LegacyContext }) {
   }
 
   if (!authorization_id) {
-    return <Message title="Invalid request" body="Missing authorization_id." />;
+    return (
+      <Message
+        title="Invalid request"
+        body="This link is incomplete. Start again from the app that asked for access."
+      />
+    );
   }
 
   if (!sessionLoaded) {
@@ -439,7 +444,11 @@ function scopeLabel(scope: string) {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex min-h-screen w-full items-center justify-center bg-background px-4 py-10 text-foreground">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="flex min-h-screen w-full items-center justify-center bg-background px-4 py-10 text-foreground"
+    >
       <div className="w-full max-w-[440px] rounded-3xl border border-border bg-card p-8 shadow-2xl">
         {children}
       </div>
@@ -452,6 +461,9 @@ function Message({ title, body }: { title: string; body: string }) {
     <Shell>
       <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
       <p className="mt-2 text-sm text-muted-foreground">{body}</p>
+      <Link to="/" className="mt-6 inline-block text-sm underline">
+        Back to KovaGPT
+      </Link>
     </Shell>
   );
 }

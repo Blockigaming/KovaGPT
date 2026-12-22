@@ -47,7 +47,14 @@ test("dark workspace dims behind Search chats and Settings and clears on close",
   );
   const background = phonePalette ? "rgb(17, 17, 17)" : "rgb(25, 25, 25)";
   const themeColor = phonePalette ? "#111111" : "#191919";
-  const canvas = page.locator(".kova-chat-main");
+  // The startup shell has the same canvas color but is intentionally inert.
+  // Hydration does not mean the authenticated workspace can receive shortcuts.
+  const workspace = page.locator('.kova-assistant[data-sidebar-ready="true"]');
+  const canvas = workspace.locator(".kova-chat-main");
+  await expect(workspace).toBeVisible();
+  await expect(page.locator(".kova-auth-authority-loading[open]")).toHaveCount(0);
+  await expect(page.locator("[data-kova-home-startup]")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeEditable();
   await expect(canvas).toHaveCSS("background-color", background);
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", themeColor);
 

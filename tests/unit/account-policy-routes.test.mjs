@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 import { makeAccountLifecycleHandlers } from "../../src/lib/account-lifecycle-handlers.mjs";
+import { readResponseBytesBounded } from "../../src/lib/endpoint-reliability.mjs";
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
 const ATTEMPT = "22222222-2222-4222-8222-222222222222";
@@ -197,6 +198,7 @@ async function workerRouteFixture({ secret = WORKER_SECRET, failBatch = false } 
   const { Route } = await loadTs("src/routes/api/internal/account-deletions.ts", {
     createFileRoute: () => (configuration) => configuration,
     timingSafeEqualText: (supplied, expected) => supplied === expected,
+    readResponseBytesBounded,
     runtimeEnv: (name) => {
       envNames.push(name);
       return name === "ACCOUNT_DELETION_WORKER_SECRET" ? secret : undefined;
@@ -216,7 +218,7 @@ async function workerRouteFixture({ secret = WORKER_SECRET, failBatch = false } 
         request: new Request("https://kova.example/api/internal/account-deletions", {
           method: "POST",
           headers: { Authorization: `Bearer ${token}`, ...headers },
-          ...(body === undefined ? {} : { body }),
+          ...(body === undefined ? {} : { body, duplex: "half" }),
         }),
       }),
   };
@@ -249,6 +251,49 @@ test("authorized empty worker request invokes one fixed batch and reports only s
   assert.deepEqual(f.calls, [[]]);
   assert.deepEqual(await response.json(), { ok: true, attempted: 0, completed: 0, pending: 0 });
   assert.equal(f.Route.server.handlers.GET, undefined);
+});
+
+test("worker accepts an actually empty HTTP adapter stream, with or without content length", async () => {
+  for (const headers of [{}, { "Content-Length": "0" }]) {
+    const f = await workerRouteFixture();
+    const body = new ReadableStream({
+      start(controller) {
+        controller.close();
+      },
+    });
+    const response = await f.run({ body, headers });
+    assert.equal(response.status, 200);
+    assert.deepEqual(f.calls, [[]]);
+    assert.deepEqual(await response.json(), { ok: true, attempted: 0, completed: 0, pending: 0 });
+  }
+});
+
+test("worker rejects nonempty, failed, or length-mismatched streams without dispatch", async () => {
+  for (const content of [" ", "{}", "\uFEFF"]) {
+    const f = await workerRouteFixture();
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(content));
+        controller.close();
+      },
+    });
+    assert.equal((await f.run({ body, headers: { "Content-Length": "0" } })).status, 400);
+    assert.deepEqual(f.calls, []);
+  }
+  const failed = await workerRouteFixture();
+  const body = new ReadableStream({
+    start(controller) {
+      controller.error(new Error("private adapter failure"));
+    },
+  });
+  const response = await failed.run({ body });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: "worker_body_not_allowed" });
+  assert.deepEqual(failed.calls, []);
+
+  const declared = await workerRouteFixture();
+  assert.equal((await declared.run({ headers: { "Content-Length": "1" } })).status, 400);
+  assert.deepEqual(declared.calls, []);
 });
 
 test("worker failures neither leak raw errors nor claim successful deletion", async () => {

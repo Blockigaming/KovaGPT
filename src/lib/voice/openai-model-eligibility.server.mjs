@@ -1,9 +1,12 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { HOSTED_MODEL_MAP } from "../kova-foundation-models.mjs";
 
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
 const RECORD_ID = /^[A-Za-z0-9._:-]{1,200}$/u;
 const RECEIPT = /^([A-Za-z0-9_-]{1,1800})\.([A-Za-z0-9_-]{43})$/u;
-const APPROVED_HOSTED_MODELS = new Set(["kova-xenon-5", "kova-neon-4.6", "kova-argon-4.6"]);
+// Legacy receipts retain their original provider identity. New hosted chat
+// receipts identify the actual OpenAI foundation, not the historical transport.
+const LEGACY_OPENROUTER_MODELS = new Set(["kova-xenon-5", "kova-neon-4.6", "kova-argon-4.6"]);
 
 function configuredModels(raw) {
   if (typeof raw !== "string" || raw.length > 4096) return null;
@@ -36,7 +39,7 @@ export function voiceModelPolicy(env) {
     (openaiPresent || hostedPresent) &&
     models instanceof Set &&
     hostedModels instanceof Set &&
-    [...hostedModels].every((model) => APPROVED_HOSTED_MODELS.has(model)) &&
+    [...hostedModels].every((model) => Object.hasOwn(HOSTED_MODEL_MAP, model)) &&
     typeof secret === "string" &&
     Buffer.byteLength(secret, "utf8") >= 32;
   if (!valid) return { valid: false, models: new Set(), hostedModels: new Set() };
@@ -46,12 +49,22 @@ export function voiceModelPolicy(env) {
 export function eligibleVoiceModel(policy, { provider, modelId } = {}) {
   if (policy?.valid !== true || typeof modelId !== "string" || !MODEL_ID.test(modelId))
     return false;
-  if (provider === "openai" || provider === "azure_openai")
-    return policy.models instanceof Set && policy.models.has(modelId);
+  if (provider === "openai" || provider === "azure_openai") {
+    if (policy.models instanceof Set && policy.models.has(modelId)) return true;
+    // Existing hosted-alias approvals apply to their exact current OpenAI
+    // foundations, never Azure deployments or a different alias's foundation.
+    return (
+      provider === "openai" &&
+      policy.hostedModels instanceof Set &&
+      [...policy.hostedModels].some(
+        (alias) => Object.hasOwn(HOSTED_MODEL_MAP, alias) && HOSTED_MODEL_MAP[alias] === modelId,
+      )
+    );
+  }
   return (
     provider === "openrouter" &&
     policy.hostedModels instanceof Set &&
-    APPROVED_HOSTED_MODELS.has(modelId) &&
+    LEGACY_OPENROUTER_MODELS.has(modelId) &&
     policy.hostedModels.has(modelId)
   );
 }

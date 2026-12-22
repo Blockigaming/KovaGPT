@@ -13,7 +13,11 @@ const modules = {
   "./ResponseSourceIcon": { ResponseSourceIcon: "response-source-icon" },
   "@/lib/browser-activity-contract.mjs": browserActivity,
   "@/assets/plugins/github.svg": { default: "github.svg" },
-  react: { useMemo: (fn) => fn(), useState: (value) => [value, () => {}] },
+  react: {
+    useMemo: (fn) => fn(),
+    useState: (value) => [value, () => {}],
+    useId: () => "fixture-source-groups",
+  },
   "react/jsx-runtime": { jsx, jsxs: jsx },
   "lucide-react": Object.fromEntries(
     [

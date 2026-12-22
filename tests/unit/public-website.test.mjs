@@ -5,11 +5,8 @@ import {
   PUBLIC_WEBSITE_PAGE_BY_PATH,
   PUBLIC_WEBSITE_FOOTER,
 } from "../../src/lib/public-website-catalog.mjs";
-import {
-  PUBLIC_WEBSITE_ROUTE_INDEX,
-  PUBLIC_WEBSITE_ROUTE_BY_PATH,
-  PUBLIC_WEBSITE_INDEXABLE_PATHS,
-} from "../../src/lib/public-website-route-index.mjs";
+import * as teamBillingPolicy from "../../src/lib/team-billing-policy.mjs";
+import * as workplaceOfferings from "../../src/lib/workplace-offerings.mjs";
 import { isPublicIndexableRoute, robotsDirectiveForRoute } from "../../src/lib/seo-policy.mjs";
 import {
   createHookHarness,
@@ -17,19 +14,8 @@ import {
   elements,
   loadUiModule,
   settle,
+  text,
 } from "../helpers/ui-state-harness.mjs";
-
-test("lightweight route metadata exactly matches the lazy article catalog", () => {
-  assert.deepEqual(
-    PUBLIC_WEBSITE_ROUTE_INDEX,
-    PUBLIC_WEBSITE_PAGES.map(({ path, title, indexable }) => ({ path, title, indexable })),
-  );
-  assert.equal(PUBLIC_WEBSITE_ROUTE_BY_PATH.size, PUBLIC_WEBSITE_PAGES.length);
-  assert.deepEqual(
-    PUBLIC_WEBSITE_INDEXABLE_PATHS,
-    PUBLIC_WEBSITE_PAGES.filter((page) => page.indexable).map((page) => page.path),
-  );
-});
 
 test("public information has distinct content, valid paths, honest status, and controlled indexing", () => {
   assert.ok(PUBLIC_WEBSITE_PAGES.length >= 100);
@@ -95,6 +81,8 @@ function planFixture(summaryRead, signedIn = true) {
         }),
       },
       "@/lib/capability-registry": { CAPABILITY_REGISTRY: { plans } },
+      "@/lib/team-billing-policy.mjs": teamBillingPolicy,
+      "@/lib/workplace-offerings.mjs": workplaceOfferings,
       "@/utils/payments.functions": { getSubscriptionSummary: "summary" },
       "@/components/ui/dialog": {
         Dialog: "Dialog",
@@ -197,4 +185,32 @@ test("an unavailable summary fails closed and can be retried", async () => {
   f.click();
   await settle();
   assert.equal(f.checkouts.length, 0);
+});
+
+test("workplace plans display the shared price and conditional credit allocation", () => {
+  const f = planFixture(async () => ({}), false);
+  elements(
+    f.render(),
+    (node) => node.type === "button" && node.props.children === "Business and Enterprise",
+  )[0].props.onClick();
+  const tree = f.render();
+  assert.match(text(tree), /\$\s*20\s*\/seat\/month/);
+  assert.match(text(tree), /\$100–\$10,000/);
+  assert.match(text(tree), /do not roll over/);
+  assert.equal(
+    elements(tree, (node) => node.type === "Link" && node.props.to === "/team").length,
+    1,
+  );
+  assert.match(text(tree), /Planned Business capabilities/);
+  assert.match(text(tree), /Planned Enterprise capabilities/);
+  assert.match(text(tree), /Everything in Business, plus:/);
+  assert.equal(elements(tree, (node) => node.type === "details").length, 0);
+  for (const benefit of [
+    ...workplaceOfferings.WORKPLACE_REQUIREMENTS,
+    ...workplaceOfferings.ENTERPRISE_REQUIREMENTS,
+  ]) {
+    assert.ok(text(tree).includes(benefit), benefit);
+  }
+  assert.equal(elements(tree, (node) => node.type === "Check").length, 22);
+  assert.deepEqual(f.redirects, []);
 });

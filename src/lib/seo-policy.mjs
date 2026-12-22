@@ -1,7 +1,7 @@
 import {
   PUBLIC_WEBSITE_INDEXABLE_PATHS,
-  PUBLIC_WEBSITE_ROUTE_INDEX,
-} from "./public-website-route-index.mjs";
+  PUBLIC_WEBSITE_NOINDEX_PATHS,
+} from "./public-website-paths.mjs";
 
 // Store shared path prefixes once, preserving the exact route registry.
 function prefixedPaths(prefix, slugs) {
@@ -417,7 +417,6 @@ const PUBLIC_ECOSYSTEM_PATHS = Object.freeze([
 const PUBLIC_SITEMAP_ENTRIES = Object.freeze(
   [
     { path: "/", changefreq: "weekly", priority: "1.0" },
-    { path: "/images", changefreq: "weekly", priority: "0.8" },
     { path: "/pricing", changefreq: "monthly", priority: "0.8" },
     { path: "/modes", changefreq: "monthly", priority: "0.6" },
     { path: "/status", changefreq: "weekly", priority: "0.3" },
@@ -738,7 +737,7 @@ const PUBLIC_INDEXABLE_PATHS = new Set([
 ]);
 const PUBLIC_FOLLOWABLE_NOINDEX_PATHS = new Set([
   ...PUBLIC_REVIEW_PATHS,
-  ...PUBLIC_WEBSITE_ROUTE_INDEX.filter((page) => !page.indexable).map((page) => page.path),
+  ...PUBLIC_WEBSITE_NOINDEX_PATHS,
   "/login",
   "/signup",
 ]);

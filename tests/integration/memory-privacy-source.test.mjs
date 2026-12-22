@@ -65,9 +65,13 @@ test("Temporary Chat enforces clean or personalized context without new memory",
   assert.match(chatApi, /temporaryContext === "personalized"/);
   assert.match(chatApi, /const personalContext = usesExistingContext \? user : undefined/);
   assert.match(chatApi, /usesExistingContext && personality/);
-  assert.match(chatApi, /temporary: !usesExistingContext/);
+  assert.match(
+    chatApi,
+    /if \(auth && personalContext\?\.rememberAcross === true && usesExistingContext\) \{[\s\S]*?readAccountMemorySummary\(auth, signal\)/,
+  );
+  assert.match(chatApi, /formatAccountMemoryBlock\(summary\.text, true, usesExistingContext\)/);
   assert.match(toolGate, /auth &&\s*usesExistingContext/);
-  assert.match(toolGate, /getGoogleToolContext\(auth\.userId\)/);
+  assert.match(toolGate, /getGoogleToolContext\(auth\.userId,\s*\{/);
   assert.match(chatApi, /buildUserContextBlock\(personalContext \?\? \{\}\)/);
   assert.match(page, /if \(!active \|\| active\.temporary\) return/);
   assert.match(chatStore, /memoryStartIndex: active\.messages\.length/);
@@ -89,7 +93,7 @@ test("Temporary Chat enforces clean or personalized context without new memory",
     conversionStart,
   );
   const retryCancellation = page.indexOf(
-    "if (!active?.temporary || isStreaming || retryTimerRef.current !== null) return;",
+    "window.clearTimeout(retryTimerRef.current)",
     conversionStart,
   );
   assert.ok(

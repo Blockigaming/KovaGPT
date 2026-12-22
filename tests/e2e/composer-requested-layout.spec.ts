@@ -19,10 +19,7 @@ async function start(page: Parameters<typeof fixture>[0], empty = false) {
   await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeEnabled();
 }
 
-async function openResource(
-  page: Parameters<typeof fixture>[0],
-  name: "Choose project" | "Files" | "Plugins",
-) {
+async function openResource(page: Parameters<typeof fixture>[0], name: "Choose project" | "Files") {
   const trigger = await composerResourceTrigger(page, name);
   const inAttachMenu = await trigger.evaluate(
     (element) => !!element.closest(".spec400-attach-menu"),
@@ -139,11 +136,16 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   const menu = await openComposerAddMenu(page);
   const mobile = page.viewportSize()!.width < 1024;
   const buttons = menu.locator(".kova-composer-quick-menu > button");
-  await expect(buttons).toHaveCount(mobile ? 8 : 6);
+  await expect(buttons).toHaveCount(9);
+  await expect(menu.locator(".kova-composer-plugin")).toHaveCount(0);
+  await expect(buttons.last().locator("small")).toHaveText("Explain with a more visual approach");
   for (const [index, name] of [
     "Add photos & files",
     "Add from Library",
     "Create an image",
+    "Create document",
+    "Create presentation",
+    "Create spreadsheet",
     "Web search",
     "Work in a project",
     "Drawing",
@@ -159,10 +161,19 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
       return Math.abs(menuBox.width - composerBox.width);
     })
     .toBeLessThan(3);
+  if (mobile) {
+    await expect
+      .poll(async () => {
+        const box = await menu.boundingBox();
+        return box ? Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2) : Infinity;
+      })
+      .toBeLessThan(2);
+  }
+  await expect(menu.getByRole("button", { name: /set a goal/i })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("requested-menu.png"), animations: "disabled" });
 });
 
-test("requested: empty project, plugin and file pickers contain no sample records", async ({
+test("requested: project and file pickers contain no sample records or plugin picker", async ({
   page,
 }) => {
   await start(page, true);
@@ -187,11 +198,9 @@ test("requested: empty project, plugin and file pickers contain no sample record
   await expect(files.locator(".kova-composer-library button")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(files).toBeHidden();
-  await openResource(page, "Plugins");
-  const plugins = page.getByRole("dialog", { name: "Choose plugins", exact: true });
-  await expect(plugins).toContainText("No connected plugins.");
-  await expect(plugins.locator(".kova-composer-plugin")).toHaveCount(0);
-  await expect(plugins).not.toContainText("Recommended plugins");
+  await expect(page.getByRole("button", { name: "Plugins", exact: true })).toHaveCount(0);
+  const menu = await openComposerAddMenu(page);
+  await expect(menu.getByRole("button", { name: "Connect plugins", exact: true })).toHaveCount(0);
 });
 
 test("opening Choose project uses the prefetched list", async ({ page }) => {
@@ -238,48 +247,135 @@ test("opening Choose project uses the prefetched list", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("requested: connected plugin rows come only from current account status", async ({ page }) => {
+test("selected project stays removable through resource row and keyboard changes", async ({
+  page,
+}) => {
+  await start(page);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await input.fill("Keep this project draft");
+  await openResource(page, "Choose project");
+  const picker = page.getByRole("dialog", { name: "Choose project", exact: true });
+  await picker.getByRole("button", { name: "Add project Review project" }).click();
+  await expect(picker).toBeHidden();
+  const removeProject = page.getByRole("button", { name: "Remove project Review project" });
+  const resources = page.getByRole("group", { name: "Chat resources", exact: true });
+  await expect(removeProject).toBeVisible();
+  const phoneLayout = await page.evaluate(
+    () =>
+      matchMedia("(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)")
+        .matches,
+  );
+  if (phoneLayout) {
+    const target = (await removeProject.boundingBox())!;
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    await page.getByLabel("Choose files", { exact: true }).setInputFiles({
+      name: "Project keyboard notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Keep this attachment while changing project context."),
+    });
+    const attachment = page.getByRole("button", {
+      name: "Remove Project keyboard notes.txt",
+      exact: true,
+    });
+    await expect(attachment).toBeVisible();
+    await input.click();
+    await expect(input).toBeFocused();
+    const originalViewport = await page.evaluate(() => {
+      const visual = window.visualViewport!;
+      const original = { height: visual.height, offsetTop: visual.offsetTop };
+      Object.defineProperties(visual, {
+        height: { configurable: true, value: Math.max(180, innerHeight - 300) },
+        offsetTop: { configurable: true, value: 0 },
+      });
+      visual.dispatchEvent(new Event("resize"));
+      visual.dispatchEvent(new Event("scroll"));
+      return original;
+    });
+    await expect(page.locator(".kova-assistant")).toHaveAttribute("data-keyboard-open", "true");
+    await expect(resources).toBeHidden();
+    await expect(removeProject).toBeVisible();
+    const visibleViewport = await page.evaluate(() => ({
+      x: visualViewport!.offsetLeft,
+      y: visualViewport!.offsetTop,
+      width: visualViewport!.width,
+      height: visualViewport!.height,
+    }));
+    for (const control of [input, removeProject, page.getByTestId("send-button")]) {
+      const box = (await control.boundingBox())!;
+      if (control !== input) {
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+      expect(box.x).toBeGreaterThanOrEqual(visibleViewport.x - 1);
+      expect(box.y).toBeGreaterThanOrEqual(visibleViewport.y - 1);
+      expect(box.x + box.width).toBeLessThanOrEqual(visibleViewport.x + visibleViewport.width + 1);
+      expect(box.y + box.height).toBeLessThanOrEqual(
+        visibleViewport.y + visibleViewport.height + 1,
+      );
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
+    await removeProject.click();
+    await expect(removeProject).toHaveCount(0);
+    await expect(input).toHaveValue("Keep this project draft");
+    await page.evaluate(({ height, offsetTop }) => {
+      const visual = window.visualViewport!;
+      Object.defineProperties(visual, {
+        height: { configurable: true, value: height },
+        offsetTop: { configurable: true, value: offsetTop },
+      });
+      visual.dispatchEvent(new Event("resize"));
+      visual.dispatchEvent(new Event("scroll"));
+    }, originalViewport);
+    await expect(resources).toBeVisible();
+    await expect(attachment).toBeVisible();
+    await attachment.click();
+  } else {
+    await removeProject.click();
+    await expect(removeProject).toHaveCount(0);
+    await expect(input).toHaveValue("Keep this project draft");
+  }
+
+  await openResource(page, "Choose project");
+  await picker.getByRole("button", { name: "Add project Review project" }).click();
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"choices":[{"delta":{"content":"Project context retained."}}]}\n\ndata: [DONE]\n\n',
+    }),
+  );
+  await page.getByTestId("send-button").click();
+  await expect(page.getByText("Project context retained.", { exact: true })).toBeVisible();
+  await expect(resources).toBeHidden();
+  await expect(removeProject).toBeVisible();
+  await removeProject.click();
+  await expect(removeProject).toHaveCount(0);
+});
+
+test("requested: connection requests submit from ordinary text without choosing a plugin", async ({
+  page,
+}) => {
   await fixture(page, "dark", true);
-  await page.route("**/api/google/status", (route) =>
-    route.fulfill({
-      json: {
-        configured: true,
-        connected: true,
-        state: "connected",
-        has: { gmail: true, gmailWrite: false, drive: true, calendar: false, calendarWrite: false },
-      },
-    }),
-  );
-  await page.route("**/api/integrations/accounts", (route) =>
-    route.fulfill({
-      json: {
-        configuredProviders: [{ id: "notion" }],
-        accounts: [
-          {
-            id: "fixture-notion",
-            user_id: owner,
-            provider_id: "notion",
-            status: "connected",
-            granted_scopes: [],
-            token_expires_at: null,
-            deleted_at: null,
-          },
-        ],
-      },
-    }),
-  );
+  let sent: Record<string, unknown> | undefined;
+  await page.route("**/api/chat", async (route) => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"choices":[{"delta":{"content":"The connected search request reached the planner."}}]}\n\ndata: [DONE]\n\n',
+    });
+  });
   await page.goto("/");
   await waitForKovaHydration(page);
-  await openResource(page, "Plugins");
-  const plugins = page.getByRole("dialog", { name: "Choose plugins", exact: true });
-  await expect(plugins.locator(".kova-composer-plugin")).toHaveCount(3);
-  for (const name of ["Gmail", "Google Drive", "Notion"])
-    await expect(plugins.locator(".kova-composer-plugin").filter({ hasText: name })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Plugins", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Selected plugins" })).toHaveCount(0);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT" });
+  await input.fill("Find the release pull requests in GitHub.");
+  await page.getByTestId("send-button").click();
   await expect(
-    plugins.locator(".kova-composer-plugin").filter({ hasText: "Google Calendar" }),
-  ).toHaveCount(0);
-  await plugins.getByRole("button", { name: "Gmail", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Remove plugin Gmail" })).toBeVisible();
+    page.getByText("The connected search request reached the planner.", { exact: true }),
+  ).toBeVisible();
+  expect(sent?.connectorIds).toEqual([]);
+  expect(JSON.stringify(sent?.messages)).toContain("Find the release pull requests in GitHub.");
 });
 
 test("requested: drawing supports history, discard, PNG attachments and Excalidraw file exchange", async ({
@@ -365,7 +461,7 @@ test("requested: drawing supports history, discard, PNG attachments and Excalidr
     buffer: scene,
   });
   await expect(
-    page.getByRole("button", { name: `Inspect ${sceneFile}.extracted.txt`, exact: true }),
+    page.getByRole("button", { name: `Inspect ${sceneFile}`, exact: true }),
   ).toBeVisible();
 });
 

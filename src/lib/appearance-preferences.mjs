@@ -57,6 +57,56 @@ export function appearanceValues(settings) {
   };
 }
 
+/** Turns an rgb()/rgba() or hex color string into #rrggbb, or "" when it can't. */
+export function colorToHex(color) {
+  const value = String(color ?? "").trim();
+  const hex = value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) {
+    const digits =
+      hex[1].length === 3 ? [...hex[1]].map((digit) => digit + digit).join("") : hex[1];
+    return `#${digits.toLowerCase()}`;
+  }
+  const rgb = value.match(
+    /^rgba?\(\s*(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)(?:\s*[,/]\s*(\d*\.?\d+%?))?\s*\)$/i,
+  );
+  if (!rgb) return "";
+  if (rgb[4] !== undefined && parseFloat(rgb[4]) === 0) return "";
+  return `#${rgb
+    .slice(1, 4)
+    .map((part) =>
+      Math.max(0, Math.min(255, Math.round(Number(part))))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+/**
+ * Reads the color a theme token shows right now, as #rrggbb, so the color
+ * pickers in Appearance start from the real color instead of a placeholder.
+ */
+export function currentThemeColor(root, token) {
+  const view = root?.ownerDocument?.defaultView;
+  if (!view) return "";
+  const probe = root.ownerDocument.createElement("span");
+  probe.style.color = `var(--${token})`;
+  probe.style.display = "none";
+  root.appendChild(probe);
+  const computed = view.getComputedStyle(probe).color;
+  probe.remove();
+  const direct = colorToHex(computed);
+  if (direct) return direct;
+  const canvas = root.ownerDocument.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext?.("2d", { willReadFrequently: true });
+  if (!context || !view.CSS?.supports?.("color", computed)) return "";
+  context.fillStyle = computed;
+  context.fillRect(0, 0, 1, 1);
+  const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+  return alpha === 0 ? "" : colorToHex(`rgb(${red}, ${green}, ${blue})`);
+}
+
 function luminance(color) {
   const channels = [1, 3, 5].map((offset) => parseInt(color.slice(offset, offset + 2), 16) / 255);
   const linear = channels.map((value) =>
@@ -71,6 +121,59 @@ export function readableTextColor(background, foreground) {
   const text = luminance(foreground) + 0.05;
   if (Math.max(surface, text) / Math.min(surface, text) >= 4.5) return foreground;
   return surface / 0.05 >= 1.05 / surface ? "#000000" : "#ffffff";
+}
+
+function contrast(first, second) {
+  const a = luminance(first) + 0.05;
+  const b = luminance(second) + 0.05;
+  return Math.max(a, b) / Math.min(a, b);
+}
+
+function mix(color, target, amount) {
+  return `#${[1, 3, 5]
+    .map((offset) => {
+      const from = parseInt(color.slice(offset, offset + 2), 16);
+      const to = parseInt(target.slice(offset, offset + 2), 16);
+      return Math.round(from + (to - from) * amount)
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+}
+
+/**
+ * Keeps an accent's hue but darkens it on a light page (or lightens it on a
+ * dark one) until text in that color reads at 4.5:1, so a yellow accent does
+ * not leave highlighted words yellow on white.
+ */
+export function readableAccentText(accent, background) {
+  if (!/^#[0-9a-f]{6}$/i.test(accent) || !/^#[0-9a-f]{6}$/i.test(background)) return accent;
+  const target = luminance(background) > 0.18 ? "#000000" : "#ffffff";
+  for (let step = 0; step <= 20; step += 1) {
+    const color = mix(accent.toLowerCase(), target, step / 20);
+    if (contrast(color, background) >= 4.5) return color;
+  }
+  return target;
+}
+
+// Gray rows and cards that accent-colored text and links sit on in each mode.
+const LIGHT_TEXT_SURFACES = ["#ffffff", "#e8e8e8"];
+const DARK_TEXT_SURFACES = ["#191919", "#303030", "#3d3d3d"];
+
+/**
+ * The accent as text (links, a selected chip) on every surface it appears on,
+ * including a chip tinted 15% with the accent itself, at 4.5:1 on all of them.
+ */
+function readableAccentOnSurfaces(accent, surfaces) {
+  if (!/^#[0-9a-f]{6}$/i.test(accent)) return accent;
+  const color = accent.toLowerCase();
+  const all = surfaces.flatMap((surface) => [surface, mix(surface, color, 0.15)]);
+  const target = luminance(surfaces[0]) > 0.18 ? "#000000" : "#ffffff";
+  for (let step = 0; step <= 20; step += 1) {
+    const candidate = mix(color, target, step / 20);
+    if (all.every((surface) => contrast(candidate, surface) >= 4.5)) return candidate;
+  }
+  return target;
 }
 
 const textSurfaces = [
@@ -91,6 +194,15 @@ function applyReadableColors(root, values) {
       root.style.setProperty(`--${token}`, values.interfaceColors[token]);
     else root.style.removeProperty(`--${token}`);
   }
+  if (values.interfaceAccent) {
+    // The accent is the button color in light and dark mode alike, so its text
+    // color comes from the accent itself. Reading the current theme's text
+    // color kept white text on a yellow accent after a switch to light mode.
+    root.style.setProperty(
+      "--primary-foreground",
+      readableTextColor(values.interfaceAccent, "#ffffff"),
+    );
+  }
   if (!computed || !(Object.keys(values.interfaceColors).length || values.interfaceAccent)) return;
 
   for (const [surface, foreground] of textSurfaces) {
@@ -101,6 +213,7 @@ function applyReadableColors(root, values) {
       !(surface === "primary" && values.interfaceAccent)
     )
       continue;
+    if (surface === "primary" && values.interfaceAccent) continue;
     const background = computed.getPropertyValue(`--${surface}`).trim();
     const color = computed.getPropertyValue(`--${foreground}`).trim();
     const readable = readableTextColor(background, color);
@@ -141,8 +254,32 @@ export function applyReadingPreferences(root, settings) {
       "--kova-message-accent-text",
       readableTextColor(values.interfaceAccent, "#ffffff"),
     );
+    const custom = values.interfaceColors.background;
+    const surfaces = ["card", "secondary", "muted", "accent"]
+      .map((key) => values.interfaceColors[key])
+      .filter((color) => /^#[0-9a-f]{6}$/i.test(color ?? ""));
+    // Highlighted words and accent-colored text sit on the page, gray cards
+    // (the appearance preview) and accent-tinted chips alike.
+    const light = readableAccentOnSurfaces(
+      values.interfaceAccent,
+      custom ? [custom, ...surfaces] : [...LIGHT_TEXT_SURFACES, ...surfaces],
+    );
+    const dark = readableAccentOnSurfaces(
+      values.interfaceAccent,
+      custom ? [custom, ...surfaces] : [...DARK_TEXT_SURFACES, ...surfaces],
+    );
+    root.style.setProperty("--kova-reading-accent-light", light);
+    root.style.setProperty("--kova-reading-accent-dark", dark);
+    root.style.setProperty("--kova-primary-text-light", light);
+    root.style.setProperty("--kova-primary-text-dark", dark);
+    root.dataset.kovaAccent = "custom";
   } else {
+    root.style.removeProperty("--kova-primary-text-light");
+    root.style.removeProperty("--kova-primary-text-dark");
+    delete root.dataset.kovaAccent;
     root.style.removeProperty("--kova-message-accent-text");
+    root.style.removeProperty("--kova-reading-accent-light");
+    root.style.removeProperty("--kova-reading-accent-dark");
   }
   applyReadableColors(root, values);
   root.style.setProperty("--kova-reading-size", `${values.readingSize}px`);

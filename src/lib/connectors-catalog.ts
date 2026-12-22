@@ -23,7 +23,9 @@ export type ConnectorCategory =
   | "Communication"
   | "Notes & Docs"
   | "Social & Media"
-  | "Development";
+  | "Development"
+  | "Finance"
+  | "Health & Fitness";
 
 export type ConnectorItem = {
   id: string;
@@ -57,7 +59,7 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
     id: "etoro",
     label: "eToro",
     description: "Read real-account portfolio value, cash balance, and unrealized P&L.",
-    category: "Productivity",
+    category: "Finance",
     status: "setup_required",
     domain: "etoro.com",
   },
@@ -106,7 +108,7 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
     id: "interactive-brokers",
     label: "Interactive Brokers (IBKR)",
     description: "Read open positions from your selected Activity Flex report.",
-    category: "Productivity",
+    category: "Finance",
     status: "setup_required",
     domain: "interactivebrokers.com",
   },
@@ -122,7 +124,7 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
     id: "sp-global",
     label: "S&P Global",
     description: "Find companies by name with licensed S&P Capital IQ API access.",
-    category: "Productivity",
+    category: "Finance",
     status: "setup_required",
     domain: "spglobal.com",
   },
@@ -138,7 +140,7 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
     id: "webull",
     label: "Webull",
     description: "List account types available to your Webull OpenAPI app.",
-    category: "Productivity",
+    category: "Finance",
     status: "setup_required",
     domain: "webull.com",
   },
@@ -153,9 +155,8 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
   {
     id: "oura",
     label: "Oura",
-    description:
-      "Health integration code exists. Developer eligibility and production credentials are required.",
-    category: "Productivity",
+    description: "Read sleep, readiness, activity, and stress trends from your Oura Ring.",
+    category: "Health & Fitness",
     status: "setup_required",
     domain: "ouraring.com",
   },
@@ -163,7 +164,7 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
     id: "apple-health",
     label: "Apple Health",
     description: "Read approved HealthKit trends on the KovaGPT Health iOS app.",
-    category: "Productivity",
+    category: "Health & Fitness",
     status: "planned",
     domain: "apple.com",
   },
@@ -172,7 +173,7 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
     label: "Android Health Connect",
     description:
       "Read approved steps, sleep, and heart-rate trends on the KovaGPT Health Android app.",
-    category: "Productivity",
+    category: "Health & Fitness",
     status: "planned",
     domain: "android.com",
   },
@@ -1649,7 +1650,7 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
     id: "plaid",
     label: "Plaid",
     description: "Reference connected financial account summaries.",
-    category: "Productivity",
+    category: "Finance",
     status: "setup_required",
     domain: "plaid.com",
   },

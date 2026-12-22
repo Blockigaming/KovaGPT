@@ -151,3 +151,89 @@ test("waterfalls preserve signed changes and range charts require ordered bounds
   assert.equal(parseChartSpec('{"type":"range","data":[{"low":5,"high":4}]}'), null);
   assert.equal(parseChartSpec('{"type":"range","data":[{"low":4,"high":5}]}')?.type, "range");
 });
+
+test("a missing chart closing fence never exposes JSON or swallows the explanation", () => {
+  const spec = {
+    type: "diverging-bar",
+    title: "Sample comparison",
+    xKey: "topic",
+    keys: ["Alpha", "Beta"],
+    colors: ["#3b82f6", "#ef4444"],
+    data: [{ topic: "One", Alpha: -2, Beta: 3 }],
+  };
+  const prefix = "Before\n\n" + "\x60\x60\x60kova-chart\n";
+  const explanation = "\n**How to read it:** These values are illustrative.";
+  for (const suffix of ["", "\n\x60\x60\x60\n"]) {
+    assert.deepEqual(extractCharts(prefix + JSON.stringify(spec) + explanation + suffix), [
+      { kind: "text", value: "Before\n\n" },
+      { kind: "chart", spec },
+      { kind: "text", value: explanation + (suffix ? "\n" : "") },
+    ]);
+  }
+});
+
+test("partial and invalid reserved chart blocks show a status instead of raw JSON", () => {
+  const fence = "\x60\x60\x60kova-chart\n";
+  assert.deepEqual(extractCharts(fence + '{"type":"bar","data":['), [
+    { kind: "chart-unavailable" },
+  ]);
+  assert.deepEqual(
+    extractCharts(fence + '{"type":"bar","data":[{"x":{"invalid":1}}]}\n\x60\x60\x60'),
+    [{ kind: "chart-unavailable" }],
+  );
+  const spec = { type: "bar", data: [{ name: 'Braces } and "quoted" text', value: 2 }] };
+  assert.deepEqual(extractCharts(fence + JSON.stringify(spec)), [{ kind: "chart", spec }]);
+});
+
+test("an unclosed chart preserves the next chart and interactive block boundaries", async () => {
+  const { splitInteractiveContent } = await import("../../src/lib/interactive-ui.mjs");
+  const fence = "`".repeat(3);
+  const first = { type: "bar", title: "First", data: [{ name: "A", value: 4 }] };
+  const second = { type: "bar", title: "Second", data: [{ name: "A", value: 8 }] };
+  const prefix = `${fence}kova-chart\n${JSON.stringify(first)}\n\nExplanation.\n\n`;
+  const nextChart = `${fence}kova-chart\n${JSON.stringify(second)}\n${fence}\n\nAfter.`;
+  const parts = extractCharts(prefix + nextChart);
+  assert.deepEqual(
+    parts.filter((part) => part.kind === "chart").map((part) => part.spec),
+    [first, second],
+  );
+  assert.equal(
+    parts
+      .filter((part) => part.kind === "text")
+      .map((part) => part.value)
+      .join(""),
+    "\n\nExplanation.\n\n\nAfter.",
+  );
+
+  const quiz = {
+    version: 1,
+    type: "flashcards",
+    id: "study",
+    title: "Study",
+    cards: [{ front: "A", back: "B" }],
+  };
+  const nextInteractive = `${fence}kova-interactive\n${JSON.stringify(quiz)}\n${fence}\n\nAfter.`;
+  const interactiveParts = extractCharts(prefix + nextInteractive).flatMap((part) =>
+    part.kind === "text" ? splitInteractiveContent(part.value) : [],
+  );
+  assert.equal(interactiveParts.filter((part) => part.kind === "interactive").length, 1);
+  assert.equal(interactiveParts.at(-1)?.text, "\nAfter.");
+});
+
+test("chart recovery keeps nested examples literal and shares the eight-chart limit", () => {
+  const fence = "`".repeat(3);
+  const spec = { type: "bar", data: [{ name: "A", value: 4 }] };
+  const unclosed = `${fence}kova-chart\n${JSON.stringify(spec)}\n\n`;
+  const literal = `${fence}\x60md\n${unclosed}${fence}\n${fence}\x60\n`;
+  assert.deepEqual(extractCharts(unclosed + literal), [
+    { kind: "chart", spec },
+    { kind: "text", value: literal },
+  ]);
+  const many = extractCharts(unclosed.repeat(10) + fence);
+  assert.equal(many.filter((part) => part.kind === "chart").length, 8);
+  assert.equal(many.filter((part) => part.kind === "chart-unavailable").length, 2);
+  assert.equal(
+    many.some((part) => part.kind === "text" && part.value.includes("kova-chart")),
+    false,
+  );
+});

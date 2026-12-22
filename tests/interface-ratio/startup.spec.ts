@@ -69,7 +69,9 @@ for (const theme of ["dark", "light"] as const) {
       checkOpeningLayout(await frame(pending), page.viewportSize()!, await appShell(page));
     } else {
       await expect(pending).toBeHidden();
-      await expect(page.locator("dialog[data-kova-entry-pending]")).toBeHidden();
+      await expect(
+        page.locator("dialog[data-kova-entry-pending][data-kova-auth-pending]"),
+      ).toBeVisible();
     }
   });
 
@@ -100,13 +102,17 @@ for (const theme of ["dark", "light"] as const) {
         await page.route("**/auth/v1/user", holdAccount);
         let first: HomeFrame | undefined;
         try {
-          if (visit === "reload") await page.reload({ waitUntil: "load" });
-          else await page.goto("/", { waitUntil: "load" });
+          // Account readiness is deliberately blocked; do not wait for the load event
+          // while a browser may still be waiting for the intercepted request.
+          if (visit === "reload") await page.reload({ waitUntil: "domcontentloaded" });
+          else await page.goto("/", { waitUntil: "domcontentloaded" });
           await waitForKovaHydration(page);
           await expect(entryDialog).toHaveAttribute("open", "");
           await expect(input).toHaveCount(0);
           await expect(pending).toHaveCount(1);
           await expect(pending.locator(".spec400-composer")).toHaveCount(1);
+          await expect(pending.locator(".kova-home-greeting-text")).toHaveText("Loading KovaGPT…");
+          await expect(pending.getByText("Recent chats", { exact: true })).toHaveCount(0);
           await expect(entryDialog).toHaveCSS("outline-style", "none");
           if (phone) {
             await expect(pending).toBeVisible();
@@ -124,6 +130,20 @@ for (const theme of ["dark", "light"] as const) {
             const sidebar = desktop.locator(".kova-startup-sidebar");
             if (viewport.width >= 1024) {
               await expect(sidebar).toBeVisible();
+              if (info.project.name === "desktop-1440") {
+                const recentWork = desktop.locator("[data-kova-recent-work-loading]");
+                await expect(recentWork).toBeVisible();
+                await expect(recentWork.locator("button")).toHaveCount(4);
+                await expect(recentWork.locator("button").first()).toBeDisabled();
+                await expect(recentWork.locator("button").first()).toHaveCSS(
+                  "border-top-width",
+                  "1px",
+                );
+                await expect(desktop.locator(".kova-startup-resource-tray")).toBeVisible();
+                const composer = (await desktop.locator(".spec400-composer").boundingBox())!;
+                const prompt = (await desktop.locator(".kova-startup-prompt").boundingBox())!;
+                expect(prompt.y - composer.y).toBeLessThanOrEqual(24);
+              }
               await expect(sidebar.getByText("New chat", { exact: true })).toBeVisible();
               await expect(sidebar.getByText("Connections", { exact: true })).toBeVisible();
               await expect(sidebar.locator(".kova-loading-bar")).toHaveCount(5);
@@ -222,25 +242,46 @@ test("dark: recommendations and tools open from a clear phone chat", async ({ pa
   checkOpeningLayout(opening, page.viewportSize()!, await appShell(page));
   const capture = info.project.name === "phone-390" && !process.env.KOVA_MOBILE_STATE_ENGINE;
   const menu = await openComposerAddMenu(page);
-  await expect(menu.getByRole("button", { name: "Choose project", exact: true })).toBeVisible();
-  await expect(menu.getByRole("button", { name: "Files", exact: true })).toBeVisible();
-  await expect(menu.getByRole("button", { name: "Plugins", exact: true })).toBeVisible();
+  const actions = [
+    "Add photos & files",
+    "Add from Library",
+    "Create an image",
+    "Create document",
+    "Create presentation",
+    "Create spreadsheet",
+    "Web search",
+    "Work in a project",
+    "Drawing",
+  ];
+  await expect(menu.getByRole("button")).toHaveCount(actions.length);
+  for (const name of actions)
+    await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
+  await menu.getByRole("button", { name: "Work in a project", exact: true }).click();
+  const projectPicker = page.getByRole("dialog", { name: "Choose project", exact: true });
+  await expect(projectPicker.getByRole("searchbox", { name: "Search projects" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(projectPicker).toBeHidden();
+  await expect(page.getByRole("button", { name: "Attach", exact: true })).toBeFocused();
+  await openComposerAddMenu(page);
   if (capture)
     await page.screenshot({ path: info.outputPath("composer-menu.png"), animations: "disabled" });
-  for (const [name, label] of [
-    ["Files", "Choose files"],
-    ["Plugins", "Choose plugins"],
-  ]) {
-    await menu.getByRole("button", { name, exact: true }).click();
-    const back = page
-      .getByRole("dialog", { name: label, exact: true })
-      .getByRole("button", { name: "Back to files and tools" });
-    await expect(back).toBeFocused();
-    await back.click();
-    await expect(menu.getByRole("button", { name, exact: true })).toBeFocused();
-  }
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
+
+  const resources = shell.getByRole("group", { name: "Chat resources", exact: true });
+  await expect(resources).toBeVisible();
+  for (const [name, label] of [
+    ["Choose project", "Choose project"],
+    ["Files", "Choose files"],
+  ]) {
+    const trigger = resources.getByRole("button", { name, exact: true });
+    await trigger.click();
+    const picker = page.getByRole("dialog", { name: label, exact: true });
+    await expect(picker).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
 
   const drawer = await revealSidebar(page);
   const recent = drawer.getByRole("region", { name: "Continue working", exact: true });

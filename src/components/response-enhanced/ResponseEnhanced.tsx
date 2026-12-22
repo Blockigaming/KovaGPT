@@ -46,7 +46,7 @@ function loadMermaid() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Code block: syntax colours, line numbers, wrap, download            */
+/* Code block: syntax colours; the output box owns the Copy action.    */
 /* ------------------------------------------------------------------ */
 
 function downloadText(name: string, text: string, type = "text/plain;charset=utf-8") {
@@ -58,104 +58,11 @@ function downloadText(name: string, text: string, type = "text/plain;charset=utf
   window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
-const EXTENSIONS: Record<string, string> = {
-  javascript: "js",
-  js: "js",
-  typescript: "ts",
-  ts: "ts",
-  tsx: "tsx",
-  jsx: "jsx",
-  python: "py",
-  py: "py",
-  bash: "sh",
-  shell: "sh",
-  sh: "sh",
-  html: "html",
-  css: "css",
-  json: "json",
-  yaml: "yml",
-  yml: "yml",
-  sql: "sql",
-  markdown: "md",
-  md: "md",
-  rust: "rs",
-  go: "go",
-  java: "java",
-  ruby: "rb",
-  c: "c",
-  cpp: "cpp",
-  csharp: "cs",
-  swift: "swift",
-  kotlin: "kt",
-  toml: "toml",
-  xml: "xml",
-  diff: "diff",
-};
-
-const glyph = {
-  width: 16,
-  height: 16,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 1.8,
-  strokeLinecap: "round" as const,
-  strokeLinejoin: "round" as const,
-  "aria-hidden": true,
-};
-function LineNumbersGlyph() {
-  return (
-    <svg {...glyph}>
-      <path d="M4 6h1v4M4 10h2M4 14.5a1 1 0 0 1 2 0c0 .8-2 1.5-2 3h2M10 7h10M10 12h10M10 17h10" />
-    </svg>
-  );
-}
-function WrapGlyph() {
-  return (
-    <svg {...glyph}>
-      <path d="M4 6h16M4 12h13a3 3 0 0 1 0 6h-4m0 0 2-2m-2 2 2 2M4 18h5" />
-    </svg>
-  );
-}
-
 function CodeView({ language, text }: { language: string; text: string }) {
-  useLocalization();
-  const [wrap, setWrap] = useState(false);
-  const [numbers, setNumbers] = useState(() => text.split("\n").length > 3);
   const lines = useMemo(() => highlightLines(text, language), [text, language]);
   const plain = useMemo(() => text.split("\n"), [text]);
   return (
-    <div className="kova-code" data-wrap={wrap || undefined} data-numbers={numbers || undefined}>
-      <div className="kova-code-tools" role="toolbar" aria-label={`${language} code options`}>
-        <button
-          type="button"
-          aria-pressed={numbers}
-          aria-label={t("Line numbers")}
-          title={t("Line numbers")}
-          onClick={() => setNumbers((v) => !v)}
-        >
-          <LineNumbersGlyph />
-        </button>
-        <button
-          type="button"
-          aria-pressed={wrap}
-          aria-label={t("Wrap lines")}
-          title={t("Wrap lines")}
-          onClick={() => setWrap((v) => !v)}
-        >
-          <WrapGlyph />
-        </button>
-        <button
-          type="button"
-          aria-label={t("Download")}
-          title={t("Download")}
-          onClick={() =>
-            downloadText(`snippet.${EXTENSIONS[language.toLowerCase()] ?? "txt"}`, text)
-          }
-        >
-          <Download aria-hidden="true" />
-        </button>
-      </div>
+    <div className="kova-code">
       <pre tabIndex={0} dir="ltr" aria-label={`${language} code block`}>
         <code className={`language-${language}`}>
           {(lines ?? plain).map((line, index) =>

@@ -95,6 +95,7 @@ export const getKovaBrainSnapshot = createServerFn({ method: "GET" })
       memoryResult,
       packsResult,
       libraryResult,
+      chatMemoryResult,
     ] = await Promise.all([
       brainTable(context.supabase, "goals")
         .select("id,title,status,priority,progress,target_date,updated_at")
@@ -124,6 +125,12 @@ export const getKovaBrainSnapshot = createServerFn({ method: "GET" })
         .from("user_library_items")
         .select("id", { count: "exact", head: true })
         .eq("user_id", context.userId),
+
+      // Memory lists conversation memories too, so Brain counts the same records.
+      brainTable(context.supabase, "chat_memories")
+        .select("id", { count: "exact" })
+        .eq("user_id", context.userId)
+        .limit(1),
     ]);
 
     const criticalError = [
@@ -336,7 +343,7 @@ export const getKovaBrainSnapshot = createServerFn({ method: "GET" })
       });
     }
 
-    const memories = memoryResult.count ?? 0;
+    const memories = (memoryResult.count ?? 0) + (chatMemoryResult.count ?? 0);
     const contextPacks = packsResult.count ?? 0;
     const libraryItems = libraryResult.count ?? 0;
 

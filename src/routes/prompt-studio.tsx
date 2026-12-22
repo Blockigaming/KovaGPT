@@ -457,8 +457,10 @@ function PromptStudio() {
     navigate({ to: "/" });
   };
   return (
-    <AppShell>
+    <AppShell utilitiesInHeader>
       <main
+        id="main-content"
+        tabIndex={-1}
         data-ui-reference="claude.project.instructions"
         className={"kova-tool-page " + "mx-auto w-full max-w-6xl px-4 py-7 sm:px-6"}
       >
@@ -514,20 +516,28 @@ function PromptStudio() {
                     placeholder="Prompt name"
                     aria-label="Prompt name"
                   />
-                  <Input
-                    value={folder}
-                    onChange={(e) => setFolder(e.target.value)}
-                    className="  border bg-background "
-                    placeholder="Folder"
-                    aria-label="Prompt folder"
-                  />
-                  <Input
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="  border bg-background "
-                    placeholder="Category"
-                    aria-label="Prompt category"
-                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="grid min-w-0 gap-1.5 text-xs text-muted-foreground">
+                      Folder
+                      <Input
+                        value={folder}
+                        onChange={(e) => setFolder(e.target.value)}
+                        className="  border bg-background "
+                        placeholder="Folder"
+                        aria-label="Prompt folder"
+                      />
+                    </label>
+                    <label className="grid min-w-0 gap-1.5 text-xs text-muted-foreground">
+                      Category
+                      <Input
+                        value={category}
+                        onChange={(e) => setCategory(e.target.value)}
+                        className="  border bg-background "
+                        placeholder="Category"
+                        aria-label="Prompt category"
+                      />
+                    </label>
+                  </div>
                   <Textarea
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
@@ -580,19 +590,6 @@ function PromptStudio() {
                     <Plus className="h-4 w-4" />
                     {creating ? "Saving…" : "Save prompt"}
                   </Button>
-                  <Select value={folderFilter} onValueChange={setFolderFilter}>
-                    <SelectTrigger aria-label="Filter prompt folder" className=" ">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All folders</SelectItem>
-                      {[...new Set(items.map((item) => item.folder))].sort().map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {value}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                 </div>
               </section>
               <section>
@@ -604,10 +601,10 @@ function PromptStudio() {
                     Deleting prompt…
                   </p>
                 ) : null}
-                <div className="flex gap-2">
-                  <label className="relative flex-1">
+                <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+                  <label className="relative min-w-0 flex-1 basis-full sm:basis-auto">
                     <span className="sr-only">Search prompts</span>
-                    <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
@@ -615,6 +612,19 @@ function PromptStudio() {
                       placeholder="Search prompts"
                     />
                   </label>
+                  <Select value={folderFilter} onValueChange={setFolderFilter}>
+                    <SelectTrigger aria-label="Filter prompt folder" className="w-40 shrink-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All folders</SelectItem>
+                      {[...new Set(items.map((item) => item.folder))].sort().map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {value}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <Button
                     variant="ghost"
                     aria-pressed={favorites}
@@ -627,7 +637,11 @@ function PromptStudio() {
                 </div>
                 {visible.length === 0 ? (
                   <div className="mt-3 rounded-2xl border p-10 text-center text-sm text-muted-foreground">
-                    <p>No prompts match. Create a reusable prompt to begin.</p>
+                    <p>
+                      {items.length === 0
+                        ? "No saved prompts yet. Create a reusable prompt to begin."
+                        : "No prompts match your search or filters."}
+                    </p>
                     {query || favorites || folderFilter !== "all" ? (
                       <Button
                         variant="outline"
@@ -697,7 +711,7 @@ function PromptStudio() {
                             <Heart className={`h-4 w-4 ${item.favorite ? "fill-current" : ""}`} />
                           </Button>
                           <Button
-                            variant="destructive"
+                            variant="ghost"
                             size="icon"
                             aria-label={`Delete ${item.name}`}
                             disabled={deleting}

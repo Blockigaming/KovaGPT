@@ -82,6 +82,11 @@ test("desktop chat renders the fade, blue emphasis, and default home surfaces", 
   });
   await page.goto("/");
   await waitForKovaHydration(page);
+  await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeEditable();
+  const sidebar = await revealSidebar(page);
+  await sidebar
+    .getByRole("button", { name: "Open chat Composer review chat", exact: true })
+    .click();
   const header = page.locator(".kova-desktop-topbar");
   await expect(header).toHaveCSS("border-bottom-width", "0px");
   await expect
@@ -89,16 +94,55 @@ test("desktop chat renders the fade, blue emphasis, and default home surfaces", 
     .toMatch(/^linear-gradient\(/);
   await expect(page.locator(".kova-response-emphasis")).toHaveCSS("color", "rgb(124, 196, 255)");
 
-  const sidebar = await revealSidebar(page);
+  const search = sidebar.getByRole("button", { name: "Search chats", exact: true });
+  const collapse = sidebar.getByRole("button", { name: "Collapse sidebar", exact: true });
+  const title = header.locator(".spec400-chat-title");
+  await expect(title).toBeVisible();
+  for (const control of [search, collapse]) {
+    await expect(control).toBeVisible();
+    await expect
+      .poll(async () => {
+        const titleBox = (await title.boundingBox())!;
+        const controlBox = (await control.boundingBox())!;
+        return Math.abs(titleBox.y + titleBox.height / 2 - (controlBox.y + controlBox.height / 2));
+      })
+      .toBeLessThanOrEqual(1);
+  }
   await sidebar.getByRole("button", { name: "New chat", exact: true }).click();
   const canvas = await page
     .locator(".kova-chat-main")
     .evaluate((node) => getComputedStyle(node).backgroundColor);
-  await expect(page.locator(".kova-empty-composer .kova-composer-tray")).toHaveCSS(
-    "background-color",
-    canvas,
-  );
+  const tray = page.locator(".kova-empty-composer .kova-composer-tray");
+  await expect(tray).toHaveCSS("background-color", "rgb(33, 33, 33)");
+  await expect(tray.getByRole("button", { name: "Files", exact: true })).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Continue working" }).getByRole("button").first(),
   ).toHaveCSS("background-color", canvas);
+
+  const recent = page.getByRole("region", { name: "Continue working" });
+  const input = page.getByRole("textbox", { name: "Message KovaGPT" });
+  const suggestions = page.getByRole("list", { name: "Prompt suggestions" });
+  await input.fill("How to");
+  await expect(suggestions.getByRole("button").first()).toBeVisible();
+  await expect(recent).toBeHidden();
+  const novel = "Compare these completely unfamiliar approaches";
+  await input.fill(novel);
+  await expect(suggestions.getByRole("button").first()).toBeVisible();
+  await expect(recent).toBeHidden();
+  await expect(input).toHaveValue(novel);
+  await expect(page.getByText("No matching continuation yet.", { exact: true })).toHaveCount(0);
+  await suggestions.getByRole("button").first().click();
+  await expect(input).toHaveValue(new RegExp("^" + novel + " .+"));
+  await expect(recent).toBeHidden();
+  await input.fill("An unfinished sentence ".repeat(12));
+  await expect(suggestions).toBeHidden();
+  await expect(recent).toBeHidden();
+  await input.fill("Explain this password");
+  await expect(suggestions).toBeHidden();
+  await expect(recent).toBeHidden();
+  await input.press("ControlOrMeta+a");
+  await input.press("Backspace");
+  await expect(input).toHaveValue("");
+  await expect(suggestions).toBeHidden();
+  await expect(recent).toBeVisible();
 });

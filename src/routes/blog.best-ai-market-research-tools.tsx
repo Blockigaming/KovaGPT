@@ -120,11 +120,14 @@ function BestAiMarketResearchToolsPage() {
             document assumptions.
           </p>
 
-          <aside className="my-8 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+          <div
+            role="note"
+            className="my-8 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground"
+          >
             KovaGPT publishes this guide. It intentionally avoids static competitor rankings because
             third-party plans and capabilities change. Any product you consider should be checked on
             its current official feature, pricing, and privacy pages.
-          </aside>
+          </div>
 
           <h2 className="mt-10 text-2xl font-semibold">Build a tool stack by evidence type</h2>
           <div className="mt-4 overflow-x-auto rounded-lg border border-border">

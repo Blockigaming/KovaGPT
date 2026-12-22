@@ -199,7 +199,10 @@ test("signed-in homepage initially scrolls to the latest content", async ({ page
   const workspaceColor = await page
     .locator(".kova-chat-main")
     .evaluate((node) => getComputedStyle(node).backgroundColor);
-  await expect(home.locator(".kova-composer-tray")).toHaveCSS("background-color", workspaceColor);
+  await expect(home.locator(".kova-composer-tray")).toHaveCSS(
+    "background-color",
+    "rgb(33, 33, 33)",
+  );
   await expect(home.locator(".kova-desktop-recent-work button").first()).toHaveCSS(
     "background-color",
     workspaceColor,
@@ -235,28 +238,20 @@ test("conversation composer keeps drafts and mobile Enter inserts a newline", as
   await page.getByRole("button", { name: "Activity", exact: true }).click();
   const panel = page.locator(".kova-conversation-outputs");
   await expect(panel.getByText("Chat instructions and context", { exact: true })).toHaveCount(0);
-  const panelHeight = await panel.evaluate((node) => node.offsetHeight);
-  const addSource = panel.getByRole("button", { name: "Add source", exact: true });
-  await addSource.click();
-  const sourceMenu = page.locator('[aria-label="Add source options"]');
-  await sourceMenu.getByRole("button", { name: "Connect plugins", exact: true }).click();
-  const plugins = page.locator(".kova-activity-submenu[aria-label='Connect plugins']");
-  await expect(plugins.getByRole("searchbox", { name: "Search plugins" })).toBeVisible();
-  if (compactDesktop) {
-    await expect(sourceMenu).toHaveClass(/kova-activity-floating/);
-    await expect(plugins).toHaveClass(/kova-activity-floating/);
-    expect(await panel.evaluate((node) => node.offsetHeight)).toBe(panelHeight);
-    await page.keyboard.press("Escape");
-    await expect(plugins).toBeHidden();
-    await expect(sourceMenu).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(sourceMenu).toBeHidden();
-    await expect(panel).toBeVisible();
-  } else {
-    await addSource.click();
-  }
-  await addSource.click();
-  await sourceMenu.getByRole("button", { name: "Add from Library", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Add source", exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Create an output", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  const attach = dock.getByRole("button", { name: "Attach", exact: true });
+  await attach.click();
+  const menu = page.getByRole("dialog", { name: "Attach files and tools" });
+  await expect(menu.getByRole("button", { name: "Connect plugins", exact: true })).toHaveCount(0);
+  await expect(menu.getByRole("searchbox", { name: "Search plugins" })).toHaveCount(0);
+  await expect(input).toHaveValue("First line\n");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await attach.click();
+  await menu.getByRole("button", { name: "Add from Library", exact: true }).click();
   const library = page.getByRole("dialog", { name: "Add from Library", exact: true });
   await expect(library.getByPlaceholder("Search Library", { exact: true })).toBeVisible();
   await library.getByRole("button", { name: "Library options", exact: true }).click();
@@ -267,12 +262,9 @@ test("conversation composer keeps drafts and mobile Enter inserts a newline", as
   await expect(nameSort).toBeHidden();
   await library.getByRole("button", { name: "Close", exact: true }).click();
   await expect(library).toBeHidden();
-  await page.getByRole("button", { name: "Activity", exact: true }).click();
-  await panel.getByRole("button", { name: "Create an output", exact: true }).first().click();
-  const outputMenu = page.locator('[aria-label="Output types"]');
-  if (compactDesktop) await expect(outputMenu).toHaveClass(/kova-activity-floating/);
-  await expect(outputMenu.getByRole("button", { name: "Create site" })).toHaveCount(0);
-  await outputMenu.getByRole("button", { name: "Create document", exact: true }).click();
+  await attach.click();
+  await expect(menu.getByRole("button", { name: "Create site" })).toHaveCount(0);
+  await menu.getByRole("button", { name: "Create document", exact: true }).click();
   const templates = page.getByRole("region", { name: "document templates" });
   await expect(templates).toBeVisible();
   await expect(templates.locator(".kova-template-card")).toHaveCount(100);
@@ -459,13 +451,20 @@ for (const surface of ["empty", "conversation"] as const) {
               items[0].parentElement!.clientWidth >= first.width * 3 + 16 - 0.5
                 ? website.top === first.top && website.left > second.left
                 : website.top > first.top && website.left === first.left,
-            sameSize: [first, second, website].every(
-              (card) => Math.abs(card.width - first.width) < 0.5 && card.height === 53,
+            sameWidth: [first, second, website].every(
+              (card) => Math.abs(card.width - first.width) < 0.5,
             ),
+            readableFilePreviews:
+              first.height >= 144 && second.height >= 144 && website.height === 53,
           };
         }),
       )
-      .toEqual({ aligned: true, websiteFitsExpectedRow: true, sameSize: true });
+      .toEqual({
+        aligned: true,
+        websiteFitsExpectedRow: true,
+        sameWidth: true,
+        readableFilePreviews: true,
+      });
     await tray
       .getByRole("button", { name: "Remove Long filename for the second reference file.txt" })
       .click();
@@ -508,7 +507,7 @@ for (const surface of ["empty", "conversation"] as const) {
               ? website.top === photo.top && website.left > file.left
               : website.top ===
                   file.bottom + parseFloat(getComputedStyle(items[0]).marginBlockEnd) &&
-                website.left === file.left,
+                website.left === (file.bottom >= photo.bottom ? photo.left : file.left),
             sameWidth: file.width === website.width,
             bothFit,
           };
@@ -539,12 +538,15 @@ for (const surface of ["empty", "conversation"] as const) {
           const nextRow = rest[cardsBesidePhoto - 1];
           const rowGap = parseFloat(getComputedStyle(items[0]).marginBlockEnd);
           return {
-            stacked: nextRow.top === first.bottom + rowGap && nextRow.left === first.left,
-            photoBesideBothRows: nextRow.top < photo.bottom && nextRow.left >= photo.right + 8,
+            stacked: nextRow.top === first.bottom + rowGap,
+            flowsPastPhoto:
+              first.bottom >= photo.bottom
+                ? nextRow.left === photo.left
+                : nextRow.top < photo.bottom && nextRow.left >= photo.right + 8,
           };
         }),
       )
-      .toEqual({ stacked: true, photoBesideBothRows: true });
+      .toEqual({ stacked: true, flowsPastPhoto: true });
     await tray.getByRole("button", { name: "Remove Review notes.txt" }).click();
     await pasteAttachment("Second photo.png", "image/png", photo);
     await expect(
@@ -757,22 +759,26 @@ test("Cloud Browser limit displays a top notification and keeps the sent Wikiped
   await expect(notice).toHaveAttribute("data-y-position", "top");
   const width = page.viewportSize()!.width;
   await expect(notice).toHaveAttribute("data-x-position", width >= 1024 ? "right" : "center");
-  if (width < 768) {
-    // Phones center the notice on screen; larger screens keep the top offset.
-    const height = page.viewportSize()!.height;
+  // Desktop retains its corner offset; phone/tablet notices clear the rendered
+  // header by 24px so their expanded close target cannot cover its controls.
+  // The offset uses the 56px header token, so a slimmer rendered header (52px
+  // on the narrowest phones) leaves a little more room, never less.
+  if (width < 1024) {
+    const header = page.locator(".kova-topbar").filter({ visible: true }).first();
+    const headerBox = await header.boundingBox();
+    expect(headerBox).not.toBeNull();
+    const headerBottom = headerBox!.y + headerBox!.height;
     await expect
-      .poll(async () => {
-        const box = await notice.boundingBox();
-        return box ? box.y + box.height / 2 : 0;
-      })
-      .toBeGreaterThan(height / 2 - 4);
-    await expect
-      .poll(async () => {
-        const box = await notice.boundingBox();
-        return box ? box.y + box.height / 2 : 0;
-      })
-      .toBeLessThan(height / 2 + 4);
-  } else await expect.poll(async () => (await notice.boundingBox())?.y).toBeCloseTo(16, 0);
+      .poll(async () => (await notice.boundingBox())?.y ?? 0)
+      .toBeGreaterThanOrEqual(headerBottom + 24 - 0.5);
+    expect((await notice.boundingBox())!.y).toBeLessThanOrEqual(headerBottom + 28 + 0.5);
+  } else {
+    await expect.poll(async () => (await notice.boundingBox())?.y).toBeCloseTo(16, 0);
+  }
+  const noticeBox = await notice.boundingBox();
+  expect(noticeBox).not.toBeNull();
+  expect(noticeBox!.y + noticeBox!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await expect(notice).toHaveCSS("border-top-width", "0px");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const assistant = page.locator('[data-message-role="assistant"]');
   await expect(assistant).toHaveCount(1);

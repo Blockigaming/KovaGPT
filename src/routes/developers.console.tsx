@@ -35,6 +35,7 @@ import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
 import { DeveloperMembersPanel } from "@/components/DeveloperMembersPanel";
 import { DeveloperFundingPanel } from "@/components/DeveloperFundingPanel";
 import { DeveloperCreditWallet } from "@/components/DeveloperCreditWallet";
+import { developerConsoleErrorText } from "@/lib/developer-console-errors.mjs";
 import { DeveloperFilesPanel } from "@/components/DeveloperFilesPanel";
 import { DeveloperPlayground } from "@/components/DeveloperPlayground";
 import { DeveloperMcpConnectionsPanel } from "@/components/DeveloperMcpConnectionsPanel";
@@ -541,9 +542,11 @@ function OwnedDeveloperConsole({
         `/api/developer/console?limitsPage=${limitsPageRef.current}&${usageQuery}`,
         { signal, headers: { "X-Kova-Expected-User": userId } },
       );
-      const value = await response.json();
-      if (!response.ok)
-        throw new Error(value.error?.message ?? "Could not load your developer workspace.");
+      const value = await response.json().catch(() => null);
+      if (!response.ok || !value)
+        throw new Error(
+          developerConsoleErrorText(value, "Could not load your developer workspace."),
+        );
       if (!signal?.aborted && owner === ownerRef.current && version === loadVersion.current) {
         setData(value);
         setLoadedUsageQuery(usageQuery);
@@ -574,9 +577,9 @@ function OwnedDeveloperConsole({
         headers: { "Content-Type": "application/json", "X-Kova-Expected-User": userId },
         body: JSON.stringify(body),
       });
-      const value = await response.json();
-      if (!response.ok)
-        throw new Error(value.error?.message ?? "The change could not be confirmed.");
+      const value = await response.json().catch(() => null);
+      if (!response.ok || !value)
+        throw new Error(developerConsoleErrorText(value, "The change could not be confirmed."));
       if (owner !== ownerRef.current) return;
       if (value.secret) setSecret(value.secret);
       if (
@@ -886,7 +889,7 @@ function OwnedDeveloperConsole({
       ) : (
         <>
           {error && (
-            <p role="alert" className="text-destructive">
+            <p role="alert" className="text-destructive md:col-span-2">
               {error}
             </p>
           )}
@@ -923,7 +926,7 @@ function OwnedDeveloperConsole({
             </section>
           )}
           {data && !data.enabled && (
-            <p role="status">
+            <p role="status" className="md:col-span-2">
               Paid API execution is not enabled. You can prepare your workspace and limits.
             </p>
           )}
@@ -1776,7 +1779,7 @@ function OwnedDeveloperConsole({
               ))}
             </div>
             <div className="hidden max-w-full min-w-0 overflow-x-auto md:block">
-              <table className="w-full min-w-[520px] text-left text-sm">
+              <table className="w-full min-w-[520px] text-left text-sm [&_td]:p-2 [&_th]:whitespace-nowrap [&_th]:p-2">
                 <thead>
                   <tr>
                     <th>Account</th>

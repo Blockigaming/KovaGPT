@@ -1,18 +1,18 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-09-15",
+  "generatedAt": "2026-12-22",
   "sourceOfTruth": "src/routes plus src/lib/seo-policy.mjs",
-  "routeFileCount": 174,
-  "sitemapCount": 165,
-  "reviewedPublicRouteCount": 608,
+  "routeFileCount": 265,
+  "sitemapCount": 164,
+  "reviewedPublicRouteCount": 656,
   "classificationCounts": {
-    "dynamic": 6,
-    "dynamic_public": 3,
-    "reserved_service": 97,
+    "dynamic": 8,
+    "dynamic_public": 5,
+    "reserved_service": 175,
     "root_shell": 1,
     "public": 28,
-    "application_or_authenticated": 32,
-    "reserved_auth_or_callback": 7
+    "application_or_authenticated": 39,
+    "reserved_auth_or_callback": 9
   },
   "records": [
     {
@@ -34,7 +34,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/$locale.home.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/$locale.home.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/$section/$articleSlug",
@@ -1302,7 +1305,10 @@
       "metadataResult": "see_resolved_path_evidence",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_resolved_paths_in_sitemap",
-      "evidence": ["src/routes/$section.$articleSlug.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/$section.$articleSlug.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/$section/$category/$articleSlug",
@@ -1535,7 +1541,10 @@
       "metadataResult": "see_resolved_path_evidence",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_resolved_paths_in_sitemap",
-      "evidence": ["src/routes/$section.$category.$articleSlug.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/$section.$category.$articleSlug.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/$section/$category/$subcategory/$articleSlug",
@@ -1556,7 +1565,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/$section.$category.$subcategory.$articleSlug.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/$section.$category.$subcategory.$articleSlug.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/$slug",
@@ -1573,7 +1585,6 @@
         "/contact-sales",
         "/data-controls",
         "/document-analysis",
-        "/download",
         "/education",
         "/enterprise-privacy",
         "/families",
@@ -1616,7 +1627,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/accessibility",
@@ -1627,7 +1641,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/business",
@@ -1638,7 +1655,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/business-data",
@@ -1649,7 +1669,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/careers",
@@ -1660,7 +1683,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/charter",
@@ -1671,7 +1697,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/codex",
@@ -1682,7 +1711,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/college-students",
@@ -1693,7 +1725,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/consumer-privacy",
@@ -1704,7 +1739,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/contact-sales",
@@ -1715,7 +1753,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/data-controls",
@@ -1726,7 +1767,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/document-analysis",
@@ -1737,18 +1781,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
-        },
-        {
-          "canonicalPath": "/download",
-          "canonicalUrl": "https://kovagpt.com/download",
-          "contentCompleteness": "keep_indexable",
-          "legalReviewRequired": false,
-          "administratorContentRequired": false,
-          "runtimeResult": "http_200",
-          "metadataResult": "reviewed",
-          "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/education",
@@ -1759,7 +1795,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/enterprise-privacy",
@@ -1770,7 +1809,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/families",
@@ -1781,7 +1823,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/features",
@@ -1792,7 +1837,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/gpts",
@@ -1803,7 +1851,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/health",
@@ -1814,7 +1865,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/import-to-chatgpt",
@@ -1825,7 +1879,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/merchants",
@@ -1836,7 +1893,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/mission",
@@ -1847,7 +1907,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/model-behavior",
@@ -1858,7 +1921,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/moderation",
@@ -1869,7 +1935,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/open-models",
@@ -1880,7 +1949,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/our-structure",
@@ -1891,7 +1963,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/overview",
@@ -1902,7 +1977,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/parent-resources",
@@ -1913,7 +1991,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/plans",
@@ -1924,7 +2005,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/policies",
@@ -1935,7 +2019,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/remote",
@@ -1946,7 +2033,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/safety",
@@ -1957,7 +2047,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/science",
@@ -1968,7 +2061,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/security-and-privacy",
@@ -1979,7 +2075,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/shopping",
@@ -1990,7 +2089,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/shopping-assistant",
@@ -2001,7 +2103,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/solutions",
@@ -2012,7 +2117,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/translation",
@@ -2023,7 +2131,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/transparency",
@@ -2034,7 +2145,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/transparency-and-content-moderation",
@@ -2045,7 +2159,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/trust",
@@ -2056,7 +2173,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/trust-and-transparency",
@@ -2067,7 +2187,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/use-cases",
@@ -2078,7 +2201,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         },
         {
           "canonicalPath": "/voice",
@@ -2089,7 +2215,10 @@
           "runtimeResult": "http_200",
           "metadataResult": "reviewed",
           "finalDecision": "retain_in_sitemap",
-          "evidence": ["src/routes/$slug.tsx", "docs/page-parity/indexable-content-review.json"]
+          "evidence": [
+            "src/routes/$slug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
         }
       ],
       "routeFile": "src/routes/$slug.tsx",
@@ -2107,7 +2236,10 @@
       "metadataResult": "see_resolved_path_evidence",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_resolved_paths_in_sitemap",
-      "evidence": ["src/routes/$slug.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/$slug.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/.mcp/invoke-tool/$tool",
@@ -2128,7 +2260,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/[.mcp]/invoke-tool/$tool.ts", "npm run build"]
+      "evidence": [
+        "src/routes/[.mcp]/invoke-tool/$tool.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/.mcp/list-tools",
@@ -2149,7 +2284,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/[.mcp]/list-tools.ts", "npm run build"]
+      "evidence": [
+        "src/routes/[.mcp]/list-tools.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/.well-known/oauth-authorization-server",
@@ -2170,7 +2308,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/[.well-known]/oauth-authorization-server.ts", "npm run build"]
+      "evidence": [
+        "src/routes/[.well-known]/oauth-authorization-server.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/.well-known/oauth-protected-resource",
@@ -2191,7 +2332,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/[.well-known]/oauth-protected-resource.ts", "npm run build"]
+      "evidence": [
+        "src/routes/[.well-known]/oauth-protected-resource.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "<root-shell>",
@@ -2212,7 +2356,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/__root.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/__root.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/academy",
@@ -2233,7 +2380,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/academy.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/academy.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/admin/kovas",
@@ -2254,7 +2404,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/admin/kovas.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/admin/kovas.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/ai-humanizer",
@@ -2275,7 +2428,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/ai-humanizer.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/ai-humanizer.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/ai-image-generator",
@@ -2320,7 +2476,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/ai-safety.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/ai-safety.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/ai-writer",
@@ -2341,7 +2500,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/ai-writer.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/ai-writer.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/api/account",
@@ -2362,7 +2524,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/account.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/account.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/account/email-preferences",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/account/email-preferences.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/account/email-preferences.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/account/email-preferences.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/account/export",
@@ -2383,7 +2572,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/account/export.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/account/export.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/admin/ai-usage",
@@ -2404,7 +2596,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/admin/ai-usage.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/admin/ai-usage.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/admin/developer-billing",
@@ -2425,7 +2620,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/admin/developer-billing.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/admin/developer-billing.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/admin/diagnostics",
@@ -2446,7 +2644,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/admin/diagnostics.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/admin/diagnostics.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/admin/kovas",
@@ -2467,7 +2668,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/admin/kovas.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/admin/kovas.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/admin/pricing",
@@ -2488,7 +2692,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/admin/pricing.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/admin/pricing.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/agents/runs",
@@ -2509,7 +2716,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/agents/runs.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/agents/runs.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/agents/teams",
@@ -2530,7 +2740,898 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/agents/teams.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/agents/teams.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/ai/services",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/ai/services.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/ai/services.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/ai/services.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/apple/options",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/apple/options.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/apple/options.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/apple/options.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/apple/verify",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/apple/verify.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/apple/verify.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/apple/verify.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/change-email",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/change-email.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/change-email.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/change-email.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/google/callback",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/google/callback.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/google/callback.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/google/callback.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/google/exchange",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/google/exchange.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/google/exchange.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/google/exchange.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/google/start",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/google/start.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/google/start.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/google/start.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/login",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/login.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/login.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/login.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/logout",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/logout.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/logout.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/logout.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/mfa/enroll",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/mfa/enroll.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/mfa/enroll.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/mfa/enroll.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/mfa/factors",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/mfa/factors.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/mfa/factors.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/mfa/factors.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/mfa/recovery/regenerate",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/mfa/recovery/regenerate.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/mfa/recovery/regenerate.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/mfa/recovery/regenerate.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/mfa/remove",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/mfa/remove.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/mfa/remove.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/mfa/remove.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/mfa/verify",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/mfa/verify.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/mfa/verify.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/mfa/verify.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/passkeys/",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/passkeys/index.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/passkeys/index.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/passkeys/index.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/passkeys/login/options",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/passkeys/login/options.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/passkeys/login/options.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/passkeys/login/options.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/passkeys/login/verify",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/passkeys/login/verify.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/passkeys/login/verify.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/passkeys/login/verify.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/passkeys/register/options",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/passkeys/register/options.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/passkeys/register/options.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/passkeys/register/options.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/passkeys/register/verify",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/passkeys/register/verify.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/passkeys/register/verify.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/passkeys/register/verify.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/passkeys/remove",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/passkeys/remove.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/passkeys/remove.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/passkeys/remove.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/passkeys/rename",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/passkeys/rename.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/passkeys/rename.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/passkeys/rename.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/password",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/password.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/password.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/password.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/recovery/request",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/recovery/request.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/recovery/request.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/recovery/request.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/recovery/reset",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/recovery/reset.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/recovery/reset.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/recovery/reset.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/refresh",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/refresh.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/refresh.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/refresh.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/session",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/session.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/session.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/session.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/sessions/revoke-others",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/sessions/revoke-others.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/sessions/revoke-others.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/sessions/revoke-others.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/signup",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/signup.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/signup.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/signup.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/token",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/token.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/token.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/token.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/verify",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/verify.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/verify.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/verify.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/auth/verify/resend",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/auth/verify/resend.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/auth/verify/resend.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/auth/verify/resend.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/billing/apple-notifications",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/billing/apple-notifications.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/billing/apple-notifications.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/billing/apple-notifications.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/billing/apple",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/billing/apple.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/billing/apple.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/billing/apple.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/browser/open",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/browser/open.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/browser/open.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/browser/open.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/browser/preview/$sessionId",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/browser/preview/$sessionId.ts",
+      "template": true,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/browser/preview/$sessionId.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/browser/preview/$sessionId.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/chat-share/$token",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/chat-share.$token.ts",
+      "template": true,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/chat-share.$token.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/chat-share.$token.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/chat-share",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/chat-share.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/chat-share.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/chat-share.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/chat",
@@ -2551,7 +3652,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/chat.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/chat.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/chat/confirm",
@@ -2572,7 +3676,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/chat/confirm.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/chat/confirm.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/chat/history",
@@ -2593,7 +3700,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/chat/history.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/chat/history.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/developer/console",
@@ -2614,7 +3724,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/developer/console.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/developer/console.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/developer/files",
@@ -2635,7 +3748,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/developer/files.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/developer/files.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/developer/funding",
@@ -2656,7 +3772,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/developer/funding.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/developer/funding.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/developer/mcp",
@@ -2677,7 +3796,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/developer/mcp.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/developer/mcp.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/developer/openapi",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/developer/openapi.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/developer/openapi.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/developer/openapi.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/developer/payments/webhook",
@@ -2698,7 +3844,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/developer/payments/webhook.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/developer/payments/webhook.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/discovery",
@@ -2719,7 +3868,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/discovery.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/discovery.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/document-export",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/document-export.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/document-export.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/document-export.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/finances/exchange",
@@ -2740,7 +3916,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/finances/exchange.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/finances/exchange.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/finances/link-token",
@@ -2761,7 +3940,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/finances/link-token.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/finances/link-token.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/finances/manage",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/finances/manage.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/finances/manage.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/finances/manage.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/finances/webhook",
@@ -2782,7 +3988,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/finances/webhook.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/finances/webhook.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/generate-image",
@@ -2803,7 +4012,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/generate-image.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/generate-image.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/github/auth",
@@ -2824,7 +4036,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/github/auth.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/github/auth.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/github/callback",
@@ -2845,7 +4060,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/github/callback.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/github/callback.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/github/tool",
@@ -2866,7 +4084,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/github/tool.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/github/tool.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/github/webhook",
@@ -2887,7 +4108,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/github/webhook.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/github/webhook.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/google/auth",
@@ -2908,7 +4132,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/google/auth.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/google/auth.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/google/calendar",
@@ -2929,7 +4156,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/google/calendar.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/google/calendar.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/google/callback",
@@ -2950,7 +4180,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/google/callback.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/google/callback.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/google/disconnect",
@@ -2971,7 +4204,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/google/disconnect.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/google/disconnect.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/google/drive",
@@ -2992,7 +4228,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/google/drive.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/google/drive.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/google/gmail",
@@ -3013,7 +4252,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/google/gmail.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/google/gmail.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/google/select",
@@ -3034,7 +4276,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/google/select.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/google/select.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/google/status",
@@ -3055,7 +4300,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/google/status.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/google/status.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/health-data/read",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/health-data/read.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/health-data/read.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/health-data/read.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/health",
@@ -3076,7 +4348,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/health.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/health.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/integrations/accounts",
@@ -3097,7 +4372,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/integrations/accounts.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/integrations/accounts.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/integrations/oauth/callback/$provider",
@@ -3118,7 +4396,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/integrations/oauth/callback/$provider.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/integrations/oauth/callback/$provider.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/integrations/oauth/disconnect",
@@ -3139,7 +4420,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/integrations/oauth/disconnect.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/integrations/oauth/disconnect.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/integrations/oauth/start",
@@ -3160,7 +4444,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/integrations/oauth/start.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/integrations/oauth/start.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/internal/account-deletions",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/internal/account-deletions.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/internal/account-deletions.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/internal/account-deletions.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/internal/account-exports",
@@ -3181,7 +4492,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/internal/account-exports.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/internal/account-exports.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/internal/apple-revocations",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/internal/apple-revocations.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/internal/apple-revocations.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/internal/apple-revocations.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/internal/chat-summaries",
@@ -3202,7 +4540,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/internal/chat-summaries.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/internal/chat-summaries.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/internal/developer-billing",
@@ -3223,7 +4564,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/internal/developer-billing.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/internal/developer-billing.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/internal/developer-funding",
@@ -3244,7 +4588,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/internal/developer-funding.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/internal/developer-funding.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/internal/email-dispatch",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/internal/email-dispatch.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/internal/email-dispatch.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/internal/email-dispatch.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/internal/google-oauth-cleanup",
@@ -3265,7 +4636,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/internal/google-oauth-cleanup.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/internal/google-oauth-cleanup.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/internal/receipt-maintenance",
@@ -3286,7 +4660,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/internal/receipt-maintenance.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/internal/receipt-maintenance.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/internal/scheduled-execution",
@@ -3307,7 +4684,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/internal/scheduled-execution.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/internal/scheduled-execution.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/internal/site-maintenance",
@@ -3328,7 +4708,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/internal/site-maintenance.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/internal/site-maintenance.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/internal/storage-artifact-cleanup",
@@ -3349,7 +4732,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/internal/storage-artifact-cleanup.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/internal/storage-artifact-cleanup.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/internal/web-push",
@@ -3370,7 +4756,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/internal/web-push.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/internal/web-push.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/internal/work-browser",
@@ -3391,7 +4780,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/internal/work-browser.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/internal/work-browser.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/internal/work-execution",
@@ -3412,7 +4804,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/internal/work-execution.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/internal/work-execution.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/internal/workspace-search",
@@ -3433,7 +4828,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/internal/workspace-search.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/internal/workspace-search.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/kovas",
@@ -3454,7 +4852,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/kovas.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/kovas.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/kovas/directory",
@@ -3475,7 +4876,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/kovas/directory.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/kovas/directory.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/library/bulk-move",
@@ -3496,7 +4900,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/library/bulk-move.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/library/bulk-move.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/library/files",
@@ -3517,7 +4924,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/library/files.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/library/files.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/library/folders",
@@ -3538,7 +4948,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/library/folders.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/library/folders.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/library/items",
@@ -3559,7 +4972,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/library/items.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/library/items.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/link-preview",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/link-preview.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/link-preview.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/link-preview.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/livez",
@@ -3580,7 +5020,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/livez.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/livez.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/maps/search",
@@ -3601,7 +5044,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/maps/search.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/maps/search.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/memory",
@@ -3622,7 +5068,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/memory.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/memory.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/openai/webhook",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/openai/webhook.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/openai/webhook.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/openai/webhook.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/organizations",
@@ -3643,7 +5116,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/organizations.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/organizations.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/organizations/scim",
@@ -3664,7 +5140,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/organizations/scim.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/organizations/scim.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/private-files",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/private-files.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/private-files.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/private-files.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/project-files",
@@ -3685,7 +5188,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/project-files.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/project-files.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/project-suggest",
@@ -3706,7 +5212,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/project-suggest.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/project-suggest.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/project-templates",
@@ -3727,7 +5236,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/project-templates.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/project-templates.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/public/help-submit",
@@ -3748,7 +5260,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/public/help-submit.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/public/help-submit.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/public/payments/webhook",
@@ -3769,7 +5284,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/public/payments/webhook.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/public/payments/webhook.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/push",
@@ -3790,7 +5308,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/push.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/push.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/push/revoke-device",
@@ -3811,7 +5332,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/push/revoke-device.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/push/revoke-device.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/readyz",
@@ -3832,7 +5356,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/readyz.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/readyz.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/scim/v2/$organizationId/$",
@@ -3853,7 +5380,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/scim/v2/$organizationId/$.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/scim/v2/$organizationId/$.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/security/lockdown",
@@ -3874,7 +5404,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/security/lockdown.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/security/lockdown.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/sites",
@@ -3895,7 +5428,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/sites.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/sites.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/speech",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/speech.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/speech.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/speech.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/tasks/event-sources",
@@ -3916,7 +5476,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/tasks/event-sources.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/tasks/event-sources.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/tasks/events/$provider",
@@ -3937,7 +5500,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/tasks/events/$provider.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/tasks/events/$provider.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/title",
@@ -3958,7 +5524,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/title.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/title.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/trusted-contacts",
@@ -3979,7 +5548,346 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/trusted-contacts.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/trusted-contacts.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/agent-turns",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/agent-turns.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/agent-turns.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/agent-turns.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/agents",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/agents.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/agents.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/agents.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/analysis",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/analysis.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/analysis.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/analysis.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/audio/speech",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/audio/speech.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/audio/speech.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/audio/speech.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/audio/transcriptions",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/audio/transcriptions.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/audio/transcriptions.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/audio/transcriptions.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/audio/translations",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/audio/translations.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/audio/translations.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/audio/translations.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/automations",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/automations.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/automations.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/automations.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/batches",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/batches.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/batches.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/batches.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/browser-sessions",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/browser-sessions.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/browser-sessions.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/browser-sessions.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/browser",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/browser.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/browser.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/browser.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/chat/completions",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/chat/completions.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/chat/completions.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/chat/completions.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/computer-use",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/computer-use.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/computer-use.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/computer-use.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/conversations",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/conversations.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/conversations.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/conversations.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/decisions",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/decisions.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/decisions.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/decisions.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/v1/embeddings",
@@ -4000,7 +5908,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/v1/embeddings.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/v1/embeddings.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/file-search",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/file-search.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/file-search.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/file-search.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/v1/files",
@@ -4021,7 +5956,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/v1/files.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/v1/files.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/v1/images",
@@ -4042,7 +5980,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/v1/images.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/v1/images.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/mcp-connections",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/mcp-connections.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/mcp-connections.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/mcp-connections.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/v1/models",
@@ -4063,7 +6028,58 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/v1/models.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/v1/models.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/moderations",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/moderations.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/moderations.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/moderations.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/prompts",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/prompts.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/prompts.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/prompts.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/v1/quotes",
@@ -4084,7 +6100,106 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/v1/quotes.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/v1/quotes.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/realtime-sessions",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/realtime-sessions.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/realtime-sessions.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/realtime-sessions.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/realtime",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/realtime.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/realtime.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/realtime.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/research-runs",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/research-runs.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/research-runs.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/research-runs.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/response-jobs",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/response-jobs.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/response-jobs.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/response-jobs.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/v1/responses",
@@ -4105,7 +6220,154 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/v1/responses.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/v1/responses.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/search",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/search.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/search.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/search.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/skills",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/skills.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/skills.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/skills.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/uploads",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/uploads.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/uploads.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/uploads.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/usage",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/usage.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/usage.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/usage.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/vector-stores",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/vector-stores.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/vector-stores.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/vector-stores.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/v1/webhooks",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/v1/webhooks.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/v1/webhooks.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/v1/webhooks.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/version",
@@ -4126,7 +6388,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/version.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/version.ts",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/api/voice",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/api/voice.ts",
+      "template": false,
+      "classification": "reserved_service",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "api/voice.ts",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "server handler authorization; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/api/voice.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/weather",
@@ -4147,7 +6436,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/weather.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/weather.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/work/browser",
@@ -4168,7 +6460,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/work/browser.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/work/browser.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/work/execution",
@@ -4189,7 +6484,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/work/execution.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/work/execution.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/work/output",
@@ -4210,7 +6508,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/work/output.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/work/output.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/work/sync",
@@ -4231,7 +6532,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/work/sync.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/work/sync.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/workspace/search",
@@ -4252,7 +6556,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/workspace/search.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/workspace/search.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/api/write",
@@ -4273,7 +6580,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/api/write.ts", "npm run build"]
+      "evidence": [
+        "src/routes/api/write.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/apps",
@@ -4294,7 +6604,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_noindex",
-      "evidence": ["src/routes/apps.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/apps.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/assistants/$assistantSlug",
@@ -4315,7 +6628,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/assistants.$assistantSlug.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/assistants.$assistantSlug.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/assistants",
@@ -4336,7 +6652,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_noindex",
-      "evidence": ["src/routes/assistants.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/assistants.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/audit-log",
@@ -4357,7 +6676,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/audit-log.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/audit-log.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/auth",
@@ -4378,7 +6700,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "dedicated authentication/callback route; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/auth.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/auth.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/blog/ai-market-research-guide",
@@ -4471,7 +6796,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/brain.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/brain.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/changelog",
@@ -4492,7 +6820,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_noindex",
-      "evidence": ["src/routes/changelog.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/changelog.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/chatgpt-alternative",
@@ -4537,7 +6868,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "dedicated authentication/callback route; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/checkout.return.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/checkout.return.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/code-helper",
@@ -4558,7 +6892,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/code-helper.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/code-helper.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/connect",
@@ -4579,7 +6916,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/connect.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/connect.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/contact-support",
@@ -4624,7 +6964,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/context-packs.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/context-packs.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/developers/$docSlug",
@@ -4645,7 +6988,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/developers.$docSlug.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/developers.$docSlug.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/developers/authorize",
@@ -4666,7 +7012,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/developers.authorize.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/developers.authorize.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/developers/connections",
@@ -4687,7 +7036,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/developers.connections.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/developers.connections.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/developers/console",
@@ -4708,7 +7060,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/developers.console.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/developers.console.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/developers/",
@@ -4729,7 +7084,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/developers.index.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/developers.index.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/developers/pricing",
@@ -4774,7 +7132,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/discovery.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/discovery.tsx",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/download",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/download.tsx",
+      "template": false,
+      "classification": "public",
+      "indexingDecision": "index",
+      "sitemapIncluded": true,
+      "canonicalUrl": "https://kovagpt.com/download",
+      "contentOwner": "KovaGPT public content registry or explicit route",
+      "contentSource": "repository-owned source",
+      "contentCompleteness": "keep_indexable",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "http_200",
+      "metadataResult": "reviewed",
+      "authorizationBoundary": "signed-out public response",
+      "finalDecision": "retain_in_sitemap",
+      "evidence": [
+        "src/routes/download.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/email/unsubscribe",
@@ -4795,7 +7180,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "dedicated authentication/callback route; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/email/unsubscribe.ts", "npm run build"]
+      "evidence": [
+        "src/routes/email/unsubscribe.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/files",
@@ -4816,7 +7204,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/files.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/files.tsx",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/finances",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/finances.tsx",
+      "template": false,
+      "classification": "application_or_authenticated",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "finances.tsx",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "application route; authentication and ownership remain route-specific",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/finances.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/getting-started",
@@ -4861,7 +7276,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/goals.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/goals.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/help",
@@ -4882,7 +7300,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/help.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/help.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/humanize-ai-text",
@@ -4914,20 +7335,47 @@
       "resolvedPathEvidence": [],
       "routeFile": "src/routes/images.tsx",
       "template": false,
-      "classification": "public",
-      "indexingDecision": "index",
-      "sitemapIncluded": true,
-      "canonicalUrl": "https://kovagpt.com/images",
-      "contentOwner": "KovaGPT public content registry or explicit route",
-      "contentSource": "repository-owned source",
-      "contentCompleteness": "keep_indexable",
+      "classification": "application_or_authenticated",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "images.tsx",
+      "contentCompleteness": "fixture_or_contract_dependent",
       "legalReviewRequired": false,
       "administratorContentRequired": false,
-      "runtimeResult": "http_200",
-      "metadataResult": "reviewed",
-      "authorizationBoundary": "signed-out public response",
-      "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/images.tsx", "docs/page-parity/indexable-content-review.json"]
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "application route; authentication and ownership remain route-specific",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/images.tsx",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/inbox",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/inbox.tsx",
+      "template": false,
+      "classification": "application_or_authenticated",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "inbox.tsx",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "application route; authentication and ownership remain route-specific",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/inbox.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/",
@@ -4948,7 +7396,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/index.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/index.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/knowledge-graph",
@@ -4969,7 +7420,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/knowledge-graph.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/knowledge-graph.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/kovas",
@@ -4990,7 +7444,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/kovas.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/kovas.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/library",
@@ -5011,7 +7468,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/library.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/library.tsx",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/login",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/login.tsx",
+      "template": false,
+      "classification": "reserved_auth_or_callback",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "login.tsx",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "dedicated authentication/callback route; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/login.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/maps",
@@ -5032,7 +7516,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/maps.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/maps.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/mcp",
@@ -5053,7 +7540,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "server handler authorization; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/mcp.ts", "npm run build"]
+      "evidence": [
+        "src/routes/mcp.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/memory",
@@ -5074,7 +7564,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/memory.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/memory.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/modes",
@@ -5095,7 +7588,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/modes.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/modes.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/notifications",
@@ -5116,7 +7612,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/notifications.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/notifications.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/oauth/consent",
@@ -5137,7 +7636,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "dedicated authentication/callback route; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/oauth.consent.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/oauth.consent.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/oauth/mcp/$action",
@@ -5158,7 +7660,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "dedicated authentication/callback route; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/oauth/mcp/$action.ts", "npm run build"]
+      "evidence": [
+        "src/routes/oauth/mcp/$action.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/omega",
@@ -5179,7 +7684,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/omega.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/omega.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/organization",
@@ -5200,7 +7708,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/organization.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/organization.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/pricing",
@@ -5221,7 +7732,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/pricing.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/pricing.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/privacy",
@@ -5242,7 +7756,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/privacy.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/privacy.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/projects/$projectId/chat/$chatId",
@@ -5263,7 +7780,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/projects.$projectId.chat.$chatId.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/projects.$projectId.chat.$chatId.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/projects/$projectId",
@@ -5284,7 +7804,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/projects.$projectId.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/projects.$projectId.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/projects",
@@ -5305,7 +7828,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/projects.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/projects.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/prompt-studio",
@@ -5326,7 +7852,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/prompt-studio.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/prompt-studio.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/refund",
@@ -5347,7 +7876,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/refund.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/refund.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/research-assistant",
@@ -5392,7 +7924,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "dedicated authentication/callback route; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/reset-password.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/reset-password.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/scheduled-tasks",
@@ -5413,7 +7948,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/scheduled-tasks.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/scheduled-tasks.tsx",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/settings/$section",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/settings.$section.tsx",
+      "template": true,
+      "classification": "dynamic",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "settings.$section.tsx",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "application route; authentication and ownership remain route-specific",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/settings.$section.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/share-inbox",
@@ -5434,7 +7996,58 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/share-inbox.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/share-inbox.tsx",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/share/$token",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/share.$token.tsx",
+      "template": true,
+      "classification": "dynamic",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "share.$token.tsx",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "application route; authentication and ownership remain route-specific",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/share.$token.tsx",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/signup",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/signup.tsx",
+      "template": false,
+      "classification": "reserved_auth_or_callback",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "signup.tsx",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "dedicated authentication/callback route; public catch-all prohibited",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/signup.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/sitemap.xml",
@@ -5455,7 +8068,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/sitemap[.]xml.ts", "npm run build"]
+      "evidence": [
+        "src/routes/sitemap[.]xml.ts",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/sites",
@@ -5476,7 +8092,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/sites.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/sites.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/status",
@@ -5497,7 +8116,10 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/status.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/status.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
     },
     {
       "canonicalPath": "/study-assistant",
@@ -5542,7 +8164,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/study.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/study.tsx",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/subscribe",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/subscribe.tsx",
+      "template": false,
+      "classification": "application_or_authenticated",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "subscribe.tsx",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "application route; authentication and ownership remain route-specific",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/subscribe.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/summary",
@@ -5563,7 +8212,34 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/summary.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/summary.tsx",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/team",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/team.tsx",
+      "template": false,
+      "classification": "application_or_authenticated",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "team.tsx",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "application route; authentication and ownership remain route-specific",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/team.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/terms",
@@ -5584,7 +8260,210 @@
       "metadataResult": "reviewed",
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
-      "evidence": ["src/routes/terms.tsx", "docs/page-parity/indexable-content-review.json"]
+      "evidence": [
+        "src/routes/terms.tsx",
+        "docs/page-parity/indexable-content-review.json"
+      ]
+    },
+    {
+      "canonicalPath": "/translate/$pairSlug",
+      "resolvedCanonicalPaths": [
+        "/translate/english-to-french",
+        "/translate/english-to-hindi",
+        "/translate/english-to-marathi",
+        "/translate/english-to-portuguese",
+        "/translate/english-to-tagalog",
+        "/translate/english-to-tamil",
+        "/translate/english-to-urdu",
+        "/translate/hindi-to-english",
+        "/translate/spanish-to-english",
+        "/translate/tagalog-to-english"
+      ],
+      "resolvedPathEvidence": [
+        {
+          "canonicalPath": "/translate/english-to-french",
+          "canonicalUrl": "https://kovagpt.com/translate/english-to-french",
+          "contentCompleteness": "keep_indexable",
+          "legalReviewRequired": false,
+          "administratorContentRequired": false,
+          "runtimeResult": "http_200",
+          "metadataResult": "reviewed",
+          "finalDecision": "retain_in_sitemap",
+          "evidence": [
+            "src/routes/translate.$pairSlug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
+        },
+        {
+          "canonicalPath": "/translate/english-to-hindi",
+          "canonicalUrl": "https://kovagpt.com/translate/english-to-hindi",
+          "contentCompleteness": "keep_indexable",
+          "legalReviewRequired": false,
+          "administratorContentRequired": false,
+          "runtimeResult": "http_200",
+          "metadataResult": "reviewed",
+          "finalDecision": "retain_in_sitemap",
+          "evidence": [
+            "src/routes/translate.$pairSlug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
+        },
+        {
+          "canonicalPath": "/translate/english-to-marathi",
+          "canonicalUrl": "https://kovagpt.com/translate/english-to-marathi",
+          "contentCompleteness": "keep_indexable",
+          "legalReviewRequired": false,
+          "administratorContentRequired": false,
+          "runtimeResult": "http_200",
+          "metadataResult": "reviewed",
+          "finalDecision": "retain_in_sitemap",
+          "evidence": [
+            "src/routes/translate.$pairSlug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
+        },
+        {
+          "canonicalPath": "/translate/english-to-portuguese",
+          "canonicalUrl": "https://kovagpt.com/translate/english-to-portuguese",
+          "contentCompleteness": "keep_indexable",
+          "legalReviewRequired": false,
+          "administratorContentRequired": false,
+          "runtimeResult": "http_200",
+          "metadataResult": "reviewed",
+          "finalDecision": "retain_in_sitemap",
+          "evidence": [
+            "src/routes/translate.$pairSlug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
+        },
+        {
+          "canonicalPath": "/translate/english-to-tagalog",
+          "canonicalUrl": "https://kovagpt.com/translate/english-to-tagalog",
+          "contentCompleteness": "keep_indexable",
+          "legalReviewRequired": false,
+          "administratorContentRequired": false,
+          "runtimeResult": "http_200",
+          "metadataResult": "reviewed",
+          "finalDecision": "retain_in_sitemap",
+          "evidence": [
+            "src/routes/translate.$pairSlug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
+        },
+        {
+          "canonicalPath": "/translate/english-to-tamil",
+          "canonicalUrl": "https://kovagpt.com/translate/english-to-tamil",
+          "contentCompleteness": "keep_indexable",
+          "legalReviewRequired": false,
+          "administratorContentRequired": false,
+          "runtimeResult": "http_200",
+          "metadataResult": "reviewed",
+          "finalDecision": "retain_in_sitemap",
+          "evidence": [
+            "src/routes/translate.$pairSlug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
+        },
+        {
+          "canonicalPath": "/translate/english-to-urdu",
+          "canonicalUrl": "https://kovagpt.com/translate/english-to-urdu",
+          "contentCompleteness": "keep_indexable",
+          "legalReviewRequired": false,
+          "administratorContentRequired": false,
+          "runtimeResult": "http_200",
+          "metadataResult": "reviewed",
+          "finalDecision": "retain_in_sitemap",
+          "evidence": [
+            "src/routes/translate.$pairSlug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
+        },
+        {
+          "canonicalPath": "/translate/hindi-to-english",
+          "canonicalUrl": "https://kovagpt.com/translate/hindi-to-english",
+          "contentCompleteness": "keep_indexable",
+          "legalReviewRequired": false,
+          "administratorContentRequired": false,
+          "runtimeResult": "http_200",
+          "metadataResult": "reviewed",
+          "finalDecision": "retain_in_sitemap",
+          "evidence": [
+            "src/routes/translate.$pairSlug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
+        },
+        {
+          "canonicalPath": "/translate/spanish-to-english",
+          "canonicalUrl": "https://kovagpt.com/translate/spanish-to-english",
+          "contentCompleteness": "keep_indexable",
+          "legalReviewRequired": false,
+          "administratorContentRequired": false,
+          "runtimeResult": "http_200",
+          "metadataResult": "reviewed",
+          "finalDecision": "retain_in_sitemap",
+          "evidence": [
+            "src/routes/translate.$pairSlug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
+        },
+        {
+          "canonicalPath": "/translate/tagalog-to-english",
+          "canonicalUrl": "https://kovagpt.com/translate/tagalog-to-english",
+          "contentCompleteness": "keep_indexable",
+          "legalReviewRequired": false,
+          "administratorContentRequired": false,
+          "runtimeResult": "http_200",
+          "metadataResult": "reviewed",
+          "finalDecision": "retain_in_sitemap",
+          "evidence": [
+            "src/routes/translate.$pairSlug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
+        }
+      ],
+      "routeFile": "src/routes/translate.$pairSlug.tsx",
+      "template": true,
+      "classification": "dynamic_public",
+      "indexingDecision": "index_resolved_paths",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "KovaGPT public content registry or explicit route",
+      "contentSource": "resolved path evidence attached",
+      "contentCompleteness": "see_resolved_path_evidence",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "see_resolved_path_evidence",
+      "metadataResult": "see_resolved_path_evidence",
+      "authorizationBoundary": "signed-out public response",
+      "finalDecision": "retain_resolved_paths_in_sitemap",
+      "evidence": [
+        "src/routes/translate.$pairSlug.tsx",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/translate/",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/translate.index.tsx",
+      "template": false,
+      "classification": "application_or_authenticated",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "translate.index.tsx",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "application route; authentication and ownership remain route-specific",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/translate.index.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/trusted-contacts",
@@ -5605,7 +8484,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/trusted-contacts.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/trusted-contacts.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/unsubscribe",
@@ -5626,7 +8508,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "dedicated authentication/callback route; public catch-all prohibited",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/unsubscribe.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/unsubscribe.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/work",
@@ -5647,7 +8532,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/work.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/work.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/write",
@@ -5668,7 +8556,75 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/write.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/write.tsx",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/writing/$toolSlug",
+      "resolvedCanonicalPaths": [
+        "/writing/paraphrase"
+      ],
+      "resolvedPathEvidence": [
+        {
+          "canonicalPath": "/writing/paraphrase",
+          "canonicalUrl": "https://kovagpt.com/writing/paraphrase",
+          "contentCompleteness": "keep_indexable",
+          "legalReviewRequired": false,
+          "administratorContentRequired": false,
+          "runtimeResult": "http_200",
+          "metadataResult": "reviewed",
+          "finalDecision": "retain_in_sitemap",
+          "evidence": [
+            "src/routes/writing.$toolSlug.tsx",
+            "docs/page-parity/indexable-content-review.json"
+          ]
+        }
+      ],
+      "routeFile": "src/routes/writing.$toolSlug.tsx",
+      "template": true,
+      "classification": "dynamic_public",
+      "indexingDecision": "index_resolved_paths",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "KovaGPT public content registry or explicit route",
+      "contentSource": "resolved path evidence attached",
+      "contentCompleteness": "see_resolved_path_evidence",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "see_resolved_path_evidence",
+      "metadataResult": "see_resolved_path_evidence",
+      "authorizationBoundary": "signed-out public response",
+      "finalDecision": "retain_resolved_paths_in_sitemap",
+      "evidence": [
+        "src/routes/writing.$toolSlug.tsx",
+        "npm run build"
+      ]
+    },
+    {
+      "canonicalPath": "/writing/",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/writing.index.tsx",
+      "template": false,
+      "classification": "application_or_authenticated",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": null,
+      "contentOwner": "route subsystem owner",
+      "contentSource": "writing.index.tsx",
+      "contentCompleteness": "fixture_or_contract_dependent",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "not_crawled_requires_fixture",
+      "metadataResult": "not_applicable_or_fixture_required",
+      "authorizationBoundary": "application route; authentication and ownership remain route-specific",
+      "finalDecision": "retain_route_outside_public_sitemap",
+      "evidence": [
+        "src/routes/writing.index.tsx",
+        "npm run build"
+      ]
     },
     {
       "canonicalPath": "/~oauth/callback",
@@ -5689,7 +8645,10 @@
       "metadataResult": "not_applicable_or_fixture_required",
       "authorizationBoundary": "application route; authentication and ownership remain route-specific",
       "finalDecision": "retain_route_outside_public_sitemap",
-      "evidence": ["src/routes/~oauth.callback.tsx", "npm run build"]
+      "evidence": [
+        "src/routes/~oauth.callback.tsx",
+        "npm run build"
+      ]
     }
   ]
 }

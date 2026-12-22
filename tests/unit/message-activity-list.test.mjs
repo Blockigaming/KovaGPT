@@ -4,6 +4,8 @@ import {
   appendMessageActivity,
   conversationWithLiveBrowserActivity,
   messageActivitiesFromDelta,
+  receiveMessageActivity,
+  getLiveBrowserActivity,
 } from "../../src/lib/message-activity-list.mjs";
 import { normalizeChatHistory } from "../../src/lib/chat-history-policy.mjs";
 
@@ -140,4 +142,48 @@ test("a new ID never overwrites another live call of the same tool", () => {
   const rows = appendMessageActivity([prior], activity("Read site", "done", "two"));
   assert.equal(rows.length, 2);
   assert.equal(rows[0], prior);
+});
+
+test("completed browser operations retain a fresh preview lease without a false running status", () => {
+  const originalWindow = globalThis.window;
+  let expire;
+  globalThis.window = {
+    clearTimeout() {},
+    setTimeout(fn) {
+      expire = fn;
+      return 1;
+    },
+  };
+  try {
+    const observedAt = Date.now();
+    const append = receiveMessageActivity(
+      {
+        activity_id: "browser-completed",
+        tool: "browser_interact",
+        label: "Opened example.com",
+        status: "complete",
+        browser: {
+          sessionId: "preview-done",
+          tabCount: 1,
+          observedAt,
+          expiresAt: observedAt + 300_000,
+          previewPath: "/api/browser/preview/preview-done",
+        },
+      },
+      "owner-a",
+      "chat-a",
+      "message-a",
+    );
+    assert.equal(append([])[0].status, "done");
+    assert.equal(getLiveBrowserActivity()?.activity.status, "done");
+    assert.equal(
+      getLiveBrowserActivity()?.activity.browser.previewPath,
+      "/api/browser/preview/preview-done",
+    );
+    expire();
+    assert.equal(getLiveBrowserActivity(), null);
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+  }
 });

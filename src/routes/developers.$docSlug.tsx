@@ -1,7 +1,9 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useState } from "react";
 import { PublicPageView } from "@/components/public/PublicSite";
-import { PublicWebsiteArticle, websitePageHead } from "@/components/public/PublicWebsiteArticle";
+import { loadPublicWebsitePage } from "@/lib/public-website-paths.mjs";
+import { PublicWebsiteArticle } from "@/components/public/PublicWebsiteArticle";
+import { websitePageHead } from "@/lib/public-website-head";
 import { filterDeveloperReference } from "@/lib/developer-reference-search.mjs";
 import type { DeveloperReferenceEntry } from "@/lib/developer-reference.mjs";
 
@@ -23,7 +25,16 @@ export const Route = createFileRoute("/developers/$docSlug")({
       };
     }
     const entry = DEVELOPER_REFERENCE_BY_SLUG.get(params.docSlug);
-    if (!entry) throw notFound();
+    if (!entry) {
+      const websitePage = await loadPublicWebsitePage(`/developers/${params.docSlug}`);
+      if (!websitePage) throw notFound();
+      return {
+        kind: "website" as const,
+        item: websitePage,
+        endpointContract: null,
+        recipes: [],
+      };
+    }
     const endpointContract = entry.path
       ? (await import("@/lib/developer-endpoint-contract.mjs")).developerEndpointContract(
           entry.path,

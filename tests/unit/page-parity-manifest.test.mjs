@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 const read = (path) => readFileSync(path, "utf8");
 const inventory = JSON.parse(read("docs/page-parity/source-inventory.json"));
@@ -86,7 +86,7 @@ test("route manifest includes reusable public, publishing, developer, assistant 
       routes.records.some(({ canonicalPath }) => canonicalPath === pattern),
       pattern,
     );
-  assert.equal(routes.reviewedPublicRouteCount, 608);
+  assert.equal(routes.reviewedPublicRouteCount, 656);
 });
 
 test("Maps is noindex and renders the dedicated provider-backed experience", () => {
@@ -193,7 +193,10 @@ test("historical route reviews remain intact and new developer previews stay out
   const { PUBLIC_REVIEW_PATHS, PUBLIC_SITEMAP_ENTRIES, robotsDirectiveForRoute } =
     await import("../../src/lib/seo-policy.mjs");
   const { DEVELOPER_REFERENCE } = await import("../../src/lib/developer-reference.mjs");
-  const reviewed = new Set(review.records.map(({ route }) => route));
+  // The archived review predates the retirement of the standalone Images page.
+  const reviewed = new Set(
+    review.records.map(({ route }) => route).filter((route) => route !== "/images"),
+  );
   const previewPaths = [
     "/developers/docs",
     ...DEVELOPER_REFERENCE.map(({ slug }) => "/developers/" + slug),
@@ -202,12 +205,13 @@ test("historical route reviews remain intact and new developer previews stay out
     [...PUBLIC_REVIEW_PATHS].sort(),
     [...new Set([...reviewed, ...previewPaths])].sort(),
   );
-  assert.equal(PUBLIC_SITEMAP_ENTRIES.length, 165);
+  assert.equal(PUBLIC_SITEMAP_ENTRIES.length, 164);
   const indexed = new Set(PUBLIC_SITEMAP_ENTRIES.map(({ path }) => path));
   for (const path of previewPaths) {
     assert.equal(robotsDirectiveForRoute(path), "noindex, follow", path);
     assert.equal(indexed.has(path), false, path);
   }
+  assert.equal(indexed.has("/images"), false);
   for (const { route } of developer.records) assert.equal(indexed.has(route), false, route);
   for (const unavailableProgram of [
     "/economic-research-exchange",
@@ -223,11 +227,18 @@ test("historical route reviews remain intact and new developer previews stay out
 
 test("release route manifest is generated from all route files and one sitemap source", async () => {
   const manifest = JSON.parse(read("docs/release-reconciliation/canonical-route-manifest.json"));
-  assert.equal(manifest.routeFileCount, 174);
-  assert.equal(manifest.records.length, 174);
-  assert.equal(manifest.sitemapCount, 165);
-  assert.equal(manifest.reviewedPublicRouteCount, 608);
-  assert.equal(new Set(manifest.records.map(({ routeFile }) => routeFile)).size, 174);
+  const routeFiles = readdirSync("src/routes", { recursive: true })
+    .filter((file) => /\.tsx?$/u.test(file))
+    .map((file) => "src/routes/" + file);
+  assert.deepEqual(
+    new Set(manifest.records.map(({ routeFile }) => routeFile)),
+    new Set(routeFiles),
+  );
+  assert.equal(manifest.routeFileCount, routeFiles.length);
+  assert.equal(manifest.records.length, routeFiles.length);
+  assert.equal(manifest.sitemapCount, 164);
+  assert.equal(manifest.reviewedPublicRouteCount, 656);
+  assert.equal(new Set(manifest.records.map(({ routeFile }) => routeFile)).size, routeFiles.length);
   const { PUBLIC_SITEMAP_ENTRIES } = await import("../../src/lib/seo-policy.mjs");
   const associatedSitemapPaths = new Set(
     manifest.records.flatMap((record) => [
@@ -281,4 +292,17 @@ test("release route manifest is generated from all route files and one sitemap s
   ]) {
     assert.match(robots, new RegExp(`^Allow: \/apps\/${path}$`, "mu"));
   }
+});
+
+test("the Images bookmark only redirects and help sends users to chat", () => {
+  const source = read("src/routes/images.tsx");
+  assert.match(source, /throw redirect\(\{ to: "\/", replace: true \}\)/);
+  assert.doesNotMatch(source, /component:|ImageWorkspace|https:\/\/kovagpt\.com\/images/);
+  const answer = read("src/lib/help-center-data.ts").match(
+    /"Choose Create Image in chat,[^"]+"/,
+  )?.[0];
+  assert.ok(answer);
+  const translations = read("src/lib/localization-help-labels.ts");
+  assert.equal(translations.split(answer).length - 1, 7);
+  assert.doesNotMatch(translations, /Open Images, describe/);
 });

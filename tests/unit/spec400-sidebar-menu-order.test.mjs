@@ -38,3 +38,14 @@ test("sidebar customization remains reachable from expanded More and the rail", 
   assert.match(more, /Customize sidebar/);
   assert.match(source, /className="kova-rail-button kova-rail-customize"/);
 });
+
+test("account menu Personalization opens the Personalization settings section", () => {
+  const start = source.indexOf('className="kova-profile-menu"');
+  const menu = source.slice(start, source.indexOf("</DropdownMenuContent>", start));
+  const item = menu.slice(0, menu.search(/>\s*Personalization\s*</));
+  const lastOpen = [...item.matchAll(/onOpenSettings\("([^"]+)"\)/g)].pop();
+  assert.equal(lastOpen?.[1], "memory");
+  const settings = readFileSync("src/components/SettingsDialog.tsx", "utf8");
+  assert.match(settings, /v: "memory", label: "Personalization"/);
+  assert.doesNotMatch(settings, /summary POSTs/);
+});

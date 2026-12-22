@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GoogleIcon } from "@/components/auth/GoogleIcon";
+import { AppleSignInButton } from "@/components/auth/AppleSignInButton";
 import { NovaLogo } from "@/components/NovaLogo";
 import { ForgotPasswordDialog } from "@/components/auth/ForgotPasswordDialog";
 import { resolveLegacyAuthContext, supabase } from "@/integrations/supabase/client";
@@ -27,10 +28,14 @@ import { cn } from "@/lib/utils";
 import { authRetryDelay } from "@/lib/auth-retry-delay.mjs";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { isOwnedGoogleConfigured, startGoogleOAuth } from "@/lib/google-oauth-browser";
+import { isPublicThinkingAuthReturn } from "@/lib/public-model-launch.mjs";
 import { useAuthProviders } from "@/hooks/useAuthProviders";
 import githubLogo from "@/assets/plugins/github.svg";
 import { validateHostedGitHubLoginRedirect } from "@/lib/hosted-github-login-redirect.mjs";
 import { SUPABASE_BROWSER_CONFIG } from "@/integrations/supabase/config";
+import { BREACHED_PASSWORD_MESSAGE } from "@/lib/breached-password.mjs";
+import { checkPasswordAgainstBreaches } from "@/lib/breached-password-client";
+import { startNativeHostedOAuth, usesNativeHostedOAuth } from "@/lib/hosted-native-oauth";
 
 type AuthSearch = {
   email?: string;
@@ -44,7 +49,12 @@ export const Route = createFileRoute("/auth")({
     email: typeof search.email === "string" ? search.email.trim() : undefined,
     mode: search.mode === "sign-up" ? "sign-up" : "sign-in",
     googleMfa: search.google_mfa === "1",
-    returnTo: typeof search.return_to === "string" ? search.return_to : undefined,
+    returnTo:
+      typeof search.return_to === "string"
+        ? search.return_to
+        : isPublicThinkingAuthReturn(search.returnTo)
+          ? search.returnTo
+          : undefined,
   }),
   beforeLoad: ({ search }) => {
     if (search.email && isValidEmail(search.email)) return;
@@ -90,6 +100,15 @@ function AuthPage() {
   const search = useSearch({ from: "/auth" });
   const navigate = useNavigate();
   const isSignUp = search.mode === "sign-up";
+  const thinkingReturn = isPublicThinkingAuthReturn(search.returnTo) ? search.returnTo : undefined;
+  const finishSignIn = () => window.location.replace(getSafePostAuthRedirect(thinkingReturn));
+  const continueAfterVerification = () => {
+    if (thinkingReturn) {
+      window.location.replace(`/login?return_to=${encodeURIComponent(thinkingReturn)}`);
+      return;
+    }
+    void navigate({ to: "/" });
+  };
   const useKovaAuth = browserKovaAuthEnabled();
   const providers = useAuthProviders();
   const { isLoaded } = useUser();
@@ -123,7 +142,22 @@ function AuthPage() {
   const emailInputRef = useRef<HTMLInputElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
+  const nativeOAuthRequest = useRef<AbortController | null>(null);
   const initialFocusDone = useRef(false);
+  useEffect(
+    () => () => {
+      const request = nativeOAuthRequest.current;
+      nativeOAuthRequest.current = null;
+      if (request) {
+        request.abort();
+        submittingRef.current = false;
+        setLoading(false);
+        setGoogleLoading(null);
+        setGithubLoading(false);
+      }
+    },
+    [email, search.email, search.mode, forgotOpen, magicSent],
+  );
   useEffect(() => {
     if (!isLoaded || initialFocusDone.current) return;
     let frame = 0;
@@ -230,6 +264,9 @@ function AuthPage() {
   useEffect(() => {
     const restore = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
+      const request = nativeOAuthRequest.current;
+      nativeOAuthRequest.current = null;
+      request?.abort();
       submittingRef.current = false;
       setLoading(false);
       setGoogleLoading(null);
@@ -271,6 +308,13 @@ function AuthPage() {
     const feedbackRevision = authFeedbackRef.current.revision;
     const normalizedEmail = email.trim().toLowerCase();
     try {
+      if (isSignUp) {
+        const breach = await checkPasswordAgainstBreaches(password);
+        if (breach.status === "breached") {
+          showAuthError(BREACHED_PASSWORD_MESSAGE, feedbackRevision, "password");
+          return;
+        }
+      }
       if (useKovaAuth) {
         const response = await kovaPublicAuthJson(
           isSignUp ? "/api/auth/signup" : "/api/auth/login",
@@ -278,6 +322,7 @@ function AuthPage() {
             email: normalizedEmail,
             password,
             ...(isSignUp && fullName.trim() ? { displayName: fullName.trim() } : {}),
+            ...(isSignUp && thinkingReturn ? { return_to: thinkingReturn } : {}),
           },
         );
         const payload = (await response.json().catch(() => ({}))) as {
@@ -296,7 +341,7 @@ function AuthPage() {
         }
         if (isSignUp) {
           toast.success("If this address can be registered, check your inbox to continue.");
-          void navigate({ to: "/" });
+          continueAfterVerification();
           return;
         }
         if (payload.mfaRequired === true && typeof payload.challengeToken === "string") {
@@ -306,7 +351,7 @@ function AuthPage() {
           return;
         }
         toast.success("Welcome back.");
-        window.location.replace(getSafePostAuthRedirect());
+        finishSignIn();
         return;
       }
       if (isSignUp) {
@@ -315,16 +360,16 @@ function AuthPage() {
         const { data, error } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { emailRedirectTo: getEmailAuthRedirectUri(), data: metadata },
+          options: { emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn), data: metadata },
         });
         if (error) throw error;
         if (data.session) {
           toast.success("Welcome to KovaGPT.");
-          window.location.replace(getSafePostAuthRedirect());
+          finishSignIn();
           return;
         }
         toast.success("If this address can be registered, check your inbox to continue.");
-        void navigate({ to: "/" });
+        continueAfterVerification();
         return;
       }
       const { error } = await supabase.auth.signInWithPassword({
@@ -339,7 +384,7 @@ function AuthPage() {
         return;
       }
       toast.success("Welcome back.");
-      window.location.replace(getSafePostAuthRedirect());
+      finishSignIn();
     } catch (err) {
       console.error("[KovaAuth] Email authentication failed", {
         error: err instanceof Error ? err.name : "unknown_error",
@@ -372,7 +417,7 @@ function AuthPage() {
       }
       toast.success("Welcome back.");
       window.location.replace(
-        getSafePostAuthRedirect(search.googleMfa ? search.returnTo : undefined),
+        getSafePostAuthRedirect(search.googleMfa ? search.returnTo : thinkingReturn),
       );
     } catch (error) {
       console.error("[KovaAuth] MFA authentication failed", {
@@ -388,9 +433,20 @@ function AuthPage() {
     if (githubLoading || hasMfaChallenge || magicSent) return;
     if (!(existing ? existingGoogleAvailable : googleAvailable) || !guard()) return;
     setGoogleLoading(existing ? "existing" : "google");
+    const request =
+      (existing || !useKovaAuth) && usesNativeHostedOAuth() ? new AbortController() : null;
+    if (request) nativeOAuthRequest.current = request;
+    const current = () =>
+      !request || (nativeOAuthRequest.current === request && !request.signal.aborted);
     let redirecting = false;
     try {
       if (existing) {
+        if (request) {
+          rememberPostAuthRedirect();
+          const result = await startNativeHostedOAuth("google", request.signal);
+          if (current() && result.status === "signed-in") finishSignIn();
+          return;
+        }
         const context = await resolveLegacyAuthContext();
         context.assertCurrent();
         const { data, error } = await context.auth.signInWithOAuth({
@@ -404,15 +460,23 @@ function AuthPage() {
       } else {
         const result = await startGoogleOAuth(
           useKovaAuth,
-          useKovaAuth ? peekPostAuthRedirect() : undefined,
+          useKovaAuth ? (thinkingReturn ?? peekPostAuthRedirect()) : undefined,
+          request?.signal,
         );
+        if (!current()) return;
+        if ("nativeResult" in result && result.nativeResult) {
+          if (result.nativeResult === "signed-in") finishSignIn();
+          return;
+        }
         if (!result.redirected) throw new Error("google_redirect_missing");
         redirecting = true;
       }
-    } catch {
-      showAuthError("Google sign in could not start. Please try again.");
+    } catch (error) {
+      if (current() && !(error instanceof Error && error.name === "AbortError"))
+        showAuthError("Google sign in could not start. Please try again.");
     } finally {
-      if (!redirecting) {
+      if ((!request || nativeOAuthRequest.current === request) && !redirecting) {
+        if (request) nativeOAuthRequest.current = null;
         setGoogleLoading(null);
         release();
       }
@@ -422,9 +486,21 @@ function AuthPage() {
   const submitGitHub = async () => {
     if (submittingRef.current || loading || githubLoading || !githubAvailable || hasMfaChallenge)
       return;
+    submittingRef.current = true;
     clearAuthError();
     setGithubLoading(true);
+    const request = usesNativeHostedOAuth() ? new AbortController() : null;
+    if (request) nativeOAuthRequest.current = request;
+    const current = () =>
+      !request || (nativeOAuthRequest.current === request && !request.signal.aborted);
+    let redirecting = false;
     try {
+      if (request) {
+        rememberPostAuthRedirect();
+        const result = await startNativeHostedOAuth("github", request.signal);
+        if (current() && result.status === "signed-in") finishSignIn();
+        return;
+      }
       // Hosted GitHub authority is supported only while hosted auth is enabled.
       // Never exchange GitHub connector credentials or forge a Kova-owned session.
       const context = await resolveLegacyAuthContext();
@@ -441,9 +517,16 @@ function AuthPage() {
       if (error || !data?.url) throw new Error("github_login_unavailable");
       const destination = validateHostedGitHubLoginRedirect(data.url, SUPABASE_BROWSER_CONFIG.url);
       window.location.assign(destination);
-    } catch {
-      showAuthError("GitHub sign in could not start. Please try again.");
-      setGithubLoading(false);
+      redirecting = true;
+    } catch (error) {
+      if (current() && !(error instanceof Error && error.name === "AbortError"))
+        showAuthError("GitHub sign in could not start. Please try again.");
+    } finally {
+      if ((!request || nativeOAuthRequest.current === request) && !redirecting) {
+        if (request) nativeOAuthRequest.current = null;
+        setGithubLoading(false);
+        release();
+      }
     }
   };
 
@@ -456,7 +539,7 @@ function AuthPage() {
       setMfaCode("");
       setMfaChallengeToken(null);
       setMfaMethod("totp");
-      window.location.replace(getSafePostAuthRedirect());
+      finishSignIn();
     } catch {
       showAuthError("Passkey sign-in was cancelled or could not be completed.", feedbackRevision);
     } finally {
@@ -475,7 +558,7 @@ function AuthPage() {
     try {
       const { error } = await supabase.auth.signInWithOtp({
         email: email.trim().toLowerCase(),
-        options: { emailRedirectTo: getEmailAuthRedirectUri() },
+        options: { emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn) },
       });
       if (error) throw error;
       setMagicSent(true);
@@ -552,6 +635,14 @@ function AuthPage() {
           ) : null}
         </div>
 
+        {!hasMfaChallenge && !magicSent && (
+          <AppleSignInButton
+            disabled={loading || githubLoading}
+            onStart={guard}
+            onEnd={release}
+            className="mb-3"
+          />
+        )}
         {!hasMfaChallenge && !magicSent && hasAlternativeSignIn && (
           <div className="mb-6 grid gap-3">
             {googleAvailable && (

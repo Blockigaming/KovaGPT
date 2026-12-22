@@ -89,6 +89,9 @@ for (const [tier, choices] of [
 test("appearance controls change the application and persist after reload", async ({
   page,
 }, info) => {
+  // Five settings, a reload and a reset: this walk took 22-28 seconds on CI before it
+  // started hitting the default 30-second limit on busy runners.
+  test.setTimeout(60_000);
   await coreFixture(page, "dark", "free", { preserveStorageOnReload: true });
   await page.goto("/settings/appearance");
   await waitForKovaHydration(page);
@@ -233,7 +236,8 @@ test("empty home composer matches the two-row writing layout", async ({ page }, 
   await page.goto("/");
   await waitForKovaHydration(page);
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
-  await expect(input).toBeEnabled();
+  await expect(input).toBeEditable();
+  await expect(page.locator("[data-kova-home-startup]")).toHaveCount(0);
   const workspace = page.locator(".kova-assistant[data-sidebar-ready]");
   const composer = workspace.locator(".spec400-composer");
   await expect(workspace.locator(".spec400-chat-input")).toHaveAttribute(
