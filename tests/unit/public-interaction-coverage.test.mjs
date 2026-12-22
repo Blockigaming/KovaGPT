@@ -1622,3 +1622,68 @@ test("About artwork has sufficient real source pixels", async () => {
     );
   }
 });
+
+test("Mac Safari rejects off-target Terms clicks and sends one hit-tested mouse action", async () => {
+  const { macLinkClick } = await import("../../scripts/public-qa/native-browser.mjs");
+  const anchor = {
+    scrollIntoView() {},
+    getBoundingClientRect: () => ({ left: 120, top: 410, width: 60, height: 24 }),
+    contains: (entry) => entry === anchor,
+    localName: "a",
+  };
+  const listeners = {};
+  let covered = false,
+    wrong = true,
+    calls = 0;
+  const doc = {
+    querySelector: () => anchor,
+    elementFromPoint: () => (covered ? null : anchor),
+    addEventListener: (type, cb) => {
+      listeners[type] = cb;
+    },
+  };
+  const win = {};
+  const evaluate = (fn, ...args) =>
+    Function(
+      "document",
+      "window",
+      "args",
+      "return (" + fn.toString() + ")(...args)",
+    )(doc, win, args);
+  const click = () =>
+    macLinkClick(
+      evaluate,
+      ({ actions: [mouse] }) => {
+        calls++;
+        assert.equal(mouse.parameters.pointerType, "mouse");
+        assert.deepEqual(mouse.actions[0], {
+          type: "pointerMove",
+          duration: 0,
+          origin: "viewport",
+          x: 150,
+          y: 422,
+        });
+        assert.deepEqual(
+          mouse.actions.map((a) => a.type),
+          ["pointerMove", "pointerDown", "pause", "pointerUp"],
+        );
+        for (const type of ["pointerdown", "click"])
+          listeners[type]({
+            type,
+            pointerType: "mouse",
+            isTrusted: true,
+            target: anchor,
+            composedPath: () => (wrong ? [] : [anchor]),
+            clientX: 150,
+            clientY: 422,
+          });
+      },
+      'a[href="/terms"]',
+    );
+  await assert.rejects(click(), /No trusted tap/);
+  wrong = false;
+  assert.equal((await click()).events.length, 2);
+  covered = true;
+  await assert.rejects(click(), /Obstructed tap/);
+  assert.equal(calls, 2);
+});

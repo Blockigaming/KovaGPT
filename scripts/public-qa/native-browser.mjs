@@ -28,6 +28,17 @@ export function safariTarget(target, udid) {
 // acknowledge an element click even if the intended target receives no input.
 // Never call element.click(), focus() or dispatchEvent() to stand in for it.
 export async function simulatorTap(evaluate, perform, selector) {
+  return safariPointer(evaluate, perform, selector, "touch");
+}
+
+// Use the same measured viewport point for the hit test and the actual
+// WebDriver mouse action. A successful element-click command alone does
+// not establish which link received the trusted event.
+export async function macLinkClick(evaluate, perform, selector) {
+  return safariPointer(evaluate, perform, selector, "mouse");
+}
+
+function safariPointer(evaluate, perform, selector, pointerType) {
   return verifiedTap(
     evaluate,
     (center) =>
@@ -35,8 +46,8 @@ export async function simulatorTap(evaluate, perform, selector) {
         actions: [
           {
             type: "pointer",
-            id: "finger",
-            parameters: { pointerType: "touch" },
+            id: pointerType === "touch" ? "finger" : "mouse",
+            parameters: { pointerType },
             actions: [
               { type: "pointerMove", duration: 0, origin: "viewport", x: center.x, y: center.y },
               { type: "pointerDown", button: 0 },
@@ -47,6 +58,7 @@ export async function simulatorTap(evaluate, perform, selector) {
         ],
       }),
     selector,
+    pointerType,
   );
 }
 
@@ -66,7 +78,7 @@ async function chromeTap(page, point) {
   }
 }
 
-async function verifiedTap(evaluate, press, selector) {
+async function verifiedTap(evaluate, press, selector, pointerType = "touch") {
   await evaluate((s) => {
     const el = document.querySelector(s);
     if (!el) throw Error("Missing tap target: " + s);
@@ -114,7 +126,7 @@ async function verifiedTap(evaluate, press, selector) {
   } while (Date.now() < deadline);
   assert.ok(
     events?.length === 2 &&
-      events[0].pointer === "touch" &&
+      events[0].pointer === pointerType &&
       events[0].type === "pointerdown" &&
       events[1].type === "click" &&
       events.every((e) => e.onTarget),
@@ -179,6 +191,12 @@ async function safari(target) {
     },
     go: (url) => call("/url", { url }),
     evaluate,
+    clickLink: (selector) =>
+      (target === "Mac" ? macLinkClick : simulatorTap)(
+        evaluate,
+        (payload) => call("/actions", payload),
+        selector,
+      ),
     click: async (selector) =>
       target === "Mac"
         ? call((await element(selector)) + "/click", {})
@@ -379,7 +397,7 @@ export async function nativeControls(driver, parent = null) {
         );
         return location.href;
       }, selector);
-      await driver.click(selector);
+      await (driver.clickLink ?? driver.click)(selector);
       const result = await driver.evaluate(() => ({ url: location.href, link: window.__qaLink }));
       assert.equal(result.url, before);
       assert.deepEqual(result.link, { trusted: true, intercepted: true, onTarget: true, href });
