@@ -69,8 +69,14 @@ export async function saveOriginalLibraryFile(
     signal: current,
     timeoutMs: 5000,
   });
-  const result = JSON.parse(new TextDecoder().decode(bytes));
-  if (result.id !== id || typeof result.generation !== "string")
+  const result = (() => {
+    try {
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch {
+      throw new Error("Original file save could not be confirmed. Please retry.");
+    }
+  })();
+  if (result?.id !== id || typeof result.generation !== "string")
     throw new Error("Original file save could not be confirmed. Please retry.");
   return result as { id: string; generation: string };
 }

@@ -12,13 +12,17 @@ import { parseCheckoutRequest } from "@/lib/checkout-request.mjs";
 import { BILLING_ENV, BILLING_PLANS, resolveBillingPlan } from "@/lib/billing-plans";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { appleStoreSubscriptionSummary } from "@/lib/apple-store.server";
 import {
   BillingPolicyError,
   createMonthlyIntroCheckout,
   requireMonthlyIntroReadiness,
 } from "@/lib/billing-policy.mjs";
 
-type CheckoutSessionResult = { clientSecret: string } | { error: string };
+const ACTIVE_SUBSCRIPTION_ERROR_MESSAGE =
+  "You already have an active subscription. Manage your plan from the billing portal before starting a new one.";
+
+type CheckoutSessionResult = { url: string } | { error: string };
 // Customer-facing billing is production-only. The environment supplied by a
 // browser is never trusted to select Stripe credentials or subscription rows.
 
@@ -39,6 +43,12 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
       const plan = resolveBillingPlan(data.priceId);
       if (!plan) throw new Error("Invalid priceId");
       const userId = context.userId;
+      if (await appleStoreSubscriptionSummary(supabaseAdmin, userId)) {
+        return {
+          error:
+            "This subscription is billed by Apple. Manage it in the Kova iPhone app or your Apple subscription settings.",
+        };
+      }
       const customerEmail =
         typeof context.claims.email === "string" ? context.claims.email : undefined;
 
@@ -57,7 +67,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
       // Keep ambiguous periods fail-closed; expired local status must reach the
       // authoritative Stripe scan instead of becoming a permanent stale block.
       if (hasStillActiveSubscription(subscriptionHistory ?? [])) {
-        return { error: "You already have an active subscription. Manage it from Billing." };
+        return { error: ACTIVE_SUBSCRIPTION_ERROR_MESSAGE };
       }
       if (!monthlyIntroBillingEnabled())
         return { error: "Billing is awaiting its verified rollout. Contact support." };
@@ -74,13 +84,12 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         returnUrl: billingReturnUrls(process.env.KOVA_BILLING_RETURN_ORIGIN).checkout,
       });
 
-      if (!session.client_secret) {
-        throw new Error("Checkout Session client secret missing");
-      }
-      return { clientSecret: session.client_secret };
+      if (!session.url || new URL(session.url).origin !== "https://checkout.stripe.com")
+        throw new Error("Secure checkout URL missing");
+      return { url: session.url };
     } catch (error) {
       if (error instanceof BillingPolicyError && error.code.includes("active_subscription")) {
-        return { error: "You already have an open subscription. Manage it from Billing." };
+        return { error: ACTIVE_SUBSCRIPTION_ERROR_MESSAGE };
       }
       if (error instanceof BillingPolicyError && error.code.includes("reconciliation")) {
         return {
@@ -109,6 +118,12 @@ export const createPortalSession = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<PortalResult> => {
     let customerId: string | null;
     try {
+      if (data.priceId && (await appleStoreSubscriptionSummary(supabaseAdmin, context.userId))) {
+        return {
+          error:
+            "This subscription is billed by Apple. Manage plan changes in the Kova iPhone app or your Apple subscription settings.",
+        };
+      }
       customerId = await resolvePortalCustomer(context.userId);
     } catch {
       return { error: "Billing account couldn't be verified. Try again." };
@@ -155,6 +170,7 @@ export const createPortalSession = createServerFn({ method: "POST" })
   });
 
 export type SubscriptionSummary = {
+  managedByApple?: boolean;
   tier: "free" | "plus" | "pro";
   effectiveTier: "free" | "plus" | "pro";
   inherited: boolean;
@@ -177,6 +193,7 @@ export const getSubscriptionSummary = createServerFn({ method: "GET" })
   .validator((data: { environment: StripeEnv }) => data)
   .handler(async ({ context }): Promise<SubscriptionSummary> => {
     const { userId } = context;
+    const appleSubscription = await appleStoreSubscriptionSummary(supabaseAdmin, userId);
     // The narrow monthly adapter delegates the existing personal AND shared
     // tier authorities. It never installs the future billing-tier registry or
     // substitutes a personal-price entitlement when shared authority is absent.
@@ -226,17 +243,22 @@ export const getSubscriptionSummary = createServerFn({ method: "GET" })
     if (activeSubscriptionCount === null) {
       throw new Error("Billing details couldn't be verified.");
     }
-    const billingConflict = summary.billingConflict === true;
-    const status = typeof summary.status === "string" ? summary.status : null;
+    const billingConflict =
+      summary.billingConflict === true ||
+      (appleSubscription !== null && activeSubscriptionCount > 0);
+    const status =
+      appleSubscription?.status ?? (typeof summary.status === "string" ? summary.status : null);
     const priceId = typeof summary.priceId === "string" ? summary.priceId : null;
     const currentPeriodEnd =
-      typeof summary.currentPeriodEnd === "string" ? summary.currentPeriodEnd : null;
+      appleSubscription?.currentPeriodEnd ??
+      (typeof summary.currentPeriodEnd === "string" ? summary.currentPeriodEnd : null);
     const cancelAtPeriodEnd = summary.cancelAtPeriodEnd === true;
     const trialing = summary.trialing === true;
 
     const customerId = await resolvePortalCustomer(userId);
     const hasBillingAccount = customerId !== null;
     return {
+      managedByApple: appleSubscription !== null,
       tier,
       effectiveTier,
       inherited,

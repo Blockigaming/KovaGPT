@@ -77,7 +77,17 @@ export async function libraryItemsRequest(
     signal: current,
     timeoutMs: 15000,
   });
-  const value = JSON.parse(new TextDecoder().decode(bytes));
+  const value = (() => {
+    try {
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch {
+      current.throwIfAborted();
+      throw new LibraryItemsRequestError(
+        "Library could not be loaded.",
+        response.ok ? 502 : response.status,
+      );
+    }
+  })();
   if (!response.ok)
     throw new LibraryItemsRequestError(
       typeof value.error === "string" ? value.error : "Library could not be loaded.",

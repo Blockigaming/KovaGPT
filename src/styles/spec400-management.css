@@ -92,8 +92,8 @@
 }
 
 .kova-core-page.kova-file-directory.spec400-management .kova-file-filters button {
-  border-radius: 0;
-  border-width: 0 0 2px;
+  border-radius: 999px;
+  border: 1px solid transparent;
   min-height: 44px;
 }
 .kova-core-page.kova-file-directory.spec400-management .kova-file-filters [aria-pressed="true"] {
@@ -101,7 +101,7 @@
   font-weight: 600;
 }
 .kova-core-page.kova-file-directory.spec400-management .kova-file-filters {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0;
 }
 /* Grid thresholds depend on available CONTENT width, not viewport width. */
 .kova-core-page.kova-file-directory.spec400-projects .kova-grid.kova-file-grid {
@@ -288,15 +288,15 @@
   line-height: 1.6;
 }
 .spec400-schedules .kova-task-filters {
-  height: auto;
-  min-height: 48px;
-  padding: 4px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0;
   gap: 4px;
 }
 .spec400-schedules .kova-task-filters [role="tab"] {
   height: auto;
-  min-height: 40px;
-  padding: 8px 18px;
+  min-height: 44px;
+  padding: 6px 18px;
   gap: 8px;
   line-height: 24px;
 }
@@ -775,10 +775,6 @@ body .spec400-library-inspector[data-kova-dialog-surface] {
   .kova-core-page.kova-projects-page.spec400-projects .kova-project-create {
     grid-area: 2 / 1;
   }
-  .kova-core-page.kova-projects-page.spec400-projects .kova-project-templates {
-    grid-area: 2 / 2;
-    justify-self: start;
-  }
 }
 
 /* Loading placeholders keep the same directory rhythm as loaded content. */
@@ -976,7 +972,7 @@ html[data-kova-density="compact"]
   border-radius: var(--kova-radius-card);
   background: var(--background);
 }
-@media (pointer: coarse) {
+@media (width < 1024px) and (pointer: coarse) {
   .spec400-primary,
   .kova-assistant-tabs input {
     min-height: 44px;
@@ -1015,4 +1011,149 @@ html[data-kova-density="compact"]
   .spec400-schedule-editor .spec400-form-row {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Equal toolbar geometry, including icon-only controls. */
+.kova-core-page.kova-file-directory.spec400-library .kova-file-toolbar .kova-directory-search input,
+.kova-core-page.kova-file-directory.spec400-library .kova-file-toolbar button {
+  min-height: 44px;
+  height: 44px;
+  border-radius: 999px;
+}
+.kova-core-page.kova-file-directory.spec400-library
+  .kova-file-toolbar
+  button[aria-label="Show favorites"] {
+  width: 44px;
+  min-width: 44px;
+}
+.spec400-schedule-footer button {
+  border-radius: 999px;
+  min-height: 44px;
+}
+@media (max-width: 640px) {
+  .spec400-management,
+  .kova-core-page.kova-file-directory.spec400-management {
+    padding: 20px 16px max(24px, env(safe-area-inset-bottom));
+  }
+  .spec400-page-header {
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .spec400-management :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+
+/* Phone directories use full-width search and horizontally scrollable collections.
+   Desktop keeps its denser, multi-column toolbar. */
+@media (max-width: 767px) {
+  .spec400-schedules .kova-task-filters,
+  .spec400-schedules .kova-task-filters [role="tab"] {
+    height: 48px;
+    min-height: 48px;
+  }
+  .spec400-management :is(input:not([type="checkbox"]):not([type="radio"]), [role="combobox"]) {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .kova-core-page.kova-file-directory.spec400-management .kova-file-filters {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-block: 4px;
+  }
+  .kova-core-page.kova-file-directory.spec400-management .kova-file-filters button {
+    flex: none;
+    min-height: 44px;
+    padding-inline: 16px;
+    white-space: nowrap;
+    background: var(--surface-secondary);
+  }
+  .kova-core-page.kova-file-directory.spec400-library .kova-file-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .spec400-library-display-controls {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 88px;
+    grid-column: 1 / -1;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+  .kova-core-page.kova-file-directory.spec400-library
+    .spec400-library-display-controls
+    .kova-library-sort {
+    min-width: 0;
+    width: 100%;
+    grid-column: auto;
+    grid-row: auto;
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .kova-core-page.kova-file-directory.spec400-library .kova-library-sort > span {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .kova-core-page.kova-file-directory.spec400-library .kova-file-row {
+    min-height: 88px;
+    padding: 16px 12px;
+  }
+  .kova-core-page.kova-file-directory.spec400-library .kova-file-list {
+    gap: 10px;
+    border: 0;
+    background: transparent;
+  }
+  .kova-core-page.kova-file-directory.spec400-library .kova-file-row {
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--card);
+  }
+  .spec400-library-row-title {
+    font-weight: 500;
+    line-height: 22px;
+  }
+}
+
+/* At 320px the sort control only gets ~80px between the favorites and view
+   buttons, which hides most of a translated label. Give it its own full-width
+   row and keep the two buttons on the row below, at either end. */
+@media (max-width: 360px) {
+  .kova-core-page.kova-file-directory.spec400-library
+    .spec400-library-display-controls
+    .kova-library-sort {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .spec400-library-display-controls > :not(.kova-library-sort):not(.kova-file-view-toggle) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .spec400-library-display-controls > .kova-file-view-toggle {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+
+.kova-page :is(#library-title, #projects-title, #scheduled-tasks-title, #apps-title) {
+  font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
+  font-weight: 600;
+}
+
+.spec400-schedules .kova-task-filters[role="tablist"] {
+  width: fit-content;
+  max-width: 100%;
+  align-self: flex-start;
+}
+.spec400-schedules .kova-task-filters [role="tab"] {
+  flex: 0 0 auto;
+  padding-inline: clamp(10px, 4vw, 18px);
+}
+.spec400-schedules .kova-task-filters .spec400-count {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: center;
 }

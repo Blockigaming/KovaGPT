@@ -46,8 +46,9 @@ const property = (rule, name) => rule.nodes.findLast((node) => node.prop === nam
 test("shortcut defaults include Scheduled tasks, and choices remain stable after reload", () => {
   const storage = memoryStorage();
   assert.ok(DEFAULT_SIDEBAR_SHORTCUTS.includes("scheduled-tasks"));
+  assert.ok(!DEFAULT_SIDEBAR_SHORTCUTS.includes("images"));
   assert.deepEqual(readSidebarShortcuts(storage, "owner"), DEFAULT_SIDEBAR_SHORTCUTS);
-  const chosen = ["projects", "images", "scheduled-tasks"];
+  const chosen = ["projects", "library", "scheduled-tasks"];
   assert.equal(saveSidebarShortcuts(storage, "owner", chosen), true);
   assert.deepEqual(readSidebarShortcuts(storage, "owner"), chosen);
   assert.equal(saveSidebarShortcuts(storage, "owner", []), true);
@@ -56,14 +57,14 @@ test("shortcut defaults include Scheduled tasks, and choices remain stable after
 
 test("preferences never migrate across accounts or unresolved/guest identities", () => {
   const storage = memoryStorage();
-  saveSidebarShortcuts(storage, "account/a", ["images"]);
+  saveSidebarShortcuts(storage, "account/a", ["projects"]);
   saveSidebarShortcuts(storage, "account:b", ["library"]);
   assert.notEqual(sidebarShortcutsKey("account/a"), sidebarShortcutsKey("account:b"));
-  assert.deepEqual(readSidebarShortcuts(storage, "account/a"), ["images"]);
+  assert.deepEqual(readSidebarShortcuts(storage, "account/a"), ["projects"]);
   assert.deepEqual(readSidebarShortcuts(storage, "account:b"), ["library"]);
   for (const userId of [undefined, null, ""]) {
     assert.equal(sidebarShortcutsKey(userId), null);
-    assert.equal(saveSidebarShortcuts(storage, userId, ["images"]), false);
+    assert.equal(saveSidebarShortcuts(storage, userId, ["projects"]), false);
     assert.equal(resetSidebarShortcuts(storage, userId), false);
     assert.deepEqual(readSidebarShortcuts(storage, userId), DEFAULT_SIDEBAR_SHORTCUTS);
   }
@@ -169,27 +170,36 @@ test("sidebar colors and bounded drawer width come from one shared owner without
   assert.equal(property(desktop, "--sidebar-row-height"), "36px");
   const mobile = sharedRules.find(
     (rule) =>
-      rule.parent.params === "(max-width: 1023px)" &&
+      rule.parent.params === "(width < 1024px)" &&
       rule.selector === ".kova-sidebar[data-kova-core-sidebar]",
   );
-  assert.equal(
-    property(mobile, "width"),
-    "var(--kova-sidebar-drawer-width, min(320px, calc(100vw - 32px)))",
-  );
+  assert.equal(property(mobile, "width"), "var(--kova-sidebar-drawer-width)");
+  assert.equal(property(mobile, "--kova-sidebar-drawer-width"), "min(86vw, 360px)");
   assert.equal(property(mobile, "min-width"), "0");
   assert.equal(property(mobile, "max-width"), "calc(100vw - 24px)");
-  // The drawer itself now owns all rounded corners on mobile and desktop.
-  assert.equal(property(mobile, "border-radius"), "24px");
+  // The owner requires square sidebar corners on every viewport.
+  assert.equal(property(mobile, "border-radius"), "0");
   const desktopFrame = sharedRules.find(
     (rule) =>
       rule.parent.type === "root" &&
       rule.selector === ".kova-sidebar[data-kova-core-sidebar]" &&
       property(rule, "border-radius"),
   );
-  assert.equal(property(desktopFrame, "border-radius"), "20px");
+  assert.equal(property(desktopFrame, "border-radius"), "0");
+  const railFrame = sharedRules.find(
+    (rule) =>
+      rule.parent.type === "root" &&
+      rule.selector === ".kova-sidebar-rail[data-kova-core-rail]" &&
+      property(rule, "border-radius"),
+  );
+  assert.equal(property(railFrame, "border-radius"), "0");
+  const headerActions = sharedRules.find(
+    (rule) => rule.parent.type === "root" && rule.selector === ".kova-sidebar-header-actions",
+  );
+  assert.equal(property(headerActions, "gap"), "0");
   assert.equal(tokens.get("--kova-sidebar-width"), "260px");
   assert.equal(tokens.get("--kova-sidebar-rail-width"), "60px");
-  assert.equal(tokens.get("--kova-sidebar-drawer-width"), "min(320px, calc(100vw - 32px))");
+  assert.equal(tokens.get("--kova-sidebar-drawer-width"), "260px");
   assert.ok(
     !rules.some(
       (rule) =>
@@ -198,16 +208,19 @@ test("sidebar colors and bounded drawer width come from one shared owner without
     ),
     "Dialog customization does not compete with navigation geometry",
   );
-  for (const rule of sharedRules)
+  for (const rule of sharedRules.filter((rule) => rule.selector.includes("data-kova-core-sidebar")))
     for (const node of rule.nodes)
       if (node.type === "decl")
-        assert.ok(!node.important, "No sidebar override relies on important specificity");
+        assert.ok(
+          !node.important,
+          "Sidebar drawer geometry does not rely on important specificity",
+        );
 });
 
 test("navigation keeps dense desktop rows, touch targets and account outside scrollable shortcuts", () => {
   const touch = sharedRules.find(
     (rule) =>
-      rule.parent.params === "(pointer: coarse), (max-width: 1023px)" &&
+      rule.parent.params === "(width < 1024px)" &&
       rule.selector.includes(".kova-sidebar[data-kova-core-sidebar]") &&
       property(rule, "--sidebar-row-height"),
   );

@@ -18,11 +18,7 @@ import {
   loadConversations,
   saveConversations,
 } from "@/lib/chat-store";
-import {
-  canSendChatHistory,
-  CHAT_HISTORY_CHANGED_EVENT,
-  chatHistorySnapshot,
-} from "@/lib/chat-history-bridge";
+import { canSendChatHistory, CHAT_HISTORY_CHANGED_EVENT } from "@/lib/chat-history-bridge";
 import { completeProjectChatMove } from "@/lib/project-chat-move.mjs";
 import { listProjects, type ProjectSummary } from "@/lib/projects.functions";
 import { importChatToProject } from "@/lib/project-workspace.functions";
@@ -36,11 +32,13 @@ export function ChatProjectDialog({
   open,
   onOpenChange,
   conversation,
+  onMoved,
   initialProjectId = "",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   conversation: Conversation | null;
+  onMoved?: (source: Conversation) => void;
   initialProjectId?: string;
 }) {
   const { user, isLoaded, isSignedIn } = useUser();
@@ -233,14 +231,15 @@ export function ChatProjectDialog({
           source: conversation,
           isCurrent,
           readActive: () => loadConversations(principalId),
-          archive: (chat) => archiveConversation(principalId, chat),
-          remove: (items) =>
-            saveConversations(principalId, items, { snapshot: chatHistorySnapshot(principalId) }),
+          archive: async () =>
+            !conversation.messages.some((message) => message.attachments?.length),
+          remove: (items) => saveConversations(principalId, items),
         });
       } catch {
         /* The confirmed project copy remains available; keep the original on uncertainty. */
       }
       if (!isCurrent()) return;
+      if (moved) onMoved?.(conversation);
       setAdded({ id: result.id, projectId: selected.id, name: selected.name, moved });
     } catch {
       if (isCurrent()) {
@@ -268,8 +267,9 @@ export function ChatProjectDialog({
           </DialogTitle>
           <DialogDescription>
             Move this chat’s text into a project. Project members can view it. After the project
-            copy is saved, the original goes to Archived chats for recovery. Attachments stay with
-            the archived original. Future replies in the project update only the project chat.
+            copy is saved, the original leaves your chat list. If the chat has attachments, its
+            original stays in your chat list because attachments are not copied. Future replies in
+            the project update only the project chat.
           </DialogDescription>
         </DialogHeader>
         {!canAccess ? (
@@ -281,7 +281,7 @@ export function ChatProjectDialog({
             <p role="status" className="text-sm">
               {added.moved
                 ? `Moved to ${added.name}.`
-                : `Saved to ${added.name}. The original was kept because it changed or could not be archived. You can open the project copy below.`}
+                : `Saved to ${added.name}. The original was kept because it changed or could not be moved. You can open the project copy below.`}
             </p>
             <Button asChild className="w-full">
               <Link

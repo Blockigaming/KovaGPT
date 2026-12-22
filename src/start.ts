@@ -1,6 +1,7 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 
+import { adSenseCsp } from "./lib/adsense-csp.mjs";
 import { renderErrorPage } from "./lib/error-page";
 import { rejectCrossSiteRequest } from "./lib/http-security.server";
 
@@ -19,14 +20,14 @@ const SECURITY_HEADERS: Record<string, string> = {
     "object-src 'none'",
     "frame-ancestors 'self'",
     "form-action 'self' https://checkout.stripe.com",
-    "script-src 'self' 'unsafe-inline' https://checkout.stripe.com https://js.stripe.com https://*.js.stripe.com",
+    "script-src 'self' 'unsafe-inline' https://checkout.stripe.com https://js.stripe.com https://*.js.stripe.com https://cdn.plaid.com/link/v2/stable/link-initialize.js",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://checkout.stripe.com https://link.com https://*.link.com https://tiles.openfreemap.org https://server.arcgisonline.com https://s3.amazonaws.com",
-    "frame-src https://checkout.stripe.com https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com",
+    "connect-src 'self' wss://api.elevenlabs.io https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://checkout.stripe.com https://link.com https://*.link.com https://tiles.openfreemap.org https://server.arcgisonline.com https://s3.amazonaws.com https://production.plaid.com https://gibs.earthdata.nasa.gov",
+    "frame-src https://checkout.stripe.com https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://cdn.plaid.com",
     "worker-src 'self' blob:",
-    "media-src 'self' blob:",
+    "media-src 'self' blob: https:",
     "upgrade-insecure-requests",
   ].join("; "),
   "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
@@ -34,10 +35,16 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Origin-Agent-Cluster": "?1",
 };
 
-function applySecurityHeaders(res: Response): Response {
+function applySecurityHeaders(res: Response, request: Request): Response {
   const headers = new Headers(res.headers);
   for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
-    if (!headers.has(key)) headers.set(key, value);
+    if (!headers.has(key))
+      headers.set(
+        key,
+        key === "Content-Security-Policy"
+          ? adSenseCsp(value, request.headers.get("x-kova-csp-nonce"))
+          : value,
+      );
   }
   return new Response(res.body, {
     status: res.status,
@@ -50,17 +57,20 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   try {
     if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
       const rejected = rejectCrossSiteRequest(request);
-      if (rejected) return applySecurityHeaders(rejected);
+      if (rejected) return applySecurityHeaders(rejected, request);
     }
     const contentLength = Number(request.headers.get("content-length") ?? "0");
     if (Number.isFinite(contentLength) && contentLength > 16 * 1024 * 1024) {
-      return applySecurityHeaders(Response.json({ error: "Request too large" }, { status: 413 }));
+      return applySecurityHeaders(
+        Response.json({ error: "Request too large" }, { status: 413 }),
+        request,
+      );
     }
     const result = await next();
     const contextResult = result as { response?: Response };
     const maybeResponse = contextResult.response;
     if (maybeResponse instanceof Response) {
-      contextResult.response = applySecurityHeaders(maybeResponse);
+      contextResult.response = applySecurityHeaders(maybeResponse, request);
     }
     return result;
   } catch (error) {
@@ -75,6 +85,7 @@ const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8" },
       }),
+      request,
     );
   }
 });

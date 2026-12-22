@@ -29,6 +29,8 @@ const settingsPageStylesSource = await readFile(
   new URL("../../src/styles/settings-page-layout.css", import.meta.url),
   "utf8",
 );
+const phoneLayouts =
+  "(max-width: 767px), (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)";
 const styleRule = (source, selector, media = null) => {
   const matches = [];
   postcss.parse(source).walkRules((rule) => {
@@ -59,6 +61,10 @@ const browserSource = await readFile(
 );
 const routeSource = await readFile(
   new URL("../../src/routes/settings.$section.tsx", import.meta.url),
+  "utf8",
+);
+const chatRouteSource = await readFile(
+  new URL("../../src/routes/index.tsx", import.meta.url),
   "utf8",
 );
 const parsed = ts.createSourceFile(
@@ -190,10 +196,11 @@ test("Settings selects and Library filters expose stable accessible names", asyn
 });
 
 test("signed-in settings uses searchable navigation and a purpose-built mobile drill-in", () => {
-  assert.match(settingsSource, /placeholder="Search settings"/);
+  assert.match(settingsSource, /placeholder=(?:"Search settings"|\{t\("Search settings"\)\})/);
   assert.match(settingsSource, /No settings found/);
   assert.match(settingsSource, /const filteredGroups = normalizedQuery/);
-  assert.match(settingsSource, /item\.v === tab \|\| matchesSettingsQuery\(item\)/);
+  assert.match(settingsSource, /const queryTerms = settingsQuery/);
+  assert.match(settingsSource, /tabs: group\.tabs\.filter\(matchesSettingsQuery\)/);
   assert.match(settingsSource, /aria-label="Settings navigation"/);
   assert.match(settingsSource, /aria-label="Back to settings"/);
   assert.match(settingsSource, /setMobileHome\(false\)/);
@@ -201,8 +208,8 @@ test("signed-in settings uses searchable navigation and a purpose-built mobile d
   assert.match(settingsSource, /import "@\/styles\/settings-reference\.css"/);
   const hidden = styleRule(
     settingsStylesSource,
-    '[role="dialog"].kova-settings-dialog :is(.kova-settings-sidebar, .kova-settings-content).mobile-hidden',
-    "(max-width: 767px)",
+    ".kova-settings-reference :is(.kova-settings-sidebar, .kova-settings-content).mobile-hidden",
+    phoneLayouts,
   ).declarations;
   assert.equal(hidden.display, "none");
 });
@@ -235,7 +242,6 @@ test("settings navigation is centralized and routes every rendered category", ()
       "Family Center",
       "Report an issue",
       "Help center",
-      "About",
       "Log out",
     ],
   );
@@ -257,7 +263,16 @@ test("settings navigation is centralized and routes every rendered category", ()
   const sectionForTab = execute(sectionFunction[0].getText(parsedModel).replace(/^export\s+/, ""), {
     SETTINGS_SECTIONS: sections,
   });
-  const pageTabs = categories("pageGroups");
+  const [tabFunction] = matching(
+    parsedModel,
+    (node) => ts.isFunctionDeclaration(node) && node.name?.text === "settingsTabForSection",
+  );
+  const tabForSection = execute(tabFunction.getText(parsedModel).replace(/^export\s+/, ""), {
+    SETTINGS_SECTIONS: sections,
+  });
+  const pageTabs = categories("destinationGroups");
+  assert.match(settingsSource, /const groups = destinationGroups;/);
+  assert.doesNotMatch(settingsSource, /const secondaryParents:|matchingSecondaryTabs/);
   assert.deepEqual(
     pageTabs.map((tab) => [sectionForTab(tab.value), tab.label]),
     [
@@ -267,9 +282,8 @@ test("settings navigation is centralized and routes every rendered category", ()
       ["profile", "Profile"],
       ["security", "Security and login"],
       ["email", "Account"],
-      ["archived", "Archived chats"],
       ["parental", "Parental controls"],
-      ["voice", "Voice"],
+      ["voice", "Live Voice"],
       ["storage", "Storage"],
       ["privacy", "Data controls"],
       ["memory", "Personalization"],
@@ -282,21 +296,22 @@ test("settings navigation is centralized and routes every rendered category", ()
       ["billing", "Subscriptions"],
       ["report", "Report an issue"],
       ["help", "Help center"],
-      ["about", "About"],
       ["logout", "Log out"],
     ],
   );
   for (const tab of pageTabs) {
-    assert.equal(sections[sectionForTab(tab.value)], tab.value);
+    assert.equal(tabForSection(sectionForTab(tab.value)), tab.value);
     assert.equal(panels.filter((value) => value === tab.value).length, 1, tab.label);
   }
-  assert.match(routeSource, /initialTab=\{tab\}/);
-  assert.match(routeSource, /SETTINGS_SECTIONS\[section as keyof typeof SETTINGS_SECTIONS\]/);
+  assert.equal(tabForSection("__proto__"), "general");
+  assert.equal(tabForSection("personalization"), "memory");
+  assert.equal(sectionForTab("memory"), "memory");
   assert.match(
     routeSource,
-    /navigate\(\{\s*to: "\/settings\/\$section",\s*params: \{ section: next \},\s*replace: true,\s*resetScroll: false,\s*\}\)/,
+    /redirect\(\{ to: "\/", search: \{ settings: section \}, replace: true \}\)/,
   );
-  assert.match(settingsSource, /if \(page\) onSectionChange\?\.\(settingsSectionForTab\(value\)\)/);
+  assert.match(chatRouteSource, /openSettings\(settingsTabForSection\(linkedSettingsSection\)\)/);
+  assert.match(chatRouteSource, /initialTab=\{settingsTab\}/);
   assert.match(settingsSource, /group\.tabs\.map\(\(\{ v, icon: Icon, label \}\) =>/);
   assert.match(settingsSource, /<TabsList className="kova-settings-nav"/);
   assert.match(settingsSource, /<TabsTrigger[\s\S]*?value=\{v\}/);
@@ -308,9 +323,12 @@ test("full-page Settings keeps reference-style navigation theme-aware and functi
   assert.match(settingsSource, /label: "General",\s*icon: Cog/);
   assert.match(settingsSource, /aria-label="Send shortcut"/);
   assert.match(settingsSource, /setSharedSendOnEnter\(user\?\.id \?\? null, enabled\)/);
-  assert.match(settingsPageStylesSource, /\.kova-settings-general-options/);
-  assert.match(settingsPageStylesSource, /background: var\(--background\)/);
-  assert.match(settingsPageStylesSource, /background: var\(--surface-selected\)/);
+  assert.match(
+    settingsSource,
+    /className="kova-settings-reference-group kova-settings-general-options"/,
+  );
+  assert.match(settingsPageStylesSource, /background: var\(--composer-background\)/);
+  assert.match(settingsStylesSource, /box-shadow: inset 0 0 0 1px var\(--border-strong\)/);
   assert.doesNotMatch(settingsPageStylesSource, /background:\s*#(?:000|fff|000000|ffffff)\b/i);
 });
 
@@ -319,7 +337,10 @@ test("mobile settings drill-in moves focus with the visible panel", () => {
   assert.match(settingsSource, /pendingMobileFocusRef\.current = "navigation"/);
   assert.match(settingsSource, /setMobileFocusRequest\(\(request\) => request \+ 1\)/);
   assert.match(settingsSource, /\[mobileFocusRequest, mobileHome, tab\]/);
-  assert.match(settingsSource, /settingsSearchRef\.current\?\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(
+    settingsSource,
+    /navigationHeadingRef\.current\?\.focus\(\{ preventScroll: true \}\)/,
+  );
   assert.match(settingsSource, /contentHeadingRef\.current\?\.focus\(\{ preventScroll: true \}\)/);
 });
 
@@ -365,18 +386,19 @@ test("data controls avoid internal migration language", () => {
 
 test("theme changes cannot interpolate the Settings surface colors", () => {
   const { declarations, rule } = styleRule(settingsStylesSource, ".kova-settings-reference");
-  assert.equal(declarations.background, "var(--surface-modal)");
-  assert.equal(declarations.color, "var(--popover-foreground)");
-  assert.equal(declarations["transition-property"], "opacity, transform");
+  assert.equal(declarations["--settings-surface"], "var(--composer-background)");
+  assert.equal(declarations.background, "var(--settings-surface)");
+  assert.equal(declarations.color, "var(--foreground)");
+  assert.ok(
+    !declarations["transition-property"] ||
+      declarations["transition-property"] === "opacity, transform",
+  );
   assert.doesNotMatch(
     rule.toString(),
     /transition-property:[^;]*(?:all|background|color|border)/,
     "Settings theme colors must switch atomically instead of interpolating",
   );
-  assert.match(
-    settingsSource,
-    /kova-settings-dialog kova-settings-reference[^`]*bg-\[var\(--surface-modal\)\]/,
-  );
+  assert.match(settingsSource, /kova-settings-dialog kova-settings-reference/);
   assert.doesNotMatch(stylesSource, /\.kova-settings-dialog\s*\{/);
 });
 
@@ -385,9 +407,9 @@ test("authenticated modal sizing, full-page Settings, and phone safe-area owners
     settingsStylesSource,
     '[role="dialog"].kova-settings-dialog.is-authenticated',
   ).declarations;
-  assert.equal(auth.width, "min(calc(100vw - 40px), 1120px)");
-  assert.equal(auth.height, "min(88dvh, 820px)");
-  assert.equal(auth["max-height"], "88dvh");
+  assert.equal(auth.width, "min(980px, calc(100vw - 48px))");
+  assert.equal(auth.height, "min(760px, calc(100dvh - 48px))");
+  assert.equal(auth["max-height"], "calc(100dvh - 48px)");
   assert.match(settingsSource, /const Surface = page \? SettingsPageContent : DialogContent/);
   assert.match(settingsSource, /loggedIn \? "is-authenticated" : "is-guest"/);
   const page = styleRule(
@@ -403,47 +425,47 @@ test("authenticated modal sizing, full-page Settings, and phone safe-area owners
     "1",
   );
   assert.equal(page["max-height"], "none");
-  assert.equal(page.background, "var(--background)");
+  assert.equal(page.background, "var(--settings-surface)");
   for (const selector of [
     '[role="dialog"].kova-settings-dialog',
     '[role="dialog"].kova-settings-dialog.is-authenticated',
   ]) {
-    const { rule, declarations } = styleRule(settingsStylesSource, selector, "(max-width: 767px)");
+    const { declarations } = styleRule(settingsStylesSource, selector, phoneLayouts);
     for (const [property, value] of Object.entries({
       inset: "0",
-      width: "100vw",
+      width: "100%",
       height: "100dvh",
       transform: "none",
       translate: "none",
     }))
       assert.equal(declarations[property], value);
-    for (const edge of ["top", "bottom"])
-      assert.deepEqual(
-        rule.nodes.filter((node) => node.prop === `padding-${edge}`).map((node) => node.value),
-        [`var(--safe-${edge})`],
-        `The fullscreen dialog owns its ${edge} inset exactly once`,
-      );
+    assert.ok(
+      !declarations["padding-top"] && !declarations["padding-bottom"],
+      "Safe areas belong to the visible scroll pane, not an extra fullscreen inset",
+    );
   }
   const sidebar = styleRule(
     settingsStylesSource,
-    '[role="dialog"].kova-settings-dialog .kova-settings-sidebar',
-    "(max-width: 767px)",
+    ".kova-settings-reference .kova-settings-sidebar",
+    phoneLayouts,
   ).declarations;
   const header = styleRule(
     settingsStylesSource,
     ".kova-settings-reference .kova-settings-content-header",
-    "(max-width: 767px)",
+    phoneLayouts,
   ).declarations;
-  assert.doesNotMatch(`${sidebar.padding} ${header.padding}`, /--safe-(?:top|bottom)/);
+  assert.match(sidebar.padding, /--safe-top/);
+  assert.match(sidebar.padding, /--safe-bottom/);
+  assert.match(header.padding, /--safe-top/);
   const panel = styleRule(
     settingsStylesSource,
     '.kova-settings-reference .kova-settings-content > [role="tabpanel"]',
-    "(max-width: 767px)",
+    phoneLayouts,
   ).declarations;
   assert.equal(
     panel.padding,
-    "4px 16px 32px",
-    "Scrollable content retains its minimum bottom spacing independently of the fullscreen inset",
+    "0 16px max(32px, var(--safe-bottom, 0px))",
+    "The content scroll pane owns its bottom safe area",
   );
 });
 
@@ -454,6 +476,7 @@ test("Settings polish retains the billing portal safety gates", async () => {
     const scope = { current: { epoch: 1, view: 1 } };
     const dependencies = {
       open: true,
+      nativeKovaPlatform: () => null,
       loggedIn: true,
       portalLoading: false,
       portalPendingRef: { current: false },

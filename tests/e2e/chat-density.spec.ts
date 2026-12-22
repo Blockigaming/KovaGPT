@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { fixture } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
+import { expectsSeparateModeRow, revealContinueWorking } from "./current-ui";
 
 test("reply bubbles, adjacent actions, and the compact composer fit the viewport", async ({
   page,
@@ -23,13 +24,18 @@ test("reply bubbles, adjacent actions, and the compact composer fit the viewport
   const actions = answer.getByRole("toolbar", { name: "Response actions" });
   const input = page.getByRole("textbox", { name: "Message KovaGPT" });
   const composer = page.locator('[data-composer-surface="conversation"] .spec400-composer');
-  const savedChat = page
-    .getByRole("region", { name: "Continue working" })
-    .getByRole("button", { name: /Composer review chat/ });
-  await expect(bubble.or(savedChat).first()).toBeVisible();
-  if (await savedChat.isVisible()) await savedChat.click();
-  await expect(bubble).toBeVisible();
+  const homeWithHistory = page.locator(".kova-empty-chat:has(.spec400-recent-work)");
+  // Account initialization restores the pending chat before enabling the composer.
+  // The inert startup home must not choose the history-navigation branch.
   await expect(input).toBeEditable();
+  await expect(bubble.or(homeWithHistory).first()).toBeVisible();
+  if (!(await bubble.isVisible())) {
+    const recommendations = await revealContinueWorking(page);
+    await recommendations
+      .getByRole("button", { name: /^(?:Open chat )?Composer review chat(?:$| Updated\b)/ })
+      .click();
+  }
+  await expect(bubble).toBeVisible();
   await expect(page.locator("[data-chat-transcript]")).toHaveCSS("scroll-behavior", "auto");
   const [responseBox, actionBox, composerBox] = await Promise.all([
     bubble.boundingBox(),
@@ -40,18 +46,21 @@ test("reply bubbles, adjacent actions, and the compact composer fit the viewport
   expect(actionBox).not.toBeNull();
   expect(composerBox).not.toBeNull();
   const actionOffset = actionBox!.y - responseBox!.y - responseBox!.height;
-  expect(actionOffset).toBeGreaterThanOrEqual(0);
-  expect(actionOffset).toBeLessThanOrEqual(3);
-  await expect(bubble).toHaveCSS("border-top-left-radius", "26px");
+  expect(actionOffset).toBeGreaterThanOrEqual(15);
+  expect(actionOffset).toBeLessThanOrEqual(17);
+  await expect(bubble).toHaveCSS("border-top-left-radius", "0px");
   const copy = actions.getByRole("button", { name: "Copy response", exact: true });
-  const good = actions.getByRole("button", { name: "Good response", exact: true });
+  const good = actions.getByRole("button", { name: "Read aloud", exact: true });
   const fineDesktop = await page.evaluate(
     () => matchMedia("(min-width: 1024px) and (pointer: fine)").matches,
   );
   const [copyBox, goodBox] = await Promise.all([copy.boundingBox(), good.boundingBox()]);
-  expect(copyBox!.width).toBe(fineDesktop ? 32 : 44);
+  expect(copyBox!.width).toBeCloseTo(fineDesktop ? 28 : 36, 2);
+  expect(copyBox!.height).toBeCloseTo(fineDesktop ? 28 : 44, 2);
   expect(Math.abs(goodBox!.x - copyBox!.x - copyBox!.width)).toBeLessThanOrEqual(1);
-  expect(composerBox!.height).toBeLessThanOrEqual(fineDesktop ? 62 : 92);
+  expect(composerBox!.height).toBeLessThanOrEqual(
+    fineDesktop ? 62 : (await expectsSeparateModeRow(composer)) ? 144 : 92,
+  );
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     page.viewportSize()!.width + 1,
   );
@@ -73,9 +82,10 @@ test("desktop Settings renders and closes to chat", async ({ page }, testInfo) =
   await fixture(page, "dark");
   await page.goto("/settings/appearance");
   await waitForKovaHydration(page);
-  const settings = page.locator(".kova-settings-page");
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
   await expect(settings.getByRole("combobox", { name: "Theme", exact: true })).toBeVisible();
   await settings.getByRole("button", { name: "Close settings", exact: true }).click();
+  await expect(settings).toBeHidden();
   await expect(page).toHaveURL(/\/$/);
 });

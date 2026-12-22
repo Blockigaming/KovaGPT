@@ -6,6 +6,7 @@ import postcss from "postcss";
 
 const sidebar = await readFile("src/components/Sidebar.tsx", "utf8");
 const topbar = await readFile("src/components/MobileTopBar.tsx", "utf8");
+const desktopToolbar = await readFile("src/components/DesktopChatToolbar.tsx", "utf8");
 const input = await readFile("src/components/ChatInput.tsx", "utf8");
 const index = await readFile("src/routes/index.tsx", "utf8");
 const transcript = await readFile("src/components/ActiveChatTranscript.tsx", "utf8");
@@ -55,26 +56,32 @@ test("sidebar uses a stable desktop width, compact rail, mobile drawer, and focu
   assert.equal(closed.visibility, "hidden");
   assert.equal(closed["pointer-events"], "none");
   assert.match(sidebar, /data-state=\{open \? "open" : "closed"\}/);
-  assert.match(tokens, /--kova-sidebar-drawer-width: min\(320px, calc\(100vw - 32px\)\);/);
+  assert.match(sidebar, /const navigationCovered = searchOpen \|\| workspaceSearchOpen;/);
+  assert.match(tokens, /--kova-sidebar-drawer-width: 260px;/);
   assert.equal(
-    sidebarRule(".kova-sidebar[data-kova-core-sidebar]", "(max-width: 1023px)").width,
-    "var(--kova-sidebar-drawer-width, min(320px, calc(100vw - 32px)))",
+    sidebarRule(".kova-sidebar[data-kova-core-sidebar]", "(width < 1024px)").width,
+    "var(--kova-sidebar-drawer-width)",
   );
   assert.match(sidebar, /document\.body\.style\.overflow = "hidden"/);
   assert.match(sidebar, /event\.key === "Escape"/);
   assert.match(sidebar, /aria-label="Primary navigation"/);
-  assert.match(sidebar, /aria-hidden=\{collapsed \|\| workspaceSearchOpen \? true : undefined\}/);
-  assert.match(sidebar, /inert=\{collapsed \|\| workspaceSearchOpen \? true : undefined\}/);
+  assert.match(sidebar, /aria-hidden=\{collapsed \|\| navigationCovered \? true : undefined\}/);
+  assert.match(sidebar, /inert=\{collapsed \|\| navigationCovered \? true : undefined\}/);
   assert.match(sidebar, />\s*Rename\s*</);
   assert.match(sidebar, /aria-label=\{`Options for \$\{conversation\.title\}`\}/);
   assert.match(sidebar, /sort\(\(a, b\) => b\.updatedAt - a\.updatedAt\)/);
   const defaultIds = DEFAULT_SIDEBAR_LAYOUT.shortcuts;
-  for (const id of ["images", "library", "projects", "scheduled-tasks", "apps"])
+  for (const id of ["library", "projects", "scheduled-tasks", "apps"])
     assert.ok(defaultIds.includes(id), id);
+  assert.ok(!defaultIds.includes("images"));
+  assert.ok(!SIDEBAR_ITEMS.some((item) => item.id === "images"));
   assert.ok(!SIDEBAR_ITEMS.some((item) => item.id === "work"));
   assert.doesNotMatch(sidebar, /navLink\("\/work"/);
   assert.match(sidebar, /navLink\(item.to, item.label, SHORTCUT_ICONS\[id\]\)/);
-  assert.match(sidebar, /cancelPendingSelection\(\);\s+onNew\(\);/);
+  assert.match(
+    sidebar,
+    /cancelPendingSelection\(\);\s+closeAfterMobileNavigation\("\/"\);\s+onNew\(\);/,
+  );
   assert.match(sidebar, /if \(!open \|\| !isMobileViewport\(\)\) return/);
   assert.match(sidebar, /navigationOwnsFocusRef\.current = requestDrawerNavigationFocus/);
   assert.match(sidebar, /closeAfterMobileNavigation\(to\)/);
@@ -155,11 +162,11 @@ test("destructive chat actions use an accessible confirmation dialog", () => {
   assert.match(confirmDialog, /destructive/);
 });
 
-test("chat viewport only autoscrolls near bottom and exposes jump-to-latest", () => {
+test("chat viewport only autoscrolls near bottom without a jump arrow", () => {
   assert.match(index, /nearBottomRef/);
-  assert.match(index, /showJumpToLatest/);
+  assert.doesNotMatch(index, /showJumpToLatest/);
   assert.match(transcript, /distance < 120/);
-  assert.match(index, /Jump to latest/);
+  assert.doesNotMatch(index, /Jump to latest/);
   assert.match(index, /<ActiveChatTranscript/u);
   assert.match(transcript, /onScroll=\{updateNearBottom\}/);
 });
@@ -171,30 +178,17 @@ test("message component keeps reachable assistant actions and safe streaming sta
   assert.doesNotMatch(message, /getUserMedia|MediaRecorder|voice_session/);
   assert.match(message, /saveItem/);
   assert.match(message, /aria-label="Response actions"/);
-  assert.match(message, /aria-label="Good response"/);
-  assert.match(message, /aria-label="Bad response"/);
-  assert.match(message, /principalScopedStorageKey\("kova-message-feedback", userKey\)/);
-  assert.match(message, /`\$\{feedbackBaseKey\}:\$\{encodeURIComponent\(message\.id\)\}`/);
-  assert.match(message, /useServerFn\(getResponseFeedbackBatch\)/);
-  assert.match(message, /if \(isUser \|\| !feedbackKey\)/);
-  assert.match(message, /loadResponseFeedbackBatched\(/);
-  assert.match(feedbackBatch, /const MAX_BATCH_SIZE = 200/);
-  assert.match(feedbackBatch, /pendingByOwner/);
-  assert.match(message, /useServerFn\(submitResponseFeedback\)/);
-  assert.match(
-    message,
-    /await getFeedbackBatchFn\(\{[\s\S]{0,160}expectedOwnerId: userKey[\s\S]{0,100}messageIds/,
+  assert.doesNotMatch(message, /aria-label="Good response"|aria-label="Bad response"/);
+  assert.match(message, /<ResponseSpeechButton/);
+  assert.match(message, /aria-label=\{copied \? "Copied" : "Copy response"\}/);
+  assert.match(message, /aria-label="More actions"/);
+  const toolbar = message.slice(
+    message.indexOf('aria-label="Response actions"'),
+    message.indexOf('aria-label="Response actions"') + 4200,
   );
-  assert.match(
-    message,
-    /await feedbackFn\(\{[\s\S]{0,160}expectedOwnerId: userKey[\s\S]{0,100}messageId: message\.id[\s\S]{0,100}rating: next/,
-  );
-  assert.match(message, /requestPrincipal === principalRef\.current/);
-  assert.match(message, /setFeedbackLoadFailed\(true\)/);
-  assert.match(message, /disabled=\{feedbackSaving \|\| feedbackLoadFailed\}/);
-  assert.match(message, /Retry loading response feedback/);
-  assert.match(message, /setFeedbackReload\(\(current\) => current \+ 1\)/);
-  assert.match(message, /setFeedbackSaving\(Boolean\(isSignedIn && !isUser\)\)/);
+  assert.equal((toolbar.match(/<DropdownMenuItem /g) ?? []).length, 2);
+  assert.match(toolbar, /Try again/);
+  assert.match(toolbar, /Branch into new chat/);
   assert.match(message, /aria-label="Share response"/);
   assert.match(message, /Save to Library/);
   assert.match(message, /MobileBottomSheet/);
@@ -221,10 +215,10 @@ test("temporary chat changes create a clean privacy boundary", () => {
     index,
     /onTemporaryChatChange=\{\(enabled, trigger\) => \{\s*temporaryTriggerRef\.current = trigger;\s*temporaryReturnUrlRef\.current = window\.location\.href;\s*setTemporaryChatEnabled\(enabled\);/,
   );
-  assert.match(index, /<TemporaryChatToggle[\s\S]*?enabled=\{tempChat\}/);
+  assert.match(desktopToolbar, /<TemporaryChatToggle[\s\S]*?enabled=\{tempChat\}/);
   assert.match(
     index,
-    /onToggle=\{\(trigger\) => \{\s*temporaryTriggerRef\.current = trigger;\s*temporaryReturnUrlRef\.current = window\.location\.href;\s*setTemporaryChatEnabled\(!tempChat\);/,
+    /onToggleTemporaryChat=\{\(trigger\) => \{\s*temporaryTriggerRef\.current = trigger;\s*temporaryReturnUrlRef\.current = window\.location\.href;\s*setTemporaryChatEnabled\(!tempChat\);/,
   );
   assert.match(temporaryControls, /onClick=\{\(event\) => onToggle\(event\.currentTarget\)\}/);
   assert.match(temporaryControls, /aria-pressed=\{enabled\}/);
@@ -235,8 +229,13 @@ test("temporary chat changes create a clean privacy boundary", () => {
   );
 });
 
-test("local-only message ratings make a local-only claim", () => {
-  assert.match(message, /storage\?\.setItem\(feedbackKey, next\)/);
-  assert.ok((message.match(/Rating saved on this device/g) ?? []).length >= 1);
-  assert.doesNotMatch(message, /Thanks for the feedback|Thanks, we'll improve/);
+test("removed rating controls do not write feedback or claim model improvement", () => {
+  assert.doesNotMatch(
+    message,
+    /useServerFn\(submitResponseFeedback\)|useServerFn\(getResponseFeedbackBatch\)/,
+  );
+  assert.doesNotMatch(
+    message,
+    /Rating saved on this device|Thanks for the feedback|Thanks, we'll improve/,
+  );
 });

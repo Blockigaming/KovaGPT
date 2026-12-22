@@ -44,6 +44,7 @@ const [
 
 const homeView = await readFile("src/components/HomeChatStarters.tsx", "utf8");
 const sidebarCatalog = await readFile("src/lib/sidebar-layout.mjs", "utf8");
+const composer = route.match(/const composer = \(\s*(<ChatInput[\s\S]*?\/>)\s*\);/)?.[1];
 test("chat remains primary and Work is accessible only through direct route, not sidebar", () => {
   assert.doesNotMatch(appShell, /WorkspaceModeSwitch/);
   assert.doesNotMatch(mobileTopBar, /WorkspaceModeSwitch/);
@@ -57,7 +58,7 @@ test("chat remains primary and Work is accessible only through direct route, not
 test("customizable core destinations precede the scrollable More disclosure", () => {
   const disclosure = sidebar.match(/<details[^>]*>[\s\S]*?<\/details>/)?.[0];
   assert.ok(disclosure);
-  assert.match(disclosure, /<summary[^>]*>[\s\S]*?<span>More<\/span>/);
+  assert.match(disclosure, /<summary[^>]*>[\s\S]*?<span>(?:More|\{t\("More"\)\})<\/span>/);
   assert.doesNotMatch(disclosure, /navLink\("\/discovery", "Discover", Compass\)/);
   assert.match(disclosure, /Customize sidebar/);
   assert.doesNotMatch(disclosure, /\/work|SHORTCUT_ICONS\.work/);
@@ -82,7 +83,8 @@ test("Chat uses the current greeting and reports model availability truthfully",
   assert.match(chatInput, /KovaGPT can make mistakes\. Check important information\./);
   assert.doesNotMatch(route, /KovaGPT can make mistakes\. Check important info\./);
   assert.doesNotMatch(route, /ConversationOutline/);
-  assert.equal((route.match(/canChangeAgent=\{!active\?\.kova\}/g) ?? []).length, 2);
+  assert.ok(composer, "Chat uses the shared composer");
+  assert.match(composer, /canChangeAgent=\{!active\?\.kova\}/);
   assert.doesNotMatch(route, /<ResponsiveModelSelector/);
   assert.doesNotMatch(mobileTopBar, /<ResponsiveModelSelector/);
   assert.match(
@@ -96,13 +98,14 @@ test("Chat uses the current greeting and reports model availability truthfully",
   assert.match(chatInput, /<ModelSelector/);
   assert.match(responsiveSelector, /placement\?: "composer" \| "topbar"/);
   assert.equal((responsiveSelector.match(/data-testid="model-selector-trigger"/g) ?? []).length, 1);
-  assert.match(responsiveSelector, /const useSheet = !isDesktop \|\| interaction === "touch"/);
+  // Sheets follow the layout width; a touch-capable desktop keeps the popover.
+  assert.match(responsiveSelector, /const useSheet = !isDesktop;/);
   assert.match(responsiveSelector, /<MobileBottomSheet/);
   assert.match(responsiveSelector, /role="dialog"\s+aria-label="Choose response effort"/);
   assert.doesNotMatch(responsiveSelector, /return\s*\(\s*<ModelSelector/);
 });
 
-test("empty chat removes prompt examples and scopes recent work to signed-in history", () => {
+test("empty chat removes prompt examples and scopes recent work to signed-in history", async () => {
   assert.doesNotMatch(route, /kova-greeting-mark/);
   assert.doesNotMatch(route, /Think through a question, shape an idea/);
   assert.doesNotMatch(homeView, /<HomeChatStarters|EMPTY_STATE_STARTERS/);
@@ -110,9 +113,13 @@ test("empty chat removes prompt examples and scopes recent work to signed-in his
     assert.equal(starters.includes(label), false);
   assert.doesNotMatch(starters, /onSubmit|\.submit\(/);
   assert.match(route, /conversations=\{isLoaded && isSignedIn \? historyConversations : \[\]\}/);
-  assert.match(homeView, /Continue working/);
+  assert.match(homeView, /<ContinueWorking/);
+  assert.match(await readFile("src/components/HomeChatFrame.tsx", "utf8"), /Continue working/);
   assert.doesNotMatch(route, /Sign in to save chats and attach files/);
-  assert.match(route, /<SignInButton mode="modal">/);
+  assert.match(
+    await readFile("src/components/DesktopChatToolbar.tsx", "utf8"),
+    /<SignInButton mode="modal">/,
+  );
 });
 
 test("signed-in onboarding hands real choices to the authenticated composer", () => {
@@ -164,14 +171,13 @@ test("active chat shares scoped header actions and keeps secondary controls reac
   assert.match(headerActions, /<PopoverContent\s+align="end"/);
   assert.match(
     route,
-    /onOpenContext=\{\(trigger\) =>[\s\S]*?new CustomEvent\("kova-open-message-context", \{ detail: \{ trigger \} \}\)/,
+    /onOpenLibrary=\{\(trigger\) => activityComposerRef\.current\?\.openLibrary\(trigger\)\}/,
   );
-  assert.match(chatInput, /addEventListener\("kova-open-message-context", openFromHeader\)/);
+  assert.match(chatInput, /useImperativeHandle\(activityComposerRef/);
   assert.match(chatInput, /onOpenChatContext\(contextTriggerRef\.current\)/);
   assert.match(route, /const openChatWorkspace = [\s\S]{0,420}setWorkspaceOpen\(true\)/);
-  assert.match(headerActions, /Chat instructions and context/);
-  assert.match(headerActions, /activeBrowserOnly/);
-  assert.match(headerActions, /separateInputs/);
+  assert.doesNotMatch(headerActions, /Chat instructions and context/);
+  assert.match(headerActions, /hideSourcesHeading/);
   assert.match(
     route,
     /const conversations = principalReady \? conversationState\.items : EMPTY_CONVERSATIONS/,
@@ -182,32 +188,46 @@ test("active chat shares scoped header actions and keeps secondary controls reac
   );
 });
 
-test("compact composer groups actions and preserves message editing and markdown", () => {
-  assert.match(chatInput, /placeholder=\{placeholder \?\? "Ask KovaGPT anything..."\}/);
+test("compact composer groups actions and preserves message editing and markdown", async () => {
+  assert.match(
+    chatInput,
+    /placeholder=\{placeholder \?\? (?:"Work with KovaGPT"|t\("Work with KovaGPT"\))\}/,
+  );
   assert.match(
     chatInput,
     /spellCheck\s+autoComplete="off"\s+autoCorrect="on"\s+autoCapitalize="sentences"/,
   );
   assert.match(chatInput, /role="group" aria-label="Message tools"/);
   for (const label of ["Attach"]) assert.ok(chatInput.includes(`aria-label="${label}"`));
-  assert.match(chatInput, /renderComposerActions\(false\)/);
+  assert.match(chatInput, /renderComposerActions\(isMobileLayout\)/);
   assert.match(chatInput, /section === "files"/);
-  assert.match(chatInput, /<ComposerPluginList/);
-  assert.match(chatInput, /<span>Projects<\/span>/);
+  assert.doesNotMatch(chatInput, /ComposerPluginList/);
+  assert.match(chatInput, /<span>Work in a project<\/span>/);
   assert.match(chatInput, /setProjectPickerOpen\(true\)/);
   assert.match(chatInput, /chooseTool\(COMPOSER_TOOLS\.find/);
   assert.match(chatInput, /OpenDesktopAppButton/);
   assert.doesNotMatch(chatInput, /deep_research/);
   assert.match(chatInput, /onToolSelect\?\.\(next\)/);
-  assert.equal((route.match(/selectedTool=\{selectedTool\}/g) ?? []).length, 2);
-  assert.match(chatInput, /disabled=\{!canSubmit\}\s+onClick=\{triggerSubmit\}/);
+  assert.ok(composer, "Chat uses the shared composer");
+  assert.match(composer, /selectedTool=\{selectedTool\}/);
+  assert.match(composer, /onToolSelect=\{setSelectedTool\}/);
+  assert.match(composer, /surface=\{showEmptyChat \? "empty" : "conversation"\}/);
+  assert.match(route, /\{composer\}\s*<\/HomeWelcome>/);
+  assert.match(
+    await readFile("src/components/HomeChatFrame.tsx", "utf8"),
+    /home \? "kova-empty-composer" : "spec400-composer-dock[^"]*"\}\>\s*\{children\}/,
+  );
+  assert.match(
+    chatInput,
+    /disabled=\{!canSubmit\}\s+onClick=\{\(event\) => \{\s*if \(event\.detail > 0 && sendHoldConsumed\.current\) return;\s*triggerSubmit\(\);/,
+  );
   assert.match(chatInput, /aria-label="Send message"/);
   assert.match(chatMessage, /return text\.replace\(\/\\r\\n\?\/g, "\\n"\);/);
   assert.doesNotMatch(chatMessage, /LongResponseCard|shouldWrapAsDocument/);
   assert.match(chatMessage, /"Retry response" : "Regenerate response"/);
   assert.match(
     chatMessage,
-    /<DropdownMenuItem onSelect=\{\(\) => onRetry\(\)\}>[\s\S]*?Try again[\s\S]*?<\/DropdownMenuItem>/,
+    /<DropdownMenuItem onSelect=\{\(\) => onRetry\?\.\(\)\} disabled=\{!onRetry\}>[\s\S]*?Try again[\s\S]*?<\/DropdownMenuItem>/,
   );
   assert.match(chatMessage, /aria-label="Retry stopped response"/);
   assert.match(chatMessage, /label: retryActionLabel,[\s\S]*?onRetry\(\)/);
@@ -243,7 +263,7 @@ test("web-backed answers keep exact clickable citations", () => {
   assert.doesNotMatch(chatMessage, /replace\(\/\\\[\\d\+\\\]\/g/);
   assert.match(searchServer, /Cite factual claims with Markdown links/);
   assert.match(searchServer, /Do not invent or alter URLs/);
-  assert.match(modes, /source-name Markdown links using the exact supplied URLs/);
+  assert.match(modes, /cite exact supplied URLs by source name/);
 });
 
 test("the neutral shell has one theme layer and accessible collapsed navigation", () => {
@@ -284,12 +304,9 @@ test("the neutral shell has one theme layer and accessible collapsed navigation"
   assert.match(primaryNavigation, /aria-label="Primary navigation"/);
   assert.match(
     primaryNavigation,
-    /aria-hidden=\{collapsed \|\| workspaceSearchOpen \? true : undefined\}/,
+    /aria-hidden=\{collapsed \|\| navigationCovered \? true : undefined\}/,
   );
-  assert.match(
-    primaryNavigation,
-    /inert=\{collapsed \|\| workspaceSearchOpen \? true : undefined\}/,
-  );
+  assert.match(primaryNavigation, /inert=\{collapsed \|\| navigationCovered \? true : undefined\}/);
   assert.match(appShell, /addEventListener\("kova-open-settings", handleOpenSettings\)/);
 
   for (const source of [route, styles, appShell, sidebar, chatInput, chatMessage]) {

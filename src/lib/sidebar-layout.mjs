@@ -1,19 +1,19 @@
+import { readableTextColor } from "./appearance-preferences.mjs";
 import { principalScopedStorageKey } from "./principal-browser-storage.mjs";
 import { readSidebarShortcuts } from "./sidebar-shortcuts.mjs";
 
 export const SIDEBAR_ITEMS = Object.freeze([
-  { id: "images", label: "Images", to: "/images" },
   { id: "library", label: "Library", to: "/library" },
   { id: "projects", label: "Projects", to: "/projects" },
   { id: "scheduled-tasks", label: "Scheduled tasks", to: "/scheduled-tasks" },
-  { id: "apps", label: "Plugins", to: "/apps" },
+  { id: "apps", label: "Connections", to: "/apps" },
   { id: "maps", label: "Maps", to: "/maps" },
   { id: "memory", label: "Memory", to: "/memory" },
-  { id: "settings", label: "Settings", to: "/settings/appearance" },
+  { id: "settings", label: "Settings", to: "/settings/general" },
   { id: "notifications", label: "Notifications", to: "/notifications" },
 ]);
 export const DEFAULT_SIDEBAR_LAYOUT = Object.freeze({
-  shortcuts: ["images", "library", "projects", "scheduled-tasks", "apps"],
+  shortcuts: ["library", "projects", "scheduled-tasks", "apps"],
   width: 280,
   color: "default",
   searchPosition: "header",
@@ -42,7 +42,10 @@ export function readSidebarLayout(storage, owner) {
   if (!key) return normalizeSidebarLayout(null);
   try {
     const raw = storage?.getItem(key);
-    if (raw && raw.length < 4096) return normalizeSidebarLayout(JSON.parse(raw));
+    if (raw && raw.length < 4096) {
+      const parsed = JSON.parse(raw);
+      return normalizeSidebarLayout(parsed);
+    }
     // Preserve the account's old rail choices when upgrading its settings format.
     const legacy = storage?.getItem(principalScopedStorageKey("kova-sidebar-shortcuts-v1", owner));
     return normalizeSidebarLayout(
@@ -64,19 +67,13 @@ export function saveSidebarLayout(storage, owner, layout) {
 }
 export function sidebarColors(color) {
   if (!/^#[\da-f]{6}$/i.test(color)) return {};
-  const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
-  const light =
-    rgb.reduce(
-      (sum, n, i) =>
-        sum +
-        (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i],
-      0,
-    ) > 0.35;
+  const foreground = readableTextColor(color, "#fafafa");
+  const light = foreground === "#000000";
   return {
     "--sidebar": color,
-    "--foreground": light ? "#171717" : "#fafafa",
-    "--sidebar-foreground": light ? "#171717" : "#fafafa",
-    "--muted-foreground": light ? "#404040" : "#d4d4d4",
+    "--foreground": foreground,
+    "--sidebar-foreground": foreground,
+    "--muted-foreground": readableTextColor(color, light ? "#404040" : "#d4d4d4"),
     "--accent": light ? "#00000012" : "#ffffff18",
     "--border": light ? "#00000020" : "#ffffff25",
   };

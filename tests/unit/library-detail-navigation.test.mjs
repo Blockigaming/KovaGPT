@@ -314,12 +314,8 @@ test("the route preserves list state, has a clickable parent, and integrates mea
     source,
     /aria-label="Breadcrumb"[\s\S]*?href="\/library"[\s\S]*?closeItemPreview\(\)/,
   );
-  assert.match(source, /Account cloud storage/);
-  assert.match(source, /<StorageDashboard/);
-  assert.match(source, /Loaded file sizes cover this list only and are not account storage usage/);
-  assert.match(source, /Last-modified sorting, project references, and processing status are not/);
-  assert.match(source, /File Trash and moving files to projects are not supported/);
-  assert.match(source, /Rename saved title\s+changes only the Library title/);
+  assert.doesNotMatch(source, /aria-label="Library details and availability"/);
+  assert.match(readFileSync("src/components/SettingsDialog.tsx", "utf8"), /StorageDashboard/);
 });
 
 function routeCallbacks() {
@@ -349,6 +345,7 @@ function routeCallbacks() {
     previewOriginRef: { current: null },
     detailHistoryRef: { current: null },
     previewReturnFocusRef: { current: null },
+    itemPreviewOpenRef: { current: false },
     librarySearchRef: { current: null },
     libraryRootRef: { current: null },
     window: { location: { href: "https://kova.test/library", origin: "https://kova.test" } },
@@ -462,4 +459,32 @@ test("detail dismissal restores the invoker without scrolling; newer navigation 
   direct.dependencies.librarySearchRef.current = target(direct.calls, "search");
   direct.restore();
   assert.equal(direct.calls[0][0], "search");
+});
+
+test("Library portal movement preserves an open preview and its eventual return focus", () => {
+  const f = routeCallbacks();
+  const trigger = {
+    isConnected: true,
+    getClientRects: () => [{}],
+    closest: () => null,
+    matches: () => false,
+    focus: (options) => f.calls.push(["focus", options]),
+  };
+  const origin = { url: "https://kova.test/library", principal: owner };
+  const history = { key: detail.libraryDetailKey(search), principal: owner };
+  f.dependencies.previewReturnFocusRef.current = trigger;
+  f.dependencies.previewOriginRef.current = origin;
+  f.dependencies.detailHistoryRef.current = history;
+  f.dependencies.itemPreviewOpenRef.current = true;
+  f.restore();
+  assert.deepEqual(f.calls, []);
+  assert.equal(f.dependencies.previewReturnFocusRef.current, trigger);
+  assert.equal(f.dependencies.previewOriginRef.current, origin);
+  assert.equal(f.dependencies.detailHistoryRef.current, history);
+  f.dependencies.itemPreviewOpenRef.current = false;
+  f.restore();
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls)), [["focus", { preventScroll: true }]]);
+  assert.equal(f.dependencies.previewReturnFocusRef.current, null);
+  assert.equal(f.dependencies.previewOriginRef.current, null);
+  assert.equal(f.dependencies.detailHistoryRef.current, null);
 });

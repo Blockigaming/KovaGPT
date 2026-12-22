@@ -1,9 +1,16 @@
-import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
+import { extractResponseFollowups } from "@/lib/response-followups.mjs";
+import { createFileRoute, Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useUser, SignInButton } from "@/components/auth/ClerkSafe";
+import { ChatLoadingIndicator } from "@/components/StreamingStatus";
 import { AppShell } from "@/components/AppShell";
 import { ChatInput, type PendingAttachment } from "@/components/ChatInput";
 import { ChatMessage } from "@/components/ChatMessage";
+import {
+  chatBrowserDestination,
+  CLOUD_BROWSER_DAILY_LIMIT_MESSAGE,
+} from "@/lib/chat-browser-policy.mjs";
+import { LimitReachedNotice } from "@/components/LimitReachedNotice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -25,15 +32,20 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, Trash2 } from "lucide-react";
+import { ArrowLeft, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { PROJECT_CHAT_DELETE_UNAVAILABLE } from "@/lib/project-chat-deletion";
+import { confirmPermanentChat } from "@/components/ChatDeleteConfirmation";
 import { authFetch } from "@/lib/auth-fetch";
-import { chatResponseError, consumeChatSse } from "@/lib/chat-sse-client.mjs";
+import {
+  chatResponseError,
+  cloudBrowserErrorKind,
+  consumeChatSse,
+} from "@/lib/chat-sse-client.mjs";
 import { loadDraft, saveDraft, type Message } from "@/lib/chat-store";
 import { normalizeResponseSources, type ResponseSource } from "@/lib/response-sources";
 import {
   getProjectChat,
+  deleteProjectChat,
   saveProjectChat,
   getProject,
   type ProjectChatMessage,
@@ -52,6 +64,9 @@ function isAbortError(error: unknown) {
 }
 
 function ProjectChatPage() {
+  const navigate = useNavigate();
+  const deleteChat = useServerFn(deleteProjectChat);
+  const [deleting, setDeleting] = useState(false);
   const { projectId, chatId } = Route.useParams();
   const { isSignedIn, isLoaded, user } = useUser();
   const userKey = user?.id ?? null;
@@ -59,6 +74,11 @@ function ProjectChatPage() {
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [title, setTitle] = useState("");
   const [messages, setMessages] = useState<ProjectChatMessage[]>([]);
+  const [browserNotice, setBrowserNotice] = useState<{
+    kind: NonNullable<ReturnType<typeof cloudBrowserErrorKind>>;
+    message: string;
+    browserUrl?: string;
+  } | null>(null);
   const requestKey =
     isLoaded && isSignedIn && userKey ? JSON.stringify([userKey, projectId, chatId]) : null;
   // Reuse the ordinary text draft contract, with a distinct project+chat object identifier.
@@ -152,6 +172,7 @@ function ProjectChatPage() {
     setProject(null);
     setTitle("");
     setMessages([]);
+    setBrowserNotice(null);
     setSending(false);
     setComposerAttachments([]);
     setRenameOpen(false);
@@ -212,28 +233,29 @@ function ProjectChatPage() {
   if (!isLoaded || (isSignedIn && !userKey))
     return (
       <AppShell>
-        <div className="p-8 text-muted-foreground">Loading…</div>
+        <main id="main-content" tabIndex={-1} className="flex min-h-0 w-full flex-1 flex-col">
+          <ChatLoadingIndicator transcript />
+        </main>
       </AppShell>
     );
   if (!isSignedIn) {
     return (
       <AppShell>
-        <div className="mx-auto max-w-2xl p-8 text-center">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl p-8 text-center">
           <h1 className="mb-2 text-2xl font-semibold">Sign in required</h1>
           <SignInButton mode="modal">
             <Button>Sign in</Button>
           </SignInButton>
-        </div>
+        </main>
       </AppShell>
     );
   }
   if (loading || resolvedRequestKey !== requestKey) {
     return (
       <AppShell>
-        <div className="flex items-center gap-2 p-8 text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Loading chat…
-        </div>
+        <main id="main-content" tabIndex={-1} className="flex min-h-0 w-full flex-1 flex-col">
+          <ChatLoadingIndicator transcript />
+        </main>
       </AppShell>
     );
   }
@@ -241,20 +263,22 @@ function ProjectChatPage() {
   if (loadError || !project) {
     return (
       <AppShell>
-        <section className="mx-auto w-full max-w-2xl space-y-4 p-6" role="alert">
-          <h1 className="text-xl font-semibold">Project chat unavailable</h1>
-          <p>{loadError ?? "The project is unavailable."}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setReloadKey((key) => key + 1)}>
-              Retry loading chat
-            </Button>
-            <Button variant="outline" asChild>
-              <Link to="/projects/$projectId" params={{ projectId }}>
-                Back to project
-              </Link>
-            </Button>
-          </div>
-        </section>
+        <main id="main-content" tabIndex={-1} className="flex min-h-0 w-full flex-1 flex-col">
+          <section className="mx-auto w-full max-w-2xl space-y-4 p-6" role="alert">
+            <h1 className="text-xl font-semibold">Project chat unavailable</h1>
+            <p>{loadError ?? "The project is unavailable."}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => setReloadKey((key) => key + 1)}>
+                Retry loading chat
+              </Button>
+              <Button variant="outline" asChild>
+                <Link to="/projects/$projectId" params={{ projectId }}>
+                  Back to project
+                </Link>
+              </Button>
+            </div>
+          </section>
+        </main>
       </AppShell>
     );
   }
@@ -302,17 +326,20 @@ function ProjectChatPage() {
     abortControllerRef.current = controller;
     const userMessage: ProjectChatMessage = { role: "user", content: text };
     const nextHistory = [...messages, userMessage];
-    setComposerAttachments([]);
+    if (followUp === undefined) setComposerAttachments([]);
     setMessages([...nextHistory, { role: "assistant", content: "" }]);
     setSending(true);
 
     let assistant = "";
     let responseCompleted = false;
+    let browserRejected = false;
     let assistantSources: ResponseSource[] | undefined;
+    let assistantFollowups: string[] = [];
     const responseMessage = (): ProjectChatMessage => ({
       role: "assistant",
       content: assistant,
       ...(assistantSources ? { sources: assistantSources } : {}),
+      ...(assistantFollowups.length ? { followups: assistantFollowups } : {}),
     });
     try {
       const response = await authFetch("/api/chat", {
@@ -361,10 +388,26 @@ function ProjectChatPage() {
           }
         },
       });
+      const reply = extractResponseFollowups(assistant);
+      assistant = reply.content;
+      assistantFollowups = reply.followups;
       responseCompleted = true;
     } catch (error) {
       if (isCurrent() && !isAbortError(error)) {
-        toast.error(error instanceof Error ? error.message : "Failed to generate a response");
+        const kind = cloudBrowserErrorKind(error);
+        if (kind && error instanceof Error) {
+          browserRejected = true;
+          const message =
+            kind === "browser_limit" ? CLOUD_BROWSER_DAILY_LIMIT_MESSAGE : error.message;
+          if (kind === "browser_limit" || kind === "browser_usage") assistant = message;
+          setBrowserNotice({
+            kind,
+            message,
+            browserUrl: kind === "browser_usage" ? chatBrowserDestination(text)?.href : undefined,
+          });
+        } else {
+          toast.error(error instanceof Error ? error.message : "Failed to generate a response");
+        }
       }
     } finally {
       const finalMessages: ProjectChatMessage[] = assistant.trim()
@@ -384,7 +427,7 @@ function ProjectChatPage() {
         if (isCurrent()) {
           if (followUp === undefined && draftRef.current === clearedDraft) {
             // Keep newer typing untouched. Failed/stopped requests retain the original ordinary text.
-            setInput(saved && responseCompleted ? "" : submittedDraft.text);
+            setInput(saved && (responseCompleted || browserRejected) ? "" : submittedDraft.text);
           }
           if (abortControllerRef.current === controller) abortControllerRef.current = null;
           sendOperationRef.current = null;
@@ -446,7 +489,14 @@ function ProjectChatPage() {
 
   return (
     <AppShell>
-      <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+      {browserNotice?.browserUrl && (
+        <div id="kova-browser-workspace" className="kova-browser-workspace-slot" />
+      )}
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex min-h-0 w-full flex-1 flex-col overflow-hidden"
+      >
         <header className="flex shrink-0 items-center gap-2 border-b px-3 py-2 sm:gap-3 sm:px-4">
           <Link
             to="/projects/$projectId"
@@ -498,24 +548,46 @@ function ProjectChatPage() {
               variant="ghost"
               size="icon"
               className="h-11 w-11"
-              disabled
-              aria-label={`Delete ${title} unavailable`}
-              aria-describedby="project-chat-delete-unavailable"
-              title={PROJECT_CHAT_DELETE_UNAVAILABLE}
+              disabled={sending || deleting}
+              aria-label={`Delete ${title} permanently`}
+              title="Delete chat permanently"
+              onClick={async () => {
+                const key = requestKey;
+                if (!key || sending || deleting || mutationOperationRef.current) return;
+                if (
+                  !(await confirmPermanentChat(title, false)) ||
+                  !mountedRef.current ||
+                  currentRequestKeyRef.current !== key
+                )
+                  return;
+                setDeleting(true);
+                const operation = Symbol("delete project chat");
+                mutationOperationRef.current = operation;
+                try {
+                  await deleteChat({ data: { id: chatId } });
+                  if (!mountedRef.current || currentRequestKeyRef.current !== key) return;
+                  setInput("");
+                  setMessages([]);
+                  toast.success("Chat permanently deleted");
+                  void navigate({ to: "/projects/$projectId", params: { projectId } });
+                } catch (error) {
+                  if (currentRequestKeyRef.current === key)
+                    toast.error(
+                      error instanceof Error ? error.message : "Chat could not be deleted.",
+                    );
+                } finally {
+                  if (mountedRef.current && currentRequestKeyRef.current === key) {
+                    if (mutationOperationRef.current === operation)
+                      mutationOperationRef.current = null;
+                    setDeleting(false);
+                  }
+                }
+              }}
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
             </Button>
           )}
         </header>
-        {canEdit && (
-          <p
-            id="project-chat-delete-unavailable"
-            className="px-5 py-2 text-xs text-muted-foreground"
-            role="note"
-          >
-            {PROJECT_CHAT_DELETE_UNAVAILABLE}
-          </p>
-        )}
 
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2">
           {visibleMessages.length === 0 ? (
@@ -537,6 +609,7 @@ function ProjectChatPage() {
                   role: message.role,
                   content: message.content,
                   sources: message.sources,
+                  followups: message.followups,
                 }}
                 streaming={
                   sending && index === visibleMessages.length - 1 && message.role === "assistant"
@@ -653,7 +726,23 @@ function ProjectChatPage() {
             }
           />
         </div>
-      </div>
+      </main>
+
+      {browserNotice && (
+        <LimitReachedNotice
+          open
+          kind={browserNotice.kind}
+          message={browserNotice.message}
+          manualBrowser={
+            userKey && browserNotice.browserUrl
+              ? { ownerId: userKey, url: browserNotice.browserUrl }
+              : undefined
+          }
+          onOpenChange={(open) => {
+            if (!open) setBrowserNotice(null);
+          }}
+        />
+      )}
 
       <AlertDialog
         open={navigationBlocker.status === "blocked"}

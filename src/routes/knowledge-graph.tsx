@@ -12,6 +12,7 @@ import {
   type KnowledgeNode,
 } from "@/lib/professional.functions";
 import { chatStoragePrincipal, loadConversations, savePendingActive } from "@/lib/chat-store";
+import { displayLibraryTitle } from "@/lib/library-title";
 export const Route = createFileRoute("/knowledge-graph")({
   component: KnowledgeGraph,
   head: () => ({
@@ -86,7 +87,10 @@ function KnowledgeGraph() {
           href: `/?chat=${chat.id}`,
           updatedAt: new Date(chat.updatedAt).toISOString(),
         }));
-        setGraphState({ principal, nodes: [...graph.nodes, ...local], edges: graph.edges });
+        const saved = graph.nodes.map((node) =>
+          node.kind === "artifact" ? { ...node, label: displayLibraryTitle(node.label) } : node,
+        );
+        setGraphState({ principal, nodes: [...saved, ...local], edges: graph.edges });
       })
       .catch((e) => {
         if (!cancelled)
@@ -123,6 +127,9 @@ function KnowledgeGraph() {
     [visible],
   );
   const positions = useMemo(() => new Map(positioned.map((node) => [node.id, node])), [positioned]);
+  // With many nodes the labels overlap, so only hubs and the selected node keep theirs;
+  // the rest appear on hover or keyboard focus.
+  const showAllLabels = positioned.length <= 24;
   const prepareResource = (node: KnowledgeNode) => {
     if (!node.id.startsWith("local-chat:")) return;
     try {
@@ -134,6 +141,8 @@ function KnowledgeGraph() {
   return (
     <AppShell>
       <main
+        id="main-content"
+        tabIndex={-1}
         data-ui-reference="gemini.canvas.knowledge"
         className={"kova-tool-page " + "mx-auto w-full max-w-7xl px-4 py-7 sm:px-6"}
       >
@@ -243,7 +252,7 @@ function KnowledgeGraph() {
             </div>
           </div>
         ) : mode === "timeline" ? (
-          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
             <ol
               className={"kova-tool-list " + "divide-y rounded-2xl border bg-card/30"}
               aria-label="Knowledge timeline"
@@ -309,11 +318,11 @@ function KnowledgeGraph() {
             </aside>
           </div>
         ) : (
-          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
             <div className="min-w-0 overflow-x-auto rounded-2xl border bg-card/30">
               <svg
                 viewBox="0 0 800 600"
-                className="min-h-[34rem] min-w-[720px] w-full"
+                className="min-h-[34rem] w-full min-w-[640px] xl:min-w-0"
                 role="group"
                 aria-label={`Knowledge graph with ${visible.length} nodes and ${visibleEdges.length} relationships`}
               >
@@ -366,6 +375,14 @@ function KnowledgeGraph() {
                       textAnchor="middle"
                       fontSize="11"
                       fill="currentColor"
+                      className={
+                        showAllLabels ||
+                        selected === node.id ||
+                        node.kind === "project" ||
+                        node.kind === "context"
+                          ? undefined
+                          : "opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                      }
                     >
                       {node.label.slice(0, 24)}
                     </text>

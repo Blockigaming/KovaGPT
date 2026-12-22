@@ -25,7 +25,8 @@ test("brand accents remain available while the primary shell stays neutral", () 
   assert.match(lightTheme, /--surface-workspace: var\(--background\)/);
   assert.match(lightTheme, /--surface-composer: #ffffff/);
   assert.match(darkTheme, /color-scheme: dark/);
-  assert.match(darkTheme, /--background: #212121/);
+  assert.match(darkTheme, /--background: #191919/);
+  assert.match(darkTheme, /--sidebar: #181818/);
   assert.match(darkTheme, /--foreground: #ffffff/);
   assert.match(darkTheme, /--surface-composer: #303030/);
   assert.match(
@@ -45,11 +46,11 @@ test("keyboard focus and overflow-sensitive rich content remain usable", () => {
 test("shell removes decorative effects and keeps navigation neutral and reachable", () => {
   assert.doesNotMatch(shell, /className="kova-bg"/);
   assert.doesNotMatch(sidebar, /bg-\[var\(--kova-blue\)\]/);
-  assert.match(sidebar, /aria-hidden=\{collapsed \|\| workspaceSearchOpen \? true : undefined\}/);
-  assert.match(sidebar, /inert=\{collapsed \|\| workspaceSearchOpen \? true : undefined\}/);
+  assert.match(sidebar, /aria-hidden=\{collapsed \|\| navigationCovered \? true : undefined\}/);
+  assert.match(sidebar, /inert=\{collapsed \|\| navigationCovered \? true : undefined\}/);
   assert.match(
     sidebarStyles,
-    /\.kova-sidebar \.kova-chat-row:is\(:hover, :focus-within, \.is-active\) \.kova-chat-options\s*\{\s*opacity: 1/,
+    /\.kova-sidebar \.kova-chat-row:hover \.kova-chat-options,\s*\.kova-sidebar \.kova-chat-options:is\(:focus-visible, \[data-state="open"\]\)\s*\{\s*opacity: 1/,
   );
   assert.doesNotMatch(sidebar, /new CustomEvent\("kova-open-lens"\)/);
   assert.doesNotMatch(styles, /button\[aria-label="Open Kova Lens"\]\.fixed/);
@@ -61,7 +62,8 @@ test("selected account navigation is visible while healthy sync stays visually q
     sidebarStyles,
     /\.kova-sidebar \.kova-nav-row:is\(\[aria-current="page"\], \.is-active\),\s*\.kova-sidebar \.kova-chat-row\.is-active\s*\{\s*background: var\(--sidebar-active\)/,
   );
-  assert.match(historySync, /if \(!visible\)[\s\S]*?className="sr-only"/);
-  assert.match(historySync, /rounded-xl border border-border\/70 bg-muted\/40/);
+  assert.match(historySync, /const visible =\s*state\.migration > 0 \|\|/);
+  assert.match(historySync, /if \(!visible\) return null/);
+  assert.match(historySync, /rounded-2xl border border-border\/70 bg-card/);
   assert.match(historySync, /role="status" aria-live="polite"/);
 });

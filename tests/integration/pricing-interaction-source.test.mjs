@@ -73,26 +73,28 @@ test("checkout uses an account-bound page with truthful loading and safe errors"
   ]);
   assert.doesNotMatch(pricing, /<Dialog/);
   assert.match(subscribe, /<main/);
-  assert.match(subscribe, /Complete your subscription/);
+  assert.doesNotMatch(subscribe, /Complete your subscription|Continue to payment|PageFooter/);
+  assert.match(subscribe, /Opening checkout/);
+  assert.match(subscribe, /autoStart/);
   assert.match(subscribe, /Back to plans/);
   assert.match(subscribe, /!isLoaded/);
   assert.match(subscribe, /!isSignedIn/);
   assert.match(subscribe, /key=\{`\$\{user\?\.id\}:\$\{plan\}`\}/);
-  assert.match(checkout, /data-checkout-state="error"/);
+  assert.match(checkout, /data-checkout-state=\{error \? "error" : busy \? "loading" : "ready"\}/);
   assert.match(checkout, /const CHECKOUT_ERROR_MESSAGE =/);
   assert.match(checkout, /const ACTIVE_SUBSCRIPTION_ERROR_MESSAGE =/);
-  assert.match(checkout, /result\.error === ACTIVE_SUBSCRIPTION_ERROR_MESSAGE/);
-  assert.match(checkout, /setCheckoutErrorMessage\(publicErrorMessage\)/);
-  assert.match(checkout, /onLoadCapture=/);
-  assert.match(checkout, /event\.target instanceof HTMLIFrameElement/);
-  assert.match(checkout, /data-checkout-state=\{checkoutFrameLoaded \? "loaded" : "loading"\}/);
-  assert.match(checkout, /errorName: safeErrorName\(error\)/);
-  assert.match(checkout, /throw new Error\(publicErrorMessage, \{ cause: error \}\)/);
-  assert.doesNotMatch(checkout, /setCheckoutErrorMessage\(result\.error\)/);
-  assert.doesNotMatch(checkout, /setError\(msg\)/);
+  assert.match(checkout, /SAFE_CHECKOUT_ERRORS\.has\(reason\.message\)/);
+  assert.match(checkout, /current\.current === scope && generation\.current === token/);
+  assert.match(checkout, /pending\.current/);
+  assert.match(checkout, /url\.origin !== "https:\/\/checkout\.stripe\.com"/);
+  assert.match(checkout, /window\.location\.assign\(url\.href\)/);
+  assert.doesNotMatch(
+    checkout,
+    /EmbeddedCheckoutProvider|HTMLIFrameElement|setError\(result\.error\)/,
+  );
 });
 
-test("plan cards expose aligned 44px actions and the flat ChatGPT pricing hierarchy", async () => {
+test("plan cards expose aligned 45px minimum actions and the flat ChatGPT pricing hierarchy", async () => {
   const [pricing, surfaces] = await Promise.all([
     read("src/routes/pricing.tsx"),
     read("src/components/account-surfaces.css"),
@@ -105,7 +107,7 @@ test("plan cards expose aligned 44px actions and the flat ChatGPT pricing hierar
   assert.match(pricing, /data-ui-reference="chatgpt-pricing-plan-card"/);
   assert.match(pricing, /md:row-span-6 md:h-full md:grid-rows-subgrid/);
   assert.match(pricing, /type="button"/);
-  assert.match(pricing, /inline-flex h-11 w-full/);
+  assert.match(pricing, /inline-flex min-h-\[45px\] w-full/);
   assert.match(
     surfaces,
     /\.kova-pricing-page \.kova-plan-card\s*\{[^}]*max-width: 384px;[^}]*row-gap: 20px;[^}]*box-shadow: none;/,

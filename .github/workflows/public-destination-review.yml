@@ -1,0 +1,127 @@
+name: Public page and destination review
+on:
+  pull_request:
+    paths:
+      - "src/routes/**"
+      - "src/components/public/**"
+      - "src/components/PublicFooter.tsx"
+      - "src/lib/public-content.ts"
+      - "src/lib/public-website-footer.mjs"
+      - "src/lib/public-model-launch.*"
+      - "src/lib/principal-browser-storage.mjs"
+      - "src/lib/oauth-session.ts"
+      - "src/lib/kova-auth-http.server.ts"
+      - "src/components/auth/AuthDialog.tsx"
+      - "tests/unit/public-model-launch.test.mjs"
+      - "public/images/**"
+      - "public/artwork/**"
+      - "src/assets/image-presets/**"
+      - "tests/e2e/public-destination-review.spec.ts"
+      - "playwright.public-destination.config.ts"
+      - ".github/workflows/public-destination-review.yml"
+permissions:
+  contents: read
+concurrency:
+  group: public-destination-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  browser-evidence:
+    if: github.head_ref == 'public-pages-batch-2-026-050' || github.head_ref == 'fix/chat-images-support-focus'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scope: page-026
+            grep: "Page 026"
+          - scope: page-027
+            grep: "Page 027"
+          - scope: page-028
+            grep: "Page 028"
+          - scope: page-029
+            grep: "Page 029"
+          - scope: page-030
+            grep: "Page 030"
+          - scope: page-031
+            grep: "Page 031"
+          - scope: page-032
+            grep: "Page 032"
+          - scope: page-033
+            grep: "Page 033"
+          - scope: page-034
+            grep: "Page 034"
+          - scope: page-035
+            grep: "Page 035"
+          - scope: page-036
+            grep: "Page 036"
+          - scope: page-037
+            grep: "Page 037"
+          - scope: page-038
+            grep: "Page 038"
+          - scope: page-039
+            grep: "Page 039"
+          - scope: page-040
+            grep: "Page 040"
+          - scope: page-041
+            grep: "Page 041"
+          - scope: page-042
+            grep: "Page 042"
+          - scope: page-043
+            grep: "Page 043"
+          - scope: page-044
+            grep: "Page 044"
+          - scope: page-045
+            grep: "Page 045"
+          - scope: page-046
+            grep: "Page 046"
+          - scope: page-047
+            grep: "Page 047"
+          - scope: page-048
+            grep: "Page 048"
+          - scope: page-049
+            grep: "Page 049"
+          - scope: page-050
+            grep: "Page 050"
+          - scope: batch-1
+            grep: "Batch 1 discover destination controls"
+          - scope: image-quality
+            grep: "Image quality Batch 1"
+          - scope: typography
+            grep: "Typography review"
+    env:
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Validate one-shot prompt handoffs
+        if: matrix.scope == 'page-027'
+        run: node --test tests/unit/public-model-launch.test.mjs
+      - name: Check public connector coverage
+        if: matrix.scope == 'page-044'
+        run: node --test tests/unit/public-connector-guides.test.mjs
+      - run: npx playwright install chromium
+      - run: npm run build
+      - name: Capture actual browser review
+        run: npx playwright test --config playwright.public-destination.config.ts --grep "${{ matrix.grep }}"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: destination-review-${{ matrix.scope }}-${{ github.event.pull_request.head.sha }}
+          path: artifacts/public-destination-review/${{ matrix.scope }}
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: failure()
+        with:
+          name: destination-review-failure-${{ matrix.scope }}-${{ github.event.pull_request.head.sha }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 14

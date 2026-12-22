@@ -1,8 +1,8 @@
-import { moveChatToTrash } from "@/lib/chat-trash";
+import { permanentlyDeleteChat } from "@/lib/permanent-chat-delete";
+import { t } from "@/lib/localization";
 import { toast } from "sonner";
 import { lazy, Suspense, useEffect, useState, useCallback, useRef, type ReactNode } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { settingsSectionForTab } from "@/lib/settings-types";
 import { Sidebar } from "@/components/Sidebar";
 import { useSidebarPreference } from "@/hooks/use-sidebar-preference";
 import { focusReopenedSidebar } from "@/lib/sidebar-keyboard-focus";
@@ -18,6 +18,7 @@ const ShareChatDialog = lazy(() =>
 import { WorkspacePageUtilities } from "@/components/WorkspacePageUtilities";
 import { TimersWidget } from "@/components/TimersWidget";
 import { AppErrorBoundary, OfflineBanner } from "@/components/states";
+import { WorkSyncLoadNotice } from "@/components/SyncRuntimeLoader";
 import { MobileTopBar } from "@/components/MobileTopBar";
 import { installShortcutListener } from "@/lib/shortcuts";
 import { PanelLeft } from "lucide-react";
@@ -31,7 +32,11 @@ import {
   savePendingActive,
   saveConversations,
 } from "@/lib/chat-store";
-import { chatHistorySnapshot } from "@/lib/chat-history-bridge";
+import {
+  canSendChatHistory,
+  canWriteChatHistory,
+  chatHistorySnapshot,
+} from "@/lib/chat-history-bridge";
 import { useNovaSettings } from "@/lib/use-nova-settings";
 import { saveStoredSettings } from "@/lib/settings-storage";
 import { stageOnboardingHandoff } from "@/lib/onboarding-handoff";
@@ -58,21 +63,27 @@ export function AppShell({
 }) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const pageTitle =
+  const pageTitle = t(
     (
       {
         library: "Library",
         projects: "Projects",
         work: "Work",
+        write: "Writing editor",
+        kovas: "Custom Kovas",
+        "audit-log": "Activity",
         "scheduled-tasks": "Scheduled tasks",
         apps: "Connections",
+        finances: "Finances",
         settings: "Settings",
         images: "Images",
+        inbox: "Inbox",
         profile: "Profile",
         billing: "Subscriptions",
         help: "Help",
       } as Record<string, string>
-    )[pathname.split("/")[1]] ?? "KovaGPT";
+    )[pathname.split("/")[1]] ?? "KovaGPT",
+  );
   const { isLoaded, user } = useUser();
   const userKey = user?.id ?? null;
   const storagePrincipal = chatStoragePrincipal(userKey);
@@ -90,10 +101,24 @@ export function AppShell({
   const [conversationState, setConversationState] = useState<{
     principal: string | null;
     items: Conversation[];
-  }>({ principal: null, items: [] });
+  }>(() => ({
+    principal: isLoaded ? storagePrincipal : null,
+    items: isLoaded ? loadConversations(userKey) : [],
+  }));
   const principalReady = isLoaded && conversationState.principal === storagePrincipal;
+  const deleteReady = principalReady && canSendChatHistory(userKey);
   const conversations = principalReady ? conversationState.items : [];
-  const [sidebarOpen, setSidebarOpen] = useSidebarPreference();
+  const [sidebarOpen, setSidebarOpen, sidebarReady, sidebarIsDrawer] = useSidebarPreference();
+  const [sidebarLayoutSettled, setSidebarLayoutSettled] = useState(false);
+  useEffect(() => {
+    if (!sidebarReady) return;
+    // Restore the saved layout before enabling user-initiated transitions. A
+    // newly mounted page must not replay the collapsed-to-expanded animation.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setSidebarLayoutSettled(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [sidebarReady]);
   const sidebarKeyboardFocusRef = useRef(false);
   useEffect(() => {
     if (!sidebarOpen || !sidebarKeyboardFocusRef.current) return;
@@ -163,10 +188,7 @@ export function AppShell({
           navigate({ to: "/library" });
         },
         "open-settings": () => {
-          void navigate({ to: "/settings/$section", params: { section: "responses" } });
-        },
-        "generate-image": () => {
-          navigate({ to: "/images" });
+          window.dispatchEvent(new CustomEvent("kova-open-settings"));
         },
         "toggle-sidebar": () => {
           if (document.querySelector('.kova-settings-dialog[role="dialog"]')) return;
@@ -183,23 +205,12 @@ export function AppShell({
     );
   }, [isLoaded, navigate, setSidebarOpen, userKey]);
 
-  const openSettings = useCallback(
-    (tab?: string) => {
-      if (window.matchMedia("(max-width: 1023px)").matches) {
-        settingsReturnFocusRef.current =
-          document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        setSettingsTab(tab);
-        setSettingsOpen(true);
-        return;
-      }
-      void navigate({
-        to: "/settings/$section" as never,
-        params: { section: settingsSectionForTab(tab) } as never,
-        replace: pathname.startsWith("/settings/"),
-      });
-    },
-    [navigate, pathname],
-  );
+  const openSettings = useCallback((tab?: string) => {
+    settingsReturnFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  }, []);
 
   useEffect(() => {
     const handleOpenSettings = (event: Event) => {
@@ -231,17 +242,28 @@ export function AppShell({
 
   const handleDelete = async (id: string) => {
     if (!principalReady) return;
+    if (!canSendChatHistory(userKey)) {
+      toast.error("Chat history is still preparing. Try again when changes can be saved.");
+      return;
+    }
     const chat = conversations.find((item) => item.id === id);
     if (!chat) return;
     const generation = trashPrincipalRef.current.generation;
     const current = () =>
       trashPrincipalRef.current.generation === generation && trashPrincipalRef.current.ready;
     try {
-      if (!(await moveChatToTrash(userKey, chat, conversations, current)) || !current()) return;
+      const deleted = await permanentlyDeleteChat(userKey, chat, current);
+      if (!current()) return;
+      if (!deleted) {
+        // Undo is a deliberate cancellation, not an error. A history writer
+        // that never becomes available, however, must not fail silently.
+        if (!canWriteChatHistory(userKey))
+          toast.error("Chat history is still syncing. Try deleting this chat again.");
+        return;
+      }
       setConversationState({ principal: storagePrincipal, items: loadConversations(userKey) });
-      toast.success("Chat removed. Recoverable chats are in Settings → Data controls → Trash.");
     } catch {
-      if (current()) toast.error("Could not save Trash. Your chat was kept.");
+      if (current()) toast.error("Could not delete the chat. Try again.");
     }
   };
 
@@ -269,10 +291,12 @@ export function AppShell({
     return true;
   };
 
+  const showSidebar = sidebarOpen && !(sidebarIsDrawer && settingsOpen);
   return (
     <div
-      className="kova-app-shell relative flex h-[100dvh] w-full overflow-hidden bg-[var(--surface-workspace)] text-foreground"
+      className="kova-app-shell kova-phone-workspace relative flex h-[100dvh] w-full overflow-hidden bg-[var(--surface-workspace)] text-foreground"
       data-ui="modern"
+      data-sidebar-ready={sidebarReady && sidebarLayoutSettled}
     >
       <Sidebar
         conversations={conversations}
@@ -280,6 +304,13 @@ export function AppShell({
         onSelect={goToConversation}
         onNew={handleNew}
         onDelete={handleDelete}
+        onArchived={(id) => {
+          setConversationState((current) => ({
+            principal: current.principal,
+            items: current.items.filter((item) => item.id !== id),
+          }));
+        }}
+        deleteReady={deleteReady}
         onRename={async (id, title) =>
           updateSidebarChat(id, (chat) => ({ ...chat, title, updatedAt: Date.now() }))
         }
@@ -295,7 +326,8 @@ export function AppShell({
             .catch(() => toast.error("Your chat wasn't changed. Try again."));
         }}
         onShare={setShareChatId}
-        open={sidebarOpen && !settingsOpen}
+        open={showSidebar}
+        onExpand={() => setSidebarOpen(true)}
         onToggle={() => setSidebarOpen((v) => !v)}
         onOpenSettings={openSettings}
         onOpenHelp={openHelp}
@@ -304,7 +336,7 @@ export function AppShell({
 
       <div
         className="kova-app-content flex-1 min-w-0 flex flex-col overflow-y-auto pb-[env(safe-area-inset-bottom)]"
-        data-sidebar={sidebarOpen && !settingsOpen ? "open" : "closed"}
+        data-sidebar={showSidebar ? "open" : "closed"}
       >
         <OfflineBanner />
         {!hideMobileTopBar && (
@@ -331,10 +363,14 @@ export function AppShell({
           </button>
         )}
         <WorkspacePageUtilities.Provider value={utilitiesInHeader ? utilities : null}>
+          {isLoaded && userKey && (
+            <div className="mx-auto w-full max-w-5xl px-4">
+              <WorkSyncLoadNotice key={userKey} />
+            </div>
+          )}
           <AppErrorBoundary>{children}</AppErrorBoundary>
         </WorkspacePageUtilities.Provider>
       </div>
-
       <Suspense fallback={null}>
         {shareChatId !== null && (
           <ShareChatDialog

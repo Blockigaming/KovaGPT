@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { KeyRound, Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { resolveLegacyAuthContext, verifyLegacyAuthMfa } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,10 +16,12 @@ type TotpFactor = { id: string; friendly_name?: string | null };
 
 export function MfaChallengeDialog({
   open,
+  session,
   onVerified,
   onCancel,
 }: {
   open: boolean;
+  session: Session | null;
   onVerified: (session: Session) => void;
   onCancel: () => void;
 }) {
@@ -27,74 +29,144 @@ export function MfaChallengeDialog({
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [closed, setClosed] = useState(false);
+  const latest = useRef({ open, session, onVerified, onCancel });
+  latest.current = { open, session, onVerified, onCancel };
+  type Lifetime = { controller: AbortController; ownerId: string; accessToken: string };
+  const lifetime = useRef<Lifetime | null>(null);
+  const submitting = useRef<AbortController | null>(null);
+  const current = useCallback((attempt: Lifetime) => {
+    return (
+      lifetime.current === attempt &&
+      !attempt.controller.signal.aborted &&
+      latest.current.open &&
+      latest.current.session?.user.id === attempt.ownerId &&
+      latest.current.session.access_token === attempt.accessToken
+    );
+  }, []);
+  const ownerId = session?.user.id;
+  const accessToken = session?.access_token;
 
   useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
+    if (!open || !ownerId || !accessToken) return;
+    const attempt = {
+      controller: new AbortController(),
+      ownerId,
+      accessToken,
+    };
+    lifetime.current = attempt;
     setFactor(null);
+    setClosed(false);
     setCode("");
     setError(null);
     setLoading(true);
-    void supabase.auth.mfa
-      .listFactors()
-      .then(({ data, error: factorError }) => {
-        if (cancelled) return;
-        const first = data?.totp?.[0] as TotpFactor | undefined;
-        if (factorError || !first) {
-          setError("Your authenticator could not be loaded. Try signing in again.");
-          return;
-        }
-        setFactor(first);
-      })
+    void (async () => {
+      const context = await resolveLegacyAuthContext();
+      if (!current(attempt)) return;
+      context.assertCurrent();
+      const before = await context.auth.getSession();
+      if (!current(attempt)) return;
+      context.assertCurrent();
+      if (
+        before.error ||
+        before.data.session?.user.id !== attempt.ownerId ||
+        before.data.session.access_token !== attempt.accessToken
+      )
+        throw new Error("mfa_owner_changed");
+      const { data, error: factorError } = await context.auth.mfa.listFactors();
+      if (!current(attempt)) return;
+      context.assertCurrent();
+      const after = await context.auth.getSession();
+      if (!current(attempt)) return;
+      context.assertCurrent();
+      if (
+        after.error ||
+        after.data.session?.user.id !== attempt.ownerId ||
+        after.data.session.access_token !== attempt.accessToken
+      )
+        throw new Error("mfa_owner_changed");
+      const first = data?.totp?.[0] as TotpFactor | undefined;
+      if (factorError || !first) {
+        setError("Your authenticator could not be loaded. Try signing in again.");
+        return;
+      }
+      setFactor(first);
+    })()
       .catch(() => {
-        if (!cancelled) {
+        if (current(attempt)) {
           setError("Your authenticator could not be loaded. Try signing in again.");
         }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (current(attempt)) setLoading(false);
       });
     return () => {
-      cancelled = true;
+      attempt.controller.abort();
+      if (lifetime.current === attempt) lifetime.current = null;
+      if (submitting.current === attempt.controller) submitting.current = null;
     };
-  }, [open]);
+  }, [open, ownerId, accessToken, current]);
 
   async function verify(event: React.FormEvent) {
     event.preventDefault();
-    if (!factor || !/^\d{6}$/.test(code)) return;
+    const attempt = lifetime.current;
+    if (!attempt || !current(attempt) || submitting.current || !factor || !/^\d{6}$/.test(code))
+      return;
+    submitting.current = attempt.controller;
     setLoading(true);
     setError(null);
     try {
-      const { data, error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
-        factorId: factor.id,
-        code,
-      });
-      if (verifyError || !data) {
+      const context = await resolveLegacyAuthContext();
+      if (!current(attempt)) return;
+      context.assertCurrent();
+      const { data, error: verifyError } = await verifyLegacyAuthMfa(
+        context,
+        {
+          ownerId: attempt.ownerId,
+          access_token: attempt.accessToken,
+          factorId: factor.id,
+          code,
+        },
+        attempt.controller.signal,
+      );
+      if (!current(attempt)) return;
+      context.assertCurrent();
+      if (verifyError || !data || data.user.id !== attempt.ownerId) {
         setError("That code was not accepted. Check your authenticator and try again.");
         return;
       }
-      onVerified({
+      latest.current.onVerified({
         ...data,
         expires_at: Math.round(Date.now() / 1000) + data.expires_in,
       });
     } catch {
-      setError("Two-factor verification is temporarily unavailable. Please try again.");
+      if (current(attempt))
+        setError("Two-factor verification is temporarily unavailable. Please try again.");
     } finally {
-      setLoading(false);
+      if (submitting.current === attempt.controller) {
+        submitting.current = null;
+        if (current(attempt)) setLoading(false);
+      }
     }
+  }
+  function cancel() {
+    const attempt = lifetime.current;
+    if (!attempt || !current(attempt)) return;
+    setClosed(true);
+    attempt.controller.abort();
+    lifetime.current = null;
+    if (submitting.current === attempt.controller) submitting.current = null;
+    latest.current.onCancel();
   }
 
   return (
     <Dialog
-      open={open}
+      open={open && !closed}
       onOpenChange={(next) => {
-        if (!next && !loading) onCancel();
+        if (!next) cancel();
       }}
     >
-      <DialogContent
-        className="sm:max-w-md"
-        onEscapeKeyDown={(event) => loading && event.preventDefault()}
-      >
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-foreground text-background">
             <KeyRound className="h-6 w-6" />
@@ -132,13 +204,7 @@ export function MfaChallengeDialog({
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Verify
           </Button>
-          <Button
-            className="w-full"
-            type="button"
-            variant="ghost"
-            onClick={onCancel}
-            disabled={loading}
-          >
+          <Button className="w-full" type="button" variant="ghost" onClick={cancel}>
             Cancel sign in
           </Button>
         </form>

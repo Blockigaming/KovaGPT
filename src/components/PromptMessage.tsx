@@ -1,4 +1,6 @@
-import { Copy, Check } from "lucide-react";
+import { LinkPreviewChip } from "@/components/LinkPreviewChip";
+import { firstLinkPreviewUrl, isOnlyLink } from "@/lib/link-preview.mjs";
+import { Copy, Check, Pencil } from "lucide-react";
 import {
   ContextMenu,
   ContextMenuTrigger,
@@ -19,6 +21,9 @@ export function PromptMessage({
   onEdit?: () => void;
   onBranch?: () => void;
 }) {
+  const previewUrl = firstLinkPreviewUrl(content);
+  const linkOnly = previewUrl ? isOnlyLink(content, previewUrl) : false;
+
   return (
     <>
       <ContextMenu>
@@ -28,7 +33,8 @@ export function PromptMessage({
             tabIndex={0}
             aria-label="Sent prompt"
           >
-            {content}
+            {previewUrl && <LinkPreviewChip url={previewUrl} />}
+            {!linkOnly && content}
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent>
@@ -53,6 +59,16 @@ export function PromptMessage({
           <Copy className="kova-copy-glyph" aria-hidden="true" />
           <Check className="kova-copy-check" aria-hidden="true" />
         </button>
+        {onEdit && (
+          <button
+            type="button"
+            className="kova-prompt-edit-mobile kova-prompt-copy"
+            aria-label="Edit message"
+            onClick={onEdit}
+          >
+            <Pencil aria-hidden="true" />
+          </button>
+        )}
         <span className="sr-only" role="status">
           {copied ? "Prompt copied" : ""}
         </span>

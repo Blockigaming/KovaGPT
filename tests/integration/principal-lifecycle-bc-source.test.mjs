@@ -33,11 +33,11 @@ test("mounted AgentWorkspace invalidates stale generations after principal clean
 test("cleanup copy names ownerless purging and account scheduling cannot trigger local cleanup", () => {
   assert.match(
     settingsSource,
-    /Ownerless\s+private\s+data,[\s\S]{0,100}transitional values from older versions,[\s\S]{0,100}another profile/,
+    /Older saved data that isn't tied to any\s+account is removed too,[\s\S]{0,40}no one else who signs in here can see it/,
   );
   assert.match(
     settingsSource,
-    /Other profiles' scoped data,[\s\S]{0,100}device-wide\s+display\s+preferences,[\s\S]{0,80}cloud data are preserved/,
+    /Other\s+accounts' data on this browser,[\s\S]{0,40}display settings for this\s+device,[\s\S]{0,40}cloud data stay as they are/,
   );
   assert.match(deletionHandlers, /requestAccountDeletion\(deletionUserKey, "GET"\)/);
   assert.match(deletionHandlers, /requestAccountDeletion\(deletionUserKey, "PATCH"\)/);
@@ -152,7 +152,10 @@ test("live handoff producers and consumers use the tested principal envelope hel
     sources.home,
     /candidates\.sort\(\(left, right\) => right\.createdAt - left\.createdAt\)/,
   );
-  assert.match(sources.home, /\}, \[principalReady, userKey, setInput, setSelectedTool\]\);/);
+  assert.match(
+    sources.home,
+    /\}, \[principalReady, userKey, storagePrincipal, setInput, setAttachments, setSelectedTool\]\);/,
+  );
 });
 
 test("handoff helpers remove before parsing and retain no ownerless fallback", () => {
@@ -203,7 +206,12 @@ test("same-principal cleanup blocks late writes and account-switch UI flashes", 
 
   assert.match(chat, /lifecycleGenerationRef\.current \+= 1/);
   assert.match(chat, /requestGeneration === lifecycleGenerationRef\.current/);
-  assert.match(chat, /if \(!isCurrent\(\)\) return;[\s\S]{0,180}savedIds\.push/);
+  for (const saved of [true, false]) {
+    assert.match(
+      chat,
+      new RegExp(`if \\(!isCurrent\\(\\)\\) return;\\s*updateBookmark\\(${saved}\\)`),
+    );
+  }
 
   assert.match(write, /if \(!documentReady \|\| !dirty \|\| !draftKey \|\| !titleKey\) return/);
   assert.match(write, /requestPrincipal !== principalRef\.current/);

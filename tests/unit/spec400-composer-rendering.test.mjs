@@ -1,4 +1,8 @@
+import { chatOutputTypes } from "../../src/lib/chat-output-templates.ts";
+import * as webAudioSink from "../../src/lib/voice/webaudio-sink.mjs";
+import * as linkPreview from "../../src/lib/link-preview.mjs";
 import * as keyboardInset from "../../src/lib/composer-keyboard-inset.mjs";
+import * as kovaNative from "../../src/lib/kova-native.ts";
 import * as pdfMetadata from "../../src/lib/document-extraction/pdf-metadata.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -31,11 +35,32 @@ const captureUpgrade = (factory) => (type, props, key) => {
   return factory(type, props, key);
 };
 const closedSurfaces = {
+  "@/lib/observe-element-width": { observeElementWidth() {} },
+  "./ChatOutputTemplates": { ChatOutputTemplates: empty },
+  "@/lib/chat-output-templates": { chatOutputTypes },
+  "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
+  "./AttachmentPreviewMobile": Object.fromEntries(
+    ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
+      (name) => [name, () => null],
+    ),
+  ),
+  "@/lib/chat-image-actions": {},
+  "@/components/TypedFilePreview": {
+    TypedFilePreview: () => null,
+    FileAttachmentThumbnail: () => null,
+  },
+  "@/hooks/use-library-file-preview": {
+    useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
+  },
+  "@/components/LinkPreviewChip": { LinkPreviewChip: empty },
+  "@/lib/link-preview.mjs": linkPreview,
+  "@/lib/voice/webaudio-sink.mjs": webAudioSink,
   "@/components/OpenDesktopAppButton": {
     OpenDesktopAppButton: () =>
       React.createElement("button", { "aria-label": "Open desktop app" }, "Open desktop app"),
   },
   "@/components/ComposerVoiceDialog": { ComposerVoiceDialog: empty },
+  "@/components/HomeAutocompleteHost": { default: empty },
   "@/components/ui/ExpandViewIcon": { ExpandViewIcon: empty },
   "@/components/ComposerUploadAllowance": { ComposerUploadAllowance: empty },
   "@/components/ComposerContextPanel": { ComposerContextPanel: empty },
@@ -47,7 +72,13 @@ const closedSurfaces = {
   "@/components/ResponsiveModelSelector": { ResponsiveModelSelector: empty },
   "@/components/ConsumerModelSelector": { ConsumerModelSelector: empty },
   "@/components/ComposerDrawingDialog": { ComposerDrawingDialog: empty },
-  "@/components/ComposerPluginList": { ComposerPluginList: empty },
+  "@/components/PastedTextCard": { PastedTextCard: empty },
+  "@/components/ChatGoalRow": { ChatGoalRow: empty },
+  "@/lib/localization": { t: (text) => text },
+  "@/components/ComposerPluginList": {
+    ComposerPluginList: empty,
+    useComposerPluginConnections: () => ({}),
+  },
 };
 
 // Render the actual shared composer. Replace only account, service and closed
@@ -74,10 +105,13 @@ vm.runInNewContext(output, {
     }
   },
   require(id) {
+    if (id === "@/lib/consumer-model-selection.mjs") return { CONSUMER_MODELS: [] };
+    if (id === "@/components/HelpSupportForm") return { HelpSupportForm: empty };
     if (id === "@/lib/document-extraction/pdf-metadata.mjs") return pdfMetadata;
     if (id === "@/components/ComposerPdfPages") return { ComposerPdfPages: empty };
     if (id === "@/lib/composer-local-attachments.mjs") return localAttachments;
     if (id === "@/lib/composer-keyboard-inset.mjs") return keyboardInset;
+    if (id === "@/lib/kova-native") return kovaNative;
     if (["react", "lucide-react"].includes(id)) return nativeRequire(id);
     if (id === "react/jsx-runtime")
       return {
@@ -122,7 +156,12 @@ vm.runInNewContext(output, {
     }
     if (id === "@/components/ui/popover") {
       const popover = nativeRequire("@radix-ui/react-popover");
-      return { Popover: popover.Root, PopoverTrigger: popover.Trigger, PopoverContent: empty };
+      return {
+        Popover: popover.Root,
+        PopoverAnchor: empty,
+        PopoverTrigger: popover.Trigger,
+        PopoverContent: empty,
+      };
     }
     if (
       [
@@ -130,6 +169,8 @@ vm.runInNewContext(output, {
         "@/lib/limits",
         "@/lib/composer-keyboard.mjs",
         "sonner",
+        "@/lib/conversation-limits.mjs",
+        "@/lib/preload-conversation-view",
       ].includes(id)
     )
       return {};
@@ -219,7 +260,7 @@ test("spec400 typing stays available during generation and Stop stays visible", 
   assert.match(html, /data-testid="stop-button"/);
   assert.doesNotMatch(html, /data-testid="send-button"/);
   assert.equal(textareaProps.disabled, false);
-  assert.match(html, /Send it when this response finishes/);
+  assert.doesNotMatch(html, /Send it when this response finishes/);
 });
 
 test("spec400 desktop and mobile have the same toolbar and exact placeholder", () => {
@@ -227,7 +268,7 @@ test("spec400 desktop and mobile have the same toolbar and exact placeholder", (
     const html = render({ showAddMenu: true }, signedInAccount, device);
     for (const label of ["Attach", "Expand input", "Send message"])
       assert.ok(controlProps.has(label), label);
-    assert.equal(textareaProps.placeholder, "Ask KovaGPT anything...");
+    assert.equal(textareaProps.placeholder, "Work with KovaGPT");
     assert.match(html, /spec400-composer-toolbar/);
   }
 });
@@ -274,92 +315,16 @@ test("spec400 guards repeated activation with the same pending request", () => {
     },
   });
   const send = controlProps.get("Send message").onClick;
-  send();
-  send();
+  send({ detail: 1 });
+  send({ detail: 1 });
   assert.equal(sends, 1);
 });
 
-test("Send next is explicit, bounded and never submitted by incidental typing or Enter", () => {
-  let queued = 0;
-  const html = render({
-    value: "Next prompt",
-    isStreaming: true,
-    onSendNext: () => {
-      queued++;
-      return true;
-    },
-  });
-  assert.match(html, />Send next</);
+test("Streaming keeps the next draft editable without adding a second send control", () => {
+  const html = render({ value: "Next prompt", isStreaming: true });
+  assert.doesNotMatch(html, />Send next</);
   assert.equal(textareaProps.disabled, false);
-  textareaProps.onKeyDown({ key: "Enter", nativeEvent: { keyCode: 13 }, preventDefault() {} });
-  assert.equal(queued, 0);
-  const next = controlProps.get("Send next");
-  assert.equal(next.disabled, false);
-  next.onClick();
-  next.onClick();
-  assert.equal(queued, 1);
   assert.ok(controlProps.has("Stop generating"));
-  render({
-    value: "Later draft",
-    isStreaming: true,
-    onSendNext: () => true,
-    sendNextDisabled: true,
-  });
-  assert.equal(controlProps.get("Send next").disabled, true);
-});
-
-test("Send next keeps mobile text label visible and respects failed attachment and guest gates", () => {
-  let queued = 0;
-  const html = render(
-    {
-      value: "Next prompt",
-      isStreaming: true,
-      onSendNext: () => {
-        queued++;
-        return true;
-      },
-    },
-    signedInAccount,
-    phoneLayout,
-  );
-  assert.match(html, />Send next</);
-  assert.doesNotMatch(controlProps.get("Send next").className, /spec400-send-button/);
-  render({
-    value: "File",
-    isStreaming: true,
-    onSendNext: () => {
-      queued++;
-      return true;
-    },
-    attachments: [
-      { kind: "text_file", dataUrl: "", textContent: "text", name: "failed.txt", status: "failed" },
-    ],
-  });
-  assert.equal(controlProps.get("Send next").disabled, true);
-  controlProps.get("Send next").onClick();
-  assert.equal(queued, 0);
-  render(
-    {
-      value: "Guest file",
-      isStreaming: true,
-      onSendNext: () => {
-        queued++;
-        return true;
-      },
-      attachments: [
-        {
-          kind: "text_file",
-          dataUrl: "",
-          textContent: "text",
-          name: "file.txt",
-          status: "complete",
-        },
-      ],
-    },
-    { isLoaded: true, user: null },
-  );
-  controlProps.get("Send next").onClick();
-  assert.equal(queued, 0);
 });
 
 test("request recovery stays beside the editable composer without submitting or clearing its draft", () => {
@@ -389,4 +354,23 @@ test("request-status rendering receives the same nonempty-draft protection as co
     });
     assert.equal(pending, Boolean(props.value?.length || props.attachments?.length));
   }
+});
+
+test("the composer has no manual plugin picker or tokens and leaves draft deletion native", () => {
+  const value = "Draft";
+  const html = render({ value });
+  assert.doesNotMatch(
+    html,
+    /Connect plugins|Choose plugins|Selected plugins|Remove plugin|>Plugins</,
+  );
+  let prevented = 0;
+  for (const key of ["Backspace", "Delete"]) {
+    textareaProps.onKeyDown({
+      key,
+      nativeEvent: { isComposing: false },
+      currentTarget: { value, selectionStart: value.length, selectionEnd: value.length },
+      preventDefault: () => prevented++,
+    });
+  }
+  assert.equal(prevented, 0);
 });

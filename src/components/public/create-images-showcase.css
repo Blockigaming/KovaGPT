@@ -1,0 +1,216 @@
+/* Feature editorial pages share About typography, neutral surfaces, and spacing. */
+[data-public-shell] .public-create-images .about-intro {
+  padding-bottom: var(--about-space);
+}
+[data-public-shell] .public-create-images .about-intro .about-actions {
+  justify-content: center;
+}
+[data-public-shell] .public-create-images .create-images-gallery {
+  width: 100%;
+  min-width: 0;
+  margin-top: clamp(24px, 4vw, 56px);
+}
+[data-public-shell] .public-create-images .create-images-grid {
+  --gallery-gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--gallery-gap);
+  width: 100%;
+}
+[data-public-shell] .public-create-images .create-images-grid button {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: calc((100% - 4 * var(--gallery-gap)) / 5);
+  max-width: 256px;
+  min-width: 0;
+  padding: 0;
+  color: var(--foreground);
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+[data-public-shell] .public-create-images .create-images-grid img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 512 / 704;
+  object-fit: contain;
+  border-radius: 18px;
+  display: block;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+[data-public-shell] .public-create-images .create-images-grid button span {
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  transition: transform 160ms ease;
+}
+/* Prompt selection and keyboard focus are independent from decorative hover. */
+[data-public-shell] .public-create-images .create-images-grid button {
+  -webkit-tap-highlight-color: transparent;
+}
+[data-public-shell] .public-create-images .create-images-grid button:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  [data-public-shell] .public-create-images .create-images-grid button:hover img {
+    box-shadow: 0 0 0 0.1px var(--foreground);
+  }
+  [data-public-shell] .public-create-images .create-images-grid button:hover span {
+    background: var(--foreground);
+    color: var(--background);
+  }
+}
+@media (min-width: 1024px) {
+  [data-public-shell] .public-create-images .create-images-grid {
+    padding-top: 32px;
+  }
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  [data-public-shell] .public-create-images .create-images-grid button:hover :is(img, span) {
+    transform: translateY(-32px);
+  }
+}
+[data-public-shell] .public-create-images .create-images-caption {
+  margin-top: 20px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+[data-public-shell] .public-create-images .about-editorial > .create-images-prompt {
+  align-items: flex-start;
+  min-height: 264px;
+  padding: clamp(24px, 3vw, 36px);
+  border-radius: 20px;
+  background: var(--muted);
+  gap: 16px;
+}
+[data-public-shell] .public-create-images .create-images-prompt .about-kicker {
+  font-size: 14px;
+  font-weight: 500;
+}
+[data-public-shell] .public-create-images .create-images-prompt h3 {
+  font-size: clamp(24px, 2.5vw, 32px);
+}
+[data-public-shell] .public-create-images .create-images-prompt p {
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+  user-select: text;
+}
+[data-public-shell] .public-create-images .create-images-prompt button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+  background: var(--background);
+  margin-top: auto;
+}
+[data-public-shell] .public-create-images .create-images-prompt button svg {
+  display: block;
+}
+[data-public-shell] .public-create-images .about-editorial > .create-images-shapes {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+}
+[data-public-shell] .public-create-images .create-images-shape {
+  flex: 0 0 calc((100% - 24px) / 3);
+  min-width: 0;
+  min-height: 160px;
+  display: grid;
+  grid-template-rows: 68px 35px 18px;
+  justify-items: center;
+  align-items: center;
+  align-content: center;
+  gap: 6px;
+  border-radius: 16px;
+  padding: 12px 6px;
+  background: var(--muted);
+  font-size: 14px;
+  line-height: 1.25;
+  text-align: center;
+}
+[data-public-shell] .public-create-images .create-images-shape > span:first-child {
+  display: block;
+  border: 2px solid var(--muted-foreground);
+  background: linear-gradient(135deg, #d7e9ef, #b5cdd9 48%, #f2cfa8);
+  border-radius: 6px;
+}
+[data-public-shell] .public-create-images .create-images-shape small {
+  color: var(--muted-foreground);
+}
+[data-public-shell] .public-create-images .create-images-plans,
+[data-public-shell] .public-create-images .create-images-faq {
+  padding-bottom: var(--about-space);
+}
+[data-public-shell] .public-create-images .create-images-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-block: 32px 24px;
+}
+[data-public-shell] .public-create-images .create-images-plan-grid article {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--muted);
+}
+[data-public-shell] .public-create-images .create-images-plan-grid p {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+[data-public-shell] .public-create-images .create-images-faq h2 {
+  margin-bottom: 24px;
+}
+[data-public-shell] .public-create-images .create-images-faq details p {
+  padding: 6px 0 14px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+@media (max-width: 1023px) {
+  [data-public-shell] .public-create-images .create-images-grid button {
+    width: calc((100% - 2 * var(--gallery-gap)) / 3);
+  }
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-create-images .create-images-grid button {
+    width: calc((100% - var(--gallery-gap)) / 2);
+    max-width: 170px;
+  }
+  [data-public-shell] .public-create-images .create-images-grid button img {
+    border-radius: 14px;
+  }
+  [data-public-shell] .public-create-images .create-images-grid button span {
+    padding: 6px 10px;
+  }
+  [data-public-shell] .public-create-images .about-editorial > .create-images-prompt {
+    min-height: 230px;
+  }
+  [data-public-shell] .public-create-images .create-images-plan-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-public-shell] .public-create-images .create-images-grid :is(img, span) {
+    transition: none;
+  }
+}

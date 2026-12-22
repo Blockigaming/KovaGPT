@@ -16,6 +16,7 @@ const TASKS = [
 export async function requestHostedEffort({
   request,
   mode,
+  freeChat,
   token,
   signal,
   onUsage,
@@ -63,6 +64,7 @@ export async function requestHostedEffort({
       token,
       signal: AbortSignal.any([bounded, AbortSignal.timeout(18_000)]),
       fetchImpl,
+      beforeRetry: beforeSend,
       effort: profile.nativeReasoning ? "low" : undefined,
     });
     const bytes = await readResponseBytesBounded(response, 128 * 1024, {
@@ -97,6 +99,23 @@ export async function requestHostedEffort({
       cachedInput: cached,
     });
     const text = value.choices?.[0]?.message?.content;
+    const message = value.choices?.[0]?.message;
+    if (
+      value.choices?.[0]?.finish_reason === "length" &&
+      message?.role === "assistant" &&
+      (text == null || (typeof text === "string" && !text.trim())) &&
+      (message.tool_calls === undefined ||
+        (Array.isArray(message.tool_calls) && message.tool_calls.length === 0))
+    ) {
+      // A metered reasoning pass can exhaust its bounded output before writing
+      // findings. Keep that cost and report the missing findings honestly; do
+      // not retry a billable generation or turn an advisory check into an outage.
+      return {
+        task: TASKS[index],
+        findings:
+          "This checker exhausted its output budget without returning findings. No verification result is available from this checker.",
+      };
+    }
     if (
       typeof text !== "string" ||
       !text.trim() ||
@@ -145,7 +164,9 @@ export async function requestHostedEffort({
       token,
       signal: bounded,
       fetchImpl,
-      effort: profile.nativeReasoning ? profile.effort : undefined,
+      beforeRetry: beforeSend,
+      freeChat,
+      effort: profile.effort,
     });
   } catch (error) {
     cancellation.abort();

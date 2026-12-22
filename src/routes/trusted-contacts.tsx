@@ -38,6 +38,8 @@ function Page() {
   return (
     <AppShell>
       <main
+        id="main-content"
+        tabIndex={-1}
         data-ui-reference="chatgpt.safety.trusted-contacts"
         className={"kova-tool-page " + "mx-auto w-full max-w-3xl px-4 py-8"}
       >
@@ -226,9 +228,12 @@ function Contacts({ userId }: { userId: string }) {
         Refresh contacts
       </Button>
       {!snapshot ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Contacts have not loaded yet.
-        </p>
+        // The alert above already explains a failed load; say nothing twice.
+        error ? null : (
+          <p role="status" className="text-sm text-muted-foreground">
+            Contacts have not loaded yet.
+          </p>
+        )
       ) : (
         <>
           {!snapshot.enabled && (

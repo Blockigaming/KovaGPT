@@ -40,11 +40,22 @@ test("email, password, magic-link, and OAuth entry preserve a validated return r
 
   assert.match(dialog, /rememberPostAuthRedirect\(\)[\s\S]{0,100}to: "\/auth"/);
   assert.match(dialog, /emailRedirectTo: getEmailAuthRedirectUri\(\)/);
-  assert.match(auth, /emailRedirectTo: getEmailAuthRedirectUri\(\)/);
+  assert.match(
+    auth,
+    /const thinkingReturn = isPublicThinkingAuthReturn\(search\.returnTo\) \? search\.returnTo : undefined;/u,
+  );
+  assert.equal(
+    (auth.match(/emailRedirectTo: getEmailAuthRedirectUri\(thinkingReturn\)/gu) ?? []).length,
+    2,
+  );
+  assert.match(
+    session,
+    /isPublicThinkingAuthReturn\(explicitReturn\) \? explicitReturn : readRememberedPostAuthRedirect\(\)/u,
+  );
   assert.ok((auth.match(/getSafePostAuthRedirect\(/g) ?? []).length >= 2);
   assert.match(
     auth,
-    /getSafePostAuthRedirect\(search\.googleMfa \? search\.returnTo : undefined\)/u,
+    /getSafePostAuthRedirect\(search\.googleMfa \? search\.returnTo : thinkingReturn\)/u,
   );
 
   assert.match(session, /POST_AUTH_REDIRECT_PARAM = "return_to"/);

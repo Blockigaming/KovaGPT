@@ -1,7 +1,7 @@
-import { moveChatToTrash, readChatTrash, restoreChatTrash } from "./chat-trash";
+import { permanentlyDeleteChat } from "./permanent-chat-delete";
 import { toast } from "sonner";
 import {
-  archiveConversation,
+  newId,
   loadConversations,
   removeArchivedConversation,
   saveConversations,
@@ -17,7 +17,58 @@ type Context = {
   activeId: string | null;
   setActive(id: string | null): void;
 };
-export async function titleHomeChat(context: Context, chat: Conversation) {
+type ChatForTitle = Pick<Conversation, "id" | "messages">;
+export type HomeChatAction =
+  | { kind: "delete" | "duplicate" | "pin"; id: string }
+  | { kind: "rename"; id: string; title: string }
+  | { kind: "restore"; chat: Conversation }
+  | { kind: "title"; chat: ChatForTitle };
+
+export async function runHomeChatAction(context: Context, action: HomeChatAction) {
+  if (!context.current()) return;
+  switch (action.kind) {
+    case "title":
+      return titleHomeChat(context, action.chat);
+    case "restore":
+      return restoreHomeChat(context, action.chat);
+    case "delete":
+      return removeHomeChat(context, action.id);
+    case "rename":
+      context.setItems((items) =>
+        items.map((chat) =>
+          chat.id === action.id ? { ...chat, title: action.title, updatedAt: Date.now() } : chat,
+        ),
+      );
+      return;
+    case "pin":
+      context.setItems((items) =>
+        items.map((chat) =>
+          chat.id === action.id
+            ? { ...chat, pinned: !chat.pinned, pinnedAt: chat.pinned ? undefined : Date.now() }
+            : chat,
+        ),
+      );
+      return;
+    case "duplicate":
+      context.setItems((items) => {
+        const source = items.find((chat) => chat.id === action.id);
+        if (!source) return items;
+        const timestamp = Date.now();
+        const copy = {
+          ...source,
+          id: newId(),
+          title: `${source.title} (copy)`,
+          messages: source.messages.map((message) => ({ ...message, id: newId() })),
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        };
+        return [copy, ...items];
+      });
+      toast.success("Chat duplicated");
+  }
+}
+
+export async function titleHomeChat(context: Context, chat: ChatForTitle) {
   if (!context.current()) return;
   try {
     const signal = AbortSignal.timeout(15000);
@@ -59,62 +110,23 @@ export async function restoreHomeChat(context: Context, chat: Conversation, arch
   context.setItems((current) => [chat, ...current.filter((item) => item.id !== chat.id)]);
   context.setActive(chat.id);
 }
-export async function removeHomeChat(context: Context, id: string, archive = false) {
+export async function removeHomeChat(context: Context, id: string) {
   if (!context.current()) return;
   const chat = context.items.find((item) => item.id === id);
   if (!chat) return;
-  let instant: boolean;
-  let saved: boolean;
+  const wasActive = context.activeId === id;
+  if (wasActive) context.setActive(null);
   try {
-    instant = !archive && (chat.temporary || readChatTrash(context.ownerId).retentionMs === 0);
-    saved = archive
-      ? await archiveConversation(context.ownerId, chat)
-      : await moveChatToTrash(context.ownerId, chat, context.items, context.current);
+    if (!(await permanentlyDeleteChat(context.ownerId, chat, context.current))) {
+      if (context.current() && wasActive) context.setActive(id);
+      return;
+    }
+    if (!context.current()) return;
+    context.setItems((items) => items.filter((item) => item.id !== id));
   } catch {
-    toast.error("Could not save Trash. Your chat was kept.");
-    return;
+    if (context.current()) {
+      if (wasActive) context.setActive(id);
+      toast.error("Could not delete the chat. Try again.");
+    }
   }
-  if (!context.current()) return;
-  if (!saved) {
-    if (archive) toast.error("Could not save the archived chat.");
-    return;
-  }
-  if (!archive && !chat.temporary)
-    instant = !readChatTrash(context.ownerId).entries.some((entry) => entry.conversation.id === id);
-  context.setItems((current) => current.filter((item) => item.id !== id));
-  if (context.activeId === id) context.setActive(null);
-  toast.success(
-    archive
-      ? "Chat archived"
-      : instant
-        ? "Chat permanently deleted"
-        : "Chat moved to this browser’s Trash",
-    {
-      ...(!instant
-        ? {
-            action: {
-              label: "Undo",
-              onClick: async () => {
-                if (!context.current()) return;
-                if (archive) await restoreHomeChat(context, chat, true);
-                else
-                  try {
-                    if (await restoreChatTrash(context.ownerId, chat.id, context.current)) {
-                      if (!context.current()) return;
-                      context.setItems((items) => [
-                        chat,
-                        ...items.filter((item) => item.id !== chat.id),
-                      ]);
-                      context.setActive(chat.id);
-                    }
-                  } catch {
-                    if (context.current())
-                      toast.error("Could not restore chat. Check Trash in Settings.");
-                  }
-              },
-            },
-          }
-        : {}),
-    },
-  );
 }

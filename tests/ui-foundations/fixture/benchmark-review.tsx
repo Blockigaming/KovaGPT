@@ -41,9 +41,15 @@ export function BenchmarkReview({ initialSurface }: { initialSurface: string }) 
     if (!link || !href?.startsWith("/") || href.startsWith("//")) return;
     event.preventDefault();
     event.stopPropagation();
-    if (href === "/overview" || href === "/pricing") {
-      void router.navigate({ to: href === "/pricing" ? "/pricing" : "/overview" });
-      setSurface(href === "/pricing" ? "public-comparison" : "public-overview");
+    if (href === "/overview" || href === "/pricing" || href === "/about") {
+      void router.navigate({ to: href });
+      setSurface(
+        href === "/pricing"
+          ? "public-comparison"
+          : href === "/about"
+            ? "public-about"
+            : "public-overview",
+      );
       // PublicHeader owns its open state. Remount the contained surface so a
       // same-surface selection closes that menu just like a route transition.
       setSurfaceRevision((value) => value + 1);
@@ -73,8 +79,8 @@ export function BenchmarkReview({ initialSurface }: { initialSurface: string }) 
         >
           <DialogTitle>This destination isn’t in this preview yet</DialogTitle>
           <DialogDescription>
-            You selected {destination}. This download includes the overview and pricing comparison
-            only. Your place on the page is preserved.
+            You selected {destination}. This download includes About, the product overview, and the
+            pricing comparison only. Your place on the page is preserved.
           </DialogDescription>
           <DialogClose asChild>
             <Button>Return to preview</Button>

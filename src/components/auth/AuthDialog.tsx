@@ -9,20 +9,24 @@ import { toast } from "sonner";
 import { AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
 import githubLogo from "@/assets/plugins/github.svg";
 import { validateHostedGitHubLoginRedirect } from "@/lib/hosted-github-login-redirect.mjs";
+import { GoogleIcon } from "@/components/auth/GoogleIcon";
 import { NovaLogo } from "@/components/NovaLogo";
 import {
   getEmailAuthRedirectUri,
   getOAuthRedirectUri,
+  getSafePostAuthRedirect,
+  peekPostAuthRedirect,
   rememberPostAuthRedirect,
 } from "@/lib/oauth-session";
 import { useAuthProviders } from "@/hooks/useAuthProviders";
+import { isPublicThinkingAuthReturn } from "@/lib/public-model-launch.mjs";
 import { GOOGLE_UNCONFIGURED_MESSAGE } from "@/lib/auth-providers";
 import { cn } from "@/lib/utils";
-import {
-  browserKovaAuthEnabled,
-  browserKovaAuthMode,
-  browserKovaAuthOrigin,
-} from "@/lib/kova-auth-browser";
+import { browserKovaAuthEnabled, browserKovaAuthMode } from "@/lib/kova-auth-browser";
+
+import { startGoogleOAuth } from "@/lib/google-oauth-browser";
+import { AppleSignInButton } from "@/components/auth/AppleSignInButton";
+import { startNativeHostedOAuth, usesNativeHostedOAuth } from "@/lib/hosted-native-oauth";
 
 type Mode = "sign-in" | "sign-up";
 type Step = "identify" | "magic-sent";
@@ -52,14 +56,29 @@ export function AuthDialog({
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingMethod, setLoadingMethod] = useState<
-    "email" | "google" | "hosted-google" | "github" | null
+    "email" | "google" | "hosted-google" | "github" | "apple" | null
   >(null);
   const [emailTouched, setEmailTouched] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const submittingRef = useRef(false);
+  const nativeOAuthRequest = useRef<AbortController | null>(null);
   const navigate = useNavigate();
   const providers = useAuthProviders(open);
   const useKovaAuth = browserKovaAuthEnabled();
+
+  useEffect(
+    () => () => {
+      const request = nativeOAuthRequest.current;
+      nativeOAuthRequest.current = null;
+      if (request) {
+        request.abort();
+        submittingRef.current = false;
+        setLoading(false);
+        setLoadingMethod(null);
+      }
+    },
+    [open, initialMode, mode],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -79,6 +98,9 @@ export function AuthDialog({
   useEffect(() => {
     const restore = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
+      const request = nativeOAuthRequest.current;
+      nativeOAuthRequest.current = null;
+      request?.abort();
       submittingRef.current = false;
       setLoading(false);
       setLoadingMethod(null);
@@ -103,7 +125,7 @@ export function AuthDialog({
     : providers.resolved && !providers.google;
   const googleCheckFailed = !useKovaAuth && Boolean(providers.error);
 
-  const guard = (method: "email" | "google" | "hosted-google" | "github") => {
+  const guard = (method: "email" | "google" | "hosted-google" | "github" | "apple") => {
     if (submittingRef.current) return false;
     submittingRef.current = true;
     setLoading(true);
@@ -116,6 +138,25 @@ export function AuthDialog({
     setLoadingMethod(null);
   };
 
+  const beginNativeOAuth = (hosted = true) => {
+    if (!hosted || !usesNativeHostedOAuth()) return null;
+    const request = new AbortController();
+    nativeOAuthRequest.current = request;
+    return request;
+  };
+  const nativeCurrent = (request: AbortController | null) =>
+    !request || (nativeOAuthRequest.current === request && !request.signal.aborted);
+  const finishNative = (request: AbortController | null) => {
+    if (!request) return true;
+    if (nativeOAuthRequest.current !== request) return false;
+    nativeOAuthRequest.current = null;
+    return true;
+  };
+  const acceptNative = () => {
+    window.location.replace(getSafePostAuthRedirect());
+    onOpenChange(false);
+  };
+
   const handleContinueEmail = (e: React.FormEvent) => {
     e.preventDefault();
     if (submittingRef.current) return;
@@ -125,10 +166,15 @@ export function AuthDialog({
       return;
     }
     rememberPostAuthRedirect();
+    const returnTo = peekPostAuthRedirect();
     onOpenChange(false);
     void navigate({
       to: "/auth",
-      search: { email: email.trim().toLowerCase(), mode },
+      search: {
+        email: email.trim().toLowerCase(),
+        mode,
+        ...(isPublicThinkingAuthReturn(returnTo) ? { returnTo } : {}),
+      },
     });
   };
 
@@ -138,29 +184,19 @@ export function AuthDialog({
       return;
     }
     if (!guard("google")) return;
+    const request = beginNativeOAuth(!useKovaAuth);
     let redirecting = false;
     try {
       rememberPostAuthRedirect();
-      if (useKovaAuth) {
-        const start = new URL("/api/auth/google/start", browserKovaAuthOrigin());
-        start.searchParams.set(
-          "return_to",
-          `${window.location.pathname}${window.location.search}${window.location.hash}`,
-        );
-        window.location.assign(start.toString());
-        redirecting = true;
-        return;
-      }
-      const { providerAuth } = await import("@/integrations/provider-auth");
-      const result = await providerAuth.auth.signInWithOAuth("google", {
-        redirect_uri: getOAuthRedirectUri(),
-      });
-      if (result.error) {
-        console.error("[KovaAuth] Google authentication could not start", {
-          error: result.error instanceof Error ? result.error.name : "provider_error",
-        });
-        toast.error("Google sign in could not start. Please try again.");
-        release();
+      const returnTo = peekPostAuthRedirect();
+      const result = await startGoogleOAuth(
+        useKovaAuth,
+        isPublicThinkingAuthReturn(returnTo) ? returnTo : undefined,
+        request?.signal,
+      );
+      if (!nativeCurrent(request)) return;
+      if ("nativeResult" in result && result.nativeResult) {
+        if (result.nativeResult === "signed-in") acceptNative();
         return;
       }
       if (result.redirected) {
@@ -169,12 +205,13 @@ export function AuthDialog({
       }
       onOpenChange(false);
     } catch (err) {
+      if (!nativeCurrent(request) || (err instanceof Error && err.name === "AbortError")) return;
       console.error("[KovaAuth] Google authentication failed", {
         error: err instanceof Error ? err.name : "unknown_error",
       });
       toast.error("Google sign in could not start. Please try again.");
     } finally {
-      if (!redirecting) release();
+      if (finishNative(request) && !redirecting) release();
     }
   };
 
@@ -184,8 +221,15 @@ export function AuthDialog({
       return;
     }
     if (!guard("hosted-google")) return;
+    const request = beginNativeOAuth();
     let redirecting = false;
     try {
+      if (request) {
+        rememberPostAuthRedirect();
+        const result = await startNativeHostedOAuth("google", request.signal);
+        if (nativeCurrent(request) && result.status === "signed-in") acceptNative();
+        return;
+      }
       // The shared authority gate rejects active/rejected owned cookies and
       // unavailable probes. It never forces the client onto hosted authority.
       const context = await resolveLegacyAuthContext();
@@ -204,12 +248,13 @@ export function AuthDialog({
       window.location.assign(data.url);
       redirecting = true;
     } catch (err) {
+      if (!nativeCurrent(request) || (err instanceof Error && err.name === "AbortError")) return;
       console.error("[KovaAuth] Existing Google authentication failed", {
         error: err instanceof Error ? err.name : "unknown_error",
       });
       toast.error("Google sign in could not start. Please try again.");
     } finally {
-      if (!redirecting) release();
+      if (finishNative(request) && !redirecting) release();
     }
   };
 
@@ -221,8 +266,15 @@ export function AuthDialog({
       return;
     }
     if (!guard("github")) return;
+    const request = beginNativeOAuth();
     let redirecting = false;
     try {
+      if (request) {
+        rememberPostAuthRedirect();
+        const result = await startNativeHostedOAuth("github", request.signal);
+        if (nativeCurrent(request) && result.status === "signed-in") acceptNative();
+        return;
+      }
       const context = await resolveLegacyAuthContext();
       context.assertCurrent();
       rememberPostAuthRedirect();
@@ -237,10 +289,12 @@ export function AuthDialog({
         validateHostedGitHubLoginRedirect(data.url, SUPABASE_BROWSER_CONFIG.url),
       );
       redirecting = true;
-    } catch {
+    } catch (error) {
+      if (!nativeCurrent(request) || (error instanceof Error && error.name === "AbortError"))
+        return;
       toast.error("GitHub sign in could not start. Please try again.");
     } finally {
-      if (!redirecting) release();
+      if (finishNative(request) && !redirecting) release();
     }
   };
 
@@ -277,15 +331,22 @@ export function AuthDialog({
 
   if (inline) {
     const showOwnedGoogle = !showHostedGoogle || googleAvailable;
+    const googlePending = !useKovaAuth && !providers.resolved && !providers.error;
+    const githubPending =
+      browserKovaAuthMode() !== "kova" && !providers.resolved && !providers.error;
     return (
       <div className="public-sign-in" aria-label="Sign in to KovaGPT">
+        <AppleSignInButton disabled={loading} onStart={() => guard("apple")} onEnd={release} />
         {showOwnedGoogle && (
           <>
             <button
               type="button"
               onClick={handleGoogle}
               disabled={loading || !googleAvailable}
-              aria-busy={loadingMethod === "google"}
+              aria-busy={googlePending || loadingMethod === "google"}
+              data-provider-state={
+                googlePending ? "pending" : googleAvailable ? "available" : "unavailable"
+              }
               aria-describedby={!googleAvailable ? "public-google-status" : undefined}
             >
               {loadingMethod === "google" ? (
@@ -296,8 +357,12 @@ export function AuthDialog({
               Continue with Google
             </button>
             {!googleAvailable && (
-              <p id="public-google-status" className="public-provider-status" role="status">
-                {!useKovaAuth && !providers.resolved && !providers.error
+              <p
+                id="public-google-status"
+                className={googlePending ? "sr-only" : "public-provider-status"}
+                role="status"
+              >
+                {googlePending
                   ? "Checking Google availability…"
                   : "Google sign-in is unavailable. You can continue with email."}
               </p>
@@ -309,7 +374,8 @@ export function AuthDialog({
             type="button"
             onClick={handleHostedGoogle}
             disabled={loading || !hostedGoogleAvailable}
-            aria-busy={loadingMethod === "hosted-google"}
+            aria-busy={hostedGooglePending || loadingMethod === "hosted-google"}
+            data-provider-state={hostedGooglePending ? "pending" : "available"}
           >
             {loadingMethod === "hosted-google" ? (
               <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
@@ -320,7 +386,7 @@ export function AuthDialog({
           </button>
         )}
         {!showOwnedGoogle && hostedGooglePending && (
-          <p className="public-provider-status" role="status">
+          <p className="sr-only" role="status">
             Checking Google availability…
           </p>
         )}
@@ -333,7 +399,10 @@ export function AuthDialog({
           type="button"
           onClick={() => void handleGithub()}
           disabled={loading || !githubAvailable}
-          aria-busy={loadingMethod === "github"}
+          aria-busy={githubPending || loadingMethod === "github"}
+          data-provider-state={
+            githubPending ? "pending" : githubAvailable ? "available" : "unavailable"
+          }
           aria-describedby={!githubAvailable ? "public-github-status" : undefined}
         >
           {loadingMethod === "github" ? (
@@ -344,10 +413,16 @@ export function AuthDialog({
           Continue with GitHub
         </button>
         {!githubAvailable && (
-          <p id="public-github-status" className="public-provider-status" role="status">
-            {!providers.resolved && !providers.error && browserKovaAuthMode() !== "kova"
+          <p
+            id="public-github-status"
+            className={githubPending ? "sr-only" : "public-provider-status"}
+            role="status"
+          >
+            {githubPending
               ? "Checking GitHub availability…"
-              : "GitHub sign-in is coming soon. You can continue with email."}
+              : providers.error && browserKovaAuthMode() !== "kova"
+                ? "Couldn’t check GitHub sign-in. Refresh to try again."
+                : "GitHub sign-in is unavailable on this site. You can continue with email."}
           </p>
         )}
         <div className="public-auth-divider">OR</div>
@@ -434,6 +509,11 @@ export function AuthDialog({
         <div className="kova-auth-body kova-auth-dialog-body mt-6 space-y-3">
           {step === "identify" && (
             <>
+              <AppleSignInButton
+                disabled={loading}
+                onStart={() => guard("apple")}
+                onEnd={release}
+              />
               <form onSubmit={handleContinueEmail} className="space-y-3">
                 <div>
                   <label htmlFor="kova-auth-email" className="mb-2 block text-sm">
@@ -623,7 +703,7 @@ export function AuthDialog({
                 Already have an account?{" "}
                 <button
                   type="button"
-                  className="inline-flex min-h-11 items-center rounded-full px-4 font-medium text-foreground underline underline-offset-2"
+                  className="relative isolate -my-3 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-1.5 font-medium text-foreground underline underline-offset-2 before:absolute before:inset-x-0 before:inset-y-2.5 before:-z-10 before:rounded-lg before:content-[''] hover:before:bg-foreground/10"
                   onClick={() => {
                     setMode("sign-in");
                     setStep("identify");
@@ -637,7 +717,7 @@ export function AuthDialog({
                 New to KovaGPT?{" "}
                 <button
                   type="button"
-                  className="inline-flex min-h-11 items-center rounded-full px-4 font-medium text-foreground underline underline-offset-2"
+                  className="relative isolate -my-3 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-1.5 font-medium text-foreground underline underline-offset-2 before:absolute before:inset-x-0 before:inset-y-2.5 before:-z-10 before:rounded-lg before:content-[''] hover:before:bg-foreground/10"
                   onClick={() => {
                     setMode("sign-up");
                     setStep("identify");
@@ -651,28 +731,5 @@ export function AuthDialog({
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function GoogleIcon() {
-  return (
-    <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.99.66-2.25 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.07H2.18A10.97 10.97 0 0 0 1 12c0 1.77.42 3.45 1.18 4.93l3.66-2.83z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38z"
-      />
-    </svg>
   );
 }

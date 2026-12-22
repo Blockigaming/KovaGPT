@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300">
+  <title>University - Kova learning artwork</title>
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#102f64"/><stop offset=".56" stop-color="#257a92"/><stop offset="1" stop-color="#e2dd73"/></linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#e2dd73"/><stop offset=".36" stop-color="#257a92"/><stop offset=".72" stop-color="#7ad6d0"/><stop offset="1" stop-color="#f5ffdd"/></linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5ffdd"/><stop offset=".42" stop-color="#7ad6d0"/><stop offset="1" stop-color="#257a92"/></linearGradient>
+    <radialGradient id="orb" cx=".27" cy=".22" r=".85"><stop stop-color="#f5ffdd"/><stop offset=".4" stop-color="#7ad6d0"/><stop offset="1" stop-color="#257a92"/></radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="44"/></filter>
+    <clipPath id="canvas"><rect width="720" height="300"/></clipPath>
+  </defs>
+  <g clip-path="url(#canvas)">
+    <rect width="720" height="300" fill="url(#base)"/>
+    <g filter="url(#soft)" opacity=".75"><ellipse cx="110" cy="34" rx="190" ry="115" fill="#7ad6d0"/><ellipse cx="623" cy="244" rx="180" ry="125" fill="#e2dd73"/><ellipse cx="425" cy="20" rx="155" ry="72" fill="#f5ffdd" opacity=".55"/></g>
+    <g transform="translate(365 258) rotate(-18)"><path d="M-270 130V-4a270 260 0 0 1 540 0v134" fill="none" stroke="#257a92" stroke-width="31" opacity="0.85" stroke-linecap="round"/><path d="M-232 130V-4a232 222 0 0 1 464 0v134" fill="none" stroke="#7ad6d0" stroke-width="31" opacity="0.97" stroke-linecap="round"/><path d="M-194 130V-4a194 184 0 0 1 388 0v134" fill="none" stroke="#e2dd73" stroke-width="31" opacity="0.85" stroke-linecap="round"/><path d="M-156 130V-4a156 146 0 0 1 312 0v134" fill="none" stroke="#f5ffdd" stroke-width="31" opacity="0.82" stroke-linecap="round"/><path d="M-118 130V-4a118 108 0 0 1 236 0v134" fill="none" stroke="#7ad6d0" stroke-width="31" opacity="0.7" stroke-linecap="round"/></g><path d="M-110 230C90 92 282 132 396 205S610 319 820 106" fill="none" stroke="url(#ribbon)" stroke-width="46" opacity=".7"/>
+    <path d="M-40 282Q170 349 373 267T765 208" fill="none" stroke="#f5ffdd" stroke-width="1" opacity=".25"/>
+  </g>
+</svg>

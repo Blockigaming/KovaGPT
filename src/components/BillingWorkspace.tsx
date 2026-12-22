@@ -48,7 +48,7 @@ function billingPlanAction(
     return { label: "Plan unavailable", destination: "none", disabled: true };
   if (target === summary.effectiveTier)
     return { label: "Current plan", destination: "none", disabled: true };
-  if (summary.billingConflict || inheritedSubscription)
+  if (summary.billingConflict || inheritedSubscription || summary.managedByApple)
     return { label: "Change unavailable", destination: "none", disabled: true };
   const label = TIERS.indexOf(target) > TIERS.indexOf(summary.tier) ? "Upgrade" : "Change plan";
   // An existing billing relationship must use the authoritative portal. Never
@@ -97,6 +97,38 @@ export function BillingSubscriptionFacts(props: BillingProps) {
   const paymentFailed = own && ["past_due", "unpaid", "incomplete"].includes(summary.status ?? "");
   const canManage =
     own && summary.hasBillingAccount && summary.billingPortalAvailable && !portalLoading;
+  if (own && summary.managedByApple) {
+    return (
+      <div className="kova-billing-facts">
+        <dl className="kova-billing-metrics">
+          <div>
+            <dt>Subscription status</dt>
+            <dd>
+              {summary.status === "past_due"
+                ? "Billing issue · check Apple"
+                : "Active through Apple"}
+            </dd>
+          </div>
+          <div>
+            <dt>Billing interval</dt>
+            <dd>Shown in Apple subscriptions</dd>
+          </div>
+          <div>
+            <dt>Access through</dt>
+            <dd>{periodEnd ?? "Check Apple subscriptions"}</dd>
+          </div>
+          <div>
+            <dt>Next charge</dt>
+            <dd>Shown by Apple</dd>
+          </div>
+        </dl>
+        <p className="kova-billing-copy">
+          Apple manages this subscription, renewal settings, and receipts. The access date above is
+          the period verified by Kova.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="kova-billing-facts">
       <dl className="kova-billing-metrics">
@@ -110,7 +142,7 @@ export function BillingSubscriptionFacts(props: BillingProps) {
             {plan
               ? "Monthly (configured plan)"
               : inheritedSubscription
-                ? "Managed by family owner"
+                ? "Managed by plan owner"
                 : own && !summary.status
                   ? "Not applicable"
                   : unavailable}
@@ -130,7 +162,7 @@ export function BillingSubscriptionFacts(props: BillingProps) {
               : own && !summary.status
                 ? "Not applicable"
                 : inheritedSubscription
-                  ? "Managed by family owner"
+                  ? "Managed by plan owner"
                   : unavailable}
           </dd>
         </div>
@@ -140,7 +172,7 @@ export function BillingSubscriptionFacts(props: BillingProps) {
             {noSubscription
               ? "Not applicable"
               : inheritedSubscription
-                ? "Managed by family owner"
+                ? "Managed by plan owner"
                 : "Unavailable · check Stripe"}
           </dd>
         </div>
@@ -181,6 +213,26 @@ export function BillingSubscriptionFacts(props: BillingProps) {
 export function BillingPlans({ onNavigate, ...props }: BillingProps & { onNavigate: () => void }) {
   const { summary, loading, error, loggedIn, portalLoading, inheritedSubscription, onManage } =
     props;
+  if (loggedIn && !loading && !error && summary?.managedByApple) {
+    return (
+      <section aria-labelledby="billing-plans-heading">
+        <h3 id="billing-plans-heading">Your Apple subscription</h3>
+        <p className="kova-billing-copy">
+          Manage your plan in the KovaGPT iPhone app or your Apple subscription settings. A second
+          web subscription is unavailable while this plan is active.
+        </p>
+        <a
+          href="https://apps.apple.com/account/subscriptions"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center gap-2 underline"
+          onClick={onNavigate}
+        >
+          Manage Apple subscription <ExternalLink aria-hidden="true" className="h-4 w-4" />
+        </a>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="billing-plans-heading">
       <h3 id="billing-plans-heading">Choose your plan</h3>
@@ -285,7 +337,9 @@ export function BillingPlans({ onNavigate, ...props }: BillingProps & { onNaviga
         })}
       </div>
       <p className="kova-billing-copy" id="billing-plan-change-help">
-        {inheritedSubscription ? "Your shared plan is managed by the Family Sharing owner. " : ""}
+        {inheritedSubscription
+          ? "Your shared plan is managed by its family or Team workspace owner. "
+          : ""}
         {summary?.hasBillingAccount && !summary.billingPortalAvailable
           ? "Plan management is unavailable. Contact support@kovagpt.com. "
           : ""}
@@ -352,12 +406,23 @@ export function BillingInvoices(props: BillingProps) {
 }
 
 export function BillingWorkspace({
+  nativeReadOnly = false,
+  nativeSummary,
   children,
   onNavigate,
   onViewChange,
   ...props
-}: BillingProps & { children: ReactNode; onNavigate: () => void; onViewChange: () => void }) {
+}: BillingProps & {
+  children: ReactNode;
+  onNavigate: () => void;
+  onViewChange: () => void;
+  nativeReadOnly?: boolean;
+  nativeSummary?: ReactNode;
+}) {
   const [view, setView] = useState("overview");
+  if (nativeReadOnly) {
+    return <div className="kova-billing-workspace">{nativeSummary}</div>;
+  }
   return (
     <Tabs
       value={view}
@@ -370,6 +435,12 @@ export function BillingWorkspace({
       className="kova-billing-workspace"
       data-ui-reference="chatgpt-account-billing"
     >
+      <Link
+        to="/team"
+        className="mb-4 inline-flex min-h-11 items-center rounded-full border border-border px-5 text-sm"
+      >
+        Team billing and invitations
+      </Link>
       <TabsList aria-label="Billing sections" className="kova-billing-tabs">
         <TabsTrigger value="overview">Overview</TabsTrigger>
         <TabsTrigger value="plans">Plans</TabsTrigger>

@@ -7,6 +7,8 @@ import {
   dismissMobileSidebar,
   openCurrentSettings,
   chooseSettingsSection,
+  revealSidebar,
+  usesSidebarDrawer,
 } from "./current-ui";
 
 const projects = new Set(["phone-390x844", "desktop-1440x900"]);
@@ -71,19 +73,19 @@ test("web answers expose their real sources instead of a placeholder action", as
   await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Find the launch details");
   await page.getByRole("button", { name: "Send message" }).click();
 
-  const sourcesButton = page.getByRole("button", { name: "2 sources" });
-  await expect(sourcesButton).toBeVisible();
-  await sourcesButton.click();
-  const sources = page.getByRole("dialog", { name: "Sources", exact: true });
-  await expect(
-    sources.getByRole("link", { name: /https:\/\/example.com\/report/ }),
-  ).toHaveAttribute("href", "https://example.com/report");
-  await expect(sources).toContainText("Verified launch details.");
-  await expect(sources.getByText("Publisher: example.com", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Activity", exact: true }).click();
+  const sources = page.locator(".kova-conversation-outputs");
+  await sources.getByText("Web search", { exact: true }).click();
+  await expect(sources.getByRole("link", { name: /Launch report/ })).toHaveAttribute(
+    "href",
+    "https://example.com/report",
+  );
+  await expect(sources.getByText("example.com", { exact: true })).toBeVisible();
+  await expect(sources).not.toContainText("reader:secret");
   await expect(sources).not.toContainText("spoofed.invalid");
   await expect(sources).not.toContainText("Unsafe result");
   await expect(sources).not.toContainText("Expanded URL");
-  await expect(sources.getByText("Publisher: docs.example.org", { exact: true })).toBeVisible();
+  await expect(sources.getByText("docs.example.org", { exact: true })).toBeVisible();
 });
 
 test("stopping before the first token preserves an honest response with immediate retry", async ({
@@ -162,7 +164,9 @@ test("stopping before the first token preserves an honest response with immediat
     });
   });
   await page.getByRole("button", { name: "Send message" }).click();
-  await expect(page.getByText("Generating image…", { exact: true })).toBeVisible();
+  await expect(
+    page.locator("[data-chat-loading]").filter({ hasText: "Generating image" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Stop generating" }).click();
   await page.evaluate(() =>
     (
@@ -172,7 +176,9 @@ test("stopping before the first token preserves an honest response with immediat
 
   await expect(page.getByText("Response stopped", { exact: true })).toBeVisible();
   await expect(page.locator(".kova-assistant-message").last()).toContainText("Partial response");
-  await expect(page.getByText("Generating image…", { exact: true })).toHaveCount(0);
+  await expect(
+    page.locator("[data-chat-loading]").filter({ hasText: "Generating image" }),
+  ).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Remove Search the web" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Retry stopped response" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop generating" })).toHaveCount(0);
@@ -285,7 +291,7 @@ test("a late stopped request cannot clear the streaming state of its retry", asy
   );
 });
 
-test("a longer first-token wait stays calm, truthful, and stoppable", async ({
+test("a longer first-token wait shows one chat loader and remains stoppable", async ({
   page,
 }, testInfo) => {
   await installAuthenticatedFixture(page);
@@ -325,20 +331,13 @@ test("a longer first-token wait stays calm, truthful, and stoppable", async ({
   await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Work through this carefully");
   await page.getByRole("button", { name: "Send message" }).click();
 
-  const status = page.locator(".kova-thinking-indicator");
-  await expect(status).toContainText("Preparing reply…");
-  await expect(page.getByRole("list", { name: "Activity", exact: true })).toBeVisible();
-  await expect(page.getByText("Search complete", { exact: true })).toBeVisible();
-  await expect(page.getByText("Read example.org", { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("list", { name: "Activity", exact: true }).getByRole("listitem"),
-  ).toHaveCount(2);
-  await page.clock.runFor(8_000);
-  await expect(status).toContainText("Still waiting for the response…");
-  await page.clock.runFor(22_000);
-  await expect(
-    page.getByRole("status").filter({ hasText: "Taking a little longer" }),
-  ).toContainText("Taking a little longer…");
+  const status = page.locator("[data-chat-loading]");
+  await expect(status).toHaveCount(1);
+  await expect(status).toBeVisible();
+  await expect(status).toHaveText("Waiting for response");
+  await expect(page.getByText(/^Working for/)).toHaveCount(0);
+  await page.clock.runFor(30_000);
+  await expect(status).toHaveCount(1);
 
   if (testInfo.project.name === "desktop-1440x900") {
     await page.getByRole("button", { name: "New chat", exact: true }).click();
@@ -346,13 +345,12 @@ test("a longer first-token wait stays calm, truthful, and stoppable", async ({
       .getByRole("button", { name: /^Open chat / })
       .first()
       .click();
-    await expect(
-      page.getByRole("status").filter({ hasText: "Taking a little longer" }),
-    ).toContainText("Taking a little longer…");
+    await expect(status).toHaveCount(1);
   }
   await expect(page.getByRole("button", { name: "Stop generating" })).toBeVisible();
   await page.getByRole("button", { name: "Stop generating" }).click();
   await expect(page.getByText("Response stopped", { exact: true })).toBeVisible();
+  await expect(status).toHaveCount(0);
 });
 
 async function startAttachedConversation(
@@ -427,8 +425,10 @@ test("regenerate resends the prompt with its attachment without duplicating the 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
   await startAttachedConversation(page, "Regenerated response");
-  await page.getByRole("button", { name: "Try again", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Try again/, exact: false }).click();
+  await page.getByRole("button", { name: "More actions", exact: true }).click();
+  if (await usesSidebarDrawer(page))
+    await page.getByRole("button", { name: "Regenerate response", exact: true }).click();
+  else await page.getByRole("menuitem", { name: "Try again", exact: true }).click();
   await expect(page.getByRole("button", { name: "Stop generating", exact: true })).toHaveCount(0);
 
   await expect(page.locator(".kova-user-message")).toHaveCount(1);
@@ -440,8 +440,12 @@ test("regenerate resends the prompt with its attachment without duplicating the 
   ]);
 });
 
-test("archived chats can be removed from Settings data controls", async ({ page }) => {
+test("archived chats return to history and can be permanently deleted", async ({ page }) => {
+  // Three hydrated navigations and the real Undo expiry share this test budget.
+  test.setTimeout(60_000);
   await page.addInitScript(() => {
+    if (localStorage.getItem("archive-cleanup-fixture-seeded")) return;
+    localStorage.setItem("archive-cleanup-fixture-seeded", "true");
     const now = Date.now();
     localStorage.setItem(
       "kovagpt:archived:v2:user:22222222-2222-4222-8222-222222222222",
@@ -457,36 +461,53 @@ test("archived chats can be removed from Settings data controls", async ({ page 
       ]),
     );
   });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-  await waitForKovaHydration(page);
-  if (page.viewportSize()!.width < 1024) {
-    await page.getByRole("button", { name: "Open menu" }).click();
-  }
-  await openCurrentSettings(page);
-  await chooseSettingsSection(page, "Archived chats");
-
-  const archived = page.getByRole("region", { name: "Archived chats" });
-  await expect(archived).toBeVisible();
-  await archived.getByRole("button", { name: "Delete archived chat Archived chat" }).click();
-  const confirmation = page.getByRole("alertdialog", { name: "Move “Archived chat” to Trash?" });
-  await confirmation.getByRole("button", { name: "Move to Trash", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Trash", exact: true })).toContainText(
-    "Archived chat",
-  );
-  await expect(archived.getByText("No archived chats", { exact: true })).toBeVisible();
-  await page.reload();
-  await waitForKovaHydration(page);
-  if (page.viewportSize()!.width < 1024) {
-    await openCurrentSettings(page);
-    await chooseSettingsSection(page, "Archived chats");
-  }
-  await expect(page.getByRole("region", { name: "Archived chats" })).toContainText(
-    "No archived chats",
-  );
-  await expect(page.getByRole("region", { name: "Trash", exact: true })).toContainText(
-    "Archived chat",
-  );
-  expect(await page.evaluate(() => localStorage.getItem("kovagpt:archived"))).toBeNull();
+  await test.step("Recover and permanently delete the archived chat", async () => {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await revealSidebar(page);
+    await expect(
+      page.getByRole("button", { name: "Open chat Archived chat", exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Options for Archived chat", exact: true }).click();
+    const mobile = await usesSidebarDrawer(page);
+    const archive = page.getByRole("menuitem", { name: "Archive", exact: true });
+    await expect(archive).toHaveCount(mobile ? 1 : 0);
+    await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+    if (mobile) {
+      const confirmation = page.getByRole("dialog", { name: "Delete chat?", exact: true });
+      await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(
+        page.getByRole("button", { name: "Open chat Archived chat", exact: true }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Options for Archived chat", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+      await confirmation.getByRole("button", { name: "Delete chat", exact: true }).click();
+    }
+    await expect(page.getByText("Chat deleted", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0, {
+      timeout: 10000,
+    });
+    await expect(
+      page.getByRole("button", { name: "Open chat Archived chat", exact: true }),
+    ).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("archive-cleanup-fixture-seeded"))).toBe(
+      "true",
+    );
+  });
+  await test.step("Verify deletion persists after reload", async () => {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await revealSidebar(page);
+    await expect(
+      page.getByRole("button", { name: "Open chat Archived chat", exact: true }),
+    ).toHaveCount(0);
+  });
+  await test.step("Verify obsolete archive and Trash regions remain absent", async () => {
+    await page.goto("/settings/privacy", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await expect(page.getByRole("region", { name: "Archived chats", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Trash", exact: true })).toHaveCount(0);
+  });
 });
 test("signed-out chat cannot start a generation or create history", async ({ page }) => {
   let requests = 0;

@@ -1,6 +1,8 @@
+import { usesCompactSettings } from "./settings-layout-fixture";
 import { test, expect } from "@playwright/test";
 import { fixture, owner, functionNames } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
+import { expectResponseMoreActions } from "./current-ui";
 
 async function setup(page: import("@playwright/test").Page, saved = false) {
   await fixture(page, "dark", true, saved);
@@ -34,7 +36,9 @@ test("short replies fit content, icons are compact, selection is native and menu
   await expect(response).toContainText("Hi! How can I help?");
   const bubble = response.locator(".kova-assistant-message");
   const size = await bubble.boundingBox();
-  expect(size!.width).toBeLessThan(300);
+  expect(size!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await expect(bubble).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(bubble).toHaveCSS("border-radius", "0px");
   const actions = response.getByRole("toolbar", { name: "Response actions" });
   await expect(actions.getByRole("button", { name: "Read aloud", exact: true })).toBeVisible();
   await expect(actions.getByRole("button", { name: "Read aloud", exact: true })).toHaveText("");
@@ -51,26 +55,34 @@ test("short replies fit content, icons are compact, selection is native and menu
   expect(await page.evaluate(() => window.getSelection()?.toString())).toContain(
     "Hi! How can I help?",
   );
-  await actions.getByRole("button", { name: "More actions", exact: true }).click();
-  const menu = page.locator(".kova-response-menu");
-  await expect(menu.locator("time")).toHaveAttribute("datetime", "2026-11-05T21:15:30.000Z");
-  await expect(menu.getByRole("menuitem")).toHaveCount(1);
-  await expect(menu.getByRole("menuitem")).toHaveText("Branch into new chat");
+  const more = actions.getByRole("button", { name: "More actions", exact: true });
+  const menu = await expectResponseMoreActions(page, more);
   await page.keyboard.press("Escape");
-  await actions.getByRole("button", { name: "Try again", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: /Try again.*Thinking/ })).toBeVisible();
+  await expect(menu).toBeHidden();
+  await expect(actions.getByRole("button", { name: "More actions", exact: true })).toBeFocused();
   await screenshot(page, "response");
 });
 
-test("dedicated settings excludes workspace navigation and supports desktop drag or mobile back", async ({
+test("Settings modal isolates workspace navigation and supports desktop drag or mobile back", async ({
   page,
 }) => {
   await setup(page);
   await page.goto("/settings/responses");
   await waitForKovaHydration(page);
-  await expect(page.locator(".kova-sidebar, .kova-sidebar-rail")).toHaveCount(0);
-  const navigation = page.getByRole("complementary", { name: "Settings navigation" });
-  if (page.viewportSize()!.width >= 768) {
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await expect(page.locator('[data-slot="dialog-overlay"]')).toBeVisible();
+  // The underlying workspace remains mounted but is excluded from the modal's
+  // accessible interaction surface.
+  await expect(
+    page.getByRole("navigation", { name: "Primary navigation", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "Collapsed navigation", exact: true }),
+  ).toHaveCount(0);
+  const navigation = settings.getByRole("complementary", { name: "Settings navigation" });
+  const phone = await usesCompactSettings(page);
+  if (!phone) {
     const edge = page.getByRole("separator", { name: "Resize settings navigation" });
     await edge.focus();
     await edge.press("ArrowRight");
@@ -80,12 +92,16 @@ test("dedicated settings excludes workspace navigation and supports desktop drag
     await page.mouse.down();
     await page.mouse.move(box!.x + 64, box!.y + 100);
     await page.mouse.up();
-    await expect(edge).toHaveAttribute("aria-valuenow", "350");
+    // The modal's own width bounds the navigation drag.
+    const frame = (await navigation.locator("..").boundingBox())!.width;
+    const expectedWidth = Math.min(350, frame - 400, frame < 1024 ? 240 : 440);
+    await expect(edge).toHaveAttribute("aria-valuenow", String(expectedWidth));
     const actual = await navigation.boundingBox();
-    expect(actual!.width).toBeCloseTo(350, 0);
+    expect(actual!.width).toBeCloseTo(expectedWidth, 0);
   } else {
     await expect(page.getByRole("separator", { name: "Resize settings navigation" })).toBeHidden();
     const back = page.getByRole("button", { name: "Back to settings", exact: true });
+    await expect(back.or(navigation)).toBeVisible();
     if (await back.isVisible()) await back.click();
     await expect(navigation).toBeVisible();
     await page.getByRole("tab", { name: "Appearance", exact: true }).click();
@@ -100,12 +116,21 @@ test("profile menu stays inside the sidebar and customization controls fit", asy
   await page.goto("/");
   await waitForKovaHydration(page);
   await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeVisible();
+  // Hydration does not guarantee that the responsive sidebar preference and
+  // authenticated shell are ready. Branch on settled navigation state, not
+  // transient CSS visibility during the initial layout transition.
+  await expect(page.locator(".kova-assistant")).toHaveAttribute("data-sidebar-ready", "true");
   const sidebar = page.locator("#kova-primary-navigation");
-  if (!(await sidebar.isVisible()))
-    await page
+  await expect(sidebar).toHaveAttribute("data-state", /^(open|closed)$/);
+  if ((await sidebar.getAttribute("data-state")) === "closed") {
+    const opener = page
       .getByRole("button", { name: /^(Open menu|Expand sidebar|Open sidebar)$/ })
-      .first()
-      .click();
+      .first();
+    await expect(opener).toBeVisible();
+    await opener.click();
+  }
+  await expect(sidebar).toHaveAttribute("data-state", "open");
+  await expect(sidebar).toBeVisible();
   const account = sidebar.getByRole("button", { name: "Account menu" });
   await expect(account).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await account.click();

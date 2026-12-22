@@ -8,6 +8,16 @@ import {
 } from "./push-policy.mjs";
 import { sealPushSubscription, openPushSubscription } from "./push-vault.server.mjs";
 import { sendWebPush, vapidAuthorization } from "./web-push.server.mjs";
+import {
+  androidPushConfigured,
+  normalizeAndroidPushToken,
+  sendAndroidTaskPush,
+} from "./android-push.server";
+import {
+  applePushConfiguration,
+  normalizeApplePushToken,
+  sendAppleTaskPush,
+} from "./apple-push.server.mjs";
 type Client = {
   rpc(
     name: string,
@@ -36,6 +46,15 @@ export async function pushConfiguration() {
     subject = runtimeEnv("WEB_PUSH_VAPID_SUBJECT") ?? "",
     vaultSecret = runtimeEnv("CONNECTOR_ENCRYPTION_KEY") ?? "";
   if (runtimeEnv("WEB_PUSH_ENABLED") !== "true" || vaultSecret.length < 16) return null;
+  const apple = applePushConfiguration({
+    enabled: runtimeEnv("APNS_ENABLED"),
+    teamId: runtimeEnv("APNS_TEAM_ID"),
+    keyId: runtimeEnv("APNS_KEY_ID"),
+    privateKeyPem: runtimeEnv("APNS_PRIVATE_KEY"),
+    environment: runtimeEnv("APNS_ENVIRONMENT"),
+  });
+  const androidReady = androidPushConfigured();
+  let webReady = true;
   try {
     await vapidAuthorization("https://fcm.googleapis.com/fcm/send/config-validation", {
       publicKey,
@@ -43,14 +62,20 @@ export async function pushConfiguration() {
       subject,
     });
   } catch {
-    return null;
+    webReady = false;
   }
+  if (!webReady && !androidReady && !apple) return null;
   return {
     publicKey,
     privateKey,
     subject,
     vaultSecret,
-    configId: await pushHash(`${publicKey}:${subject}`),
+    webReady,
+    androidReady,
+    apple,
+    configId: await pushHash(
+      `${webReady ? `${publicKey}:${subject}` : ""}:${androidReady ? runtimeEnv("FCM_PROJECT_ID") : ""}:${apple ? `${apple.teamId}:${apple.keyId}:${apple.environment}` : ""}`,
+    ),
   };
 }
 export async function pushStatus(userId: string) {
@@ -61,21 +86,45 @@ export async function pushStatus(userId: string) {
   >;
   return {
     ...value,
-    ready: config !== null && value.ready === true,
-    publicKey: config?.publicKey ?? null,
+    ready: config?.webReady === true && value.ready === true,
+    publicKey: config?.webReady ? config.publicKey : null,
+    androidReady: config?.androidReady === true && value.ready === true,
+    appleReady: config?.apple != null && value.ready === true,
   };
 }
-export async function subscribePush(userId: string, input: unknown) {
+export async function subscribePush(
+  userId: string,
+  input: unknown,
+  transport: "web" | "android" | "apple" = "web",
+) {
   const config = await pushConfiguration();
   if (!config) throw new Error("push_runtime_unavailable");
-  const data = normalizePushSubscription(input),
-    id = crypto.randomUUID(),
+  if (transport === "android" && !config.androidReady) throw new Error("android_push_unavailable");
+  if (transport === "apple" && !config.apple) throw new Error("apple_push_unavailable");
+  if (transport === "web" && !config.webReady) throw new Error("web_push_unavailable");
+  const data =
+    transport === "apple"
+      ? {
+          transport: "apple",
+          token: normalizeApplePushToken(input),
+          environment: config.apple!.environment,
+        }
+      : transport === "android"
+        ? { transport: "android", token: normalizeAndroidPushToken(input) }
+        : normalizePushSubscription(input);
+  const endpointIdentity =
+    transport === "apple" && "token" in data
+      ? `apns:com.kovagpt.chat:${config.apple!.environment}:${data.token}`
+      : "token" in data
+        ? `fcm:${data.token}`
+        : data.endpoint;
+  const id = crypto.randomUUID(),
     deviceSecret = encodePushKey(crypto.getRandomValues(new Uint8Array(32)));
   const sealed = await sealPushSubscription(data, userId, id, config.vaultSecret);
   const result = (await pushRpc(userId, "subscribe", {
     id,
     configId: config.configId,
-    endpointHash: await pushHash(data.endpoint),
+    endpointHash: await pushHash(endpointIdentity),
     deviceSecretHash: await pushHash(deviceSecret),
     sealed,
   })) as { id: string; revision: number };
@@ -134,33 +183,99 @@ export async function runWebPushBatch(signal: AbortSignal) {
     };
     try {
       await current();
-      const decoded = await openPushSubscription(
+      const decoded = (await openPushSubscription(
         row.sealed,
         row.userId,
         row.id,
         config.vaultSecret,
-      );
-      const subscription = normalizePushSubscription({
-        ...(decoded as { endpoint: string }),
-        keys: {
-          p256dh: (decoded as { p256dh: string }).p256dh,
-          auth: (decoded as { auth: string }).auth,
-        },
-      });
-      outcome = await sendWebPush(
-        {
-          ...subscription,
-          id: row.id,
-          eventId: row.eventId,
-          eventSource: row.eventSource,
-          eventAt: row.eventAt,
-        },
-        config,
-        {
-          assertCurrent: current,
-          signal,
-        },
-      );
+      )) as {
+        transport?: string;
+        token?: unknown;
+        environment?: string;
+        endpoint?: string;
+        p256dh?: string;
+        auth?: string;
+      } | null;
+      if (decoded?.transport === "android" || decoded?.transport === "apple") {
+        if (row.eventSource !== "application") {
+          outcome = "skip";
+        } else {
+          const notification = await (
+            supabaseAdmin as unknown as {
+              from(table: string): {
+                select(columns: string): {
+                  eq(
+                    key: string,
+                    value: string,
+                  ): {
+                    eq(
+                      key: string,
+                      value: string,
+                    ): {
+                      maybeSingle(): {
+                        abortSignal(signal: AbortSignal): PromiseLike<{
+                          data: { type: string; source_entity: string | null } | null;
+                          error: unknown;
+                        }>;
+                      };
+                    };
+                  };
+                };
+              };
+            }
+          )
+            .from("app_notifications")
+            .select("type,source_entity")
+            .eq("id", row.eventId)
+            .eq("owner_id", row.userId)
+            .maybeSingle()
+            .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(5000)]));
+          if (notification.error) throw new Error("push_event_unavailable");
+          const taskEvent =
+            (notification.data?.type === "task_result" ||
+              notification.data?.type === "task_failure") &&
+            notification.data.source_entity?.startsWith("scheduled_task:");
+          if (!taskEvent) outcome = "skip";
+          else if (decoded.transport === "apple") {
+            if (!config.apple || config.apple.environment !== decoded.environment)
+              throw new Error("apple_push_unavailable");
+            outcome = await sendAppleTaskPush(
+              normalizeApplePushToken(decoded.token),
+              config.apple,
+              { signal, assertCurrent: current },
+            );
+          } else {
+            outcome = await sendAndroidTaskPush(
+              normalizeAndroidPushToken(decoded.token),
+              signal,
+              current,
+            );
+          }
+        }
+      } else {
+        if (!config.webReady) throw new Error("web_push_unavailable");
+        const subscription = normalizePushSubscription({
+          ...(decoded as { endpoint: string }),
+          keys: {
+            p256dh: (decoded as { p256dh: string }).p256dh,
+            auth: (decoded as { auth: string }).auth,
+          },
+        });
+        outcome = await sendWebPush(
+          {
+            ...subscription,
+            id: row.id,
+            eventId: row.eventId,
+            eventSource: row.eventSource,
+            eventAt: row.eventAt,
+          },
+          config,
+          {
+            assertCurrent: current,
+            signal,
+          },
+        );
+      }
     } catch {
       /* The queue retains transient/quiet-hour failures without exposing private endpoint data. */
     }

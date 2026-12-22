@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { z } from "zod";
 import {
   createHookHarness,
   elements,
@@ -28,6 +29,8 @@ const components = Object.fromEntries(
     "Textarea",
     "Link",
     "SearchablePicker",
+    "ProjectAppearanceEditor",
+    "ProjectIcon",
   ].map((name) => [name, name]),
 );
 function compile(source, deps) {
@@ -75,6 +78,8 @@ function base() {
     },
     deps: {
       React,
+      projectAppearance: loadUiModule("src/lib/project-appearance.ts", { zod: { z } })
+        .projectAppearance,
       ...components,
       ...h.react,
       document,
@@ -412,7 +417,8 @@ function titleFixture() {
   const b = base(),
     requests = [],
     loads = [],
-    changes = [];
+    changes = [],
+    historyWrites = [];
   const auth = { isLoaded: true, isSignedIn: true, user: { id: "owner-a" } };
   const props = {
     open: true,
@@ -443,7 +449,10 @@ function titleFixture() {
       "@/lib/chat-store": {
         loadConversations: () => [props.conversation],
         archiveConversation: async () => true,
-        saveConversations: async () => true,
+        saveConversations: async (...args) => {
+          historyWrites.push(args);
+          return true;
+        },
       },
       "@/lib/chat-history-bridge": {
         chatHistorySnapshot: () => 0,
@@ -482,6 +491,7 @@ function titleFixture() {
     props,
     requests,
     changes,
+    historyWrites,
     input,
     error,
     render,
@@ -527,6 +537,8 @@ test("chat moves wait for writable history and recheck readiness at submission",
   assert.equal(f.requests[0].args.data.title, "Retained title");
   f.requests[0].resolve({ id: "copied" });
   await send;
+  // An explicit save invalidates pending autosaves of the original chat list.
+  assert.deepEqual(f.historyWrites, [["owner-a", []]]);
   f.render();
   assert.match(text(f.render()), /Moved to\s+Writable/);
 });
@@ -730,10 +742,10 @@ test("new-project invalid submit keeps focus on Name and does not call creation"
   );
 });
 
-test("empty and populated Project create entry points both establish the guarded dialog session", () => {
+test("the shared New project header action establishes the guarded dialog session", () => {
   assert.equal((source.match(/setCreateOpen\(true\)/g) || []).length, 1);
   assert.equal(
     (source.match(/onClick=\{\(event\) => openCreate\(event.currentTarget\)\}/g) || []).length,
-    2,
+    1,
   );
 });

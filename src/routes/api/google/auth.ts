@@ -1,6 +1,6 @@
 // Start Google OAuth flow. Requires a signed-in KovaGPT user.
 import { createFileRoute } from "@tanstack/react-router";
-import { requireUser } from "@/lib/api-auth.server";
+import { requireUser, getCallerTier } from "@/lib/api-auth.server";
 import { buildGoogleAuthUrl, beginGoogleOAuth } from "@/lib/google-oauth.server";
 import { googleConnectorScopes } from "@/lib/google-account-policy.mjs";
 import { enforceGoogleRateLimit } from "@/lib/google-rate-limit.server";
@@ -10,14 +10,18 @@ export const Route = createFileRoute("/api/google/auth")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const connector = new URL(request.url).searchParams.get("connector") ?? "gmail";
+        const params = new URL(request.url).searchParams;
+        const connector = params.get("connector") ?? "gmail";
+        const access = params.get("access") ?? "read";
         try {
-          googleConnectorScopes(connector);
+          googleConnectorScopes(connector, access);
         } catch {
           return Response.json({ error: "Invalid Google connector" }, { status: 400 });
         }
         const auth = await requireUser(request);
         if (auth instanceof Response) return auth;
+        if (connector === "gmail" && (await getCallerTier(auth)) === "free")
+          return Response.json({ error: "gmail_plan_required" }, { status: 403 });
         const lockdown = await enforceLockdownCapability(
           auth.supabaseAdmin,
           auth.userId,
@@ -72,6 +76,7 @@ export const Route = createFileRoute("/api/google/auth")({
           const url = buildGoogleAuthUrl({
             request,
             connector,
+            access,
             state,
             codeChallenge,
             loginHint: attempt.loginHint ?? undefined,

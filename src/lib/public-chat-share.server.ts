@@ -62,7 +62,9 @@ export async function handleShareManagement(request: Request) {
       if (result.error) throw new Error();
       return json({ links: result.data });
     }
-    const body = JSON.parse(await readUtf8BodyBounded(request, 524288));
+    const body = JSON.parse(
+      await readUtf8BodyBounded(request, request.method === "DELETE" ? 1024 : 50 * 1024 * 1024),
+    );
     if (request.method === "DELETE") {
       if (!/^[0-9a-f-]{36}$/iu.test(body?.id ?? ""))
         return json({ error: "Invalid share link." }, 400);
@@ -96,7 +98,7 @@ export async function handleShareManagement(request: Request) {
     if (result.error?.message?.includes("public_share_limit"))
       return json(
         {
-          error: "Your shared snapshots are full. Remove an existing link or share a shorter chat.",
+          error: "Your shared snapshot storage is full. Remove an existing link and try again.",
         },
         409,
       );
@@ -124,7 +126,7 @@ export async function handlePublicChatShare(request: Request, token: string) {
     const globalRate = await consumeApplicationRateLimit({
       identity: "public:chat-share-read",
       action: "public_chat_share_global",
-      limit: 500,
+      limit: 100,
       windowSeconds: 60,
     });
     if (!globalRate.allowed)
@@ -136,7 +138,7 @@ export async function handlePublicChatShare(request: Request, token: string) {
     const rate = await consumeApplicationRateLimit({
       identity: `share:${hash}`,
       action: "public_chat_share",
-      limit: 120,
+      limit: 60,
       windowSeconds: 60,
     });
     if (!rate.allowed)
@@ -147,7 +149,10 @@ export async function handlePublicChatShare(request: Request, token: string) {
     const result = await (supabaseAdmin as SupabaseClient)
       .rpc("read_public_chat_share", { p_token_hash: hash })
       .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(10000)]));
-    if (result.error) throw new Error();
+    if (result.error) {
+      console.error("[public chat share] lookup failed", { code: result.error.code });
+      throw new Error();
+    }
     return result.data
       ? json(result.data)
       : json({ error: "This shared chat expired or was removed." }, 404);

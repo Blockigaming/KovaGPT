@@ -6,6 +6,7 @@ import ts from "typescript";
 import * as contract from "../../src/lib/kova-auth-contract.mjs";
 import * as crypto from "../../src/lib/kova-auth-crypto.server.mjs";
 import * as security from "../../src/lib/auth-security.mjs";
+import * as publicModelLaunch from "../../src/lib/public-model-launch.mjs";
 import * as validation from "../../src/lib/auth-validation-policy.mjs";
 import * as reliability from "../../src/lib/endpoint-reliability.mjs";
 import * as email from "../../src/lib/kova-auth-email.server.mjs";
@@ -34,6 +35,7 @@ export function authHttp(options = {}) {
       resolveKovaAuthMode: () => options.mode ?? "kova",
     },
     "@/lib/auth-security.mjs": security,
+    "@/lib/public-model-launch.mjs": publicModelLaunch,
     "@/lib/auth-validation-policy.mjs": validation,
     "@/lib/chat-ingress.server.mjs": { resolveAnonymousClientKey: () => "fixture-client" },
     "@/lib/endpoint-reliability.mjs": reliability,
