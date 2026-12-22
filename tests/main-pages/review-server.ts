@@ -1,6 +1,10 @@
 import type { Page, Route } from "@playwright/test";
 import { fromJSON } from "seroval";
-import { ACCOUNT_EMAIL_EVENTS } from "../../src/lib/account-email-preferences.mjs";
+import {
+  DEFAULT_ACCOUNT_EMAIL_PREFERENCES,
+  parseAccountEmailPreferencePatch,
+} from "../../src/lib/account-email-preferences.mjs";
+import { normalizeQuietHours } from "../../src/lib/pwa/push-policy.mjs";
 import { TRUSTED_CONTACT_POLICY_VERSION } from "../../src/lib/trusted-contact-policy.mjs";
 import { chatA, owner } from "../e2e/actual-app-fixture";
 import { reviewProject } from "../e2e/core-app-fixture";
@@ -25,6 +29,23 @@ const silence = Buffer.concat(
 
 export async function answerAsReviewServer(page: Page) {
   const now = () => new Date().toISOString();
+  // The test browser blocks service workers, and Playwright's block makes
+  // registering one resolve with nothing, so the app waits its own 15
+  // seconds for a worker that never starts before Notifications shows its
+  // settings. Refuse the registration instead, as a browser without worker
+  // support does; the app then shows the same settings straight away.
+  await page.addInitScript(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const refuse = () =>
+      Promise.reject(new DOMException("Service workers are off in this browser.", "SecurityError"));
+    // A setter that keeps it, so the block's own later assignment can't
+    // replace it, and doesn't throw in strict code either.
+    Object.defineProperty(navigator.serviceWorker, "register", {
+      configurable: true,
+      get: () => refuse,
+      set: () => undefined,
+    });
+  });
   let savedReply: string | null = null;
   let family: {
     group: { id: string; name: string; owner_id: string; created_at: string };
@@ -260,6 +281,14 @@ export async function answerAsReviewServer(page: Page) {
   });
 
   let exportJob: Record<string, unknown> | null = null;
+  // Push notifications: quiet hours and their revision, as the database
+  // keeps them for the account.
+  let push = {
+    preferenceRevision: 0,
+    quietHours: null as { start: string; end: string; timeZone: string } | null,
+  };
+  // The account's email choices, as last saved.
+  let emails: Record<string, boolean> = { ...DEFAULT_ACCOUNT_EMAIL_PREFERENCES };
   resets.set(page, () => {
     savedReply = null;
     family = null;
@@ -267,6 +296,8 @@ export async function answerAsReviewServer(page: Page) {
     comments = [];
     note = { project_id: reviewProject.id, content: "", revision: 0 };
     submission = null;
+    push = { preferenceRevision: 0, quietHours: null };
+    emails = { ...DEFAULT_ACCOUNT_EMAIL_PREFERENCES };
   });
   // Shared project notes and comments, as the database's collaboration
   // function answers them; anything else it is asked goes on as before.
@@ -332,28 +363,61 @@ export async function answerAsReviewServer(page: Page) {
         : { memories: [] },
     "POST /api/memory": () => ({ ok: true }),
     "DELETE /api/memory": () => ({ ok: true }),
-    // Push notifications aren't set up on the review server.
+    // Push notifications aren't set up on the review server, so no browser
+    // is subscribed; quiet hours can still be saved.
     "GET /api/push": () => ({
       ready: false,
       publicKey: null,
-      preferenceRevision: 0,
-      quietHours: null,
+      androidReady: false,
+      appleReady: false,
+      preferenceRevision: push.preferenceRevision,
+      quietHours: push.quietHours,
       devices: [],
     }),
-    // Every account email at its default.
-    "GET /api/account/email-preferences": () => ({
-      preferences: Object.fromEntries(
-        ACCOUNT_EMAIL_EVENTS.map((event) => [event.key, event.defaultEnabled]),
-      ),
-    }),
-    "PATCH /api/account/email-preferences": (route) => ({
-      preferences: {
-        ...Object.fromEntries(
-          ACCOUNT_EMAIL_EVENTS.map((event) => [event.key, event.defaultEnabled]),
-        ),
-        ...(route.request().postDataJSON() as { preferences?: object } | null)?.preferences,
-      },
-    }),
+    // Each change the app's settings send, answered as /api/push does.
+    "POST /api/push": (route) => {
+      const sent = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
+      const failed = (status: number, error: string) => ({ fulfill: { status, json: { error } } });
+      if (typeof sent.expectedUserId !== "string") return failed(400, "push_invalid_request");
+      if (sent.expectedUserId !== owner) return failed(409, "account_changed");
+      if (sent.action === "preferences") {
+        if (!Number.isSafeInteger(sent.expectedRevision) || Number(sent.expectedRevision) < 0)
+          return failed(400, "push_invalid_request");
+        // Saved over a newer change, or with hours the server refuses.
+        if (sent.expectedRevision !== push.preferenceRevision)
+          return failed(503, "push_change_unavailable");
+        let quietHours;
+        try {
+          quietHours = normalizeQuietHours(sent.quietHours);
+        } catch {
+          return failed(503, "push_change_unavailable");
+        }
+        push = { preferenceRevision: push.preferenceRevision + 1, quietHours };
+        return { ok: true };
+      }
+      // No browser can subscribe while push isn't set up, and there is no
+      // subscribed device to turn off; the server refuses both.
+      if (
+        ["subscribe", "subscribe_android", "subscribe_apple", "revoke"].includes(
+          String(sent.action),
+        )
+      )
+        return failed(503, "push_change_unavailable");
+      return failed(400, "push_invalid_request");
+    },
+    // A device's own sign-out from push, which finds nothing to turn off.
+    "POST /api/push/revoke-device": () => ({ ok: true }),
+    // Every account email at its default until one is changed. The app
+    // takes only an answer marked version 1, as the server sends it.
+    "GET /api/account/email-preferences": () => ({ version: 1, preferences: emails }),
+    "PATCH /api/account/email-preferences": (route) => {
+      const patch = parseAccountEmailPreferencePatch(
+        (route.request().postDataJSON() as { preferences?: unknown } | null)?.preferences,
+      );
+      if (!patch) return { fulfill: { status: 400, json: { error: "Invalid preferences." } } };
+      emails = { ...emails, ...patch };
+      return { version: 1, preferences: emails };
+    },
     // Voice can turn speech into text, as on a plan without spoken replies.
     "GET /api/voice": () => ({
       configured: true,

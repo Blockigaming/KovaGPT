@@ -21,6 +21,17 @@ const owner = "22222222-2222-4222-8222-222222222222";
 const reviewProjectId = "33333333-3333-4333-8333-333333333333";
 const chatA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const liveOrigin = new URL(process.env.KOVA_MAIN_PAGES_LIVE_URL ?? "https://kovagpt.com").origin;
+// The fixtures and the review server read the local build when they load, so
+// live runs, which have no build, never load them. Fixture runs load them
+// once here, before any test starts, rather than part way through a test.
+const local = live
+  ? null
+  : {
+      core: await import("../e2e/core-app-fixture"),
+      app: await import("../e2e/actual-app-fixture"),
+      functions: await import("../e2e/server-function-fixture"),
+      review: await import("./review-server"),
+    };
 
 type Theme = "dark" | "light" | "system-dark" | "system-light";
 type Contrast = "standard" | "app-high" | "more" | "forced";
@@ -798,9 +809,8 @@ async function prepare(page: Page, state: State, theme: Theme, contrast: Contras
     forcedColors: contrast === "forced" ? "active" : "none",
     contrast: contrast === "more" ? "more" : "no-preference",
   });
-  if (!live) {
-    const core = await import("../e2e/core-app-fixture");
-    const app = await import("../e2e/actual-app-fixture");
+  if (local) {
+    const { core, app } = local;
     expect([app.owner, core.reviewProject.id, app.chatA]).toEqual([owner, reviewProjectId, chatA]);
     const base = mode === "light" ? "light" : "dark";
     if (state === "signed-in") {
@@ -812,8 +822,7 @@ async function prepare(page: Page, state: State, theme: Theme, contrast: Contras
         (route) => route.fulfill({ status: 204, body: "" }),
       );
       // What a quiet account gets back for everything else the pages ask.
-      const { answerAsReviewServer } = await import("./review-server");
-      await answerAsReviewServer(page);
+      await local.review.answerAsReviewServer(page);
       // A browser that lets the page copy, as one does after a click.
       await page.addInitScript(() => {
         let copied = "";
@@ -1657,15 +1666,10 @@ for (const surface of SURFACES) {
 
 // Every control on every main page, used once with its result checked: each
 // button, link, menu item, toggle, field and list, and the controls inside each
-// menu or dialog it opens, two levels deep. Fixture runs only, on the
+// menu or dialog it opens, however deep they go. Fixture runs only, on the
 // synthetic review account; nothing here touches the deployed site.
 
 const MAX_CONTROLS = 800;
-// How many steps deep a control is followed: the control, then what it opens,
-// and so on; and the most steps repeated to reach one again. A control past
-// them is reported, not skipped quietly.
-const MAX_DEPTH = 5;
-const MAX_TRAIL = 10;
 
 // A control's key is the menu or dialog it sits in ("page" for none), this
 // mark, then its role, name and place among controls of the same name.
@@ -1764,7 +1768,9 @@ async function listControls(
         return (
           node.getAttribute("aria-label")?.trim() ||
           labelledBy ||
-          (node.matches("input, textarea, select") ? label : "") ||
+          // A label names a button too, like a dropdown's, as a screen
+          // reader reads it, rather than the choice it shows.
+          (node.matches("input, textarea, select, button") ? label : "") ||
           (node.textContent ?? "").trim() ||
           node.getAttribute("title")?.trim() ||
           node.getAttribute("placeholder")?.trim() ||
@@ -1840,7 +1846,15 @@ async function listControls(
                       ? "textbox"
                       : "button");
         const name = nameOf(node);
-        const base = `${role}|${name}`;
+        // A dropdown with no label of its own is named by the choice it
+        // shows, which changes once another is picked; it keeps one key, so
+        // picking a choice doesn't make it a new control to follow again.
+        const unlabelledChoice =
+          role === "combobox" &&
+          !node.getAttribute("aria-label")?.trim() &&
+          !node.getAttribute("aria-labelledby")?.trim() &&
+          !(node as HTMLInputElement).labels?.length;
+        const base = `${role}|${unlabelledChoice ? "(choice)" : name}`;
         const count = seen.get(base) ?? 0;
         seen.set(base, count + 1);
         const key = `${within ?? "page"}${mark}${base}|${count}`;
@@ -2144,6 +2158,23 @@ async function perform(page: Page, control: ControlInfo): Promise<"rescrolled" |
         // scrolled only just into view; a person scrolls it further, so the
         // check tries it at the middle and the top of its list too.
         if (!/intercepts pointer events/.test(String(error))) throw error;
+        // A short message over it, like "Public link copied", goes away on
+        // its own, but not while the pointer rests on it; a person moves the
+        // pointer and waits for it to go.
+        if (/data-sonner-toast|group-\[\.toast\]/.test(String(error))) {
+          await page.mouse.move(0, 0);
+          await page
+            .waitForFunction(() => !document.querySelector("[data-sonner-toast]"), null, {
+              timeout: 15_000,
+            })
+            .catch(() => undefined);
+          await target.hover({ force: true, timeout: 2_000 }).catch(() => undefined);
+          const clicked = await target
+            .click({ timeout: 5_000 })
+            .then(() => true)
+            .catch(() => false);
+          if (clicked) return;
+        }
         for (const block of ["center", "start"] as const) {
           await target.evaluate((node, block) => node.scrollIntoView({ block }), block);
           await target.hover({ force: true, timeout: 2_000 }).catch(() => undefined);
@@ -2461,7 +2492,7 @@ async function freshPage(page: Page, path: string) {
       );
     })
     .catch(() => undefined);
-  (await import("./review-server")).resetReviewServer(page);
+  local?.review.resetReviewServer(page);
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
   await settle(page);
@@ -2485,15 +2516,43 @@ async function findControl(page: Page, key: string, skipShell: boolean) {
 // like typing that enables Send.
 async function replay(page: Page, path: string, steps: string[], skipShell: boolean) {
   await freshPage(page, path);
+  // The field typed into last, with what it held before. Using a field the
+  // first time puts its value back afterwards, so a step found after that,
+  // like a tab under a search box's "No settings found", may need it back.
+  let typed: { key: string; value: string } | null = null;
   for (const step of steps) {
-    const control = await findControl(page, step, skipShell);
-    if (!control) return false;
-    const before = await pageState(page, step);
-    try {
+    const attempt = async () => {
+      const control = await findControl(page, step, skipShell);
+      if (!control) return null;
+      const value =
+        control.kind === "text"
+          ? await page
+              .locator(`[data-kova-control=${JSON.stringify(control.key)}]`)
+              .first()
+              .inputValue()
+              .catch(() => null)
+          : null;
       await perform(page, control);
-    } catch {
-      return false;
+      return { control, value };
+    };
+    const before = await pageState(page, step);
+    let used = await attempt().catch(() => null);
+    if (!used && typed) {
+      // Put the field back, as the first time did, and try once more.
+      await page
+        .locator(`[data-kova-control=${JSON.stringify(typed.key)}]`)
+        .first()
+        .fill(typed.value, { timeout: 5_000 })
+        .catch(() => undefined);
+      typed = null;
+      await waitForQuiet(page);
+      used = await attempt().catch(() => null);
     }
+    if (!used) return false;
+    typed =
+      used.control.kind === "text" && used.value !== null
+        ? { key: used.control.key, value: used.value }
+        : typed;
     await waitForQuiet(page);
     // As long as a control's own use waits for a file chooser, a new tab or
     // a download, so the next step meets the page as it did the first time.
@@ -2530,7 +2589,7 @@ for (const surface of INTERACTION_SURFACES) {
         const problems = watchProblems(page);
         // Requests the review account's fake server has no answer for, named by
         // their address or server function, so the fake server can learn them.
-        const { resolveFixtureFunctionName } = await import("../e2e/server-function-fixture");
+        const { resolveFixtureFunctionName } = local!.functions;
         const unserved: string[] = [];
         page.on("response", (response) => {
           const url = new URL(response.url());
@@ -2679,16 +2738,17 @@ for (const surface of INTERACTION_SURFACES) {
           }
           const errorsBefore = problems.length;
           const unservedBefore = unserved.length;
-          // Up to MAX_DEPTH steps deep: the controls inside what this one opened,
-          // and any that using it made appear, like Send once a message is typed.
+          // However deep they go: the controls inside what this one opened, and
+          // any that using it made appear, like Send once a message is typed.
+          // Each is used once, so a path ends where it only meets controls
+          // already used.
           // A control found after this one is reached again by repeating
           // everything done since the page was opened fresh, other controls
           // used in the same menu included, since what it needs may come from
           // them, like Unpin after Pin.
           let reached = [...trail, key];
-          const deepEnough = () => chain.length < MAX_DEPTH && reached.length <= MAX_TRAIL;
           const appear = async () => {
-            if (!deepEnough() || !(await onThisPage())) return;
+            if (!(await onThisPage())) return;
             // Behind a menu or dialog that a step opened, the page's own
             // controls wait until it closes, as they do for a person.
             const covered = (await pageState(page, "")).overlays.some(
@@ -2756,43 +2816,27 @@ for (const surface of INTERACTION_SURFACES) {
               check: "review server",
               detail: `${label}: the review server has no answer for ${asked.join(", ")}`,
             });
-          if (!deepEnough() && outcome.opened && (await onThisPage())) {
-            // Past the depth limit: say what was left unused, so nothing a
-            // person can reach is skipped without a word.
-            if (await markScope(page, outcome.opened, key)) {
-              const beyond = (await listControls(page, key, skipShell)).filter(
-                (item) => !known.has(item.key),
-              );
-              if (beyond.length)
-                findings.push({
-                  check: "coverage",
-                  detail: `${label} opens ${outcome.opened} with ${beyond.length} controls past ${MAX_DEPTH} steps that were not used`,
-                });
-            }
-          }
-          if (deepEnough()) {
-            if (
-              outcome.opened &&
-              (await onThisPage()) &&
-              (await markScope(page, outcome.opened, key))
-            )
-              enqueue(
-                reached,
-                (await listControls(page, key, skipShell)).filter((item) => {
-                  // The same menu or dialog reached another way, like Settings
-                  // from both Profile and Settings in the account menu, is
-                  // only gone through once.
-                  const seen = overlaysSeen.get(outcome.opened!) ?? new Set<string>();
-                  overlaysSeen.set(outcome.opened!, seen);
-                  const id = `${item.role}|${item.name}`;
-                  if (seen.has(id)) return false;
-                  seen.add(id);
-                  return true;
-                }),
-                true,
-              );
-            if (control.kind !== "text") await appear();
-          }
+          if (
+            outcome.opened &&
+            (await onThisPage()) &&
+            (await markScope(page, outcome.opened, key))
+          )
+            enqueue(
+              reached,
+              (await listControls(page, key, skipShell)).filter((item) => {
+                // The same menu or dialog reached another way, like Settings
+                // from both Profile and Settings in the account menu, is
+                // only gone through once.
+                const seen = overlaysSeen.get(outcome.opened!) ?? new Set<string>();
+                overlaysSeen.set(outcome.opened!, seen);
+                const id = `${item.role}|${item.name}`;
+                if (seen.has(id)) return false;
+                seen.add(id);
+                return true;
+              }),
+              true,
+            );
+          if (control.kind !== "text") await appear();
         }
         const left = queue.length + finale.length;
         if (left)
