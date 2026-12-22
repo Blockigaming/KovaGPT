@@ -1,5 +1,5 @@
 // Account-scoped Family Sharing controls inside Settings.
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmActionDialog } from "@/components/ConfirmActionDialog";
@@ -24,14 +24,14 @@ type FamilyChange = {
   run: () => Promise<unknown>;
 };
 
-export function FamilySharingPanel() {
+export function FamilySharingPanel({ plansLink }: { plansLink?: ReactNode } = {}) {
   const { isLoaded, user } = useUser();
   if (!isLoaded) return <p role="status">Checking your account...</p>;
   if (!user) return <p>Sign in to manage Family Sharing.</p>;
-  return <AccountFamilySharingPanel key={user.id} />;
+  return <AccountFamilySharingPanel key={user.id} plansLink={plansLink} />;
 }
 
-function AccountFamilySharingPanel() {
+function AccountFamilySharingPanel({ plansLink }: { plansLink?: ReactNode }) {
   const { tier, loading: tierLoading } = useTier();
   const [state, setState] = useState<FamilyState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -170,8 +170,7 @@ function AccountFamilySharingPanel() {
           <div className="min-w-0">
             <h3 className="text-sm font-semibold">Family Sharing</h3>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Share KovaGPT Plus or Pro with up to 5 family members. Each member keeps their own
-              private chats; only the plan is shared.
+              Share KovaGPT Plus or Pro with up to 5 family members.
             </p>
           </div>
         </div>
@@ -181,9 +180,12 @@ function AccountFamilySharingPanel() {
             Checking your plan...
           </p>
         ) : !group && !isPaid ? (
-          <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-            Family Sharing requires an active Plus or Pro subscription. Upgrade to invite members.
-          </p>
+          <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
+            <p>
+              Family Sharing requires an active Plus or Pro subscription. Upgrade to invite members.
+            </p>
+            {plansLink}
+          </div>
         ) : !group ? (
           <Button
             type="button"
@@ -387,8 +389,8 @@ function AccountFamilySharingPanel() {
           </>
         ) : null}
       </section>
-      <p className="px-1 text-xs leading-5 text-muted-foreground">
-        Members inherit the owner's Plus or Pro features. Each member has their own daily quotas,
+      <p className="text-xs leading-5 text-muted-foreground">
+        Members inherit the owner's Plus or Pro features. Each member has their own usage limits,
         chats, and settings; nothing is shared besides the plan.
       </p>
       <ConfirmActionDialog

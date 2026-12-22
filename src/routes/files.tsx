@@ -9,6 +9,7 @@ import { SignInButton, useUser } from "@/components/auth/ClerkSafe";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { listMyLibrary, type LibraryItem } from "@/lib/library.functions";
+import { libraryFileDisplayName } from "@/lib/library-list-metadata";
 import {
   addManyToContextPack,
   addToContextPack,
@@ -97,7 +98,7 @@ function FilesPage() {
   const isLoading =
     !isLoaded || Boolean(isSignedIn && (!userKey || loading || resolvedUserKey !== userKey));
   return (
-    <AppShell>
+    <AppShell utilitiesInHeader>
       <main
         id="main-content"
         tabIndex={-1}
@@ -171,13 +172,13 @@ function FilesPage() {
               </div>
             </section>
             <div className="mb-4 flex gap-2">
-              <label className="relative flex-1">
+              <label className="relative flex flex-1">
                 <span className="sr-only">Search files</span>
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  className="w-full pl-9"
+                  className="h-auto min-h-9 w-full self-stretch pl-9"
                   placeholder="Search files"
                 />
               </label>
@@ -220,7 +221,7 @@ function FilesPage() {
                           .map((item) => ({
                             type: "file",
                             id: item.id,
-                            title: item.file_name ?? item.title,
+                            title: libraryFileDisplayName(item),
                             content: item.content_text ?? item.file_url ?? "",
                           })),
                         userKey,
@@ -277,13 +278,13 @@ function FilesPage() {
                               : [...current, item.id],
                           )
                         }
-                        aria-label={`Select ${item.file_name ?? item.title}`}
+                        aria-label={`Select ${libraryFileDisplayName(item)}`}
                         className="kova-native-check"
                       />
                     </label>
                     <File className="h-5 w-5 text-muted-foreground" />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium">{item.file_name ?? item.title}</div>
+                      <div className="truncate font-medium">{libraryFileDisplayName(item)}</div>
                       <div className="text-xs text-muted-foreground">
                         {item.file_type ?? "File"} · {formatFileSize(item.file_size)} ·{" "}
                         {new Date(item.created_at).toLocaleDateString()}
@@ -305,7 +306,7 @@ function FilesPage() {
                             {
                               type: "file",
                               id: item.id,
-                              title: item.file_name ?? item.title,
+                              title: libraryFileDisplayName(item),
                               content: item.content_text ?? item.file_url ?? "",
                             },
                             userKey,
@@ -323,7 +324,7 @@ function FilesPage() {
                             {
                               type: "file",
                               id: item.id,
-                              title: item.file_name ?? item.title,
+                              title: libraryFileDisplayName(item),
                               content: item.content_text ?? item.file_url ?? "",
                             },
                             userKey,
@@ -341,7 +342,7 @@ function FilesPage() {
                             {
                               type: "file",
                               id: item.id,
-                              title: item.file_name ?? item.title,
+                              title: libraryFileDisplayName(item),
                               content: item.content_text ?? item.file_url ?? "",
                             },
                             userKey,

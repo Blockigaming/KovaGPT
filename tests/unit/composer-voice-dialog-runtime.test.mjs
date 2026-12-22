@@ -1,5 +1,18 @@
+import { classifyVoiceDelay, createAckCache } from "../../src/lib/voice/acknowledgments.mjs";
+import { createBargeInDetector } from "../../src/lib/voice/barge-in.mjs";
+import {
+  createStreamingVoicePlayback,
+  parseVoiceSegment,
+  predictedDelay,
+} from "../../src/lib/voice/streaming-playback.mjs";
+import { createVoiceLatencyTracker } from "../../src/lib/voice/voice-latency.mjs";
+import {
+  createWebAudioSegmentSink,
+  primeVoiceAudio,
+  supportsStreamingMp3,
+} from "../../src/lib/voice/webaudio-sink.mjs";
+import * as voicePcm from "../../src/lib/voice-pcm.mjs";
 import assert from "node:assert/strict";
-import { notificationDeliveryStub } from "../helpers/notification-test-double.mjs";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
@@ -109,7 +122,9 @@ function fixture(initial = {}, options = {}) {
   const audioContexts = [];
   const storage = options.storage ?? new Map();
   const listeners = new Map();
+  const fakeDocument = Object.assign(new EventTarget(), { visibilityState: "visible" });
   const fakeWindow = {
+    ...(options.webAudioOutput ? { AudioContext: function SafariAudioContext() {} } : {}),
     get localStorage() {
       if (options.storageUnavailable) throw new Error("Storage getter denied");
       return {
@@ -160,9 +175,9 @@ function fixture(initial = {}, options = {}) {
       content: "A completed reply.",
     },
     onTranscript: (value) => submitted.push(value),
-    onVoiceSubmit: (value, signal) => {
+    onVoiceSubmit: (value, signal, realtime, events) => {
       const pending = deferred();
-      voiceSubmissions.push({ value, signal, ...pending });
+      voiceSubmissions.push({ value, signal, realtime, events, ...pending });
       return pending.promise;
     },
     onOpenChange: (value) => closed.push(value),
@@ -229,6 +244,12 @@ function fixture(initial = {}, options = {}) {
     emit(size = 16) {
       this.ondataavailable?.({ data: new Blob([new Uint8Array(size)], { type: this.mimeType }) });
     }
+    pause() {
+      this.state = "paused";
+    }
+    resume() {
+      this.state = "recording";
+    }
     stop() {
       this.state = "inactive";
       queueMicrotask(() => {
@@ -273,7 +294,6 @@ function fixture(initial = {}, options = {}) {
     },
   };
   const modules = {
-    "@/components/KovaNotificationSurface": notificationDeliveryStub,
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "lucide-react": {},
@@ -304,6 +324,40 @@ function fixture(initial = {}, options = {}) {
       safeBrowserStorage: (area) => principalStorage.safeBrowserStorage(area, fakeWindow),
     },
     "@/lib/voice/speech-pause.mjs": { createVoiceSilenceGate },
+    "@/lib/voice/acknowledgments.mjs": { classifyVoiceDelay, createAckCache },
+    "@/lib/voice/barge-in.mjs": { createBargeInDetector },
+    "@/lib/voice/streaming-playback.mjs": {
+      createStreamingVoicePlayback: options.streamingPlayback ?? createStreamingVoicePlayback,
+      parseVoiceSegment,
+      predictedDelay,
+    },
+    "@/lib/voice/voice-latency.mjs": { createVoiceLatencyTracker },
+    "@/lib/voice/webaudio-sink.mjs": {
+      createWebAudioSegmentSink: options.webAudioOutput
+        ? (sinkOptions) => {
+            const speech = modules["@/lib/speech-playback.mjs"];
+            const sink = speech.createReadAloudSpeechSink(sinkOptions);
+            sink.webAudio = true;
+            return sink;
+          }
+        : createWebAudioSegmentSink,
+      primeVoiceAudio,
+      supportsStreamingMp3: options.webAudioOutput
+        ? () => false
+        : options.streamingPlayback
+          ? () => true
+          : supportsStreamingMp3,
+    },
+    "@/lib/voice-pcm.mjs": voicePcm,
+    "@/lib/kova-native": {
+      KOVA_NATIVE_AUDIO_INTERRUPTION: "kova-native-audio-interruption",
+      nativeDictationHandler: () => undefined,
+      nativeKovaPlatform: () => options.nativePlatform ?? null,
+      sendNativeKovaMessage: (message) => {
+        options.nativeMessages?.push(message);
+        return true;
+      },
+    },
     "@/lib/voice-recording": {
       prepareVoiceRecording(blob, { signal }) {
         const pending = deferred();
@@ -317,6 +371,9 @@ function fixture(initial = {}, options = {}) {
       createSpeechPlayback,
       stopActiveSpeechPlayback,
       createBrowserSpeechSink(options) {
+        return modules["@/lib/speech-playback.mjs"].createReadAloudSpeechSink(options);
+      },
+      createReadAloudSpeechSink(options) {
         const sink = {
           options,
           writes: [],
@@ -345,6 +402,10 @@ function fixture(initial = {}, options = {}) {
       },
     },
   };
+  modules["@/lib/voice/preference"] = loadUiModule("src/lib/voice/preference.ts", modules);
+  modules["@/lib/voice/realtime-client"] = {
+    listenForVoiceTurn: options.listenForVoiceTurn ?? (() => assert.fail("Unexpected live voice")),
+  };
   const viewExports = {};
   vm.runInNewContext(compiledView, {
     exports: viewExports,
@@ -364,28 +425,33 @@ function fixture(initial = {}, options = {}) {
   });
   modules["@/components/ComposerDictationView"] = inlineViewExports;
   const exports = {};
-  const globals = {
+  vm.runInNewContext(compiled, {
     exports,
     require(name) {
       assert.ok(name in modules, `Unexpected import: ${name}`);
       return modules[name];
     },
     AbortController,
+    AbortSignal,
     Event,
     Blob,
     File,
     FormData,
     Error,
+    performance: { now: () => fakeNow },
     Date: class extends Date {
       static now() {
         return fakeNow;
       }
     },
-    AudioContext: options.audioAnalysis ? FakeAudioContext : undefined,
+    AudioContext:
+      options.audioAnalysis || options.listenForVoiceTurn ? FakeAudioContext : undefined,
+    AudioWorkletNode: options.listenForVoiceTurn ? class {} : undefined,
     crypto: webcrypto,
     TextEncoder,
     console,
     window: fakeWindow,
+    document: fakeDocument,
     CustomEvent: class {
       constructor(type, { detail }) {
         this.type = type;
@@ -394,7 +460,6 @@ function fixture(initial = {}, options = {}) {
     },
     MediaRecorder: options.unsupported ? undefined : FakeRecorder,
     navigator: {
-      locks: options.voiceLocks,
       mediaDevices: {
         getUserMedia(constraints) {
           options.onMicrophoneRequest?.();
@@ -430,19 +495,7 @@ function fixture(initial = {}, options = {}) {
     clearInterval(id) {
       timers.delete(id);
     },
-  };
-  modules["@/lib/voice-session"] = loadUiModule(
-    "src/lib/voice-session.ts",
-    {},
-    {
-      navigator: globals.navigator,
-      document: { addEventListener() {}, removeEventListener() {} },
-      Date: globals.Date,
-      setTimeout: globals.setTimeout,
-      clearTimeout: globals.clearTimeout,
-    },
-  );
-  vm.runInNewContext(compiled, globals);
+  });
   function render() {
     cursor = 0;
     dirty = false;
@@ -457,29 +510,24 @@ function fixture(initial = {}, options = {}) {
     }
   }
   function control(label) {
-    const found = nodes(tree).find((node) => node.type === "button" && text(node).trim() === label);
+    const found = nodes(tree).find(
+      (node) =>
+        node.type === "button" &&
+        (node.props["aria-label"] === label || text(node).trim() === label),
+    );
     assert.ok(found, `Missing button ${label}; visible: ${text(tree)}`);
     return found.props;
   }
   function trackStream() {
-    const tracks = [
-      {
+    const tracks = [0, 1].map(() =>
+      Object.assign(new EventTarget(), {
         enabled: true,
-        readyState: "live",
         stopped: 0,
         stop() {
           this.stopped++;
         },
-      },
-      {
-        enabled: true,
-        readyState: "live",
-        stopped: 0,
-        stop() {
-          this.stopped++;
-        },
-      },
-    ];
+      }),
+    );
     return { tracks, getTracks: () => tracks, getAudioTracks: () => tracks };
   }
   render();
@@ -502,13 +550,13 @@ function fixture(initial = {}, options = {}) {
     storageReads,
     dispatched,
     dispatch: (event) => fakeWindow.dispatchEvent(event),
-    async chooseVoice(id) {
-      const picker = nodes(tree).find((node) => node.type === "Select");
-      assert.ok(picker, "Voice picker should be visible");
-      picker.props.onValueChange(id);
-      await flush();
+    setVisibility(visibility) {
+      fakeDocument.visibilityState = visibility;
+      fakeDocument.dispatchEvent(new Event("visibilitychange"));
     },
-    selectedVoice: () => nodes(tree).find((node) => node.type === "Select")?.props.value,
+    // Voice choice lives in Settings only; the composer must never render a picker.
+    hasVoicePicker: () =>
+      nodes(tree).some((node) => node.type === "Select" || node.type === "SelectTrigger"),
     flush,
     control,
     text: () => text(tree),
@@ -519,6 +567,14 @@ function fixture(initial = {}, options = {}) {
       fakeNow = now;
       for (const timer of [...timers.values()]) {
         if (timer.interval && timer.delay === 100) timer.callback();
+      }
+      await flush();
+    },
+    async bargeInAt(rms, now) {
+      fakeRms = rms;
+      fakeNow = now;
+      for (const timer of [...timers.values()]) {
+        if (timer.interval && timer.delay === 40) timer.callback();
       }
       await flush();
     },
@@ -944,75 +1000,32 @@ test("repeated recording and TTS clicks are serialized before a rerender", async
   f.unmount();
 });
 
-test("picker renders only server catalog labels and stores available choices per account", async () => {
-  const f = fixture();
-  await f.ready();
-  assert.equal(f.selectedVoice(), "default");
-  assert.match(f.text(), /Locked voice.*View plans/);
-  const picker = f.nodes().find((node) => node.type === "SelectTrigger");
-  const label = f.nodes().find((node) => node.type === "label" && text(node) === "Reply voice");
-  assert.equal(picker.props.id, label.props.htmlFor);
-  assert.match(picker.props.className, /min-h-11/);
-  assert.ok(
-    f
-      .nodes()
-      .filter((node) => node.type === "SelectItem")
-      .every((node) => /min-h-11/.test(node.props.className)),
-  );
-  await f.chooseVoice("warm");
-  assert.equal(f.selectedVoice(), "warm");
-  assert.equal(f.storage.get(voiceKey("owner-a")), "warm");
-  assert.equal(f.requests.length, 1);
-  assert.equal(f.microphoneRequests.length, 0);
-  await f.click("Read latest completed reply");
-  await waitForRequest(f, 2);
-  assert.equal(JSON.parse(f.requests.at(-1).init.body).voiceId, "warm");
-  assert.equal(f.requests.at(-1).init.headers["X-Kova-Owner"], "owner-a");
-  f.unmount();
+test("the chat voice screen has no voice picker and speaks with the voice saved in Settings", async () => {
+  for (const mode of ["dictate", "voice"]) {
+    const f = fixture({ mode });
+    await f.ready();
+    assert.equal(f.hasVoicePicker(), false, mode);
+    assert.doesNotMatch(f.text(), /Reply voice|Choose a voice|View plans/, mode);
+    f.unmount();
+  }
+  const saved = fixture({}, { storage: new Map([[voiceKey("owner-a"), "warm"]]) });
+  await saved.ready();
+  await saved.click("Read latest completed reply");
+  await waitForRequest(saved, 2);
+  assert.equal(JSON.parse(saved.requests.at(-1).init.body).voiceId, "warm");
+  assert.equal(saved.storageWrites.length, 0, "The composer never writes the voice choice");
+  saved.unmount();
 });
 
-test("stored voice is validated against fresh permissions, with isolated account/default fallback", async () => {
-  const storage = new Map([
-    [voiceKey("owner-a"), "warm"],
-    [voiceKey("owner-b"), "locked"],
-  ]);
-  const f = fixture({}, { storage });
-  await f.ready();
-  assert.equal(f.selectedVoice(), "warm");
-  const oldChange = f.nodes().find((node) => node.type === "Select").props.onValueChange;
-  await f.update({ userId: "owner-b" });
-  oldChange("warm");
-  await f.flush();
-  assert.equal(storage.get(voiceKey("owner-b")), "locked");
-  f.requests.at(-1).resolve(Response.json({ ...configured, defaultVoiceId: "default" }));
-  await f.flush();
-  assert.equal(f.selectedVoice(), "default");
-  assert.equal(storage.has(voiceKey("owner-b")), false);
-  assert.equal(storage.get(voiceKey("owner-a")), "warm");
-  await f.chooseVoice("warm");
-  assert.equal(storage.get(voiceKey("owner-b")), "warm");
-  await f.update({ open: false });
-  await f.update({ open: true });
-  f.requests.at(-1).resolve(
-    Response.json({
-      ...configured,
-      voices: configured.voices.map((voice) => ({ ...voice, available: voice.id === "default" })),
-    }),
-  );
-  await f.flush();
-  assert.equal(f.selectedVoice(), "default");
-  assert.equal(storage.has(voiceKey("owner-b")), false);
-  f.unmount();
-});
-
-test("unknown or locked stored preferences never authorize playback and guest storage is untouched", async () => {
-  for (const saved of ["unknown-provider-id", "locked", "", "x".repeat(1000)]) {
-    const storage = new Map([[voiceKey("owner-a"), saved]]);
+test("a stored voice that is locked, unknown or malformed is discarded for the plan default", async () => {
+  for (const savedChoice of ["unknown-provider-id", "locked", "", "x".repeat(1000)]) {
+    const storage = new Map([[voiceKey("owner-a"), savedChoice]]);
     const f = fixture({}, { storage });
-    await f.ready({ ...configured, defaultVoiceId: "missing" });
-    assert.equal(f.selectedVoice(), "default");
+    await f.ready({ ...configured, defaultVoiceId: "default" });
+    await f.click("Read latest completed reply");
+    await waitForRequest(f, 2);
+    assert.equal(JSON.parse(f.requests.at(-1).init.body).voiceId, "default");
     assert.equal(storage.has(voiceKey("owner-a")), false);
-    assert.equal(f.dispatched.length, 0);
     f.unmount();
   }
   const guest = fixture({ userId: null });
@@ -1022,141 +1035,32 @@ test("unknown or locked stored preferences never authorize playback and guest st
   guest.unmount();
 });
 
-test("voice changes cancel pending speech and discard stale playback", async () => {
-  const f = fixture();
+test("Voice conversations speak with the Settings voice and Stop rejects late audio", async () => {
+  const f = fixture({ mode: "voice" }, { storage: new Map([[voiceKey("owner-a"), "warm"]]) });
   await f.ready();
-  await f.click("Read latest completed reply");
-  const stale = await waitForRequest(f, 2);
-  await f.chooseVoice("warm");
-  assert.equal(stale.init.signal.aborted, true);
-  stale.resolve(new Response(new Uint8Array([1]), { headers: { "content-type": "audio/mpeg" } }));
+  const { submission } = await voiceTurn(f);
+  submission.resolve(savedVoiceReply());
   await f.flush();
-  assert.equal(f.urls.length, 0);
-  await f.click("Read latest completed reply");
-  await waitForRequest(f, 3);
-  f.requests
-    .at(-1)
-    .resolve(new Response(new Uint8Array([2]), { headers: { "content-type": "audio/mpeg" } }));
-  await f.flush();
-  assert.equal(f.playbackSinks.at(-1).writes.length, 1);
-  f.playbackSinks.at(-1).options.onEnded();
-  await f.flush();
-  await f.chooseVoice("default");
-  assert.equal(f.playbackSinks.at(-1).disposed, 1);
-  assert.equal(f.selectedVoice(), "default");
-  f.unmount();
-});
-
-test("locked voices open only existing billing after close focus releases, without saving or posting", async () => {
-  let normalFocus = 0,
-    prevented = 0;
-  const f = fixture({ onCloseAutoFocus: () => normalFocus++ });
-  await f.ready();
-  await f.chooseVoice("locked");
-  assert.deepEqual(f.closed, [false]);
-  assert.equal(f.dispatched.length, 0);
-  assert.equal(f.storageWrites.length, 0);
-  assert.equal(f.requests.length, 1);
-  await f.update({ open: false });
-  f.nodes()
-    .find((node) => node.type === "DialogContent")
-    .props.onCloseAutoFocus({
-      preventDefault() {
-        prevented++;
-      },
-    });
-  assert.equal(prevented, 1);
-  assert.equal(normalFocus, 0);
-  assert.equal(f.dispatched.length, 1);
-  assert.equal(f.dispatched[0].type, "kova-open-settings");
-  assert.equal(f.dispatched[0].detail.tab, "billing");
-  f.nodes()
-    .find((node) => node.type === "DialogContent")
-    .props.onCloseAutoFocus({ preventDefault() {} });
-  assert.equal(f.dispatched.length, 1);
-  assert.equal(normalFocus, 0);
-  f.unmount();
-});
-
-test("billing handoff is discarded if the account changes before close autofocus", async () => {
-  const f = fixture();
-  await f.ready();
-  await f.chooseVoice("locked");
-  await f.update({ open: false, userId: "owner-b" });
-  f.nodes()
-    .find((node) => node.type === "DialogContent")
-    .props.onCloseAutoFocus({ preventDefault() {} });
-  assert.equal(f.dispatched.length, 0);
-  f.unmount();
-});
-
-test("storage denial never blocks selecting or using an available voice", async () => {
-  for (const options of [
-    { storageUnavailable: true },
-    { storageReadError: true },
-    { storageWriteError: true },
-    { storageRemoveError: true, storage: new Map([[voiceKey("owner-a"), "locked"]]) },
-  ]) {
-    const f = fixture({}, options);
-    await f.ready();
-    assert.equal(f.selectedVoice(), "default");
-    await f.chooseVoice("warm");
-    assert.equal(f.selectedVoice(), "warm");
-    if (options.storageUnavailable || options.storageWriteError)
-      assert.match(f.text(), /could not be saved/);
-    await f.click("Read latest completed reply");
-    await waitForRequest(f, 2);
-    assert.equal(JSON.parse(f.requests.at(-1).init.body).voiceId, "warm");
-    f.unmount();
-  }
-});
-
-test("account data cleanup resets mounted preference, cancels speech and does not rewrite storage", async () => {
-  const f = fixture();
-  await f.ready();
-  await f.chooseVoice("warm");
-  const writes = f.storageWrites.length;
-  await f.click("Read latest completed reply");
-  const pending = await waitForRequest(f, 2);
-  f.dispatch({
-    type: principalStorage.PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT,
-    detail: { principal: "user:someone-else" },
+  const oldSpeech = f.requests.at(-1);
+  assert.equal(oldSpeech.url, "/api/speech");
+  assert.deepEqual(JSON.parse(oldSpeech.init.body), {
+    ownerId: "owner-a",
+    chatId: "chat-a",
+    messageId: "new-voice-assistant",
+    contentSha256: "a".repeat(64),
+    voiceId: "warm",
   });
-  await f.flush();
-  assert.equal(f.selectedVoice(), "warm");
-  assert.equal(pending.init.signal.aborted, false);
-  f.storage.delete(voiceKey("owner-a"));
-  f.dispatch({
-    type: principalStorage.PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT,
-    detail: { principal: "user:owner-a" },
-  });
-  await f.flush();
-  assert.equal(f.selectedVoice(), "default");
-  assert.equal(pending.init.signal.aborted, true);
-  assert.equal(f.storageWrites.length, writes);
-  assert.equal(f.storage.has(voiceKey("owner-a")), false);
-  f.unmount();
-});
-
-test("catalog choices can be previewed while provider audio remains unconfigured", async () => {
-  const model = { type: "button", props: { children: "Existing model control" } };
-  const f = fixture({ conversationModelControl: model });
-  await f.ready({ ...configured, configured: false, stt: false, tts: false, sts: false });
-  assert.doesNotMatch(f.text(), /Existing model control/);
-  assert.ok(!f.nodes().some((node) => node.props?.className === "kova-voice-mark"));
-  assert.doesNotMatch(f.text(), /Your conversation is here when/);
-  await f.chooseVoice("warm");
-  assert.equal(f.selectedVoice(), "warm");
-  assert.equal(f.requests.length, 1);
-  assert.equal(f.microphoneRequests.length, 0);
-  assert.ok(
-    !f
-      .nodes()
-      .some(
-        (node) => node.type === "button" && text(node).trim() === "Read latest completed reply",
-      ),
+  await f.click("Stop");
+  assert.equal(oldSpeech.init.signal.aborted, true);
+  oldSpeech.resolve(
+    new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "audio/mpeg" } }),
   );
-  assert.match(f.text(), /Voice is not available yet/);
+  const oldSink = f.playbackSinks[0];
+  oldSink.options.onEnded();
+  await f.flush();
+  assert.equal(oldSink.writes.length, 0, "The old voice never reaches playback after Stop");
+  assert.ok(oldSink.disposed > 0);
+  assert.equal(f.microphoneRequests.length, 1, "The old voice cannot begin another turn");
   f.unmount();
 });
 
@@ -1177,21 +1081,6 @@ test("empty, locked-only and malformed catalogs never enable unauthorized TTS", 
     assert.equal(f.requests.length, 1);
     f.unmount();
   }
-});
-
-test("permission denial after selection cannot create playback or reveal provider content", async () => {
-  const f = fixture();
-  await f.ready();
-  await f.chooseVoice("warm");
-  await f.click("Read latest completed reply");
-  const request = await waitForRequest(f, 2);
-  request.resolve(Response.json({ error: "speech_voice_plan_required" }, { status: 403 }));
-  await f.flush();
-  assert.match(f.text(), /requires a different plan/);
-  assert.doesNotMatch(f.text(), /speech_voice_plan_required/);
-  assert.equal(f.urls.length, 0);
-  assert.deepEqual(f.submitted, []);
-  f.unmount();
 });
 
 test("voice canvas keeps processor details contextual and secondary controls out of the main flow", async () => {
@@ -1407,20 +1296,24 @@ async function voiceTurn(f) {
   assert.equal(f.voiceSubmissions.length, 1);
   return { acquired, submission: f.voiceSubmissions[0] };
 }
-
-test("a Voice turn context failure returns to chat without replaying or changing the draft", async () => {
+test("chat window limit asks the default ElevenLabs voice to speak the reset time", async () => {
   const f = fixture({ mode: "voice" });
   const { submission } = await voiceTurn(f);
-  submission.reject(
-    Object.assign(new Error("Conversation context limit"), { code: "CONTEXT_LIMIT" }),
-  );
+  submission.reject({
+    code: "message_window_limit",
+    resetsAt: new Date(Date.now() + 82.5 * 60_000).toISOString(),
+  });
   await f.flush();
-  assert.ok(f.nodes().some((node) => node.props["data-kova-notice-id"] === "voice_context_full"));
-  assert.equal(f.submitted.length, 0);
-  assert.equal(f.voiceSubmissions.length, 1);
-  assert.equal(f.playbackSinks.length, 0);
-  await f.click("Return to chat");
-  assert.deepEqual(f.closed, [false]);
+  const tts = f.requests.at(-1);
+  assert.equal(tts.url, "/api/voice");
+  assert.deepEqual(JSON.parse(tts.init.body), {
+    action: "tts",
+    text: "Whoops! You've hit your usage limit, although we can talk again in 1 hour and 23 minutes.",
+  });
+  tts.resolve(Response.json({}, { status: 503 }));
+  await f.flush();
+  assert.match(f.text(), /1 hour and 23 minutes/);
+  assert.equal(f.microphoneRequests.length, 1);
   f.unmount();
 });
 
@@ -1466,88 +1359,78 @@ test("hands-free Voice never sends a billable empty recording after idle timeout
   f.unmount();
 });
 
-test("Voice mute disables capture tracks and suppresses automatic turns until unmuted", async () => {
-  const f = fixture({ mode: "voice", autoStartVoice: true }, { audioAnalysis: true });
-  await f.ready();
-  const stream = await f.acquire();
-  await f.speechLevelAt(0.03, 100);
-  await f.speechLevelAt(0.03, 350);
-  await f.click("Mute");
-  assert.ok(stream.tracks.every((track) => !track.enabled));
-  assert.ok(f.nodes().some((node) => node.props["data-kova-notice-id"] === "voice_muted"));
-  await f.speechLevelAt(0.001, 4_000);
-  assert.equal(f.requests.length, 1);
-  await f.click("Unmute");
-  assert.ok(stream.tracks.every((track) => track.enabled));
-  await f.speechLevelAt(0.001, 4_100);
-  assert.equal(f.requests.length, 1, "Muted time must not auto-submit the previous turn");
-  await f.speechLevelAt(0.03, 4_200);
-  await f.speechLevelAt(0.03, 4_500);
-  await f.speechLevelAt(0.001, 5_700);
-  assert.equal(f.requests[1]?.init?.method, "POST");
-  f.unmount();
-});
-
-test("Voice ends the active recording at the session deadline without submitting a turn", async () => {
-  const f = fixture({ mode: "voice", autoStartVoice: true });
-  await f.ready();
-  const stream = await f.acquire();
-  await f.timer(60 * 60 * 1000);
-  assert.ok(stream.tracks.every((track) => track.stopped === 1));
-  assert.equal(f.requests.length, 1);
-  assert.equal(f.voiceSubmissions.length, 0);
-  assert.ok(f.nodes().some((node) => node.props["data-kova-notice-id"] === "voice_session_limit"));
-  await f.click("Start");
-  assert.equal(f.microphoneRequests.length, 2);
-  f.unmount();
-});
-
-test("a held browser lease shows the Voice conflict before requesting the microphone", async () => {
-  const f = fixture(
-    { mode: "voice", autoStartVoice: true },
-    {
-      voiceLocks: {
-        request: async (name, options, callback) => {
-          assert.match(name, /^kova-voice-session:/);
-          assert.equal(options.ifAvailable, true);
-          return callback(null);
-        },
-      },
-    },
-  );
-  await f.ready();
-  assert.equal(f.microphoneRequests.length, 0);
-  assert.equal(f.voiceSubmissions.length, 0);
-  assert.ok(f.nodes().some((node) => node.props["data-kova-notice-id"] === "voice_conflict"));
-  await f.click("End other session");
-  assert.match(f.text(), /Close the other Voice session/);
-  f.unmount();
-});
-
-test("Voice shows connecting during its capability request and reconnecting only for an explicit retry", async () => {
-  const f = fixture({ mode: "voice" });
-  await f.flush();
-  assert.ok(f.nodes().some((node) => node.props["data-kova-notice-id"] === "voice_connecting"));
-  f.requests[0].resolve(Response.json({ error: "unavailable" }, { status: 503 }));
-  await f.flush();
-  await f.click("Check again");
-  assert.ok(f.nodes().some((node) => node.props["data-kova-notice-id"] === "voice_reconnecting"));
-  assert.equal(f.requests.length, 2);
-  assert.equal(f.microphoneRequests.length, 0);
-  f.unmount();
-});
-
 test("empty-composer Voice begins exactly once after the authorized ElevenLabs capability check", async () => {
   const f = fixture({ mode: "voice", autoStartVoice: true });
   assert.equal(f.requests[0].url, "/api/voice");
+  assert.match(f.text(), /Starting Voice…/);
+  assert.doesNotMatch(f.text(), /Checking voice|Ready to talk|Latest saved reply/);
   assert.equal(f.microphoneRequests.length, 0, "No microphone access before server authorization");
   await f.ready();
   assert.equal(f.microphoneRequests.length, 1, "Approved Voice click starts recording");
+  assert.match(f.text(), /Starting Voice…/, "The same screen remains during microphone startup");
   await f.flush();
   assert.equal(f.microphoneRequests.length, 1, "Rerenders must not restart the microphone");
   const acquired = await f.acquire();
   await f.click("Finish turn");
   assert.ok(acquired.tracks.every((track) => track.stopped > 0));
+  f.unmount();
+});
+
+test("Voice keeps the startup screen during one transient capability retry", async () => {
+  const f = fixture({ mode: "voice", autoStartVoice: true });
+  f.requests[0].resolve(new Response(null, { status: 502 }));
+  const retry = await waitForRequest(f, 2);
+  assert.match(f.text(), /Starting Voice…/);
+  assert.equal(f.microphoneRequests.length, 0);
+  retry.resolve(Response.json(configured));
+  await f.flush();
+  assert.equal(f.microphoneRequests.length, 1);
+  f.unmount();
+});
+
+test("the waveform starts recorded ElevenLabs Voice when realtime cannot connect", async () => {
+  const f = fixture(
+    { mode: "voice", autoStartVoice: true },
+    {
+      async listenForVoiceTurn({ getToken }) {
+        assert.equal(await getToken(), "fixture-token");
+        throw new Error("The realtime connection dropped before listening");
+      },
+    },
+  );
+  await f.ready({ ...configured, realtime: true });
+  const realtime = await waitForRequest(f, 2);
+  assert.deepEqual(JSON.parse(realtime.init.body), { action: "realtime" });
+  realtime.resolve(Response.json({ token: "fixture-token" }));
+  await f.flush();
+  assert.equal(f.microphoneRequests.length, 1);
+  assert.match(f.text(), /Starting Voice…/);
+  assert.doesNotMatch(f.text(), /Realtime connection failed|Latest saved reply|Original/);
+  await f.acquire();
+  assert.match(f.text(), /Listening…/);
+  assert.doesNotMatch(f.text(), /Starting Voice…/);
+  await f.click("Finish turn");
+  const stt = await waitForRequest(f, 3);
+  assert.equal(stt.url, "/api/voice");
+  assert.equal(stt.init.body.get("action"), "stt");
+  stt.resolve(Response.json({ text: "A voice turn" }));
+  await f.flush();
+  assert.equal(f.voiceSubmissions[0].value, "A voice turn");
+  f.unmount();
+});
+
+test("the waveform does not retry recording after a realtime rate limit", async () => {
+  const f = fixture(
+    { mode: "voice", autoStartVoice: true },
+    { listenForVoiceTurn: async ({ getToken }) => getToken() },
+  );
+  await f.ready({ ...configured, realtime: true });
+  const realtime = await waitForRequest(f, 2);
+  realtime.resolve(Response.json({ error: "voice_provider_rate_limited" }, { status: 429 }));
+  await f.flush();
+  assert.equal(f.requests.length, 2);
+  assert.equal(f.microphoneRequests.length, 0);
+  assert.match(f.text(), /Voice is busy right now/);
   f.unmount();
 });
 
@@ -1563,11 +1446,7 @@ test("Voice requires explicit Start and uses STT before the existing chat callba
   const f = fixture({ mode: "voice" });
   await f.ready();
   assert.equal(f.microphoneRequests.length, 0);
-  assert.equal(
-    f.selectedVoice(),
-    "default",
-    "Saved-response speech uses the selected server catalog voice",
-  );
+  assert.equal(f.hasVoicePicker(), false, "Voice choice is only changed in Settings");
   assert.doesNotMatch(f.text(), /Read latest completed reply/);
   await f.click("Start");
   const acquired = await f.acquire();
@@ -1675,39 +1554,6 @@ test("Voice speaks the exact saved receipt and begins the next turn only after a
   f.unmount();
 });
 
-test("Voice uses the chosen catalog voice and Stop plus a changed selection rejects late audio", async () => {
-  const f = fixture({ mode: "voice" });
-  await f.ready();
-  assert.equal(f.selectedVoice(), "default");
-  await f.chooseVoice("warm");
-  const { submission } = await voiceTurn(f);
-  submission.resolve(savedVoiceReply());
-  await f.flush();
-  const oldSpeech = f.requests.at(-1);
-  assert.equal(oldSpeech.url, "/api/speech");
-  assert.deepEqual(JSON.parse(oldSpeech.init.body), {
-    ownerId: "owner-a",
-    chatId: "chat-a",
-    messageId: "new-voice-assistant",
-    contentSha256: "a".repeat(64),
-    voiceId: "warm",
-  });
-  await f.click("Stop");
-  await f.chooseVoice("default");
-  assert.equal(oldSpeech.init.signal.aborted, true);
-  oldSpeech.resolve(
-    new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "audio/mpeg" } }),
-  );
-  const oldSink = f.playbackSinks[0];
-  oldSink.options.onEnded();
-  await f.flush();
-  assert.equal(oldSink.writes.length, 0, "The old voice never reaches playback after Stop");
-  assert.ok(oldSink.disposed > 0);
-  assert.equal(f.microphoneRequests.length, 1, "The old voice cannot begin another turn");
-  assert.equal(f.selectedVoice(), "default");
-  f.unmount();
-});
-
 test("external shared Stop rejects a synchronous stale sink-ended event before the idle microtask", async () => {
   const f = fixture({ mode: "voice" });
   const { sink } = await voiceReply(f);
@@ -1795,6 +1641,110 @@ for (const change of [
     f.unmount();
   });
 }
+
+test("iOS Voice lets an active reply finish while hidden without reopening the microphone", async () => {
+  const nativeMessages = [];
+  const f = fixture({ mode: "voice" }, { nativePlatform: "ios", nativeMessages });
+  const { speech, sink } = await voiceReply(f);
+  const lease = nativeMessages[0];
+  assert.equal(lease.action, "voice-reply-begin");
+  assert.match(lease.id, /^[a-f0-9-]{36}$/u);
+  f.setVisibility("hidden");
+  assert.equal(speech.init.signal.aborted, false);
+  sink.options.onEnded();
+  await f.flush();
+  assert.equal(nativeMessages.at(-1).action, "voice-reply-end");
+  assert.equal(nativeMessages.at(-1).id, lease.id);
+  f.setVisibility("visible");
+  await f.flush();
+  assert.equal(f.microphoneRequests.length, 1);
+  f.unmount();
+});
+
+test("Android background lifecycle keeps a submitted reply and prevents microphone restart", async () => {
+  const f = fixture({ mode: "voice" }, { nativePlatform: "android" });
+  const { speech, sink } = await voiceReply(f);
+  f.dispatch({ type: "kova-native-background" });
+  assert.equal(speech.init.signal.aborted, false);
+  sink.options.onEnded();
+  await f.flush();
+  assert.equal(f.microphoneRequests.length, 1);
+  f.unmount();
+});
+
+test("Android Voice continues while its foreground service runs and stops with its notification", async () => {
+  const nativeMessages = [];
+  const f = fixture({ mode: "voice" }, { nativePlatform: "android", nativeMessages });
+  const { sink } = await voiceReply(f);
+  const service = nativeMessages.find((message) => message.action === "android-voice-start");
+  assert.ok(service);
+  f.dispatch({ type: "kova-android-voice-service", detail: { id: service.id, running: true } });
+  f.dispatch({ type: "kova-native-background" });
+  f.setVisibility("hidden");
+  sink.options.onEnded();
+  await f.flush();
+  assert.equal(f.microphoneRequests.length, 2);
+  const stream = f.trackStream();
+  f.microphoneRequests[1].resolve(stream);
+  await f.flush();
+  f.dispatch({ type: "kova-android-voice-service", detail: { id: service.id, running: false } });
+  await f.flush();
+  assert.ok(stream.tracks.every((track) => track.stopped > 0));
+  assert.equal(f.voiceSubmissions.length, 1);
+  f.unmount();
+});
+
+test("native Voice stops active microphone capture when hidden", async () => {
+  const f = fixture({ mode: "voice" }, { nativePlatform: "ios" });
+  await f.ready();
+  await f.click("Start");
+  const stream = f.trackStream();
+  f.microphoneRequests[0].resolve(stream);
+  await f.flush();
+  f.setVisibility("hidden");
+  await f.flush();
+  assert.ok(stream.tracks.every((track) => track.stopped > 0));
+  assert.equal(f.voiceSubmissions.length, 0);
+  f.unmount();
+});
+
+test("native audio interruption releases the microphone without submitting a turn", async () => {
+  const f = fixture({ mode: "voice" }, { nativePlatform: "android" });
+  await f.ready();
+  await f.click("Start");
+  const stream = f.trackStream();
+  f.microphoneRequests[0].resolve(stream);
+  await f.flush();
+  f.dispatch({ type: "kova-native-audio-interruption" });
+  await f.flush();
+  assert.ok(stream.tracks.every((track) => track.stopped > 0));
+  assert.match(f.text(), /Audio was interrupted/);
+  assert.equal(f.voiceSubmissions.length, 0);
+});
+
+test("mobile Voice mutes capture, resumes it explicitly, and handles a disconnected input", async () => {
+  const f = fixture({ mode: "voice" });
+  await f.ready();
+  await f.click("Start");
+  const stream = await f.acquire();
+  const recorder = f.recorders.at(-1);
+  await f.click("Mute microphone");
+  assert.equal(recorder.state, "paused");
+  assert.ok(stream.tracks.every((track) => !track.enabled));
+  assert.equal(f.control("Unmute microphone")["aria-pressed"], true);
+  assert.match(f.text(), /Microphone muted/);
+
+  await f.click("Unmute microphone");
+  assert.equal(recorder.state, "recording");
+  assert.ok(stream.tracks.every((track) => track.enabled));
+  stream.tracks[0].dispatchEvent(new Event("ended"));
+  await f.flush();
+  assert.ok(stream.tracks.every((track) => track.stopped));
+  assert.match(f.text(), /The microphone disconnected/);
+  assert.equal(f.voiceSubmissions.length, 0);
+  assert.equal(f.requests.length, 1, "An interrupted capture never starts transcription");
+  f.unmount();
+});
 
 test("Voice Stop cancels pending microphone and transcription without late submission", async () => {
   const pending = fixture({ mode: "voice" });
@@ -2096,3 +2046,183 @@ test("canceling inline dictation rejects late microphone access and stops all ac
   assert.deepEqual(f.closed, [false]);
   f.unmount();
 });
+
+test("a slow greeting can play an acknowledgment and signed reply while its own chat stream is active", async () => {
+  let fireAck;
+  const f = fixture(
+    { mode: "voice", autoStartVoice: true },
+    {
+      async listenForVoiceTurn({ onListening }) {
+        onListening();
+        return "Hello?";
+      },
+      streamingPlayback: (opts) =>
+        createStreamingVoicePlayback({
+          ...opts,
+          ackCache: {
+            async get() {
+              return { bytes: new Uint8Array([1, 2, 3]), durationMs: 200 };
+            },
+          },
+          setTimer(fn) {
+            fireAck = fn;
+            return 1;
+          },
+          clearTimer() {},
+        }),
+    },
+  );
+  try {
+    await f.ready({ ...configured, realtime: true });
+    assert.equal(f.voiceSubmissions.length, 1);
+    const submission = f.voiceSubmissions[0];
+    assert.equal(submission.realtime, true);
+    assert.equal(submission.value, "Hello?");
+    await f.update({ isStreaming: true });
+    fireAck();
+    await f.flush();
+    const sink = f.playbackSinks[0];
+    assert.equal(sink.writes.length, 1, "slow greetings may receive feedback");
+    assert.equal(submission.signal.aborted, false);
+    submission.events.onStream({
+      kind: "voice_segment",
+      chatId: "chat-a",
+      messageId: "new-voice-assistant",
+      index: 0,
+      text: "Hi, how can I help you today?",
+      receipt: "a".repeat(20) + "." + "b".repeat(43),
+    });
+    const speech = await waitForRequest(f, 2);
+    assert.equal(speech.url, "/api/speech");
+    assert.equal(JSON.parse(speech.init.body).mode, "live-segment");
+    speech.resolve(
+      new Response(new Uint8Array([4, 5, 6]), { headers: { "content-type": "audio/mpeg" } }),
+    );
+    await f.flush();
+    assert.equal(sink.writes.length, 2, "substantive speech starts before chat completes");
+    submission.resolve(savedVoiceReply({ content: "Hi, how can I help you today?" }));
+    await f.flush();
+    assert.equal(sink.ended, 1, "speaking does not invalidate the owned chat request");
+    assert.equal(submission.signal.aborted, false);
+    assert.equal(f.requests.length, 2, "no duplicate whole-reply synthesis");
+    await f.update({ isStreaming: false });
+  } finally {
+    f.unmount();
+  }
+});
+
+test("speaking over a live reply cancels its chat and audio, then reuses the microphone", async () => {
+  const listening = [];
+  const f = fixture(
+    { mode: "voice", autoStartVoice: true },
+    {
+      async listenForVoiceTurn(options) {
+        listening.push(options);
+        options.onListening();
+        if (listening.length === 1) return "Hello";
+        return new Promise((resolve, reject) => {
+          options.signal.addEventListener("abort", () => reject(options.signal.reason), {
+            once: true,
+          });
+        });
+      },
+      streamingPlayback: createStreamingVoicePlayback,
+    },
+  );
+  try {
+    await f.ready({ ...configured, realtime: true });
+    const turn = f.voiceSubmissions[0];
+    await f.update({ isStreaming: true });
+    turn.events.onStream({
+      kind: "voice_segment",
+      chatId: "chat-a",
+      messageId: "new-voice-assistant",
+      index: 0,
+      text: "Here is the answer.",
+      receipt: "a".repeat(20) + "." + "b".repeat(43),
+    });
+    const speech = await waitForRequest(f, 2);
+    speech.resolve(
+      new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "audio/mpeg" } }),
+    );
+    await f.flush();
+    const microphone = await f.acquire();
+    const start = Date.now();
+    await f.bargeInAt(0.4, start + 500);
+    await f.bargeInAt(0.4, start + 800);
+    assert.equal(turn.signal.aborted, true);
+    assert.equal(speech.init.signal.aborted, true);
+    assert.ok(f.playbackSinks[0].disposed > 0);
+    assert.equal(listening.length, 1, "wait for the cancelled chat state to settle");
+    turn.resolve(savedVoiceReply());
+    await f.update({ isStreaming: false });
+    assert.equal(listening.length, 2);
+    assert.equal(listening[1].stream, microphone);
+    assert.equal(f.microphoneRequests.length, 1, "no second microphone permission request");
+    assert.equal(f.requests.length, 2, "old reply cannot restart synthesis");
+  } finally {
+    f.unmount();
+  }
+});
+
+test("recorded Safari Voice uses gesture-unlocked Web Audio for the saved reply", async () => {
+  const f = fixture({ mode: "voice" }, { webAudioOutput: true });
+  const { speech, sink, submission } = await voiceReply(f);
+  assert.equal(submission.realtime, false);
+  assert.equal(sink.webAudio, true);
+  assert.equal(sink.writes.length, 1);
+  assert.equal(JSON.parse(speech.init.body).messageId, "new-voice-assistant");
+  assert.equal(f.microphoneRequests.length, 1, "bytes alone cannot resume listening");
+  sink.options.onEnded();
+  await f.flush();
+  assert.equal(f.microphoneRequests.length, 2, "natural audio end resumes the voice session");
+  f.unmount();
+});
+
+for (const failureAfterReply of [false, true]) {
+  test(`signed voice fallback after reply completion: ${failureAfterReply}`, async () => {
+    const f = fixture(
+      { mode: "voice", autoStartVoice: true },
+      {
+        async listenForVoiceTurn({ onListening }) {
+          onListening();
+          return "What is the answer?";
+        },
+        streamingPlayback: createStreamingVoicePlayback,
+      },
+    );
+    try {
+      await f.ready({ ...configured, realtime: true });
+      const turn = f.voiceSubmissions[0];
+      turn.events.onStream({
+        kind: "voice_segment",
+        chatId: "chat-a",
+        messageId: "new-voice-assistant",
+        index: 0,
+        text: "Here is the answer.",
+        receipt: "a".repeat(20) + "." + "b".repeat(43),
+      });
+      const failed = await waitForRequest(f, 2);
+      if (failureAfterReply) {
+        turn.resolve(savedVoiceReply());
+        await f.flush();
+      }
+      failed.resolve(new Response(null, { status: 502 }));
+      await f.flush();
+      assert.equal(turn.signal.aborted, false, "do not cancel the valid chat");
+      if (!failureAfterReply) turn.resolve(savedVoiceReply());
+      const fallback = await waitForRequest(f, 3);
+      assert.equal(fallback.url, "/api/speech");
+      assert.equal(JSON.parse(fallback.init.body).mode, "live-reply");
+      assert.equal(JSON.parse(fallback.init.body).messageId, "new-voice-assistant");
+      fallback.resolve(
+        new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "audio/mpeg" } }),
+      );
+      await f.flush();
+      assert.equal(f.playbackSinks.at(-1).writes.length, 1);
+      assert.equal(f.requests.length, 3, "only one fallback");
+    } finally {
+      f.unmount();
+    }
+  });
+}

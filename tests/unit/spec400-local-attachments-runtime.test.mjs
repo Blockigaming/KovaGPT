@@ -1,5 +1,8 @@
+import { chatOutputTypes } from "../../src/lib/chat-output-templates.ts";
+import * as webAudioSink from "../../src/lib/voice/webaudio-sink.mjs";
 import * as linkPreview from "../../src/lib/link-preview.mjs";
 import * as keyboardInset from "../../src/lib/composer-keyboard-inset.mjs";
+import * as kovaNative from "../../src/lib/kova-native.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -16,12 +19,15 @@ const compiled = ts.transpileModule(readFileSync("src/components/ChatInput.tsx",
     jsx: ts.JsxEmit.ReactJSX,
   },
 }).outputText;
+// Plain-function doubles (such as the pasted-text card) render their own small trees.
 const nodes = (node) =>
   !node || typeof node !== "object"
     ? []
     : Array.isArray(node)
       ? node.flatMap(nodes)
-      : [node, ...nodes(node.props?.children)];
+      : typeof node.type === "function"
+        ? [node, ...nodes(node.type(node.props ?? {}))]
+        : [node, ...nodes(node.props?.children)];
 const text = (node) =>
   node == null || typeof node === "boolean"
     ? ""
@@ -51,8 +57,7 @@ function fixture(
     attachmentChanges = [],
     choosers = [],
     submissions = [],
-    toolChanges = [],
-    notices = [];
+    toolChanges = [];
   const scopes = new Map();
   const quotaStorage = new Map();
   const actualLimits = {};
@@ -94,6 +99,14 @@ function fixture(
     ...initial,
   };
   const react = {
+    useImperativeHandle() {},
+    useCallback(callback, dependencies) {
+      const index = cursor++;
+      const previous = hooks[index];
+      if (!previous || dependencies.some((value, i) => !Object.is(value, previous.dependencies[i])))
+        hooks[index] = { callback, dependencies };
+      return hooks[index].callback;
+    },
     useRef(value) {
       const index = cursor++;
       hooks[index] ??= { current: value };
@@ -111,17 +124,51 @@ function fixture(
       ];
     },
     useEffect() {},
+    useCallback: (callback) => callback,
     useSyncExternalStore: () => true,
     lazy: (loader) => String(loader).match(/Composer[A-Za-z]+/)?.[0] ?? "Lazy",
     Suspense: "Suspense",
   };
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
-    "@/components/KovaNotificationSurface": {
-      publishKovaNotice: (notice) => notices.push(notice.id),
+    "./ChatOutputTemplates": { ChatOutputTemplates: "ChatOutputTemplates" },
+    "@/lib/chat-output-templates": { chatOutputTypes },
+    "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
+    "./AttachmentPreviewMobile": Object.fromEntries(
+      ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
+        (name) => [name, () => null],
+      ),
+    ),
+    "@/lib/chat-image-actions": {},
+    "@/components/TypedFilePreview": {
+      TypedFilePreview: () => null,
+      FileAttachmentThumbnail: () => null,
+    },
+    "@/hooks/use-library-file-preview": {
+      useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
     },
     "@/components/LinkPreviewChip": { LinkPreviewChip: "LinkPreviewChip" },
+    "@/components/PastedTextCard": {
+      // Stand-in exposing the card's real controls; never renders the full pasted text.
+      PastedTextCard: (props) => [
+        {
+          type: "button",
+          props: {
+            "aria-label": props.inspectLabel,
+            onClick: (event) =>
+              props.onOpen(event?.currentTarget ?? { isConnected: true, focus() {} }),
+          },
+        },
+        props.onRemove && {
+          type: "button",
+          props: { "aria-label": props.removeLabel, onClick: () => props.onRemove() },
+        },
+      ],
+    },
+    "@/components/ChatGoalRow": { ChatGoalRow: "ChatGoalRow" },
+    "@/lib/localization": { t: (text) => text },
     "@/lib/link-preview.mjs": linkPreview,
+    "@/lib/voice/webaudio-sink.mjs": webAudioSink,
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "@/lib/consumer-model-selection.mjs": { CONSUMER_MODELS: [] },
@@ -139,6 +186,7 @@ function fixture(
     },
     "@/lib/composer-local-attachments.mjs": localAttachments,
     "@/lib/composer-keyboard-inset.mjs": keyboardInset,
+    "@/lib/kova-native": kovaNative,
     "@/lib/document-extraction/pdf-metadata.mjs": pdfMetadata,
     "@/lib/composer-preferences": { useSharedSendOnEnter: () => true },
     "@/lib/limits": {
@@ -150,6 +198,7 @@ function fixture(
     "@/lib/modes": { DAILY_UPLOAD_LIMIT_BY_TIER: { free: 10 } },
     "@/lib/composer-keyboard.mjs": {},
     "@/lib/dialog-return-focus": { restoreDialogFocus() {} },
+    "@/lib/observe-element-width": { observeElementWidth() {} },
     "@/lib/composer-paste": { prepareComposerPaste: (plain) => plain },
     sonner: { toast: { error() {}, message() {} } },
     "@/hooks/use-library-attachment-auto-save": {
@@ -174,6 +223,10 @@ function fixture(
     "ComposerPluginList",
   ])
     modules[`@/components/${name}`] = { [name]: name };
+  modules["@/components/HomeAutocompleteHost"] = { default: () => null };
+  modules["@/components/ComposerPluginList"].useComposerPluginConnections = () => ({});
+  modules["@/lib/conversation-limits.mjs"] = {};
+  modules["@/lib/preload-conversation-view"] = {};
   for (const [module, names] of [
     ["dialog", ["Dialog", "DialogContent", "DialogHeader", "DialogTitle", "DialogDescription"]],
     ["popover", ["Popover", "PopoverContent", "PopoverTrigger", "PopoverAnchor"]],
@@ -246,7 +299,6 @@ function fixture(
     choosers,
     submissions,
     toolChanges,
-    notices,
     nodes: () => nodes(tree),
     root: () => tree.props,
     button,
@@ -261,7 +313,12 @@ function fixture(
     },
     input: () => nodes(tree).find((node) => node.type === "textarea").props,
     async click(label) {
-      await button(label).onClick();
+      await button(label).onClick({
+        detail: 0,
+        currentTarget: { isConnected: true, focus() {} },
+        preventDefault() {},
+        stopPropagation() {},
+      });
       await flush();
     },
     async account(next) {
@@ -284,7 +341,7 @@ function fixture(
 }
 
 const signedIn = { isLoaded: true, user: { id: "owner-a" } };
-const exactText = "  first\r\n\t" + "Line with emoji 🙂 and words.\n".repeat(600) + "tail  ";
+const exactText = "  first\r\n\t" + "Line with emoji 🙂 and words.\n".repeat(1200) + "tail  ";
 const paste = (plain, html = "<b>this must never replace the clipboard text</b>") => ({
   target: { tagName: "TEXTAREA", selectionStart: 4, selectionEnd: 8 },
   clipboardData: { files: [], getData: (type) => (type === "text/plain" ? plain : html) },
@@ -346,10 +403,8 @@ test("Back to text preserves a newer draft and removal Undo does not use quota a
   await f.flush();
   await f.click("Remove pasted-text.txt");
   assert.equal(f.attachments().length, 0);
-  assert.deepEqual(f.notices, ["paste_converted", "file_removed"]);
   await f.click("Undo removal");
   assert.equal(f.attachments()[0].textContent, exactText);
-  assert.deepEqual(f.notices, ["paste_converted", "file_removed"]);
   assert.deepEqual(f.quotas, []);
   await f.changeDraft("New instructions");
   f.button("Inspect pasted-text.txt").onClick({ currentTarget: {} });
@@ -419,7 +474,7 @@ test("two attachment slots do not silently drop new pasted text", async () => {
   assert.ok(f.input().value.includes(exactText));
 });
 
-test("explicit file selection keeps its existing save flow; image chips never decode full thumbnails", async () => {
+test("explicit file selection preserves auto-save and images show a thumbnail before inspection", async () => {
   const f = fixture({}, signedIn);
   assert.equal(await f.drawing().onAttach([f.file()]), true);
   await f.flush();
@@ -437,10 +492,15 @@ test("explicit file selection keeps its existing save flow; image chips never de
     },
     signedIn,
   );
-  assert.equal(image.nodes().filter((node) => node.type === "img").length, 0);
+  const [thumbnail] = image.nodes().filter((node) => node.type === "img");
+  assert.equal(thumbnail.props.className, "spec400-attachment-thumb");
+  assert.equal(thumbnail.props.src, "data:image/png;base64,existing-payload");
+  assert.equal(thumbnail.props.decoding, "async");
   image.button("Inspect large-image.png").onClick({ currentTarget: {} });
   await image.flush();
-  assert.equal(image.nodes().filter((node) => node.type === "img").length, 1);
+  const viewer = image.nodes().find((node) => node.props.source?.imageUrl);
+  assert.equal(viewer.props.source.imageUrl, "data:image/png;base64,existing-payload");
+  assert.equal(viewer.props.source.name, "large-image.png");
 });
 
 test("ordinary short rich text remains native plain-text input and is not converted", async () => {
@@ -454,4 +514,32 @@ test("ordinary short rich text remains native plain-text input and is not conver
   });
   assert.equal(prevented, false);
   assert.deepEqual([f.attachmentChanges, f.quotas, f.saves], [[], [], []]);
+});
+
+const cardText = "Coverage labels: observed, documented, conditional.\n".repeat(100);
+
+test("a guest's long paste within the message limit becomes a Pasted card without sign-in", async () => {
+  assert.ok(cardText.length > 2_000 && cardText.length < 32 * 1024);
+  const f = fixture();
+  await f.root().onPaste(paste(cardText));
+  await f.flush();
+  const [card] = f.attachments();
+  assert.equal(f.attachments().length, 1);
+  assert.equal(card.pasted, true);
+  assert.equal(card.textContent, cardText);
+  assert.equal(f.signIn(), undefined);
+  assert.deepEqual([f.quotas, f.saves], [[], []]);
+  assert.ok(f.button("Inspect pasted-text.txt"));
+});
+
+test("pasted cards never use the two file slots", async () => {
+  const f = fixture({}, signedIn);
+  for (let index = 0; index < 4; index++) {
+    await f.root().onPaste(paste(`${index}\n${cardText}`));
+    await f.flush();
+  }
+  assert.equal(f.attachments().filter((item) => item.pasted).length, 4);
+  await f.root().onPaste(paste(`fifth\n${cardText}`));
+  await f.flush();
+  assert.equal(f.attachments().filter((item) => item.pasted).length, 4);
 });

@@ -133,7 +133,7 @@ test("actual auth endpoint validates connector before starting an OAuth attempt"
     assert.equal(result.status, 200);
     assert.equal(
       new URL((await result.json()).url).searchParams.get("scope"),
-      policy.googleConnectorScopes(connector),
+      policy.googleConnectorScopes(connector, "read"),
     );
     assert.match(result.headers.get("set-cookie"), /HttpOnly; Secure; SameSite=Lax/);
   }
@@ -145,13 +145,29 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
     source.indexOf("const googleContext =") + "const googleContext =".length,
     source.indexOf("? ((await preflight.run", source.indexOf("const googleContext =")),
   );
-  const greeting = source.slice(
-    source.indexOf("const simpleGreeting ="),
-    source.indexOf("const selectedHostedTool =", source.indexOf("const simpleGreeting =")),
-  );
+  // Extract the real declarations, not unrelated statements between them and
+  // the connector gate. Prompt assembly can move independently of this policy.
+  const parsed = ts.createSourceFile("chat.ts", source, ts.ScriptTarget.Latest, true);
+  const declarations = new Map();
+  function visit(node) {
+    if (ts.isVariableDeclaration(node)) {
+      const name = node.name.getText(parsed);
+      if (name === "simpleGreeting" || name === "selfContainedTurn")
+        declarations.set(name, node.getText(parsed));
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(parsed);
+  assert.equal(declarations.size, 2);
+  const greeting = ["simpleGreeting", "selfContainedTurn"]
+    .map((name) => `const ${declarations.get(name)};`)
+    .join("\n");
   const enabled = (input) =>
     vm.runInNewContext(`${greeting} Boolean(${expression})`, {
       selectedHostedTool: null,
+      scheduleRequest: null,
+      explicitBrowser: false,
+      googleConnectorIds: ["gmail"],
       auth: { userId: "owner" },
       usesExistingContext: true,
       customKova: null,
@@ -171,14 +187,17 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
   ])
     assert.equal(enabled({ lastText }), true);
   for (const input of [
-    { lastText: "Hi" },
-    { lastText: "  Hello there!  " },
-    { lastText: "Reply exactly: KovaGPT production chat verified." },
-    { lastText: "What is 2 + 2?" },
+    { lastText: "Hi", googleConnectorIds: [] },
+    { lastText: "  Hello there!  ", googleConnectorIds: [] },
+    { googleConnectorIds: [], lastText: "Reply exactly: KovaGPT production chat verified." },
+    { googleConnectorIds: [], lastText: "What is 2 + 2?" },
+    { googleConnectorIds: [] },
     { auth: null },
     { usesExistingContext: false },
     { hasAttachments: true },
     { selectedHostedTool: "web_search" },
+    { scheduleRequest: "Remind me tomorrow" },
+    { explicitBrowser: true },
     { customKova: { config: { apps: [] } } },
   ])
     assert.equal(enabled(input), false);

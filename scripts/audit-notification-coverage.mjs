@@ -53,7 +53,6 @@ const index = new Map(
   ]),
 );
 const unknownDynamicEmitters = [];
-const chatPolicy = "src/lib/chat-notice-policy.mjs";
 
 function parseSource(path) {
   return ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
@@ -72,13 +71,6 @@ function staticIds(node) {
   if (ts.isParenthesizedExpression(node)) return staticIds(node.expression);
   return [];
 }
-
-const chatFailureIds = new Set();
-visit(parseSource(join(root, chatPolicy)), (node) => {
-  if (ts.isReturnStatement(node)) {
-    for (const id of staticIds(node.expression)) chatFailureIds.add(id);
-  }
-});
 
 function localInitializer(identifier, statement) {
   for (let scope = statement.parent; scope; scope = scope.parent) {
@@ -106,16 +98,6 @@ for (const path of origins) {
   const file = parseSource(path);
   const rel = relative(root, path);
   visit(file, (node) => {
-    if (
-      rel === "src/lib/kova-auth-http.server.ts" &&
-      ts.isCallExpression(node) &&
-      node.expression.getText(file) === "verificationPage" &&
-      node.arguments[1] &&
-      ts.isStringLiteralLike(node.arguments[1])
-    ) {
-      for (const match of node.arguments[1].text.matchAll(/data-kova-notice-id="([a-z_]+)"/g))
-        record([match[1]], "native", rel);
-    }
     if (ts.isJsxAttribute(node)) {
       const name = node.name.getText(file);
       const tag = node.parent.parent.tagName.getText(file);
@@ -154,15 +136,7 @@ for (const path of origins) {
       return;
     let ids = staticIds(value);
     if (ts.isIdentifier(value)) {
-      const initializer = localInitializer(value.text, node);
-      if (
-        rel === "src/routes/index.tsx" &&
-        initializer &&
-        ts.isCallExpression(initializer) &&
-        initializer.expression.getText(file) === "chatFailureNoticeId"
-      )
-        ids = [...chatFailureIds];
-      else ids = staticIds(initializer);
+      ids = staticIds(localInitializer(value.text, node));
     }
     if (!ids.length) {
       unknownDynamicEmitters.push({ path: rel, expression: expression.slice(0, 100) });

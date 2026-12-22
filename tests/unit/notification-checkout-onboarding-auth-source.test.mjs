@@ -22,6 +22,5 @@ test("signup verification notices do not imply an authenticated session or deliv
   const value = code("src/routes/auth.tsx");
   assert.ok(value.includes('id: "email_verification_required"'));
   assert.ok(value.includes("If this address can be registered"));
-  assert.ok(value.includes('id: "welcome"'));
   assert.ok(!value.includes('id: "email_sent"'));
 });

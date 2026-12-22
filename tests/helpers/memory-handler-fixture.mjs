@@ -6,11 +6,15 @@ import * as reliability from "../../src/lib/endpoint-reliability.mjs";
 import * as policy from "../../src/lib/chat-summary-policy.server.mjs";
 import * as reviewedPolicy from "../../src/lib/reviewed-memory-policy.mjs";
 import * as memoryTiers from "../../src/lib/memory-tier-policy.mjs";
+import * as accountMemory from "../../src/lib/account-memory-summary.mjs";
 import * as security from "../../src/lib/auth-security.mjs";
 
 export function memoryHandlerFixture(options = {}) {
   const calls = [];
   const db = options.db ?? {};
+  let summary = options.summary ?? { text: "", version: null, sourceId: null };
+  let revision = 0;
+  class AccountMemoryConflict extends Error {}
   const modules = {
     "@tanstack/react-router": { createFileRoute: () => (config) => config },
     "@/lib/api-auth.server": {
@@ -28,6 +32,16 @@ export function memoryHandlerFixture(options = {}) {
     },
     "@/lib/endpoint-reliability.mjs": reliability,
     "@/lib/memory-tier-policy.mjs": memoryTiers,
+    "@/lib/account-memory-summary.mjs": accountMemory,
+    "@/lib/account-memory-summary.server": {
+      AccountMemoryConflict,
+      readAccountMemorySummary: async () => summary,
+      replaceAccountMemorySummary: async (_auth, epoch, expected, value) => {
+        if (epoch !== 7 || expected !== summary.version) throw new AccountMemoryConflict();
+        summary = { text: value, version: String(++revision), sourceId: "account-summary" };
+        return summary;
+      },
+    },
     "@/lib/supabase-loose": { loose: (value) => value },
     "@/lib/distributed-rate-limit.server": {
       consumeApplicationRateLimit: async () => ({ allowed: true, status: "allowed" }),
@@ -74,5 +88,5 @@ export function memoryHandlerFixture(options = {}) {
       return modules[name];
     },
   });
-  return { calls, handlers: exports.Route.server.handlers };
+  return { calls, handlers: exports.Route.server.handlers, getSummary: () => summary };
 }

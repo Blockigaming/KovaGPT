@@ -8,6 +8,7 @@ import {
   isKovaHostedModelId,
   prepareKovaHostedRequest,
   requestKovaHostedChat,
+  type FreeChatMode,
 } from "@/lib/ai/kova-hosted-inference.server.mjs";
 import { maximumServerOutputForModel, modelForPolicy } from "@/lib/ai/model-catalog.server";
 import {
@@ -82,6 +83,7 @@ type SafeLogDetails = Record<string, SafeLogValue>;
 
 const OPENAI_API_BASE_URL = "https://api.openai.com/v1";
 const DEFAULT_TIMEOUT_MS = 45_000;
+const DEFAULT_IMAGE_TIMEOUT_MS = 120_000;
 const DEFAULT_MANAGED_IDENTITY_TIMEOUT_MS = 5_000;
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 const PROVIDER_FAILURE_CATEGORY = "model_provider_failure";
@@ -188,7 +190,10 @@ function providerTarget(capability?: ProviderCapability): ProviderTarget {
           : "invalid_text_provider_selection",
     );
   }
-  if (selection === "openai") {
+  if (
+    selection === "openai" ||
+    (imageCapability && selection === "auto" && env("OPENAI_API_KEY"))
+  ) {
     return {
       provider: "openai",
       baseUrl: OPENAI_API_BASE_URL,
@@ -327,7 +332,10 @@ export function getAiProviderConfig(capability?: ProviderCapability): ProviderCo
     deepModel: modelForPolicy("deep").id,
     imageModel: env("KOVA_IMAGE_MODEL") ?? "gpt-image-2.5-flare",
     embeddingModel: env("KOVA_EMBEDDING_MODEL") ?? "text-embedding-3-small",
-    timeoutMs: parseTimeout(env("KOVA_AI_TIMEOUT_MS")),
+    timeoutMs:
+      capability === "image_generation"
+        ? parseTimeout(env("KOVA_IMAGE_TIMEOUT_MS") ?? String(DEFAULT_IMAGE_TIMEOUT_MS))
+        : parseTimeout(env("KOVA_AI_TIMEOUT_MS")),
     capabilities: parseCapabilities(env("KOVA_AI_CAPABILITIES")),
     configured: target.auth !== "missing",
   };
@@ -479,7 +487,7 @@ export function utilityModel() {
 }
 
 export function imageModel() {
-  return getAiProviderConfig().imageModel;
+  return getAiProviderConfig("image_generation").imageModel;
 }
 
 export function embeddingModel() {
@@ -755,6 +763,7 @@ export async function chatCompletions(
   acceptanceScope?: GenerationAcceptanceScope,
   execution?: {
     mode: string;
+    freeChat?: FreeChatMode;
     onUsage?: (usage: HostedInternalUsage) => void;
     beforeSend?: () => Promise<void>;
   },
@@ -787,7 +796,8 @@ export async function chatCompletions(
       const { requestHostedEffort } = await import("@/lib/ai/hosted-effort.server.mjs");
       return await requestHostedEffort({
         request: body,
-        mode: execution?.mode ?? "instant",
+        mode: execution.mode,
+        freeChat: execution.freeChat,
         onUsage: execution?.onUsage,
         beforeSend: execution?.beforeSend,
         token: env("OPENAI_API_KEY"),
@@ -817,9 +827,9 @@ export async function streamingChatCompletions(
 }
 
 /** Pure: estimate the same wire body that the selected model's transport sends. */
-export function prepareChatResponsesRequest(body: JsonObject): JsonObject {
+export function prepareChatResponsesRequest(body: JsonObject, freeChat?: FreeChatMode): JsonObject {
   if (isKovaHostedModelId(body.model))
-    return JSON.parse(prepareKovaHostedRequest(body).body) as JsonObject;
+    return JSON.parse(prepareKovaHostedRequest(body, { freeChat }).body) as JsonObject;
   return withProviderModel(toResponsesRequest(body), body.stream === true ? "streaming" : "chat");
 }
 

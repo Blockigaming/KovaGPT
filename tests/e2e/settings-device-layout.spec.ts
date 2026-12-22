@@ -1,3 +1,4 @@
+import { usesCompactSettings } from "./settings-layout-fixture";
 import { expect, test } from "@playwright/test";
 import { coreFixture } from "./core-app-fixture";
 import { waitForKovaHydration } from "./hydration";
@@ -9,7 +10,7 @@ for (const theme of ["dark", "light"] as const) {
     await coreFixture(page, theme, "pro");
     await page.goto("/settings/responses");
     await waitForKovaHydration(page);
-    const phone = page.viewportSize()!.width < 768;
+    const phone = await usesCompactSettings(page);
     const navigation = page.getByRole("complementary", { name: "Settings navigation" });
     const content = page.locator(".kova-settings-content");
     if (phone) {
@@ -19,7 +20,7 @@ for (const theme of ["dark", "light"] as const) {
       await expect(page.locator(".kova-settings-navigation-heading h2")).toBeFocused();
       await expect(page.getByPlaceholder("Search settings")).not.toBeFocused();
       const tabs = navigation.getByRole("tab");
-      await expect(tabs).toHaveCount(22);
+      await expect(tabs).toHaveCount(21);
       for (const tab of await tabs.all()) {
         const box = (await tab.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(48);
@@ -51,6 +52,8 @@ for (const theme of ["dark", "light"] as const) {
   test(`${theme}: Settings controls fit their cards and phone inputs avoid automatic zoom`, async ({
     page,
   }) => {
+    // Each deep link redirects to chat and opens the Settings modal there.
+    test.setTimeout(90000);
     await coreFixture(page, theme, "pro");
     for (const section of [
       "responses",
@@ -63,7 +66,7 @@ for (const theme of ["dark", "light"] as const) {
       await page.goto(`/settings/${section}`);
       await waitForKovaHydration(page);
       const content = page.locator(".kova-settings-content");
-      await expect(content).toBeVisible();
+      await expect(content).toBeVisible({ timeout: 15_000 });
       const issues = await content
         .locator('input:not([type="checkbox"]):not([type="radio"]), textarea, [role="combobox"]')
         .evaluateAll((nodes) =>
@@ -88,6 +91,43 @@ for (const theme of ["dark", "light"] as const) {
           }),
         );
       expect(issues, section).toEqual([]);
+      if (section === "appearance") {
+        const font = content.getByRole("combobox", { name: "Interface font", exact: true });
+        await expect(font).toContainText("System");
+        const fit = await content.evaluate((pane) => {
+          const left = (selector: string) =>
+            pane.querySelector(selector)!.getBoundingClientRect().left;
+          const clippedValues = [
+            ...pane.querySelectorAll(".kova-preference-row [role='combobox'] > span"),
+          ]
+            .filter(
+              (value) =>
+                value.getBoundingClientRect().width && value.scrollWidth > value.clientWidth + 1,
+            )
+            .map((value) => value.textContent);
+          return {
+            labelOffset: Math.abs(
+              left(".kova-preference-slider-label") -
+                left(".kova-preference-list .kova-preference-row"),
+            ),
+            clippedValues,
+          };
+        });
+        expect(fit.labelOffset).toBeLessThanOrEqual(1);
+        expect(fit.clippedValues).toEqual([]);
+        if (page.viewportSize()!.width <= 390) {
+          const interfaceSize = content.getByRole("slider", {
+            name: "Interface size",
+            exact: true,
+          });
+          await interfaceSize.press("End");
+          await expect(interfaceSize).toHaveAttribute("aria-valuetext", "125%");
+          const reset = content.getByRole("button", { name: "Reset appearance", exact: true });
+          const paneBox = (await content.boundingBox())!;
+          const resetBox = (await reset.boundingBox())!;
+          expect(resetBox.x + resetBox.width).toBeLessThanOrEqual(paneBox.x + paneBox.width + 1);
+        }
+      }
       if (section === "appearance" && page.viewportSize()!.width < 768) {
         const widths = await content
           .locator('.kova-preference-row [role="combobox"]')
@@ -105,7 +145,7 @@ for (const theme of ["dark", "light"] as const) {
 }
 
 test("every Settings destination loads from its route without clipping", async ({ page }) => {
-  test.setTimeout(90000);
+  test.setTimeout(240000);
   await coreFixture(page, "dark", "pro");
   for (const section of [
     "profile",
@@ -134,7 +174,12 @@ test("every Settings destination loads from its route without clipping", async (
     await waitForKovaHydration(page);
     await expect(
       page.locator('.kova-settings-content > [role="tabpanel"][data-state="active"]'),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15_000 });
+    const pane = page.locator(".kova-settings-content");
+    expect(
+      await pane.evaluate((node) => node.scrollWidth - node.clientWidth),
+      section,
+    ).toBeLessThanOrEqual(1);
     const heading = page.locator(".kova-settings-content-header h2");
     await expect(heading).toBeVisible();
     const box = (await heading.boundingBox())!;

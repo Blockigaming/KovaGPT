@@ -197,6 +197,7 @@ test("real hosted chat admits durable global and owner budgets before analysis o
   const f = await databaseFixture(t);
   const calls = [];
   let providerCalls = 0;
+  let dispatches = 0;
   let storageAvailable = true;
   let providerFails = false;
   const env = { KOVA_OPENAI_SERVICES_ENABLED: "true" };
@@ -245,7 +246,7 @@ test("real hosted chat admits durable global and owner budgets before analysis o
       },
     },
   );
-  const invoke = (tool = "data_analysis") =>
+  const invoke = (tool = "data_analysis", signal = new AbortController().signal) =>
     exports.hostedChatCompletion(
       {
         model: "synthetic-model",
@@ -255,10 +256,15 @@ test("real hosted chat admits durable global and owner budgets before analysis o
       tool,
       "Find the sum",
       "owner",
-      new AbortController().signal,
+      signal,
+      () => dispatches++,
     );
   assert.equal((await invoke()).text, "Computed 6");
   assert.equal((await invoke("file_analysis")).text, "Found 6");
+  assert.equal(dispatches, 2);
+  await assert.rejects(invoke("data_analysis", AbortSignal.abort()));
+  assert.equal(dispatches, 2);
+  assert.equal(providerCalls, 2);
   assert.deepEqual(JSON.parse(JSON.stringify(calls.slice(0, 2))), [
     {
       identity: "openai_hosted_chat_global",
@@ -305,6 +311,8 @@ test("real hosted chat admits durable global and owner budgets before analysis o
   env.KOVA_REQUEST_CAPTURE_ENABLED = "true";
   await assert.rejects(invoke(), /hosted_tools_unavailable/);
   assert.equal(calls.length, admitted);
+  // A provider failure after dispatch may still have incurred its tool fee.
+  assert.equal(dispatches, 3);
 });
 
 test("request and webhook receipts survive calendar boundaries and renew once after rolling expiry", async (t) => {

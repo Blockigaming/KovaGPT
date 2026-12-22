@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
+import * as publicModelLaunch from "../../src/lib/public-model-launch.mjs";
 import { fixtureElement, nativeControlModules } from "./native-control-bindings.mjs";
 import { notificationDeliveryStub } from "./notification-test-double.mjs";
 
@@ -91,6 +92,7 @@ export function reactFixture(path, select, options = {}) {
     },
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
+    "@/lib/public-model-launch.mjs": publicModelLaunch,
     "lucide-react": {},
     ...nativeControlModules,
     "@/components/ui/label": { Label: "label" },
@@ -99,6 +101,14 @@ export function reactFixture(path, select, options = {}) {
         success: (m) => messages.push(["success", m]),
         error: (m) => messages.push(["error", m]),
       },
+    },
+    // Password screens check new passwords against known breaches; default to clear.
+    "@/lib/breached-password.mjs": {
+      BREACHED_PASSWORD_MESSAGE:
+        "This password has appeared in a known data breach. Please choose a different one.",
+    },
+    "@/lib/breached-password-client": {
+      checkPasswordAgainstBreaches: async () => ({ status: "clear", count: 0 }),
     },
     ...options.modules,
   };

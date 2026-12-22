@@ -1,3 +1,4 @@
+import * as publicModelLaunch from "../../src/lib/public-model-launch.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as nodeCrypto from "node:crypto";
@@ -85,6 +86,7 @@ function harness(options = {}) {
     throw new Error(`Unexpected fixture RPC: ${name}`);
   };
   const modules = {
+    "@/lib/public-model-launch.mjs": publicModelLaunch,
     "node:crypto": nodeCrypto,
     "@/lib/kova-auth-crypto.server.mjs": {
       ...passwordCrypto,
@@ -265,14 +267,11 @@ test("confirmed verification stays successful when cleanup fails and never publi
             : undefined,
     });
     const response = await app.handleKovaVerification(verificationPost());
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 303);
     assert.deepEqual(names(app), ["kova_auth_consume_verification", "kova_auth_revoke_session"]);
-    const body = await response.text();
-    assert.match(body, /data-kova-notice-id="email_verified"/);
-    assert.match(body, /href="\/\?sign-in=1">Continue to sign in<\/a>/);
-    assert.ok(!body.includes(actionToken));
-    assert.doesNotMatch(body, /<script|http-equiv="refresh"/);
-    assert.equal(response.headers.has("location"), false);
+    const location = new URL(response.headers.get("location"));
+    assert.equal(location.searchParams.get("verified"), "1");
+    assert.equal(location.searchParams.get("sign-in"), "1");
     assert.equal(response.headers.has("set-cookie"), false);
     assertPrivate(response);
     assert.equal(JSON.stringify(app.logs).includes("fixture secret"), false);

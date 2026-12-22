@@ -25,8 +25,8 @@ test("brand accents remain available while the primary shell stays neutral", () 
   assert.match(lightTheme, /--surface-workspace: var\(--background\)/);
   assert.match(lightTheme, /--surface-composer: #ffffff/);
   assert.match(darkTheme, /color-scheme: dark/);
-  assert.match(darkTheme, /--background: #000000/);
-  assert.match(darkTheme, /--sidebar: #202020/);
+  assert.match(darkTheme, /--background: #191919/);
+  assert.match(darkTheme, /--sidebar: #181818/);
   assert.match(darkTheme, /--foreground: #ffffff/);
   assert.match(darkTheme, /--surface-composer: #303030/);
   assert.match(
@@ -46,11 +46,11 @@ test("keyboard focus and overflow-sensitive rich content remain usable", () => {
 test("shell removes decorative effects and keeps navigation neutral and reachable", () => {
   assert.doesNotMatch(shell, /className="kova-bg"/);
   assert.doesNotMatch(sidebar, /bg-\[var\(--kova-blue\)\]/);
-  assert.match(sidebar, /aria-hidden=\{collapsed \|\| workspaceSearchOpen \? true : undefined\}/);
-  assert.match(sidebar, /inert=\{collapsed \|\| workspaceSearchOpen \? true : undefined\}/);
+  assert.match(sidebar, /aria-hidden=\{collapsed \|\| navigationCovered \? true : undefined\}/);
+  assert.match(sidebar, /inert=\{collapsed \|\| navigationCovered \? true : undefined\}/);
   assert.match(
     sidebarStyles,
-    /\.kova-sidebar \.kova-chat-row:is\(:hover, :focus-within, \.is-active\) \.kova-chat-options\s*\{\s*opacity: 1/,
+    /\.kova-sidebar \.kova-chat-row:hover \.kova-chat-options,\s*\.kova-sidebar \.kova-chat-options:is\(:focus-visible, \[data-state="open"\]\)\s*\{\s*opacity: 1/,
   );
   assert.doesNotMatch(sidebar, /new CustomEvent\("kova-open-lens"\)/);
   assert.doesNotMatch(styles, /button\[aria-label="Open Kova Lens"\]\.fixed/);

@@ -147,7 +147,7 @@ function fixture(kind = "memory") {
     ...services,
     useUser: () => auth,
     useServerFn: (fn) => fn,
-    Route: { useParams: () => ({ projectId: props.projectId }) },
+    Route: { useSearch: () => ({}), useParams: () => ({ projectId: props.projectId }) },
     useNavigate: () => async () => {},
     // This harness executes member/memory recovery only; the actual Move focus
     // hook and its page-refresh lifetime have their own runtime coverage.

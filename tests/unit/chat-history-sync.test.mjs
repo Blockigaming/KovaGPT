@@ -11,7 +11,9 @@ import {
   applyChatHistoryPage,
   resolveChatHistoryConflict,
   restoreChatHistoryState,
+  chatHistoryHash,
 } from "../../src/lib/chat-history-state.mjs";
+import { normalizeResponseFollowups } from "../../src/lib/response-followups.mjs";
 import { createChatHistoryController } from "../../src/lib/chat-history-controller.mjs";
 import { normalizeChatHistory } from "../../src/lib/chat-history-policy.mjs";
 const OWNER = "123e4567-e89b-42d3-a456-426614174000",
@@ -95,6 +97,41 @@ test("legacy migration requires an explicit choice and Temporary chats have no o
 });
 test("legacy Pro history is accepted and normalized to Max", () => {
   assert.equal(normalizeChatHistory({ ...chat(), mode: "pro" }, OWNER).mode, "max");
+});
+test("Library generations remain attached across durable history without forcing them onto legacy references", () => {
+  const attachment = {
+    kind: "library_file",
+    name: "inventory.csv",
+    libraryItemId: OTHER,
+    libraryContentGeneration: EPOCH,
+  };
+  const value = { ...chat(), messages: [{ ...chat().messages[0], attachments: [attachment] }] };
+  assert.deepEqual(normalizeChatHistory(value, OWNER).messages[0].attachments[0], attachment);
+  const legacy = { ...attachment };
+  delete legacy.libraryContentGeneration;
+  assert.deepEqual(
+    normalizeChatHistory(
+      { ...value, messages: [{ ...value.messages[0], attachments: [legacy] }] },
+      OWNER,
+    ).messages[0].attachments[0],
+    legacy,
+  );
+  assert.throws(
+    () =>
+      normalizeChatHistory(
+        {
+          ...value,
+          messages: [
+            {
+              ...value.messages[0],
+              attachments: [{ ...attachment, libraryContentGeneration: "invalid" }],
+            },
+          ],
+        },
+        OWNER,
+      ),
+    /chat_history_invalid/,
+  );
 });
 test("history carries only bounded assistant voice receipts; speech must still verify their signature", () => {
   const receipt = `${"a".repeat(64)}.${"b".repeat(43)}`;
@@ -603,4 +640,39 @@ test("large initial history pulls stay below the deployed per-minute read allowa
   assert.equal(reads, 100);
   assert.equal(h.controller.getState().complete, true);
   assert.equal(h.statuses.at(-1).phase, "saved");
+});
+
+test("chats saved with three follow-ups before the two-suggestion limit still restore", async () => {
+  const followups = ["Show an example", "Compare the options", "Explain the risks"];
+  // Exactly what earlier clients wrote to the device: the payload and its hash
+  // both include the third suggestion.
+  const payload = {
+    ...chat(),
+    messages: [{ id: "m", role: "assistant", content: "answer", followups }],
+  };
+  const localHash = await chatHistoryHash(payload);
+  const stored = {
+    ...createChatHistoryState(OWNER),
+    epoch: EPOCH,
+    cursor: 1,
+    records: {
+      chat: {
+        id: "chat",
+        revision: 1,
+        serverHash: localHash,
+        local: payload,
+        archived: false,
+        localHash,
+        dirty: false,
+        migration: false,
+        request: null,
+        conflict: null,
+      },
+    },
+  };
+  const restored = await restoreChatHistoryState(stored, OWNER);
+  assert.deepEqual(restored.records.chat.local.messages[0].followups, followups);
+  assert.equal(restored.records.chat.localHash, localHash);
+  // Screens and newly completed replies still offer only two.
+  assert.deepEqual(normalizeResponseFollowups(followups), followups.slice(0, 2));
 });

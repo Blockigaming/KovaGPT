@@ -35,12 +35,14 @@ type PlanUsageSnapshot = {
   tier: "free" | "plus" | "pro";
   usageMultiplier?: 1 | 5;
   windows: (ReturnType<typeof chatUsageWindows>[number] & {
-    regularUsed: number;
-    thinkingUsed: number;
-    costPercentUsed: number;
+    regularUsed: number | null;
+    thinkingUsed: number | null;
+    costPercentUsed: number | null;
   })[];
 };
 export function planUsageHasNewCapacity(
   before: PlanUsageSnapshot | undefined,
   after: PlanUsageSnapshot,
 ): boolean;
+
+export function legacyFiveHourWindow(now: Date): { start: string; resetsAt: string };

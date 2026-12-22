@@ -35,7 +35,6 @@ import {
   VERSION_CONFLICT_REVIEW_DISCLOSURE,
   VERSION_CONFLICT_CHAT_ID,
   versionConflictConversation,
-  installLibraryVersionConflictSample,
   createVersionConflictReviewFixture,
 } from "./version-conflict-review-fixture.mjs";
 import {
@@ -1803,12 +1802,7 @@ export async function createFixtureSession(pkg, selection, { loadingClock } = {}
   }
   session.selection.path = path;
   if (VERSION_CONFLICT_REVIEW_SCENARIOS.includes(scenario)) {
-    const installedLibraryItem =
-      scenario === "library-version-conflict"
-        ? installLibraryVersionConflictSample(crudState.items)
-        : undefined;
     session.versionConflict = createVersionConflictReviewFixture(scenario, {
-      installedLibraryItem,
       isActive: () => session.authActive && !session.disposed,
       expectedAccessToken: syntheticSession(account, session.authIssuedAt).access_token,
     });

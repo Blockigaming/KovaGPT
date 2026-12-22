@@ -1,3 +1,6 @@
+import { DirectoryViewToggle } from "@/components/DirectoryViewToggle";
+import { ProjectPreviewDialog } from "@/components/ProjectPreviewDialog";
+import { stageFreshChatContext } from "@/lib/fresh-chat-handoff.mjs";
 import { ProjectAppearanceEditor, ProjectIcon } from "@/components/ProjectAppearanceEditor";
 import { projectAppearance, type ProjectAppearance } from "@/lib/project-appearance";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
@@ -56,11 +59,11 @@ import {
   Loader2,
   MoreHorizontal,
   Pin,
-  PinOff,
-  Copy as CopyIcon,
-  Archive,
-  ArchiveRestore,
   Pencil,
+  Eye,
+  MessageSquarePlus,
+  Link as LinkIcon,
+  Share2,
   Trash2,
   Search as SearchIcon,
   ChevronDown,
@@ -69,27 +72,26 @@ import {
 import { toast } from "sonner";
 import { publishKovaNotice } from "@/components/KovaNotificationSurface";
 import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
-import { SkeletonLine, EmptyState, ErrorState } from "@/components/states";
+import { EmptyState, ErrorState } from "@/components/states";
+import { ProjectDirectoryLoadingRows } from "@/components/DestinationLoading";
 import {
   listProjects,
   createProject,
   updateProject,
   deleteProject,
-  pinProject,
-  duplicateProject,
   listMyPendingInvites,
   acceptInvite,
   declineInvite,
   type ProjectSummary,
   type PendingInvite,
 } from "@/lib/projects.functions";
-import { moveChatToProject, setProjectArchived } from "@/lib/project-workspace.functions";
+import { moveChatToProject } from "@/lib/project-workspace.functions";
 import { ConfirmActionDialog } from "@/components/ConfirmActionDialog";
 import { usePrincipalSessionPreferences } from "@/hooks/use-principal-session-preferences";
 import {
   MAX_MANAGEMENT_QUERY_LENGTH,
   migrateProjectListPreferences,
-  parseProjectListPreferences,
+  parseProjectDirectoryPreferences,
   parseProjectOpenedHistory,
   PROJECT_LIST_STORAGE_BASE,
   type ProjectListPreferences,
@@ -112,13 +114,6 @@ export const Route = createFileRoute("/projects")({
     ],
   }),
 });
-
-// New directories open in list view. A stored preference, including a migrated
-// grid selection, remains authoritative for its principal.
-function parseProjectDirectoryPreferences(raw: string | null): ProjectListPreferences {
-  const preferences = parseProjectListPreferences(raw);
-  return raw === null ? { ...preferences, view: "list" } : preferences;
-}
 
 function ProjectsRoute() {
   const projectMatch = useMatch({
@@ -329,9 +324,6 @@ function ProjectsPage() {
   const fnDecline = useServerFn(declineInvite);
   const fnUpdate = useServerFn(updateProject);
   const fnDelete = useServerFn(deleteProject);
-  const fnPin = useServerFn(pinProject);
-  const fnDuplicate = useServerFn(duplicateProject);
-  const fnArchive = useServerFn(setProjectArchived);
   const fnMoveChat = useServerFn(moveChatToProject);
   const [dropProjectId, setDropProjectId] = useState<string | null>(null);
 
@@ -351,6 +343,20 @@ function ProjectsPage() {
     url: string;
   } | null>(null);
   const projectMenuTriggers = useRef(new Map<string, HTMLButtonElement>());
+  const [previewProject, setPreviewProject] = useState<{
+    owner: string;
+    project: ProjectSummary;
+    url: string;
+  } | null>(null);
+  const projectPreviewOrigin = useRef<typeof previewProject>(null);
+  const projectPreviewOpenRef = useRef(false);
+  projectPreviewOpenRef.current = Boolean(
+    previewProject && isLoaded && isSignedIn && previewProject.owner === userKey,
+  );
+  useEffect(() => {
+    projectPreviewOrigin.current = null;
+    setPreviewProject(null);
+  }, [isLoaded, isSignedIn, userKey]);
   const renameDialogRef = useRef<HTMLDivElement>(null);
   const renameDiscardDialogRef = useRef<HTMLDivElement>(null);
   const renameNameInputRef = useRef<HTMLInputElement>(null);
@@ -389,52 +395,72 @@ function ProjectsPage() {
     [],
   );
 
-  async function togglePin(p: ProjectSummary) {
-    const operationUserKey = userKey;
-    const next = !p.pinned_at;
-    setProjects((prev) =>
-      prev.map((x) =>
-        x.id === p.id ? { ...x, pinned_at: next ? new Date().toISOString() : null } : x,
-      ),
-    );
+  function startFreshProjectChat(p: ProjectSummary) {
+    if (
+      !isLoaded ||
+      !isSignedIn ||
+      !userKey ||
+      currentUserKeyRef.current !== userKey ||
+      p.deletion_requested_at ||
+      p.archived_at
+    )
+      return;
+    if (!stageFreshChatContext(userKey, { kind: "project", project: { id: p.id, name: p.name } })) {
+      toast.error("This project could not be attached to a new chat. Try again.");
+      return;
+    }
+    window.location.href = "/";
+  }
+  async function copyProjectLink(p: ProjectSummary) {
+    if (
+      !isLoaded ||
+      !isSignedIn ||
+      !userKey ||
+      currentUserKeyRef.current !== userKey ||
+      p.deletion_requested_at
+    )
+      return;
+    const owner = userKey;
     try {
-      await fnPin({ data: { id: p.id, pinned: next } });
-    } catch (e) {
-      if (currentUserKeyRef.current !== operationUserKey) return;
-      toast.error(e instanceof Error ? e.message : "Failed to pin");
-      void refresh();
+      await navigator.clipboard.writeText(
+        new URL(`/projects/${encodeURIComponent(p.id)}`, window.location.origin).href,
+      );
+      if (currentUserKeyRef.current === owner)
+        toast.success("Link copied. Project access is still required.");
+    } catch {
+      if (currentUserKeyRef.current === owner)
+        toast.error("The project link could not be copied. Try again.");
     }
   }
-  async function toggleArchive(p: ProjectSummary) {
-    const operationUserKey = userKey;
-    const archive = !p.archived_at;
-    setProjects((prev) =>
-      prev.map((x) =>
-        x.id === p.id ? { ...x, archived_at: archive ? new Date().toISOString() : null } : x,
-      ),
-    );
-    try {
-      await fnArchive({ data: { id: p.id, archived: archive } });
-      if (currentUserKeyRef.current !== operationUserKey) return;
-      toast.success(archive ? "Project archived" : "Project restored");
-    } catch (e) {
-      if (currentUserKeyRef.current !== operationUserKey) return;
-      toast.error(e instanceof Error ? e.message : "Failed");
-      void refresh();
-    }
+  function openProjectPreview(p: ProjectSummary) {
+    if (
+      !isLoaded ||
+      !isSignedIn ||
+      !userKey ||
+      currentUserKeyRef.current !== userKey ||
+      p.deletion_requested_at
+    )
+      return;
+    const origin = { owner: userKey, project: p, url: window.location.href };
+    projectPreviewOrigin.current = origin;
+    setPreviewProject(origin);
   }
-  async function handleDuplicate(p: ProjectSummary) {
-    const operationUserKey = userKey;
-    try {
-      const { id } = await fnDuplicate({ data: { id: p.id } });
-      if (currentUserKeyRef.current !== operationUserKey) return;
-      publishKovaNotice({ id: "project_created", title: "Project duplicated", confirmed: true });
-      void refresh();
-      await navigate({ to: "/projects/$projectId", params: { projectId: id } });
-    } catch (e) {
-      if (currentUserKeyRef.current !== operationUserKey) return;
-      toast.error(e instanceof Error ? e.message : "Failed to duplicate");
-    }
+  function shareProject(p: ProjectSummary) {
+    if (
+      !isLoaded ||
+      !isSignedIn ||
+      !userKey ||
+      currentUserKeyRef.current !== userKey ||
+      p.role !== "owner" ||
+      p.deletion_requested_at ||
+      p.archived_at
+    )
+      return;
+    void navigate({
+      to: "/projects/$projectId",
+      params: { projectId: p.id },
+      search: { section: "members" },
+    });
   }
   async function handleDelete(p: ProjectSummary) {
     const operationUserKey = userKey;
@@ -466,7 +492,13 @@ function ProjectsPage() {
   }
   function openRename(p: ProjectSummary) {
     if (!isLoaded || !isSignedIn || !userKey || currentUserKeyRef.current !== userKey) return;
-    if (renameOperationRef.current) return;
+    if (
+      renameOperationRef.current ||
+      p.role !== "owner" ||
+      p.deletion_requested_at ||
+      p.archived_at
+    )
+      return;
     renameOriginRef.current = { userKey, projectId: p.id, url: window.location.href };
     renameActiveRef.current = true;
     renameEditFocusRef.current = null;
@@ -908,6 +940,7 @@ function ProjectsPage() {
         tabIndex={-1}
         aria-labelledby="projects-title"
         aria-busy={isLoading || undefined}
+        data-project-preview-host=""
         className="kova-page kova-secondary-page kova-core-page kova-directory kova-file-directory kova-projects-page kova-project-directory spec400-management spec400-projects pb-24 lg:pb-8"
         data-project-view={view}
         data-ui-reference="claude.projects.directory"
@@ -916,15 +949,15 @@ function ProjectsPage() {
           icon={FolderKanban}
           title="Projects"
           reference="claude.projects.header"
-          readingTitle
           titleId="projects-title"
           description="Keep related chats, files, and instructions together."
           actions={
-            isSignedIn && !isLoading ? (
+            isSignedIn ? (
               <div className="kova-project-header-actions flex flex-wrap gap-2">
                 <Button
                   onClick={(event) => openCreate(event.currentTarget)}
                   className="kova-project-create"
+                  disabled={isLoading}
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   New project
@@ -1044,70 +1077,14 @@ function ProjectsPage() {
                     <SelectItem value="updated">Last modified</SelectItem>
                   </SelectContent>
                 </Select>
-                <div className="kova-file-view-toggle" role="group" aria-label="Projects view">
-                  <button
-                    type="button"
-                    className={`kova-icon-button min-h-11 ${view === "list" ? "bg-[var(--surface-selected)]" : ""}`}
-                    onClick={() => setView("list")}
-                    aria-label="List view"
-                    aria-pressed={view === "list"}
-                  >
-                    <List className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className={`kova-icon-button min-h-11 ${view === "grid" ? "bg-[var(--surface-selected)]" : ""}`}
-                    onClick={() => setView("grid")}
-                    aria-label="Grid view"
-                    aria-pressed={view === "grid"}
-                  >
-                    <Grid2X2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+                <DirectoryViewToggle view={view} onChange={setView} label="Projects view" />
               </div>
             </div>
           </div>
         )}
 
         {isLoading ? (
-          <section role="status" aria-labelledby="projects-loading-title" className="space-y-6">
-            <h2 id="projects-loading-title" className="sr-only">
-              Loading projects
-            </h2>
-            <div
-              className={
-                view === "list" ? "kova-list kova-project-file-list" : "kova-grid kova-file-grid"
-              }
-              aria-hidden="true"
-            >
-              {Array.from({ length: 6 }, (_, index) => (
-                <div
-                  key={index}
-                  className={
-                    view === "list"
-                      ? "kova-row kova-directory-row kova-project-file kova-project-file-row spec400-project-skeleton-row"
-                      : "kova-card kova-project-file"
-                  }
-                >
-                  <div className="kova-project-file-link spec400-project-skeleton-content">
-                    <span className="kova-project-folder-icon" aria-hidden="true">
-                      <Folder />
-                    </span>
-                    <div className="kova-project-file-summary">
-                      <SkeletonLine className="w-1/2" />
-                      <SkeletonLine className="mt-2 w-4/5" />
-                    </div>
-                    <div className="kova-project-file-stats">
-                      <SkeletonLine className="w-2/3" />
-                    </div>
-                    <div className="kova-project-file-date">
-                      <SkeletonLine className="w-1/3" />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+          <ProjectDirectoryLoadingRows view={view} />
         ) : !isSignedIn ? (
           <section
             className="kova-empty-state mx-auto mt-8 max-w-2xl"
@@ -1146,18 +1123,13 @@ function ProjectsPage() {
             />
           </div>
         ) : projects.length === 0 ? (
-          <EmptyState
-            icon={FolderKanban}
-            title="No projects yet"
-            description="Create a project to keep related chats, files, and instructions together."
-            tip="Create one project for each long-running goal or team workspace."
-            action={
-              <Button onClick={(event) => openCreate(event.currentTarget)}>
-                <Plus className="w-4 h-4" />
-                Create project
-              </Button>
-            }
-          />
+          <div className="kova-projects-empty">
+            <EmptyState
+              icon={FolderKanban}
+              title="No projects yet"
+              description="Create a project to keep related chats, files, and instructions together."
+            />
+          </div>
         ) : (
           (() => {
             const q = query.trim().toLowerCase();
@@ -1317,9 +1289,13 @@ function ProjectsPage() {
                   </div>
                   <div className="kova-project-file-date">
                     <span className="kova-project-date-label">Modified </span>
-                    <time dateTime={p.updated_at} title={new Date(p.updated_at).toLocaleString()}>
-                      {new Date(p.updated_at).toLocaleDateString()}
-                    </time>
+                    {Number.isFinite(Date.parse(p.updated_at)) ? (
+                      <time dateTime={p.updated_at} title={new Date(p.updated_at).toLocaleString()}>
+                        {new Date(p.updated_at).toLocaleDateString()}
+                      </time>
+                    ) : (
+                      <span aria-label="Modified date unavailable">—</span>
+                    )}
                   </div>
                 </Link>
                 <div className="kova-project-file-menu absolute top-3 right-3">
@@ -1340,62 +1316,48 @@ function ProjectsPage() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
                       <DropdownMenuItem
-                        onClick={() => togglePin(p)}
-                        disabled={
-                          p.role === "viewer" ||
-                          Boolean(p.deletion_requested_at) ||
-                          deletingProjectIds.has(p.id)
-                        }
+                        onClick={() => openProjectPreview(p)}
+                        disabled={Boolean(p.deletion_requested_at) || deletingProjectIds.has(p.id)}
                       >
-                        {p.pinned_at ? (
-                          <>
-                            <PinOff className="w-4 h-4" />
-                            Unpin
-                          </>
-                        ) : (
-                          <>
-                            <Pin className="w-4 h-4" />
-                            Pin to top
-                          </>
-                        )}
+                        <Eye className="w-4 h-4" /> Preview
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => openRename(p)}
                         disabled={
-                          p.role === "viewer" ||
+                          p.role !== "owner" ||
+                          Boolean(p.archived_at) ||
                           Boolean(p.deletion_requested_at) ||
                           deletingProjectIds.has(p.id)
                         }
                       >
-                        <Pencil className="w-4 h-4" />
-                        Rename
+                        <Pencil className="w-4 h-4" /> Rename
                       </DropdownMenuItem>
                       <DropdownMenuItem
-                        onClick={() => handleDuplicate(p)}
+                        onClick={() => startFreshProjectChat(p)}
+                        disabled={
+                          Boolean(p.archived_at) ||
+                          Boolean(p.deletion_requested_at) ||
+                          deletingProjectIds.has(p.id)
+                        }
+                      >
+                        <MessageSquarePlus className="w-4 h-4" /> Use in chat
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => void copyProjectLink(p)}
                         disabled={Boolean(p.deletion_requested_at) || deletingProjectIds.has(p.id)}
                       >
-                        <CopyIcon className="w-4 h-4" />
-                        Duplicate
+                        <LinkIcon className="w-4 h-4" /> Copy link
                       </DropdownMenuItem>
                       <DropdownMenuItem
-                        onClick={() => toggleArchive(p)}
+                        onClick={() => shareProject(p)}
                         disabled={
                           p.role !== "owner" ||
+                          Boolean(p.archived_at) ||
                           Boolean(p.deletion_requested_at) ||
                           deletingProjectIds.has(p.id)
                         }
                       >
-                        {p.archived_at ? (
-                          <>
-                            <ArchiveRestore className="w-4 h-4" />
-                            Restore
-                          </>
-                        ) : (
-                          <>
-                            <Archive className="w-4 h-4" />
-                            Archive
-                          </>
-                        )}
+                        <Share2 className="w-4 h-4" /> Share
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
@@ -1403,8 +1365,7 @@ function ProjectsPage() {
                         disabled={p.role !== "owner" || deletingProjectIds.has(p.id)}
                         className="text-foreground focus:text-foreground"
                       >
-                        <Trash2 className="w-4 h-4 text-destructive" />
-                        {p.deletion_requested_at ? "Retry deletion" : "Delete"}
+                        <Trash2 className="w-4 h-4 text-destructive" /> Delete
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -1526,8 +1487,43 @@ function ProjectsPage() {
             );
           })()
         )}
+        <div id="library-attachment-preview-dock" />
       </main>
 
+      {previewProject && isLoaded && isSignedIn && previewProject.owner === userKey ? (
+        <ProjectPreviewDialog
+          key={`${previewProject.owner}:${previewProject.project.id}`}
+          owner={previewProject.owner}
+          projectId={previewProject.project.id}
+          isCurrent={() =>
+            projectPreviewOrigin.current === previewProject &&
+            currentUserKeyRef.current === previewProject.owner &&
+            window.location.href === previewProject.url
+          }
+          onClose={() => setPreviewProject(null)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (projectPreviewOpenRef.current) return;
+            if (projectPreviewOrigin.current !== previewProject) return;
+            projectPreviewOrigin.current = null;
+            restoreDialogFocus(
+              projectMenuTriggers.current.get(previewProject.project.id),
+              previewProject.url,
+              currentUserKeyRef.current !== previewProject.owner,
+            );
+          }}
+          onShare={
+            previewProject.project.role === "owner" && !previewProject.project.archived_at
+              ? () => shareProject(previewProject.project)
+              : undefined
+          }
+          onUseInChat={
+            previewProject.project.archived_at
+              ? undefined
+              : () => startFreshProjectChat(previewProject.project)
+          }
+        />
+      ) : null}
       <Dialog open={renameVisible} onOpenChange={(open) => !open && requestRenameClose()}>
         <DialogContent
           ref={renameDialogRef}

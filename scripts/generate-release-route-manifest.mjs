@@ -91,7 +91,7 @@ for (const { file, relativeFile, route } of routeSources) {
           : route === "<root-shell>"
             ? "root_shell"
             : "application_or_authenticated";
-  const contentReview = reviewByPath.get(route);
+  const contentReview = isReviewed ? reviewByPath.get(route) : undefined;
   records.push({
     canonicalPath: route,
     resolvedCanonicalPaths,

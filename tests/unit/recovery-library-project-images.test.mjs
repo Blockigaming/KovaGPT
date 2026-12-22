@@ -4,13 +4,12 @@ import test from "node:test";
 import ts from "typescript";
 
 const read = (name) => readFileSync(new URL(`../../src/routes/${name}`, import.meta.url), "utf8");
-const images = read("images.tsx");
-const library = read("library.tsx");
-const project = read("projects.$projectId.tsx");
-const versions = readFileSync(
-  new URL("../../src/components/LibraryVersionsDialog.tsx", import.meta.url),
+const images = readFileSync(
+  new URL("../../src/components/ImageWorkspace.tsx", import.meta.url),
   "utf8",
 );
+const library = read("library.tsx");
+const project = read("projects.$projectId.tsx");
 const management = readFileSync(
   new URL("../../src/styles/spec400-management.css", import.meta.url),
   "utf8",
@@ -31,10 +30,13 @@ function dialogContents(source) {
         (attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText(ast) === "className",
       )?.initializer;
       assert.ok(
-        className && ts.isStringLiteral(className),
+        className && (ts.isStringLiteral(className) || ts.isJsxExpression(className)),
         "Preview surface has explicit geometry",
       );
-      contents.push({ className: className.text, source: node.getText(ast) });
+      contents.push({
+        className: ts.isStringLiteral(className) ? className.text : className.getText(ast),
+        source: node.getText(ast),
+      });
     }
     ts.forEachChild(node, visit);
   }
@@ -42,8 +44,8 @@ function dialogContents(source) {
   return contents;
 }
 
-function imageFixture(status, { editDraftDuringRequest = false, referenceCode } = {}) {
-  const state = { prompt: "", error: null, loading: false, history: [], notices: [] };
+function imageFixture(status, editDraftDuringRequest = false) {
+  const state = { prompt: "", error: null, loading: false, history: [] };
   const source = images.slice(
     images.indexOf("  async function generate(p:"),
     images.indexOf("  const applyPreset"),
@@ -61,7 +63,7 @@ function imageFixture(status, { editDraftDuringRequest = false, referenceCode } 
     captureResultReveal() {},
     clearResultReveal() {},
     aspectRatio: "1:1",
-    editSelection: referenceCode ? { source: { id: "owned-image" } } : null,
+    editSelection: null,
     IMAGE_GENERATION_UNAVAILABLE:
       "Image generation is temporarily unavailable. Your prompt is kept here so you can try again later.",
     setPrompt(value) {
@@ -72,10 +74,6 @@ function imageFixture(status, { editDraftDuringRequest = false, referenceCode } 
     },
     setLoading(value) {
       state.loading = value;
-    },
-    publishKovaNotice: (notice) => {
-      assert.ok(notice && typeof notice.id === "string");
-      state.notices.push(notice.id);
     },
     setLoginOpen() {},
     setLimitOpen() {},
@@ -93,7 +91,7 @@ function imageFixture(status, { editDraftDuringRequest = false, referenceCode } 
         body:
           status === 200
             ? { imageUrl: "data:image/png;base64,fixture" }
-            : { error: "Provider not configured", code: referenceCode },
+            : { error: "Provider not configured" },
       };
     },
   };
@@ -107,44 +105,27 @@ test("unavailable image generation keeps the submitted prompt and reports availa
   const { state, generate } = imageFixture(503);
   await generate("A watercolor landscape");
   assert.equal(state.prompt, "A watercolor landscape");
-  assert.match(state.error.message, /temporarily unavailable.*prompt is kept/);
-  assert.equal(state.error.referenceMissing, false);
+  assert.match(state.error, /temporarily unavailable.*prompt is kept/);
   assert.equal(state.loading, false);
   assert.deepEqual(state.history, []);
   assert.match(images, /error === IMAGE_GENERATION_UNAVAILABLE\s*\? IMAGE_GENERATION_UNAVAILABLE/);
 });
 
 test("successful image generation does not clear a newer prompt draft", async () => {
-  const { state, generate } = imageFixture(200, { editDraftDuringRequest: true });
+  const { state, generate } = imageFixture(200, true);
   await generate("First prompt");
   assert.equal(state.prompt, "My next prompt");
   assert.equal(state.history.length, 1);
 });
 
-test("an unavailable image reference preserves the edit prompt and gives one specific recovery", async () => {
-  const { state, generate } = imageFixture(409, { referenceCode: "image_reference_missing" });
-  await generate("Add a blue frame");
-  assert.equal(state.prompt, "Add a blue frame");
-  assert.equal(state.error.referenceMissing, true);
-  assert.match(state.error.message, /Choose an image from your Library/);
-  assert.deepEqual(state.notices, ["image_edit_started"]);
-
-  const other = imageFixture(409, { referenceCode: "unknown" });
-  await other.generate("Add a blue frame");
-  assert.equal(other.state.error.referenceMissing, false);
-  assert.deepEqual(other.state.notices, ["image_edit_started", "image_edit_failed"]);
-});
-
-test("Library shared preview and item/version inspectors keep bounded, padded scroll surfaces", () => {
+test("Library shared and typed file previews keep bounded, padded scroll surfaces", () => {
   const libraryContents = dialogContents(library);
-  const versionContents = dialogContents(versions);
   assert.equal(
     libraryContents.length,
     2,
     "Library retains its item and existing snapshot inspectors",
   );
   assert.doesNotMatch(library, /<ChatTrashPanel/);
-  assert.equal(versionContents.length, 1, "Version history uses its own inspector component");
   const shared = libraryContents.find((surface) => surface.className.startsWith("mx-auto gap-0"));
   assert.ok(shared, "Shared snapshots keep their centered responsive preview");
   assert.match(shared.className, /mx-auto gap-0 overflow-hidden p-0 sm:mx-0/);
@@ -153,13 +134,13 @@ test("Library shared preview and item/version inspectors keep bounded, padded sc
   assert.match(shared.source, /min-h-0 min-w-0 max-h-\[70dvh\][^"\n]*overflow-auto/);
   assert.match(shared.source, /pb-\[calc\(1rem\+env\(safe-area-inset-bottom\)\)\]/);
 
-  const item = libraryContents.find((surface) => surface.className === "spec400-library-inspector");
+  const item = libraryContents.find((surface) =>
+    surface.source.includes('"spec400-library-inspector"'),
+  );
   assert.ok(item, "Saved items use the approved viewport inspector");
-  for (const inspector of [item, versionContents[0]]) {
-    assert.equal(inspector.className, "spec400-library-inspector");
-    assert.match(inspector.source, /className="spec400-inspector-body(?:[ "])/);
-  }
-  assert.match(library, /<LibraryVersionsDialog\s/);
+  assert.match(item.source, /className="spec400-inspector-body(?:[ "])/);
+  assert.doesNotMatch(library, /LibraryVersionsDialog|Versions and replacement/);
+  assert.match(library, /<LibraryTypedPreview/);
   assert.match(
     item.source,
     /<pre className="max-w-full whitespace-pre-wrap break-words \[overflow-wrap:anywhere\]/,

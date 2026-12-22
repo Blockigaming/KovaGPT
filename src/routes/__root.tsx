@@ -1,3 +1,4 @@
+import { RouteLoading } from "@/components/RouteLoading";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -14,19 +15,34 @@ import {
 
 import appCss from "../styles.css?url";
 import { ClerkProvider } from "@/components/auth/ClerkSafe";
+import { NativeIOSAccount } from "@/components/NativeIOSAccount";
+import { CircleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
 import { Toaster } from "@/components/ui/sonner";
 import { KovaNotificationSurface, publishKovaNotice } from "@/components/KovaNotificationSurface";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/components/auth/ClerkSafe";
-import { applyThemeMode, loadThemeMode } from "@/lib/theme";
+import {
+  applyThemeMode,
+  DEFAULT_THEME_COLOR,
+  LIGHT_THEME_COLOR,
+  loadThemeMode,
+  PHONE_DARK_THEME_COLOR,
+  PHONE_THEME_QUERY,
+  syncThemeColor,
+} from "@/lib/theme";
 import { loadSettings } from "@/lib/use-nova-settings";
+import { applyReadingPreferences } from "@/lib/appearance-preferences.mjs";
 import { isPublicIndexableRoute, robotsDirectiveForRoute } from "@/lib/seo-policy.mjs";
-import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { isIOSAssistantPath, nativeKovaPlatform } from "@/lib/kova-native";
 import { installInputModality } from "@/lib/input-modality.mjs";
 import { PlatformRuntime } from "@/components/PlatformRuntime";
 import { DrawerNavigationFocus } from "@/components/DrawerNavigationFocus";
 import { AppAccountGate } from "@/components/AppAccountGate";
+import { requiresAppAccount } from "@/lib/app-access-policy.mjs";
+import { HomeChatStartup } from "@/components/HomeChatStartup";
 import { SUPABASE_BROWSER_CONFIG } from "@/integrations/supabase/config";
 
 const HYDRATION_READY_EVENT = "kova:hydrated";
@@ -44,14 +60,39 @@ const AnnouncementCampaignBridge = lazy(() =>
 // The blocking script runs after the render-blocking app stylesheet, before UI
 // markup. Change CSSOM selectors, not React-owned nodes or stylesheet text.
 // applyThemeMode restores them atomically after setting the hydrated root class.
+// The website keeps the desktop experience on every device; a native KovaGPT
+// app shell names itself in its user agent and gets the phone-app presentation
+// before first paint.
 const EARLY_THEME_BOOTSTRAP = String.raw`(() => {
+  try {
+    if (/\bKovaGPTApp\//.test(navigator.userAgent))
+      document.documentElement.setAttribute("data-kova-surface", "app");
+  } catch {}
+  // Device-only navigation preference applies before an SSR sidebar can paint.
+  // Hydrated startup surfaces switch to useSidebarPreference's current state.
+  try {
+    const sidebar = localStorage.getItem("kova-sidebar-open");
+    if (sidebar !== null && sidebar !== "1")
+      document.documentElement.setAttribute("data-kova-startup-sidebar", "closed");
+  } catch {}
   let mode = "dark";
   try {
     const stored = localStorage.getItem("kova-theme-mode");
     if (stored === "light" || stored === "dark" || stored === "system") mode = stored;
   } catch {}
-  if (!(mode === "dark" || (mode === "system" &&
-    window.matchMedia?.("(prefers-color-scheme: dark)").matches))) return;
+  const isDark = mode === "dark" || (mode === "system" &&
+    window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+  const phone = window.matchMedia?.("${PHONE_THEME_QUERY}").matches;
+  const darkColor = phone ? "${PHONE_DARK_THEME_COLOR}" : "${DEFAULT_THEME_COLOR}";
+  // Own the metadata outside React, which hydrates hoisted tags by content.
+  let chrome = document.querySelector('meta[name="theme-color"]');
+  if (!chrome) {
+    chrome = document.createElement("meta");
+    chrome.name = "theme-color";
+    document.head.append(chrome);
+  }
+  chrome.content = isDark ? darkColor : "${LIGHT_THEME_COLOR}";
+  if (!isDark) return;
 
   const changed = [];
   const visit = (rules) => {
@@ -135,6 +176,24 @@ function getActiveSeoState(matches: readonly SeoMatch[]) {
 }
 
 function NotFoundComponent() {
+  const router = useRouter();
+  const returningHome = useRef(false);
+
+  useEffect(() => {
+    if (returningHome.current || router.state.location.pathname === "/") return;
+    returningHome.current = true;
+    void router
+      .navigate({
+        to: "/",
+        replace: true,
+        state: (previous) => ({ ...previous, kovaMissingPage: true }),
+      })
+      .catch(() => {
+        // Keep the manual link available if navigation fails.
+        returningHome.current = false;
+      });
+  }, [router]);
+
   return (
     <main
       id="main-content"
@@ -213,6 +272,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { charSet: "utf-8" },
         {
           name: "viewport",
+          // The website serves the desktop experience on every device and
+          // reflows it to the real screen width; it is not zoomed out from a
+          // fixed desktop canvas. Pinch zoom stays available.
           content: "width=device-width, initial-scale=1, viewport-fit=cover",
         },
         {
@@ -221,16 +283,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             "Sec-CH-UA-Mobile, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version, Sec-CH-UA, Sec-CH-Viewport-Width, Sec-CH-DPR",
         },
         { name: "format-detection", content: "telephone=no" },
-        {
-          name: "theme-color",
-          content: "#ffffff",
-          media: "(prefers-color-scheme: light)",
-        },
-        {
-          name: "theme-color",
-          content: "#000000",
-          media: "(prefers-color-scheme: dark)",
-        },
         { name: "color-scheme", content: "light dark" },
         { name: "apple-mobile-web-app-capable", content: "yes" },
         { name: "apple-mobile-web-app-status-bar-style", content: "default" },
@@ -306,7 +358,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning data-kova-hydration="pending" aria-busy="true">
+    <html
+      lang="en"
+      suppressHydrationWarning
+      data-kova-hydration="pending"
+      data-kova-surface="web"
+      aria-busy="true"
+    >
       <head>
         <HeadContent />
         <ScriptOnce>{EARLY_THEME_BOOTSTRAP}</ScriptOnce>
@@ -403,7 +461,7 @@ function RootRouteContent() {
       location.pathname === "/" &&
       new URLSearchParams(location.searchStr).get("auth_error") === "invalid_verification",
   });
-  if (!invalidVerification) return <Outlet />;
+  if (!invalidVerification) return <DestinationOutlet />;
   return (
     <main id="main-content" tabIndex={-1} className="kova-state-screen">
       <section
@@ -430,12 +488,32 @@ function RootInputModality() {
   return null;
 }
 
+// The saved language was only applied by the sidebar, settings and public pages, so standalone
+// routes such as /team stayed in English. Starting it here covers every page; it runs once.
+function RootLocalization() {
+  useEffect(() => {
+    void import("@/lib/localization").then((module) => module.startLocalization());
+  }, []);
+  return null;
+}
+
 function RootThemeManager() {
   const { isLoaded, user } = useUser();
   const userKey = user?.id ?? null;
 
   useLayoutEffect(() => {
     applyThemeMode(loadThemeMode());
+    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    const syncSystemTheme = () => {
+      if (loadThemeMode() === "system") applyThemeMode("system");
+    };
+    scheme.addEventListener("change", syncSystemTheme);
+    const phoneTheme = window.matchMedia(PHONE_THEME_QUERY);
+    phoneTheme.addEventListener("change", syncThemeColor);
+    return () => {
+      scheme.removeEventListener("change", syncSystemTheme);
+      phoneTheme.removeEventListener("change", syncThemeColor);
+    };
   }, []);
 
   useEffect(() => {
@@ -446,16 +524,62 @@ function RootThemeManager() {
       migrateLegacyGuest: userKey === null,
     });
     applyThemeMode(userKey === null ? loadThemeMode() : (loaded.mode ?? "dark"));
+    // Text size, font, accent and density were only applied by the home and
+    // settings pages, so opening any other page directly ignored them.
+    applyReadingPreferences(document.documentElement, loaded);
   }, [isLoaded, userKey]);
 
   return null;
 }
 
+function DestinationOutlet() {
+  const [isIOSApp, setIsIOSApp] = useState(false);
+  useLayoutEffect(() => {
+    setIsIOSApp(nativeKovaPlatform() === "ios");
+  }, []);
+  const changingPage = useRouterState({
+    select: (state) =>
+      state.status === "pending" &&
+      Boolean(
+        state.resolvedLocation && state.location.pathname !== state.resolvedLocation.pathname,
+      ),
+  });
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  if (isIOSApp && !isIOSAssistantPath(pathname)) {
+    return (
+      <main id="main-content" className="kova-state-screen">
+        <section className="kova-state-panel" aria-labelledby="ios-workspace-title">
+          <h1 id="ios-workspace-title">This page is available on the web</h1>
+          <p>Return to your KovaGPT assistant workspace.</p>
+          <Link to="/" className="kova-state-primary">
+            Return to chat
+          </Link>
+        </section>
+      </main>
+    );
+  }
+  return changingPage ? (
+    <RouteLoading pathname={pathname} />
+  ) : (
+    <AppAccountGate>
+      <Outlet />
+    </AppAccountGate>
+  );
+}
+
 function RootComponent() {
+  useKeyboardViewport();
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const home = pathname === "/";
   return (
-    <ClerkProvider>
-      <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>
+      <ClerkProvider
+        phonePendingSurface={home ? <HomeChatStartup /> : undefined}
+        pendingSurface={home ? undefined : <RouteLoading pathname={pathname} />}
+        blockWhileCheckingAccount={requiresAppAccount(pathname)}
+      >
+        <NativeIOSAccount />
         <a
           href="#main-content"
           className="sr-only fixed left-3 top-3 z-[100] rounded-md bg-background px-3 py-2 text-sm font-medium text-foreground shadow-lg focus:not-sr-only focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -464,14 +588,32 @@ function RootComponent() {
         </a>
         <DrawerNavigationFocus />
         <RootInputModality />
+        <RootLocalization />
         <RootThemeManager />
         <PlatformRuntime />
-        <AppAccountGate>
-          <RootRouteContent />
-        </AppAccountGate>
+        <RootRouteContent />
         <Toaster />
+        <MissingPageNotice />
         <RootNotificationCenter />
-      </QueryClientProvider>
-    </ClerkProvider>
+      </ClerkProvider>
+    </QueryClientProvider>
   );
+}
+
+function MissingPageNotice() {
+  const { isLoaded } = useUser();
+  const pathname = useRouterState({ select: (state) => state.resolvedLocation?.pathname });
+
+  useEffect(() => {
+    if (!isLoaded || pathname !== "/" || window.history.state?.kovaMissingPage !== true) return;
+    window.history.replaceState({ ...window.history.state, kovaMissingPage: false }, "");
+    toast("Sorry, this page doesn’t exist!", {
+      id: "missing-page",
+      description: "You’re back on the KovaGPT home page.",
+      icon: <CircleAlert aria-hidden="true" />,
+      duration: 6_000,
+    });
+  }, [isLoaded, pathname]);
+
+  return null;
 }

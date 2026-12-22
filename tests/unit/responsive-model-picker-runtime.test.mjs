@@ -24,7 +24,6 @@ function fixture(initial = {}) {
     ...initial,
   };
   const changes = [];
-  const notices = [];
   const frames = [];
   const focused = [];
   const f = reactFixture(
@@ -41,9 +40,6 @@ function fixture(initial = {}) {
       }),
     {
       modules: {
-        "@/components/KovaNotificationSurface": {
-          publishKovaNotice: (notice) => notices.push(notice.id),
-        },
         "@/lib/modes": {
           MODES: modes,
           isModeAllowedForTier,
@@ -79,7 +75,6 @@ function fixture(initial = {}) {
     ...f,
     config,
     changes,
-    notices,
     focused,
     trigger,
     open() {
@@ -97,9 +92,9 @@ function fixture(initial = {}) {
   };
 }
 
-for (const [placement, side] of [
-  ["composer", "top"],
-  ["topbar", "bottom"],
+for (const [placement, alignment] of [
+  ["composer", "end"],
+  ["topbar", "start"],
 ]) {
   test(`${placement}: desktop choices use the portalled, collision-aware shared popover`, async () => {
     const f = fixture({ placement });
@@ -109,8 +104,8 @@ for (const [placement, side] of [
     const content = f.find("popover-content");
     assert.equal(content.props.role, "dialog");
     assert.equal(content.props["aria-label"], "Choose response effort");
-    assert.equal(content.props.side, side);
-    assert.equal(content.props.align, "start");
+    assert.equal(content.props.side, "bottom");
+    assert.equal(content.props.align, alignment);
     assert.equal(content.props.collisionPadding, 12);
     assert.equal(content.props.id, f.trigger().props["aria-controls"]);
     assert.doesNotMatch(content.props.className, /absolute|bottom-full|top-full/);
@@ -160,7 +155,6 @@ test("choosing a paid option preserves its route ID, closes the picker and resto
   await f.flush();
   f.runFrames();
   assert.deepEqual(f.changes, ["thinking"]);
-  assert.deepEqual(f.notices, ["mode_changed"]);
   assert.equal(f.find("popover").props.open, false);
   assert.equal(f.trigger().props["aria-label"], "Choose response effort: Medium");
   assert.deepEqual(
@@ -229,5 +223,17 @@ test("signed-in Free keeps Default and Thinking switchable and resets a stale pa
   await f.flush();
   assert.equal(toggle().props["aria-pressed"], false);
   assert.deepEqual(f.changes, ["instant", "thinking", "instant"]);
-  assert.deepEqual(f.notices, ["mode_changed", "mode_changed"]);
+});
+
+test("a desktop-width touch screen uses the desktop model popover", async () => {
+  const f = fixture();
+  f.config.interaction = "touch";
+  await f.flush();
+  f.open();
+  await f.flush();
+  assert.equal(f.find("popover").props.open, true);
+  assert.equal(
+    f.nodes().some((node) => node.type === "mobile-sheet"),
+    false,
+  );
 });

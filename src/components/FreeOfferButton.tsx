@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
+import { useIOSApp } from "@/hooks/use-ios-app";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { getFreeOfferEligibility } from "@/lib/free-offer-eligibility.functions";
 import { publishKovaNotice } from "@/components/KovaNotificationSurface";
@@ -56,7 +57,8 @@ export function FreeOfferButton({
   const price = CAPABILITY_REGISTRY.plans.plus.monthlyPriceUsd;
   const { user, isLoaded, isSignedIn } = useUser();
   const compact = useSyncExternalStore(subscribeToLayout, readLayout, readServerLayout);
-  const visible = narrow === undefined || narrow === compact;
+  const isIOSApp = useIOSApp();
+  const visible = !isIOSApp && (narrow === undefined || narrow === compact);
   const ownerRef = useRef<string | null>(null);
   ownerRef.current = visible && isLoaded && isSignedIn ? (user?.id ?? null) : null;
   const attemptRef = useRef<symbol | null>(null);

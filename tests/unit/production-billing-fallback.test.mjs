@@ -104,6 +104,7 @@ function fixture({
     "requireMonthlyIntroReadiness",
     "createStripeClient",
     "parseAllowedBillingPortalUrl",
+    "appleStoreSubscriptionSummary",
     `${code};return {getSubscriptionSummary,createPortalSession}`,
   )(
     builder,
@@ -135,6 +136,12 @@ function fixture({
       },
     }),
     parseAllowedBillingPortalUrl,
+    async (admin, userId) => {
+      assert.equal(admin, client);
+      assert.equal(userId, "owner-uuid");
+      // These existing Stripe scenarios have no Apple subscription.
+      return null;
+    },
   );
   return {
     calls,

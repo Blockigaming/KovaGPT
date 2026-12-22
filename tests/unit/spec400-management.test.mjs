@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import {
+  parseProjectDirectoryPreferences,
   parseProjectListPreferences,
   parseScheduledTaskListPreferences,
 } from "../../src/lib/management-list-preferences.mjs";
@@ -140,22 +141,9 @@ test("project directory keeps real sorting, access metadata and principal-scoped
   assert.doesNotMatch(projects, /\bp\.(?:chat_count|file_count)\b/);
 });
 test("new project directories default to list without overriding saved or migrated views", () => {
-  const tree = ts.createSourceFile(
-    "projects.tsx",
-    projects,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX,
-  );
-  const declaration = tree.statements.find(
-    (node) =>
-      ts.isFunctionDeclaration(node) && node.name?.text === "parseProjectDirectoryPreferences",
-  );
-  assert.ok(declaration);
-  const code = ts.transpileModule(`return (${declaration.getText(tree)});`, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const parse = new Function("parseProjectListPreferences", code)(parseProjectListPreferences);
+  // Loading and the destination now import one parser, so verify the exported
+  // behavior directly instead of extracting a route-local implementation.
+  const parse = parseProjectDirectoryPreferences;
   assert.deepEqual(parse(null), { ...parseProjectListPreferences(null), view: "list" });
   for (const view of ["grid", "list"]) {
     const saved = { query: "Private project", sort: "name", scope: "owned", archived: true, view };
@@ -164,13 +152,31 @@ test("new project directories default to list without overriding saved or migrat
   // Existing legacy/canonical records without a view preserve the shared parser's default.
   const migrated = JSON.stringify({ query: "Existing", sort: "updated", scope: "shared" });
   assert.deepEqual(parse(migrated), parseProjectListPreferences(migrated));
+  assert.deepEqual(parse("{malformed"), parseProjectListPreferences("{malformed"));
+  assert.deepEqual(
+    parse(
+      JSON.stringify({
+        query: 7,
+        sort: "invalid",
+        scope: "anyone",
+        archived: "true",
+        view: "cards",
+        projectData: "discard",
+      }),
+    ),
+    { query: "", sort: "opened", scope: "all", archived: false, view: "grid" },
+  );
+  assert.match(
+    source("src/components/DestinationLoading.tsx"),
+    /view=\{\s*parseProjectDirectoryPreferences\([\s\S]*?\)\.view/,
+  );
 });
 test("project details retain association and explicitly save instructions", () => {
   const primaryTabs = [
-    '<TabsTrigger value="chats">Chats</TabsTrigger>',
-    '<TabsTrigger value="files">Files</TabsTrigger>',
-    '<TabsTrigger value="context">Context</TabsTrigger>',
-  ].map((tab) => project.indexOf(tab));
+    '<TabsTrigger className="rounded-full" value="chats">Chats</TabsTrigger>',
+    '<TabsTrigger className="rounded-full" value="files">Files</TabsTrigger>',
+    '<TabsTrigger className="rounded-full" value="context">Context</TabsTrigger>',
+  ].map((tab) => project.replace(/>\s+|\s+</g, (match) => match.trim()).indexOf(tab));
   assert.ok(primaryTabs.every((offset) => offset >= 0));
   assert.ok(primaryTabs[0] < primaryTabs[1] && primaryTabs[1] < primaryTabs[2]);
   assert.match(project, /aria-label="More project tools"/);
@@ -217,7 +223,7 @@ test("Library defaults to List and filters one existing collection", () => {
   assert.match(library, /not select the entire Library/);
   assert.match(library, /References unavailable/);
   assert.doesNotMatch(library, /<ChatTrashPanel|<LibraryFolderOrganizer/);
-  assert.match(library, /Rename saved title/);
+  assert.match(library, /<LibraryRenameDialog/);
   assert.doesNotMatch(library, /Chat Trash/);
   assert.match(library, /permanentlyDeleteChat/);
 });

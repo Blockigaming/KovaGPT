@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loose } from "@/lib/supabase-loose";
 import type { Database } from "@/integrations/supabase/types";
 import type { BillingTier } from "@/lib/billing-plans";
+import { refreshAppleEntitlements } from "@/lib/apple-store.server";
 
 export class BillingEntitlementUnavailableError extends Error {
   readonly code = "billing_entitlement_unavailable";
@@ -22,6 +23,7 @@ async function resolveTier(
 ): Promise<BillingTier> {
   let result: { data: unknown; error: unknown };
   try {
+    await refreshAppleEntitlements(supabaseAdmin, userId);
     result = await loose(supabaseAdmin)
       .rpc(routine, { _user_id: userId })
       .abortSignal(AbortSignal.timeout(10_000));

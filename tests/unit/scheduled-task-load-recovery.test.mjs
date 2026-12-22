@@ -60,6 +60,7 @@ function renderList(state = {}) {
     DropdownMenuItem: "menu-item",
     DropdownMenuSeparator: "menu-separator",
     ScheduledTaskLastRun: "last-run",
+    ScheduledTaskLoadingRows: "task-loading-rows",
     runPreviews: {},
     pendingTaskIds: new Set(),
     taskFeedback: {},

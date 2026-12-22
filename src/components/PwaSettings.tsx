@@ -19,6 +19,19 @@ import {
   subscribeInstallPrompt,
   promptPwaInstall,
 } from "@/lib/pwa/install";
+import {
+  androidTaskPushEnabled,
+  clearAndroidTaskPush,
+  enableAndroidTaskPush,
+} from "@/lib/pwa/android-device";
+import {
+  APPLE_TASK_PUSH_CHANGED,
+  appleTaskPushEnabled,
+  appleNotificationPermission,
+  clearAppleTaskPush,
+  enableAppleTaskPush,
+} from "@/lib/pwa/apple-device";
+import { nativeKovaPlatform, sendNativeKovaMessage } from "@/lib/kova-native";
 type Status = {
   ready: boolean;
   publicKey: string | null;
@@ -27,12 +40,173 @@ type Status = {
   devices: { id: string; revision: number; createdAt: string }[];
 };
 export function PwaSettings({ ownerId }: { ownerId: string | null }) {
+  const platform = useSyncExternalStore(noNativeSubscription, nativeKovaPlatform, noNativePlatform);
+  if (platform) {
+    return (
+      <section
+        className="space-y-3 rounded-lg border border-border p-4"
+        aria-label="Native app settings"
+      >
+        <h4 className="text-sm font-medium">Native app settings</h4>
+        <p className="text-xs text-muted-foreground">
+          Use your device’s authentication to lock KovaGPT when you leave the app.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={() => sendNativeKovaMessage({ action: "device-lock" })}
+          >
+            Change device lock
+          </Button>
+          {platform === "android" && (
+            <Button
+              variant="outline"
+              onClick={() => sendNativeKovaMessage({ action: "notifications" })}
+            >
+              Notification settings
+            </Button>
+          )}
+        </div>
+        {platform === "android" && ownerId && (
+          <AndroidTaskNotificationSettings key={ownerId} ownerId={ownerId} />
+        )}
+        {platform === "ios" && ownerId && (
+          <AppleTaskNotificationSettings key={ownerId} ownerId={ownerId} />
+        )}
+      </section>
+    );
+  }
   return <DeviceSettings key={ownerId ?? "signed-out"} ownerId={ownerId} />;
 }
+function AppleTaskNotificationSettings({ ownerId }: { ownerId: string }) {
+  const [enabled, setEnabled] = useState(() => appleTaskPushEnabled(ownerId));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    const refresh = () => {
+      void appleNotificationPermission()
+        .then((permission) => {
+          if (mounted.current)
+            setEnabled(appleTaskPushEnabled(ownerId) && permission === "granted");
+        })
+        .catch(() => {});
+    };
+    const reset = (event: Event) => {
+      if (!isPrincipalBrowserStorageClearedEvent(event, ownerId)) return;
+      pending.current?.abort();
+      setEnabled(false);
+    };
+    refresh();
+    window.addEventListener(APPLE_TASK_PUSH_CHANGED, refresh);
+    window.addEventListener("kova-native-foreground", refresh);
+    window.addEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, reset);
+    return () => {
+      mounted.current = false;
+      pending.current?.abort();
+      window.removeEventListener(APPLE_TASK_PUSH_CHANGED, refresh);
+      window.removeEventListener("kova-native-foreground", refresh);
+      window.removeEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, reset);
+    };
+  }, [ownerId]);
+  async function change() {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setError("");
+    try {
+      if (enabled) await clearAppleTaskPush(ownerId);
+      else await enableAppleTaskPush(ownerId, controller.signal);
+      if (mounted.current && !controller.signal.aborted) setEnabled(appleTaskPushEnabled(ownerId));
+    } catch (error) {
+      if (mounted.current && !controller.signal.aborted)
+        setError(error instanceof Error ? error.message : "Could not change task notifications.");
+    } finally {
+      if (pending.current === controller) pending.current = null;
+      if (mounted.current) setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-2">
+      <Button variant="outline" disabled={busy} onClick={() => void change()}>
+        {enabled ? "Disable task notifications" : "Enable task notifications"}
+      </Button>
+      <p className="text-xs text-muted-foreground">
+        Get notified when a scheduled task has an update. Notification previews keep your task
+        content private.
+      </p>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+function AndroidTaskNotificationSettings({ ownerId }: { ownerId: string }) {
+  const [enabled, setEnabled] = useState(() => androidTaskPushEnabled(ownerId));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const reset = (event: Event) => {
+      if (!isPrincipalBrowserStorageClearedEvent(event, ownerId)) return;
+      pending.current?.abort();
+      setEnabled(false);
+    };
+    window.addEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, reset);
+    return () => {
+      pending.current?.abort();
+      window.removeEventListener(PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT, reset);
+    };
+  }, [ownerId]);
+  async function change() {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setError("");
+    try {
+      if (enabled) await clearAndroidTaskPush(ownerId);
+      else await enableAndroidTaskPush(ownerId, controller.signal);
+      if (!controller.signal.aborted) setEnabled(!enabled);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setError(error instanceof Error ? error.message : "Could not change task notifications.");
+      }
+    } finally {
+      pending.current = null;
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-2">
+      <Button variant="outline" disabled={busy} onClick={() => void change()}>
+        {enabled ? "Disable task notifications" : "Enable task notifications"}
+      </Button>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+function noNativeSubscription() {
+  return () => {};
+}
+function noNativePlatform() {
+  return null;
+}
+
 function DeviceSettings({ ownerId }: { ownerId: string | null }) {
   const canInstall = useSyncExternalStore(subscribeInstallPrompt, canPromptInstall, noServerPrompt);
   const [status, setStatus] = useState<Status | null>(null),
     [binding, setBinding] = useState<PushDeviceBinding | null>(null),
+    [deviceReady, setDeviceReady] = useState(false),
     [permission, setPermission] = useState<NotificationPermission | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null);
@@ -75,12 +249,10 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
     setBusy(true);
     setError(null);
     try {
-      await setPwaOwner(ownerId);
-      next.signal.throwIfAborted();
-      const [value, local] = await Promise.all([
-        pushApi(ownerId, next.signal),
-        pwaMessage({ type: "BINDING", ownerId }, next.signal),
-      ]);
+      const localBinding = setPwaOwner(ownerId)
+        .then(() => pwaMessage({ type: "BINDING", ownerId }, next.signal))
+        .catch(() => null);
+      const [value, local] = await Promise.all([pushApi(ownerId, next.signal), localBinding]);
       const state = value as unknown as Status;
       if (
         typeof state.ready !== "boolean" ||
@@ -91,13 +263,15 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
         throw Error("invalid state");
       if (current !== generation.current) return;
       setStatus(state);
-      setBinding((local.binding as PushDeviceBinding | null) ?? null);
+      setDeviceReady(local !== null);
+      setBinding((local?.binding as PushDeviceBinding | null) ?? null);
       setQuiet(Boolean(state.quietHours));
       setStart(state.quietHours?.start ?? "22:00");
       setEnd(state.quietHours?.end ?? "07:00");
     } catch {
       if (current === generation.current) {
         setStatus(null);
+        setDeviceReady(false);
         setBinding(null);
         setError("Notification settings could not be loaded.");
       }
@@ -117,6 +291,9 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
     const reset = (event: Event) => {
       if (ownerId && isPrincipalBrowserStorageClearedEvent(event, ownerId)) {
         invalidate();
+        busyRef.current = false;
+        setBusy(false);
+        setDeviceReady(false);
         setBinding(null);
         setStatus(null);
       }
@@ -141,7 +318,7 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
     controller.current = next;
     try {
       if (action === "enable") {
-        if (!status.ready || !status.publicKey) throw Error("Push is not enabled.");
+        if (!deviceReady || !status.ready || !status.publicKey) throw Error("Push is not enabled.");
         if (Notification.permission === "default") {
           publishKovaNotice({
             id: "notifications_permission",
@@ -208,9 +385,9 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
       className="space-y-3 rounded-lg border border-border p-4"
       aria-labelledby="pwa-settings-title"
     >
-      <h4 id="pwa-settings-title" className="text-sm font-medium">
+      <h3 id="pwa-settings-title" className="text-sm font-medium">
         Installed app and browser notifications
-      </h4>
+      </h3>
       <p className="text-xs text-muted-foreground">
         Use your browser’s Install app or Add to Home Screen command. Installation does not cache
         your private chats or documents.
@@ -238,11 +415,21 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
       ) : (
         <>
           {error && (
-            <p role="alert" className="text-sm">
+            <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
           )}
-          {!status?.ready && (
+          {busy && !status && (
+            <p role="status" className="text-sm">
+              Loading notification settings…
+            </p>
+          )}
+          {status && !deviceReady && (
+            <p role="status" className="text-sm">
+              This browser’s subscription could not be checked. Select Refresh to try again.
+            </p>
+          )}
+          {status && !status.ready && (
             <p className="text-sm">Browser notification delivery is not currently enabled.</p>
           )}
           {permission === "denied" ? (
@@ -251,11 +438,11 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
               for KovaGPT and change Notifications to Allow, if available. Then return here or
               choose Refresh. KovaGPT cannot change this permission for you.
             </p>
-          ) : permission === "default" ? (
+          ) : status?.ready && deviceReady && permission === "default" ? (
             <p className="text-xs text-muted-foreground">
               Choose Enable browser notifications to ask this browser for permission.
             </p>
-          ) : permission === "granted" && !binding ? (
+          ) : status?.ready && deviceReady && permission === "granted" && !binding ? (
             <p className="text-xs text-muted-foreground">
               Your browser allows notifications. Choose Enable browser notifications to subscribe
               this browser.
@@ -271,6 +458,7 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
               disabled={
                 busy ||
                 !status?.ready ||
+                !deviceReady ||
                 permission === null ||
                 permission === "denied" ||
                 (Boolean(binding) && permission === "granted")
@@ -279,14 +467,16 @@ function DeviceSettings({ ownerId }: { ownerId: string | null }) {
             >
               Enable browser notifications
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy || !binding}
-              onClick={() => void act("disable")}
-            >
-              Turn off on this browser
-            </Button>
+            {binding && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void act("disable")}
+              >
+                Turn off on this browser
+              </Button>
+            )}
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => void load()}>
               Refresh
             </Button>

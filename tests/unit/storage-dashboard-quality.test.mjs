@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as principal from "../../src/lib/principal-browser-storage.mjs";
 import {
@@ -132,6 +133,13 @@ function storageServer({
     "src/lib/billing-entitlement.server.ts",
     {
       "@/lib/supabase-loose": { loose: (client) => client },
+      "@/lib/apple-store.server": {
+        refreshAppleEntitlements: async (client, userId) => {
+          assert.equal(client, admin);
+          assert.equal(userId, "current-owner");
+          // There are no Apple subscriptions to refresh in these storage cases.
+        },
+      },
     },
     { AbortSignal },
   );
@@ -327,4 +335,14 @@ test("shared Progress passes its actual value and accessible label to the Radix 
   assert.equal(root.props["aria-valuetext"], "37 of 100");
   assert.equal(root.props.children.props.style.transform, "translateX(-63%)");
   assert.equal(Progress({ value: 0 }).props.value, 0);
+});
+
+test("Storage usage heading and its refresh button share one center line", () => {
+  const dashboard = readFileSync(
+    new URL("../../src/components/StorageDashboard.tsx", import.meta.url),
+    "utf8",
+  );
+  const header = dashboard.slice(0, dashboard.indexOf("Storage usage</h3>"));
+  const row = header.slice(header.lastIndexOf('<div className="mb-4'));
+  assert.match(row, /^<div className="mb-4 flex flex-wrap items-center justify-between gap-3">/);
 });

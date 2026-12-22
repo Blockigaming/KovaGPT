@@ -8,16 +8,22 @@ test("settings wait for an authenticated principal and never render stale accoun
   const [home, root, images, shell, hook] = await Promise.all([
     read("src/routes/index.tsx"),
     read("src/routes/__root.tsx"),
-    read("src/routes/images.tsx"),
+    read("src/components/ImageWorkspace.tsx"),
     read("src/components/AppShell.tsx"),
     read("src/lib/use-nova-settings.ts"),
   ]);
 
   assert.doesNotMatch(home, /useState\([^\n]*loadSettings\(null/);
-  assert.match(
-    home,
-    /if \(!isLoaded\) \{[\s\S]{0,100}setConversationState\(\{ principal: null, items: \[\] \}\)/,
+  const principalReset = home.slice(
+    home.indexOf("// Initialize the account and reset the outgoing draft"),
+    home.indexOf("const loaded = loadSettings(userKey, { migrateLegacyGuest:"),
   );
+  assert.match(principalReset, /setPublicModelLaunch\(null\)/);
+  const unresolved = principalReset.match(/if \(!isLoaded\) \{([\s\S]*?)\n\s*return;\n\s*\}/)?.[1];
+  assert.ok(unresolved, "unresolved auth must return before loading account data");
+  assert.match(unresolved, /setInitializedPrincipal\(null\)/);
+  assert.match(unresolved, /setConversationState\(\{ principal: null, items: \[\] \}\)/);
+  assert.match(unresolved, /setSettingsPrincipal\(null\)/);
   assert.match(home, /loadSettings\(userKey, \{ migrateLegacyGuest: userKey === null \}\)/);
 
   assert.match(root, /applyThemeMode\(loadThemeMode\(\)\)/);
@@ -64,7 +70,7 @@ test("account, memory, and local-device deletion keep their storage scopes disti
   const [settings, home, images, policy] = await Promise.all([
     read("src/components/SettingsDialog.tsx"),
     read("src/routes/index.tsx"),
-    read("src/routes/images.tsx"),
+    read("src/components/ImageWorkspace.tsx"),
     read("src/lib/account-lifecycle-policy.mjs"),
   ]);
 
@@ -129,10 +135,17 @@ test("account, memory, and local-device deletion keep their storage scopes disti
   );
   assert.doesNotMatch(settings, /localStorage\.setItem\("kova-(?:workspace-defaults-v1|location)"/);
 
-  assert.match(
-    home,
-    /onClearAll=\{\(\) => \{[\s\S]{0,160}storageGenerationRef\.current \+= 1[\s\S]{0,700}setConversationState\(\{ principal: storagePrincipal, items: \[\] \}\);[\s\S]{0,300}setSettingsPrincipal\(storagePrincipal\)[\s\S]{0,320}setEditingMessage\(null\)/,
+  const clearChat = home.match(/onClearAll=\{\(\) => \{([\s\S]+?)\}\}\s+onOpenHelp=/)?.[1];
+  assert.ok(clearChat, "Settings must reset the active workspace after clearing local data");
+  const advanceGeneration = clearChat.indexOf("storageGenerationRef.current += 1");
+  const clearConversations = clearChat.indexOf(
+    "setConversationState({ principal: storagePrincipal, items: [] });",
   );
+  assert.ok(advanceGeneration >= 0 && clearConversations > advanceGeneration);
+  assert.match(clearChat, /readingPositionsRef\.current = new Map\(\)/);
+  assert.match(clearChat, /attachmentDraftsRef\.current\.clear\(\)/);
+  assert.match(clearChat, /setSettingsPrincipal\(storagePrincipal\)/);
+  assert.match(clearChat, /setEditingMessage\(null\)/);
   assert.match(images, /isPrincipalBrowserStorageClearedEvent\(event, userKey\)/);
   assert.doesNotMatch(images, /startsWith\("nova-gpt-conversations"\)/);
 });

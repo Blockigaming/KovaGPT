@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
+import * as kovaNative from "../../src/lib/kova-native.ts";
 import { fixtureElement, nativeControlModules } from "./native-control-bindings.mjs";
 import { notificationDeliveryStub } from "./notification-test-double.mjs";
 import * as checkoutNoticePolicy from "../../src/lib/checkout-notice-policy.mjs";
@@ -31,6 +32,7 @@ export function loadUiModule(path, dependencies, globals = {}) {
     require(id) {
       if (id === "react/jsx-runtime") return jsxRuntime;
       if (Object.hasOwn(dependencies, id)) return dependencies[id];
+      if (id === "@/lib/kova-native") return kovaNative;
       if (id === "@/components/KovaNotificationSurface") return notificationDeliveryStub;
       if (id === "@/lib/checkout-notice-policy.mjs") return checkoutNoticePolicy;
       if (Object.hasOwn(nativeControlModules, id)) return nativeControlModules[id];

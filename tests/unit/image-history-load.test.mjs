@@ -18,19 +18,16 @@ test("clearing device history rejects an already pending read and releases its b
   let visible = ["old"];
   const pending = guard.load(
     () => read.promise,
-    (snapshot) => {
-      visible = snapshot.items;
+    (items) => {
+      visible = items;
     },
   );
   guard.invalidate();
   visible = [];
-  read.resolve({
-    items: [
-      { imageUrl: "blob:private-old", objectUrl: true },
-      { imageUrl: "https://example.com/image.png" },
-    ],
-    storageVerified: true,
-  });
+  read.resolve([
+    { imageUrl: "blob:private-old", objectUrl: true },
+    { imageUrl: "https://example.com/image.png" },
+  ]);
   await pending;
   assert.deepEqual(visible, []);
   assert.deepEqual(revoked, ["blob:private-old"]);
@@ -44,25 +41,19 @@ test("an old account read cannot overwrite a newer account history", async (t) =
   let visible = [];
   const pending = guard.load(
     () => old.promise,
-    (snapshot) => {
-      visible = snapshot;
+    (items) => {
+      visible = items;
     },
   );
   guard.invalidate();
-  const current = {
-    items: [{ imageUrl: "blob:current", objectUrl: true }],
-    storageVerified: false,
-  };
+  const current = [{ imageUrl: "blob:current", objectUrl: true }];
   await guard.load(
     async () => current,
-    (snapshot) => {
-      visible = snapshot;
+    (items) => {
+      visible = items;
     },
   );
-  old.resolve({
-    items: [{ imageUrl: "blob:previous", objectUrl: true }],
-    storageVerified: true,
-  });
+  old.resolve([{ imageUrl: "blob:previous", objectUrl: true }]);
   await pending;
   assert.deepEqual(visible, current);
   assert.deepEqual(revoked, ["blob:previous"]);

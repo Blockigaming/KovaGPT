@@ -51,6 +51,7 @@ function billingFixture(kind) {
   let calls = 0;
   const dependencies = {
     open: true,
+    nativeKovaPlatform: () => null,
     loggedIn: true,
     portalLoading: false,
     subscriptionLoading: false,

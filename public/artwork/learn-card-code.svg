@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300">
+  <title>Code - Kova learning artwork</title>
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#081943"/><stop offset=".56" stop-color="#154bc6"/><stop offset="1" stop-color="#5672ff"/></linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#5672ff"/><stop offset=".36" stop-color="#154bc6"/><stop offset=".72" stop-color="#1ee2d3"/><stop offset="1" stop-color="#d5fcff"/></linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d5fcff"/><stop offset=".42" stop-color="#1ee2d3"/><stop offset="1" stop-color="#154bc6"/></linearGradient>
+    <radialGradient id="orb" cx=".27" cy=".22" r=".85"><stop stop-color="#d5fcff"/><stop offset=".4" stop-color="#1ee2d3"/><stop offset="1" stop-color="#154bc6"/></radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="44"/></filter>
+    <clipPath id="canvas"><rect width="720" height="300"/></clipPath>
+  </defs>
+  <g clip-path="url(#canvas)">
+    <rect width="720" height="300" fill="url(#base)"/>
+    <g filter="url(#soft)" opacity=".75"><ellipse cx="110" cy="34" rx="190" ry="115" fill="#1ee2d3"/><ellipse cx="623" cy="244" rx="180" ry="125" fill="#5672ff"/><ellipse cx="425" cy="20" rx="155" ry="72" fill="#d5fcff" opacity=".55"/></g>
+    <g transform="translate(362 144) rotate(15)"><path d="M-214 70 -26 -114 215 -60 34 122Z" fill="url(#ribbon)"/><path d="M-26 -114 34 122 -214 70Z" fill="#1ee2d3" opacity=".76"/><path d="M-26 -114 215 -60 34 122Z" fill="url(#fold)"/><path d="M-214 70 34 122 80 181 -167 132Z" fill="#081943" opacity=".6"/><path d="M34 122 215 -60 261 -1 80 181Z" fill="#5672ff" opacity=".85"/><path d="M-26 -114 34 122 215 -60 M-214 70 34 122" stroke="#d5fcff" stroke-width="1.7" opacity=".65" fill="none"/></g><path d="M-70 232 244 18 309 39 -10 294Z" fill="#5672ff" opacity=".38"/><path d="M492 220 720 -18 773 45 541 286Z" fill="#1ee2d3" opacity=".48"/>
+    <path d="M-40 282Q170 349 373 267T765 208" fill="none" stroke="#d5fcff" stroke-width="1" opacity=".25"/>
+  </g>
+</svg>

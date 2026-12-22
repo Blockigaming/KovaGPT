@@ -4,6 +4,7 @@ export type GitHubChatContext = {
   repositories: {
     id: number;
     accountId: string;
+    accountLabel?: string;
     installationId: number;
     name: string;
     repositoryVersion: string;
@@ -25,6 +26,18 @@ export function createGitHubChatTools(dependencies: {
   rate: (ownerId: string) => Promise<boolean>;
   decrypt: (value: string) => Promise<string>;
   configured: () => boolean;
+  renewAccount?: (
+    ownerId: string,
+    accountId: string,
+  ) => Promise<{
+    id: string;
+    owner_id: string;
+    auth_type: "oauth";
+    status: string;
+    token_ciphertext: string | null;
+    token_expires_at: string | null;
+    updated_at: string;
+  } | null>;
   fetchImpl?: typeof fetch;
   now?: () => number;
 }): {

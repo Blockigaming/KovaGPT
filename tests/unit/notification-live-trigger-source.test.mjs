@@ -10,16 +10,13 @@ test("notification host exists exactly once in the root for every app route", ()
   assert.match(root, /<RootNotificationCenter\s*\/>/);
   assert.match(root, /<KovaNotificationSurface key=/);
   assert.doesNotMatch(source("src/components/AppShell.tsx"), /<KovaNotificationSurface\s*\/>/);
-  assert.doesNotMatch(source("src/routes/images.tsx"), /<KovaNotificationSurface\s*\/>/);
 });
 
 test("real feature operations emit exact source-backed notices", () => {
   const expected = {
     "src/components/LibraryUploadDialog.tsx": ["upload_completed", "upload_failed"],
-    "src/routes/images.tsx": ["image_ready", "image_limit", "image_failed", "image_copied"],
     "src/routes/projects.tsx": ["project_created", "project_deleted", "project_updated"],
     "src/components/ShareChatDialog.tsx": ["sharing_link_copied", "sharing_disabled"],
-    "src/components/ComposerVoiceDialog.tsx": ["voice_listening", "dictation_ready", "voice_limit"],
     "src/components/ScheduledTaskEditor.tsx": ["task_created", "task_updated"],
     "src/routes/scheduled-tasks.tsx": ["task_deleted", "task_paused", "task_resumed"],
     "src/components/WorkspaceJoinDialog.tsx": ["workspace_join_requested"],

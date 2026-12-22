@@ -16,7 +16,7 @@ test("authentication notices use actionable responsive sheets, not inert inline 
 
 test("signed-in auth context contains the global notification host", () => {
   const root = readFileSync("src/routes/__root.tsx", "utf8");
-  const open = root.indexOf("<ClerkProvider>");
+  const open = root.indexOf("<ClerkProvider");
   const host = root.indexOf("<RootNotificationCenter />");
   const close = root.indexOf("</ClerkProvider>");
   assert.ok(open >= 0 && host > open && host < close);

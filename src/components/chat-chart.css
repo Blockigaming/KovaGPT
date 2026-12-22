@@ -1,0 +1,96 @@
+.kova-chart {
+  --chart-map-land: color-mix(in srgb, var(--card-foreground) 22%, var(--card));
+  --chart-map-border: color-mix(in srgb, var(--card-foreground) 50%, var(--card));
+  container-type: inline-size;
+  min-width: 0;
+  padding: clamp(12px, 2vw, 20px);
+  border: 0;
+  border-radius: 16px;
+  background: var(--muted);
+  color: var(--card-foreground);
+  box-shadow: none;
+}
+
+.kova-chart-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.kova-chart .kova-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-height: 5em;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.kova-chart .kova-chart-legend li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.kova-chart-legend li span {
+  flex: none;
+  width: 0.75em;
+  height: 0.75em;
+  margin-top: 0.3em;
+  border-radius: 2px;
+}
+
+@container (min-width: 600px) {
+  .kova-chart-layout:has(> .kova-chart-legend):not([data-compact-legend]) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 120px);
+    align-items: center;
+  }
+
+  .kova-chart-layout:has(> .kova-chart-legend):not([data-compact-legend]) .kova-chart-legend {
+    display: grid;
+    max-height: 16rem;
+  }
+}
+
+.kova-chart .recharts-default-tooltip {
+  color: var(--popover-foreground) !important;
+  background: var(--popover) !important;
+  border: 0 !important;
+  border-radius: 8px;
+  box-shadow: var(--shadow-floating);
+}
+
+/* The application resets text-field appearance globally. Native plot sliders
+   still need a visible track, thumb and keyboard focus treatment. */
+.kova-chart input[type="range"] {
+  -webkit-appearance: auto;
+  appearance: auto;
+  accent-color: var(--primary);
+  min-height: 24px;
+  vertical-align: middle;
+}
+
+.kova-chart input[type="range"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+/* SVG user units shrink with their viewBox. Raise native labels in compact
+   containers so phone axes remain readable; supplied scene geometry keeps its
+   explicit typography and has independent zoom controls. */
+@container (max-width: 600px) {
+  .kova-chart .kova-native-plot text {
+    font-size: 16px;
+  }
+}
+@container (max-width: 380px) {
+  .kova-chart .kova-native-plot text {
+    font-size: 20px;
+  }
+}

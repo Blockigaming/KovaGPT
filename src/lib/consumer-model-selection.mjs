@@ -1,41 +1,46 @@
-/** Closed product choices. Provider IDs and endpoints never come from the client. */
+import { KOVA_MODEL_LABELS } from "./kova-foundation-models.mjs";
+
+export const DEFAULT_CONSUMER_MODEL = "kova-argon-4.6";
+
+/** Closed product choices, ordered by model family capability and then generation. */
 export const CONSUMER_MODELS = Object.freeze([
   Object.freeze({
-    id: "kova-argon-4.6",
-    label: "Argon 4.6",
-    description: "Fast replies",
-    role: "DEFAULT_CHAT",
-    tiers: Object.freeze(["free", "plus", "pro"]),
-    vision: true,
-  }),
-  Object.freeze({
-    id: "kova-neon-4.6",
-    label: "Neon 4.6",
-    description: "Balanced intelligence",
-    role: "ADVANCED_REASONING",
+    id: "kova-xenon-6.1",
+    label: KOVA_MODEL_LABELS["kova-xenon-6.1"],
+    description: "Most capable reasoning",
+    role: "PREMIUM_REASONING",
+    routingBinding: "kova-xenon-5",
     tiers: Object.freeze(["plus", "pro"]),
     vision: true,
   }),
   Object.freeze({
     id: "kova-xenon-5",
-    label: "Xenon 5",
+    label: KOVA_MODEL_LABELS["kova-xenon-5"],
     description: "Advanced reasoning",
     role: "PREMIUM_REASONING",
     tiers: Object.freeze(["plus", "pro"]),
     vision: true,
   }),
   Object.freeze({
-    id: "kova-argon-4.5",
-    label: "Argon 4.5",
+    id: "kova-xenon-4.6",
+    label: KOVA_MODEL_LABELS["kova-xenon-4.6"],
     description: "Previous generation",
-    role: "DEFAULT_CHAT",
-    routingBinding: "kova-argon-4.6",
+    role: "PREMIUM_REASONING",
+    routingBinding: "kova-xenon-5",
+    tiers: Object.freeze(["plus", "pro"]),
+    vision: true,
+  }),
+  Object.freeze({
+    id: "kova-neon-4.6",
+    label: KOVA_MODEL_LABELS["kova-neon-4.6"],
+    description: "Balanced intelligence",
+    role: "ADVANCED_REASONING",
     tiers: Object.freeze(["plus", "pro"]),
     vision: true,
   }),
   Object.freeze({
     id: "kova-neon-4.5",
-    label: "Neon 4.5",
+    label: KOVA_MODEL_LABELS["kova-neon-4.5"],
     description: "Previous generation",
     role: "ADVANCED_REASONING",
     routingBinding: "kova-neon-4.6",
@@ -43,20 +48,19 @@ export const CONSUMER_MODELS = Object.freeze([
     vision: true,
   }),
   Object.freeze({
-    id: "kova-xenon-4.6",
-    label: "Xenon 4.6",
-    description: "Previous generation",
-    role: "PREMIUM_REASONING",
-    routingBinding: "kova-xenon-5",
-    tiers: Object.freeze(["plus", "pro"]),
+    id: "kova-argon-4.6",
+    label: KOVA_MODEL_LABELS["kova-argon-4.6"],
+    description: "Fast replies",
+    role: "DEFAULT_CHAT",
+    tiers: Object.freeze(["free", "plus", "pro"]),
     vision: true,
   }),
   Object.freeze({
-    id: "kova-xenon-6.1",
-    label: "Xenon 6.1",
-    description: "Most capable reasoning",
-    role: "PREMIUM_REASONING",
-    routingBinding: "kova-xenon-5",
+    id: "kova-argon-4.5",
+    label: KOVA_MODEL_LABELS["kova-argon-4.5"],
+    description: "Previous generation",
+    role: "DEFAULT_CHAT",
+    routingBinding: "kova-argon-4.6",
     tiers: Object.freeze(["plus", "pro"]),
     vision: true,
   }),
@@ -71,7 +75,7 @@ export function consumerModel(value) {
 export function resolveConsumerModelChoice(choice, principal, conversationId, savedModel) {
   return choice?.principal === principal && choice.conversationId === conversationId
     ? choice.id
-    : (savedModel ?? "kova-argon-4.6");
+    : (savedModel ?? DEFAULT_CONSUMER_MODEL);
 }
 export function createConsumerModelChoice(id, tier, available, principal, conversationId) {
   return available && consumerModel(id)?.tiers.includes(tier)

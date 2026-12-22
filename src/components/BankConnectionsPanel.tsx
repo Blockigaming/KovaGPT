@@ -7,8 +7,10 @@ import {
   Globe2,
   PackageOpen,
 } from "./ui/product-icons.tsx";
+import { toast } from "sonner";
 import { createClientOnlyFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConfirmActionDialog } from "@/components/ConfirmActionDialog";
 import { FinanceActivityDashboard } from "@/components/FinanceActivityDashboard";
 import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
@@ -22,26 +24,90 @@ import {
 
 type FinanceStatus = {
   configured: boolean;
-  connections: { id: string; status: string; country: string; created_at: string }[];
+  connections: {
+    id: string;
+    status: string;
+    country: string;
+    created_at: string;
+    maintenanceAllowed?: boolean;
+  }[];
 };
 const getPlaidSdk = createClientOnlyFn(async () => {
   const { loadPlaidLink } = await import("@/finances/plaid-link.client");
   return loadPlaidLink();
 });
 const exampleSpending = [
-  { label: "Rent and utilities", cents: 468942, icon: Building2, color: "#08b94d" },
-  { label: "Groceries", cents: 214367, icon: Boxes, color: "#10913e" },
-  { label: "Subscriptions", cents: 108924, icon: CreditCard, color: "#147235" },
-  { label: "Dining", cents: 132158, icon: CalendarDays, color: "#078af3" },
-  { label: "Travel and transport", cents: 174683, icon: Globe2, color: "#116bc0" },
-  { label: "Shopping and other", cents: 149318, icon: PackageOpen, color: "#155595" },
+  {
+    label: "Rent and utilities",
+    cents: 468942,
+    icon: Building2,
+    color: "#08b94d",
+    examples: "Rent, electricity, and internet",
+  },
+  {
+    label: "Groceries",
+    cents: 214367,
+    icon: Boxes,
+    color: "#10913e",
+    examples: "Supermarkets, farmers markets, and pantry staples",
+  },
+  {
+    label: "Subscriptions",
+    cents: 174683,
+    icon: CreditCard,
+    color: "#147235",
+    examples: "Streaming, cloud storage, and software plans",
+  },
+  {
+    label: "Dining",
+    cents: 149318,
+    icon: CalendarDays,
+    color: "#078af3",
+    examples: "Coffee shops, takeout, and restaurants",
+  },
+  {
+    label: "Travel and transport",
+    cents: 132158,
+    icon: Globe2,
+    color: "#116bc0",
+    examples: "Transit passes, rideshares, and flights",
+  },
+  {
+    label: "Shopping and other",
+    cents: 108924,
+    icon: PackageOpen,
+    color: "#155595",
+    examples: "Clothing, household goods, and gifts",
+  },
 ];
 const exampleTotal = exampleSpending.reduce((total, category) => total + category.cents, 0);
 const exampleCurrency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-function FinanceSpendingPreview({ action }: { action?: React.ReactNode }) {
+function FinanceExampleDetails({ category }: { category: (typeof exampleSpending)[number] }) {
+  const share = Math.round((category.cents / exampleTotal) * 100);
   return (
-    <div className="mx-auto w-full max-w-[680px] space-y-14 py-8 sm:py-14">
+    <TooltipContent sideOffset={8} className="max-w-[260px] rounded-xl px-3.5 py-3">
+      <p className="text-xs text-muted-foreground">Sample spending</p>
+      <p className="mt-1 font-semibold">{category.label}</p>
+      <p className="tabular-nums">
+        {exampleCurrency.format(category.cents / 100)} · {share}% of total
+      </p>
+      <p className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground">
+        {category.examples}
+      </p>
+    </TooltipContent>
+  );
+}
+
+function FinanceSpendingPreview({
+  action,
+  unavailable,
+}: {
+  action?: React.ReactNode;
+  unavailable: boolean;
+}) {
+  return (
+    <div className="kova-finance-preview mx-auto w-full max-w-[680px] space-y-14 py-8 sm:py-14">
       <header className="flex flex-col items-center gap-4 text-center">
         <span className="grid size-14 place-items-center rounded-full border border-border bg-card">
           <span aria-hidden="true" className="text-2xl font-semibold text-emerald-500">
@@ -55,7 +121,8 @@ function FinanceSpendingPreview({ action }: { action?: React.ReactNode }) {
           See how Kova can help you make sense of spending, subscriptions, balances, and
           investments.
         </p>
-        {action ?? (
+        {action}
+        {unavailable && (
           <span className="rounded-full border border-border bg-muted px-3 py-1.5 text-sm font-medium text-foreground">
             Coming soon
           </span>
@@ -71,30 +138,56 @@ function FinanceSpendingPreview({ action }: { action?: React.ReactNode }) {
           </div>
           <p className="font-semibold tabular-nums">{exampleCurrency.format(exampleTotal / 100)}</p>
         </div>
-        <div aria-hidden="true" className="my-4 flex h-10 gap-0.5">
-          {exampleSpending.map(({ label, cents, color }) => (
-            <span key={label} className="rounded" style={{ backgroundColor: color, flex: cents }} />
-          ))}
-        </div>
-        <ul
-          className="space-y-3"
-          style={{ maskImage: "linear-gradient(to bottom, black 10%, transparent 118%)" }}
-        >
-          {exampleSpending.map(({ label, cents, icon: Icon }) => (
-            <li
-              key={label}
-              className="flex items-center justify-between gap-3 text-sm sm:text-base"
-            >
-              <span className="flex min-w-0 items-center gap-3">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
-                  <Icon aria-hidden="true" className="size-4" />
-                </span>
-                <span>{label}</span>
-              </span>
-              <span className="shrink-0 tabular-nums">{exampleCurrency.format(cents / 100)}</span>
-            </li>
-          ))}
-        </ul>
+        <TooltipProvider delayDuration={150}>
+          <div
+            aria-label="Sample spending breakdown"
+            role="group"
+            className="my-4 flex h-10 gap-0.5"
+          >
+            {exampleSpending.map((category) => (
+              <Tooltip key={category.label}>
+                <TooltipTrigger asChild>
+                  <span
+                    aria-label={category.label}
+                    role="img"
+                    tabIndex={0}
+                    className="min-w-0 rounded transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    style={{ backgroundColor: category.color, flex: category.cents }}
+                  />
+                </TooltipTrigger>
+                <FinanceExampleDetails category={category} />
+              </Tooltip>
+            ))}
+          </div>
+          <ul className="-mx-2 space-y-1">
+            {exampleSpending.map((category) => {
+              const { label, cents, icon: Icon } = category;
+              return (
+                <li key={label}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <div
+                        tabIndex={0}
+                        className="flex items-center justify-between gap-3 rounded-xl px-2 py-1.5 text-sm transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring sm:text-base"
+                      >
+                        <span className="flex min-w-0 items-center gap-3">
+                          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                            <Icon aria-hidden="true" className="size-4" />
+                          </span>
+                          <span>{label}</span>
+                        </span>
+                        <span className="shrink-0 tabular-nums">
+                          {exampleCurrency.format(cents / 100)}
+                        </span>
+                      </div>
+                    </TooltipTrigger>
+                    <FinanceExampleDetails category={category} />
+                  </Tooltip>
+                </li>
+              );
+            })}
+          </ul>
+        </TooltipProvider>
       </section>
     </div>
   );
@@ -115,12 +208,16 @@ export function BankConnectionsPanel({
     setBusyState(value);
   }, []);
   const resumed = useRef(false);
-  const [message, setMessage] = useState("");
+  const [statusFailed, setStatusFailed] = useState(false);
+  const [linking, setLinking] = useState(false);
   const initialRead = useRef(false);
   const newlyLinked = useRef<string | null>(null);
   const [snapshot, setSnapshot] = useState<FinanceSnapshot | null>(null);
   const [disconnect, setDisconnect] = useState<string | null>(null);
+  const [restoreWebhook, setRestoreWebhook] = useState<string | null>(null);
   const active = useRef(true);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
   const handler = useRef<PlaidHandler | null>(null);
   const request = useCallback(
     (url: string, body?: object) =>
@@ -129,7 +226,7 @@ export function BankConnectionsPanel({
         {
           method: body ? "POST" : "GET",
           cache: "no-store",
-          headers: { "Content-Type": "application/json", "X-Kova-Expected-Owner": ownerId ?? "" },
+          headers: { "Content-Type": "application/json", "X-Kova-Owner": ownerId ?? "" },
           ...(body ? { body: JSON.stringify(body) } : {}),
         },
         30_000,
@@ -142,26 +239,33 @@ export function BankConnectionsPanel({
       const response = await request("/api/finances/manage");
       const body = await response.json();
       if (!response.ok || !Array.isArray(body.connections)) throw new Error();
-      if (active.current) setStatus(body);
+      if (active.current) {
+        setStatus(body);
+        setStatusFailed(false);
+      }
     } catch {
       if (active.current) {
         setStatus(null);
-        setMessage("Bank connection status is unavailable.");
+        setStatusFailed(true);
+        if (visibleRef.current) toast.error("Bank connection status is unavailable.");
       }
     }
   }, [ownerId, request]);
   useEffect(() => {
     active.current = true;
-    void reload();
     return () => {
       active.current = false;
       handler.current?.destroy();
     };
-  }, [reload]);
+  }, []);
+  useEffect(() => {
+    if (visible) void reload();
+  }, [visible, reload]);
   const openLink = useCallback(
     async (linkToken: string, receivedRedirectUri?: string) => {
       const sdk = await getPlaidSdk();
-      if (!sdk || !active.current) return;
+      if (!active.current) return;
+      if (!sdk) throw new Error("plaid_sdk_unavailable");
       let settled = false;
       handler.current?.destroy();
       handler.current = sdk.create({
@@ -182,12 +286,12 @@ export function BankConnectionsPanel({
               if (active.current) {
                 newlyLinked.current = connection.id;
                 initialRead.current = false;
-                setMessage("Bank connected.");
+                toast.success("Accounts linked");
                 await reload();
               }
             } catch {
               if (active.current)
-                setMessage(
+                toast.error(
                   "The link result could not be confirmed. Refresh connection status before starting another link.",
                 );
             } finally {
@@ -204,11 +308,7 @@ export function BankConnectionsPanel({
           settled = true;
           clearPlaidLinkSession(window.sessionStorage, ownerId ?? "");
           setBusy(false);
-          setMessage(
-            error
-              ? "Plaid could not finish linking this bank. Try again later."
-              : "Bank linking cancelled.",
-          );
+          if (error) toast.error("Plaid could not finish linking this bank. Try again later.");
           handler.current?.destroy();
           handler.current = null;
         },
@@ -228,23 +328,28 @@ export function BankConnectionsPanel({
     resumed.current = true;
     const token = readPlaidLinkSession(window.sessionStorage, ownerId);
     if (!token) {
-      setMessage(
+      toast.error(
         "This bank sign-in session expired or belongs to another account. Start a new bank connection.",
       );
       return;
     }
     setBusy(true);
-    void openLink(token, window.location.href).catch(() => {
+    const callbackUrl = new URL(window.location.href);
+    if (callbackUrl.searchParams.get("kova_plaid_return") === "apps") {
+      callbackUrl.pathname = "/apps";
+      callbackUrl.searchParams.delete("kova_plaid_return");
+    }
+    void openLink(token, callbackUrl.href).catch(() => {
       if (active.current) {
         setBusy(false);
-        setMessage("Bank sign-in could not resume. Start a new bank connection.");
+        toast.error("Bank sign-in could not resume. Start a new bank connection.");
       }
     });
   }, [ownerId, status, openLink, setBusy]);
   const connect = async () => {
     if (running.current || !ownerId || !status?.configured) return;
     setBusy(true);
-    setMessage("");
+    setLinking(true);
     try {
       const response = await request("/api/finances/link-token", { country: "US" });
       const body = await response.json();
@@ -260,39 +365,70 @@ export function BankConnectionsPanel({
     } catch {
       if (active.current) {
         setBusy(false);
-        setMessage("Bank linking is unavailable. Refresh status and try again later.");
+        toast.error("Bank linking is unavailable. Please try again.");
       }
+    } finally {
+      if (active.current) setLinking(false);
     }
   };
   const manage = useCallback(
-    async (connectionId: string, action: "read" | "disconnect") => {
+    async (
+      connectionId: string,
+      action: "read" | "disconnect" | "restore_webhook" | "maintenance",
+      enabled?: boolean,
+    ) => {
       if (running.current) return;
       setBusy(true);
-      setMessage("");
       if (action === "disconnect") setSnapshot(null);
       try {
-        const response = await request("/api/finances/manage", { connectionId, action });
+        const response = await request("/api/finances/manage", {
+          connectionId,
+          action,
+          ...(action === "restore_webhook" ? { confirmed: true } : {}),
+          ...(action === "maintenance" ? { enabled } : {}),
+        });
         const body = await response.json();
         if (!response.ok) throw new Error();
         if (active.current) {
           if (action === "read") setSnapshot(body);
-          else {
+          else if (action === "maintenance") {
+            if (body.maintenanceAllowed !== enabled) throw new Error();
+            setStatus(
+              (current) =>
+                current && {
+                  ...current,
+                  connections: current.connections.map((connection) =>
+                    connection.id === connectionId
+                      ? { ...connection, maintenanceAllowed: body.maintenanceAllowed }
+                      : connection,
+                  ),
+                },
+            );
+          } else if (action === "restore_webhook") {
+            if (body.restored !== true) throw new Error();
+            toast.success("Plaid webhook restored.");
+          } else {
             initialRead.current = false;
-            setMessage("Bank disconnected and Plaid access removed.");
+            toast.success("Bank disconnected and Plaid access removed.");
             await reload();
           }
         }
       } catch {
         if (active.current)
-          setMessage(
+          toast.error(
             action === "read"
               ? "The bank could not be read. Reconnect or try again later."
-              : "Disconnect could not be confirmed. Refresh status before retrying.",
+              : action === "disconnect"
+                ? "Disconnect could not be confirmed. Refresh status before retrying."
+                : action === "maintenance"
+                  ? "The permission change could not be confirmed. Refresh bank status."
+                  : "Plaid did not confirm the webhook change.",
           );
       } finally {
         if (active.current) {
           setBusy(false);
           setDisconnect(null);
+          setRestoreWebhook(null);
         }
       }
     },
@@ -330,40 +466,44 @@ export function BankConnectionsPanel({
     }
   };
   const hasConnections = Boolean(ownerId && status?.connections.length);
+  // Any in-progress state (opening Plaid, saving, reading) shows the spinner inside the button.
+  const showSpinner = linking || busy;
+  const linkButton = (
+    <Button
+      onClick={() => void connect()}
+      disabled={busy || !status?.configured}
+      aria-busy={showSpinner}
+      aria-label={showSpinner ? "Connecting a bank" : undefined}
+      className="min-w-[132px] bg-white text-neutral-950 hover:bg-neutral-100 disabled:opacity-100"
+    >
+      {showSpinner ? (
+        <span
+          aria-hidden="true"
+          className="size-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"
+        />
+      ) : (
+        "Connect a bank"
+      )}
+    </Button>
+  );
   if (!hasConnections) {
     return (
       <>
         <FinanceSpendingPreview
-          action={
-            ownerId && status?.configured ? (
-              <Button onClick={() => void connect()} disabled={busy}>
-                Link a bank
-              </Button>
-            ) : undefined
-          }
+          action={ownerId && status?.configured ? linkButton : undefined}
+          unavailable={status?.configured === false}
         />
-        {message && (
-          <p role="status" className="text-center">
-            {message}
+        {ownerId && !status && !statusFailed && (
+          <p className="text-center text-sm text-muted-foreground" role="status">
+            Checking bank connections…
           </p>
         )}
-        {ownerId && !status && message && (
+        {ownerId && statusFailed && (
           <div className="text-center">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setMessage("");
-                void reload();
-              }}
-            >
+            <Button variant="outline" onClick={() => void reload()}>
               Retry
             </Button>
           </div>
-        )}
-        {busy && (
-          <p role="status" className="text-center">
-            Working…
-          </p>
         )}
       </>
     );
@@ -373,10 +513,12 @@ export function BankConnectionsPanel({
     <section className="mt-8 space-y-5" aria-labelledby="bank-connections-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="bank-connections-title" className="text-xl font-semibold tracking-tight">
-          Bank accounts
+          {status?.connections.some((connection) => connection.status === "connected")
+            ? "Accounts linked"
+            : "Bank accounts"}
         </h2>
         <span className="rounded-full border border-border bg-muted/50 px-3 py-1 text-xs text-muted-foreground">
-          Read-only connections
+          Read-only by default
         </span>
       </div>
       {snapshot && <FinanceActivityDashboard snapshot={snapshot} />}
@@ -397,9 +539,7 @@ export function BankConnectionsPanel({
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void connect()} disabled={busy || !status?.configured}>
-              Link a bank
-            </Button>
+            {linkButton}
             <Button variant="outline" onClick={() => void reload()} disabled={busy}>
               Refresh bank status
             </Button>
@@ -418,6 +558,31 @@ export function BankConnectionsPanel({
                 >
                   Refresh balances and transactions
                 </Button>
+                {status.configured && connection.status === "connected" && (
+                  <>
+                    <Button
+                      variant="outline"
+                      aria-pressed={connection.maintenanceAllowed === true}
+                      disabled={busy}
+                      onClick={() =>
+                        void manage(connection.id, "maintenance", !connection.maintenanceAllowed)
+                      }
+                    >
+                      {connection.maintenanceAllowed
+                        ? "Disable connection maintenance"
+                        : "Allow connection maintenance"}
+                    </Button>
+                    {connection.maintenanceAllowed && (
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => setRestoreWebhook(connection.id)}
+                      >
+                        Restore Plaid webhook
+                      </Button>
+                    )}
+                  </>
+                )}
                 <Button
                   variant="outline"
                   disabled={busy}
@@ -430,8 +595,6 @@ export function BankConnectionsPanel({
           ))}
         </>
       )}
-      {message && <p role="status">{message}</p>}
-      {busy && <p role="status">Working…</p>}
       {snapshot && (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
@@ -451,7 +614,7 @@ export function BankConnectionsPanel({
               </li>
             ))}
           </ul>
-          <div className="overflow-x-auto">
+          <div className="kova-transaction-table overflow-x-auto">
             <table className="w-full text-left text-sm">
               <caption className="text-left font-medium mb-2">
                 Recent transactions{snapshot.limited ? " (limited to 100)" : ""}
@@ -479,6 +642,30 @@ export function BankConnectionsPanel({
               </tbody>
             </table>
           </div>
+          {snapshot.transactions.length > 0 && (
+            <section className="kova-transaction-list hidden" aria-label="Recent transactions">
+              <h3 className="font-medium">Recent transactions</h3>
+              {snapshot.limited && (
+                <p className="text-sm text-muted-foreground">Latest 100 transactions</p>
+              )}
+              <ul>
+                {snapshot.transactions.map((transaction, index) => (
+                  <li key={transaction.id ?? index}>
+                    <div>
+                      <strong>
+                        {transaction.name}
+                        {transaction.pending ? " (pending)" : ""}
+                      </strong>
+                      {transaction.date && (
+                        <time dateTime={transaction.date}>{transaction.date}</time>
+                      )}
+                    </div>
+                    <span>{money(transaction.amount, transaction.currency)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {!snapshot.transactions.length && (
             <p>
               {snapshot.transactionsPending
@@ -488,6 +675,15 @@ export function BankConnectionsPanel({
           )}
         </div>
       )}
+      <ConfirmActionDialog
+        open={restoreWebhook !== null}
+        onOpenChange={(open) => !busy && !open && setRestoreWebhook(null)}
+        title="Restore the Plaid webhook?"
+        description="Plaid will send connection status updates for this linked bank to KovaGPT again."
+        confirmLabel="Restore webhook"
+        disabled={busy}
+        onConfirm={() => restoreWebhook && void manage(restoreWebhook, "restore_webhook")}
+      />
       <ConfirmActionDialog
         open={disconnect !== null}
         onOpenChange={(open) => !busy && !open && setDisconnect(null)}

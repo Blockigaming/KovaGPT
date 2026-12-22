@@ -271,7 +271,7 @@ function handler(overrides = {}) {
     enforceQuota: async (_auth, kind, limit, increment) => {
       events.push("quota");
       assert.equal(kind, "voice");
-      assert.equal(limit, 3);
+      assert.equal(limit, 1);
       assert.equal(increment, 1);
       return null;
     },
@@ -454,4 +454,78 @@ test("all configured REST speech models use server-only selection; invalid model
     ),
     /voice_not_configured/,
   );
+});
+
+test("Live Voice mints only a scoped token and reserves daily usage for Free and Plus", async () => {
+  // Plan rule: Free gets Jessica only; Plus gets Jarnathan, Jessica and Lauren; Pro gets all.
+  const catalog = [
+    "jarnathan",
+    "jessica",
+    "lauren",
+    "voice-3",
+    "voice-4",
+    "voice-5",
+    "voice-6",
+  ].map((id, index) => ({
+    id,
+    label: `Voice ${index}`,
+    providerVoiceId: `fixture-${index}`,
+    allowedPlans: ["free", "plus", "pro"],
+  }));
+  const flags = {
+    ...env,
+    KOVA_VOICE_REALTIME_ENABLED: "true",
+    KOVA_VOICE_CATALOG: JSON.stringify(catalog),
+  };
+  for (const [tier, count, dailyLimit] of [
+    ["free", 1, 1],
+    ["plus", 3, 3],
+    ["pro", 7, 3],
+  ]) {
+    const calls = [];
+    const getEnv = (key) => flags[key];
+    const handler = createVoiceHandler({
+      requireUser: async () => ({ userId: "owner", emailVerified: true }),
+      assertNotBanned: async () => null,
+      assertFeatureEnabled: async () => null,
+      getCallerTier: async () => tier,
+      limitRealtime: async () => {
+        calls.push("rate");
+      },
+      enforceQuota: async (_auth, _kind, limit) => {
+        assert.equal(limit, dailyLimit);
+        calls.push("quota");
+      },
+      env: getEnv,
+      execute: (input, settings) =>
+        executeVoice(input, settings, {
+          fetchImpl: async (url, init) => {
+            calls.push("provider");
+            assert.equal(url, "https://api.elevenlabs.io/v1/single-use-token/realtime_scribe");
+            assert.equal(init.method, "POST");
+            assert.equal(init.headers["xi-api-key"], env.ELEVENLABS_API_KEY);
+            return Response.json({ token: "scoped-token", extra: "omit" });
+          },
+        }),
+    });
+    const config = publicVoiceConfiguration(voiceConfiguration(getEnv, tier));
+    assert.equal(config.realtime, true);
+    assert.equal(config.voices.filter((voice) => voice.available).length, count);
+    const request = json({ action: "realtime" });
+    request.headers.set("Origin", "https://kova.invalid");
+    request.headers.set("X-Kova-Voice-Owner", "owner");
+    const response = await handler(request);
+    assert.equal(response.headers.get("Cache-Control"), "no-store");
+    assert.deepEqual(await response.json(), { token: "scoped-token" });
+    assert.deepEqual(calls, tier === "pro" ? ["rate", "provider"] : ["rate", "quota", "provider"]);
+  }
+});
+
+test("realtime Scribe is available with the single configured voice on every plan", () => {
+  const getEnv = (name) => (name === "KOVA_VOICE_REALTIME_ENABLED" ? "true" : env[name]);
+  for (const tier of ["free", "plus", "pro"]) {
+    const config = publicVoiceConfiguration(voiceConfiguration(getEnv, tier));
+    assert.equal(config.realtime, true);
+    assert.equal(config.voices.filter((voice) => voice.available).length, 1);
+  }
 });

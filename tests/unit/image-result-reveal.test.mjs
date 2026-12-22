@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 
-const source = readFileSync("src/routes/images.tsx", "utf8");
+const source = readFileSync("src/components/ImageWorkspace.tsx", "utf8");
 const file = ts.createSourceFile(
   "images.tsx",
   source,
@@ -68,7 +68,6 @@ function fixture({ signedIn = true } = {}) {
     result: null,
     prompt: "",
     error: null,
-    generationError: null,
     modal: null,
     limitOpen: false,
     loginOpen: false,
@@ -161,11 +160,7 @@ function fixture({ signedIn = true } = {}) {
       state.resultPrompt = value;
     },
     setError: (value) => {
-      state.generationError = value;
-      state.error = value?.message;
-    },
-    publishKovaNotice: (notice) => {
-      assert.ok(notice && typeof notice.id === "string");
+      state.error = value;
     },
     setLoginOpen: (value) => actions.push(["login", value]),
     setLimitOpen: (value) => {
@@ -173,7 +168,6 @@ function fixture({ signedIn = true } = {}) {
       actions.push(["limit", value]);
     },
     setLimitMessage: (value) => actions.push(["limit-message", value]),
-    setLimitResetAt: (value) => actions.push(["limit-reset", value]),
     addToHistory: (...args) => actions.push(["history", ...args]),
     safeImageUrl: (value) => (value?.startsWith("data:image/") ? value : null),
     imageApiRequest: (...args) =>
@@ -203,25 +197,13 @@ function fixture({ signedIn = true } = {}) {
     unmount,
     commit: () => compile(`return (${code.commit})();`, { ...dependencies, ...state }),
     pendingCommit: () => compile(`return (${code.pending})();`, { ...dependencies, ...state }),
-    finish(
-      index = requests.length - 1,
-      status = 200,
-      imageUrl = "data:image/png;base64,local",
-      body,
-    ) {
+    finish(index = requests.length - 1, status = 200, imageUrl = "data:image/png;base64,local") {
       requests[index].resolve({
         response: { ok: status === 200, status },
         body:
-          body ??
-          (status === 200
+          status === 200
             ? { imageUrl }
-            : status === 429
-              ? {
-                  code: "image_generation_limit",
-                  error: "Daily image allowance used.",
-                  resetsAt: "2026-11-13T00:00:00.000Z",
-                }
-              : { error: "Unavailable" }),
+            : { error: status === 429 ? "Daily limit reached" : "Unavailable" },
       });
     },
   };
@@ -391,13 +373,7 @@ test("failed and invalid results restore the preserved prompt; quota dialogs ret
     assert.equal(f.calls.length, calls, "Failure restoration is one-shot");
     assert.equal(f.dependencies.resultRevealRef.current, null);
     assert.equal(f.document.count() + f.window.count(), 0);
-    if (status === 429) {
-      assert.ok(f.actions.some(([name]) => name === "limit"));
-      assert.deepEqual(
-        f.actions.find(([name]) => name === "limit-reset"),
-        ["limit-reset", Date.parse("2026-11-13T00:00:00.000Z")],
-      );
-    }
+    if (status === 429) assert.ok(f.actions.some(([name]) => name === "limit"));
   }
 });
 
@@ -416,16 +392,6 @@ test("stale or aborted requests cannot mark a newer intent as completed", async 
     assert.deepEqual(f.calls, []);
     f.unmount();
   }
-});
-
-test("provider throttling does not open an image allowance or upgrade dialog", async () => {
-  const f = fixture();
-  const pending = f.generate("Keep this image prompt");
-  f.finish(0, 429, undefined, { error: "The provider rate limit was reached." });
-  await pending;
-  assert.equal(f.state.limitOpen, false);
-  assert.equal(f.state.prompt, "Keep this image prompt");
-  assert.equal(f.state.error, "The provider rate limit was reached.");
 });
 
 test("duplicate and signed-out submissions do not create extra request or focus intents", async () => {
@@ -609,7 +575,7 @@ test("stale failures cannot change a newer intent or error", async () => {
   f.commit();
   assert.equal(f.dependencies.resultRevealRef.current, newer);
   assert.equal(newer.error, null);
-  assert.equal(f.state.generationError, null);
+  assert.equal(f.state.error, null);
   assert.deepEqual(f.calls, []);
   f.unmount();
 });
@@ -639,7 +605,7 @@ test("failure after an earlier result returns to prompt and retry success reveal
   f.finish();
   await pending;
   f.commit();
-  assert.equal(f.state.generationError, null);
+  assert.equal(f.state.error, null);
   assert.equal(f.document.activeElement, f.heading);
   assert.deepEqual(
     f.calls.map(([kind]) => kind),

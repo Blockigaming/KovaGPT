@@ -18,6 +18,7 @@ function fixture(response, throws = false) {
   const calls = [];
   const expectedSignal = {};
   const context = {
+    refreshAppleEntitlements: async () => {},
     loose: (client) => client,
     AbortSignal: {
       timeout: (ms) => {

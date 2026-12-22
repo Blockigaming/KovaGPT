@@ -1,6 +1,7 @@
+import { normalizeVoiceAcknowledgment } from "./voice/acknowledgment-transcript.mjs";
 import type { PendingAttachment } from "@/components/ChatInput";
 import type { ConsumerModelId } from "./consumer-model-selection.mjs";
-import { normalizeResponseFollowups } from "./response-followups.mjs";
+import { normalizeResponseFollowups, STORED_FOLLOWUP_LIMIT } from "./response-followups.mjs";
 import {
   normalizeTaskCreatedReceipt,
   normalizeTaskCreationFailureReceipt,
@@ -22,12 +23,6 @@ export { normalizeResponseSources, type ResponseSource } from "./response-source
 
 export type Role = "user" | "assistant";
 export type TemporaryChatContext = "clean" | "personalized";
-export const TEMPORARY_CHAT_NOTICE_COPY = {
-  clean: "No history or memory. Profile, instructions, personality and connected apps stay off.",
-  personalized: "No history or new memory. Your enabled context and connected apps may be used.",
-  historyWithMemory: "New chats save on this device and may use saved memory.",
-  historyWithoutMemory: "New chats save on this device. Saved memory stays off.",
-} as const;
 export type ConversationWorkflowSkill = {
   installationId: string;
   versionId: string;
@@ -73,10 +68,13 @@ export type Attachment =
       content: string;
       fileType?: string | null;
       size?: number | null;
+      /** Pasted message text shown as a card; not a file upload. */
+      pasted?: boolean;
     }
   | {
       kind: "library_file";
       libraryItemId: string;
+      libraryContentGeneration?: string;
       name: string;
       fileType?: string | null;
       size?: number | null;
@@ -88,6 +86,9 @@ export function storedMessageAttachments(items: PendingAttachment[]): Attachment
       ? {
           kind: "library_file" as const,
           libraryItemId: a.libraryItemId || "",
+          ...(a.libraryContentGeneration && {
+            libraryContentGeneration: a.libraryContentGeneration,
+          }),
           name: a.name,
           fileType: a.fileType ?? null,
           size: a.size ?? null,
@@ -100,6 +101,7 @@ export function storedMessageAttachments(items: PendingAttachment[]): Attachment
             content: a.textContent ?? "",
             fileType: a.fileType ?? null,
             size: a.size ?? null,
+            ...(a.pasted ? { pasted: true } : {}),
           }
         : { kind: "image" as const, dataUrl: a.dataUrl },
   );
@@ -123,6 +125,7 @@ export function pendingMessageAttachments(items: Message["attachments"]): Pendin
             size: attachment.size ?? undefined,
             fileType: attachment.fileType,
             textContent: attachment.content,
+            ...(attachment.pasted ? { pasted: true, localPaste: true } : {}),
             status: COMPLETE,
           }
         : {
@@ -131,6 +134,7 @@ export function pendingMessageAttachments(items: Message["attachments"]): Pendin
             name: attachment.name,
             size: attachment.size ?? undefined,
             libraryItemId: attachment.libraryItemId,
+            libraryContentGeneration: attachment.libraryContentGeneration,
             fileType: attachment.fileType,
             sourceProject: attachment.sourceProject,
             status: COMPLETE,
@@ -147,9 +151,30 @@ export type Activity = {
   error?: string;
   tool: string;
   label: string;
-  status: "done" | "running" | "failed" | "canceled";
+  status: "done" | "running" | "failed" | "canceled" | "queued" | "paused" | "skipped" | "partial";
+  /** Secondary label: the target, file, query or short result of the operation. */
+  detail?: string;
+  /** Items processed so far, with an optional total for measurable progress. */
+  count?: number;
+  total?: number;
+  /** Parent operation, so sub-steps nest beneath it. */
+  parentId?: string;
+  /** Client-observed start and measured duration of a live operation. */
+  startedAt?: number;
+  durationMs?: number;
+  /** Reply characters received when this step began, so it shows between those paragraphs. */
+  at?: number;
 };
-const ACTIVITY_STATUSES = new Set<Activity["status"]>(["done", "running", "failed", "canceled"]);
+const ACTIVITY_STATUSES = new Set<Activity["status"]>([
+  "done",
+  "running",
+  "failed",
+  "canceled",
+  "queued",
+  "paused",
+  "skipped",
+  "partial",
+]);
 function isActivity(value: unknown): value is Activity {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const candidate = value as Partial<Activity>;
@@ -171,12 +196,15 @@ export type PendingConfirm = {
 export type Message = {
   /** Actual submission or first visible response time; absent on legacy messages. */
   createdAt?: number;
+  workedMs?: number;
   followups?: string[];
   id: string;
   role: Role;
   content: string;
   /** Server-signed model provenance for this exact completed reply, verified before speech. */
   voiceModelReceipt?: string;
+  /** Actual spoken delay feedback, separate from the exact signed model answer. */
+  voiceAcknowledgment?: string;
   attachments?: Attachment[];
   pendingImage?: boolean;
   /** Identifiers of context provided for this response; never memory bodies. */
@@ -219,6 +247,7 @@ export function chatRequestMessages(previous: Message[], latest: Message) {
 
 export type Conversation = {
   hostedModel?: ConsumerModelId;
+  recommendedModelSelection?: boolean;
   /** A selected Kova never carries link capabilities or another user's credentials. */
   kova?: { id: string; versionId?: string };
   /** An owner installation and immutable version reference; package text stays server-side. */
@@ -333,10 +362,13 @@ function sanitizeMessageMemorySources(
       generationStatus,
       requestedTool,
       voiceModelReceipt,
+      voiceAcknowledgment,
       activities: rawActivities,
       researchProgress: retiredResearchProgress,
       ...rest
     } = legacyMessage;
+    const spoken =
+      message.role === "assistant" ? normalizeVoiceAcknowledgment(voiceAcknowledgment) : undefined;
     const memorySources =
       message.role === "assistant"
         ? normalizeMemorySources(rawSources, userKey, temporary)
@@ -365,11 +397,12 @@ function sanitizeMessageMemorySources(
     return {
       ...rest,
       ...(message.role === "assistant" && normalizeResponseFollowups(rawFollowups).length
-        ? { followups: normalizeResponseFollowups(rawFollowups) }
+        ? { followups: normalizeResponseFollowups(rawFollowups, STORED_FOLLOWUP_LIMIT) }
         : {}),
       ...(activities?.length ? { activities } : {}),
       ...(memorySources ? { memorySources } : {}),
       ...(responseSources ? { sources: responseSources } : {}),
+      ...(spoken ? { voiceAcknowledgment: spoken } : {}),
       ...(message.role === "assistant" &&
       (generationStatus === "stopped" || generationStatus === "failed")
         ? { generationStatus }
@@ -419,7 +452,11 @@ export function getConversationStats(conversation: Conversation) {
 export function exportConversationMarkdown(conversation: Conversation): string {
   const stats = getConversationStats(conversation);
   const body = conversation.messages
-    .map((message) => `## ${message.role === "user" ? "You" : "KovaGPT"}\n\n${message.content}`)
+    .map((message) => {
+      const speaker = message.role === "user" ? "You" : "KovaGPT";
+      const prefix = message.voiceAcknowledgment ? `${message.voiceAcknowledgment}\n\n` : "";
+      return `## ${speaker}\n\n${prefix}${message.content}`;
+    })
     .join("\n\n");
   return `# ${conversation.title}\n\n${body}\n\n---\nEstimated reading time: ${stats.estimatedReadingMinutes} minute${stats.estimatedReadingMinutes === 1 ? "" : "s"}.\n`;
 }
@@ -642,18 +679,6 @@ export function loadDraft(userKey: ChatStorageUserKey, conversationId: string | 
   return (
     readWithGuestLegacyMigration(userKey, draftStorageKey(userKey, conversationId), legacyKey) ?? ""
   );
-}
-
-export function emptyNewChatDraftKey(
-  userKey: ChatStorageUserKey,
-  attachmentDrafts: ReadonlyMap<string, readonly unknown[]>,
-) {
-  const key = draftStorageKey(userKey, null);
-  try {
-    return loadDraft(userKey, null) || attachmentDrafts.get(key)?.length ? null : key;
-  } catch {
-    return null;
-  }
 }
 
 export function saveDraft(

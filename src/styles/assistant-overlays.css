@@ -2,6 +2,20 @@
    The main route lifts its semantic tokens onto body; keep every overlay on
    those same surfaces without changing Radix placement, focus or scrolling. */
 
+/* Centered phone notices can cover the menu trigger and drawer close button.
+   Their text passes taps through, and their own controls stay interactive. */
+[data-sonner-toaster][data-x-position="center"][data-y-position="top"] {
+  pointer-events: none;
+
+  [data-sonner-toast] {
+    pointer-events: none;
+  }
+
+  :is(a, button, input, select, textarea, [role="button"]) {
+    pointer-events: auto;
+  }
+}
+
 /* A quiet resting edge, with the existing visible keyboard focus retained. */
 body:has(:is(.kova-assistant, .kova-app-shell)[data-ui="modern"])
   :is(.spec400-options-panel select, .spec400-expanded-textarea, .kova-header-title-input) {
@@ -89,4 +103,41 @@ body:has(:is(.kova-assistant, .kova-app-shell)[data-ui="modern"])
     animation: none;
     transition: none;
   }
+}
+
+/* Remove decorative hairlines from floating surfaces without shifting their
+   layout. Keep shadows, internal dividers, input boundaries and focus rings. */
+:is(
+  [data-slot="popover-content"],
+  [data-slot="tooltip-content"],
+  [data-slot="menu-content"],
+  [data-slot="select-content"],
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="sheet-content"],
+  [data-slot="command-palette-content"],
+  [data-slot="developer-console"],
+  [data-radix-menu-content],
+  [data-kova-dialog-surface],
+  [data-sonner-toast],
+  .kova-profile-menu
+) {
+  border-color: transparent !important;
+}
+
+/* Controls keep their own outline. Buttons that declare a border (the outline
+   variant of Button and any raw button using the border utility) are control
+   boundaries, not decorative hairlines, so each keeps the color its component
+   chooses, including selected and error states. */
+:is(
+  button[data-slot="button"],
+  a[data-slot="button"],
+  [data-sonner-toast] button,
+  [data-slot="menu-content"] button,
+  [data-slot="popover-content"] button,
+  [data-slot="dialog-content"] button,
+  [data-slot="alert-dialog-content"] button,
+  [data-slot="sheet-content"] button
+):not(.border, :focus-visible) {
+  border-color: transparent !important;
 }

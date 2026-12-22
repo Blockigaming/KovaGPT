@@ -1,5 +1,19 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { SIDEBAR_DRAWER_QUERY } from "../../src/lib/sidebar-viewport";
 import { waitForKovaHydration } from "./hydration";
+
+export async function expectsSeparateModeRow(composer: Locator) {
+  return composer.evaluate((frame) => {
+    const attach = frame.querySelector(".kova-composer-plus");
+    const mode = frame.querySelector(
+      ".kova-consumer-model-trigger, .kova-thinking-toggle, .kova-home-model-placeholder",
+    );
+    if (!attach || !mode) return false;
+    const attachBox = attach.getBoundingClientRect();
+    const modeBox = mode.getBoundingClientRect();
+    return modeBox.bottom <= attachBox.top || modeBox.top >= attachBox.bottom;
+  });
+}
 
 // Response preferences remain in Settings after the composer tray was simplified.
 export async function openResponseOptions(page: Page, recordTrigger?: (trigger: Locator) => void) {
@@ -24,27 +38,66 @@ export async function openComposerAddMenu(page: Page) {
   return menu;
 }
 
+export async function composerResourceTrigger(page: Page, name: "Choose project" | "Files") {
+  await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toBeEnabled();
+  const trayAction = page.locator(".kova-composer-tray").getByRole("button", { name, exact: true });
+  await expect(trayAction).toBeVisible();
+  return trayAction;
+}
+
 export async function revealSidebar(page: Page) {
+  // Hydration alone does not settle the authenticated home shell or its
+  // responsive preference. Never click a provisional opener during startup.
+  await waitForKovaHydration(page);
+  if (new URL(page.url()).pathname === "/") {
+    const workspace = page.locator(".kova-assistant[data-sidebar-ready]");
+    await expect(workspace).toHaveAttribute("data-sidebar-ready", "true");
+    await expect(page.locator(".kova-auth-authority-loading[open]")).toHaveCount(0);
+  }
+  const sidebar = page.locator("#kova-primary-navigation");
+  await expect(sidebar).toHaveAttribute("data-state", /^(open|closed)$/);
   const navigation = page
     .getByRole("navigation", { name: "Primary navigation", exact: true })
     .or(page.getByRole("dialog", { name: "Primary navigation", exact: true }));
-  if (!(await navigation.isVisible())) {
+  if ((await sidebar.getAttribute("data-state")) === "closed") {
+    // Use the test's configured viewport rather than a transient media-query
+    // reading during WebKit hydration. At exactly 1024 CSS pixels the desktop
+    // opener is the contract, even if the mobile header briefly appears.
+    const viewport = page.viewportSize();
+    const drawer = viewport ? viewport.width < 1024 : await usesSidebarDrawer(page);
+    const trigger = page
+      .getByRole("button", {
+        name: drawer
+          ? /^(Open menu|Open sidebar|Expand sidebar|Toggle sidebar)$/
+          : /^(Open sidebar|Expand sidebar|Toggle sidebar)$/,
+      })
+      .filter({ visible: true })
+      .first();
+    // Wait for the correct opener or a restored open preference, rather than
+    // clicking a transient mobile header or a not-yet-mounted desktop toolbar.
+    await expect
+      .poll(async () => {
+        const state = await sidebar.getAttribute("data-state");
+        return state === "open" || (await trigger.isVisible());
+      })
+      .toBe(true);
     try {
-      await page
-        .getByRole("button", {
-          name: /^(Open menu|Open sidebar|Expand sidebar|Toggle sidebar)$/,
-        })
-        .filter({ visible: true })
-        .first()
-        .click({ timeout: 5_000 });
+      if ((await sidebar.getAttribute("data-state")) === "closed") {
+        await trigger.click({ timeout: 5_000 });
+      }
     } catch (error) {
       // A returning profile can open its saved sidebar while the click waits.
       // That transition already satisfies this helper; other failures still fail.
       if (!(await navigation.isVisible())) throw error;
     }
   }
+  await expect(sidebar).toHaveAttribute("data-state", "open");
   await expect(navigation).toBeVisible();
   return navigation;
+}
+
+export function usesSidebarDrawer(page: Page) {
+  return page.evaluate((query) => matchMedia(query).matches, SIDEBAR_DRAWER_QUERY);
 }
 
 export async function dismissMobileSidebar(page: Page) {
@@ -55,6 +108,16 @@ export async function dismissMobileSidebar(page: Page) {
   await expect(drawer).toBeVisible();
   await drawer.getByRole("button", { name: "Close sidebar", exact: true }).click();
   await expect(drawer).toBeHidden();
+}
+
+export async function revealContinueWorking(page: Page) {
+  await expect(page.locator(".kova-empty-chat .spec400-recent-work")).toBeAttached();
+  const recommendations = page.getByRole("region", { name: "Continue working", exact: true });
+  if (await recommendations.isVisible()) return recommendations;
+  const drawer = await revealSidebar(page);
+  const chats = drawer.getByRole("region", { name: "Chats", exact: true });
+  await expect(chats).toBeVisible();
+  return chats;
 }
 
 export async function openCurrentSettings(page: Page) {
@@ -92,7 +155,7 @@ export async function openCurrentSettings(page: Page) {
   });
   await expect(surface.or(menuSettings).filter({ visible: true }).first()).toBeVisible();
   if (!(await surface.isVisible())) await menuSettings.click();
-  await expect(surface).toBeVisible();
+  await expect(surface).toBeVisible({ timeout: 10_000 });
   return surface;
 }
 
@@ -121,10 +184,53 @@ export async function chooseSettingsSection(page: Page, section: string) {
   });
   await expect(search.or(back).filter({ visible: true }).first()).toBeVisible();
   if (!(await search.isVisible())) await back.click();
-  // Search includes secondary destinations, so this exercises the actual
-  // grouped navigation without assuming that every section is top-level.
+  // Search results now overlay the unchanged sidebar. Choose the matching result.
   await search.fill(label);
-  await surface.getByRole("tab", { name: label, exact: true }).click();
+  await surface
+    .getByRole("group", { name: "Matching settings" })
+    .getByRole("button", { name: label, exact: true })
+    .click();
   await expect(surface.getByRole("tabpanel").first()).toBeVisible();
   return surface;
+}
+
+// The phone action sheet intentionally provides touch-accessible shortcuts;
+// the desktop dropdown remains the minimal two-action menu.
+export async function expectResponseMoreActions(page: Page, trigger: Locator) {
+  // Read the trigger before opening a modal: Radix hides the underlying
+  // accessibility tree while its menu or dialog owns focus.
+  const sheet = (await trigger.getAttribute("aria-haspopup")) === "dialog";
+  await trigger.click();
+  const menu = sheet
+    ? page.getByRole("dialog", { name: "Message actions", exact: true })
+    : page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  if (sheet) {
+    for (const name of [
+      /^(Copy|Copied)$/,
+      "Share",
+      /^(Regenerate response|Retry response)$/,
+      "Branch in new chat",
+      "Search the web",
+      /^(Save to Library|Remove from Library)$/,
+    ]) {
+      await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
+    }
+    await expect(menu.getByRole("button", { name: "Close sheet", exact: true })).toBeVisible();
+  } else {
+    const actions = menu.getByRole("menuitem");
+    await expect(actions).toHaveCount(2);
+    await expect(actions).toHaveText(["Try again", "Branch into new chat"]);
+  }
+  await expect(menu.locator("time")).toHaveCount(0);
+  return menu;
+}
+
+export async function confirmChatDeletionIfDrawer(page: Page) {
+  if (!(await usesSidebarDrawer(page))) return;
+  const confirmation = page.getByRole("dialog", { name: "Delete chat?", exact: true });
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation.getByRole("button", { name: "Cancel", exact: true })).toBeEnabled();
+  await confirmation.getByRole("button", { name: "Delete chat", exact: true }).click();
+  await expect(confirmation).toBeHidden();
 }

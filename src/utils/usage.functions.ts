@@ -6,7 +6,7 @@ import {
   resolveEffectiveUsageMultiplier,
 } from "@/lib/billing-entitlement.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { chatUsageWindows } from "@/lib/plan-usage-policy.mjs";
+import { chatUsageWindows, legacyFiveHourWindow } from "@/lib/plan-usage-policy.mjs";
 import type { BillingTier } from "@/lib/billing-plans";
 
 export type DailyUsageDto = {
@@ -24,9 +24,14 @@ type HourlyRow = { regular_messages: number; thinking_messages: number };
 export type PlanUsageDto = {
   tier: BillingTier;
   usageMultiplier?: 1 | 5;
-  windows: (ChatWindow & { regularUsed: number; thinkingUsed: number; costPercentUsed: number })[];
-  images: number;
-  uploads: number;
+  windows: (ChatWindow & {
+    regularUsed: number | null;
+    thinkingUsed: number | null;
+    costPercentUsed: number | null;
+    fixedWindow?: true;
+  })[];
+  images: number | null;
+  uploads: number | null;
 };
 
 export const getMyPlanUsage = createServerFn({ method: "GET" })
@@ -41,9 +46,10 @@ export const getMyPlanUsage = createServerFn({ method: "GET" })
       tier === "pro" ? await resolveEffectiveUsageMultiplier(supabaseAdmin, context.userId) : 1;
     const windows = chatUsageWindows(tier, now, usageMultiplier);
     const ledgerStart = windows.find(({ id }) => id === "weekly")?.start.slice(0, 10) ?? today;
+    const legacyBounds = legacyFiveHourWindow(now);
     const short = windows.find(({ id }) => id === "five_hour");
-    const [ledger, shortWindow, costProgress] = await Promise.all([
-      loose(context.supabase)
+    const [ledger, hourlyWindow, costProgress] = await Promise.all([
+      loose(supabaseAdmin)
         .from("daily_usage")
         .select("usage_date, chats, thinking_chats, images, uploads")
         .eq("user_id", context.userId)
@@ -66,7 +72,24 @@ export const getMyPlanUsage = createServerFn({ method: "GET" })
         .rpc("kova_plan_cost_progress", { _user_id: context.userId, _plan: tier })
         .abortSignal(AbortSignal.timeout(10_000)),
     ]);
-    if (ledger.error || shortWindow?.error || costProgress.error)
+    // Older deployments enforce fixed, epoch-aligned five-hour windows.
+    // Only fall back when the hourly relation is missing, not on transient failures.
+    const legacyWindow =
+      hourlyWindow?.error && ["42P01", "PGRST205"].includes(hourlyWindow.error.code)
+        ? await loose(supabaseAdmin)
+            .from("message_usage_short_window")
+            .select("regular_messages, thinking_messages")
+            .eq("user_id", context.userId)
+            .eq("window_start", legacyBounds.start)
+            .abortSignal(AbortSignal.timeout(10_000))
+        : null;
+    const shortWindow = legacyWindow ?? hourlyWindow;
+    if (ledger.error || shortWindow?.error)
+      console.error("[getMyPlanUsage] usage ledger unavailable", {
+        daily: ledger.error?.code,
+        hourly: shortWindow?.error?.code,
+      });
+    if (ledger.error && (shortWindow === null || shortWindow.error) && !costProgress.data?.[0])
       throw new Error("Usage data is temporarily unavailable.");
     const rows: {
       usage_date: string;
@@ -98,30 +121,43 @@ export const getMyPlanUsage = createServerFn({ method: "GET" })
           five_hour_allowance: number | string | null;
         }
       | undefined;
-    if (!costState) throw new Error("Usage data is temporarily unavailable.");
+    if (costProgress.error)
+      console.error("[getMyPlanUsage] cost progress unavailable", costProgress.error.code);
     const asPercent = (used: number | string, allowance: number | string | null) => {
       const consumed = Number(used);
       const capacity = Number(allowance);
-      return allowance !== null &&
+      return allowance != null &&
         Number.isFinite(consumed) &&
         Number.isFinite(capacity) &&
-        capacity > 0
-        ? Math.min(100, Math.max(0, Math.ceil((100 * consumed) / capacity)))
-        : 0;
+        capacity >= 0
+        ? consumed >= capacity
+          ? 100
+          : Math.max(0, Math.floor((100 * consumed) / capacity))
+        : null;
     };
     return {
       tier,
       usageMultiplier,
       windows: windows.map((window) => ({
         ...window,
-        ...(window.id === "five_hour" ? shortTotals : total),
-        costPercentUsed:
-          window.id === "five_hour"
+        ...(window.id === "five_hour" && legacyWindow
+          ? { ...legacyBounds, fixedWindow: true as const }
+          : {}),
+        ...(window.id === "five_hour"
+          ? shortWindow?.error
+            ? { regularUsed: null, thinkingUsed: null }
+            : shortTotals
+          : ledger.error
+            ? { regularUsed: null, thinkingUsed: null }
+            : total),
+        costPercentUsed: !costState
+          ? null
+          : window.id === "five_hour"
             ? asPercent(costState.five_hour_used, costState.five_hour_allowance)
             : asPercent(costState.weekly_used, costState.weekly_allowance),
       })),
-      images: daily?.images ?? 0,
-      uploads: daily?.uploads ?? 0,
+      images: ledger.error ? null : (daily?.images ?? 0),
+      uploads: ledger.error ? null : (daily?.uploads ?? 0),
     };
   });
 

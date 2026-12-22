@@ -21,14 +21,10 @@ test("shared notice UI has responsive themed desktop and mobile geometry", () =>
     assert.ok((css + "\n" + ui).includes(value), value);
   }
 });
-test("toasts avoid composer controls in short viewports and limit stacking", () => {
+test("toasts keep one shared position clear of the composer", () => {
   const ui = source("src/components/ui/sonner.tsx");
-  assert.match(ui, /shortViewport \? "top-center" : mobile \? "bottom-center" : "bottom-right"/);
-  assert.match(ui, /visibleToasts=\{shortViewport \? 1 : mobile \? 2 : 3\}/);
-  assert.match(ui, /max-height: 560px/);
-  assert.match(ui, /safe-area-inset-bottom/);
-  assert.match(ui, /ResizeObserver/);
-  assert.match(ui, /window\.innerHeight - rect\.top \+ 12/);
+  assert.match(ui, /position=\{isDesktop \? "top-right" : "top-center"\}/);
+  assert.match(ui, /safe-area-inset/);
 });
 test("offer never displays solely on free plan", () => {
   const offer = source("src/components/FreeOfferButton.tsx");
@@ -39,13 +35,7 @@ test("offer never displays solely on free plan", () => {
   assert.match(sidebar, /FreeOfferButton variant="sidebar"/);
 });
 test("server-recorded source events are distinct from speculative screen state", () => {
-  const image = source("src/routes/images.tsx");
-  const chat = source("src/routes/index.tsx");
   const tasks = source("src/routes/scheduled-tasks.tsx");
-  assert.match(image, /image_edit_started/);
-  assert.match(image, /quotaNoticeShown/);
-  assert.match(chat, /delta\?\.kind === "web_sources"/);
-  assert.match(chat, /search_completed/);
   assert.match(tasks, /previouslyLoaded/);
   assert.match(tasks, /task_completed/);
   for (const id of [

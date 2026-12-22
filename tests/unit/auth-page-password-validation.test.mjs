@@ -1,8 +1,8 @@
 import * as authRetry from "../../src/lib/auth-retry-delay.mjs";
-import { notificationDeliveryStub } from "../helpers/notification-test-double.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import * as publicModelLaunch from "../../src/lib/public-model-launch.mjs";
 import vm from "node:vm";
 import ts from "typescript";
 
@@ -25,7 +25,10 @@ function fixture() {
   let cursor = 0;
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
-    "@/components/KovaNotificationSurface": notificationDeliveryStub,
+    "@/lib/breached-password.mjs": { BREACHED_PASSWORD_MESSAGE: "breached" },
+    "@/lib/breached-password-client": {
+      checkPasswordAgainstBreaches: async () => ({ status: "clear", count: 0 }),
+    },
     react: {
       useState(initial) {
         const index = cursor++;
@@ -56,6 +59,8 @@ function fixture() {
     "@/components/ui/input": { Input: "input" },
     "@/components/ui/label": { Label: "label" },
     "@/components/auth/GoogleIcon": { GoogleIcon: "google-icon" },
+    "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
+    "@/lib/hosted-native-oauth": { usesNativeHostedOAuth: () => false },
     "@/lib/google-oauth-browser": { isOwnedGoogleConfigured: () => false },
     "@/components/NovaLogo": { NovaLogo: "logo" },
     "@/integrations/supabase/config": {
@@ -68,6 +73,7 @@ function fixture() {
     "@/components/auth/ForgotPasswordDialog": { ForgotPasswordDialog: "recovery-dialog" },
     "@/integrations/supabase/client": {},
     "@/lib/oauth-session": {},
+    "@/lib/public-model-launch.mjs": publicModelLaunch,
     "@/lib/auth-retry-delay.mjs": authRetry,
     "@/lib/kova-auth-browser": {
       browserKovaAuthEnabled: () => true,
