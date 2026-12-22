@@ -2523,7 +2523,10 @@ for (const surface of INTERACTION_SURFACES) {
       test(`every control | ${surface.name} | ${state} | ${theme} | standard`, async ({
         page,
       }, info) => {
-        test.setTimeout(90 * 60_000);
+        // Up to MAX_CONTROLS controls at several seconds each; the busiest
+        // pages, like chat with its history and Settings notifications, use
+        // past 600 and ran out of 90 minutes.
+        test.setTimeout(150 * 60_000);
         const problems = watchProblems(page);
         // Requests the review account's fake server has no answer for, named by
         // their address or server function, so the fake server can learn them.

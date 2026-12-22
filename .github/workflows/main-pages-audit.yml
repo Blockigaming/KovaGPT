@@ -75,18 +75,18 @@ jobs:
           retention-days: 2
 
   fixture:
-    name: Main pages (${{ matrix.browser }} ${{ matrix.device }} ${{ matrix.theme }} ${{ matrix.part }}/2)
+    name: Main pages (${{ matrix.browser }} ${{ matrix.device }} ${{ matrix.theme }} ${{ matrix.part }}/3)
     needs: build
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
-    # Two machines for each of the 30 setups: a browser on a desktop, a phone
+    # Three machines for each of the 30 setups: a browser on a desktop, a phone
     # or a tablet, in dark or light. Chrome and Edge are the branded builds
     # people install; Chromium, Firefox and WebKit (Safari's engine) are the
     # engines themselves. Using every control on each page, one fresh page at
     # a time, takes most of the time: a whole setup on one machine took nearly
-    # five hours, past the test run's own limit. Part 1 uses every control in
-    # the 20 Settings sections; part 2 runs everything else.
+    # five hours, past the test run's own limit. Parts 1 and 2 use every
+    # control in ten Settings sections each; part 3 runs everything else.
     timeout-minutes: 300
     strategy:
       fail-fast: false
@@ -94,7 +94,7 @@ jobs:
         browser: [chromium, chrome, msedge, firefox, webkit]
         device: [desktop, mobile, tablet]
         theme: [dark, light]
-        part: [1, 2]
+        part: [1, 2, 3]
     env:
       HOME: /root
       CI: "true"
@@ -144,9 +144,16 @@ jobs:
           GREP="${GREP:-$focus}"
           echo "Focus: ${GREP:-every test}"
           if [[ -n "${GREP:-}" ]]; then pattern="(?=.*${theme})(?=.*(?:${GREP}))"; else pattern="(?=.*${theme})"; fi
-          # The Settings sections' every-control tests are part 1; the rest part 2.
-          settings="every control \| settings "
-          if [[ "${{ matrix.part }}" == 1 ]]; then part="(?=.*${settings})"; else part="(?!.*${settings})"; fi
+          # Ten Settings sections' every-control tests in each of parts 1 and 2;
+          # everything else in part 3.
+          first="profile|appearance|responses|notifications|connections|cloud-browser|privacy"
+          second="usage|billing|memory|security|storage|shortcuts|email|parental|report|help"
+          settings="every control \| settings"
+          case "${{ matrix.part }}" in
+            1) part="(?=.*${settings} (?:${first}) \|)" ;;
+            2) part="(?=.*${settings} (?:${second}) \|)" ;;
+            *) part="(?!.*${settings} (?:${first}|${second}) \|)" ;;
+          esac
           pattern="^${part}${pattern}"
           args=(--config=playwright.main-pages.config.ts --project="$project" --grep="$pattern" --pass-with-no-tests)
           # At a lower priority, so the machine's link to GitHub stays responsive.
