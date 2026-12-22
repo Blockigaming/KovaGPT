@@ -1,49 +1,198 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { HealthDashboardPreview } from "@/components/HealthDashboardPreview";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Activity, Heart } from "lucide-react";
+import { APPLE_HEALTH_METRICS } from "@/health/apple-health-metrics.mjs";
+import type { AppleHealthAnalytics } from "@/health/apple-health-export.mjs";
+import { NativeHealthReport, HealthTrends } from "@/components/AppleHealthReport";
+import { useNativeHealthLive, type NativeHealthLive } from "@/health/use-apple-health-live";
 import { ConfirmActionDialog } from "@/components/ConfirmActionDialog";
 import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
 import { connectionAuthorizationUrl } from "@/integrations/connection-flows.mjs";
-import { HEALTH_PROVIDERS, type HealthProviderId } from "@/health/providers.mjs";
-import type { HealthSummary } from "@/health/health-read.server.mjs";
+import { OURA_METRICS, OURA_SCOPES } from "@/health/oura-metrics.mjs";
+import type { OuraAnalytics } from "@/health/oura-analytics.server.mjs";
 import type { AccountStatus } from "@/hooks/use-connected-accounts";
 
-export function HealthConnectionsPanel({
+const exampleDays = ["10", "11", "12", "13", "14", "15", "16"];
+const exampleHealth: AppleHealthAnalytics = {
+  asOf: "2026-11-16",
+  metrics: Object.fromEntries(
+    Object.entries({
+      StepCount: [6450, 8920, 7200, 9200, 10350, 8100, 8750],
+      SleepAnalysis: [7.2, 7.9, 6.8, 7.5, 8.2, 7.8, 7.6],
+      HeartRate: [72, 69, 74, 70, 71, 68, 70],
+    }).map(([id, values]) => [
+      id,
+      [
+        {
+          name: "Example",
+          days: values.map((value, index) => ({ date: "2026-11-" + exampleDays[index], value })),
+        },
+      ],
+    ]),
+  ),
+};
+
+const refreshInterval = 5 * 60_000;
+
+function OuraDashboard({
+  ownerId,
+  accountId,
+  onReport,
+}: {
+  ownerId: string;
+  accountId: string;
+  onReport: (report: AppleHealthAnalytics | null) => void;
+}) {
+  const [report, setReport] = useState<OuraAnalytics | null>(null);
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    let inFlight = false;
+    let attemptedAt = -Infinity;
+    const read = async () => {
+      if (
+        document.visibilityState !== "visible" ||
+        inFlight ||
+        Date.now() - attemptedAt < refreshInterval
+      )
+        return;
+      inFlight = true;
+      attemptedAt = Date.now();
+      try {
+        const response = await fetchWithTimeoutAuthenticated(
+          "/api/health-data/read",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Kova-Expected-Owner": ownerId },
+            body: JSON.stringify({ accountId, mode: "analytics" }),
+            signal: controller.signal,
+          },
+          42_000,
+        );
+        const body = await response.json();
+        if (controller.signal.aborted) return;
+        if (!response.ok || !body.metrics || !Array.isArray(body.missing)) {
+          if ([401, 403, 404, 409].includes(response.status)) setReport(null);
+          setMessage(
+            response.status === 401 || response.status === 403
+              ? "Reconnect Oura to continue syncing."
+              : "Oura could not refresh. We’ll try again while this tab is open.",
+          );
+          return;
+        }
+        setReport(body);
+        setMessage("");
+      } catch {
+        if (!controller.signal.aborted)
+          setMessage("Oura could not refresh. We’ll try again while this tab is open.");
+      } finally {
+        inFlight = false;
+      }
+    };
+    void read();
+    const timer = window.setInterval(() => void read(), refreshInterval);
+    const onVisibility = () => void read();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [accountId, ownerId]);
+
+  useEffect(() => {
+    onReport(report);
+  }, [onReport, report]);
+  useEffect(() => () => onReport(null), [onReport]);
+
+  return (
+    <div className="space-y-4">
+      {message && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {message}
+        </p>
+      )}
+      {!report && !message && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Syncing Oura…
+        </p>
+      )}
+      {report && (
+        <>
+          <p className="text-xs text-muted-foreground">
+            Checked{" "}
+            {new Date(report.fetchedAt).toLocaleTimeString(undefined, {
+              hour: "numeric",
+              minute: "2-digit",
+            })}{" "}
+            · Refreshes as Oura syncs new readings
+          </p>
+          {report.missing.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              Review Oura permissions to include more metrics.
+            </p>
+          )}
+          {(report.limited || report.unavailable.length > 0) && (
+            <p className="text-sm text-muted-foreground">
+              Some Oura readings are temporarily unavailable.
+            </p>
+          )}
+          {!Object.keys(report.metrics).length && (
+            <p className="text-sm text-muted-foreground">Waiting for readings from Oura.</p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function OuraConnections({
   ownerId,
   data,
   loading,
   error,
   reload,
+  visible,
+  manageOura,
+  onReport,
+  setChooserOpen,
+  nativeHealth,
+  selectNativeHealth,
 }: {
   ownerId: string | null;
   data: AccountStatus | null;
   loading: boolean;
   error: boolean;
   reload: () => Promise<boolean>;
+  visible: boolean;
+  manageOura: boolean;
+  setChooserOpen: (open: boolean) => void;
+  nativeHealth: NativeHealthLive;
+  selectNativeHealth: () => void;
+  onReport: (report: AppleHealthAnalytics | null) => void;
 }) {
-  const [busy, setBusyState] = useState(false);
-  const running = useRef(false);
-  const setBusy = (value: boolean) => {
-    running.current = value;
-    setBusyState(value);
-  };
-  const [message, setMessage] = useState("");
-  const [result, setResult] = useState<HealthSummary | null>(null);
-  const [showDemo, setShowDemo] = useState(false);
-  const [appleSteps, setAppleSteps] = useState("");
-  const [whoopImport, setWhoopImport] = useState("");
-  const whoopSummary =
-    /^WHOOP via Apple Health \| Sleep \(last 24 hours\): (unavailable|[0-9]{1,4}) \| Resting heart rate \(bpm\): (unavailable|[0-9]{1,3})$/u.exec(
-      whoopImport.trim(),
-    );
-  const [disconnect, setDisconnect] = useState<string | null>(null);
-  const active = useRef(true);
+  const [showManagement, setShowManagement] = useState(manageOura);
   useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
+    if (visible && manageOura) setShowManagement(true);
+  }, [manageOura, visible]);
+  const [pending, setPending] = useState(false);
+  const [disconnect, setDisconnect] = useState<string | null>(null);
+  const [selected, setSelected] = useState("");
+  const [message, setMessage] = useState("");
+  const configured = data?.configuredProviders.some(({ id }) => id === "oura") === true;
+  const accounts = data?.accounts.filter(({ provider_id }) => provider_id === "oura") ?? [];
+  const account = accounts.find(({ id }) => id === selected) ?? accounts[0];
+  const connected = account?.status === "connected";
+  const needsPermissions =
+    connected && OURA_SCOPES.some((scope) => !account.granted_scopes.includes(scope));
+
   const request = (url: string, body: object) =>
     fetchWithTimeoutAuthenticated(
       url,
@@ -54,336 +203,297 @@ export function HealthConnectionsPanel({
       },
       45_000,
     );
-  const connect = async (provider: HealthProviderId) => {
-    if (running.current || !ownerId) return;
-    setBusy(true);
-    setMessage("");
-    setResult(null);
-    try {
-      const response = await request("/api/integrations/oauth/start", {
-        provider,
-        optionalScopes: HEALTH_PROVIDERS[provider].scopes,
-        returnPath: "/apps",
-      });
-      const body = await response.json();
-      const url = connectionAuthorizationUrl(provider, body.url);
-      if (!response.ok || !url) throw new Error();
-      if (active.current) window.location.assign(url);
-    } catch {
-      if (active.current)
-        setMessage("This health connection could not be started. Try again later.");
-    } finally {
-      if (active.current) setBusy(false);
-    }
-  };
-  const read = async (accountId: string) => {
-    if (running.current) return;
-    setBusy(true);
-    setResult(null);
+
+  async function update(action: "connect" | "disconnect") {
+    if (pending || !ownerId) return;
+    setPending(true);
     setMessage("");
     try {
-      const response = await request("/api/health-data/read", { accountId });
-      const body = await response.json();
-      if (!response.ok || !Array.isArray(body.summaries)) throw new Error();
-      if (active.current) setResult(body);
-    } catch {
-      if (active.current)
-        setMessage(
-          "Health summaries could not be read. Check provider access, refresh status or reconnect.",
-        );
-    } finally {
-      if (active.current) setBusy(false);
-    }
-  };
-  const remove = async () => {
-    if (!disconnect || running.current) return;
-    setBusy(true);
-    setResult(null);
-    setMessage("");
-    try {
+      if (action === "connect") {
+        const response = await request("/api/integrations/oauth/start", {
+          provider: "oura",
+          optionalScopes: OURA_SCOPES,
+          returnPath: "/apps?connection_view=health&health_provider=oura",
+        });
+        const body = await response.json();
+        const url = connectionAuthorizationUrl("oura", body.url);
+        if (!response.ok || !url) throw new Error();
+        window.location.assign(url);
+        return;
+      }
       const response = await request("/api/integrations/oauth/disconnect", {
         accountId: disconnect,
       });
       const body = await response.json();
       if (!response.ok) throw new Error();
-      if (active.current) {
-        setMessage(
-          body.providerRevoked
-            ? "Health account disconnected and access revoked."
-            : "Health account disconnected from Kova. Remove Kova access in the provider's account settings to complete remote revocation.",
-        );
-        await reload();
-      }
+      await reload();
+      setMessage(
+        body.providerRevoked
+          ? "Oura disconnected."
+          : "Oura disconnected from Kova. You can revoke access in Oura’s account settings.",
+      );
+      setDisconnect(null);
     } catch {
-      if (active.current)
-        setMessage("Disconnect could not be confirmed. Refresh status before retrying.");
+      setMessage(
+        action === "connect"
+          ? "Oura could not connect. Try again."
+          : "Oura could not disconnect. Try again.",
+      );
     } finally {
-      if (active.current) {
-        setBusy(false);
-        setDisconnect(null);
-      }
+      setPending(false);
     }
-  };
-  const anyConfigured = data?.configuredProviders.some((entry) =>
-    Object.hasOwn(HEALTH_PROVIDERS, entry.id),
-  );
+  }
+
   return (
-    <section
-      className="mt-6 space-y-5 rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-6"
-      aria-labelledby="health-connections-title"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="health-connections-title" className="text-xl font-semibold tracking-tight">
-          Health accounts
-        </h2>
-        {data && !loading && !error && !anyConfigured && (
-          <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
-            Coming soon
-          </span>
-        )}
-      </div>
-      <p className="text-sm text-muted-foreground">
-        Choose a provider and review its permissions. Summaries are fetched only when you click Read
-        summaries. They are not added to chat or saved to your search index.
-      </p>
-      <div className="rounded-2xl border border-border bg-muted/20 p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="font-medium">Health dashboard preview</p>
-            <p className="text-xs text-muted-foreground">
-              See an example of future health visualizations.
-            </p>
-          </div>
-          <Button variant="outline" aria-pressed={showDemo} onClick={() => setShowDemo((v) => !v)}>
-            {showDemo ? "Hide example" : "View example"}
+    <>
+      <DialogContent className="max-w-sm rounded-3xl">
+        <DialogTitle>Connect Health</DialogTitle>
+        <DialogDescription>Choose where your health data comes from.</DialogDescription>
+        <div className="grid gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto min-h-12 w-full justify-between rounded-xl px-3 py-2 text-left"
+            disabled={pending || loading || error || !ownerId || !configured}
+            onClick={() => {
+              if (connected) {
+                setShowManagement(true);
+                setChooserOpen(false);
+              } else void update("connect");
+            }}
+          >
+            <span className="flex items-center gap-2">
+              <Activity className="size-4" aria-hidden="true" />
+              Oura
+            </span>
+            {configured ? (connected ? "Connected" : "Connect") : "Unavailable"}
           </Button>
-        </div>
-        {showDemo && <HealthDashboardPreview />}
-      </div>
-      {!ownerId ? (
-        <p>Sign in to manage health connections.</p>
-      ) : (
-        <>
-          {loading && <p role="status">Checking health accounts…</p>}
-          {error && (
-            <div className="flex flex-wrap items-center gap-3">
-              <p role="status">Health account status is unavailable.</p>
-              <Button variant="outline" disabled={loading || busy} onClick={() => void reload()}>
-                Refresh status
+          {[
+            { platform: "apple", label: "Apple Health" },
+            { platform: "android", label: "Android Health Connect" },
+          ].map(({ platform, label }) => {
+            const name = (
+              <span className="flex items-center gap-2 font-medium">
+                <Heart className="size-4 text-rose-500" aria-hidden="true" />
+                {label}
+              </span>
+            );
+            return nativeHealth.platform === platform && ownerId ? (
+              <Button
+                key={platform}
+                type="button"
+                variant="outline"
+                className="h-auto min-h-12 w-full justify-between rounded-xl px-3 py-2 text-left"
+                onClick={selectNativeHealth}
+              >
+                {name}
+                {nativeHealth.report
+                  ? "Connected"
+                  : nativeHealth.connected || nativeHealth.pending
+                    ? "Manage"
+                    : "Connect"}
               </Button>
-            </div>
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            {(
-              Object.entries(HEALTH_PROVIDERS) as [
-                HealthProviderId,
-                (typeof HEALTH_PROVIDERS)[HealthProviderId],
-              ][]
-            ).map(([id, provider]) => {
-              const configured =
-                data?.configuredProviders.some((entry) => entry.id === id) === true;
-              const accounts = data?.accounts.filter((account) => account.provider_id === id) ?? [];
-              return (
-                <div key={id} className="rounded-xl border border-border p-4 space-y-3">
-                  <h3 className="font-medium">{provider.label}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Sleep, recovery and activity summaries. Basic profile access identifies the
-                    account.
-                  </p>
-                  {!loading && !error && !configured && (
-                    <p className="w-fit rounded-full bg-amber-500/10 px-3 py-1 text-sm text-amber-700 dark:text-amber-300">
-                      Coming soon
-                    </p>
-                  )}
-                  <Button
-                    variant="outline"
-                    disabled={!configured || busy || loading || error}
-                    onClick={() => void connect(id)}
-                  >
-                    Connect {provider.label}
-                  </Button>
-                  {accounts.map((account, index) => (
-                    <div key={account.id} className="space-y-2 border-t border-border pt-3">
-                      <p>
-                        {provider.label} account {index + 1} ·{" "}
-                        {account.status === "connected" ? "Connected" : "Reconnect required"}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          variant="outline"
-                          disabled={
-                            busy ||
-                            !configured ||
-                            error ||
-                            loading ||
-                            account.status !== "connected"
-                          }
-                          onClick={() => void read(account.id)}
-                        >
-                          Read {provider.label} summaries
-                        </Button>
-                        <Button
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => setDisconnect(account.id)}
-                        >
-                          Disconnect {provider.label} {index + 1}
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-          <Button variant="outline" disabled={busy || loading} onClick={() => void reload()}>
-            Refresh health status
-          </Button>
-        </>
-      )}
-      {message && <p role="status">{message}</p>}
-      {busy && <p role="status">Working…</p>}
-      {result && (
-        <div className="space-y-3">
-          <p>
-            Fetched {new Date(result.fetchedAt).toLocaleString()}. Scores follow the provider's own
-            scale.
-          </p>
-          {result.missing.length > 0 && (
-            <p>
-              Access is missing for: {result.missing.join(", ")}. Reconnect to review permissions.
-            </p>
-          )}
-          {result.limited && <p>A limited page of summaries is shown.</p>}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <caption className="text-left font-medium mb-2">
-                Recent {result.provider === "oura" ? "Oura" : "WHOOP"} summaries
-              </caption>
-              <thead>
-                <tr>
-                  <th className="p-2">Date</th>
-                  <th className="p-2">Summary</th>
-                  <th className="p-2">Value</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.summaries.map((summary, index) => (
-                  <tr key={index}>
-                    <td className="p-2 whitespace-nowrap">{summary.date ?? "Unavailable"}</td>
-                    <td className="p-2 capitalize">{summary.metric}</td>
-                    <td className="p-2">
-                      {summary.score === null
-                        ? "Not scored yet"
-                        : `${summary.score} ${summary.scoreUnit}`}
-                      {summary.steps !== null && ` · ${summary.steps} steps`}
-                      {summary.restingHeartRate !== null &&
-                        ` · resting heart rate ${summary.restingHeartRate} bpm`}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {!result.summaries.length && <p>No summaries are available for the last seven days.</p>}
-        </div>
-      )}
-      <section
-        className="space-y-3 rounded-xl border border-border p-4"
-        aria-labelledby="apple-health-title"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 id="apple-health-title" className="font-medium">
-            Apple Health
-          </h3>
-          <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs text-amber-700 dark:text-amber-300">
-            iPhone app in development
-          </span>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Copy today's step total from the Kova Health iPhone app and paste it here. The total stays
-          on this page until you leave or refresh.
-        </p>
-        <label className="block space-y-1 text-sm">
-          <span>Today's steps</span>
-          <input
-            className="block w-full max-w-48 rounded-lg border border-border bg-background px-3 py-2"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={9}
-            value={appleSteps}
-            onChange={(event) => setAppleSteps(event.target.value.replace(/[^0-9]/gu, ""))}
-          />
-        </label>
-        {appleSteps && (
-          <div className="flex items-center gap-3">
-            <output>{Number(appleSteps).toLocaleString()} steps</output>
-            <Button variant="outline" onClick={() => setAppleSteps("")}>
-              Clear
-            </Button>
-          </div>
-        )}
-      </section>
-      <section
-        className="space-y-3 rounded-xl border border-border p-4"
-        aria-labelledby="whoop-apple-health-title"
-      >
-        <h3 id="whoop-apple-health-title" className="font-medium">
-          WHOOP via Apple Health
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          Enable Apple Health sharing in WHOOP on your iPhone. In the Kova Health companion app,
-          read and copy the WHOOP summary, then paste it here. This preview stays in this tab until
-          you leave or refresh.
-        </p>
-        <label className="block space-y-1 text-sm">
-          <span>WHOOP summary from Kova Health</span>
-          <input
-            className="block w-full rounded-lg border border-border bg-background px-3 py-2"
-            autoComplete="off"
-            maxLength={180}
-            value={whoopImport}
-            onChange={(event) => setWhoopImport(event.target.value)}
-          />
-        </label>
-        {whoopImport && (
-          <>
-            {whoopSummary ? (
-              <dl className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <dt>Sleep in the last 24 hours</dt>
-                  <dd>
-                    {whoopSummary[1] === "unavailable"
-                      ? "Unavailable"
-                      : `${whoopSummary[1]} minutes`}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Latest resting heart rate in the last 24 hours</dt>
-                  <dd>
-                    {whoopSummary[2] === "unavailable" ? "Unavailable" : `${whoopSummary[2]} bpm`}
-                  </dd>
-                </div>
-              </dl>
             ) : (
-              <p role="status">Paste the complete WHOOP summary copied from the Kova Health app.</p>
-            )}
-            <Button variant="outline" onClick={() => setWhoopImport("")}>
-              Clear WHOOP summary
+              <div
+                key={platform}
+                className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-sm"
+              >
+                {name}
+                <span className="text-muted-foreground">
+                  {platform === "android" ? "Requires Android app" : "Requires iPhone app"}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        {message && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {message}
+          </p>
+        )}
+      </DialogContent>
+      <section hidden={!showManagement} className="space-y-4" aria-labelledby="oura-health-title">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="oura-health-title" className="text-lg font-semibold">
+            Oura
+          </h3>
+          {accounts.length > 1 && (
+            <select
+              aria-label="Oura account"
+              value={account?.id}
+              onChange={(event) => setSelected(event.currentTarget.value)}
+            >
+              {accounts.map(({ id }, index) => (
+                <option key={id} value={id}>
+                  Account {index + 1}
+                </option>
+              ))}
+            </select>
+          )}
+          {account && (
+            <details className="relative text-sm">
+              <summary className="cursor-pointer text-muted-foreground">Connection options</summary>
+              <div className="absolute top-full right-0 z-10 mt-2 grid min-w-52 gap-1 rounded-xl border border-border bg-popover p-1.5 shadow-md">
+                <Button
+                  variant="ghost"
+                  className="justify-start"
+                  disabled={pending || !configured}
+                  onClick={() => void update("connect")}
+                >
+                  Reconnect Oura
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="justify-start"
+                  disabled={pending}
+                  onClick={() => setDisconnect(account.id)}
+                >
+                  Disconnect Oura
+                </Button>
+              </div>
+            </details>
+          )}
+        </div>
+        {message && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {message}
+          </p>
+        )}
+        {loading && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Checking Oura connection…
+          </p>
+        )}
+        {error && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Oura connection status is unavailable.
+          </p>
+        )}
+        {ownerId && !loading && !error && !configured && (
+          <p className="text-sm text-muted-foreground">Coming soon</p>
+        )}
+        {ownerId && !loading && !error && configured && (!connected || needsPermissions) && (
+          <Button
+            variant={connected ? "outline" : "default"}
+            disabled={pending}
+            onClick={() => void update("connect")}
+          >
+            {connected ? "Review Oura permissions" : account ? "Reconnect Oura" : "Connect Oura"}
+          </Button>
+        )}
+        {visible && ownerId && configured && connected && (
+          <OuraDashboard
+            key={ownerId + ":" + account.id}
+            ownerId={ownerId}
+            accountId={account.id}
+            onReport={onReport}
+          />
+        )}
+        <ConfirmActionDialog
+          open={disconnect !== null}
+          onOpenChange={(open) => !pending && !open && setDisconnect(null)}
+          title="Disconnect Oura?"
+          description="This removes the Oura connection from Kova."
+          confirmLabel="Disconnect Oura"
+          disabled={pending}
+          onConfirm={() => void update("disconnect")}
+        />
+      </section>
+    </>
+  );
+}
+
+export function HealthConnectionsPanel({
+  ownerId,
+  visible = true,
+  manageOura = false,
+  data,
+  loading,
+  error,
+  reload,
+}: {
+  ownerId: string | null;
+  visible?: boolean;
+  manageOura?: boolean;
+  data: AccountStatus | null;
+  loading: boolean;
+  error: boolean;
+  reload: () => Promise<boolean>;
+}) {
+  const [native, setNative] = useState<AppleHealthAnalytics | null>(null);
+  const nativeHealth = useNativeHealthLive(visible ? ownerId : null);
+  const [nativeOpen, setNativeOpen] = useState(false);
+  const [oura, setOura] = useState<AppleHealthAnalytics | null>(null);
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const metrics = { ...native?.metrics, ...oura?.metrics };
+  const asOf = [native?.asOf, oura?.asOf].filter(Boolean).sort().at(-1);
+  const report = asOf && Object.keys(metrics).length ? { asOf, metrics } : null;
+  return (
+    <Dialog open={chooserOpen} onOpenChange={setChooserOpen}>
+      <section
+        className="kova-health-dashboard mx-auto w-full max-w-[680px] space-y-10 py-8 sm:space-y-14 sm:py-14"
+        aria-labelledby="health-connections-title"
+      >
+        <header className="flex flex-col items-center gap-4 text-center">
+          <span className="grid size-14 place-items-center rounded-full border border-border bg-card">
+            <Heart className="size-6 text-rose-500" aria-hidden="true" />
+          </span>
+          <h2
+            id="health-connections-title"
+            className="text-xl font-semibold tracking-tight sm:text-2xl"
+          >
+            A new way to manage your health
+          </h2>
+          <p className="max-w-lg text-sm text-muted-foreground sm:text-base">
+            See your activity, sleep, and heart trends in one place.
+          </p>
+          <DialogTrigger asChild>
+            <Button type="button" className="rounded-full">
+              Connect Health
             </Button>
-          </>
+          </DialogTrigger>
+        </header>
+        <section aria-label="Health trends" className="space-y-4">
+          <div className="border-b border-border pb-3">
+            <h3 className="font-semibold">Health trends</h3>
+            {!report && <p className="text-xs text-muted-foreground">Example data</p>}
+          </div>
+          <HealthTrends
+            key={report ? "connected" : "example"}
+            report={report ?? exampleHealth}
+            catalog={[...APPLE_HEALTH_METRICS, ...OURA_METRICS]}
+          />
+        </section>
+        <OuraConnections
+          ownerId={ownerId}
+          data={data}
+          loading={loading}
+          error={error}
+          reload={reload}
+          visible={visible}
+          manageOura={manageOura}
+          onReport={setOura}
+          setChooserOpen={setChooserOpen}
+          nativeHealth={nativeHealth}
+          selectNativeHealth={() => {
+            setChooserOpen(false);
+            setNativeOpen(true);
+            if (!nativeHealth.pending && !nativeHealth.connected) nativeHealth.start();
+          }}
+        />
+        {nativeHealth.platform && ownerId && (
+          <details
+            className="border-t border-border pt-3"
+            open={nativeOpen}
+            onToggle={(event) => setNativeOpen(event.currentTarget.open)}
+          >
+            <summary className="cursor-pointer text-sm font-semibold">
+              Manage health connections
+            </summary>
+            <NativeHealthReport ownerId={ownerId} live={nativeHealth} onReport={setNative} />
+          </details>
         )}
       </section>
-      <p className="text-sm text-muted-foreground">Android Health Connect requires a mobile app.</p>
-      <ConfirmActionDialog
-        open={disconnect !== null}
-        onOpenChange={(open) => !busy && !open && setDisconnect(null)}
-        title="Disconnect this health account?"
-        description="This removes the saved Kova connection. Provider access is revoked when supported; any remaining step will be shown afterward."
-        confirmLabel="Disconnect health account"
-        disabled={busy}
-        onConfirm={() => void remove()}
-      />
-    </section>
+    </Dialog>
   );
 }

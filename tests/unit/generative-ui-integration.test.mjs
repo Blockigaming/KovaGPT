@@ -303,7 +303,17 @@ test("the schema instruction stays in final API content across isolated workflow
   const systemContent = property(systemMessage, "content").initializer;
   assert.equal(descendants(systemContent, (node) => node === instructionRefs[1]).length, 1);
   assert.match(declaration("finalMessages").initializer.getText(source), /^body\.messages\s+as /);
-  const planner = declaration("toolPlanningMessages").initializer;
+  const planning = declaration("toolPlanningMessages").initializer;
+  assert.ok(ts.isConditionalExpression(planning));
+  assert.equal(planning.condition.getText(source), "scheduleRequest");
+  assert.ok(ts.isArrayLiteralExpression(planning.whenTrue));
+  assert.equal(planning.whenTrue.elements.length, 2);
+  assert.match(planning.whenTrue.getText(source), /chatScheduleInstructions/);
+  assert.equal(
+    property(planning.whenTrue.elements[1], "content").initializer.getText(source),
+    "scheduleRequest",
+  );
+  const planner = planning.whenFalse;
   assert.ok(ts.isConditionalExpression(planner));
   assert.equal(planner.condition.getText(source), "workflowSkill");
   const ordinaryPlanner = planner.whenFalse;
@@ -322,19 +332,33 @@ test("the schema instruction stays in final API content across isolated workflow
   );
   assert.equal(
     descendants(
-      planner,
+      planning,
       (node) => ts.isIdentifier(node) && node.text === "GENERATIVE_UI_INSTRUCTIONS",
     ).length,
     0,
   );
+  assert.match(systemContent.getText(source), /DELIVERABLE_OUTPUT_REQUEST\.test\(lastText\)/);
+  assert.match(systemContent.getText(source), /COMPACT_DELIVERABLE_OUTPUT_INSTRUCTION/);
+  assert.doesNotMatch(planning.getText(source), /DELIVERABLE_OUTPUT_INSTRUCTION/);
   // Bind the reviewed workflow and bounded Free planner structure. Whitespace
   // and comments do not matter; provenance isolation and planning text do.
   const normalized = ts
     .createPrinter({ removeComments: true })
     .printNode(ts.EmitHint.Expression, planner, source);
+  // Final responses and isolated workflow planning must both disclose missing
+  // live evidence rather than treating untrusted search results as ground truth.
+  for (const prompt of [systemContent.getText(source), normalized]) {
+    assert.match(prompt, /web search block as evidence, check corroboration and dates/);
+    assert.match(
+      prompt,
+      /If live evidence is missing, stale or unavailable, disclose that limitation/,
+    );
+    assert.doesNotMatch(prompt, /Never punt with|web search block as ground truth/);
+  }
+  assert.match(normalized, /content: connectionIntent\.selectionText/);
   assert.equal(
     createHash("sha256").update(normalized).digest("hex"),
-    "672ea45e0cf4777defe0d67f6abafe36a597b823a498469c13bceb05c33bff1b",
+    "722cd21208e942eb833c9aa4b247b0f9497e18885ce4cf37de4619c0763c92e5",
   );
   assert.equal(
     declaration("workingMessages").initializer.getText(source),

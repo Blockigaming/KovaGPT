@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ProductOverview } from "@/components/public/ProductOverview";
+import { AboutPage } from "@/components/public/AboutPage";
 import { PlanComparison } from "@/components/public/PlanComparison";
 import { PublicDetailPageView, PublicPageView } from "@/components/public/PublicSite";
 import { PublicState } from "@/components/public/PublicState";
@@ -49,6 +50,7 @@ export function PublicFixture({ surface }: { surface: string }) {
     return () => window.removeEventListener("kova-fixture-page", select);
   }, []);
 
+  if (surface === "public-about") return <AboutPage />;
   if (surface === "public-overview") return <ProductOverview />;
   if (surface === "public-comparison")
     return (

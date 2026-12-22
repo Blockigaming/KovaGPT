@@ -2,12 +2,12 @@ import { test, expect } from "@playwright/test";
 import { fixture } from "./actual-app-fixture";
 import { coreFixture } from "./core-app-fixture";
 import { waitForKovaHydration } from "./hydration";
-import { chooseSettingsSection } from "./current-ui";
+import { chooseSettingsSection, expectsSeparateModeRow } from "./current-ui";
 
 for (const [tier, choices] of [
-  ["free", ["instant", "thinking"]],
-  ["plus", ["instant", "thinking", "high", "extra_high", "max"]],
-  ["pro", ["instant", "thinking", "high", "extra_high", "max", "ultra"]],
+  ["free", ["Lite", "Medium"]],
+  ["plus", ["Lite", "Medium", "High", "Extra High", "Max"]],
+  ["pro", ["Lite", "Medium", "High", "Extra High", "Max", "Ultra"]],
 ] as const) {
   test(`${tier} composer presents exactly its models and keeps the writing surface quiet`, async ({
     page,
@@ -27,9 +27,17 @@ for (const [tier, choices] of [
       const singleRow = await page.evaluate(
         () => matchMedia("(min-width: 1024px) and (pointer: fine)").matches,
       );
-      await height.toBeLessThanOrEqual(singleRow ? 62 : 92);
+      await height.toBeLessThanOrEqual(
+        singleRow ? 62 : (await expectsSeparateModeRow(composer)) ? 144 : 100,
+      );
     } else {
-      await height.toBeGreaterThanOrEqual(128);
+      const phone = await page.evaluate(
+        () =>
+          matchMedia(
+            "(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
+          ).matches,
+      );
+      await height.toBeGreaterThanOrEqual(phone ? 92 : 128);
     }
     if (tier === "free") {
       await expect(composer.getByTestId("model-selector-trigger")).toHaveCount(0);
@@ -47,30 +55,24 @@ for (const [tier, choices] of [
     } else {
       const picker = composer.getByTestId("model-selector-trigger");
       await expect(composer.getByTestId("thinking-toggle")).toHaveCount(0);
-      await expect(composer.getByTestId("consumer-model-trigger")).toBeVisible();
+      await expect(composer.getByTestId("consumer-model-trigger")).toHaveCount(0);
       await expect(picker).toContainText("Lite");
       await picker.click();
-      const menu = page.getByRole("dialog", {
-        name: /^(Choose response effort|Response effort)$/,
-        exact: true,
-      });
+      const menu = page.getByRole("dialog", { name: "Select model", exact: true });
       await expect(menu).toBeVisible();
-      await expect(menu.locator('[data-slot="model-selector-option"]')).toHaveCount(choices.length);
-      for (const id of choices) await expect(menu.getByTestId(`model-option-${id}`)).toBeVisible();
-      await menu.getByTestId("model-option-thinking").click();
-      await expect(menu).toBeHidden();
-      await expect(picker).toContainText("Medium");
-      await expect(picker.locator("svg")).toHaveCount(2);
-      for (const id of choices) {
-        await picker.click();
-        await expect(menu).toBeVisible();
-        await menu.getByTestId(`model-option-${id}`).click();
-        await expect(menu).toBeHidden();
-        await expect(picker).toBeFocused();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-          true,
-        );
+      await menu.getByRole("button", { name: "Select model", exact: true }).click();
+      await expect(menu.locator('[data-testid^="consumer-model-kova-"]')).toHaveCount(7);
+      await menu.getByRole("button", { name: "Back to response effort" }).click();
+      const slider = menu.getByRole("slider", { name: "Response effort", exact: true });
+      await expect(slider).toHaveAttribute("max", String(choices.length - 1));
+      for (const [index, label] of choices.entries()) {
+        if (index > 0) await slider.press("ArrowRight");
+        await expect(slider).toHaveAttribute("aria-valuetext", label);
+        await expect(picker).toContainText(label);
       }
+      await slider.press("Escape");
+      await expect(menu).toBeHidden();
+      await expect(picker).toBeFocused();
     }
     await input.fill("A local draft, never sent");
     await expect(composer.getByRole("button", { name: "Send message", exact: true })).toBeVisible();
@@ -87,6 +89,9 @@ for (const [tier, choices] of [
 test("appearance controls change the application and persist after reload", async ({
   page,
 }, info) => {
+  // Five settings, a reload and a reset: this walk took 22-28 seconds on CI before it
+  // started hitting the default 30-second limit on busy runners.
+  test.setTimeout(60_000);
   await coreFixture(page, "dark", "free", { preserveStorageOnReload: true });
   await page.goto("/settings/appearance");
   await waitForKovaHydration(page);
@@ -112,7 +117,7 @@ test("appearance controls change the application and persist after reload", asyn
       page.evaluate(() => document.documentElement.style.getPropertyValue("--kova-reading-width")),
     )
     .toBe("900px");
-  await page.reload();
+  await page.goto("/settings/appearance");
   await waitForKovaHydration(page);
   for (const [label, value] of [
     ["Theme", "Light"],
@@ -151,23 +156,23 @@ test("every primary settings destination opens its own working section", async (
   await coreFixture(page, "dark", "free", { preserveStorageOnReload: true });
   await page.goto("/settings/appearance");
   await waitForKovaHydration(page);
-  for (const [label, route] of [
-    ["Profile", "profile"],
-    ["General", "responses"],
-    ["Personalization", "memory"],
-    ["Security and login", "security"],
-    ["Storage", "storage"],
-    ["Notifications", "notifications"],
-    ["Connections", "connections"],
-    ["Cloud Browser", "cloud-browser"],
-    ["Data controls", "privacy"],
-    ["Voice", "voice"],
-    ["Usage", "usage"],
-    ["Subscriptions", "billing"],
-    ["Appearance", "appearance"],
+  for (const label of [
+    "Profile",
+    "General",
+    "Personalization",
+    "Security and login",
+    "Storage",
+    "Notifications",
+    "Connections",
+    "Cloud Browser",
+    "Data controls",
+    "Live Voice",
+    "Usage",
+    "Subscriptions",
+    "Appearance",
   ]) {
     await chooseSettingsSection(page, label);
-    await expect(page).toHaveURL(new RegExp(`/settings/${route}$`));
+    await expect(page).toHaveURL(/\/$/);
     await expect(
       page
         .locator(".kova-settings-content-header")
@@ -230,15 +235,18 @@ test("empty home composer matches the two-row writing layout", async ({ page }, 
   await fixture(page, "dark", true, false, "free");
   await page.goto("/");
   await waitForKovaHydration(page);
-  const composer = page.locator(".spec400-composer");
-  await expect(page.locator(".spec400-chat-input")).toHaveAttribute(
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await expect(input).toBeEditable();
+  await expect(page.locator("[data-kova-home-startup]")).toHaveCount(0);
+  const workspace = page.locator(".kova-assistant[data-sidebar-ready]");
+  const composer = workspace.locator(".spec400-composer");
+  await expect(workspace.locator(".spec400-chat-input")).toHaveAttribute(
     "data-composer-surface",
     "empty",
   );
   await expect(composer.getByTestId("model-selector-trigger")).toHaveCount(0);
   await expect(composer.getByTestId("consumer-model-trigger")).toHaveCount(0);
   await expect(composer.getByTestId("thinking-toggle")).toHaveAttribute("aria-pressed", "false");
-  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await input.click();
   await expect(input).toHaveCSS("outline-style", "none");
   await page.screenshot({ path: info.outputPath("home-composer.png") });

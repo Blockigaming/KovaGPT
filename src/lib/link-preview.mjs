@@ -1,6 +1,7 @@
 // Shared, side-effect-free URL parsing for composer and message link chips.
 // Never treat arbitrary user strings as image URLs, markup, or executable links.
-const LINK_PATTERN = /https:\/\/[^\s<>"'\u0000-\u001f]+/giu;
+const LINK_PATTERN =
+  /https:\/\/[^\s<>"'\u0000-\u001f]+|(?<![\p{L}\p{N}_.@:/\\%+-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?=$|[\s<>"'/\u0000-\u001f.,!?;:)\]}#])[^\s<>"'\u0000-\u001f]*/giu;
 const BLOCKED_SUFFIX = /\.(?:local|localhost|internal|invalid|test|example)$/iu;
 
 export function normalizeLinkPreviewUrl(raw) {
@@ -33,34 +34,69 @@ export function normalizeLinkPreviewUrl(raw) {
 // page chip is displayed. The canonical draft still stores the original link.
 export const COMPOSER_LINK_MARKER = "\u2063";
 
-export function firstLinkPreviewToken(text) {
-  if (typeof text !== "string") return null;
+function* scanLinkPreviewTokens(text, requireBareDelimiter) {
+  if (typeof text !== "string") return;
   for (const match of text.slice(0, 20_000).matchAll(LINK_PATTERN)) {
     const raw = match[0].replace(/[.,!?;:)\]}]+$/u, "");
-    const url = normalizeLinkPreviewUrl(raw);
-    if (url) return { raw, url, start: match.index, end: match.index + raw.length };
+    const hasScheme = /^https:\/\//iu.test(raw);
+    const end = match.index + raw.length;
+    if (!hasScheme && requireBareDelimiter && end === text.length) continue;
+    const url = normalizeLinkPreviewUrl(hasScheme ? raw : `https://${raw}`);
+    if (url) yield { raw, url, start: match.index, end };
   }
-  return null;
+}
+
+export function firstLinkPreviewToken(text, { requireBareDelimiter = false } = {}) {
+  return scanLinkPreviewTokens(text, requireBareDelimiter).next().value ?? null;
+}
+
+export function linkPreviewTokens(text, { requireBareDelimiter = false } = {}) {
+  return Array.from(scanLinkPreviewTokens(text, requireBareDelimiter));
 }
 
 export function firstLinkPreviewUrl(text) {
   return firstLinkPreviewToken(text)?.url ?? null;
 }
 
-export function toComposerLinkDisplay(text, rawLink) {
-  if (typeof text !== "string" || typeof rawLink !== "string" || !rawLink) return text;
-  const start = text.indexOf(rawLink);
-  if (start < 0) return text;
-  return text.slice(0, start) + COMPOSER_LINK_MARKER + text.slice(start + rawLink.length);
+export function composerLinkDisplay(draft, collapsed) {
+  let text = "";
+  let previousEnd = 0;
+  const positions = collapsed.map((token) => {
+    text += draft.slice(previousEnd, token.start);
+    const offset = text.length;
+    text += COMPOSER_LINK_MARKER;
+    previousEnd = token.end;
+    return { offset, token };
+  });
+  return { text: text + draft.slice(previousEnd), positions };
 }
 
-export function fromComposerLinkDisplay(display, rawLink) {
-  if (typeof display !== "string" || typeof rawLink !== "string" || !rawLink) return display;
-  return display.replace(COMPOSER_LINK_MARKER, rawLink);
+export function canonicalComposerOffset(display, offset) {
+  return display.positions.reduce(
+    (position, link) => position + (link.offset < offset ? link.token.raw.length - 1 : 0),
+    offset,
+  );
+}
+
+export function composerTextChange(previous, next, caret) {
+  // Match the unchanged suffix after the caret first. Several invisible URL
+  // markers can look identical, so prefix matching alone can remove the wrong link.
+  let previousEnd = previous.length;
+  let nextEnd = next.length;
+  while (previousEnd > 0 && nextEnd > caret && previous[previousEnd - 1] === next[nextEnd - 1]) {
+    previousEnd--;
+    nextEnd--;
+  }
+  let start = 0;
+  while (start < previousEnd && start < nextEnd && previous[start] === next[start]) start++;
+  return { start, end: previousEnd, text: next.slice(start, nextEnd) };
 }
 
 export function isOnlyLink(text, url) {
-  return typeof text === "string" && normalizeLinkPreviewUrl(text.trim()) === url;
+  if (typeof text !== "string") return false;
+  const trimmed = text.trim();
+  const token = firstLinkPreviewToken(trimmed);
+  return token?.start === 0 && token.end === trimmed.length && token.url === url;
 }
 
 export function siteNameForLink(url) {
@@ -77,7 +113,7 @@ export function siteNameForLink(url) {
 export function fallbackLinkTitle(url) {
   const parsed = new URL(url);
   const site = siteNameForLink(url);
-  if (site === "YouTube") return "YouTube video";
+  if (site === "YouTube" && parsed.pathname !== "/") return "YouTube video";
   if (site === "GitHub") {
     const parts = parsed.pathname.split("/").filter(Boolean);
     if (parts.length >= 2) return parts.slice(0, 2).join("/");

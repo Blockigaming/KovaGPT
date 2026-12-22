@@ -972,7 +972,7 @@ html[data-kova-density="compact"]
   border-radius: var(--kova-radius-card);
   background: var(--background);
 }
-@media (pointer: coarse) {
+@media (width < 1024px) and (pointer: coarse) {
   .spec400-primary,
   .kova-assistant-tabs input {
     min-height: 44px;
@@ -1014,7 +1014,7 @@ html[data-kova-density="compact"]
 }
 
 /* Equal toolbar geometry, including icon-only controls. */
-.kova-core-page.kova-file-directory.spec400-library .kova-file-toolbar input,
+.kova-core-page.kova-file-directory.spec400-library .kova-file-toolbar .kova-directory-search input,
 .kova-core-page.kova-file-directory.spec400-library .kova-file-toolbar button {
   min-height: 44px;
   height: 44px;
@@ -1095,9 +1095,8 @@ html[data-kova-density="compact"]
     font-size: 13px;
   }
   .kova-core-page.kova-file-directory.spec400-library .kova-library-sort > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
   .kova-core-page.kova-file-directory.spec400-library .kova-file-row {
     min-height: 88px;
@@ -1117,4 +1116,44 @@ html[data-kova-density="compact"]
     font-weight: 500;
     line-height: 22px;
   }
+}
+
+/* At 320px the sort control only gets ~80px between the favorites and view
+   buttons, which hides most of a translated label. Give it its own full-width
+   row and keep the two buttons on the row below, at either end. */
+@media (max-width: 360px) {
+  .kova-core-page.kova-file-directory.spec400-library
+    .spec400-library-display-controls
+    .kova-library-sort {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .spec400-library-display-controls > :not(.kova-library-sort):not(.kova-file-view-toggle) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .spec400-library-display-controls > .kova-file-view-toggle {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+
+.kova-page :is(#library-title, #projects-title, #scheduled-tasks-title, #apps-title) {
+  font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
+  font-weight: 600;
+}
+
+.spec400-schedules .kova-task-filters[role="tablist"] {
+  width: fit-content;
+  max-width: 100%;
+  align-self: flex-start;
+}
+.spec400-schedules .kova-task-filters [role="tab"] {
+  flex: 0 0 auto;
+  padding-inline: clamp(10px, 4vw, 18px);
+}
+.spec400-schedules .kova-task-filters .spec400-count {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: center;
 }

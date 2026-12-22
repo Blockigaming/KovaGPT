@@ -23,7 +23,11 @@ export type Settings = {
   readingSize: 16 | 18 | 20;
   readingWidth: 680 | 760 | 900;
   density: "comfortable" | "compact";
+  inboxDensity?: "comfortable" | "compact";
+  inboxShowPreview?: boolean;
+  inboxUnreadFirst?: boolean;
   motion: "full" | "reduced";
+  contrast?: "system" | "high";
   rememberAcross: boolean;
   automaticMemory?: boolean;
   webSearch: boolean;
@@ -89,6 +93,7 @@ export const SETTINGS_SECTIONS = {
   usage: "usage",
   billing: "billing",
   memory: "memory",
+  personalization: "memory",
   security: "security",
   storage: "storage",
   shortcuts: "shortcuts",
@@ -101,6 +106,13 @@ export const SETTINGS_SECTIONS = {
   family: "family",
   logout: "logout",
 } as const;
+
+export function settingsTabForSection(section: string) {
+  return Object.hasOwn(SETTINGS_SECTIONS, section)
+    ? SETTINGS_SECTIONS[section as keyof typeof SETTINGS_SECTIONS]
+    : "general";
+}
+
 export function settingsSectionForTab(tab?: string) {
   return Object.entries(SETTINGS_SECTIONS).find(([, value]) => value === tab)?.[0] ?? "responses";
 }

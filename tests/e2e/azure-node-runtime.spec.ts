@@ -97,15 +97,16 @@ test("public website navigation leaves the legacy catalog unloaded and missing p
     .click();
   await expect(page).toHaveURL(/\/features$/u);
   await expect(page).toHaveTitle("Explore KovaGPT | KovaGPT");
-  await expect(page.getByRole("heading", { name: "Explore KovaGPT", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Features", exact: true }),
+  ).toBeVisible();
   expect(catalogRequests).toEqual([]);
 
   const missing = await page.goto("/azure-missing-public-page", { waitUntil: "domcontentloaded" });
   expect(missing?.status()).toBe(404);
   await waitForKovaHydration(page);
-  await expect(
-    page.getByRole("heading", { name: "This page isn’t available", exact: true }),
-  ).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByText("Sorry, this page doesn’t exist!", { exact: true })).toBeVisible();
 });
 
 test("hosted-auth integration opens and validates the existing password flow without sending credentials", async ({

@@ -6,6 +6,7 @@ import postcss from "postcss";
 
 const sidebar = await readFile("src/components/Sidebar.tsx", "utf8");
 const topbar = await readFile("src/components/MobileTopBar.tsx", "utf8");
+const desktopToolbar = await readFile("src/components/DesktopChatToolbar.tsx", "utf8");
 const input = await readFile("src/components/ChatInput.tsx", "utf8");
 const index = await readFile("src/routes/index.tsx", "utf8");
 const transcript = await readFile("src/components/ActiveChatTranscript.tsx", "utf8");
@@ -55,16 +56,17 @@ test("sidebar uses a stable desktop width, compact rail, mobile drawer, and focu
   assert.equal(closed.visibility, "hidden");
   assert.equal(closed["pointer-events"], "none");
   assert.match(sidebar, /data-state=\{open \? "open" : "closed"\}/);
-  assert.match(tokens, /--kova-sidebar-drawer-width: min\(320px, calc\(100vw - 32px\)\);/);
+  assert.match(sidebar, /const navigationCovered = searchOpen \|\| workspaceSearchOpen;/);
+  assert.match(tokens, /--kova-sidebar-drawer-width: 260px;/);
   assert.equal(
-    sidebarRule(".kova-sidebar[data-kova-core-sidebar]", "(max-width: 1023px)").width,
-    "var(--kova-sidebar-drawer-width, min(320px, calc(100vw - 32px)))",
+    sidebarRule(".kova-sidebar[data-kova-core-sidebar]", "(width < 1024px)").width,
+    "var(--kova-sidebar-drawer-width)",
   );
   assert.match(sidebar, /document\.body\.style\.overflow = "hidden"/);
   assert.match(sidebar, /event\.key === "Escape"/);
   assert.match(sidebar, /aria-label="Primary navigation"/);
-  assert.match(sidebar, /aria-hidden=\{collapsed \|\| workspaceSearchOpen \? true : undefined\}/);
-  assert.match(sidebar, /inert=\{collapsed \|\| workspaceSearchOpen \? true : undefined\}/);
+  assert.match(sidebar, /aria-hidden=\{collapsed \|\| navigationCovered \? true : undefined\}/);
+  assert.match(sidebar, /inert=\{collapsed \|\| navigationCovered \? true : undefined\}/);
   assert.match(sidebar, />\s*Rename\s*</);
   assert.match(sidebar, /aria-label=\{`Options for \$\{conversation\.title\}`\}/);
   assert.match(sidebar, /sort\(\(a, b\) => b\.updatedAt - a\.updatedAt\)/);
@@ -76,7 +78,10 @@ test("sidebar uses a stable desktop width, compact rail, mobile drawer, and focu
   assert.ok(!SIDEBAR_ITEMS.some((item) => item.id === "work"));
   assert.doesNotMatch(sidebar, /navLink\("\/work"/);
   assert.match(sidebar, /navLink\(item.to, item.label, SHORTCUT_ICONS\[id\]\)/);
-  assert.match(sidebar, /cancelPendingSelection\(\);\s+onNew\(\);/);
+  assert.match(
+    sidebar,
+    /cancelPendingSelection\(\);\s+closeAfterMobileNavigation\("\/"\);\s+onNew\(\);/,
+  );
   assert.match(sidebar, /if \(!open \|\| !isMobileViewport\(\)\) return/);
   assert.match(sidebar, /navigationOwnsFocusRef\.current = requestDrawerNavigationFocus/);
   assert.match(sidebar, /closeAfterMobileNavigation\(to\)/);
@@ -210,10 +215,10 @@ test("temporary chat changes create a clean privacy boundary", () => {
     index,
     /onTemporaryChatChange=\{\(enabled, trigger\) => \{\s*temporaryTriggerRef\.current = trigger;\s*temporaryReturnUrlRef\.current = window\.location\.href;\s*setTemporaryChatEnabled\(enabled\);/,
   );
-  assert.match(index, /<TemporaryChatToggle[\s\S]*?enabled=\{tempChat\}/);
+  assert.match(desktopToolbar, /<TemporaryChatToggle[\s\S]*?enabled=\{tempChat\}/);
   assert.match(
     index,
-    /onToggle=\{\(trigger\) => \{\s*temporaryTriggerRef\.current = trigger;\s*temporaryReturnUrlRef\.current = window\.location\.href;\s*setTemporaryChatEnabled\(!tempChat\);/,
+    /onToggleTemporaryChat=\{\(trigger\) => \{\s*temporaryTriggerRef\.current = trigger;\s*temporaryReturnUrlRef\.current = window\.location\.href;\s*setTemporaryChatEnabled\(!tempChat\);/,
   );
   assert.match(temporaryControls, /onClick=\{\(event\) => onToggle\(event\.currentTarget\)\}/);
   assert.match(temporaryControls, /aria-pressed=\{enabled\}/);

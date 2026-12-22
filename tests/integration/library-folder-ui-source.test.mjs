@@ -41,7 +41,17 @@ test("folder requests use authenticated bounded network calls", () => {
 test("Library refresh and load failures remain scoped to the current account", () => {
   assert.match(library, /loadGenerationRef\.current/);
   assert.match(library, /principalRef\.current/);
-  assert.match(library, /disabled=\{loading \|\| folderBusy\}/);
-  assert.match(library, /onClick=\{refreshLibrary\}/);
+  assert.match(
+    library,
+    /const principalReady = principal !== null && itemState\.principal === principal;/,
+  );
+  assert.match(
+    library,
+    /aria-label="Refresh Library"\s+title="Refresh Library"\s+disabled=\{!principalReady \|\| loading \|\| folderBusy\}\s+onClick=\{principalReady \? refreshLibrary : undefined\}/,
+  );
+  assert.match(
+    library,
+    /\{isSignedIn && \(\s*<Button\s+className="spec400-library-upload"\s+disabled=\{!principalReady\}\s+onClick=\{principalReady \? \(\) => setUploadOpen\(true\) : undefined\}/,
+  );
   assert.match(library, /setLoadError[\s\S]*setSelected\(\[\]\)[\s\S]*toast\.error/);
 });

@@ -83,3 +83,15 @@ test("the catalog owns the Google connect id set instead of each UI redeclaring 
     "the Apps page must reuse the catalog's Google id set",
   );
 });
+
+test("connection descriptions speak to people, not to developers", () => {
+  const descriptions = [...source.matchAll(/description:\s*\n?\s*"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(descriptions.length > 20);
+  for (const text of descriptions) {
+    assert.doesNotMatch(
+      text,
+      /integration code|production credentials|developer eligibility/i,
+      `"${text}" reads like a build note`,
+    );
+  }
+});

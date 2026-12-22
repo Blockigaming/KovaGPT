@@ -1,5 +1,9 @@
-import { FREE_CHAT_MODEL_LABELS } from "../consumer-model-selection.mjs";
-import { HOSTED_MODEL_MAP, resolveKovaReasoningEffort } from "../kova-foundation-models.mjs";
+import {
+  HOSTED_MODEL_MAP,
+  KOVA_MODEL_LABELS,
+  resolveKovaReasoningEffort,
+} from "../kova-foundation-models.mjs";
+import { hostedEffortProfile } from "../consumer-effort-policy.mjs";
 import { kovaIdentityInstruction } from "./kova-identity-policy.mjs";
 import { responsesStreamToChatStream } from "./responses-compat.server.mjs";
 import { readResponseBytesBounded } from "../endpoint-reliability.mjs";
@@ -11,17 +15,18 @@ import { readResponseBytesBounded } from "../endpoint-reliability.mjs";
  */
 export { HOSTED_MODEL_MAP } from "../kova-foundation-models.mjs";
 
+function freeChatProfile(mode) {
+  const model = "kova-argon-4.6";
+  return Object.freeze({
+    foundation: HOSTED_MODEL_MAP[model],
+    label: KOVA_MODEL_LABELS[model],
+    effort: hostedEffortProfile(model, mode).effort,
+  });
+}
+
 export const FREE_CHAT_MODELS = Object.freeze({
-  instant: Object.freeze({
-    foundation: "gpt-5-mini",
-    label: FREE_CHAT_MODEL_LABELS.instant,
-    effort: "low",
-  }),
-  thinking: Object.freeze({
-    foundation: "gpt-5",
-    label: FREE_CHAT_MODEL_LABELS.thinking,
-    effort: "medium",
-  }),
+  instant: freeChatProfile("instant"),
+  thinking: freeChatProfile("thinking"),
 });
 export const HOSTED_CHAT_URL = "https://api.openai.com/v1/responses";
 const MAX_REQUEST_BYTES = 8 * 1024 * 1024;

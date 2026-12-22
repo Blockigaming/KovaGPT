@@ -1,0 +1,440 @@
+/* Mobile web: same phone layout the app shell uses.
+   - Greeting + logo centered, composer docked at the bottom.
+   - Compact action row: add + model chip on the left, mic + voice/send on the right.
+   - Popups open in the middle of the screen instead of anchoring to their trigger.
+   - Header icon buttons keep their highlight inside the button (no offset box). */
+@media (width < 768px) {
+  /* ---- Home: logo + greeting centered, composer pinned to the bottom ---- */
+  .kova-assistant section.kova-empty-chat {
+    padding-block: 0;
+  }
+  .kova-assistant section.kova-empty-chat > .kova-empty-chat-content {
+    flex: 1 0 auto;
+    align-items: stretch;
+    justify-content: flex-start;
+    min-height: 100%;
+    padding-block: 0 !important;
+  }
+  .kova-assistant .kova-empty-chat-content .kova-greeting {
+    margin-block: auto;
+    align-items: center;
+    /* Slightly above the viewport midpoint, independent of the docked composer. */
+    position: fixed;
+    inset-inline: 0;
+    inset-block-start: calc(50dvh - 7px);
+    margin-block: 0;
+    translate: 0 -50%;
+    pointer-events: none;
+  }
+  /* The greeting no longer takes part in the layout, so the composer docks to
+     the bottom by itself. */
+  .kova-assistant section.kova-empty-chat > .kova-empty-chat-content > .kova-empty-composer {
+    margin-block-start: auto;
+  }
+  /* With the keyboard open the greeting centers in the space above the composer. */
+  .kova-assistant[data-keyboard-open="true"] .kova-empty-chat-content .kova-greeting {
+    position: static;
+    translate: none;
+    margin-block: auto;
+    pointer-events: auto;
+  }
+  .kova-assistant .kova-empty-chat .kova-greeting h1 {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 14px;
+    max-width: none;
+    text-align: center;
+  }
+  .kova-greeting .kova-home-greeting-text {
+    display: block;
+  }
+  .kova-greeting .kova-home-welcome-logo {
+    display: block;
+    width: clamp(48px, 16vw, 72px);
+    height: auto;
+    opacity: 1;
+  }
+  .kova-assistant .kova-empty-composer {
+    position: sticky;
+    z-index: 2;
+    inset-block-end: 0;
+    margin-block-start: auto;
+    padding-block: 8px max(8px, var(--safe-bottom));
+    background: var(--background);
+  }
+  .kova-assistant .kova-empty-chat-content > .spec400-recent-work {
+    display: none;
+  }
+
+  /* ---- Composer action row ---- */
+  .kova-assistant .spec400-composer {
+    --composer-text-inset: 10px;
+    --composer-action-inset: 8px;
+    --chat-composer-corner: var(--phone-app-composer-corner, 21px);
+    min-height: 0 !important;
+    padding: 10px var(--composer-action-inset) var(--composer-action-inset);
+    gap: 2px;
+    border-radius: var(--chat-composer-corner);
+  }
+  .kova-assistant .spec400-chat-input[data-composer-surface="conversation"] .spec400-composer {
+    --chat-composer-corner: var(--phone-app-composer-corner, 26px);
+    padding-block: 5px var(--composer-action-inset);
+  }
+  .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer {
+    min-height: 96px !important;
+    padding-block-start: 8px;
+    /* Keep the compact 96px phone frame while balancing the action insets. */
+    --composer-text-inset: 10px;
+  }
+  .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer-input,
+  .kova-assistant .spec400-composer .spec400-input-region {
+    min-height: 32px !important;
+  }
+  /* A conversation's shorter writing row preserves the 92px frame budget
+     without sacrificing the 44px controls or their bottom clearance. */
+  .kova-assistant:not([data-keyboard-open="true"])
+    .spec400-chat-input[data-composer-surface="conversation"]
+    .spec400-composer
+    .spec400-input-region {
+    min-height: 28px !important;
+  }
+  .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer-toolbar {
+    margin-top: 0;
+  }
+  .kova-assistant .spec400-composer .spec400-composer-input {
+    padding: 4px 0 0 !important;
+  }
+  .kova-assistant .spec400-composer .spec400-composer-toolbar {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px 4px;
+  }
+  .kova-assistant .spec400-composer .spec400-composer-trailing {
+    display: contents !important;
+  }
+  .kova-assistant .spec400-composer .spec400-composer-tools {
+    order: 0;
+    flex: none;
+  }
+  .kova-assistant
+    .spec400-composer
+    .spec400-composer-trailing
+    > :not(.spec400-composer-speech-actions) {
+    order: 1;
+    flex: 0 0 auto;
+    max-inline-size: 100%;
+    min-width: 0;
+    justify-self: auto;
+  }
+  /* The full model name always shows: when it cannot fit beside the speech
+     controls, those controls wrap to their own row instead of truncating it. */
+  .kova-assistant .spec400-composer .kova-consumer-model-trigger,
+  .kova-assistant .spec400-composer .kova-thinking-toggle {
+    min-width: 0;
+    flex-shrink: 0;
+  }
+  .kova-assistant .spec400-composer .kova-consumer-model-pill {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    overflow-wrap: normal;
+    max-inline-size: 100%;
+  }
+  /* The mode control sits a fixed distance from the + button. Fixed px (not a
+     percentage or auto spacing) keeps the gap identical on every phone width. */
+  .kova-assistant .spec400-composer .spec400-composer-toolbar {
+    column-gap: 0;
+  }
+  .kova-assistant .spec400-composer .spec400-composer-trailing > .kova-thinking-toggle {
+    padding-inline: 6px 12px;
+  }
+  /* Shorten only the painted pill, not its touch target or toolbar alignment. */
+  @media (forced-colors: none) {
+    .kova-assistant .spec400-composer .kova-thinking-toggle[aria-pressed="true"] {
+      position: relative;
+      isolation: isolate;
+      background: transparent;
+      border-color: transparent;
+    }
+    .kova-assistant .spec400-composer .kova-thinking-toggle[aria-pressed="true"]::before {
+      content: "";
+      position: absolute;
+      inset: 3px 0;
+      z-index: -1;
+      border: 1px solid #3b82f633;
+      border-radius: inherit;
+      background: #3b82f618;
+      pointer-events: none;
+    }
+  }
+  .kova-assistant .spec400-composer .spec400-composer-speech-actions {
+    order: 2;
+    flex: none;
+    margin-inline-start: auto;
+  }
+
+  /* ---- Header icon buttons: highlight stays centered on the icon ---- */
+  .kova-mobile-home-actions > * {
+    -webkit-tap-highlight-color: transparent;
+    border-radius: 9999px;
+  }
+  .kova-mobile-home-actions > * > svg {
+    translate: none !important;
+  }
+
+  /* The tray is hidden on phones, so its project, files and plugins actions
+     live in the + menu (the app shell already shows them there). */
+  .kova-phone-resource-actions {
+    display: grid;
+    gap: 2px;
+    margin-block-start: 6px;
+    padding-block-start: 6px;
+    border-block-start: 1px solid var(--border);
+  }
+  .kova-phone-resource-actions .kova-composer-action {
+    min-height: 44px;
+  }
+
+  /* ---- Popups open centered; a source row’s compact action stays anchored ---- */
+  [data-radix-popper-content-wrapper]:has(
+    > :is(
+        [data-slot="popover-content"],
+        [data-slot="dropdown-menu-content"],
+        [data-slot="select-content"],
+        [role="menu"],
+        [role="listbox"]
+      ):not(:where(.kova-profile-menu, .kova-pages-options))
+  ) {
+    position: fixed !important;
+    inset: 0 !important;
+    transform: none !important;
+    margin: auto !important;
+    width: max-content !important;
+    height: max-content !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - 2rem) !important;
+    max-height: calc(100dvh - 2rem) !important;
+  }
+  /* The composer menu has its own 16px total viewport inset. A narrower
+     wrapper would center itself but leave its wider child offset to the right. */
+  [data-radix-popper-content-wrapper]:has(> .spec400-attach-menu.kova-composer-full-menu) {
+    max-width: calc(100vw - 16px) !important;
+  }
+  [data-radix-popper-content-wrapper]
+    > :is(
+      [data-slot="popover-content"],
+      [data-slot="dropdown-menu-content"],
+      [data-slot="select-content"],
+      [role="menu"],
+      [role="listbox"]
+    ):not(:where(.kova-profile-menu, .kova-pages-options)) {
+    /* Stay inside the centered frame, so a popup sized to its anchor cannot
+       spill past the frame and sit off-center. */
+    max-width: calc(100vw - 2rem) !important;
+    box-shadow:
+      0 0 0 100vmax rgb(0 0 0 / 0.4),
+      var(--shadow-floating);
+    /* A centered popup opens under the finger that opened it. Ignore pointer
+       input briefly so the release of that tap cannot select an item. */
+    pointer-events: auto;
+    transition: pointer-events 0s 0.35s allow-discrete;
+    @starting-style {
+      pointer-events: none;
+    }
+  }
+
+  /* On a short screen (a phone turned sideways) a searchable picker's list
+     shrinks to fit the centered frame instead of running past the bottom. */
+  [data-radix-popper-content-wrapper]
+    > [data-slot="popover-content"]:has(> .spec400-searchable-picker) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 2rem) !important;
+    overflow: hidden;
+  }
+  [data-radix-popper-content-wrapper] > [data-slot="popover-content"] > .spec400-searchable-picker {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .spec400-searchable-picker > [cmdk-list] {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* The composer's full menus match the composer's own width (12px from each
+     edge), which is wider than the 1rem frame above. Give their frame the same
+     room so the menu stays centered over the composer instead of spilling right. */
+  [data-radix-popper-content-wrapper]:has(> .kova-composer-full-menu) {
+    max-width: calc(100vw - 16px) !important;
+  }
+  [data-radix-popper-content-wrapper] > .kova-composer-full-menu {
+    max-width: calc(100vw - 16px) !important;
+  }
+
+  /* Voice dialog: centered card, not a full-height bottom sheet */
+  [role="dialog"].kova-voice-dialog,
+  [role="dialog"].kova-voice-dialog:not([data-voice-availability="ready"]) {
+    top: 50%;
+    bottom: auto;
+    width: calc(100% - 2rem);
+    height: auto;
+    max-height: calc(100dvh - 2rem) !important;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+/* Notifications stay at Sonner's safe-area-aware edge, never over the chat center. */
+[data-sonner-toast] {
+  border: 0 !important;
+}
+
+/* Header buttons: one centered 44px circle; press highlight sits exactly on the icon */
+@media (width < 1024px) {
+  .kova-topbar button,
+  .kova-topbar .kova-free-offer {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    overflow: visible;
+    clip-path: none;
+    border-radius: 9999px;
+    outline: none;
+  }
+  .kova-topbar button:not(.kova-auth-primary):not(.kova-auth-sign-up):not(.kova-free-offer) {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    margin: 0;
+  }
+  /* The offer keeps its label from 600px up, so only phones squeeze it to a 44px circle. */
+  .kova-topbar .kova-free-offer {
+    min-height: 44px;
+    margin: 0;
+  }
+  .kova-topbar .kova-action:active,
+  .kova-topbar button:active {
+    transform: none;
+    background: var(--accent);
+  }
+  .kova-topbar button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .kova-topbar button > svg {
+    translate: none;
+    margin: 0;
+  }
+  .kova-mobile-home-actions,
+  .kova-mobile-conversation-tools {
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+}
+
+/* Menu rows with a description: icon, label, description stacked in one tidy column */
+@media (width < 768px) {
+  .kova-composer-full-menu .kova-composer-action:has(> small) {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    column-gap: 8px;
+    row-gap: 1px;
+    align-items: center;
+    text-align: start;
+  }
+  .kova-composer-full-menu .kova-composer-action:has(> small) > :is(svg, span:first-child) {
+    grid-row: span 2;
+  }
+  .kova-composer-full-menu .kova-composer-action:has(> small) > small {
+    grid-column: 2;
+    margin: 0;
+    white-space: normal;
+  }
+}
+
+/* Smallest phones (320px): keep compact horizontal spacing without reducing
+   the vertical action inset. Touch targets stay 44px. */
+@media (width < 350px) {
+  .kova-assistant .spec400-composer {
+    padding-inline: 6px;
+  }
+  .kova-assistant .spec400-chat-input[data-composer-surface="conversation"] .spec400-composer {
+    padding-block-start: 6px;
+  }
+  .kova-assistant .spec400-chat-input[data-composer-surface="empty"] .spec400-composer {
+    /* The 1px border and 6px frame padding leave 12px to the 19px text axis. */
+    --composer-text-inset: 12px;
+  }
+  .kova-assistant .spec400-composer .spec400-composer-toolbar {
+    gap: 8px 0;
+  }
+  .kova-assistant .spec400-composer .spec400-composer-speech-actions {
+    gap: 0;
+  }
+  .kova-assistant .spec400-composer .kova-consumer-model-pill {
+    padding-inline: 10px 8px;
+    gap: 4px;
+    font-size: 0.8125rem;
+  }
+  .kova-assistant .spec400-composer .kova-consumer-model-pill .text-muted-foreground {
+    display: none;
+  }
+}
+
+/* While voice is running the dictation mic is disabled; free its space */
+@media (width < 768px) {
+  .spec400-chat-input[data-voice-active] .kova-dictation-button {
+    display: none;
+  }
+}
+
+/* Phones: the model + effort popup sits directly above the chat bar at the
+   same width, with the composer's rounded corners. */
+@media (width < 768px) {
+  [data-radix-popper-content-wrapper]:has(> .kova-consumer-model-menu, > .kova-effort-popover) {
+    position: fixed !important;
+    inset: auto var(--kova-composer-right, 16px)
+      calc(100dvh - var(--kova-composer-top, 60dvh) + 8px) var(--kova-composer-left, 16px) !important;
+    margin: 0 !important;
+    transform: none !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  [data-radix-popper-content-wrapper] > .kova-consumer-model-menu,
+  [data-radix-popper-content-wrapper] > .kova-effort-popover {
+    width: 100% !important;
+    max-width: none !important;
+    /* On very short screens (a zoomed-in desktop) the popup scrolls instead of
+       running past the top of the window. */
+    max-height: calc(var(--kova-composer-top, 60dvh) - 16px) !important;
+    overflow-y: auto;
+    border-radius: var(--kova-composer-radius, var(--chat-composer-corner, 21px));
+  }
+  /* Settings rows: fully rounded on hover, press and focus. */
+  .kova-settings-reference .kova-settings-nav .kova-settings-nav-item {
+    border-radius: 20px;
+  }
+  .kova-settings-reference .kova-settings-nav .kova-settings-nav-item:hover,
+  .kova-settings-reference .kova-settings-nav .kova-settings-nav-item:active,
+  .kova-settings-reference .kova-settings-nav .kova-settings-nav-item:focus-visible {
+    border-radius: 20px;
+  }
+}
+
+/* Sonner's close button is a 20px circle. Keep it that size visually, but give touch
+   screens a 44px hit area around it. Centered notices sit below the mobile header
+   so this target does not cover its controls. */
+@media (pointer: coarse) {
+  [data-sonner-toast] [data-close-button]::after {
+    content: "";
+    position: absolute;
+    inset: -13px;
+  }
+}

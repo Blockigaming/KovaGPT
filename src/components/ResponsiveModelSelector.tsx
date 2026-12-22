@@ -1,6 +1,5 @@
-import { FREE_CHAT_MODEL_LABELS } from "@/lib/consumer-model-selection.mjs";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
-import { Brain, ChevronDown, RotateCcw, Zap } from "lucide-react";
+import { Brain, ChevronDown, RotateCcw } from "lucide-react";
 import {
   MODES,
   isModeAllowedForTier,
@@ -14,20 +13,13 @@ import { MobileBottomSheet } from "@/components/MobileBottomSheet";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-/**
- * Adaptive model selector with a stable trigger element.
- *
- * The interaction mode is detected after hydration. Keeping the trigger in
- * the same React position prevents a keyboard-focused desktop trigger from
- * being replaced when a touch-capable 1024px device is detected.
- */
+/** Select the sheet or popover from layout width and keep its trigger stable. */
 export function ResponsiveModelSelector({
   mode,
   onChange,
   userTier = "free",
   compact = false,
   modelLabel,
-  showFreeModelLabel = false,
   placement = "composer",
 }: {
   mode: ModeId;
@@ -35,14 +27,13 @@ export function ResponsiveModelSelector({
   userTier?: Tier;
   compact?: boolean;
   modelLabel?: string;
-  showFreeModelLabel?: boolean;
   placement?: "composer" | "topbar";
 }) {
-  const { isDesktop, interaction } = useLayout();
+  const { isDesktop } = useLayout();
   const { isSignedIn, isLoaded } = useUser();
   // Guests remain on Default; every signed-in plan has its exact server-enforced choices.
   const locked = !isLoaded || !isSignedIn;
-  const useSheet = !isDesktop || interaction === "touch";
+  const useSheet = !isDesktop;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -107,7 +98,7 @@ export function ResponsiveModelSelector({
   const options = (
     <div className="kova-effort-picker">
       <div className="kova-effort-header">
-        <Zap aria-hidden="true" className="kova-effort-icon" />
+        <span aria-hidden="true" />
         <div className="min-w-0 text-center">
           <div className="text-sm font-semibold leading-5">{modeDisplayLabel(current)}</div>
           {modelLabel && <div className="truncate text-xs text-muted-foreground">{modelLabel}</div>}
@@ -193,19 +184,13 @@ export function ResponsiveModelSelector({
         aria-label="Thinking"
         aria-pressed={mode === "thinking"}
         title={
-          mode === "thinking"
-            ? `Thinking uses ${FREE_CHAT_MODEL_LABELS.thinking}. Click for ${FREE_CHAT_MODEL_LABELS.instant}.`
-            : `Normal chat uses ${FREE_CHAT_MODEL_LABELS.instant}. Click for ${FREE_CHAT_MODEL_LABELS.thinking}.`
+          modelLabel ? `${modelLabel} ${modeDisplayLabel(current)}` : modeDisplayLabel(current)
         }
         className="kova-thinking-toggle"
         onClick={() => onChange(mode === "thinking" ? "instant" : "thinking")}
       >
-        {!showFreeModelLabel && <Brain aria-hidden="true" />}
-        <span>
-          {showFreeModelLabel
-            ? `Kova ${FREE_CHAT_MODEL_LABELS[mode === "thinking" ? "thinking" : "instant"]}`
-            : "Thinking"}
-        </span>
+        <Brain aria-hidden="true" />
+        <span>Thinking</span>
       </button>
     );
 
@@ -236,7 +221,7 @@ export function ResponsiveModelSelector({
             {current.id === "thinking" && <Brain aria-hidden="true" className="h-4 w-4 shrink-0" />}
             <span className={(useSheet ? "truncate " : "") + "leading-none text-foreground"}>
               {compact ? (
-                modeDisplayLabel(current)
+                [modelLabel, modeDisplayLabel(current)].filter(Boolean).join(" ")
               ) : (
                 <>
                   KovaGPT<span className="ml-1 font-normal">· {modeDisplayLabel(current)}</span>
@@ -272,8 +257,8 @@ export function ResponsiveModelSelector({
             role="dialog"
             aria-label="Choose response effort"
             data-slot="model-selector-content"
-            side={topbar ? "bottom" : "top"}
-            align="start"
+            side="bottom"
+            align={topbar ? "start" : "end"}
             sideOffset={8}
             collisionPadding={12}
             className="kova-model-menu kova-effort-popover"

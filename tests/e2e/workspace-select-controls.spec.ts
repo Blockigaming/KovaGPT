@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { coreFixture } from "./core-app-fixture";
+import { coreFixture, reviewItems } from "./core-app-fixture";
 import { waitForKovaHydration } from "./hydration";
 
 async function boundedPopup(page: Page) {
@@ -32,6 +32,7 @@ async function choose(page: Page, control: Locator, option: string) {
   // Settle viewport scroll controls before click calculates a stable pointer target.
   await item.scrollIntoViewIfNeeded();
   await item.click();
+  await expect(popup).toHaveCount(0);
   await expect(control).toContainText(option);
 }
 
@@ -44,6 +45,40 @@ async function dismissWithKeyboard(page: Page, control: Locator) {
   await expect(control).toBeFocused();
 }
 
+test("Library keeps long sort labels readable on narrow phones", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await coreFixture(page, "light", "free", { preserveStorageOnReload: true });
+  await page.goto("/library");
+  await waitForKovaHydration(page);
+
+  const sort = page.getByRole("combobox", { name: "Sort Library", exact: true });
+  await expect(sort).toContainText("Date saved, newest first");
+  const value = sort.locator(":scope > span").first();
+  await value.evaluate((element) => {
+    element.textContent = "Nach Speicherdatum sortiert, neueste Einträge zuerst";
+  });
+
+  await expect
+    .poll(() =>
+      value.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        const lines = Array.from(text.getClientRects());
+        return (
+          lines.length > 1 &&
+          lines.every(
+            (line) =>
+              line.left >= bounds.left - 1 &&
+              line.right <= bounds.right + 1 &&
+              line.bottom <= bounds.bottom + 1,
+          )
+        );
+      }),
+    )
+    .toBe(true);
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`Library menus keep filters, sorting and nested focus in ${theme}`, async ({
     page,
@@ -51,6 +86,27 @@ for (const theme of ["light", "dark"] as const) {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await coreFixture(page, theme, "free", { preserveStorageOnReload: true });
+    // Date filtering must change the actual inventory, not only the picker label.
+    // Relative fixture dates keep the assertions independent of the CI calendar.
+    const now = Date.now();
+    const datedItems = reviewItems.map((item, index) => ({
+      ...item,
+      created_at: new Date(now - (index === 0 ? 2 : 45) * 86_400_000).toISOString(),
+    }));
+    await page.route("**/api/library/items", async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const data = route.request().postDataJSON();
+      if (data?.operation !== "list") return route.fallback();
+      return route.fulfill({
+        json: {
+          items: datedItems.filter((item) =>
+            item.title.toLowerCase().includes(String(data.query ?? "").toLowerCase()),
+          ),
+          cursor: null,
+          hasMore: false,
+        },
+      });
+    });
     await page.goto("/library");
     await waitForKovaHydration(page);
     const sort = page.getByRole("combobox", { name: "Sort Library", exact: true });
@@ -66,7 +122,15 @@ for (const theme of ["light", "dark"] as const) {
     await dismissWithKeyboard(page, source);
     await expect(panel).toBeVisible();
     await choose(page, source, "Manual");
+    const datedRows = page.locator(".kova-file-row");
+    await choose(page, date, "Last 7 days");
+    await expect(datedRows).toHaveCount(1);
+    await expect(datedRows.first()).toContainText("Release notes");
+    await choose(page, date, "Last 30 days");
+    await expect(datedRows).toHaveCount(1);
+    await expect(datedRows.first()).toContainText("Release notes");
     await choose(page, date, "Last 90 days");
+    await expect(datedRows).toHaveCount(2);
     await source.click();
     await boundedPopup(page);
     await page.screenshot({
@@ -168,7 +232,7 @@ for (const theme of ["light", "dark"] as const) {
     });
     await page.keyboard.press("Escape");
     await expect(artifact).toBeFocused();
-    await page.reload();
+    await page.goto("/settings/responses");
     await waitForKovaHydration(page);
     await expect(format).toContainText("Plain text");
     await expect(tone).toContainText("Formal");
@@ -189,8 +253,9 @@ for (const theme of ["light", "dark"] as const) {
       const billing = navigation.getByRole("tab", { name: "Subscriptions", exact: true });
       await billing.scrollIntoViewIfNeeded();
       await expect(billing).toBeInViewport({ ratio: 1 });
+      const origin = page.url();
       await billing.click();
-      await expect(page).toHaveURL(/\/settings\/billing$/);
+      await expect(page).toHaveURL(/\/$/);
       await expect(
         settings.getByRole("heading", { name: "Subscriptions", exact: true }),
       ).toBeVisible();

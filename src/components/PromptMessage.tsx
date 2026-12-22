@@ -1,7 +1,7 @@
 import ReactMarkdown from "react-markdown";
 import { LinkPreviewChip } from "@/components/LinkPreviewChip";
 import { firstLinkPreviewUrl, isOnlyLink } from "@/lib/link-preview.mjs";
-import { Copy, Check } from "lucide-react";
+import { Copy, Check, Pencil } from "lucide-react";
 import {
   ContextMenu,
   ContextMenuTrigger,
@@ -22,7 +22,11 @@ export function PromptMessage({
   onEdit?: () => void;
   onBranch?: () => void;
 }) {
-  const formatted = /^(?:#{1,3} |[-*+] |\d+\. )|\*[^*\n]+\*|\]\(<https?:\/\//mu.test(content);
+  const formatted =
+    // Headings, lists, emphasis around whole words, and links made by the composer toolbar.
+    /^(?:#{1,3} |[-*+] |\d+\. )|(?<![\w*])\*{1,2}(?=\S)[^*\n]+(?<=\S)\*{1,2}(?![\w*])|\]\(<https?:\/\//mu.test(
+      content,
+    );
   const previewUrl = formatted ? null : firstLinkPreviewUrl(content);
   const linkOnly = previewUrl ? isOnlyLink(content, previewUrl) : false;
 
@@ -70,6 +74,16 @@ export function PromptMessage({
           <Copy className="kova-copy-glyph" aria-hidden="true" />
           <Check className="kova-copy-check" aria-hidden="true" />
         </button>
+        {onEdit && (
+          <button
+            type="button"
+            className="kova-prompt-edit-mobile kova-prompt-copy"
+            aria-label="Edit message"
+            onClick={onEdit}
+          >
+            <Pencil aria-hidden="true" />
+          </button>
+        )}
         <span className="sr-only" role="status">
           {copied ? "Prompt copied" : ""}
         </span>

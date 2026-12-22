@@ -241,6 +241,7 @@ function routeFixture(initialTasks = [task]) {
       "@/hooks/use-time-format-preference": { useTimeFormatPreference: () => "system" },
       "@/lib/time-format": { formatDisplayDateTime: () => "Jan 1" },
       "@/components/AppShell": { AppShell: "AppShell" },
+      "@/components/DestinationLoading": { ScheduledTaskLoadingRows: "ScheduledTaskLoadingRows" },
       "@/lib/scheduled-tasks.functions": {
         listScheduledTasks: async () => (account.user.id === "owner-a" ? initialTasks : []),
         isScheduledTasksEligible: async () => ({ eligible: true, executionAvailable: true }),

@@ -1,0 +1,128 @@
+/* Kovas uses the approved About editorial rhythm without altering About. */
+[data-public-shell] .public-kovas .about-intro .about-actions {
+  justify-content: center;
+  margin-top: 8px;
+}
+[data-public-shell] .public-kovas .kovas-example-art {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 20px;
+  background: var(--muted);
+  padding: clamp(20px, 3vw, 40px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+[data-public-shell] .public-kovas .kovas-art-caption {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+[data-public-shell] .public-kovas .about-vision {
+  align-items: stretch;
+}
+[data-public-shell] .public-kovas .about-vision > .about-editorial-copy {
+  justify-content: space-between;
+}
+[data-public-shell] .public-kovas .about-vision > .kovas-example-list {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(56px, 1fr));
+  align-items: stretch;
+  align-self: stretch;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+[data-public-shell] .public-kovas .kovas-example {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  width: 100%;
+  padding: 8px 16px;
+  background: var(--muted);
+  border: 0;
+  border-radius: 16px;
+}
+[data-public-shell] .public-kovas .kovas-example h3 {
+  min-width: 0;
+  font-size: clamp(18px, 2vw, 23px);
+  line-height: 1.2;
+  margin: 0;
+}
+[data-public-shell] .public-kovas .kovas-config-field p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+[data-public-shell] .public-kovas .kovas-example-icon {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #d7e4ed;
+  color: #253e57;
+}
+[data-public-shell] .public-kovas [data-color="rose"] .kovas-example-icon {
+  background: #edd4d4;
+  color: #75434a;
+}
+[data-public-shell] .public-kovas [data-color="gold"] .kovas-example-icon {
+  background: #ecdcb5;
+  color: #725326;
+}
+[data-public-shell] .public-kovas .kovas-config-field {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--background);
+}
+[data-public-shell] .public-kovas .kovas-config-field strong {
+  display: block;
+  font-weight: 500;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+[data-public-shell] .public-kovas .kovas-ribbon {
+  overflow: hidden;
+  aspect-ratio: 5 / 1;
+}
+[data-public-shell] .public-kovas .kovas-ribbon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+[data-public-shell] .public-kovas .kovas-faq {
+  padding-bottom: var(--about-space);
+}
+[data-public-shell] .public-kovas .kovas-faq h2 {
+  margin-bottom: 24px;
+}
+[data-public-shell] .public-kovas .kovas-faq summary {
+  list-style: none;
+}
+[data-public-shell] .public-kovas .kovas-faq summary::-webkit-details-marker {
+  display: none;
+}
+[data-public-shell] .public-kovas .kovas-faq details p {
+  padding: 6px 0 14px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+@media (max-width: 767px) {
+  [data-public-shell] .public-kovas .kovas-ribbon {
+    aspect-ratio: 3 / 1;
+  }
+  [data-public-shell] .public-kovas .about-vision > .kovas-example-list {
+    grid-template-rows: repeat(3, minmax(56px, auto));
+  }
+  [data-public-shell] .public-kovas .kovas-example {
+    padding: 10px 14px;
+  }
+}

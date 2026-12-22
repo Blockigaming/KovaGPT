@@ -9,7 +9,7 @@ function workRoute() {
     "@/components/AppShell": { AppShell: "AppShell" },
     "@/components/WorkspacePageHeader": { WorkspacePageHeader: "WorkspacePageHeader" },
     "@/components/WorkSessionPanel": { WorkSessionPanel: "WorkSessionPanel" },
-    "@/components/WorkSyncStatus": { WorkSyncStatus: "WorkSyncStatus" },
+    "@/components/SyncRuntimeLoader": { WorkSyncStatus: "WorkSyncStatus" },
     "@/components/ui/button": { Button: "Button" },
     "@/components/auth/ClerkSafe": {
       useUser: () => auth,
@@ -54,11 +54,14 @@ test("Work remounts private planning and execution controls under the current ac
   }
 });
 
-test("the floating Work launcher stays out of all chats while account history controls remain", async () => {
+test("the floating Work launcher stays out of all chats while account history controls remain", () => {
   const module = loadUiModule("src/components/ChatWorkspaceControls.tsx", {
-    react: { lazy: (load) => ({ load }), Suspense: "Suspense" },
+    react: { Suspense: "Suspense" },
     "@tanstack/react-router": { Link: "Link" },
-    "@/components/ChatHistorySync": { ChatHistorySyncStatus: "HistoryStatus" },
+    "@/components/SyncRuntimeLoader": {
+      ChatHistoryStatus: "HistoryStatus",
+      WorkSyncLoadNotice: "WorkSyncLoadNotice",
+    },
     "@/components/ChatWorkControl": { ChatWorkControl: "ChatWorkControl" },
   });
   const render = (ownerId, temporary = false, messages = null) =>
@@ -68,6 +71,9 @@ test("the floating Work launcher stays out of all chats while account history co
       active: messages === null ? null : { messages },
       objective: "Review this synthetic launch request",
     });
+  const guest = render(null);
+  assert.equal(elements(guest, (node) => node.type === "HistoryStatus").length, 0);
+  assert.equal(elements(guest, (node) => node.type === "WorkSyncLoadNotice").length, 0);
   for (const tree of [
     render(null, false, [{ role: "user", content: "Hello" }]),
     render("owner", true, [{ role: "user", content: "Hello" }]),
@@ -79,6 +85,8 @@ test("the floating Work launcher stays out of all chats while account history co
     const tree = render(owner, false, [{ role: "user", content: "Hello" }]);
     assert.equal(elements(tree, (node) => Object.hasOwn(node.props, "objective")).length, 0);
     const history = elements(tree, (node) => node.key === `history:${owner}`)[0];
-    assert.equal((await history.type.load()).default, "HistoryStatus");
+    assert.equal(history.type, "HistoryStatus");
+    const work = elements(tree, (node) => node.key === `work:${owner}`)[0];
+    assert.equal(work.type, "WorkSyncLoadNotice");
   }
 });

@@ -57,6 +57,12 @@ async function checkout({
     AbortSignal,
     URL,
     supabaseAdmin: {},
+    appleStoreSubscriptionSummary: async (admin, userId) => {
+      assert.equal(admin, context.supabaseAdmin);
+      assert.equal(userId, "fixtureUser");
+      // These fixtures exercise Stripe authority without an Apple subscription.
+      return null;
+    },
     loose: (client) => client,
     BILLING_ENV,
     resolveBillingPlan,
@@ -139,7 +145,7 @@ test("authoritative active and unknown outcomes are handled without a second pay
   const active = await checkout({
     adapterError: new BillingPolicyError("billing_policy_active_subscription_exists"),
   });
-  assert.match(active.result.error, /open subscription/u);
+  assert.match(active.result.error, /already have an active subscription.*billing portal/u);
   const pending = await checkout({
     adapterError: new BillingPolicyError("billing_policy_checkout_reconciliation_pending"),
   });

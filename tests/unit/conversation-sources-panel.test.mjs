@@ -4,11 +4,20 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 let inventory = { web: [], memory: [], attachments: [], browser: [] };
-const jsx = (type, props) => ({ type, props: props ?? {} });
+const jsx = (type, props) => {
+  if (type === exports.ConversationInputRows) return type(props);
+  return { type, props: props ?? {} };
+};
 const modules = {
+  "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
+  "./ResponseSourceIcon": { ResponseSourceIcon: "response-source-icon" },
   "@/lib/browser-activity-contract.mjs": browserActivity,
   "@/assets/plugins/github.svg": { default: "github.svg" },
-  react: { useMemo: (fn) => fn(), useState: (value) => [value, () => {}] },
+  react: {
+    useMemo: (fn) => fn(),
+    useState: (value) => [value, () => {}],
+    useId: () => "fixture-source-groups",
+  },
   "react/jsx-runtime": { jsx, jsxs: jsx },
   "lucide-react": Object.fromEntries(
     [
@@ -19,6 +28,7 @@ const modules = {
       "Image",
       "Monitor",
       "GitBranch",
+      "Plug",
       "Database",
       "Zap",
       "LibraryBig",

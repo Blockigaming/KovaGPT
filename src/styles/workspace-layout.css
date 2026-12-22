@@ -100,7 +100,7 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-@media (pointer: coarse) {
+@media (width < 1024px) and (pointer: coarse) {
   .kova-workspace-mode-switch,
   .kova-workspace-mode {
     min-height: 44px;
@@ -133,5 +133,31 @@
       .kova-settings-nav-item
     ) {
     transition: none;
+  }
+}
+
+/* On a spanned display, keep the workspace and its controls on one side of the hinge.
+   Navigation can occupy the other screen. */
+@media (horizontal-viewport-segments: 2) {
+  :is(.kova-assistant, .kova-app-shell)[data-ui="modern"]
+    > :is(.kova-chat-main, .kova-app-content) {
+    flex: 0 1 env(viewport-segment-width 1 0);
+    margin-left: auto;
+  }
+}
+
+/* In tabletop posture, the upper segment owns the workspace. Keep the
+   composer, scroll container and docked navigation above the hinge. */
+@media (vertical-viewport-segments: 2) {
+  :is(.kova-assistant, .kova-app-shell)[data-ui="modern"]:not([data-keyboard-open="true"]) {
+    --kova-fold-height: env(viewport-segment-height 0 0, 100dvh);
+    height: min(100dvh, var(--kova-fold-height));
+    max-height: var(--kova-fold-height);
+  }
+
+  :is(.kova-assistant, .kova-app-shell)[data-ui="modern"]
+    > :is(.kova-chat-main, .kova-app-content, .kova-sidebar, .kova-sidebar-rail) {
+    min-height: 0;
+    max-height: var(--kova-fold-height, 100dvh);
   }
 }

@@ -9,8 +9,10 @@ const mobileProjects = new Set([
   "phone-375x812",
   "phone-390x844",
   "phone-412x915",
+  "phone-430x932",
   "phone-landscape-844x390",
   "tablet-768x1024",
+  // tablet-1024x768 uses the docked desktop sidebar.
 ]);
 
 async function expectNoPageOverflow(page: Page) {
@@ -29,14 +31,66 @@ test.beforeEach(async ({ page }, testInfo) => {
 test("navigation opens, contains its controls, and dismisses predictably", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
+  if (page.viewportSize()!.width <= 599) {
+    const actions = page.locator(".kova-mobile-home-actions");
+    await expect(actions.getByRole("button", { name: /Free offer/ })).toBeVisible();
+    const centers = await actions.getByRole("button").evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const glyph = button.querySelector("svg")!.getBoundingClientRect();
+        const { width, height } = button.getBoundingClientRect();
+        return { x: glyph.x + glyph.width / 2, target: Math.min(width, height) };
+      }),
+    );
+    expect(centers).toHaveLength(2);
+    expect(centers.every((button) => button.target >= 44)).toBe(true);
+    // Each press target is centered on its icon, so neighbors sit a full target apart.
+    expect(centers[1].x - centers[0].x).toBeGreaterThanOrEqual(44);
+  }
   await page.getByRole("button", { name: "Open menu" }).click();
   const navigation = page.getByRole("dialog", { name: "Primary navigation" });
   await expect(navigation).toBeVisible();
-  await expect(page.getByRole("button", { name: "Close sidebar", exact: true })).toBeVisible();
+  const search = navigation.getByRole("button", { name: "Search chats", exact: true });
+  const close = navigation.getByRole("button", { name: "Close sidebar", exact: true });
+  for (const action of [search, close]) {
+    await expect(action).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(action).toHaveCSS("border-top-width", "0px");
+    const geometry = await action.evaluate((button) => {
+      const target = button.getBoundingClientRect();
+      const glyph = button.querySelector("svg")!.getBoundingClientRect();
+      return {
+        width: button.offsetWidth,
+        height: button.offsetHeight,
+        dx: glyph.x + glyph.width / 2 - target.x - target.width / 2,
+        dy: glyph.y + glyph.height / 2 - target.y - target.height / 2,
+      };
+    });
+    expect(Math.min(geometry.width, geometry.height)).toBeGreaterThanOrEqual(44);
+    expect(geometry.dx).toBeCloseTo(action === search ? 6 : -6, 0);
+    expect(geometry.dy).toBeCloseTo(0, 0);
+  }
   const box = await navigation.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.width).toBeLessThan(page.viewportSize()!.width);
-  await page.getByRole("button", { name: "Close sidebar", exact: true }).click();
+  const header = navigation.locator(".kova-sidebar-header");
+  await expect(header.locator(".kova-sidebar-header-actions")).toHaveCSS("column-gap", "0px");
+  await expect(async () => {
+    const gap = await header.evaluate((element) => {
+      const brand = element.querySelector<HTMLElement>(".kova-sidebar-brand")!;
+      const tools = element.querySelector<HTMLElement>(".kova-sidebar-header-actions")!;
+      return (
+        tools.getBoundingClientRect().left - brand.getBoundingClientRect().left - brand.scrollWidth
+      );
+    });
+    expect(gap).toBeGreaterThanOrEqual(0);
+  }).toPass();
+  await search.tap();
+  const palette = page.getByRole("dialog", { name: "Search chats", exact: true });
+  await expect(palette.getByRole("searchbox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(navigation).toBeVisible();
+  await expect(search).toBeFocused();
+  await close.tap();
   await expect(navigation).toBeHidden();
   await expectNoPageOverflow(page);
 });
@@ -45,17 +99,177 @@ test("composer and attachment menu stay reachable on narrow screens", async ({ p
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
   const composer = page.locator(".spec400-composer");
-  await expect(composer).toBeVisible();
-  const box = await composer.boundingBox();
-  expect(box).not.toBeNull();
-  expect(box!.x).toBeGreaterThanOrEqual(0);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await expect(async () => {
+    await expect(composer).toBeVisible();
+    const box = await composer.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }).toPass({ timeout: 5_000 });
   await page.getByRole("button", { name: "Attach", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Attach files and tools", exact: true });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("button", { name: /^Add photos & files/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
+});
+
+test("the single phone composer and drawer retain every workspace destination and the draft", async ({
+  page,
+}) => {
+  const viewport = page.viewportSize()!;
+  test.skip(viewport.width >= 768 || viewport.height <= 500, "portrait phone layout");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+
+  const tabs = page.getByRole("navigation", { name: "Mobile workspace" });
+  const composer = page.getByRole("textbox", { name: "Message KovaGPT" });
+  await expect(composer).toBeInViewport({ ratio: 1 });
+  await expect(tabs).toHaveCount(0);
+  const appShell = await page.evaluate(
+    () => document.documentElement.dataset.kovaSurface === "app",
+  );
+  // Phones pin one composer to the bottom on web and in the app shell.
+  void appShell;
+  {
+    const resources = page.getByRole("group", { name: "Chat resources", exact: true });
+    await expect(resources).toBeVisible();
+    for (const name of ["Choose project", "Files"])
+      await expect(resources.getByRole("button", { name, exact: true })).toBeInViewport();
+    await expect(resources.getByRole("button", { name: "Plugins", exact: true })).toHaveCount(0);
+    const box = (await page.locator(".spec400-composer:visible").boundingBox())!;
+    expect(viewport.height - box.y - box.height).toBeLessThanOrEqual(24);
+  }
+  await composer.fill("Keep this draft while I change pages");
+
+  for (const name of ["Projects", "Library", "Connections"]) {
+    await page.getByRole("button", { name: "Open menu", exact: true }).tap();
+    const drawer = page.getByRole("dialog", { name: "Primary navigation" });
+    const destination = drawer.getByRole("link", { name, exact: true });
+    expect((await destination.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    if (name === "Library") {
+      await destination.focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        page.getByRole("main").getByRole("heading", { name, exact: true, level: 1 }),
+      ).toBeFocused();
+    } else {
+      await destination.tap();
+    }
+    await expect(page.getByRole("main")).toBeVisible();
+    await expect(tabs).toHaveCount(0);
+    await page.getByRole("button", { name: "Open menu", exact: true }).tap();
+    await expect(drawer.getByRole("link", { name, exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expectNoPageOverflow(page);
+    await drawer.getByRole("link", { name: "Chat", exact: true }).tap();
+    await expect(composer).toHaveValue("Keep this draft while I change pages");
+    await expect(composer).not.toBeFocused();
+  }
+});
+
+test("mobile public header exposes the app and opens its menu without moving the article", async ({
+  page,
+}) => {
+  test.skip(page.viewportSize()!.width >= 768, "phone layout");
+  await page.goto("/about", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  const navigation = page.getByRole("navigation", { name: "Public navigation", exact: true });
+  await expect(navigation.getByRole("link", { name: "Open app" })).toBeInViewport();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+  const initialY = (await main.boundingBox())!.y;
+  await navigation.getByRole("button", { name: "Open navigation" }).tap();
+  const menu = page.getByRole("navigation", { name: "Mobile public navigation" });
+  await expect(menu.getByRole("link", { name: "About", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect((await main.boundingBox())!.y).toBeCloseTo(initialY, 0);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(navigation.getByRole("button", { name: "Open navigation" })).toBeFocused();
+  await navigation.getByRole("button", { name: "Open navigation" }).tap();
+  await expect(menu).toBeVisible();
+  await page.locator("main").dispatchEvent("pointerdown", { pointerType: "touch", bubbles: true });
+  await expect(menu).toBeHidden();
+});
+
+test("phone footer groups reveal their links without taking over the page", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "phone layout");
+  await page.goto("/privacy", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+
+  const footer = page.getByRole("navigation", { name: "Footer navigation" });
+  const groups = footer.getByRole("button");
+  await expect(groups.first()).toBeVisible();
+  await expect(footer.getByRole("link")).toHaveCount(0);
+  for (const group of [groups.first(), groups.last()]) {
+    await group.focus();
+    await page.keyboard.press("Enter");
+    await expect(group).toHaveAttribute("aria-expanded", "true");
+    await expect(footer.locator('[aria-expanded="true"]')).toHaveCount(1);
+    await expect(footer.getByRole("link").first()).toBeVisible();
+    await expect(group).toBeFocused();
+  }
+  await page.keyboard.press("Enter");
+  await expect(footer.getByRole("link")).toHaveCount(0);
+  await expectNoPageOverflow(page);
+
+  // The approved footer uses group disclosures, not the retired directory accordion.
+  await expect(page.locator(".kova-footer-directory")).toHaveCount(0);
+  const legal = footer.getByRole("button", { name: "Security and legal", exact: true });
+  await legal.press("Enter");
+  const privacy = footer.getByRole("link", { name: "Privacy", exact: true });
+  await expect(privacy).toBeVisible();
+  await expect(privacy).toHaveAttribute("href", "/privacy");
+  await expect(privacy).toHaveAttribute("aria-current", "page");
+  await footer.getByRole("link", { name: "Terms", exact: true }).press("Enter");
+  await expect(page).toHaveURL(/\/terms$/);
+  await waitForKovaHydration(page);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+  await expectNoPageOverflow(page);
+});
+
+test("phone article outlines jump to readable sections below the header", async ({ page }) => {
+  const { width, height } = page.viewportSize()!;
+  test.skip(width >= 768 && height > 500, "phone layouts only");
+  for (const route of ["/academy/ai-fundamentals", "/developers/responses"]) {
+    await page.goto(route, { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    const outline = page.locator(".public-phone-outline");
+    await outline.getByText("On this page", { exact: true }).tap();
+    const sectionLink = outline.getByRole("link").first();
+    await expect(sectionLink).toBeVisible();
+    await sectionLink.tap();
+    await expect(page).toHaveURL(/#section-1$/);
+    const content = page.locator("#section-1").getByRole("heading", { level: 2 });
+    await expect(content).toBeInViewport();
+    // Anchor navigation is smooth for motion-enabled users. Assert the final
+    // position rather than an intermediate frame as the heading passes by.
+    await expect(async () => {
+      const headingBox = await content.boundingBox();
+      const headerBox = await page.locator(".kova-public-header").boundingBox();
+      expect(headingBox!.y).toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height);
+    }).toPass({ timeout: 5_000 });
+    await expectNoPageOverflow(page);
+  }
+});
+
+test("phone pricing compares all tiers within the screen", async ({ page }) => {
+  const { width, height } = page.viewportSize()!;
+  test.skip(width >= 768 && height > 500, "phone layouts only");
+  await page.goto("/pricing", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  const comparison = page.getByRole("region", { name: "Plan comparison" });
+  await expect(comparison.getByRole("heading", { name: "Chat modes" })).toBeVisible();
+  await expect(comparison.getByRole("table")).toHaveCount(0);
+  const row = comparison.locator(".public-phone-plan-row").first();
+  await expect(row.locator("dt")).toHaveText(["Free", "Plus", "Pro"]);
+  expect(await comparison.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(width);
+  await expectNoPageOverflow(page);
 });
 
 for (const route of ["/projects", "/library", "/apps", "/scheduled-tasks", "/reset-password"]) {
@@ -66,6 +280,66 @@ for (const route of ["/projects", "/library", "/apps", "/scheduled-tasks", "/res
     await expectNoPageOverflow(page);
   });
 }
+
+test("localized phone landing pages keep the app action and language picker within reach", async ({
+  page,
+}) => {
+  test.skip(page.viewportSize()!.width >= 768 && page.viewportSize()!.height > 500);
+  for (const [path, direction] of [
+    ["/fr-FR", "ltr"],
+    ["/ar/home", "rtl"],
+  ]) {
+    await page.goto(path, { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    const main = page.locator("main#main-content");
+    await expect(main).toHaveAttribute("dir", direction);
+    const action = main.getByRole("link");
+    const picker = main.getByRole(direction === "rtl" ? "button" : "combobox", {
+      name: "Language",
+    });
+    await expect(action).toBeInViewport({ ratio: 1 });
+    await expect(picker).toBeInViewport({ ratio: 1 });
+    const actionBox = (await action.boundingBox())!;
+    const mainBox = (await main.boundingBox())!;
+    expect(actionBox.width).toBeGreaterThanOrEqual(mainBox.width - 40);
+    expect(actionBox.height).toBeGreaterThanOrEqual(44);
+    await expectNoPageOverflow(page);
+  }
+});
+
+test("secondary workspaces stay usable on narrow and landscape phones", async ({ page }) => {
+  const viewport = page.viewportSize()!;
+  test.skip(viewport.width !== 320 && viewport.height > 500, "smallest and shortest phone views");
+  test.setTimeout(90_000);
+  for (const route of [
+    "/images",
+    "/work",
+    "/files",
+    "/finances",
+    "/notifications",
+    "/settings/general",
+  ]) {
+    await test.step(route, async () => {
+      const response = await page.goto(route, { waitUntil: "domcontentloaded" });
+      expect(response?.ok()).toBe(true);
+      await waitForKovaHydration(page);
+      await expect(page.getByRole("main").first()).toBeVisible();
+      await expectNoPageOverflow(page);
+    });
+  }
+});
+
+test("secondary phone workspaces provide a working skip target", async ({ page }) => {
+  for (const path of ["/audit-log", "/kovas", "/write"]) {
+    await page.goto(path, { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    const main = page.getByRole("main", { exact: true });
+    await expect(main).toHaveAttribute("id", "main-content");
+    await page.getByRole("link", { name: "Skip to content", exact: true }).press("Enter");
+    await expect(main).toBeFocused();
+    await expectNoPageOverflow(page);
+  }
+});
 
 test("mobile settings never overflow", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });

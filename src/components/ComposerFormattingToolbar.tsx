@@ -1,5 +1,5 @@
 import { useState, type RefObject } from "react";
-import { Bold, ChevronDown, Italic, Link2 } from "lucide-react";
+import { ChevronDown, Link2 } from "lucide-react";
 
 const styles = [
   ["Text", ""],
@@ -20,7 +20,7 @@ export function ComposerFormattingToolbar({
 }: {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   selection: ComposerSelection;
-  onChange: (draft: string) => void;
+  onChange: (draft: string, caret: number) => void;
   onClose: () => void;
 }) {
   const [panel, setPanel] = useState<"styles" | "link" | null>(null);
@@ -28,11 +28,11 @@ export function ComposerFormattingToolbar({
   const selected = draft.slice(start, end);
   const apply = (replacement: string, from = start, to = end) => {
     if (inputRef.current?.value !== draft) return onClose();
-    onChange(draft.slice(0, from) + replacement + draft.slice(to));
+    const caret = from + replacement.length;
+    onChange(draft.slice(0, from) + replacement + draft.slice(to), caret);
     onClose();
     requestAnimationFrame(() => {
       inputRef.current?.focus({ preventScroll: true });
-      const caret = from + replacement.length;
       inputRef.current?.setSelectionRange(caret, caret);
     });
   };
@@ -85,10 +85,10 @@ export function ComposerFormattingToolbar({
         <Link2 aria-hidden="true" />
       </button>
       <button type="button" aria-label="Bold" onClick={() => wrap("**")}>
-        <Bold aria-hidden="true" />
+        <b aria-hidden="true">B</b>
       </button>
       <button type="button" aria-label="Italic" onClick={() => wrap("*")}>
-        <Italic aria-hidden="true" />
+        <i aria-hidden="true">I</i>
       </button>
       <button
         type="button"

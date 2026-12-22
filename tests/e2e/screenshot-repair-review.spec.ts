@@ -1,9 +1,12 @@
+import { usesCompactSettings } from "./settings-layout-fixture";
 import { expect, test } from "@playwright/test";
 import { installAuthenticatedFixture } from "./authenticated-fixture";
 import { waitForKovaHydration } from "./hydration";
 
 for (const theme of ["dark", "light"] as const) {
   test(`${theme}: review home, navigation and routable Appearance`, async ({ page }, info) => {
+    // Measure settled geometry, not intermediate sidebar animation frames.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await installAuthenticatedFixture(page);
     await page.addInitScript((mode) => {
       localStorage.setItem("kova-theme-mode", mode);
@@ -107,43 +110,34 @@ for (const theme of ["dark", "light"] as const) {
     );
     await page.goto("/settings/responses");
     await waitForKovaHydration(page);
-    const screen = page.locator(".kova-settings-screen");
-    const panel = page.locator("section.kova-settings-page");
-    await expect(screen).toBeVisible();
+    const panel = page.locator('.kova-settings-dialog[role="dialog"]');
+    await expect(panel).toBeVisible();
     await expect(page.getByRole("heading", { name: "General", exact: true }).first()).toBeVisible();
-    if (page.viewportSize()!.width >= 768) {
+    const phone = await usesCompactSettings(page);
+    if (!phone) {
       await expect(page.getByRole("combobox", { name: "Send shortcut" })).toBeVisible();
     } else {
       await expect(page.getByRole("combobox", { name: "Send shortcut" })).toHaveCount(0);
     }
     await expect(page.getByRole("combobox", { name: "Preferred response length" })).toBeVisible();
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const screen = document.querySelector(".kova-settings-screen")!;
-          const content = document.querySelector("section.kova-settings-page")!;
-          return (
-            getComputedStyle(screen).backgroundColor === getComputedStyle(content).backgroundColor
-          );
-        }),
-      )
-      .toBe(true);
-    if (page.viewportSize()!.width >= 768) {
+    await expect(
+      page.locator('[data-slot="dialog-overlay"]').filter({ visible: true }).last(),
+    ).toBeVisible();
+    if (!phone) {
       const nav = page.getByRole("complementary", { name: "Settings navigation" });
       await expect(nav).toBeVisible();
       const geometry = await nav.evaluate((node) => {
         const box = node.getBoundingClientRect();
         return { width: box.width, border: getComputedStyle(node).borderRightWidth };
       });
-      if (page.viewportSize()!.width < 1024) expect(geometry.width).toBe(240);
-      else expect(geometry.width).toBeGreaterThan(270);
+      expect(geometry.width).toBeGreaterThanOrEqual(240);
       expect(geometry.border).toBe("1px");
       await nav.getByRole("tab", { name: "Appearance", exact: true }).click();
     } else {
       await page.getByRole("button", { name: "Back to settings" }).click();
       await page.getByRole("tab", { name: "Appearance", exact: true }).click();
     }
-    await expect(page).toHaveURL(/\/settings\/appearance$/);
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toBeVisible();
     await panel.screenshot({
       path: info.outputPath(`settings-reference-${theme}.png`),

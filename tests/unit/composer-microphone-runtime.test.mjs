@@ -1,3 +1,5 @@
+import { chatOutputTypes } from "../../src/lib/chat-output-templates.ts";
+import * as webAudioSink from "../../src/lib/voice/webaudio-sink.mjs";
 import * as linkPreview from "../../src/lib/link-preview.mjs";
 import * as keyboardInset from "../../src/lib/composer-keyboard-inset.mjs";
 import assert from "node:assert/strict";
@@ -45,8 +47,8 @@ function fixture(initial = {}, initialAccount = { isLoaded: true, user: { id: "o
       modeChanges.push(value);
       props.voiceMode = value;
     },
-    onVoiceSubmit: async (text, signal) => {
-      voiceSubmissions.push({ text, signal });
+    onVoiceSubmit: async (text, signal, realtime, events) => {
+      voiceSubmissions.push({ text, signal, realtime, events });
       return {
         ownerId: "owner-a",
         chatId: "chat-a",
@@ -57,6 +59,7 @@ function fixture(initial = {}, initialAccount = { isLoaded: true, user: { id: "o
     ...initial,
   };
   const react = {
+    useImperativeHandle() {},
     ...hooks.react,
     useLayoutEffect: hooks.react.useEffect,
     useSyncExternalStore: () => true,
@@ -110,8 +113,28 @@ function fixture(initial = {}, initialAccount = { isLoaded: true, user: { id: "o
     },
   };
   const modules = {
+    "./ChatOutputTemplates": { ChatOutputTemplates: "ChatOutputTemplates" },
+    "@/lib/chat-output-templates": { chatOutputTypes },
+    "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
+    "./AttachmentPreviewMobile": Object.fromEntries(
+      ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
+        (name) => [name, () => null],
+      ),
+    ),
+    "@/lib/chat-image-actions": {},
+    "@/components/TypedFilePreview": {
+      TypedFilePreview: () => null,
+      FileAttachmentThumbnail: () => null,
+    },
+    "@/hooks/use-library-file-preview": {
+      useLibraryFilePreview: () => ({ status: "idle", source: null, retry() {} }),
+    },
     "@/components/LinkPreviewChip": { LinkPreviewChip: "LinkPreviewChip" },
+    "@/components/PastedTextCard": { PastedTextCard: "PastedTextCard" },
+    "@/components/ChatGoalRow": { ChatGoalRow: "ChatGoalRow" },
+    "@/lib/localization": { t: (text) => text },
     "@/lib/link-preview.mjs": linkPreview,
+    "@/lib/voice/webaudio-sink.mjs": webAudioSink,
     react,
     "lucide-react": {},
     "@/lib/consumer-model-selection.mjs": { CONSUMER_MODELS: [] },
@@ -137,6 +160,7 @@ function fixture(initial = {}, initialAccount = { isLoaded: true, user: { id: "o
     "@/lib/modes": { DAILY_UPLOAD_LIMIT_BY_TIER: { free: 2 } },
     "@/lib/composer-keyboard.mjs": {},
     "@/lib/dialog-return-focus": { restoreDialogFocus() {} },
+    "@/lib/observe-element-width": { observeElementWidth() {} },
     "@/lib/composer-paste": { prepareComposerPaste: (plain) => plain },
     "@/lib/document-extraction/pdf-metadata.mjs": pdfMetadata,
     "@/lib/document-extraction/client": {
@@ -173,6 +197,10 @@ function fixture(initial = {}, initialAccount = { isLoaded: true, user: { id: "o
     "ComposerVoiceDialog",
   ])
     modules[`@/components/${name}`] = { [name]: name };
+  modules["@/components/HomeAutocompleteHost"] = { default: () => null };
+  modules["@/components/ComposerPluginList"].useComposerPluginConnections = () => ({});
+  modules["@/lib/conversation-limits.mjs"] = {};
+  modules["@/lib/preload-conversation-view"] = {};
   for (const [module, names] of [
     ["dialog", ["Dialog", "DialogContent", "DialogHeader", "DialogTitle", "DialogDescription"]],
     ["popover", ["Popover", "PopoverContent", "PopoverTrigger", "PopoverAnchor"]],
@@ -271,6 +299,90 @@ function fixture(initial = {}, initialAccount = { isLoaded: true, user: { id: "o
     unmount: () => hooks.unmount(),
   };
 }
+
+function submissionAnnouncement(view) {
+  const liveRegion = elements(
+    view.render(),
+    (node) =>
+      node.type === "div" &&
+      node.props["aria-live"] === "polite" &&
+      node.props.className === "sr-only",
+  )[0];
+  assert.ok(liveRegion, "The composer retains its accessible status region");
+  return liveRegion.props.children;
+}
+
+test("submission announcement clears when an asynchronous send settles without a stream", async () => {
+  const pending = deferred();
+  const view = fixture({ onSubmit: () => pending.promise });
+  view.click("send-button");
+  assert.equal(submissionAnnouncement(view), "Sending message…");
+  pending.resolve();
+  await pending.promise;
+  assert.equal(submissionAnnouncement(view), "");
+  assert.equal(view.props.value, "Keep my typed draft");
+  view.unmount();
+});
+
+test("submission announcement stays active during the stream and clears when generation ends", async () => {
+  const pending = deferred();
+  const view = fixture({ onSubmit: () => pending.promise });
+  view.click("send-button");
+  view.update({ isStreaming: true });
+  pending.resolve();
+  await pending.promise;
+  assert.equal(submissionAnnouncement(view), "Sending message…");
+  assert.ok(view.button("stop-button"), "Announcement settlement cannot unlock generation");
+  view.update({ isStreaming: false });
+  assert.equal(submissionAnnouncement(view), "");
+  assert.equal(view.button("send-button").disabled, false);
+  view.unmount();
+});
+
+test("submission announcement preserves a send failure after generation settles", async () => {
+  const pending = deferred();
+  const view = fixture({ onSubmit: () => pending.promise });
+  view.click("send-button");
+  view.update({ isStreaming: true });
+  pending.reject(new Error("Controlled send failure"));
+  await pending.promise.catch(() => undefined);
+  view.update({ isStreaming: false });
+  assert.equal(
+    submissionAnnouncement(view),
+    "Message could not be sent. Your draft is still available.",
+  );
+  assert.equal(view.props.value, "Keep my typed draft");
+  view.unmount();
+});
+
+test("submission announcement settlement preserves a newer attachment notice", async () => {
+  const pending = deferred();
+  const view = fixture({
+    onSubmit: () => pending.promise,
+    attachments: [
+      {
+        kind: "text_file",
+        status: "complete",
+        name: "Notes.txt",
+        dataUrl: "",
+        textContent: "Synthetic notes",
+      },
+    ],
+  });
+  view.click("send-button");
+  const remove = elements(
+    view.render(),
+    (node) => node.type === "button" && node.props["aria-label"] === "Remove Notes.txt",
+  )[0];
+  assert.ok(remove);
+  remove.props.onClick({ stopPropagation() {} });
+  const notice = submissionAnnouncement(view);
+  assert.equal(notice, "Notes.txt removed");
+  pending.resolve();
+  await pending.promise;
+  assert.equal(submissionAnnouncement(view), notice);
+  view.unmount();
+});
 
 for (const change of ["chat", "chat-roundtrip", "owner", "unmount", "cancelled-image"]) {
   test(`a prepared image attachment cannot cross ${change}`, async () => {
@@ -504,4 +616,15 @@ test("unloaded owners cannot open either mode, and guests get a truthful Dictate
   assert.deepEqual(guest.changes, []);
   assert.deepEqual(guest.submissions, []);
   assert.deepEqual(guest.voiceSubmissions, []);
+});
+
+test("Voice forwards live segment and acknowledgment callbacks through the composer", async () => {
+  const f = fixture();
+  f.click("voice-button");
+  const controller = new AbortController();
+  const events = { onStream() {}, onAcknowledgmentTarget() {} };
+  await f.dialog().onVoiceSubmit("spoken turn", controller.signal, true, events);
+  assert.equal(f.voiceSubmissions.length, 1);
+  assert.equal(f.voiceSubmissions[0].realtime, true);
+  assert.equal(f.voiceSubmissions[0].events, events);
 });

@@ -120,6 +120,8 @@ function BrainPage() {
   return (
     <AppShell>
       <main
+        id="main-content"
+        tabIndex={-1}
         data-ui-reference="claude.project.overview"
         className={"kova-tool-page " + "mx-auto w-full max-w-6xl px-4 py-7 sm:px-6"}
       >
@@ -180,7 +182,7 @@ function BrainPage() {
                     Live counts from authorized records. No values are invented.
                   </p>
                 </div>
-                <span className="text-xs text-muted-foreground">
+                <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
                   Updated{" "}
                   {new Date(brain.data.generatedAt).toLocaleTimeString(undefined, {
                     hour: "numeric",
