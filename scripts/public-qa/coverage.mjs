@@ -117,6 +117,16 @@ export function verifyPaths(r, config, route, input) {
     observed.map((row) => JSON.stringify(row)),
     expected.map((row) => JSON.stringify(row)),
   );
+  for (const action of r.actions
+    .slice(0, r.specialActions)
+    .filter((a) => a.kind === "image-chat")) {
+    assert.deepEqual(action.click, {
+      trusted: true,
+      input: action.method,
+      href: "http://127.0.0.1:4189/",
+    });
+    assert.equal(action.back, "http://127.0.0.1:4189" + route);
+  }
   const activations = (key) =>
     normal
       .filter((a) => a.activation === key && a.completed && a.method === "keyboard")
@@ -414,6 +424,7 @@ export function verifyDestinations(d, sha, config) {
     assert.ok(x.http >= 200 && x.http < 300);
     const url = new URL(x.final);
     assert.equal(url.origin, "http://127.0.0.1:4189");
+    if (x.path === "/images") assert.equal(x.final, "http://127.0.0.1:4189/");
     assert.equal(!!x.redirectReview, x.final !== new URL(x.path, url.origin).href);
   }
 }

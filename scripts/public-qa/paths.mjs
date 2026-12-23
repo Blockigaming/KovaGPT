@@ -98,7 +98,7 @@ export const mainTargets = {
   "/features/search": ["/help", "Insert example prompt"],
   "/gpts": ["/assistants", "/kovas", "/pricing", "/privacy"],
   "/features/reasoning": ["/modes", "/pricing", "Insert example prompt"],
-  "/features/images": ["/images", "/library", "/pricing"],
+  "/features/images": ["/", "/library", "/pricing", "/help/plans"],
   "/features/files": ["/files", "/projects", "/library"],
   "/features/projects": ["/projects", "/help/projects", "/features/files"],
   "/features/library": ["/library", "/features/files"],
@@ -246,6 +246,9 @@ export function requiredScenarios(route, config, input) {
       add("account-mode", "Create an account");
       add("account-mode", "Log in");
     }
+    if (route === "/getting-started") add("image-chat", "prompt");
+    if (route === "/features/images")
+      for (const section of ["intro", "principles", "closing"]) add("image-chat", section);
     if (route === "/overview") add("local-media", "download-playback-replay");
     if (route === "/overview" && method === "keyboard")
       for (const index of [1, 2, 3]) add("milestone-keys", String(index));

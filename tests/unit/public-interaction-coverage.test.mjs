@@ -311,7 +311,9 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
     paths.map((path) =>
       manualPath(path)
         ? { theme, path, manual: true }
-        : { theme, path, http: 200, final: new URL(path, "http://127.0.0.1:4189").href },
+        : path === "/images"
+          ? { theme, path, http: 200, final: "http://127.0.0.1:4189/", redirectReview: true }
+          : { theme, path, http: 200, final: new URL(path, "http://127.0.0.1:4189").href },
     ),
   );
   const check = (items) =>
@@ -321,6 +323,15 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
       config,
     );
   check(results);
+  assert.equal(results.filter((r) => r.path === "/images").length, 2);
+  for (const url of ["http://127.0.0.1:4189/images", "http://127.0.0.1:4189/library"])
+    assert.throws(() =>
+      check(
+        results.map((r) =>
+          r.path === "/images" ? { ...r, final: url, redirectReview: !url.endsWith("/images") } : r,
+        ),
+      ),
+    );
   assert.throws(() => check(results.slice(1)));
   assert.throws(() => check([results[1], ...results.slice(1)]));
   for (const patch of [
@@ -1708,4 +1719,61 @@ test("Mac Safari rejects off-target Terms clicks and sends one hit-tested mouse 
   covered = true;
   await assert.rejects(click(), /Obstructed tap/);
   assert.equal(calls, 2);
+});
+
+test("All four image entry points require direct trusted navigation to chat and Back for each input", () => {
+  for (const [route, keys] of [
+    ["/getting-started", ["prompt"]],
+    ["/features/images", ["intro", "principles", "closing"]],
+  ]) {
+    if (route === "/features/images")
+      assert.deepEqual(mainTargets[route], ["/", "/library", "/pricing", "/help/plans"]);
+    for (const c of [config, configuration("firefox_reduced", "desktop1280-100", 200)]) {
+      for (const input of pointers) {
+        const special = requiredScenarios(route, c, input).map(([method, kind, key]) => ({
+          method,
+          kind,
+          key,
+          completed: true,
+          ...(kind === "image-chat"
+            ? {
+                click: {
+                  trusted: true,
+                  input: method,
+                  href: "http://127.0.0.1:4189/",
+                },
+                back: "http://127.0.0.1:4189" + route,
+              }
+            : {}),
+        }));
+        const launches = special.filter((x) => x.kind === "image-chat");
+        assert.deepEqual(
+          launches.map((x) => [x.method, x.key]),
+          methodsFor(c, input).flatMap((m) => keys.map((k) => [m, k])),
+        );
+        const normal = methodsFor(c, input).flatMap((method) =>
+          mainTargets[route].map((mainTarget) => ({ method, completed: true, mainTarget })),
+        );
+        const check = (rows) =>
+          verifyPaths(
+            { actions: [...rows, ...normal], specialActions: rows.length },
+            c,
+            route,
+            input,
+          );
+        assert.equal(check(special), special.length);
+        for (const a of launches) {
+          assert.throws(() => check(special.filter((x) => x !== a)));
+          for (const patch of [
+            { click: { ...a.click, trusted: false } },
+            { click: { ...a.click, input: a.method === "touch" ? "mouse" : "touch" } },
+            { click: { ...a.click, href: a.click.href + "images" } },
+            { back: "http://127.0.0.1:4189/" },
+            { completed: false },
+          ])
+            assert.throws(() => check(special.map((x) => (x === a ? { ...a, ...patch } : x))));
+        }
+      }
+    }
+  }
 });

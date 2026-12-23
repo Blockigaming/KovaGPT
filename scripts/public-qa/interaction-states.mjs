@@ -94,7 +94,7 @@ async function preview(page, route, selector, index, label) {
       );
       await expect(at(".gs-prompt-card a")).toHaveAttribute(
         "href",
-        ["/ai-writer", "/study-assistant", "/code-helper", "/research-assistant", "/images"][index],
+        ["/ai-writer", "/study-assistant", "/code-helper", "/research-assistant", "/"][index],
       );
       await expect(at(".gs-prompt-copy blockquote")).not.toBeEmpty();
       break;
@@ -237,6 +237,83 @@ export async function switches(page, route, method, choose, record) {
     await select(start[0]);
     expect(await active()).toEqual(start);
   }
+}
+
+// The standalone Images workspace was retired. Exercise each entry point,
+// including the two identically named links in different sections.
+export async function imageChat(page, route, method, choose, ready) {
+  const origin = "http://127.0.0.1:4189";
+  const entries =
+    route === "/getting-started"
+      ? [["prompt", ".gs-prompt-card", "Describe a visual idea"]]
+      : [
+          ["intro", ".about-intro", "Create in chat"],
+          ["principles", ".about-principles", "Open chat"],
+          ["closing", ".about-closing", "Create in chat"],
+        ];
+  const evidence = [];
+  for (const [key, selector, label] of entries) {
+    await expect(page).toHaveURL(origin + route);
+    await expect(page.locator('main a[href="/images"]')).toHaveCount(0);
+    if (key === "prompt") {
+      const choice = page
+        .locator(".gs-categories")
+        .getByRole("button", { name: "Images", exact: true });
+      await choose(choice, method);
+      await expect(choice).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".gs-prompt-copy blockquote")).toHaveText(
+        "Create an illustration of a quiet city at sunrise, with soft colors and a clean editorial style.",
+      );
+    }
+    const link = page.locator("main " + selector).getByRole("link", { name: label, exact: true });
+    await expect(link).toHaveCount(1);
+    await expect(link).toHaveAttribute("href", "/");
+    await link.evaluate((el) => {
+      sessionStorage.removeItem("qa-image-chat");
+      // Firefox can report a nonzero click count for Enter on a link.
+      // Capture the actual trusted input on this anchor before navigation.
+      let input;
+      const note = (event) => {
+        if (!event.isTrusted || !event.composedPath().includes(el)) return;
+        if (event.type === "pointerdown") input = event.pointerType;
+        if (event.type === "keydown" && event.key === "Enter") input = "keyboard";
+      };
+      el.addEventListener("pointerdown", note, true);
+      el.addEventListener("keydown", note, true);
+      el.addEventListener(
+        "click",
+        (event) => {
+          el.removeEventListener("pointerdown", note, true);
+          el.removeEventListener("keydown", note, true);
+          sessionStorage.setItem(
+            "qa-image-chat",
+            JSON.stringify({
+              trusted: event.isTrusted && event.composedPath().includes(el),
+              input,
+              href: el.href,
+            }),
+          );
+        },
+        { capture: true, once: true },
+      );
+    });
+    await choose(link, method);
+    await expect(page).toHaveURL(origin + "/");
+    await ready(page);
+    await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 30000 });
+    const click = await page.evaluate(() => {
+      const raw = sessionStorage.getItem("qa-image-chat");
+      sessionStorage.removeItem("qa-image-chat");
+      return JSON.parse(raw);
+    });
+    expect(click).toEqual({ trusted: true, input: method, href: origin + "/" });
+    await page.goBack({ waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(origin + route);
+    await ready(page);
+    await expect(page.locator("main " + selector)).toBeVisible();
+    evidence.push({ kind: "image-chat", key, method, completed: true, click, back: page.url() });
+  }
+  return evidence;
 }
 
 // Force both clipboard outcomes without writing to the runner's clipboard.

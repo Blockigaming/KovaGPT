@@ -2,7 +2,7 @@ import { mediaEvidence } from "../../scripts/public-qa/browser-media.mjs";
 import { inspectArtwork } from "../../scripts/public-qa/artwork.mjs";
 import { captureHandoff } from "../../scripts/public-qa/handoffs.mjs";
 import { checkContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
-import { auditScenarios } from "../../scripts/public-qa/interaction-states.mjs";
+import { auditScenarios, imageChat } from "../../scripts/public-qa/interaction-states.mjs";
 import { requiredScenarios, transitions } from "../../scripts/public-qa/paths.mjs";
 import { verifyPaths } from "../../scripts/public-qa/coverage.mjs";
 import { restoreDisplay, reloadDocument } from "../../scripts/public-qa/display.mjs";
@@ -1775,6 +1775,17 @@ for (const input of pointers)
               save();
               await reset();
             }
+            if (route === "/getting-started" || route === "/features/images") {
+              for (const method of methodsFor(config, input)) {
+                const launch = await imageChat(page, route, method, choose, async (tab) => {
+                  await ready(tab, theme);
+                  await verifyEnvironment(tab, theme);
+                });
+                data.actions.push(...launch);
+                save();
+                await reset();
+              }
+            }
             await auditSearchKeys(page, path, data);
             if (path === "/help" || path === "/resources/supported-countries") {
               await auditDirectory(page, path, data, save, input, reset);
@@ -2256,8 +2267,9 @@ test("Independent destination register", async ({ browser, browserName }) => {
           entry.http = response?.status();
           expect(response?.ok()).toBe(true);
           await ready(page, theme);
-          if (u.pathname === "/")
+          if (u.pathname === "/" || u.pathname === "/images")
             await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 30000 });
+          if (u.pathname === "/images") await expect(page).toHaveURL(origin + "/");
           await verifyEnvironment(page, theme);
           entry.final = page.url();
           expect(new URL(entry.final).origin).toBe(origin);

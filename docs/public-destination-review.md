@@ -148,7 +148,8 @@ The prompt is not placed in an authentication URL or an email. A separate tab wi
 ### Page 028 — Create images
 
 - [ ] `/features/images` — independent marketing design review; existing Kova style previews, selection and copy states.
-- [ ] `/images` — three separate launch buttons; signed-in generation, edit, provider availability and allowance require independent verification.
+- [ ] `/` — both Create in chat links and the Open chat link must each open chat. Verify Back from each entry.
+- [ ] `/images` — old bookmarks must redirect to chat at `/`. Signed-in generation, editing, provider availability and allowances require independent verification.
 - [ ] `/library` — separate account-gated image saving and retrieval review.
 - [ ] `/pricing`, `/help/plans` — verify new handoffs independently.
 
