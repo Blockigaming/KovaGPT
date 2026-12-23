@@ -1268,6 +1268,18 @@ export function Sidebar({
           <button
             type="button"
             className="kova-chat-options"
+            onPointerDown={(event) => {
+              // In a narrow drawer the menu can cover its trigger. Wait for click so
+              // releasing the opening press cannot select an action underneath it.
+              if (mobileViewport && event.button === 0 && !event.ctrlKey) event.preventDefault();
+            }}
+            onClick={(event) => {
+              if (!mobileViewport || event.ctrlKey || event.button !== 0) return;
+              heldChatRef.current = null;
+              setMobileChatMenuId((current) =>
+                current === conversation.id ? null : conversation.id,
+              );
+            }}
             ref={(element) => {
               if (element) chatOptionsRefs.current.set(conversation.id, element);
               else chatOptionsRefs.current.delete(conversation.id);
