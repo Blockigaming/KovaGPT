@@ -14,7 +14,7 @@ on:
       - "src/components/auth/AuthDialog.tsx"
       - "src/routes/contact-support.*"
       - "scripts/public-qa/**"
-      - "tests/unit/public-interaction-coverage.test.mjs"
+      - "tests/unit/public-*.test.mjs"
       - "playwright.public-controls.config.mjs"
       - "scripts/azure/local-preview.mjs"
       - "tests/e2e/public-design-capture.spec.ts"
@@ -30,7 +30,7 @@ jobs:
   review:
     needs: interaction-build
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 300
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     strategy:
@@ -95,7 +95,7 @@ jobs:
           export default {
             ...base, testMatch: "public-50.spec.ts", workers: 2, timeout: 480000,
             use: {...base.use, browserName: process.env.ENGINE, screenshot: "only-on-failure"},
-            webServer: {...base.webServer, command: "node scripts/azure/local-preview.mjs --duration-ms=10800000"}
+            webServer: {...base.webServer, command: "node scripts/azure/local-preview.mjs --duration-ms=18000000"}
           };
           CONFIG
           cat > tests/e2e/public-50.spec.ts <<'SPEC'
@@ -178,6 +178,14 @@ jobs:
                     const {image,manual,checks,violations}=await auditFrame(page,width,height);
                     expect.soft(violations).toEqual([]);
                     receipt.frames.push({percent,image,manual,checks});
+                    await page.emulateMedia({contrast:"more"});
+                    expect(await page.evaluate(()=>matchMedia("(prefers-contrast: more)").matches)).toBe(true);
+                    await check();
+                    const more=await auditFrame(page,width,height);
+                    expect.soft(more.violations).toEqual([]);
+                    receipt.frames.push({percent,contrast:"more",image:more.image,manual:more.manual,checks:more.checks});
+                    await page.emulateMedia({contrast:"no-preference"});
+                    expect(await page.evaluate(()=>matchMedia("(prefers-contrast: no-preference)").matches)).toBe(true);
                     if(browserName==="chromium"){
                       await page.emulateMedia({forcedColors:"active"});
                       expect(await page.evaluate(()=>matchMedia("(forced-colors: active)").matches)).toBe(true);
@@ -280,9 +288,9 @@ jobs:
               assert.deepEqual(c.sizes,[100,125,150,200]);
               assert.equal(c.forced,key.startsWith("chromium-")?4:0);
               assert.equal(c.reflows,key.includes("-desktop")?5:0);
-              const expectedFrames=c.sizes.flatMap(n=>c.forced?[n,"forced-"+n]:[n]);
+              const expectedFrames=c.sizes.flatMap(n=>c.forced?[n,"more-"+n,"forced-"+n]:[n,"more-"+n]);
               if(c.reflows) expectedFrames.push(...[1.25,1.5,2,3,4].map(n=>"reflow-"+n));
-              assert.deepEqual(c.frames.map(x=>x.factor?"reflow-"+x.factor:x.forced?"forced-"+x.percent:x.percent),expectedFrames);
+              assert.deepEqual(c.frames.map(x=>x.factor?"reflow-"+x.factor:x.forced?"forced-"+x.percent:x.contrast==="more"?"more-"+x.percent:x.percent),expectedFrames);
               for(const frame of c.frames){
                 assert.match(frame.image.sha256,/^[a-f0-9]{64}$/);
                 assert.ok(frame.image.max-frame.image.min>=20 && frame.image.width>0 && frame.image.height>0);
@@ -295,10 +303,10 @@ jobs:
           validate(names);
           assert.throws(()=>validate(names.slice(1)));
           assert.throws(()=>validate([...names.slice(1),names[1]]));
-          const frames=[100,125,150,200].flatMap(percent=>[false,true].map(forced=>({percent,forced,image:{sha256:"a".repeat(64),min:1,max:90,width:320,height:700},checks:["contrast"],manual:[]})));
+          const frames=[100,125,150,200].flatMap(percent=>[{}, {contrast:"more"}, {forced:true}].map(mode=>({percent,...mode,image:{sha256:"a".repeat(64),min:1,max:90,width:320,height:700},checks:["contrast"],manual:[]})));
           const sample={key:expected[0],sha:process.env.SOURCE,cases:titles.map(title=>({title,status:"passed",sizes:[100,125,150,200],frames,forced:4,reflows:0}))};
           verify(sample,sample.key);
-          for(const change of [{title:titles[1]},{status:"skipped"},{status:"failed"},{sizes:[100]},{frames:[]},{frames:frames.slice(1)},{forced:0},{reflows:1}]){
+          for(const change of [{title:titles[1]},{status:"skipped"},{status:"failed"},{sizes:[100]},{frames:[]},{frames:frames.slice(1)},{frames:frames.filter(f=>!f.contrast)},{forced:0},{reflows:1}]){
             const bad=structuredClone(sample);
             Object.assign(bad.cases[0],change);
             assert.throws(()=>verify(bad,sample.key));
@@ -309,7 +317,7 @@ jobs:
             manualFrames=0;
             validate(fs.readdirSync("reports"));
             for(const key of expected) verify(JSON.parse(fs.readFileSync("reports/results-"+key+"/coverage.json","utf8")),key);
-            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Verified 108 reports, 10,800 cases, 43,200 text-size checks and 64,800 viewport frames for "+process.env.SOURCE+". "+manualFrames+" frames have inconclusive accessibility checks. Review the manual targets in coverage.json before approval.\n");
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Verified 108 reports, 10,800 cases, 43,200 text-size checks, 43,200 increased contrast checks and 108,000 total viewport frames for "+process.env.SOURCE+". "+manualFrames+" frames have inconclusive accessibility checks. Review the manual targets in coverage.json before approval.\n");
           }
           NODE
   interaction-build:
@@ -344,6 +352,7 @@ jobs:
           node --test tests/unit/public-interaction-coverage.test.mjs
           node --test tests/unit/public-zoom-contrast.test.mjs
           node --test tests/unit/public-shards.test.mjs
+          node --test tests/unit/public-reader-traversal.test.mjs tests/unit/public-artwork.test.mjs tests/unit/public-native-parts.test.mjs tests/unit/public-media.test.mjs
           node --input-type=module -e 'import {targets,pinchGroups,profiles} from "./scripts/public-qa/matrix.mjs"; for(const [key,rows] of Object.entries({targets,...pinchGroups,profiles:Object.keys(profiles)})) console.log(key+"="+JSON.stringify(rows))' >> "$GITHUB_OUTPUT"
       - run: npm run build
       - name: Verify every compiled browser asset against its served bytes
@@ -629,7 +638,7 @@ jobs:
   screen-reader:
     needs: interaction-build
     runs-on: ${{ matrix.host.os }}
-    timeout-minutes: 210
+    timeout-minutes: 315
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -702,7 +711,14 @@ jobs:
       max-parallel: 5
       matrix:
         host:
+          - { os: ubuntu-24.04, system: linux, engine: chromium, channel: chrome }
+          - { os: ubuntu-24.04, system: linux, engine: chromium, channel: msedge }
+          - { os: macos-15, system: darwin, engine: chromium, channel: msedge }
+          - { os: ubuntu-24.04, system: linux, engine: chromium, channel: "" }
+          - { os: ubuntu-24.04, system: linux, engine: webkit, channel: "" }
           - { os: ubuntu-24.04, system: linux, engine: firefox, channel: "" }
+          - { os: macos-15, system: darwin, engine: chromium, channel: "" }
+          - { os: windows-2025, system: win32, engine: chromium, channel: "" }
           - { os: windows-2025, system: win32, engine: chromium, channel: msedge }
           - { os: windows-2025, system: win32, engine: chromium, channel: chrome }
           - { os: windows-2025, system: win32, engine: firefox, channel: "" }
@@ -740,6 +756,9 @@ jobs:
           else
             npx playwright install --with-deps "${{ matrix.host.engine }}"
           fi
+      - name: Install the branded browser where the runner does not supply it
+        if: matrix.host.channel == 'msedge' && matrix.host.system != 'win32'
+        run: npx playwright install msedge
       - name: Exercise all page states under both themes and motion settings
         shell: bash
         run: |
@@ -748,6 +767,7 @@ jobs:
           test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
           PLAYWRIGHT_JSON_OUTPUT_NAME=platform.json npx playwright test --config playwright.public-controls.config.mjs --workers=2 --reporter=list,json
           node -e 'const s=require("./platform.json").stats; if(s.expected!==200 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+          node scripts/public-qa/platform-report.mjs
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:

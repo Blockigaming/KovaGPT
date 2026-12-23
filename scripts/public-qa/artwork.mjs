@@ -41,7 +41,45 @@ export async function inspectArtwork() {
             : Math.max(...ratios);
     const scalable = /\.svg$/i.test(url.pathname) || src.startsWith("data:image/svg+xml");
     const path = url.protocol === "data:" ? "inline" : url.pathname;
+    const tile = img.closest(".overview-artwork");
+    if (tile) {
+      const subjects = [
+        "models",
+        "research",
+        "create",
+        "work",
+        "voice",
+        "workspace",
+        "connections",
+        "api",
+      ];
+      const subject = tile.dataset.artwork;
+      const index = subjects.indexOf(subject);
+      const bounds = tile.getBoundingClientRect();
+      const centerX = (bounds.x + bounds.width / 2 - rect.x) / rect.width;
+      const centerY = (bounds.y + bounds.height / 2 - rect.y) / rect.height;
+      if (
+        path !== "/images/overview/editorial-watercolors.avif" ||
+        index < 0 ||
+        width < 1024 ||
+        height < 680 ||
+        rect.width > width + 0.5 ||
+        rect.height > height + 0.5 ||
+        !(bounds.width > 0 && bounds.height > 0 && rect.width > 0 && rect.height > 0) ||
+        bounds.width > rect.width / 2 + 0.5 ||
+        bounds.height > rect.height / 4 + 0.5 ||
+        Math.abs(centerX - ((index % 2) + 0.5) / 2) * rect.width > 1 ||
+        Math.abs(centerY - (Math.floor(index / 2) + 0.5) / 4) * rect.height > 1
+      )
+        throw Error(
+          "Missing, enlarged or misaligned Overview artwork " +
+            subject +
+            " " +
+            JSON.stringify({ bounds, rect }),
+        );
+    }
     rows.push({
+      ...(tile ? { subject: tile.dataset.artwork } : {}),
       path,
       width,
       height,
@@ -56,6 +94,11 @@ export async function inspectArtwork() {
     if (path.startsWith("/images/about/") && (Math.max(...ratios) > 1.01 || width < 1400))
       throw Error("Undersized About artwork " + JSON.stringify(rows.at(-1)));
   }
+  if (
+    location.pathname === "/overview" &&
+    new Set(rows.map((r) => r.subject).filter(Boolean)).size !== 8
+  )
+    throw Error("Missing one or more of the eight Overview paintings");
   if (location.pathname === "/about") {
     for (const name of ["vision", "structure", "future"])
       if (!rows.some((r) => r.path === "/images/about/" + name + ".webp"))

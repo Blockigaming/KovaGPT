@@ -65,3 +65,60 @@ test("PNG detail checks reject missing, smaller and blurred source artwork", () 
   assert.throws(() => check(120, 20000), /Resolution reduced/);
   assert.throws(() => check(180, 1), /Image detail below reference/);
 });
+
+test("Each Overview painting must be present, aligned to its own cell and within source size", async (t) => {
+  const subjects = [
+    "models",
+    "research",
+    "create",
+    "work",
+    "voice",
+    "workspace",
+    "connections",
+    "api",
+  ];
+  const nodes = subjects.map((subject, index) => {
+    const tile = {
+      dataset: { artwork: subject },
+      getBoundingClientRect: () => ({ x: 0, y: 0, width: 508, height: 170 }),
+    };
+    return {
+      src: "http://127.0.0.1:4189/images/overview/editorial-watercolors.avif",
+      naturalWidth: 1024,
+      naturalHeight: 680,
+      complete: true,
+      decode: async () => {},
+      closest: (selector) => (selector === ".overview-artwork" ? tile : null),
+      getClientRects: () => [{}],
+      getBoundingClientRect: () => ({
+        x: -2 - (index % 2) * 512,
+        y: -Math.floor(index / 2) * 170,
+        width: 1024,
+        height: 680,
+      }),
+    };
+  });
+  for (const [key, value] of Object.entries({
+    document: { querySelectorAll: () => nodes },
+    location: { pathname: "/overview" },
+    devicePixelRatio: 2,
+    getComputedStyle: () => ({ objectFit: "fill" }),
+  })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    t.after(() => {
+      if (before) Object.defineProperty(globalThis, key, before);
+      else delete globalThis[key];
+    });
+  }
+  const rows = await inspectArtwork();
+  assert.equal(artworkSummary(rows, "/overview").checked, 8);
+  assert.throws(() => artworkSummary(rows.slice(1), "/overview"));
+  const last = nodes.pop();
+  await assert.rejects(inspectArtwork(), /Missing one or more/);
+  nodes.push(last);
+  last.getBoundingClientRect = nodes[0].getBoundingClientRect;
+  await assert.rejects(inspectArtwork(), /misaligned/);
+  nodes[0].getBoundingClientRect = () => ({ x: -183.5, y: -60, width: 1750, height: 1162 });
+  await assert.rejects(inspectArtwork(), /enlarged or misaligned Overview artwork models/);
+});

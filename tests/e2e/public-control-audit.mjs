@@ -1,3 +1,4 @@
+import { mediaEvidence } from "../../scripts/public-qa/browser-media.mjs";
 import { inspectArtwork } from "../../scripts/public-qa/artwork.mjs";
 import { captureHandoff } from "../../scripts/public-qa/handoffs.mjs";
 import { checkContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
@@ -704,7 +705,7 @@ async function signature(page) {
     ),
   );
 }
-async function publicContext(browser, browserName, theme, input = primary) {
+async function publicContext(browser, browserName, theme, input = primary, localSamples = false) {
   expect(browserName).toBe(config.browserName);
   const context = await browser.newContext({
     ...(iphone ? devices["iPhone 13"] : {}),
@@ -718,7 +719,7 @@ async function publicContext(browser, browserName, theme, input = primary) {
     ...(browserName === "firefox" ? {} : { isMobile: touch }),
     colorScheme: theme,
     serviceWorkers: "block",
-    acceptDownloads: false,
+    acceptDownloads: localSamples,
   });
   // Every navigation and popup gets the same scale, including reloads and replay.
   await context.addInitScript(
@@ -1780,6 +1781,30 @@ for (const input of pointers)
               await reset();
             }
             if (path === "/overview") {
+              // Keep ordinary handoff tests in their original download-blocked context.
+              const local = await publicContext(browser, browserName, theme, input, true);
+              try {
+                const demo = await local.newPage();
+                const errors = [];
+                demo.on("pageerror", (err) => errors.push(err.message));
+                const response = await demo.goto("/overview", { waitUntil: "domcontentloaded" });
+                expect(response?.ok()).toBe(true);
+                await ready(demo, theme);
+                await verifyEnvironment(demo, theme);
+                for (const method of methodsFor(config, input)) {
+                  const evidence = await mediaEvidence(demo, (el) => choose(el, method));
+                  data.actions.push({
+                    kind: "local-media",
+                    key: "download-playback-replay",
+                    method,
+                    completed: true,
+                    ...evidence,
+                  });
+                }
+                expect(errors).toEqual([]);
+              } finally {
+                await local.close();
+              }
               await auditGallery(page, data, save, input);
               await auditQuiz(page, data, save, input);
               await reset();

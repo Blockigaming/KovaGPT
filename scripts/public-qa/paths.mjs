@@ -123,6 +123,16 @@ export function triples(size, start = 0) {
   return [start, start, ...walk(size, start, 2)];
 }
 
+// Select another choice, press it again, then return. Each step is a
+// separate activation, even when the selected value remains unchanged.
+export function switchbacks(size) {
+  if (!Number.isInteger(size) || size < 1) throw Error("Invalid group size");
+  const result = [];
+  for (let a = 0; a < size; a++)
+    for (let b = 0; b < size; b++) if (a !== b) result.push([a, b, b, a]);
+  return result;
+}
+
 function walk(size, start, memory) {
   if (!Number.isInteger(size) || size < 1 || !Number.isInteger(start) || start < 0 || start >= size)
     throw Error("Invalid selection bounds");
@@ -228,6 +238,7 @@ export function requiredScenarios(route, config, input) {
         add("selection-contrast", JSON.stringify([selector, from]));
         for (const to of names) {
           add("transition", JSON.stringify([selector, from, to]));
+          if (from !== to) add("switchback", JSON.stringify([selector, from, to, to, from]));
           for (const last of names) add("triple", JSON.stringify([selector, from, to, last]));
         }
       }
@@ -235,6 +246,7 @@ export function requiredScenarios(route, config, input) {
       add("account-mode", "Create an account");
       add("account-mode", "Log in");
     }
+    if (route === "/overview") add("local-media", "download-playback-replay");
     if (route === "/overview" && method === "keyboard")
       for (const index of [1, 2, 3]) add("milestone-keys", String(index));
     if (route === "/overview")

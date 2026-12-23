@@ -1,3 +1,5 @@
+import { inspectFrame } from "../../scripts/public-qa/render.mjs";
+import { mediaEvidence } from "../../scripts/public-qa/browser-media.mjs";
 import { expect, test, devices } from "@playwright/test";
 import { configuration, routes, themes } from "../../scripts/public-qa/matrix.mjs";
 import { restoreDisplay, reloadDocument } from "../../scripts/public-qa/display.mjs";
@@ -23,7 +25,7 @@ for (const [i, route] of routes.entries())
         theme,
         motion,
       ].join(" ");
-      test(title, async ({ browser, browserName }) => {
+      test(title, async ({ browser, browserName }, info) => {
         test.setTimeout(180000);
         expect(browserName).toBe(config.browserName);
         expect(browser.browserType().name()).toBe(browserName);
@@ -38,7 +40,7 @@ for (const [i, route] of routes.entries())
           deviceScaleFactor: dpr,
           hasTouch: touch,
           serviceWorkers: "block",
-          acceptDownloads: false,
+          acceptDownloads: route === "/overview",
         });
         try {
           await context.route("**/*", (r) => {
@@ -124,6 +126,7 @@ for (const [i, route] of routes.entries())
           const base = await page.evaluate(() =>
             parseFloat(getComputedStyle(document.documentElement).fontSize),
           );
+          const frames = [];
           for (const pct of [100, 125, 150, 200]) {
             const size = (base * pct) / 100;
             await page.evaluate(
@@ -144,7 +147,46 @@ for (const [i, route] of routes.entries())
                 ),
               )
               .toBeLessThanOrEqual(1);
+            for (const mode of browserName === "chromium"
+              ? ["normal", "more", "forced"]
+              : ["normal", "more"]) {
+              const contrast = mode === "more" ? "more" : "no-preference";
+              const forcedColors = mode === "forced" ? "active" : "none";
+              await page.emulateMedia({
+                contrast,
+                ...(browserName === "chromium" ? { forcedColors } : {}),
+              });
+              const metrics = await page.evaluate(() => ({
+                more: matchMedia("(prefers-contrast: more)").matches,
+                forced: matchMedia("(forced-colors: active)").matches,
+                reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+                dark: matchMedia("(prefers-color-scheme: dark)").matches,
+                size: parseFloat(getComputedStyle(document.documentElement).fontSize),
+                overflow:
+                  document.documentElement.scrollWidth - document.documentElement.clientWidth,
+              }));
+              expect(metrics.more).toBe(mode === "more");
+              expect(metrics.forced).toBe(mode === "forced");
+              expect(metrics.reduced).toBe(motion === "reduced");
+              expect(metrics.dark).toBe(theme === "dark");
+              expect(metrics.size).toBeCloseTo(size, 1);
+              expect(metrics.overflow).toBeLessThanOrEqual(1);
+              const image = await page.screenshot({
+                animations: "disabled",
+                scale: "css",
+                type: "png",
+              });
+              frames.push({ percent: pct, mode, ...(await inspectFrame(image, width, height)) });
+            }
+            await page.emulateMedia({
+              contrast: "no-preference",
+              ...(browserName === "chromium" ? { forcedColors: "none" } : {}),
+            });
           }
+          await info.attach("platform-frames", {
+            body: Buffer.from(JSON.stringify({ sha: process.env.KOVA_BUILD_SHA, title, frames })),
+            contentType: "application/json",
+          });
           // Start at the first enabled Tab stop regardless of form or menu focus.
           const before = await page.evaluateHandle(() => document.activeElement);
           await page.keyboard.press("Tab");
@@ -162,6 +204,27 @@ for (const [i, route] of routes.entries())
           expect((await page.locator("main").first().ariaSnapshot()).trim().length).toBeGreaterThan(
             0,
           );
+          if (route === "/overview") {
+            await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+            const results = [];
+            for (const method of touch ? ["touch", "mouse", "keyboard"] : ["mouse", "keyboard"]) {
+              const evidence = await mediaEvidence(page, (el) =>
+                method === "keyboard"
+                  ? el.press("Enter")
+                  : method === "touch"
+                    ? el.tap()
+                    : el.click(),
+              );
+              expect(evidence.replay.reduced).toBe(motion === "reduced");
+              results.push({ method, ...evidence });
+            }
+            await info.attach("overview-media", {
+              body: Buffer.from(
+                JSON.stringify({ sha: process.env.KOVA_BUILD_SHA, title, results }),
+              ),
+              contentType: "application/json",
+            });
+          }
           expect(errors).toEqual([]);
         } finally {
           await context.close();

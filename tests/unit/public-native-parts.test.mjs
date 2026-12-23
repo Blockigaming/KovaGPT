@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { nativePages, verifyNative } from "../../scripts/public-qa/native-parts.mjs";
 
-import { groups, transitions, triples } from "../../scripts/public-qa/paths.mjs";
+import { groups, transitions, switchbacks, triples } from "../../scripts/public-qa/paths.mjs";
 import { nativeInput } from "../../scripts/public-qa/native-browser.mjs";
 import { includeReview, reviewTotals } from "../../scripts/public-qa/coverage.mjs";
 
@@ -17,6 +17,7 @@ function sample(route) {
       return {
         selector,
         names,
+        returns: switchbacks(names.length),
         pairs: pairs.slice(1).map((_, i) => pairs.slice(i, i + 2)),
         sequences: sequences.slice(2).map((_, i) => sequences.slice(i, i + 3)),
       };
@@ -43,6 +44,8 @@ for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
     for (const key of target === "Android" ? ["state", "touchState"] : ["state"]) {
       for (const mutate of [
         (s) => s.nativeGroups[0].sequences.pop(),
+        (s) => s.nativeGroups[0].returns.pop(),
+        (s) => s.nativeGroups[0].returns[0].reverse().pop(),
         (s) => s.nativeGroups[0].pairs.reverse(),
         (s) => (s.nativeControls[0].trusted = false),
         (s) => delete s.image.sha256,

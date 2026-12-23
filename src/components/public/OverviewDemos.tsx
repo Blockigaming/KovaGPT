@@ -1,3 +1,4 @@
+import { attachOverviewAudio } from "./overview-audio";
 import { useEffect, useRef, useState } from "react";
 import { NovaLogo } from "@/components/NovaLogo";
 import { ResponseContentBox } from "@/components/ResponseMarkdown";
@@ -209,7 +210,9 @@ export function OverviewReplay({ selected, motion }: { selected: number; motion:
     const start = performance.now();
     let frame = 0;
     function advance(now: number) {
-      const progress = Math.min(1, (now - start) / 1650);
+      // A frame timestamp can predate this effect. A negative slice end
+      // flashes almost the entire answer before the first real character.
+      const progress = Math.max(0, Math.min(1, (now - start) / 1650));
       setCount(Math.floor(text.length * progress));
       if (progress === 1) setPlaying(false);
       else frame = requestAnimationFrame(advance);
@@ -405,6 +408,7 @@ export function OverviewProductDemo({ product }: { product: string }) {
             </div>
           </div>
           <audio
+            ref={attachOverviewAudio}
             controls
             preload="none"
             src="/voice-acks/jessica/think.mp3"

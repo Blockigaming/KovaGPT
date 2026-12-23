@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { groups, transitions, triples } from "./paths.mjs";
+import { groups, transitions, switchbacks, triples } from "./paths.mjs";
 
 export async function nativeGroups(driver, route) {
   const rows = [];
@@ -71,7 +71,13 @@ export async function nativeGroups(driver, route) {
     assert.deepEqual(history, [start, start]);
     assert.equal(new Set(pairs.map(String)).size, names.length ** 2);
     assert.equal(new Set(sequences.map(String)).size, names.length ** 3);
-    rows.push({ selector, names, pairs, sequences });
+    const returns = [];
+    for (const path of switchbacks(names.length)) {
+      for (const next of path) await select(next);
+      returns.push(path);
+    }
+    await select(start);
+    rows.push({ selector, names, pairs, sequences, returns });
   }
   return rows;
 }

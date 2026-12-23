@@ -436,10 +436,17 @@ test("Hosted Windows, macOS and Linux browser jobs must complete for each screen
   const hosts = deployment.strategy.matrix.host;
   assert.deepEqual(hosts.map((h) => h.system + "/" + (h.channel || h.engine)).sort(), [
     "darwin/chrome",
+    "darwin/chromium",
     "darwin/firefox",
+    "darwin/msedge",
     "darwin/webkit",
+    "linux/chrome",
+    "linux/chromium",
     "linux/firefox",
+    "linux/msedge",
+    "linux/webkit",
     "win32/chrome",
+    "win32/chromium",
     "win32/firefox",
     "win32/msedge",
   ]);
@@ -450,7 +457,7 @@ test("Hosted Windows, macOS and Linux browser jobs must complete for each screen
     /fromJSON\(needs.interaction-build.outputs.profiles\)/,
   );
   assert.ok(jobs["interaction-coverage"].needs.includes("platform-review"));
-  assert.equal(hosts.length * Object.keys(profiles).length, 126);
+  assert.equal(hosts.length * Object.keys(profiles).length, 252);
   assert.ok(deployment.steps.some((step) => step.run?.includes("s.expected!==200")));
   const old = load(read(".github/workflows/public-destination-review.yml")).jobs[
     "browser-evidence"
@@ -807,7 +814,8 @@ test("A footer duplicate, stale preview, one missing input or an untested Space 
   const actions = [...shots, ...links, ...buttons];
   const check = (rows) =>
     verifyPaths({ actions: rows, specialActions: shots.length }, config, route, "touch");
-  assert.equal(check(actions), 78);
+  assert.equal(shots.filter((a) => a.kind === "switchback").length, 12);
+  assert.equal(check(actions), 90);
   for (let i = 0; i < actions.length; i++) {
     assert.throws(() =>
       check(actions.map((row, n) => (i === n ? { ...row, completed: false } : row))),

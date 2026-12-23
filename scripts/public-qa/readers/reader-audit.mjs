@@ -1,4 +1,4 @@
-import { traverse } from "./traverse.mjs";
+import { traverse, snapshotName, leaveMedia } from "./traverse.mjs";
 import { test, expect } from "@playwright/test";
 import guidepup from "@guidepup/guidepup";
 import { routes, themes, profiles } from "../matrix.mjs";
@@ -21,12 +21,10 @@ async function readControl(page, key, evidence, prefix, first) {
       .toBe(key === "Shift+Tab");
   const speech = [...(await reader.spokenPhraseLog())];
   evidence[prefix + "Speech"] = speech;
-  const line = (await focus.ariaSnapshot()).split("\n")[0];
-  const match = line.match(/^- [\w-]+ "(.+?)"(?:$|:| \[)/u);
-  expect(match, "Expected a named focused control, found " + line).toBeTruthy();
-  evidence[prefix + "Name"] = match[1];
-  await expect(focus).toHaveAccessibleName(match[1]);
-  verifySpeech(speech, match[1]);
+  const name = snapshotName(await focus.ariaSnapshot());
+  evidence[prefix + "Name"] = name;
+  await expect(focus).toHaveAccessibleName(name);
+  verifySpeech(speech, name);
 }
 
 test.beforeAll(async () => {
@@ -122,33 +120,63 @@ for (const [index, route] of routes.entries())
             }
             // Reverse Tab returned to the first control. Continue with real reader keys.
             let speech = evidence.reverseSpeech;
-            await traverse(page, evidence, async (index, next) => {
-              let stop;
-              if (index >= 0) {
-                const focused = page.locator(":focus");
-                await expect(focused).toBeVisible();
-                const line = (await focused.ariaSnapshot()).split("\n")[0];
-                const name = line.match(/^- [\w-]+ "(.+?)"(?:$|:| \[)/u)?.[1];
-                expect(name, line).toBeTruthy();
-                await expect(focused).toHaveAccessibleName(name);
-                stop = { name, speech };
-                verifySpeech(speech, name);
-              }
-              if (next) {
-                const previous = await page.locator(":focus").elementHandle();
-                try {
-                  await reader.clearSpokenPhraseLog();
-                  await reader.press("Tab");
-                  await expect
-                    .poll(() => previous.evaluate((el) => el !== document.activeElement))
-                    .toBe(true);
-                  speech = [...(await reader.spokenPhraseLog())];
-                } finally {
-                  await previous.dispose();
+            await traverse(
+              page,
+              evidence,
+              async (index, next) => {
+                let stop;
+                if (
+                  await page.evaluate(() =>
+                    document.activeElement.matches(
+                      "audio[controls],video[controls],input[type=date],input[type=time],input[type=datetime-local]",
+                    ),
+                  )
+                ) {
+                  const media = page.locator(":focus");
+                  await expect(media).toBeVisible();
+                  const name = await media.getAttribute("aria-label");
+                  expect(name).toBeTruthy();
+                  await expect(media).toHaveAccessibleName(name);
+                  const host = await media.elementHandle();
+                  try {
+                    const { parts, next: after } = await leaveMedia(host, async () => {
+                      await reader.clearSpokenPhraseLog();
+                      await reader.press("Tab");
+                      return [...(await reader.spokenPhraseLog())];
+                    });
+                    const announced = [...speech, ...parts.flat()];
+                    verifySpeech(announced, name);
+                    speech = after;
+                    return { name, speech: announced, mediaControls: parts };
+                  } finally {
+                    await host.dispose();
+                  }
                 }
-              }
-              return stop;
-            });
+                if (index >= 0) {
+                  const focused = page.locator(":focus");
+                  await expect(focused).toBeVisible();
+                  const name = snapshotName(await focused.ariaSnapshot());
+                  await expect(focused).toHaveAccessibleName(name);
+                  stop = { name, speech };
+                  verifySpeech(speech, name);
+                }
+                if (next) {
+                  const previous = await page.locator(":focus").elementHandle();
+                  try {
+                    await reader.clearSpokenPhraseLog();
+                    await reader.press("Tab");
+                    await expect
+                      .poll(() => previous.evaluate((el) => el !== document.activeElement))
+                      .toBe(true);
+                    speech = [...(await reader.spokenPhraseLog())];
+                  } finally {
+                    await previous.dispose();
+                  }
+                }
+                return stop;
+              },
+              () => reader.press("Enter"),
+            );
             expect(new URL(page.url()).pathname).toBe(path);
             expect(errors).toEqual([]);
           } finally {

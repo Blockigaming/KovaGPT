@@ -18,7 +18,7 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   forbidOnly: true,
-  timeout: 90000,
+  timeout: 600000,
   use: {
     browserName: ENGINE,
     headless: false,
@@ -34,7 +34,7 @@ export default defineConfig({
     actionTimeout: 15000,
   },
   webServer: {
-    command: "node scripts/azure/local-preview.mjs --duration-ms=14400000",
+    command: "node scripts/azure/local-preview.mjs --duration-ms=18900000",
     cwd: process.cwd(),
     url: "http://127.0.0.1:4189/terms",
     timeout: 120000,

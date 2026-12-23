@@ -1,7 +1,15 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { methodsFor } from "./matrix.mjs";
-import { groups, transitions, triples, archives, faqTopics, mainTargets } from "./paths.mjs";
+import {
+  groups,
+  transitions,
+  switchbacks,
+  triples,
+  archives,
+  faqTopics,
+  mainTargets,
+} from "./paths.mjs";
 import { checkContrast } from "./zoom-contrast.mjs";
 import { overviewHandoffs } from "./handoffs.mjs";
 import { connectorExamples } from "./examples.mjs";
@@ -219,6 +227,15 @@ export async function switches(page, route, method, choose, record) {
       from = to;
     }
     expect(history).toEqual([names[start[0]], names[start[0]]]);
+    for (const path of switchbacks(names.length)) {
+      for (const next of path) {
+        await select(next);
+        from = next;
+      }
+      record("switchback", JSON.stringify([selector, ...path.map((i) => names[i])]));
+    }
+    await select(start[0]);
+    expect(await active()).toEqual(start);
   }
 }
 

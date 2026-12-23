@@ -209,6 +209,23 @@ export function artworkSummary(rows, route) {
     assert.equal(r.densityShortfall, !r.scalable && scale * r.dpr > 1.01);
     if (r.densityShortfall) shortfalls.add(r.path);
   }
+  if (route === "/overview") {
+    const subjects = new Set();
+    for (const row of rows.filter((r) => r.subject)) {
+      assert.equal(row.path, "/images/overview/editorial-watercolors.avif");
+      assert.ok(
+        row.width >= 1024 &&
+          row.height >= 680 &&
+          row.cssWidth <= row.width + 0.5 &&
+          row.cssHeight <= row.height + 0.5,
+      );
+      subjects.add(row.subject);
+    }
+    exact(
+      [...subjects],
+      ["models", "research", "create", "work", "voice", "workspace", "connections", "api"],
+    );
+  }
   if (route === "/about") {
     for (const name of ["vision", "structure", "future"])
       assert.ok(rows.some((r) => r.path === "/images/about/" + name + ".webp" && r.width >= 1400));
@@ -335,6 +352,11 @@ export function verifyPage(r, sha, config, route, theme, input) {
       );
     }
     if (route === "/overview") {
+      assert.equal(count("local-media"), 1);
+      verifyMedia(
+        items.find((a) => a.kind === "local-media"),
+        config.motion,
+      );
       assert.equal(count("quiz"), 6);
       assert.equal(count("gallery"), 11);
     }
@@ -345,6 +367,38 @@ export function verifyPage(r, sha, config, route, theme, input) {
       verifyHelpPagination(items, method);
     }
   }
+}
+
+export function verifyMedia({ downloads, playback, replay }, motion) {
+  assert.deepEqual(
+    downloads.map((x) => x.label),
+    ["Origami", "Watercolor", "Interior design"],
+  );
+  for (const item of downloads) {
+    assert.match(item.sha256, /^[a-f0-9]{64}$/);
+    assert.match(item.pixels, /^[a-f0-9]{64}$/);
+    assert.ok(item.bytes > 4);
+  }
+  assert.equal(new Set(downloads.map((x) => x.pixels)).size, 3);
+  assert.match(playback.digest, /^[a-f0-9]{64}$/);
+  assert.ok(
+    playback.bytes > 0 &&
+      playback.duration > 0 &&
+      Math.abs(playback.duration - playback.decoded) < 0.2,
+  );
+  assert.deepEqual(
+    playback.events.filter((e) => e !== "pause"),
+    ["playing", "seeked", "playing", "ended"],
+  );
+  assert.ok(
+    playback.events.indexOf("pause") > 0 &&
+      playback.events.indexOf("pause") < playback.events.indexOf("seeked"),
+  );
+  assert.equal(replay.reduced, motion === "reduced");
+  assert.ok(replay.length > 0 && replay.frames >= 3 && replay.partial < replay.frames);
+  assert.equal(replay.interrupted, !replay.reduced);
+  if (replay.reduced) assert.equal(replay.partial, 0);
+  else assert.ok(replay.partial > 0);
 }
 
 export function verifyDestinations(d, sha, config) {

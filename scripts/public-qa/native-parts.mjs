@@ -1,4 +1,4 @@
-import { groups, transitions, triples } from "./paths.mjs";
+import { groups, transitions, switchbacks, triples } from "./paths.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { routes, themes } from "./matrix.mjs";
@@ -36,6 +36,8 @@ function verifyState(state, route) {
     const start = record.pairs[0][0];
     const pairSteps = [start, ...transitions(names.length, start)];
     const tripleSteps = triples(names.length, start);
+    assert.deepEqual(record.returns, switchbacks(names.length));
+    assert.equal(new Set(record.returns.map(String)).size, names.length * (names.length - 1));
     assert.deepEqual(
       record.pairs,
       pairSteps.slice(1).map((_, i) => pairSteps.slice(i, i + 2)),
