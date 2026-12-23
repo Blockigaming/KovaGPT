@@ -16,6 +16,8 @@ on:
       - "playwright.public-hover.config.ts"
       - "tests/e2e/public-hover.pw.ts"
       - "tests/e2e/public_hover_safari.py"
+      - "tests/helpers/safari-loopback-preview.mjs"
+      - "tests/helpers/loopback-preview-headers.mjs"
       - ".github/workflows/public-design-captures.yml"
 permissions:
   contents: read
@@ -85,8 +87,10 @@ jobs:
           sudo safaridriver --enable
           node scripts/azure/local-preview.mjs --duration-ms=900000 &
           preview=$!
-          trap 'kill "$preview" || true' EXIT
-          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:4189/contact-support >/dev/null
+          node tests/helpers/safari-loopback-preview.mjs &
+          proxy=$!
+          trap 'kill "$preview" "$proxy" || true' EXIT
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:4197/contact-support >/dev/null
           "$RUNNER_TEMP/safari/bin/python" tests/e2e/public_hover_safari.py
 
   formatting-evidence:

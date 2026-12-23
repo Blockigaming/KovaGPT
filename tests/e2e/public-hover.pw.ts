@@ -5,10 +5,21 @@ import { loopbackPreviewHeaders } from "../helpers/loopback-preview-headers.mjs"
 const clear = "rgba(0, 0, 0, 0)";
 const popular = ["What is KovaGPT?", "How do I start a new chat?", "How do I contact support?"];
 
+// A full-height background can still be transparent on the first hover frame.
+async function hoverAndSettle(target: Locator) {
+  await target.hover();
+  await target.evaluate(async (node) => {
+    const transitions = node
+      .getAnimations()
+      .filter((animation) => animation instanceof CSSTransition);
+    await Promise.allSettled(transitions.map((animation) => animation.finished));
+  });
+}
+
 async function checkTitle(title: Locator, hover: boolean) {
   await expect(title).toBeVisible();
   if (hover) {
-    await title.hover();
+    await hoverAndSettle(title);
     await expect(title).toHaveCSS("cursor", "pointer");
   }
   await expect(title).toHaveCSS("background-color", clear);
@@ -22,7 +33,7 @@ async function checkHeader(page: Page, hover: boolean, forced: boolean) {
     await expect(links).toHaveCount(7);
     for (const link of await links.all()) {
       await expect(link).toBeVisible();
-      if (hover) await link.hover();
+      if (hover) await hoverAndSettle(link);
       const styles = () =>
         link.evaluate((el) => {
           const pill = getComputedStyle(el, "::before");
@@ -64,29 +75,34 @@ async function checkHeader(page: Page, hover: boolean, forced: boolean) {
   }
 }
 
+async function openSupport(page: Page, theme: "light" | "dark", baseURL: string | undefined) {
+  await page.addInitScript((mode) => localStorage.setItem("kova-theme-mode", mode), theme);
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    if (new URL(request.url()).origin !== baseURL) return route.abort();
+    if (request.resourceType() !== "document") return route.continue();
+    const response = await route.fetch({ maxRetries: 1 });
+    return route.fulfill({
+      response,
+      headers: loopbackPreviewHeaders(request.url(), response.headers()),
+    });
+  });
+  const open = async (path: string, referer?: string) => {
+    const response = await page.goto(path, { referer, waitUntil: "domcontentloaded" });
+    expect(response?.ok(), path).toBe(true);
+    await waitForKovaHydration(page);
+    await expect(page.locator(".kova-public-header")).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.classList.contains("dark")))
+      .toBe(theme === "dark");
+  };
+  await open("/contact-support");
+  return open;
+}
+
 for (const theme of ["light", "dark"] as const) {
   test("public hover and support interactions in " + theme, async ({ page }, info) => {
-    await page.addInitScript((mode) => localStorage.setItem("kova-theme-mode", mode), theme);
-    await page.route("**/*", async (route) => {
-      const request = route.request();
-      if (new URL(request.url()).origin !== info.project.use.baseURL) return route.abort();
-      if (request.resourceType() !== "document") return route.continue();
-      const response = await route.fetch({ maxRetries: 1 });
-      return route.fulfill({
-        response,
-        headers: loopbackPreviewHeaders(request.url(), response.headers()),
-      });
-    });
-    const open = async (path: string, referer?: string) => {
-      const response = await page.goto(path, { referer, waitUntil: "domcontentloaded" });
-      expect(response?.ok(), path).toBe(true);
-      await waitForKovaHydration(page);
-      await expect(page.locator(".kova-public-header")).toBeVisible();
-      await expect
-        .poll(() => page.evaluate(() => document.documentElement.classList.contains("dark")))
-        .toBe(theme === "dark");
-    };
-    await open("/contact-support");
+    const open = await openSupport(page, theme, info.project.use.baseURL);
     const hover = await page.evaluate(
       () => matchMedia("(hover: hover) and (pointer: fine)").matches,
     );
@@ -157,3 +173,60 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+// Run the complete catalog once per browser and theme on a fine pointer.
+// Keep traces for the matrix above. Thousands of DOM snapshots in this
+// loop would swamp the runner, so log each topic and use locator diagnostics.
+test.describe("entire catalog", () => {
+  for (const theme of ["light", "dark"] as const) {
+    test("public hover on every answer in " + theme, async ({ page }, info) => {
+      test.setTimeout(900_000);
+      await openSupport(page, theme, info.project.use.baseURL);
+      const topics = page.locator(".kova-support-topic");
+      await expect(topics).toHaveCount(9);
+      let total = 0;
+      for (const topic of await topics.all()) {
+        const name = await topic.locator("span").first().innerText();
+        const count = parseInt(await topic.locator("span").last().innerText(), 10);
+        expect(count).toBeGreaterThan(0);
+        await test.step(name + " (" + count + ")", async () => {
+          await topic.click();
+          const summaries = page.locator(".kova-support-answer summary");
+          const more = page.getByRole("button", { name: "Show more answers" });
+          for (let shown = 12; shown < count; shown += 12) await more.click();
+          await expect(summaries).toHaveCount(count);
+          await expect(more).toHaveCount(0);
+          for (const summary of await summaries.all()) {
+            const point = await summary.evaluate((node) => {
+              node.scrollIntoView({ block: "center", behavior: "instant" });
+              const box = node.getBoundingClientRect();
+              return { x: box.x + 32, y: box.y + box.height / 2 };
+            });
+            const appearance = () =>
+              summary.evaluate((node) => {
+                const style = getComputedStyle(node);
+                return [
+                  node.matches(":hover"),
+                  style.backgroundColor,
+                  style.boxShadow,
+                  style.textDecorationLine,
+                ];
+              });
+            const expected = [true, clear, "none", "none"];
+            await page.mouse.move(point.x, point.y);
+            await expect.poll(appearance).toEqual(expected);
+            await page.mouse.click(point.x, point.y);
+            await expect(summary.locator("..")).toHaveAttribute("open", "");
+            await expect.poll(appearance).toEqual(expected);
+            await page.mouse.click(point.x, point.y);
+            await expect(summary.locator("..")).not.toHaveAttribute("open", "");
+            total++;
+          }
+          await page.getByRole("button", { name: "All topics", exact: true }).click();
+        });
+      }
+      expect(total).toBeGreaterThanOrEqual(1000);
+      console.log(info.project.name, theme, total, "answer titles checked");
+    });
+  }
+});

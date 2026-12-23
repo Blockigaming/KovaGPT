@@ -8,6 +8,7 @@ const sweep = support.projects!.filter((p) => p.use?.browserName === "chromium")
 const touch = devices.projects!.filter((p) => p.use?.hasTouch);
 const profiles = [
   ...sweep,
+  { name: "catalog", use: { viewport: { width: 1440, height: 920 }, trace: "off" as const } },
   ...touch,
   ...[767, 768, 1023, 1024, 1280, 1728].map((width) => ({
     name: "mouse-" + width,
@@ -32,6 +33,7 @@ export default defineConfig({
   timeout: 120_000,
   projects: browsers.flatMap((browser) =>
     profiles.map(({ name, use }) => ({
+      grep: name === "catalog" ? /entire catalog/ : /public hover and support/,
       name: browser + "-" + name?.replace(/^chromium-/, ""),
       use: {
         ...use,
