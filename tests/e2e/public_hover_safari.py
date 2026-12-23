@@ -1,7 +1,7 @@
 """Exercise the built candidate in desktop Safari on a GitHub-hosted Mac."""
 
 from selenium import webdriver
-from selenium.common.exceptions import StaleElementReferenceException
+from selenium.common.exceptions import StaleElementReferenceException, TimeoutException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
@@ -14,7 +14,7 @@ with webdriver.Safari() as browser:
     browser.maximize_window()
     wait = WebDriverWait(browser, 30, ignored_exceptions=(StaleElementReferenceException,))
     js = browser.execute_script
-    browser.get(ORIGIN + "/contact-support")
+    browser.get(ORIGIN + "/__safari_setup")
 
     def hover(element):
         js("arguments[0].scrollIntoView({block:'center',behavior:'instant'})", element)
@@ -22,17 +22,41 @@ with webdriver.Safari() as browser:
         wait.until(lambda _: js("return arguments[0].matches(':hover')", element))
 
     def find(selector):
-        return wait.until(lambda b: b.find_element(By.CSS_SELECTOR, selector))
+        return wait.until(lambda _: js("""
+          return Array.from(document.querySelectorAll(arguments[0])).find(node =>
+            !node.closest('[inert], [aria-hidden="true"]') && node.getClientRects().length);
+        """, selector))
 
     def visible_group(selector, expected):
-        # Root hydration may finish while the destination still shows RouteLoading.
-        def ready(driver):
-            elements = driver.find_elements(By.CSS_SELECTOR, selector)
-            return elements if len(elements) == expected and all(
-                element.is_displayed() for element in elements
-            ) else False
+        # The pending shell also mounts PublicHeader, inside an inert subtree.
+        def ready(_):
+            return js("""
+              const group = [...document.querySelectorAll(arguments[0])].filter(node =>
+                !node.closest('[inert], [aria-hidden="true"], [data-kova-support-route-loading]') &&
+                node.checkVisibility({visibilityProperty: true, opacityProperty: true}) &&
+                node.getBoundingClientRect().width > 0 && node.getBoundingClientRect().height > 0);
+              return group.length === arguments[1] ? group : null;
+            """, selector, expected)
 
-        return wait.until(ready, f"Expected {expected} visible {selector} on {browser.current_url}")
+        try:
+            return wait.until(ready, f"Expected {expected} visible {selector} on {browser.current_url}")
+        except TimeoutException:
+            print("Safari route diagnostics", js("""
+              return {
+                path: location.pathname, width: innerWidth, height: innerHeight,
+                heading: document.querySelector('h1')?.textContent,
+                desktop: matchMedia('(min-width: 64rem)').matches,
+                matches: document.querySelectorAll(arguments[0]).length,
+                headers: [...document.querySelectorAll('.kova-public-desktop-links')].map(el => ({
+                  inert: !!el.closest('[inert]'), display: getComputedStyle(el).display,
+                  children: [...el.children].map(child => child.tagName)
+                })),
+                loading: !!document.querySelector('[data-kova-support-route-loading]'),
+                failedAssets: performance.getEntriesByType('resource')
+                  .filter(r => r.responseStatus >= 400).map(r => new URL(r.name).pathname)
+              };
+            """, selector), flush=True)
+            raise
 
     def title_without_fill():
         title = find(".kova-support-answer summary")
@@ -50,6 +74,8 @@ with webdriver.Safari() as browser:
                 document.documentElement.classList.contains('dark') === arguments[0]
             """, theme == "dark"))
             assert js("return innerWidth >= 1024 && matchMedia('(hover:hover)').matches")
+            if path == "/contact-support":
+                find(".kova-support-search")
             links = visible_group(".kova-public-desktop-links > a", 7)
             for link in links:
                 hover(link)
