@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { keepaliveFetch } from "@/lib/keepalive-fetch";
 import { useServerFn } from "@tanstack/react-start";
 import { listNotifications, markNotificationsRead } from "@/lib/notification-center.functions";
 import { publishKovaNotice } from "@/components/KovaNotificationSurface";
@@ -46,7 +47,7 @@ export function PersistedNoticeBridge({ ownerId }: { ownerId: string | null }) {
       busy = true;
       lastReadAt = now;
       try {
-        const notices = await list({ data: { expectedOwnerId: ownerId } });
+        const notices = await list({ data: { expectedOwnerId: ownerId }, fetch: keepaliveFetch });
         if (!isCurrent()) return;
         const eligible = pendingPersistedNotices(notices, seen, 2);
         for (const notice of eligible) {

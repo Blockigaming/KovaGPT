@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { keepaliveFetch } from "@/lib/keepalive-fetch";
 import { useServerFn } from "@tanstack/react-start";
 import { publishKovaNotice } from "@/components/KovaNotificationSurface";
 import { rememberNoticeDismissal } from "@/lib/notification-dismissal-policy.mjs";
@@ -14,7 +15,7 @@ export function AnnouncementCampaignBridge({ ownerId }: { ownerId: string | null
   useEffect(() => {
     if (!ownerId) return;
     let cancelled = false;
-    void list({ data: { expectedOwnerId: ownerId } })
+    void list({ data: { expectedOwnerId: ownerId }, fetch: keepaliveFetch })
       .then((campaigns) => {
         if (cancelled || !Array.isArray(campaigns)) return;
         // Never stack multiple marketing prompts in the same session.
