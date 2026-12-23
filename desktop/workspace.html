@@ -214,6 +214,12 @@
         font: inherit;
         min-width: 0;
       }
+      #commandHistory {
+        /* WebKit includes the full native option label in page overflow. */
+        contain: paint;
+        flex: 1 1 16rem;
+        text-overflow: ellipsis;
+      }
       #command {
         flex: 1;
         resize: vertical;
