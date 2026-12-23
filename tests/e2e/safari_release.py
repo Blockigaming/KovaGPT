@@ -12,20 +12,36 @@ with webdriver.Safari() as browser:
 
     def visit(path):
         browser.switch_to.default_content()
-        frame = js("""
+        # Safari can bind WebDriver to the initial about:blank document.
+        # Inspect the final same-origin document before entering the frame.
+        js("""
           localStorage.setItem('kova-theme-mode',arguments[0]);
           const frame=document.createElement('iframe');
-          frame.width=arguments[1]; frame.height=arguments[2];
+          frame.id='release-layout';
+          for (const [name, value] of Object.entries({
+            width:arguments[1]+'px',height:arguments[2]+'px',
+            'max-width':'none','max-height':'none',border:'0',padding:'0',
+            margin:'0',display:'block','box-sizing':'content-box'
+          })) frame.style.setProperty(name,value,'important');
           frame.src=arguments[3];
           document.body.replaceChildren(frame);
-          return frame;
         """, theme, width, height, path)
-        browser.switch_to.frame(frame)
-        wait.until(lambda _: js("""
-          return document.documentElement.dataset.kovaHydration==='ready'
-            && innerWidth===arguments[0]
-            && document.documentElement.classList.contains('dark')===arguments[1]
-        """, width, theme == "dark"))
+        def layout():
+            return js("""
+              const w=document.getElementById('release-layout').contentWindow;
+              const root=w.document.documentElement;
+              return [w.location.pathname, w.innerWidth, root.dataset.kovaHydration,
+                      root.classList.contains('dark')];
+            """)
+        expected = ["/" if path in ("/images", "/imagine") else path,
+                    width, "ready", theme == "dark"]
+        try:
+            wait.until(lambda _: layout() == expected)
+        except Exception:
+            print("Expected layout", expected, "observed", layout(), flush=True)
+            raise
+        browser.switch_to.frame(browser.find_element(By.ID, "release-layout"))
+        assert js("return innerWidth") == width
         assert not browser.find_elements(By.CSS_SELECTOR, 'a[href="/images"]')
 
     def focus():
