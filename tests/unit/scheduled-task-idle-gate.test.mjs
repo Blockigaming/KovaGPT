@@ -18,8 +18,8 @@ test("the clock suppresses idle Azure calls, preserves due work, retries, leases
  create table vault.decrypted_secrets(name text,decrypted_secret text);
  insert into vault.decrypted_secrets values ('kova-clock-scheduled-secret',repeat('x',40)),('kova-clock-email-secret',repeat('y',40));
  create function extensions.hmac(bytea,bytea,text) returns bytea language sql as $$select 'stub'::bytea$$;
- create table public.calls(url text);
- create function net.http_post(url text,body jsonb,headers jsonb,timeout_milliseconds integer) returns void language sql as $$insert into public.calls values($1)$$;`);
+ create table public.calls(url text,headers jsonb);
+ create function net.http_post(url text,body jsonb,headers jsonb,timeout_milliseconds integer) returns void language sql as $$insert into public.calls values($1,$3)$$;`);
     await db.query("insert into cron.job values(1,'kova-worker-clock','* * * * *',true,$1)", [
       original,
     ]);
@@ -87,6 +87,46 @@ test("the clock suppresses idle Azure calls, preserves due work, retries, leases
         { task_calls: 480, email_calls: 1440, due_runs: period ? 1440 / period : 0 },
       ]);
     }
+    const edge = readFileSync("scripts/scheduled-tasks/edge-clock.sql", "utf8");
+    await assert.rejects(db.exec(edge), /task_interval_migration_missing/);
+    assert.equal(await command(), guarded);
+    await db.exec(`create schema kova_private;
+      create function kova_private.task_repeat_allowed(text,text) returns boolean language sql as $$select true$$;`);
+    await assert.rejects(db.exec(edge), /edge_clock_credentials_missing/);
+    assert.equal(await command(), guarded);
+    await db.exec(`insert into vault.decrypted_secrets values
+      ('kova-clock-edge-anon',repeat('a',40)),('kova-clock-edge-task',repeat('b',40));`);
+    await db.exec(edge);
+    await db.exec(edge);
+    const switched = await command();
+    assert.ok(!switched.includes("kovagpt.com/api/internal/scheduled-execution"));
+    await db.exec(
+      "truncate calls;update scheduled_task_runtime set heartbeat_at=now();truncate scheduled_tasks;",
+    );
+    await db.exec(switched);
+    const email = "https://kovagpt.com/api/internal/email-dispatch";
+    assert.deepEqual((await db.query("select url from calls")).rows, [{ url: email }]);
+    await db.exec(
+      "truncate calls;insert into scheduled_tasks values('scheduled',now(),'time',null,now(),now(),null)",
+    );
+    await db.exec(switched);
+    const calls = (await db.query("select * from calls")).rows;
+    assert.equal(calls.length, 2);
+    assert.equal(
+      calls[0].url,
+      "https://mfbycmbjygcfkrsuepxf.supabase.co/functions/v1/scheduled-execution",
+    );
+    assert.equal(calls[0].headers.Authorization, "Bearer " + "a".repeat(40));
+    assert.equal(calls[0].headers["x-kova-task-secret"], "b".repeat(40));
+    assert.equal(calls[1].url, email);
+    assert.equal(calls[1].headers["x-kova-task-secret"], undefined);
+    await db.exec(
+      "truncate calls;delete from vault.decrypted_secrets where name='kova-clock-edge-task'",
+    );
+    await db.exec(switched);
+    assert.deepEqual((await db.query("select url from calls")).rows, [{ url: email }]);
+    await db.exec(edge.replace("boolean := true", "boolean := false"));
+    assert.equal(await command(), guarded);
     await db.exec(install.replace("boolean := true", "boolean := false"));
     assert.equal(await command(), original);
     await db.exec("update cron.job set command='changed'");
