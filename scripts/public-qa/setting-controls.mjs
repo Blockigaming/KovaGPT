@@ -23,20 +23,39 @@ function sampleDisplay() {
   };
 }
 
-async function exerciseInput(page, route, method, width, capture) {
+async function exerciseInput(page, route, method, width, capture, mouse) {
   const activate = async (item) => {
     await item.evaluate((el) =>
       el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }),
     );
     if (method === "keyboard") return item.press("Enter");
     if (method === "touch") return item.tap();
-    return item.click();
+    return mouse(item);
   };
   const driver = {
     evaluate: (fn, arg) => page.evaluate(fn, arg),
     clickLink: (s) => activate(page.locator(s)),
   };
   const origin = "http://127.0.0.1:4189";
+  // Switching from keyboard navigation to a pointer must not move the
+  // header between press and release, even when the mobile header wraps.
+  const first = page.locator('a.sr-only[href="#main-content"]');
+  await first.focus();
+  const skip = await first.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return {
+      focused: el === document.activeElement,
+      position: getComputedStyle(el).position,
+      visible:
+        box.width > 0 &&
+        box.height > 0 &&
+        box.top >= 0 &&
+        box.left >= 0 &&
+        box.bottom <= innerHeight + 1 &&
+        box.right <= innerWidth + 1 &&
+        el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
+    };
+  });
   let header;
   if (route === "/") {
     await activate(page.locator(".public-home-launch"));
@@ -99,11 +118,11 @@ async function exerciseInput(page, route, method, width, capture) {
     }
   }
   if (outline) await toggle(false);
-  return { method, header, secondary, support: route === "/contact-support", links };
+  return { method, skip, header, secondary, support: route === "/contact-support", links };
 }
 
 // Never reset emulation or text size between the visual and interaction passes.
-export async function exerciseSetting(page, route, setting) {
+export async function exerciseSetting(page, route, setting, mouse = (locator) => locator.click()) {
   const position = await page.evaluate(() => ({ left: scrollX, top: scrollY }));
   const before = await page.evaluate(sampleDisplay);
   const inputs = [];
@@ -113,8 +132,8 @@ export async function exerciseSetting(page, route, setting) {
   };
   const capture = async () => remember(await page.evaluate(inspectArtwork));
   for (const method of setting.methods)
-    inputs.push(await exerciseInput(page, route, method, setting.width, capture));
-  const selections = await exerciseChoices(page, route, setting.methods);
+    inputs.push(await exerciseInput(page, route, method, setting.width, capture, mouse));
+  const selections = await exerciseChoices(page, route, setting.methods, mouse);
   remember(selections.images);
   const images = [...assets.values()],
     choices = selections.choices;

@@ -1,33 +1,36 @@
+import { zoomPlan, layoutScale } from "./zoom-plan.mjs";
 import { verifySetting } from "./setting-proof.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { nativeZoom, routes, selected, textSizes, themes } from "./matrix.mjs";
+import { routes, textSizes, themes } from "./matrix.mjs";
 import { artworkSummary } from "./coverage.mjs";
 
 export function verifyZoomCase(proof, route, env) {
-  const config = selected(env);
+  const { config, mode, factors } = zoomPlan(env);
   assert.match(env.KOVA_BUILD_SHA, /^[a-f0-9]{40}$/);
   assert.equal(proof.sha, env.KOVA_BUILD_SHA);
   assert.equal(proof.route, route);
   assert.ok(themes.includes(proof.theme));
   assert.equal(proof.theme, env.KOVA_NATIVE_ZOOM);
   assert.deepEqual(proof.config, config);
-  const expected = nativeZoom.flatMap((factor) => textSizes.map((percent) => [factor, percent]));
+  assert.equal(proof.mode, mode);
+  const expected = factors.flatMap((factor) => textSizes.map((percent) => [factor, percent]));
   assert.deepEqual(
     proof.rows.map((r) => [r.factor, r.percent]),
     expected,
   );
   const base = proof.rows.find((r) => r.factor === 1 && r.percent === 100);
-  assert.ok(base.font > 0 && base.dpr > 0);
+  assert.ok(base.font > 0 && Math.abs(base.dpr - 1) < 0.005);
   for (const row of proof.rows) {
     const { factor, percent } = row;
+    const scale = layoutScale(config.browserName, factor);
     assert.ok(Math.abs(row.actual - factor) < 0.0005);
-    assert.ok(Math.abs(row.dpr - base.dpr * factor) < 0.005);
+    assert.ok(Math.abs(row.dpr - base.dpr * scale) < 0.005);
     assert.ok(Math.abs(row.scale - 1) < 0.005);
     assert.ok(Math.abs(row.font - (base.font * percent) / 100) < 0.05);
     assert.ok(
-      Math.abs(row.width - config.width / factor) < 2 &&
-        Math.abs(row.height - config.height / factor) < 2,
+      Math.abs(row.width - config.width / scale) < 2 &&
+        Math.abs(row.height - config.height / scale) < 2,
     );
     verifySetting(row.interaction, route, {
       methods: ["mouse", "keyboard"],
@@ -37,7 +40,7 @@ export function verifyZoomCase(proof, route, env) {
       font: row.font,
       theme: proof.theme,
       motion: config.motion,
-      mode: config.forced ? "forced" : "normal",
+      mode,
     });
     assert.equal(typeof row.mobile, "boolean");
     if (route !== "/" && row.width < 1024) assert.equal(row.mobile, true);
@@ -60,15 +63,16 @@ export function verifyZoomCase(proof, route, env) {
 }
 
 export function verifyZoomReport(report, env = process.env) {
-  const config = selected(env);
+  const { config, mode } = zoomPlan(env);
   const titles = new Map(
     routes.map((route, i) => [
       [
         "Native zoom",
+        config.browserName,
         config.profile,
         env.KOVA_NATIVE_ZOOM,
         config.motion,
-        config.forced ? "forced" : "normal",
+        mode,
         i + 1,
         route,
       ].join(" "),

@@ -20,7 +20,25 @@ export function nativePages(target, part) {
   return [...routes.entries()].filter(([i]) => i % count === part - 1);
 }
 
-function verifyState(state, route, percent) {
+export function verifyNativeSkip(skip, route, pointer) {
+  const start = new URL(skip.before);
+  assert.equal(start.origin, "http://127.0.0.1:4189");
+  assert.equal(start.pathname, route.split("#")[0]);
+  // Archive pagination keeps its current filter and page in the query.
+  // Fragment navigation must preserve both on the same document.
+  assert.deepEqual(skip, {
+    before: start.href,
+    url: new URL("#main-content", start).href,
+    focus: "main-content",
+    events: [
+      { type: "pointerdown", pointer, trusted: true, onTarget: true },
+      { type: "click", trusted: true, onTarget: true },
+    ],
+  });
+}
+
+function verifyState(state, route, percent, pointer) {
+  verifyNativeSkip(state.skip, route, pointer);
   const { base, start, end } = state.text;
   assert.equal(state.text.percent, percent);
   assert.ok(Number.isFinite(base) && base > 0);
@@ -94,10 +112,15 @@ export function verifyNative(target, sha, read) {
       const geometry = [row.state.text.base, row.state.width, row.state.dpr];
       if (!defaults.has(key)) defaults.set(key, geometry);
       assert.deepEqual(geometry, defaults.get(key), "Native base size changed between scales");
-      verifyState(row.state, row.route, row.percent);
+      verifyState(
+        row.state,
+        row.route,
+        row.percent,
+        ["iPhone", "iPad"].includes(target) ? "touch" : "mouse",
+      );
       if (target === "Android") {
         assert.ok(row.touchState);
-        verifyState(row.touchState, row.route, row.percent);
+        verifyState(row.touchState, row.route, row.percent, "touch");
         assert.deepEqual(row.touchState.text, row.state.text);
         assert.deepEqual(row.touchState.secondary, row.state.secondary);
         assert.deepEqual(row.touchState.nativeControls, row.state.nativeControls);

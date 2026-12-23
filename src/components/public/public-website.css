@@ -1387,6 +1387,24 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
   margin-bottom: 12px;
 }
 
+/* The home page and PublicShell both load this stylesheet. The focus utility
+   otherwise returns the skip link to normal flow and moves the header during
+   a click. Keep the link clear of the navigation even at high zoom. */
+body:has([data-public-shell], .public-website[data-kova-account-entry])
+  a.sr-only[href="#main-content"]:focus {
+  position: fixed;
+  inset: auto auto 8px 8px;
+  max-inline-size: calc(100% - 16px);
+  overflow-wrap: anywhere;
+}
+
+/* Reduced motion must also apply to the root font when text is enlarged. */
+@media (prefers-reduced-motion: reduce) {
+  html:has([data-public-shell], #public-home-title) {
+    transition-property: none !important;
+  }
+}
+
 /* Page 008: use the actual selected theme and keep the account-entry layout
    independent of the already approved information pages. */
 .public-website[data-kova-account-entry] {

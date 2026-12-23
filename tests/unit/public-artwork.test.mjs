@@ -16,6 +16,8 @@ test("Features artwork rejects enlargement at desktop and the final single-colum
     scale: 1,
     scalable: false,
     fit: "cover",
+    imageRendering: "auto",
+    filters: [],
     dpr: 1,
     densityShortfall: false,
   }));
@@ -89,7 +91,11 @@ test("Image evidence distinguishes density shortfalls, fitted images, vector art
     },
     location: { pathname: "/features/images" },
     devicePixelRatio: 2,
-    getComputedStyle: (el) => ({ objectFit: el.fit ?? "cover" }),
+    getComputedStyle: (el) => ({
+      objectFit: el.fit ?? "cover",
+      imageRendering: el.rendering ?? "auto",
+      filter: el.filter ?? "none",
+    }),
   };
   for (const [key, value] of Object.entries(env)) {
     const before = Object.getOwnPropertyDescriptor(globalThis, key);
@@ -107,6 +113,27 @@ test("Image evidence distinguishes density shortfalls, fitted images, vector art
   assert.throws(() => artworkSummary([{ ...rows[0], densityShortfall: false }], "/"));
   assert.throws(() => artworkSummary(undefined, "/"));
   assert.throws(() => artworkSummary([], "/about"));
+  for (const field of ["filters", "imageRendering"]) {
+    const altered = structuredClone(rows);
+    delete altered[0][field];
+    assert.throws(() => artworkSummary(altered, "/features/images"), /Missing/);
+  }
+  img.filter = "drop-shadow(0px 1px 2px black) blur(0px)";
+  img.parentElement = {
+    filter: "invert(1)",
+    parentElement: { filter: "blur(0.5px) contrast(0.9)" },
+  };
+  const softened = await inspectArtwork();
+  assert.deepEqual(softened[0].filters, [img.filter, "invert(1)", "blur(0.5px) contrast(0.9)"]);
+  assert.throws(() => artworkSummary(softened, "/features/images"), /CSS blur/);
+  img.parentElement = null;
+  assert.equal(artworkSummary(await inspectArtwork(), "/features/images").checked, 1);
+  for (const rendering of ["pixelated", "crisp-edges"]) {
+    img.rendering = rendering;
+    const pixelated = await inspectArtwork();
+    assert.throws(() => artworkSummary(pixelated, "/features/images"), /pixelated/);
+  }
+  img.rendering = "auto";
   nodes.push({ ...img, fit: "contain" }, { ...img, src: "http://127.0.0.1:4189/logo.svg" });
   const revealed = await inspectArtwork();
   assert.deepEqual(
@@ -166,7 +193,7 @@ test("Each Overview painting must be present, aligned to its own cell and within
     document: { querySelectorAll: () => nodes },
     location: { pathname: "/overview" },
     devicePixelRatio: 2,
-    getComputedStyle: () => ({ objectFit: "fill" }),
+    getComputedStyle: () => ({ objectFit: "fill", imageRendering: "auto", filter: "none" }),
   })) {
     const before = Object.getOwnPropertyDescriptor(globalThis, key);
     Object.defineProperty(globalThis, key, { value, configurable: true });
@@ -198,6 +225,8 @@ test("Homepage cover crops must fit their actual decoded source on both axes", (
     scalable: false,
     dpr: 1,
     fit: "cover",
+    imageRendering: "auto",
+    filters: [],
     densityShortfall: false,
   };
   assert.equal(artworkSummary([sample], "/").checked, 1);

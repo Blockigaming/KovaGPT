@@ -7,7 +7,7 @@ import {
   nativeFooter,
   verifyNavigationLinks,
 } from "./native-navigation.mjs";
-import { nativePages } from "./native-parts.mjs";
+import { nativePages, verifyNativeSkip } from "./native-parts.mjs";
 import { nativeGroups } from "./native-groups.mjs";
 import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -434,6 +434,72 @@ function measuredFont() {
   return parseFloat(getComputedStyle(document.documentElement).fontSize);
 }
 
+const skipSelector = 'a.sr-only[href="#main-content"]';
+
+// Establish the keyboard starting point. Only the browser driver may activate
+// the link or move focus to main. A URL fragment alone does not prove focus.
+async function focusSkipLink(driver) {
+  const ready = await driver.evaluate((s) => {
+    const link = document.querySelector(s);
+    if (!link || document.querySelectorAll(s).length !== 1) return false;
+    link.focus({ preventScroll: true });
+    const r = link.getBoundingClientRect();
+    return (
+      document.activeElement === link &&
+      getComputedStyle(link).position === "fixed" &&
+      r.width > 0 &&
+      r.height > 0 &&
+      r.top >= 0 &&
+      r.left >= 0 &&
+      r.right <= innerWidth + 1 &&
+      r.bottom <= innerHeight + 1 &&
+      link.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    );
+  }, skipSelector);
+  assert.equal(ready, true, "Skip link is hidden, obscured or moving the page");
+}
+
+export async function nativeSkipLink(input) {
+  await focusSkipLink(input);
+  const start = await input.evaluate((s) => {
+    const link = document.querySelector(s);
+    window.__qaSkip = [];
+    for (const type of ["pointerdown", "click"])
+      document.addEventListener(
+        type,
+        (e) => {
+          window.__qaSkip.push({
+            type: e.type,
+            trusted: e.isTrusted,
+            onTarget: e.composedPath().includes(link),
+            ...(e.type === "pointerdown" ? { pointer: e.pointerType } : {}),
+          });
+        },
+        { once: true, capture: true },
+      );
+    return location.href;
+  }, skipSelector);
+  await input.clickLink(skipSelector);
+  await wait(
+    input,
+    () =>
+      location.hash === "#main-content" &&
+      document.querySelectorAll("main#main-content").length === 1 &&
+      document.activeElement === document.querySelector("main#main-content"),
+  );
+  return input.evaluate((url) => {
+    const result = {
+      before: url,
+      url: location.href,
+      focus: document.activeElement.id,
+      events: window.__qaSkip,
+    };
+    delete window.__qaSkip;
+    history.replaceState(history.state, "", url);
+    return result;
+  }, start);
+}
+
 export async function checkRoute(
   driver,
   route,
@@ -534,6 +600,7 @@ export async function checkRoute(
   let header;
 
   if (await driver.evaluate((s) => !!document.querySelector(s)?.getClientRects().length, menu)) {
+    await focusSkipLink(driver);
     await click(menu);
     await wait(
       driver,
@@ -574,6 +641,7 @@ export async function checkRoute(
     state.actions.push("search, clear and return focus");
   }
   if (path === "/") {
+    await focusSkipLink(driver);
     await click(".public-home-launch");
     await wait(driver, (s) => document.activeElement === document.querySelector(s), email);
     state.actions.push("focus sign-in email");
@@ -591,6 +659,12 @@ export async function checkRoute(
   state.nativeControls = await nativeControls(input, null, capture);
   state.navigation = { header, ...(await nativeFooter(input)) };
   verifyNavigationLinks(state.navigation, route, state.width);
+  state.skip = await nativeSkipLink(input);
+  verifyNativeSkip(
+    state.skip,
+    route,
+    androidTouch || driver.identity.requested?.["safari:useSimulator"] ? "touch" : "mouse",
+  );
   state.artwork = [...images.values()];
   state.review = artworkSummary(state.artwork, route);
   state.text = { base, percent, start, end: await driver.evaluate(measuredFont) };

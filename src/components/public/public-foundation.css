@@ -1426,21 +1426,6 @@ html:has([data-public-motion="none"]) {
     transform, translate, scale, rotate, opacity, box-shadow, border-color, text-decoration-color !important;
 }
 
-/* The focus utility resets positioning to static. Keep the skip link out of
-   flow so blurring it cannot move the menu between mouse down and mouse up. */
-body:has([data-public-shell]) a.sr-only[href="#main-content"]:focus {
-  position: fixed;
-  max-inline-size: calc(100% - 5rem);
-}
-
-/* Tiny global reduced-motion transitions still animate root font changes for
-   a frame, so text and rem-based control sizes can disagree during zoom. */
-@media (prefers-reduced-motion: reduce) {
-  html:has([data-public-shell], #public-home-title) {
-    transition-property: none !important;
-  }
-}
-
 /* Feature cards change only their fill on hover. Preserve that transition
    in the ordinary palette without animating system contrast colors. */
 @media (forced-colors: none) and (prefers-reduced-motion: no-preference) {

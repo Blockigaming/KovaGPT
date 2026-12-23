@@ -14,7 +14,9 @@ on:
       - "src/components/auth/AuthDialog.tsx"
       - "src/routes/contact-support.*"
       - "scripts/public-qa/**"
-      - "tests/unit/public-*.test.mjs"
+      - "tests/unit/public-*.mjs"
+      - "src/lib/public-website-footer.mjs"
+      - "tests/fixtures/azure-local-network-guard.mjs"
       - "playwright.public-controls.config.mjs"
       - "scripts/azure/local-preview.mjs"
       - "tests/e2e/public-design-capture.spec.ts"
@@ -349,10 +351,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node --test tests/unit/public-interaction-coverage.test.mjs
-          node --test tests/unit/public-zoom-contrast.test.mjs
-          node --test tests/unit/public-shards.test.mjs
-          node --test tests/unit/public-reader-traversal.test.mjs tests/unit/public-artwork.test.mjs tests/unit/public-native-parts.test.mjs tests/unit/public-media.test.mjs
+          node --test --test-concurrency=2 tests/unit/public-*.test.mjs \
+            tests/unit/azure-local-isolation.test.mjs tests/unit/playwright-ubuntu-mirrors.test.mjs \
+            tests/integration/browser-preview-config-source.test.mjs
           node --input-type=module -e 'import {targets,pinchGroups,profiles} from "./scripts/public-qa/matrix.mjs"; for(const [key,rows] of Object.entries({targets,...pinchGroups,profiles:Object.keys(profiles)})) console.log(key+"="+JSON.stringify(rows))' >> "$GITHUB_OUTPUT"
       - run: npm run build
       - name: Verify every compiled browser asset against its served bytes
@@ -800,7 +801,17 @@ jobs:
       matrix:
         profile: [desktop1280, desktop1440, desktop1728, desktop1920]
         theme: [light, dark]
-        mode: [chromium_standard, chromium_reduced, forced_standard, forced_reduced]
+        mode:
+          - chromium_standard
+          - chromium_reduced
+          - forced_standard
+          - forced_reduced
+          - firefox_standard
+          - firefox_reduced
+        preference: [normal, more]
+        exclude:
+          - { mode: forced_standard, preference: more }
+          - { mode: forced_reduced, preference: more }
     env:
       HOME: /root
       KOVA_BROWSER_PREVIEW: node
@@ -809,6 +820,7 @@ jobs:
       TARGET: ${{ matrix.profile }}-100
       TEXT_SIZE: 100
       KOVA_NATIVE_ZOOM: ${{ matrix.theme }}
+      KOVA_ZOOM_PREFERENCE: ${{ matrix.preference }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -828,19 +840,19 @@ jobs:
           set -euo pipefail
           tar -xzf preview.tgz
           test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
-      - name: Check native Chromium zoom from 25 to 500 percent on every page
+      - name: Check real tab zoom in Chromium and Firefox on every page
         shell: bash
         run: |
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
           export KOVA_AXE_PATH="$RUNNER_TEMP/contrast/node_modules/axe-core/axe.min.js"
-          PLAYWRIGHT_JSON_OUTPUT_NAME=zoom.json npx playwright test --config playwright.public-controls.config.mjs --workers=1 --reporter=list,json
+          PLAYWRIGHT_JSON_OUTPUT_NAME=zoom.json npx playwright test --config playwright.public-controls.config.mjs --workers=2 --reporter=list,json
           node -e 'const s=require("./zoom.json").stats; if(s.expected!==50 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
           node scripts/public-qa/zoom-report.mjs
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:
-          name: zoom-${{ matrix.profile }}-${{ matrix.theme }}-${{ matrix.mode }}
+          name: zoom-${{ matrix.profile }}-${{ matrix.theme }}-${{ matrix.mode }}-${{ matrix.preference }}
           path: |
             zoom.json
             test-results/**/*.png

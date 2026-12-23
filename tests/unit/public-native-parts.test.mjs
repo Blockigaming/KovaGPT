@@ -10,7 +10,7 @@ import { groups, transitions, switchbacks, triples } from "../../scripts/public-
 import { nativeInput } from "../../scripts/public-qa/native-browser.mjs";
 import { includeReview, reviewTotals } from "../../scripts/public-qa/coverage.mjs";
 
-function sample(route, percent) {
+function sample(route, percent, pointer) {
   const link = (path) => ({
     href: "http://127.0.0.1:4189" + path,
     trusted: true,
@@ -18,7 +18,20 @@ function sample(route, percent) {
     onTarget: true,
   });
   const artwork = artworkFixture(route);
+  const before =
+    "http://127.0.0.1:4189" +
+    route.split("#")[0] +
+    (route === "/changelog" ? "?category=All&page=1" : "");
   return {
+    skip: {
+      before,
+      url: before + "#main-content",
+      focus: "main-content",
+      events: [
+        { type: "pointerdown", pointer, trusted: true, onTarget: true },
+        { type: "click", trusted: true, onTarget: true },
+      ],
+    },
     width: 390,
     height: 844,
     overflow: 0,
@@ -88,14 +101,21 @@ for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
             sha,
             page: i + 1,
             route,
-            state: sample(route, percent),
-            touchState: sample(route, percent),
+            state: sample(route, percent, ["iPhone", "iPad"].includes(target) ? "touch" : "mouse"),
+            touchState: sample(route, percent, "touch"),
           })),
         ),
       );
     verifyNative(target, sha, read);
     for (const key of target === "Android" ? ["state", "touchState"] : ["state"]) {
       for (const mutate of [
+        (s) => delete s.skip,
+        (s) => (s.skip.focus = ""),
+        (s) => (s.skip.before += "?page=2"),
+        (s) => (s.skip.url = "https://example.test/#main-content"),
+        (s) => (s.skip.events[0].pointer = "pen"),
+        (s) => (s.skip.events[1].trusted = false),
+        (s) => (s.skip.events[1].onTarget = false),
         (s) => s.text.end++,
         (s) => s.text.start++,
         (s) => s.text.percent++,

@@ -57,7 +57,7 @@ async function traceChoice(button, method, activate) {
 // Check visible content on each OS/browser combination, including the
 // options that only appear after opening an example. Restore the initial
 // choice and the original disclosure before moving to the next group.
-export async function exerciseChoices(page, route, methods) {
+export async function exerciseChoices(page, route, methods, mouse = (locator) => locator.click()) {
   const choices = [];
   const images = new Map();
   const capture = async () => {
@@ -74,7 +74,7 @@ export async function exerciseChoices(page, route, methods) {
         ? locator.press("Enter")
         : method === "touch"
           ? locator.tap()
-          : locator.click();
+          : mouse(locator);
     for (const method of methods) {
       const comparison =
         route === "/pricing#compare-plans" && page.locator("details.pricing-detailed-comparison");

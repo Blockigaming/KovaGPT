@@ -79,6 +79,7 @@ export function verifySetting(
     methods,
   );
   for (const input of proof.inputs) {
+    assert.deepEqual(input.skip, { focused: true, position: "fixed", visible: true });
     assert.deepEqual(input.secondary, expectedSecondary(route, width));
     requireDestinations(input.links, route);
     assert.equal(input.links.length, pageLinks(route).length);

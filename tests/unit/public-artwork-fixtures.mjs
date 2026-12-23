@@ -10,6 +10,8 @@ export function artworkFixture(route) {
     cssHeight: height / 2,
     scale: 0.5,
     fit: "cover",
+    imageRendering: "auto",
+    filters: [],
     dpr: 2,
     scalable: false,
     densityShortfall: false,
@@ -79,6 +81,7 @@ export function settingFixture(
     samples: [sample, { ...sample }],
     inputs: methods.map((method) => ({
       method,
+      skip: { focused: true, position: "fixed", visible: true },
       header: route === "/" ? "sign-in focus" : width < 1024 ? "menu" : "home link",
       support: route === "/contact-support",
       secondary: expectedSecondary(route, width),

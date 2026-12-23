@@ -7,31 +7,20 @@ import { chromium, expect, test } from "@playwright/test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  routes,
-  selected,
-  themes,
-  textSizes,
-  nativeZoom,
-} from "../../scripts/public-qa/matrix.mjs";
+import { routes, textSizes } from "../../scripts/public-qa/matrix.mjs";
+import { launchFirefoxZoom } from "../../scripts/public-qa/firefox-zoom.mjs";
+import { zoomPlan, layoutScale } from "../../scripts/public-qa/zoom-plan.mjs";
 
-const config = selected();
-const { width, height, motion, forced, profile } = config;
+const { config, mode, factors } = zoomPlan();
+const { width, height, motion, forced, profile, browserName } = config;
 const theme = process.env.KOVA_NATIVE_ZOOM;
 const origin = "http://127.0.0.1:4189";
-if (
-  !themes.includes(theme) ||
-  config.browserName !== "chromium" ||
-  config.touch ||
-  config.zoom !== 100
-) {
-  throw Error("Expected a desktop Chromium profile and explicit theme");
-}
 
 // Use Chromium's tab zoom API in a disposable profile. The extension has no
 // host permissions and can only see the tabs in this isolated browser.
 let directory;
 test.beforeAll(() => {
+  if (browserName !== "chromium") return;
   directory = mkdtempSync(join(tmpdir(), "public-zoom-"));
   writeFileSync(
     join(directory, "manifest.json"),
@@ -52,72 +41,97 @@ test.afterAll(() => {
   if (directory) rmSync(directory, { recursive: true, force: true });
 });
 
+async function launchChromiumZoom() {
+  const context = await chromium.launchPersistentContext("", {
+    channel: "chromium",
+    headless: true,
+    viewport: null,
+    acceptDownloads: false,
+    args: [
+      "--disable-extensions-except=" + directory,
+      "--load-extension=" + directory,
+      "--window-size=" + width + "," + height,
+    ],
+  });
+  try {
+    const worker =
+      context.serviceWorkers()[0] ??
+      (await context.waitForEvent("serviceworker", { timeout: 15000 }));
+    const extension = new URL(worker.url());
+    expect(extension.protocol).toBe("chrome-extension:");
+    const page = context.pages()[0] ?? (await context.newPage());
+    const controller = await context.newPage();
+    await controller.goto("chrome-extension://" + extension.host + "/driver.html");
+    await page.bringToFront();
+    const id = await controller.evaluate(async () => {
+      const tabs = await chrome.tabs.query({ active: true });
+      if (tabs.length !== 1) throw Error("Ambiguous active browser tab");
+      return tabs[0].id;
+    });
+    // Resize the actual window once to account for browser chrome. No device
+    // metrics override, synthetic device scale or CSS zoom during the sweep.
+    const cdp = await context.newCDPSession(page);
+    const { windowId, bounds } = await cdp.send("Browser.getWindowForTarget");
+    const initial = await page.evaluate(() => [innerWidth, innerHeight]);
+    if (initial[0] !== width || initial[1] !== height)
+      await cdp.send("Browser.setWindowBounds", {
+        windowId,
+        bounds: {
+          width: bounds.width + width - initial[0],
+          height: bounds.height + height - initial[1],
+        },
+      });
+    await cdp.detach();
+    const setZoom = (factor) =>
+      controller.evaluate(
+        async ({ id, factor }) => {
+          await chrome.tabs.setZoom(id, factor);
+          return chrome.tabs.getZoom(id);
+        },
+        { id, factor },
+      );
+
+    return { context, page, setZoom, close: () => context.close() };
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
+}
 for (const [i, route] of routes.entries()) {
   test(
-    ["Native zoom", profile, theme, motion, forced ? "forced" : "normal", i + 1, route].join(" "),
+    ["Native zoom", browserName, profile, theme, motion, mode, i + 1, route].join(" "),
     async ({}, info) => {
       test.setTimeout(1200000);
-      const context = await chromium.launchPersistentContext("", {
-        channel: "chromium",
-        headless: true,
-        viewport: null,
-        acceptDownloads: false,
-        args: [
-          "--disable-extensions-except=" + directory,
-          "--load-extension=" + directory,
-          "--window-size=" + width + "," + height,
-        ],
-      });
+      const { context, page, setZoom, close } =
+        browserName === "firefox"
+          ? await launchFirefoxZoom(config, factors)
+          : await launchChromiumZoom();
       const rows = [];
       try {
-        const worker =
-          context.serviceWorkers()[0] ??
-          (await context.waitForEvent("serviceworker", { timeout: 15000 }));
-        const extension = new URL(worker.url());
-        expect(extension.protocol).toBe("chrome-extension:");
-        const page = context.pages()[0] ?? (await context.newPage());
-        const controller = await context.newPage();
-        await controller.goto("chrome-extension://" + extension.host + "/driver.html");
-        await page.bringToFront();
-        const id = await controller.evaluate(async () => {
-          const tabs = await chrome.tabs.query({ active: true });
-          if (tabs.length !== 1) throw Error("Ambiguous active browser tab");
-          return tabs[0].id;
-        });
+        expect(context.browser().browserType().name()).toBe(browserName);
         await context.route("**/*", (r) => {
           const req = r.request();
           if (new URL(req.url()).origin !== origin || !["GET", "HEAD"].includes(req.method()))
             return r.abort("blockedbyclient");
           return r.continue();
         });
-        // Resize the actual window once to account for browser chrome. No device
-        // metrics override, synthetic device scale or CSS zoom during the sweep.
-        const cdp = await context.newCDPSession(page);
-        const { windowId, bounds } = await cdp.send("Browser.getWindowForTarget");
-        const initial = await page.evaluate(() => [innerWidth, innerHeight]);
-        if (initial[0] !== width || initial[1] !== height)
-          await cdp.send("Browser.setWindowBounds", {
-            windowId,
-            bounds: {
-              width: bounds.width + width - initial[0],
-              height: bounds.height + height - initial[1],
-            },
-          });
-        await cdp.detach();
         await expect
           .poll(() => page.evaluate(() => [innerWidth, innerHeight]))
           .toEqual([width, height]);
-        await page.emulateMedia({
+        const media = {
           colorScheme: theme,
           reducedMotion: motion === "reduced" ? "reduce" : "no-preference",
-          forcedColors: forced ? "active" : "none",
-        });
+          contrast: mode === "more" ? "more" : "no-preference",
+          ...(browserName === "chromium" ? { forcedColors: forced ? "active" : "none" } : {}),
+        };
+        await page.emulateMedia(media);
         const errors = [];
         page.on("pageerror", (err) => errors.push(err.message));
         await page.addInitScript((theme) => localStorage.setItem("kova-theme-mode", theme), theme);
         const path = route.split("#")[0];
         const response = await page.goto(origin + path, { waitUntil: "domcontentloaded" });
         expect(response?.ok()).toBe(true);
+        if (browserName === "firefox") await page.emulateMedia(media);
         await expect(page.locator("html")).toHaveAttribute("data-kova-hydration", "ready", {
           timeout: 30000,
         });
@@ -137,7 +151,7 @@ for (const [i, route] of routes.entries()) {
         ).toEqual([motion === "reduced", forced]);
         const comparison = page.locator("details.pricing-detailed-comparison > summary");
         if (route.includes("#compare-plans")) {
-          await comparison.click();
+          await zoomClick(comparison);
           await expect(page.locator(".pricing-detail-feature").first()).toBeVisible();
         }
         const base = await page.evaluate(async () => {
@@ -147,27 +161,24 @@ for (const [i, route] of routes.entries()) {
             font: parseFloat(getComputedStyle(document.documentElement).fontSize),
           };
         });
-        for (const factor of nativeZoom) {
-          const actual = await controller.evaluate(
-            async ({ id, factor }) => {
-              await chrome.tabs.setZoom(id, factor);
-              return chrome.tabs.getZoom(id);
-            },
-            { id, factor },
-          );
+        expect(base.dpr).toBeCloseTo(1, 2);
+        for (const factor of factors) {
+          const actual = await setZoom(factor);
+          if (browserName === "firefox") await page.emulateMedia(media);
+          const scale = layoutScale(browserName, factor);
           expect(actual).toBeCloseTo(factor, 3);
           await expect
             .poll(() => page.evaluate(() => devicePixelRatio))
-            .toBeCloseTo(base.dpr * factor, 2);
+            .toBeCloseTo(base.dpr * scale, 2);
           await expect
             .poll(() =>
               page.evaluate(
-                ({ width, height, factor }) =>
+                ({ width, height, scale }) =>
                   Math.max(
-                    Math.abs(innerWidth - width / factor),
-                    Math.abs(innerHeight - height / factor),
+                    Math.abs(innerWidth - width / scale),
+                    Math.abs(innerHeight - height / scale),
                   ),
-                { width, height, factor },
+                { width, height, scale },
               ),
             )
             .toBeLessThan(2);
@@ -190,8 +201,8 @@ for (const [i, route] of routes.entries()) {
             }));
             expect(measured.font).toBeCloseTo(size, 1);
             expect(measured.scale).toBeCloseTo(1, 2);
-            expect(Math.abs(measured.width - width / factor)).toBeLessThan(2);
-            expect(Math.abs(measured.height - height / factor)).toBeLessThan(2);
+            expect(Math.abs(measured.width - width / scale)).toBeLessThan(2);
+            expect(Math.abs(measured.height - height / scale)).toBeLessThan(2);
             await expect
               .configure({ soft: true })
               .poll(
@@ -247,30 +258,43 @@ for (const [i, route] of routes.entries()) {
                 'a[href]:visible:not([tabindex="-1"]),button:enabled:visible:not([tabindex="-1"]),input:enabled:visible:not([tabindex="-1"]),summary:visible:not([tabindex="-1"])',
               )
               .first();
-            const header = page.locator(".kova-public-header");
-            const headerTop = async () => header.evaluate((el) => el.getBoundingClientRect().top);
+            const header = page.locator(
+              path === "/" ? ".public-website-header" : ".kova-public-header",
+            );
+            const headerTop = async () =>
+              header.evaluate(
+                (el) =>
+                  el.getBoundingClientRect().top +
+                  (getComputedStyle(el).position === "sticky" ? 0 : scrollY),
+              );
             await first.focus();
             await expect(first).toBeFocused();
-            if (path !== "/") await expect(first).toHaveCSS("position", "fixed");
+            await expect(first).toHaveAttribute("href", "#main-content");
+            await expect(first).toHaveCSS("position", "fixed");
             await page.keyboard.press("Tab");
             await expect(first).not.toBeFocused();
             await expect
               .poll(() => page.evaluate(() => document.activeElement !== document.body))
               .toBe(true);
-            const before = path === "/" ? null : await headerTop();
+            const before = await headerTop();
             await page.keyboard.press("Shift+Tab");
             await expect(first).toBeFocused();
-            if (before !== null) expect(await headerTop()).toBeCloseTo(before, 1);
+            expect(await headerTop()).toBeCloseTo(before, 1);
             contrast.push(await checkContrast(page, "keyboard focus", await first.elementHandle()));
             const artwork = await page.evaluate(inspectArtwork);
             const review = artworkSummary(artwork, route);
-            const interaction = await exerciseSetting(page, route, {
-              methods: ["mouse", "keyboard"],
-              ...measured,
-              theme,
-              motion,
-              mode: forced ? "forced" : "normal",
-            });
+            const interaction = await exerciseSetting(
+              page,
+              route,
+              {
+                methods: ["mouse", "keyboard"],
+                ...measured,
+                theme,
+                motion,
+                mode,
+              },
+              zoomClick,
+            );
             rows.push({
               factor,
               actual,
@@ -284,14 +308,21 @@ for (const [i, route] of routes.entries()) {
             });
           }
         }
-        expect(rows).toHaveLength(nativeZoom.length * textSizes.length);
+        expect(rows).toHaveLength(factors.length * textSizes.length);
         expect(errors).toEqual([]);
       } finally {
         await info.attach("native-zoom", {
-          body: JSON.stringify({ sha: process.env.KOVA_BUILD_SHA, route, theme, config, rows }),
+          body: JSON.stringify({
+            sha: process.env.KOVA_BUILD_SHA,
+            route,
+            theme,
+            config,
+            mode,
+            rows,
+          }),
           contentType: "application/json",
         });
-        await context.close();
+        await close();
       }
     },
   );

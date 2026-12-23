@@ -1,3 +1,4 @@
+import { firefoxZoom, zoomPlan } from "../../scripts/public-qa/zoom-plan.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -59,7 +60,7 @@ test("Every numbered approval has an exact route and both themes", () => {
   assert.equal(new Set(routes).size, 50);
 });
 
-test("All hosted frames and Chromium zoom levels require input, page links and visible selection outcomes", async () => {
+test("All hosted frames and native zoom levels require input, page links and visible selection outcomes", async () => {
   const { pageLinks } = await import("../../scripts/public-qa/setting-proof.mjs");
   const { expectedSecondary } = await import("../../scripts/public-qa/secondary-controls.mjs");
   const jobs = load(read(".github/workflows/public-50-browser.yml")).jobs;
@@ -103,14 +104,32 @@ test("All hosted frames and Chromium zoom levels require input, page links and v
     }
   assert.equal(frames, 532800);
   assert.equal(activations, 4173600);
-  const zoomVariants =
-    zoom.profile.length *
-    zoom.theme.length *
-    zoom.mode.length *
-    nativeZoom.length *
-    textSizes.length;
-  assert.equal(zoomVariants * routes.length, 108800);
-  assert.equal(zoomVariants * 2 * selections.length, 613632);
+  const counts = { chromium: 0, firefox: 0 };
+  const cases = new Set();
+  for (const profile of zoom.profile)
+    for (const theme of zoom.theme)
+      for (const mode of zoom.mode)
+        for (const preference of zoom.preference) {
+          if (zoom.exclude.some((row) => row.mode === mode && row.preference === preference))
+            continue;
+          const plan = zoomPlan({
+            MODE: mode,
+            TARGET: profile + "-100",
+            TEXT_SIZE: "100",
+            KOVA_NATIVE_ZOOM: theme,
+            KOVA_ZOOM_PREFERENCE: preference,
+          });
+          const key = [profile, theme, plan.config.browserName, plan.config.motion, plan.mode].join(
+            " ",
+          );
+          assert.ok(!cases.has(key));
+          cases.add(key);
+          counts[plan.config.browserName] += plan.factors.length * textSizes.length;
+        }
+  assert.equal(cases.size, 80);
+  assert.equal(counts.chromium * routes.length, 163200);
+  assert.equal(counts.firefox * routes.length, 134400);
+  assert.equal((counts.chromium + counts.firefox) * 2 * selections.length, 1678464);
 });
 
 test("The actual workflows schedule the full independent product and gate every mode", () => {
@@ -608,7 +627,7 @@ test("Ready sign-in providers reach full contrast on their first enabled frame",
   assert.match(css, /button\[data-provider-state="available"\]:enabled\s*\{\s*opacity:\s*1;/);
 });
 
-test("Native Chromium zoom covers all desktop sizes, themes, motion and color settings", () => {
+test("Chromium and Firefox tab zoom cover all desktop sizes, themes, motion and supported color settings", () => {
   const jobs = load(read(".github/workflows/public-50-browser.yml")).jobs;
   const job = jobs["native-zoom"];
   assert.ok(jobs["interaction-coverage"].needs.includes("native-zoom"));
@@ -623,14 +642,30 @@ test("Native Chromium zoom covers all desktop sizes, themes, motion and color se
     "chromium_reduced",
     "forced_standard",
     "forced_reduced",
+    "firefox_standard",
+    "firefox_reduced",
   ]);
+  assert.deepEqual(job.strategy.matrix.preference, ["normal", "more"]);
+  assert.deepEqual(job.strategy.matrix.exclude, [
+    { mode: "forced_standard", preference: "more" },
+    { mode: "forced_reduced", preference: "more" },
+  ]);
+  assert.equal(job.env.KOVA_ZOOM_PREFERENCE, "${{ matrix.preference }}");
+  assert.ok(job.steps.some((step) => step.with?.name?.includes("matrix.preference")));
+  assert.deepEqual(
+    firefoxZoom.map((n) => Math.round(n * 100)),
+    [
+      30, 33, 50, 67, 75, 80, 90, 100, 110, 120, 125, 133, 150, 170, 175, 200, 240, 250, 300, 400,
+      500,
+    ],
+  );
   assert.deepEqual(
     nativeZoom.map((n) => Math.round(100 * n)),
     [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500],
   );
   assert.equal(
-    4 * themes.length * 4 * routes.length * nativeZoom.length * textSizes.length,
-    108800,
+    4 * themes.length * 6 * routes.length * nativeZoom.length * textSizes.length,
+    163200,
   );
   assert.ok(job.steps.some((step) => step.run?.includes("s.expected!==50")));
 });
@@ -1591,7 +1626,13 @@ test("Native zoom requires trusted mouse events on the intended target", () => {
   assert.match(audit, /await expect\(drawer\).toBeVisible/);
   assert.match(audit, /await expect\(drawer\).toBeHidden/);
   assert.match(audit, /await expect\(box\).toBeFocused/);
-  const css = read("src/components/public/public-foundation.css");
+  const css = read("src/components/public/public-website.css");
+  assert.match(
+    css,
+    /body:has\(\[data-public-shell\], \.public-website\[data-kova-account-entry\]\)/,
+  );
+  assert.match(audit, /const before = await headerTop\(\)/);
+  assert.match(audit, /await expect\(first\).toHaveAttribute\("href", "#main-content"\)/);
   assert.match(css, /a\.sr-only\[href="#main-content"\]:focus\s*\{\s*position: fixed/);
   assert.match(audit, /expect\(await headerTop\(\)\).toBeCloseTo\(before/);
   const helper = read("scripts/public-qa/zoom-pointer.mjs");

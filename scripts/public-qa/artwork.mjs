@@ -29,7 +29,14 @@ export async function inspectArtwork() {
     const width = probe.naturalWidth,
       height = probe.naturalHeight;
     const rect = img.getBoundingClientRect();
-    const fit = getComputedStyle(img).objectFit;
+    const { objectFit: fit, imageRendering } = getComputedStyle(img);
+    // A filter on a containing element also affects its rasterized children.
+    // Backdrop-filter acts behind the surface and is deliberately separate.
+    const filters = [];
+    for (let node = img; node; node = node.parentElement) {
+      const filter = getComputedStyle(node).filter;
+      if (filter !== "none") filters.push(filter);
+    }
     const ratios = [rect.width / width, rect.height / height];
     const scale =
       fit === "contain"
@@ -87,6 +94,8 @@ export async function inspectArtwork() {
       cssHeight: rect.height,
       scalable,
       fit,
+      imageRendering,
+      filters,
       dpr: devicePixelRatio,
       scale,
       densityShortfall: !scalable && scale * devicePixelRatio > 1.01,

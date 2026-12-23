@@ -210,6 +210,17 @@ export function artworkSummary(rows, route) {
     for (const k of ["cssWidth", "cssHeight", "scale"])
       assert.ok(Number.isFinite(r[k]) && r[k] >= 0);
     assert.equal(typeof r.scalable, "boolean");
+    assert.ok(
+      ["auto", "smooth", "high-quality"].includes(r.imageRendering),
+      "Missing or pixelated image rendering on " + r.path,
+    );
+    assert.ok(Array.isArray(r.filters), "Missing image filter evidence on " + r.path);
+    for (const filter of r.filters) {
+      assert.ok(typeof filter === "string" && filter.length > 0);
+      for (const [, radius] of filter.matchAll(/\bblur\(([^)]*)\)/gi)) {
+        assert.match(radius.trim(), /^0(?:\.0+)?(?:px)?$/, "CSS blur on " + r.path + ": " + filter);
+      }
+    }
     const ratios = [r.cssWidth / r.width, r.cssHeight / r.height];
     const scale =
       r.fit === "contain"
