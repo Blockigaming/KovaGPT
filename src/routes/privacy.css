@@ -240,9 +240,6 @@
     cursor: pointer;
   }
 
-  [data-public-shell]:has(.kova-privacy-page)
-    .kova-public-header
-    :is(a:not(.kova-public-launch, .kova-public-desktop-links > a), button:not(:disabled)):hover,
   [data-public-shell] .kova-privacy-page .legal-toc-list a:hover,
   [data-public-shell] .kova-privacy-page .legal-toc-mobile summary:hover,
   [data-public-shell] .kova-privacy-page .legal-endnote a:hover {

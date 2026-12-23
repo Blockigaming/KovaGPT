@@ -15,6 +15,7 @@ on:
       - "playwright.public-design.config.ts"
       - "playwright.public-hover.config.ts"
       - "tests/e2e/public-hover.pw.ts"
+      - "tests/e2e/public_hover_safari.py"
       - ".github/workflows/public-design-captures.yml"
 permissions:
   contents: read
@@ -45,7 +46,7 @@ jobs:
         run: |
           case "${{ matrix.browser }}" in
             chrome) google-chrome --version ;;
-            msedge) npx playwright install msedge && microsoft-edge --version ;;
+            msedge) command -v microsoft-edge || npx playwright install msedge; microsoft-edge --version ;;
             *) bash scripts/ci/install-playwright-browsers.sh "${{ matrix.browser }}" ;;
           esac
       - run: npm run build
@@ -58,6 +59,35 @@ jobs:
           path: test-results
           if-no-files-found: ignore
           retention-days: 7
+
+  safari-hover:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - name: Test the local candidate with native Safari
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/safari"
+          "$RUNNER_TEMP/safari/bin/pip" install selenium==4.32.0
+          sudo safaridriver --enable
+          node scripts/azure/local-preview.mjs --duration-ms=900000 &
+          preview=$!
+          trap 'kill "$preview" || true' EXIT
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:4189/contact-support >/dev/null
+          "$RUNNER_TEMP/safari/bin/python" tests/e2e/public_hover_safari.py
 
   formatting-evidence:
     runs-on: ubuntu-24.04
