@@ -248,7 +248,7 @@ function ResetPassword() {
         </div>
 
         {!ready ? (
-          <div className="py-10 flex justify-center">
+          <div role="status" aria-label="Checking reset link" className="py-10 flex justify-center">
             <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
           </div>
         ) : error ? (

@@ -6,7 +6,7 @@ import {
 } from "../../src/lib/account-email-preferences.mjs";
 import { normalizeQuietHours } from "../../src/lib/pwa/push-policy.mjs";
 import { TRUSTED_CONTACT_POLICY_VERSION } from "../../src/lib/trusted-contact-policy.mjs";
-import { chatA, owner } from "../e2e/actual-app-fixture";
+import { chatA, chatB, owner } from "../e2e/actual-app-fixture";
 import { reviewProject } from "../e2e/core-app-fixture";
 import { resolveFixtureFunctionName } from "../e2e/server-function-fixture";
 
@@ -55,7 +55,12 @@ export async function answerAsReviewServer(page: Page) {
   // answered back, like a branch's chat or a saved name, are read by name.
   const input = (route: Route): Record<string, unknown> => {
     try {
-      const sent = fromJSON(JSON.parse(route.request().postData() ?? "")) as {
+      const request = route.request();
+      const payload =
+        request.method() === "GET"
+          ? new URL(request.url()).searchParams.get("payload")
+          : request.postData();
+      const sent = fromJSON(JSON.parse(payload ?? "")) as {
         data?: Record<string, unknown>;
       } | null;
       return sent?.data && typeof sent.data === "object" ? sent.data : {};
@@ -73,6 +78,24 @@ export async function answerAsReviewServer(page: Page) {
   // keeps them; and the project's shared notes.
   let comments: Record<string, unknown>[] = [];
   let note = { project_id: reviewProject.id, content: "", revision: 0 };
+  const rules = new Map<
+    string,
+    { id: string; chatId: string; instructions: string; enabled: boolean; updatedAt: string }
+  >();
+  // The empty second chat has a saved rule to edit or clear. Restore it
+  // whenever a new control starts from the original account state.
+  const resetRules = () => {
+    rules.clear();
+    rules.set(chatB, {
+      id: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+      chatId: chatB,
+      instructions: "Keep summaries brief.",
+      enabled: true,
+      updatedAt: now(),
+    });
+  };
+  resetRules();
+  let imported: { title: string; messages: unknown[] } | null = null;
   let tasks = 0;
   let branches = 0;
   const branch = (route: Route) => {
@@ -185,14 +208,26 @@ export async function answerAsReviewServer(page: Page) {
     deleteProject: () => ({ ok: true }),
     inviteMember: () => ({ id: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b", auto_accepted: false }),
     // The project's chat, and a new one in its place.
+    importChatToProject: (route) => {
+      const sent = input(route);
+      if (
+        sent.project_id !== reviewProject.id ||
+        typeof sent.title !== "string" ||
+        !sent.title.trim() ||
+        !Array.isArray(sent.messages)
+      )
+        throw new Error("Expected a titled chat and messages for the review project");
+      imported = { title: sent.title, messages: sent.messages };
+      return { id: chatA };
+    },
     getProjectChat: () => ({
       id: chatA,
       project_id: reviewProject.id,
-      title: "Composer review chat",
+      title: imported?.title ?? "Composer review chat",
       updated_at: reviewProject.updated_at,
       created_by: owner,
       snapshot: {
-        messages: [
+        messages: imported?.messages ?? [
           { role: "user", content: "Draft a release checklist." },
           { role: "assistant", content: "Review the draft, check it, and record the result." },
         ],
@@ -249,15 +284,30 @@ export async function answerAsReviewServer(page: Page) {
       return submission;
     },
     // A chat's own rules are kept as written.
+    getChatCustomRules: (route) => {
+      const chatId = field(route, "chatId");
+      if (!chatId) throw new Error("Missing chat id when loading rules");
+      return rules.get(chatId) ?? null;
+    },
+    resetChatCustomRules: (route) => {
+      const chatId = field(route, "chatId");
+      if (!chatId) throw new Error("Missing chat id when clearing rules");
+      if (!rules.delete(chatId)) throw new Error("There were no saved rules for this chat.");
+      return { ok: true };
+    },
     saveChatCustomRules: (route) => {
       const sent = input(route);
-      return {
+      if (typeof sent.chatId !== "string" || !sent.chatId)
+        throw new Error("Missing chat id when saving rules");
+      const saved = {
         id: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
         chatId: sent.chatId,
         instructions: typeof sent.instructions === "string" ? sent.instructions : "",
         enabled: sent.enabled !== false,
         updatedAt: now(),
       };
+      rules.set(saved.chatId, saved);
+      return saved;
     },
     // No files pinned to the chat.
     resolvePinnedContext: (route) => ({
@@ -291,6 +341,8 @@ export async function answerAsReviewServer(page: Page) {
   let emails: Record<string, boolean> = { ...DEFAULT_ACCOUNT_EMAIL_PREFERENCES };
   resets.set(page, () => {
     savedReply = null;
+    resetRules();
+    imported = null;
     family = null;
     exportJob = null;
     comments = [];

@@ -1945,7 +1945,9 @@ async function listControls(
 // What a person could see change: the address, opened menus and dialogs, the
 // control's own state, its value, the page's text and any message shown.
 async function pageState(page: Page, key: string): Promise<PageState> {
-  return page.evaluate((key) => {
+  // A navigation can commit between an action and this snapshot. Resolve
+  // the new document's body before reading any of its controls or text.
+  return page.locator("body").evaluate((body, key) => {
     const visible = (node: Element) => {
       const box = node.getBoundingClientRect();
       return (
@@ -2007,7 +2009,7 @@ async function pageState(page: Page, key: string): Promise<PageState> {
           : (control?.textContent ?? ""),
       // A short fingerprint of the page's words, so a change of the same
       // length, like 240px becoming 242px, still counts.
-      text: [...document.body.innerText].reduce(
+      text: [...(body as HTMLElement).innerText].reduce(
         (hash, letter) => (hash * 31 + letter.charCodeAt(0)) | 0,
         0,
       ),
@@ -2152,7 +2154,22 @@ async function perform(page: Page, control: ControlInfo): Promise<"rescrolled" |
       // hover, like Copy beside a message, can take the click.
       await target.hover({ force: true, timeout: 5_000 }).catch(() => undefined);
       try {
-        await target.click({ timeout: 5_000 });
+        // A theme change repaints the entire document on a shared runner.
+        // Use the configured action deadline and verify the resulting theme.
+        if (
+          control.role === "option" &&
+          /^(Dark|Light)$/.test(control.name) &&
+          nameOf(scopeOf(control.key) ?? "") === "Theme"
+        ) {
+          await target.click();
+          await expect(page.locator("html")).toHaveClass(
+            control.name === "Dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
+          );
+        } else if (control.name === "Reset appearance") {
+          await target.click();
+        } else {
+          await target.click({ timeout: 5_000 });
+        }
       } catch (error) {
         // Something fixed in place, like the message box, can cover a control
         // scrolled only just into view; a person scrolls it further, so the
@@ -2495,6 +2512,10 @@ async function freshPage(page: Page, path: string) {
   local?.review.resetReviewServer(page);
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
+  if (path === "/reset-password")
+    await expect(page.getByRole("button", { name: "Back to KovaGPT", exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
   await settle(page);
 }
 
@@ -2623,6 +2644,12 @@ for (const surface of INTERACTION_SURFACES) {
         const enqueue = (steps: string[], items: ControlInfo[], first: boolean) => {
           const fresh = items.filter((item) => !known.has(item.key));
           for (const item of fresh) known.add(item.key);
+          // Removing the bookmark restores the starting state. Use its inverse
+          // on this very reply before leaving the chat or clearing storage.
+          if (nameOf(steps.at(-1) ?? "") === "Save to Library") {
+            const undo = fresh.findIndex((item) => item.name === "Remove from Library");
+            if (undo !== -1) queue.unshift([...steps, fresh.splice(undo, 1)[0].key]);
+          }
           const later = fresh.filter((item) => !changesWhatFollows(item));
           if (first) queue.unshift(...later.map((item) => [...steps, item.key]));
           else queue.push(...later.map((item) => [...steps, item.key]));
