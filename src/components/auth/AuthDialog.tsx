@@ -348,7 +348,7 @@ export function AuthDialog({
     if (step === "magic-sent") {
       return (
         <div className="public-sign-in">
-          <p role="status" className="break-all">
+          <p id="public-sign-in-email" tabIndex={-1} role="status" className="break-words">
             Check {email} for a link to continue. If you’re new, confirm your email to finish
             creating your account.
           </p>

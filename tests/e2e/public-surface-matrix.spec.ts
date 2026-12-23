@@ -130,13 +130,19 @@ async function verifyRoute(
     ).toBeEnabled();
   }
   if (route === "/") {
+    if (page.viewportSize()!.width <= 1024) {
+      await expect(page.locator(".public-phone-discover")).toBeHidden();
+      const launch = page.getByRole("link", { name: "Open KovaGPT", exact: true });
+      await expect(launch).toBeVisible();
+      expect((await launch.boundingBox())!.width).toBeLessThan(220);
+    }
     await expect(
       page.getByRole("textbox", { name: "Message KovaGPT" }),
       `${route} ${colorScheme} account-gated composer`,
     ).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "Create an account", exact: true }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Create an account", exact: true })).toHaveCount(
+      0,
+    );
   }
 
   const layout = await page.evaluate(() => {

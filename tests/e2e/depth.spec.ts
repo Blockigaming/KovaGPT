@@ -14,9 +14,9 @@ test.describe("Signed-out gating", () => {
     await expect(
       page.getByRole("button", { name: "Continue with email", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Create an account", exact: true }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Create an account", exact: true })).toHaveCount(
+      0,
+    );
     await expect(page.getByRole("button", { name: "New project", exact: true })).toHaveCount(0);
   });
 
