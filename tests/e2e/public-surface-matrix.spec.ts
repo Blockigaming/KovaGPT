@@ -136,7 +136,7 @@ async function verifyRoute(
     ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Create an account", exact: true }),
-    ).toBeVisible();
+    ).toHaveCount(0);
   }
 
   const layout = await page.evaluate(() => {

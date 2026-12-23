@@ -18,7 +18,7 @@ test("connected apps and scheduled tasks expose truthful signed-out states", asy
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Create an account", exact: true }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(page.getByRole("button", { name: "New task", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Connect Gmail", exact: true })).toHaveCount(0);
     await expect(page.getByText(/will run once|runner is fully enabled/i)).toHaveCount(0);

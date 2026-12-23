@@ -1640,7 +1640,8 @@ async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
   await activate(brand);
   await expect.poll(() => new URL(page.url()).pathname).toBe("/");
   await capture("header-brand-activated");
-  await visit("header-explore", header.getByRole("link", { name: "Explore KovaGPT" }), "/overview");
+  if (mobile) await expect(header.getByRole("link", { name: "Explore KovaGPT" })).toHaveCount(0);
+  else await visit("header-explore", header.getByRole("link", { name: "Explore KovaGPT" }), "/overview");
   const launch = header.getByRole("link", { name: "Open KovaGPT" });
   await review("header-open-kovagpt", launch);
   if (mobile) {
@@ -1669,17 +1670,11 @@ async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
   await capture("email-invalid", email);
   await email.fill("page008@example.invalid");
   await capture("email-valid", email);
-  const create = signIn.getByRole("button", { name: "Create an account" });
-  await review("switch-signup", create);
-  await activate(create);
-  await expect(signIn.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
-  await capture("signup-mode", signIn);
-  const login = signIn.getByRole("button", { name: "Log in", exact: true });
-  await review("switch-login", login);
-  await activate(login);
-  await capture("login-mode", signIn);
+  await expect(signIn.getByRole("button", { name: /^(Create an account|Log in)$/ })).toHaveCount(0);
   await review("continue-email", next);
-  await activate(next);
+  const password = signIn.getByRole("button", { name: "Use a password instead" });
+  await review("password-alternative", password);
+  await activate(password);
   await expect(page).toHaveURL(/\/auth\?email=page008%40example\.invalid/);
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
   await capture("email-auth-destination");

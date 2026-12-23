@@ -84,7 +84,7 @@ test("guest account entry requires login and restores focus after dismissing aut
   await expect(login).toBeFocused();
   await page.goto("/");
   await waitForKovaHydration(page);
-  await expect(page.getByRole("button", { name: "Create an account", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create an account", exact: true })).toHaveCount(0);
 });
 
 test("sensitive and AI endpoints reject unauthenticated or malformed requests", async ({
