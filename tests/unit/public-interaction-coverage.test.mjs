@@ -651,13 +651,17 @@ test("Rendered evidence rejects incorrect dimensions, blank frames and missing c
 test("Native tests keep simulator identities distinct and never fall back to a physical device", async () => {
   const { safariTarget } = await import("../../scripts/public-qa/native-browser.mjs");
   const jobs = load(read(".github/workflows/public-50-browser.yml")).jobs;
-  const native = jobs["native-browser"];
+  const native = jobs["native-shards"];
+  assert.equal(jobs["native-browser"].needs, "native-shards");
   assert.ok(jobs["interaction-coverage"].needs.includes("native-browser"));
   assert.equal(native.strategy["fail-fast"], false);
-  assert.deepEqual(
-    native.strategy.matrix.host.map((h) => h.device),
-    ["Mac", "iPhone", "iPad", "Android"],
-  );
+  const { host, part, include } = native.strategy.matrix;
+  assert.deepEqual(host.map((h) => h.device), ["iPhone", "iPad"]);
+  assert.deepEqual(part, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(include, [
+    { host: { os: "macos-15", device: "Mac" }, part: 1 },
+    { host: { os: "ubuntu-24.04", device: "Android" }, part: 1 },
+  ]);
   assert.deepEqual(safariTarget("Mac"), { browserName: "safari", platformName: "mac" });
   const udid = "11111111-2222-3333-4444-555555555555";
   for (const target of ["iPad", "iPhone"]) {

@@ -558,7 +558,7 @@ jobs:
     with:
       mode: forced_reduced
       targets: ${{ needs.interaction-build.outputs.pinch_b }}
-  native-browser:
+  native-shards:
     needs: interaction-build
     runs-on: ${{ matrix.host.os }}
     timeout-minutes: 120
@@ -566,14 +566,19 @@ jobs:
       fail-fast: false
       matrix:
         host:
-          - { os: macos-15, device: Mac }
           # Match SafariDriver to a current iOS WebKit. The 26.2 simulator
           # lost touch releases during W3C pointerUp (WebKit bug 319610).
           - { os: xcode-27, device: iPhone }
           - { os: xcode-27, device: iPad }
-          - { os: ubuntu-24.04, device: Android }
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        include:
+          - host: { os: macos-15, device: Mac }
+            part: 1
+          - host: { os: ubuntu-24.04, device: Android }
+            part: 1
     env:
       KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      NATIVE_PART: ${{ matrix.part }}
       NATIVE_TARGET: ${{ matrix.host.device }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -593,7 +598,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:
-          name: native-${{ matrix.host.device }}
+          name: native-${{ matrix.host.device }}-${{ matrix.part }}
           path: |
             native-evidence/
             driver.log
@@ -601,6 +606,26 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
+  native-browser:
+    needs: native-shards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: native-*
+          path: receipts
+      - run: node scripts/public-qa/native-parts.mjs
   screen-reader:
     needs: interaction-build
     runs-on: ${{ matrix.host.os }}

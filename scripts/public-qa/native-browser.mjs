@@ -1,9 +1,10 @@
+import { nativePages } from "./native-parts.mjs";
 import { nativeGroups } from "./native-groups.mjs";
 import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import sharp from "sharp";
-import { routes, themes } from "./matrix.mjs";
+import { themes } from "./matrix.mjs";
 import { inspectFrame } from "./render.mjs";
 
 const origin = "http://127.0.0.1:4189";
@@ -546,13 +547,14 @@ export async function runNative(driver, target, sha, output = "native-evidence")
   mkdirSync(output, { recursive: true });
   const file = output + "/" + target + ".jsonl";
   writeFileSync(file, "");
+  const pages = nativePages(target, Number(process.env.NATIVE_PART ?? 0));
   const passed = new Set(),
     failures = [];
   try {
     await driver.go(origin + "/terms");
     for (const theme of themes) {
       await driver.evaluate((t) => localStorage.setItem("kova-theme-mode", t), theme);
-      for (const [i, route] of routes.entries()) {
+      for (const [i, route] of pages) {
         const row = { target, environment: driver.identity, sha, theme, route, page: i + 1 };
         try {
           row.state = await checkRoute(driver, route, theme);
@@ -576,7 +578,7 @@ export async function runNative(driver, target, sha, output = "native-evidence")
       }
     }
     assert.deepEqual(failures, []);
-    assert.equal(passed.size, 100);
+    assert.equal(passed.size, pages.length * themes.length);
     console.log("Completed", passed.size, "native browser checks for", target);
   } finally {
     await driver.close();
