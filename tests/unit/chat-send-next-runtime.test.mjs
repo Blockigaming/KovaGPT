@@ -1026,3 +1026,35 @@ test("a tool edited away and back during a quota rejection remains a newer draft
   assert.equal(f.context.selectedTool, "web_search");
   assert.equal(f.context.quotaRejectedDraftsRef.current[0].text, "Original");
 });
+
+test("quota rejection during regeneration preserves the previous answer and attached prompt", async () => {
+  const f = fixture();
+  const files = quotaFiles();
+  const original = [
+    { id: "q", role: "user", content: "Sum the counts", attachments: files },
+    { id: "a", role: "assistant", content: "Pears, 10" },
+  ];
+  f.context.conversations[0].messages = original;
+  const pending = f.context.send("Sum the counts", files, null, 0, "chat-a", []);
+  await settle();
+  await f.fail(quotaError({ category: "quota_exceeded", retryable: false }));
+  await pending;
+  assert.deepEqual(f.context.conversations[0].messages, original);
+  assert.equal(f.context.limitDialogs.length, 1);
+  assert.equal(f.requests.length, 1);
+});
+
+test("quota rejection cannot overwrite a newer transcript during regeneration", async () => {
+  const f = fixture();
+  f.context.conversations[0].messages = [
+    { id: "q", role: "user", content: "Original" },
+    { id: "a", role: "assistant", content: "Earlier answer" },
+  ];
+  const pending = f.context.send("Original", [], null, 0, "chat-a", []);
+  await settle();
+  const newer = [{ id: "fresh", role: "user", content: "Newer turn" }];
+  f.context.setConversations([{ id: "chat-a", messages: newer, mode: "instant" }]);
+  await f.fail(quotaError({ category: "quota_exceeded", retryable: false }));
+  await pending;
+  assert.deepEqual(Array.from(f.context.conversations[0].messages), newer);
+});

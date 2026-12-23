@@ -2531,16 +2531,33 @@ function KovaGPT() {
             controller.abort();
             if (!assembledReply.trim()) {
               setConversations((previous) =>
-                previous.map((conversation) =>
-                  conversation.id === nextConvId
-                    ? {
-                        ...conversation,
-                        messages: conversation.messages.filter(
-                          (message) => message.id !== assistantMsg.id,
-                        ),
-                      }
-                    : conversation,
-                ),
+                previous.map((conversation) => {
+                  if (conversation.id !== nextConvId) return conversation;
+                  // A rejected regeneration must not replace a completed turn.
+                  // Restore only if this request still owns the last two messages.
+                  if (
+                    retryHistory &&
+                    !requestId &&
+                    !_retryAttempt &&
+                    existingConversation &&
+                    existingConversation.messages.length === retryHistory.length + 2 &&
+                    existingConversation.messages.at(-1)?.role === "assistant" &&
+                    conversation.messages.at(-2)?.id === userMsg.id &&
+                    conversation.messages.at(-1)?.id === assistantMsg.id
+                  ) {
+                    return {
+                      ...conversation,
+                      messages: existingConversation.messages,
+                      memoryStartIndex: existingConversation.memoryStartIndex,
+                    };
+                  }
+                  return {
+                    ...conversation,
+                    messages: conversation.messages.filter(
+                      (message) => message.id !== assistantMsg.id,
+                    ),
+                  };
+                }),
               );
             }
             if (voiceRequest && err.code === "message_window_limit" && isCurrentRetryScope())
