@@ -10,6 +10,12 @@ with webdriver.Safari() as browser:
     browser.get("https://kovagpt.com/contact-support")
     wait.until(lambda _: js("return document.documentElement.dataset.kovaHydration==='ready'"))
 
+    # The app document restricts frame-src to payment providers. Use a
+    # static same-origin document as the empty layout host. The app in
+    # each frame still receives the live response and all of its policies.
+    browser.get("https://kovagpt.com/robots.txt")
+    assert js("return location.origin") == "https://kovagpt.com"
+
     def visit(path):
         browser.switch_to.default_content()
         # Safari can bind WebDriver to the initial about:blank document.
