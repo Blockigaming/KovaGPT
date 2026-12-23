@@ -1,3 +1,4 @@
+import { traverse } from "./traverse.mjs";
 import { test, expect } from "@playwright/test";
 import guidepup from "@guidepup/guidepup";
 import { routes, themes, profiles } from "../matrix.mjs";
@@ -119,6 +120,35 @@ for (const [index, route] of routes.entries())
             } finally {
               await first.dispose();
             }
+            // Reverse Tab returned to the first control. Continue with real reader keys.
+            let speech = evidence.reverseSpeech;
+            await traverse(page, evidence, async (index, next) => {
+              let stop;
+              if (index >= 0) {
+                const focused = page.locator(":focus");
+                await expect(focused).toBeVisible();
+                const line = (await focused.ariaSnapshot()).split("\n")[0];
+                const name = line.match(/^- [\w-]+ "(.+?)"(?:$|:| \[)/u)?.[1];
+                expect(name, line).toBeTruthy();
+                await expect(focused).toHaveAccessibleName(name);
+                stop = { name, speech };
+                verifySpeech(speech, name);
+              }
+              if (next) {
+                const previous = await page.locator(":focus").elementHandle();
+                try {
+                  await reader.clearSpokenPhraseLog();
+                  await reader.press("Tab");
+                  await expect
+                    .poll(() => previous.evaluate((el) => el !== document.activeElement))
+                    .toBe(true);
+                  speech = [...(await reader.spokenPhraseLog())];
+                } finally {
+                  await previous.dispose();
+                }
+              }
+              return stop;
+            });
             expect(new URL(page.url()).pathname).toBe(path);
             expect(errors).toEqual([]);
           } finally {

@@ -656,7 +656,10 @@ test("Native tests keep simulator identities distinct and never fall back to a p
   assert.ok(jobs["interaction-coverage"].needs.includes("native-browser"));
   assert.equal(native.strategy["fail-fast"], false);
   const { host, part, include } = native.strategy.matrix;
-  assert.deepEqual(host.map((h) => h.device), ["iPhone", "iPad"]);
+  assert.deepEqual(
+    host.map((h) => h.device),
+    ["iPhone", "iPad"],
+  );
   assert.deepEqual(part, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   assert.deepEqual(include, [
     { host: { os: "macos-15", device: "Mac" }, part: 1 },
@@ -1351,6 +1354,7 @@ test("Every hosted reader report must contain all 200 matching speech attachment
             nextSpeech: ["Second link"],
             reverseName: "Example",
             reverseSpeech: ["Example link"],
+            traversal: { count: 1, controls: [{ index: 0, name: "Help", speech: ["Help link"] }] },
           };
           const attachment = {
             name: "speech",
@@ -1393,6 +1397,10 @@ test("Every hosted reader report must contain all 200 matching speech attachment
       { nextName: "Example", nextSpeech: ["Example link"] },
       { reverseName: "Second", reverseSpeech: ["Second link"] },
       { reverseSpeech: ["Wrong label"] },
+      { traversal: undefined },
+      { traversal: { count: 1, controls: [] } },
+      { traversal: { count: 2, controls: Array(2).fill(data.traversal.controls[0]) } },
+      { traversal: { count: 1, controls: [{ index: 0, name: "Help", speech: ["About"] }] } },
     ]) {
       attachments[0] = {
         ...original,

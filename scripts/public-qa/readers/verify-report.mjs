@@ -1,3 +1,4 @@
+import { verifyTraversal } from "./traverse.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { profiles, routes, themes } from "../matrix.mjs";
@@ -47,6 +48,7 @@ export function verifyReaderReport(report, env = process.env) {
     verifySpeech(evidence.nextSpeech, evidence.nextName);
     assert.equal(evidence.reverseName, evidence.focusName);
     verifySpeech(evidence.reverseSpeech, evidence.reverseName);
+    verifyTraversal(evidence.traversal);
     expected.delete(spec.title);
   }
   assert.deepEqual([...expected.keys()], [], "Missing screen reader evidence");
