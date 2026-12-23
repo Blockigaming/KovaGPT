@@ -1,6 +1,7 @@
 import { inspectFrame } from "../../scripts/public-qa/render.mjs";
+import { inspectArtwork } from "../../scripts/public-qa/artwork.mjs";
 import { mediaEvidence } from "../../scripts/public-qa/browser-media.mjs";
-import { verifyBrand } from "../../scripts/public-qa/coverage.mjs";
+import { artworkSummary, verifyBrand } from "../../scripts/public-qa/coverage.mjs";
 import { expect, test, devices } from "@playwright/test";
 import { configuration, routes, themes } from "../../scripts/public-qa/matrix.mjs";
 import { restoreDisplay, reloadDocument } from "../../scripts/public-qa/display.mjs";
@@ -228,6 +229,32 @@ for (const [i, route] of routes.entries())
             await info.attach("overview-media", {
               body: Buffer.from(
                 JSON.stringify({ sha: process.env.KOVA_BUILD_SHA, title, results }),
+              ),
+              contentType: "application/json",
+            });
+          }
+          if (route === "/features") {
+            await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+            const layouts = [];
+            // The final single-column width is wider than any phone profile.
+            for (const viewport of [
+              { width, height },
+              { width: 767, height: 940 },
+              { width: 768, height: 940 },
+            ]) {
+              if (layouts.length) await page.setViewportSize(viewport);
+              await restoreDisplay(page, browserName, viewport, theme, reducedMotion);
+              await page.evaluate(() => document.fonts.ready.then(() => true));
+              expect(
+                await page.evaluate(() => ({ width: innerWidth, height: innerHeight })),
+              ).toEqual(viewport);
+              const images = await page.evaluate(inspectArtwork);
+              const review = artworkSummary(images, route);
+              layouts.push({ viewport, images, review });
+            }
+            await info.attach("features-artwork", {
+              body: Buffer.from(
+                JSON.stringify({ sha: process.env.KOVA_BUILD_SHA, title, layouts }),
               ),
               contentType: "application/json",
             });

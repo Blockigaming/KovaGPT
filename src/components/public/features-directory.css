@@ -7,6 +7,8 @@
   display: block;
   min-width: 0;
   width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
   height: auto;
   aspect-ratio: 1.9;
   object-fit: cover;
@@ -17,6 +19,9 @@
   aspect-ratio: 1.5;
 }
 [data-public-shell] .public-features .about-statement .feature-artwork {
+  /* At 1176px wide the 2.9 ratio would enlarge this 1400 × 400 image. */
+  max-width: 1400px;
+  max-height: 400px;
   aspect-ratio: 2.9;
   border-radius: 0;
 }

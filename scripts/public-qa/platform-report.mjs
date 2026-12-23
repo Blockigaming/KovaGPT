@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { routes, themes, configuration } from "./matrix.mjs";
-import { verifyBrand, verifyMedia } from "./coverage.mjs";
+import { artworkSummary, verifyBrand, verifyMedia } from "./coverage.mjs";
 
 function attachment(result, name) {
   const items = result.attachments.filter((item) => item.name === name);
@@ -54,6 +54,21 @@ export function verifyPlatform(report, env = process.env) {
       assert.equal(frame.height, height);
       assert.ok(frame.max - frame.min >= 20);
       assert.match(frame.sha256, /^[a-f0-9]{64}$/);
+    }
+    if (row.route === "/features") {
+      const art = attachment(result, "features-artwork");
+      assert.equal(art.title, title);
+      assert.equal(art.sha, sha);
+      assert.deepEqual(
+        art.layouts.map((l) => l.viewport),
+        [
+          { width, height },
+          { width: 767, height: 940 },
+          { width: 768, height: 940 },
+        ],
+      );
+      for (const layout of art.layouts)
+        assert.deepEqual(layout.review, artworkSummary(layout.images, row.route));
     }
     if (row.route === "/overview") {
       const media = attachment(result, "overview-media");

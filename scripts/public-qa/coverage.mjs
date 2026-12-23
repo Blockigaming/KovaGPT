@@ -244,6 +244,26 @@ export function artworkSummary(rows, route) {
     for (const name of ["vision", "structure", "future"])
       assert.ok(rows.some((r) => r.path === "/images/about/" + name + ".webp" && r.width >= 1400));
   }
+  if (route === "/features") {
+    for (const [name, width, height] of [
+      ["ink-circle", 640, 470],
+      ["ideas-in-motion", 1400, 400],
+      ["pigment-bloom", 640, 476],
+    ]) {
+      const images = rows.filter((r) => r.path === "/images/features/" + name + ".avif");
+      assert.ok(images.length, "Missing Features artwork " + name);
+      for (const r of images) {
+        assert.ok(!r.scalable && r.width >= width && r.height >= height);
+        assert.ok(
+          r.cssWidth > 0 &&
+            r.cssHeight > 0 &&
+            r.cssWidth <= r.width + 0.5 &&
+            r.cssHeight <= r.height + 0.5,
+          "Enlarged Features artwork " + name,
+        );
+      }
+    }
+  }
   return { checked: rows.length, shortfalls: [...shortfalls] };
 }
 
@@ -562,7 +582,8 @@ export function verifyReceipt(r, sha, config) {
     assert.ok(
       Array.isArray(c.artwork.shortfalls) && c.artwork.shortfalls.length <= c.artwork.checked,
     );
-    if (c.route === "/about") assert.ok(c.artwork.checked >= 3);
+    if (c.route === "/about" || c.route === "/features") assert.ok(c.artwork.checked >= 3);
+    if (c.route === "/overview") assert.ok(c.artwork.checked >= 8);
     for (const path of c.artwork.shortfalls)
       assert.ok(r.manual.includes(c.route + " " + c.theme + " image density review " + path));
     verifyNavigation(c, config);

@@ -291,6 +291,30 @@ test("Hosted platform receipts require 200 unique cases at the current commit wi
           }),
         ];
         const reduced = motion === "reduced";
+        if (route === "/features") {
+          const images = [
+            ["ink-circle", 640, 470],
+            ["ideas-in-motion", 1400, 400],
+            ["pigment-bloom", 640, 476],
+          ].map(([name, width, height]) => ({
+            path: "/images/features/" + name + ".avif",
+            width,
+            height,
+            cssWidth: width / 2,
+            cssHeight: height / 2,
+            scale: 0.5,
+            scalable: false,
+            fit: "cover",
+            dpr: 2,
+            densityShortfall: false,
+          }));
+          const layouts = [
+            { width: 390, height: 844 },
+            { width: 767, height: 940 },
+            { width: 768, height: 940 },
+          ].map((viewport) => ({ viewport, images, review: { checked: 3, shortfalls: [] } }));
+          attachments.push(attachment("features-artwork", { sha, title, layouts }));
+        }
         if (route === "/overview")
           attachments.push(
             attachment("overview-media", {
@@ -347,6 +371,15 @@ test("Hosted platform receipts require 200 unique cases at the current commit wi
     (list) => list[0].tests[0].results[0].attachments.pop(),
     (list) =>
       list.find((s) => s.title.includes("/overview ")).tests[0].results[0].attachments.pop(),
+    (list) =>
+      list.find((s) => s.title.includes(" /features ")).tests[0].results[0].attachments.pop(),
+    (list) => {
+      const items = list.find((s) => s.title.includes(" /features ")).tests[0].results[0]
+        .attachments;
+      const row = JSON.parse(Buffer.from(items[1].body, "base64"));
+      row.layouts[1].viewport.width = 768;
+      items[1] = attachment("features-artwork", row);
+    },
     (list) => {
       const items = list[0].tests[0].results[0].attachments;
       const row = JSON.parse(Buffer.from(items[0].body, "base64"));

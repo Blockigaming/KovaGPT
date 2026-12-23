@@ -2,6 +2,38 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { inspectArtwork } from "../../scripts/public-qa/artwork.mjs";
 import { artworkSummary } from "../../scripts/public-qa/coverage.mjs";
+test("Features artwork rejects enlargement at desktop and the final single-column width", () => {
+  const good = [
+    ["ink-circle", 640, 470],
+    ["ideas-in-motion", 1400, 400],
+    ["pigment-bloom", 640, 476],
+  ].map(([name, width, height]) => ({
+    path: "/images/features/" + name + ".avif",
+    width,
+    height,
+    cssWidth: width,
+    cssHeight: height,
+    scale: 1,
+    scalable: false,
+    fit: "cover",
+    dpr: 1,
+    densityShortfall: false,
+  }));
+  assert.deepEqual(artworkSummary(good, "/features"), { checked: 3, shortfalls: [] });
+  for (const [index, w, h] of [
+    [0, 690.3, 460.2],
+    [1, 1176, 405.5],
+    [2, 690.3, 363.3],
+  ]) {
+    const images = structuredClone(good);
+    const image = images[index];
+    const scale = Math.max(w / image.width, h / image.height);
+    Object.assign(image, { cssWidth: w, cssHeight: h, scale, densityShortfall: scale > 1.01 });
+    assert.throws(() => artworkSummary(images, "/features"), /Enlarged Features artwork/);
+    images.splice(index, 1);
+    assert.throws(() => artworkSummary(images, "/features"), /Missing Features artwork/);
+  }
+});
 import {
   detail,
   tileDetails,

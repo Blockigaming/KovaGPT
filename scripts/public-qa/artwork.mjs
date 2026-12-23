@@ -93,6 +93,14 @@ export async function inspectArtwork() {
     });
     if (path.startsWith("/images/about/") && (Math.max(...ratios) > 1.01 || width < 1400))
       throw Error("Undersized About artwork " + JSON.stringify(rows.at(-1)));
+    if (
+      location.pathname === "/features" &&
+      path.startsWith("/images/features/") &&
+      (!(rect.width > 0 && rect.height > 0) ||
+        rect.width > width + 0.5 ||
+        rect.height > height + 0.5)
+    )
+      throw Error("Missing or enlarged Features artwork " + JSON.stringify(rows.at(-1)));
   }
   if (
     location.pathname === "/overview" &&
@@ -103,6 +111,11 @@ export async function inspectArtwork() {
     for (const name of ["vision", "structure", "future"])
       if (!rows.some((r) => r.path === "/images/about/" + name + ".webp"))
         throw Error("Missing artwork " + name);
+  }
+  if (location.pathname === "/features") {
+    for (const name of ["ink-circle", "ideas-in-motion", "pigment-bloom"])
+      if (!rows.some((r) => r.path === "/images/features/" + name + ".avif"))
+        throw Error("Missing Features artwork " + name);
   }
   return rows;
 }

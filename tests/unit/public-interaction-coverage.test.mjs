@@ -381,7 +381,10 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
                 restored: config.width,
               },
         outsideDismissal: route === "/" ? null : { trusted: true, pointer: input, footer: true },
-        artwork: { checked: route === "/about" ? 3 : 0, shortfalls: [] },
+        artwork: {
+          checked: route === "/overview" ? 8 : ["/about", "/features"].includes(route) ? 3 : 0,
+          shortfalls: [],
+        },
         skipFocus: true,
         ...(["/privacy", "/terms", "/refund"].includes(route)
           ? { backToTop: [input, "keyboard"] }
@@ -413,6 +416,11 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
     { channel: undefined },
     { channel: "chrome" },
     { channel: "msedge" },
+    ...["/features", "/overview"].map((path) => ({
+      cases: cases.map((c) =>
+        c.route === path ? { ...c, artwork: { ...c.artwork, checked: c.artwork.checked - 1 } } : c,
+      ),
+    })),
     { cases: cases.map((c) => (c.route === "/overview" ? { ...c, moreContrast: undefined } : c)) },
     {
       cases: cases.map((c) =>
