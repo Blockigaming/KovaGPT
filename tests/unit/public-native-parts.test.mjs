@@ -1,3 +1,5 @@
+import { expectedSecondary } from "../../scripts/public-qa/secondary-controls.mjs";
+import { linkFixture } from "./public-artwork-fixtures.mjs";
 import { PUBLIC_WEBSITE_FOOTER } from "../../src/lib/public-website-footer.mjs";
 import { artworkFixture } from "./public-artwork-fixtures.mjs";
 import assert from "node:assert/strict";
@@ -8,7 +10,7 @@ import { groups, transitions, switchbacks, triples } from "../../scripts/public-
 import { nativeInput } from "../../scripts/public-qa/native-browser.mjs";
 import { includeReview, reviewTotals } from "../../scripts/public-qa/coverage.mjs";
 
-function sample(route) {
+function sample(route, percent) {
   const link = (path) => ({
     href: "http://127.0.0.1:4189" + path,
     trusted: true,
@@ -18,6 +20,10 @@ function sample(route) {
   const artwork = artworkFixture(route);
   return {
     width: 390,
+    height: 844,
+    overflow: 0,
+    dpr: 2,
+    text: { base: 16, percent, start: (16 * percent) / 100, end: (16 * percent) / 100 },
     artwork,
     review: { checked: artwork.length, shortfalls: [] },
     navigation: {
@@ -48,7 +54,11 @@ function sample(route) {
     },
     touch: 1,
     image: { sha256: "a".repeat(64) },
-    nativeControls: [{ href: "/about", trusted: true, onTarget: true, intercepted: true }],
+    secondary: expectedSecondary(route, 390),
+    nativeControls: [
+      ...linkFixture(route),
+      { selector: "main summary", open: false, restored: true },
+    ],
     nativeGroups: (groups[route] ?? []).map(([selector, names]) => {
       const pairs = [0, ...transitions(names.length)];
       const sequences = triples(names.length);
@@ -67,22 +77,30 @@ function sample(route) {
 
 const sha = "a".repeat(40);
 for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
-  test(target + " requires 50 unique pages in both themes on one commit", () => {
+  test(target + " requires 50 unique pages in both themes at four text sizes on one commit", () => {
     const read = (part) =>
       nativePages(target, part).flatMap(([i, route]) =>
-        ["light", "dark"].map((theme) => ({
-          target,
-          theme,
-          sha,
-          page: i + 1,
-          route,
-          state: sample(route),
-          touchState: sample(route),
-        })),
+        ["light", "dark"].flatMap((theme) =>
+          [100, 125, 150, 200].map((percent) => ({
+            percent,
+            target,
+            theme,
+            sha,
+            page: i + 1,
+            route,
+            state: sample(route, percent),
+            touchState: sample(route, percent),
+          })),
+        ),
       );
     verifyNative(target, sha, read);
     for (const key of target === "Android" ? ["state", "touchState"] : ["state"]) {
       for (const mutate of [
+        (s) => s.text.end++,
+        (s) => s.text.start++,
+        (s) => s.text.percent++,
+        (s) => (s.overflow = 2),
+        (s) => s.secondary.push(42),
         (s) => s.nativeGroups[0].outputs--,
         (s) => s.navigation.footer.pop(),
         (s) => (s.navigation.header[0].href = "http://127.0.0.1:4189/other"),
@@ -96,6 +114,8 @@ for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
         (s) => s.nativeGroups[0].returns[0].reverse().pop(),
         (s) => s.nativeGroups[0].pairs.reverse(),
         (s) => (s.nativeControls[0].trusted = false),
+        (s) => s.nativeControls.splice(0),
+        (s) => (s.nativeControls[0].href = "http://127.0.0.1:4189/other"),
         (s) => delete s.image.sha256,
       ]) {
         let changed = false;
@@ -114,6 +134,9 @@ for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
       }
     }
     assert.equal(nativePages(target, 0).length, 50);
+    assert.throws(() =>
+      verifyNative(target, sha, (part) => read(part).filter((row) => row.percent !== 150)),
+    );
     assert.throws(() => verifyNative(target, sha, (part) => read(part).slice(1)));
     assert.throws(() => verifyNative(target, sha, (part) => [...read(part), read(part)[0]]));
     assert.throws(() => verifyNative(target, "b".repeat(40), read));

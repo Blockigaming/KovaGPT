@@ -101,7 +101,7 @@ test("An increased-contrast failure or lost focus blocks the action and restores
 test("Zoom requires all 68 settings per page with matching DPR, image, input and contrast results", async () => {
   const { verifyZoomCase } = await import("../../scripts/public-qa/zoom-report.mjs");
   const { nativeZoom, textSizes, selected } = await import("../../scripts/public-qa/matrix.mjs");
-  const { artworkFixture } = await import("./public-artwork-fixtures.mjs");
+  const { artworkFixture, settingFixture } = await import("./public-artwork-fixtures.mjs");
   const { artworkSummary } = await import("../../scripts/public-qa/coverage.mjs");
   const env = {
     KOVA_BUILD_SHA: "f".repeat(40),
@@ -127,6 +127,16 @@ test("Zoom requires all 68 settings per page with matching DPR, image, input and
         font: (16 * percent) / 100,
         width: Math.round(config.width / factor),
         height: Math.round(config.height / factor),
+        interaction: settingFixture("/", {
+          width: Math.round(config.width / factor),
+          height: Math.round(config.height / factor),
+          dpr: factor,
+          theme: "light",
+          motion: "standard",
+          mode: "normal",
+          percent,
+          methods: ["mouse", "keyboard"],
+        }),
         mobile: false,
         artwork,
         review: artworkSummary(artwork, "/"),
@@ -141,6 +151,13 @@ test("Zoom requires all 68 settings per page with matching DPR, image, input and
     (p) => p.rows.pop(),
     (p) => (p.rows[0] = p.rows[1]),
     (p) => p.rows[0].contrast.pop(),
+    (p) => delete p.rows[1].interaction,
+    (p) => (p.rows[2].interaction = p.rows[3].interaction),
+    (p) => p.rows[0].interaction.inputs.pop(),
+    (p) => (p.rows[0].interaction.samples[1].dpr = 1),
+    (p) => (p.rows[1].interaction.samples[0].reduced = true),
+    (p) => (p.rows[1].interaction.inputs[1].header = "menu"),
+    (p) => p.rows[3].interaction.inputs[0].links.pop(),
     (p) => p.rows[0].artwork.pop(),
     (p) => (p.rows[0].artwork[0].dpr = 0.4),
     (p) => (p.rows[0].width += 10),

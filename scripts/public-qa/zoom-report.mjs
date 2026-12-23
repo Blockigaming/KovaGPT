@@ -1,3 +1,4 @@
+import { verifySetting } from "./setting-proof.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { nativeZoom, routes, selected, textSizes, themes } from "./matrix.mjs";
@@ -28,6 +29,16 @@ export function verifyZoomCase(proof, route, env) {
       Math.abs(row.width - config.width / factor) < 2 &&
         Math.abs(row.height - config.height / factor) < 2,
     );
+    verifySetting(row.interaction, route, {
+      methods: ["mouse", "keyboard"],
+      width: row.width,
+      height: row.height,
+      dpr: row.dpr,
+      font: row.font,
+      theme: proof.theme,
+      motion: config.motion,
+      mode: config.forced ? "forced" : "normal",
+    });
     assert.equal(typeof row.mobile, "boolean");
     if (route !== "/" && row.width < 1024) assert.equal(row.mobile, true);
     const states = ["page"];

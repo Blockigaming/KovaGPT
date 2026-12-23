@@ -1,3 +1,4 @@
+import { exerciseSetting } from "../../scripts/public-qa/setting-controls.mjs";
 import { inspectArtwork } from "../../scripts/public-qa/artwork.mjs";
 import { artworkSummary } from "../../scripts/public-qa/coverage.mjs";
 import { checkContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
@@ -55,7 +56,7 @@ for (const [i, route] of routes.entries()) {
   test(
     ["Native zoom", profile, theme, motion, forced ? "forced" : "normal", i + 1, route].join(" "),
     async ({}, info) => {
-      test.setTimeout(180000);
+      test.setTimeout(1200000);
       const context = await chromium.launchPersistentContext("", {
         channel: "chromium",
         headless: true,
@@ -263,7 +264,24 @@ for (const [i, route] of routes.entries()) {
             contrast.push(await checkContrast(page, "keyboard focus", await first.elementHandle()));
             const artwork = await page.evaluate(inspectArtwork);
             const review = artworkSummary(artwork, route);
-            rows.push({ factor, actual, percent, mobile, contrast, artwork, review, ...measured });
+            const interaction = await exerciseSetting(page, route, {
+              methods: ["mouse", "keyboard"],
+              ...measured,
+              theme,
+              motion,
+              mode: forced ? "forced" : "normal",
+            });
+            rows.push({
+              factor,
+              actual,
+              interaction,
+              percent,
+              mobile,
+              contrast,
+              artwork,
+              review,
+              ...measured,
+            });
           }
         }
         expect(rows).toHaveLength(nativeZoom.length * textSizes.length);

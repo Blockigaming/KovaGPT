@@ -59,6 +59,60 @@ test("Every numbered approval has an exact route and both themes", () => {
   assert.equal(new Set(routes).size, 50);
 });
 
+test("All hosted frames and Chromium zoom levels require input, page links and visible selection outcomes", async () => {
+  const { pageLinks } = await import("../../scripts/public-qa/setting-proof.mjs");
+  const { expectedSecondary } = await import("../../scripts/public-qa/secondary-controls.mjs");
+  const jobs = load(read(".github/workflows/public-50-browser.yml")).jobs;
+  const hosts = jobs["platform-review"].strategy.matrix.host;
+  const zoom = jobs["native-zoom"].strategy.matrix;
+  const selections = routes.flatMap((route) => (groups[route] ?? []).flatMap(([, names]) => names));
+  assert.equal(selections.length, 141);
+  assert.equal(routes.flatMap(pageLinks).length, 150);
+  assert.equal(routes.flatMap((route) => expectedSecondary(route, 390)).length, 36);
+  assert.deepEqual(expectedSecondary("/use-cases", 820), [18, 8]);
+  assert.deepEqual(expectedSecondary("/use-cases", 1024), [18, 9]);
+  assert.deepEqual(
+    expectedSecondary("/changelog", 390),
+    [2, 1, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+  );
+  assert.deepEqual(expectedSecondary("/features", 390), [2, 3, 4, 3, 2, 1]);
+  assert.deepEqual(expectedSecondary("/getting-started", 390), [2, 3, 4, 5, 6, 5, 4, 3, 2, 1]);
+  for (const part of ["platform", "zoom"]) {
+    const job = jobs[part === "zoom" ? "native-zoom" : "platform-review"];
+    assert.ok(
+      job.steps.some((step) =>
+        step.run?.includes("node scripts/public-qa/" + part + "-report.mjs"),
+      ),
+    );
+    const runner = read("tests/e2e/public-" + part + "-audit.mjs");
+    const loop = runner.indexOf(
+      part === "zoom" ? "for (const percent of textSizes)" : "for (const mode of browserName",
+    );
+    const interact = runner.indexOf("await exerciseSetting(");
+    const record = runner.indexOf(part === "zoom" ? "rows.push(" : "frames.push(");
+    assert.ok(loop > 0 && loop < interact && interact < record);
+  }
+  let frames = 0,
+    activations = 0;
+  for (const host of hosts)
+    for (const profile of Object.keys(profiles)) {
+      const { touch } = configuration(host.engine + "_standard", profile + "-100", 100);
+      const variants = (host.engine === "chromium" ? 3 : 2) * textSizes.length * themes.length * 2;
+      frames += variants * routes.length;
+      activations += variants * (touch ? 3 : 2) * selections.length;
+    }
+  assert.equal(frames, 532800);
+  assert.equal(activations, 4173600);
+  const zoomVariants =
+    zoom.profile.length *
+    zoom.theme.length *
+    zoom.mode.length *
+    nativeZoom.length *
+    textSizes.length;
+  assert.equal(zoomVariants * routes.length, 108800);
+  assert.equal(zoomVariants * 2 * selections.length, 613632);
+});
+
 test("The actual workflows schedule the full independent product and gate every mode", () => {
   const main = load(read(".github/workflows/public-50-browser.yml")).jobs;
   const called = load(read(".github/workflows/public-50-interactions.yml")).jobs.interactive;

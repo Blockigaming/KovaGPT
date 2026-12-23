@@ -1,3 +1,4 @@
+import { exerciseSetting } from "../../scripts/public-qa/setting-controls.mjs";
 import { exerciseChoices } from "../../scripts/public-qa/platform-choices.mjs";
 import { inspectFrame } from "../../scripts/public-qa/render.mjs";
 import { inspectArtwork } from "../../scripts/public-qa/artwork.mjs";
@@ -29,7 +30,7 @@ for (const [i, route] of routes.entries())
         motion,
       ].join(" ");
       test(title, async ({ browser, browserName }, info) => {
-        test.setTimeout(180000);
+        test.setTimeout(540000);
         expect(browserName).toBe(config.browserName);
         expect(browser.browserType().name()).toBe(browserName);
         const context = await browser.newContext({
@@ -183,7 +184,22 @@ for (const [i, route] of routes.entries())
                 scale: "css",
                 type: "png",
               });
-              frames.push({ percent: pct, mode, ...(await inspectFrame(image, width, height)) });
+              const interaction = await exerciseSetting(page, route, {
+                methods: touch ? ["touch", "mouse", "keyboard"] : ["mouse", "keyboard"],
+                font: size,
+                width,
+                height,
+                dpr,
+                theme,
+                motion,
+                mode,
+              });
+              frames.push({
+                percent: pct,
+                mode,
+                interaction,
+                ...(await inspectFrame(image, width, height)),
+              });
             }
             await page.emulateMedia({
               contrast: "no-preference",
@@ -192,7 +208,7 @@ for (const [i, route] of routes.entries())
           }
           await info.attach("platform-frames", {
             body: Buffer.from(
-              JSON.stringify({ sha: process.env.KOVA_BUILD_SHA, title, frames, brands }),
+              JSON.stringify({ sha: process.env.KOVA_BUILD_SHA, title, base, frames, brands }),
             ),
             contentType: "application/json",
           });

@@ -1,3 +1,4 @@
+import { settingFixture, traceFixture } from "./public-artwork-fixtures.mjs";
 import { artworkFixture } from "./public-artwork-fixtures.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -287,6 +288,16 @@ test("Hosted platform receipts require 200 unique cases at the current commit wi
           ["normal", "more", "forced"].map((mode) => ({
             percent,
             mode,
+            interaction: settingFixture(route, {
+              width: 390,
+              height: 844,
+              dpr: 2,
+              theme,
+              motion,
+              mode,
+              percent,
+              methods: ["touch", "mouse", "keyboard"],
+            }),
             height: 844,
             width: 390,
             max: 210,
@@ -298,6 +309,7 @@ test("Hosted platform receipts require 200 unique cases at the current commit wi
           attachment("platform-frames", {
             sha,
             title,
+            base: 16,
             frames,
             brands: [{ brand: "Microsoft Edge", version: "140" }],
           }),
@@ -305,7 +317,7 @@ test("Hosted platform receipts require 200 unique cases at the current commit wi
         const images = artworkFixture(route);
         const choices = (groups[route] ?? []).flatMap(([selector, names]) =>
           ["touch", "mouse", "keyboard"].flatMap((method) =>
-            names.map((label) => ({ selector, method, label })),
+            names.map((label) => ({ selector, method, label, trace: traceFixture(method) })),
           ),
         );
         attachments.push(
@@ -376,6 +388,30 @@ test("Hosted platform receipts require 200 unique cases at the current commit wi
   };
   verifyPlatform(report, env);
   for (const mutate of [
+    ...[
+      (proof) => delete proof.interaction,
+      (proof) => proof.interaction.choices.pop(),
+      (proof) => (proof.interaction.choices[0].trace.clicked = false),
+      (proof) => (proof.interaction.choices[0].trace.source = "unknown"),
+      (proof) => proof.interaction.choices[0].trace.frames.pop(),
+      (proof) => (proof.interaction.choices[0].trace.frames[1][0] = 10),
+      (proof) => (proof.interaction.choices[0].trace.frames[1][3] = false),
+      (proof) => (proof.interaction.choices[0].trace.frames[1][4] = 12),
+      (proof) => proof.interaction.inputs[0].secondary.pop(),
+      (proof) => (proof.interaction.choices[0] = proof.interaction.choices[1]),
+      (proof) => (proof.interaction.samples[0].font = 16),
+      (proof) => (proof.interaction.samples[1].forced = false),
+      (proof) => proof.interaction.inputs.pop(),
+      (proof) => proof.interaction.inputs[0].links.pop(),
+      (proof) => (proof.interaction.inputs[1].links[0].trusted = false),
+      (proof) => proof.interaction.images.pop(),
+    ].map((change) => (list) => {
+      const items = list.find((s) => s.title.includes(" /features ")).tests[0].results[0]
+        .attachments;
+      const row = JSON.parse(Buffer.from(items[0].body, "base64"));
+      change(row.frames.at(-1));
+      items[0] = attachment("platform-frames", row);
+    }),
     ...[
       (proof) => proof.choices.pop(),
       (proof) => (proof.choices[0] = proof.choices[1]),

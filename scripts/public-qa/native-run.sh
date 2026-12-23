@@ -4,7 +4,7 @@ set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
 tar -xzf preview.tgz
 test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
-node scripts/azure/local-preview.mjs --duration-ms=7200000 > preview.log 2>&1 &
+node scripts/azure/local-preview.mjs --duration-ms=18900000 > preview.log 2>&1 &
 preview=$!
 cleanup() {
   if [[ -n "${driver_pid:-}" ]]; then

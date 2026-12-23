@@ -1,3 +1,4 @@
+import { secondaryControls } from "./secondary-controls.mjs";
 import { inspectArtwork } from "./artwork.mjs";
 import { artworkSummary } from "./coverage.mjs";
 import {
@@ -12,7 +13,7 @@ import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import sharp from "sharp";
-import { themes } from "./matrix.mjs";
+import { themes, textSizes } from "./matrix.mjs";
 import { inspectFrame } from "./render.mjs";
 
 const origin = "http://127.0.0.1:4189";
@@ -429,7 +430,16 @@ export function nativeInput(driver, androidTouch) {
   return { ...driver, click: activate, clickLink: activate };
 }
 
-export async function checkRoute(driver, route, theme, { androidTouch = false } = {}) {
+function measuredFont() {
+  return parseFloat(getComputedStyle(document.documentElement).fontSize);
+}
+
+export async function checkRoute(
+  driver,
+  route,
+  theme,
+  { androidTouch = false, percent = 100 } = {},
+) {
   const taps = [];
   const click = async (selector) => {
     const receipt = androidTouch ? await driver.tap(selector) : await driver.click(selector);
@@ -441,6 +451,32 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
   const path = route.split("#")[0];
   await driver.go(origin + path);
   await wait(driver, renderedPageReady, { path, theme });
+  const settle = async () => {
+    if (!driver.settleLayout) return;
+    await driver.settleLayout();
+    assert.ok(
+      await driver.evaluate(renderedPageReady, { path, theme }),
+      "Page changed before measurement",
+    );
+  };
+  await settle();
+  assert.ok(textSizes.includes(percent));
+  const base = await driver.evaluate(measuredFont);
+  const requested = (base * percent) / 100;
+  // Preserve unmodified default rendering in the 100% pass.
+  if (percent !== 100)
+    await driver.evaluate(
+      (size) => document.documentElement.style.setProperty("font-size", size + "px", "important"),
+      requested,
+    );
+  await wait(
+    driver,
+    (size) =>
+      Math.abs(parseFloat(getComputedStyle(document.documentElement).fontSize) - size) < 0.05 &&
+      document.fonts.status === "loaded",
+    requested,
+  );
+  const start = await driver.evaluate(measuredFont);
   if (route.includes("#compare-plans")) {
     await click(panel + " > summary");
     await wait(
@@ -449,13 +485,7 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
         !!document.querySelector("details[open] .pricing-detail-feature")?.getClientRects().length,
     );
   }
-  if (driver.settleLayout) {
-    await driver.settleLayout();
-    assert.ok(
-      await driver.evaluate(renderedPageReady, { path, theme }),
-      "Page changed before measurement",
-    );
-  }
+  if (percent !== 100 || route.includes("#compare-plans")) await settle();
   const state = await driver.evaluate(() => ({
     url: location.href,
     agent: navigator.userAgent,
@@ -549,6 +579,7 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
     state.actions.push("focus sign-in email");
   }
   await capture();
+  state.secondary = await secondaryControls(input, route, state.width, capture);
   state.nativeGroups = await nativeGroups(input, route, capture);
   if (route.includes("#compare-plans")) {
     await click(panel + " > summary");
@@ -562,6 +593,8 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
   verifyNavigationLinks(state.navigation, route, state.width);
   state.artwork = [...images.values()];
   state.review = artworkSummary(state.artwork, route);
+  state.text = { base, percent, start, end: await driver.evaluate(measuredFont) };
+  assert.ok(Math.abs(state.text.end - requested) < 0.05, "Text size changed during interaction");
   return state;
 }
 
@@ -570,37 +603,53 @@ export async function runNative(driver, target, sha, output = "native-evidence")
   const file = output + "/" + target + ".jsonl";
   writeFileSync(file, "");
   const pages = nativePages(target, Number(process.env.NATIVE_PART ?? 0));
+  const sizes = process.env.NATIVE_PART ? textSizes : [100];
   const passed = new Set(),
     failures = [];
   try {
     await driver.go(origin + "/terms");
     for (const theme of themes) {
       await driver.evaluate((t) => localStorage.setItem("kova-theme-mode", t), theme);
-      for (const [i, route] of pages) {
-        const row = { target, environment: driver.identity, sha, theme, route, page: i + 1 };
-        try {
-          row.state = await checkRoute(driver, route, theme);
-          if (target === "Android") assert.match(row.state.agent, /Android.*Chrome\//);
-          else assert.match(row.state.agent, /Version\/.+Safari\//);
-          if (target !== "Mac") assert.ok(row.state.touch > 0);
-          if (target === "Android") {
-            row.touchState = await checkRoute(driver, route, theme, { androidTouch: true });
-            assert.deepEqual(row.touchState.actions, row.state.actions);
+      for (const percent of sizes)
+        for (const [i, route] of pages) {
+          const row = {
+            target,
+            environment: driver.identity,
+            sha,
+            theme,
+            percent,
+            route,
+            page: i + 1,
+          };
+          try {
+            row.state = await checkRoute(driver, route, theme, { percent });
+            if (target === "Android") assert.match(row.state.agent, /Android.*Chrome\//);
+            else assert.match(row.state.agent, /Version\/.+Safari\//);
+            if (target !== "Mac") assert.ok(row.state.touch > 0);
+            if (target === "Android") {
+              row.touchState = await checkRoute(driver, route, theme, {
+                androidTouch: true,
+                percent,
+              });
+              assert.deepEqual(row.touchState.actions, row.state.actions);
+            }
+            passed.add(theme + " " + percent + " " + route);
+          } catch (error) {
+            row.failure = error.message;
+            failures.push(theme + " " + percent + "% " + route + " " + error.message);
+            console.error(failures.at(-1));
+            const screenshot = await driver.screenshot().catch(() => null);
+            if (screenshot)
+              writeFileSync(
+                output + "/" + target + "-" + theme + "-" + percent + "-" + (i + 1) + ".png",
+                screenshot,
+              );
           }
-          passed.add(theme + " " + route);
-        } catch (error) {
-          row.failure = error.message;
-          failures.push(theme + " " + route + " " + error.message);
-          console.error(failures.at(-1));
-          const screenshot = await driver.screenshot().catch(() => null);
-          if (screenshot)
-            writeFileSync(output + "/" + target + "-" + theme + "-" + (i + 1) + ".png", screenshot);
+          appendFileSync(file, JSON.stringify(row) + "\n");
         }
-        appendFileSync(file, JSON.stringify(row) + "\n");
-      }
     }
     assert.deepEqual(failures, []);
-    assert.equal(passed.size, pages.length * themes.length);
+    assert.equal(passed.size, pages.length * themes.length * sizes.length);
     console.log("Completed", passed.size, "native browser checks for", target);
   } finally {
     await driver.close();

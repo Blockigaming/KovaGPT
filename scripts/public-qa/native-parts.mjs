@@ -1,9 +1,11 @@
+import { expectedSecondary } from "./secondary-controls.mjs";
+import { requireDestinations } from "./setting-proof.mjs";
 import { verifyNavigationLinks } from "./native-navigation.mjs";
 import { artworkSummary } from "./coverage.mjs";
 import { groups, transitions, switchbacks, triples } from "./paths.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { routes, themes } from "./matrix.mjs";
+import { routes, themes, textSizes } from "./matrix.mjs";
 
 export function parts(target) {
   assert.ok(["Mac", "iPhone", "iPad", "Android"].includes(target));
@@ -18,11 +20,26 @@ export function nativePages(target, part) {
   return [...routes.entries()].filter(([i]) => i % count === part - 1);
 }
 
-function verifyState(state, route) {
+function verifyState(state, route, percent) {
+  const { base, start, end } = state.text;
+  assert.equal(state.text.percent, percent);
+  assert.ok(Number.isFinite(base) && base > 0);
+  for (const font of [start, end])
+    assert.ok(
+      Number.isFinite(font) && Math.abs(font - (base * percent) / 100) < 0.05,
+      "Missing or incorrect native text scaling",
+    );
+  assert.ok(state.overflow <= 1);
+  assert.ok(state.width > 0 && state.height > 0 && state.dpr > 0);
+  for (const image of state.artwork) assert.ok(Math.abs(image.dpr - state.dpr) < 0.005);
+
   verifyNavigationLinks(state.navigation, route, state.width);
+  assert.deepEqual(state.secondary, expectedSecondary(route, state.width));
   assert.deepEqual(state.review, artworkSummary(state.artwork, route));
   assert.match(state.image.sha256, /^[a-f0-9]{64}$/);
   assert.ok(Array.isArray(state.nativeControls));
+  requireDestinations(state.nativeControls, route);
+  assert.ok(state.nativeControls.length > 0, "No page controls exercised on " + route);
   for (const item of state.nativeControls) {
     if (item.href !== undefined) {
       assert.ok(
@@ -62,6 +79,7 @@ function verifyState(state, route) {
 export function verifyNative(target, sha, read) {
   assert.match(sha, /^[a-f0-9]{40}$/);
   const seen = new Set();
+  const defaults = new Map();
   for (let part = 1; part <= parts(target); part++) {
     const pages = new Map(nativePages(target, part));
     for (const row of read(part)) {
@@ -71,18 +89,26 @@ export function verifyNative(target, sha, read) {
       assert.equal(row.route, pages.get(row.page - 1));
       assert.ok(themes.includes(row.theme));
       assert.ok(row.state && !("failure" in row));
-      verifyState(row.state, row.route);
+      assert.ok(textSizes.includes(row.percent));
+      const key = row.theme + " " + row.route;
+      const geometry = [row.state.text.base, row.state.width, row.state.dpr];
+      if (!defaults.has(key)) defaults.set(key, geometry);
+      assert.deepEqual(geometry, defaults.get(key), "Native base size changed between scales");
+      verifyState(row.state, row.route, row.percent);
       if (target === "Android") {
         assert.ok(row.touchState);
-        verifyState(row.touchState, row.route);
+        verifyState(row.touchState, row.route, row.percent);
+        assert.deepEqual(row.touchState.text, row.state.text);
+        assert.deepEqual(row.touchState.secondary, row.state.secondary);
         assert.deepEqual(row.touchState.nativeControls, row.state.nativeControls);
       }
-      const key = row.theme + " " + row.route;
-      assert.ok(!seen.has(key), key);
-      seen.add(key);
+      const id = key + " " + row.percent;
+      assert.ok(!seen.has(id), id);
+      seen.add(id);
     }
   }
-  assert.equal(seen.size, 100);
+  assert.equal(defaults.size, 100);
+  assert.equal(seen.size, 400);
 }
 
 if (import.meta.main) {
@@ -91,6 +117,6 @@ if (import.meta.main) {
       const file = `receipts/native-${target}-${part}/native-evidence/${target}.jsonl`;
       return readFileSync(file, "utf8").trim().split("\n").map(JSON.parse);
     });
-    console.log(target, "verified all 100 native results");
+    console.log(target, "verified all 400 native results");
   }
 }

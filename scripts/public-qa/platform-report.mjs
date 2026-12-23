@@ -1,4 +1,4 @@
-import { groups } from "./paths.mjs";
+import { verifyChoices, verifySetting } from "./setting-proof.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { routes, themes, configuration } from "./matrix.mjs";
@@ -16,14 +16,14 @@ function attachment(result, name) {
 export function verifyPlatform(report, env = process.env) {
   const { KOVA_BUILD_SHA: sha, KOVA_CHANNEL: channel, KOVA_PLATFORM: system, MODE, TARGET } = env;
   assert.match(sha, /^[a-f0-9]{40}$/);
-  const { width, height, browserName, touch } = configuration(MODE, TARGET, 100);
+  const { width, height, browserName, touch, dpr } = configuration(MODE, TARGET, 100);
   const expected = new Map();
   for (const [index, route] of routes.entries())
     for (const theme of themes)
       for (const motion of ["standard", "reduced"])
         expected.set(
           [system, channel || browserName, TARGET, index + 1, route, theme, motion].join(" "),
-          { route, motion },
+          { route, motion, theme },
         );
   assert.equal(expected.size, 200);
   assert.deepEqual(report.errors, []);
@@ -50,7 +50,19 @@ export function verifyPlatform(report, env = process.env) {
       visual.frames.map((f) => [f.percent, f.mode]),
       [100, 125, 150, 200].flatMap((pct) => modes.map((m) => [pct, m])),
     );
+    const methods = touch ? ["touch", "mouse", "keyboard"] : ["mouse", "keyboard"];
+    assert.ok(Number.isFinite(visual.base) && visual.base > 0);
     for (const frame of visual.frames) {
+      verifySetting(frame.interaction, row.route, {
+        methods,
+        width,
+        height,
+        dpr,
+        font: (visual.base * frame.percent) / 100,
+        mode: frame.mode,
+        theme: row.theme,
+        motion: row.motion,
+      });
       assert.equal(frame.width, width);
       assert.equal(frame.height, height);
       assert.ok(frame.max - frame.min >= 20);
@@ -60,17 +72,7 @@ export function verifyPlatform(report, env = process.env) {
     assert.equal(proof.sha, sha);
     assert.equal(proof.title, title);
     assert.deepEqual(proof.review, artworkSummary(proof.images, row.route));
-    const methods = touch ? ["touch", "mouse", "keyboard"] : ["mouse", "keyboard"];
-    const required = (groups[row.route] ?? []).flatMap(([selector, names]) =>
-      methods.flatMap((method) => names.map((label) => [selector, method, label])),
-    );
-    assert.deepEqual(
-      proof.choices
-        .map(({ selector, method, label }) => JSON.stringify([selector, method, label]))
-        .sort(),
-      required.map((row) => JSON.stringify(row)).sort(),
-      "Missing, duplicate or unexpected selection on " + title,
-    );
+    verifyChoices(proof.choices, row.route, methods);
     if (row.route === "/features") {
       const art = attachment(result, "features-artwork");
       assert.equal(art.title, title);
