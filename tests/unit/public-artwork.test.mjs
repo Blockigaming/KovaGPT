@@ -2,7 +2,39 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { inspectArtwork } from "../../scripts/public-qa/artwork.mjs";
 import { artworkSummary } from "../../scripts/public-qa/coverage.mjs";
-import { verifyDetail } from "../../scripts/public-qa/image-detail.mjs";
+import {
+  detail,
+  tileDetails,
+  verifyTiles,
+  verifyDetail,
+} from "../../scripts/public-qa/image-detail.mjs";
+
+test("Overview rejects a single blurred or colorless painting even when the whole atlas passes", async () => {
+  const { default: sharp } = await import("sharp");
+  const path = "public/images/overview/editorial-watercolors.avif";
+  const tiles = await tileDetails(path);
+  verifyTiles(tiles);
+  assert.equal(Object.keys(tiles).length, 8);
+  const region = { left: 0, top: 170, width: 512, height: 170 };
+  const damaged = async (change) => {
+    const input = await change(sharp(path).extract(region)).png().toBuffer();
+    return sharp(path)
+      .composite([{ input, left: region.left, top: region.top }])
+      .png()
+      .toBuffer();
+  };
+  const blurred = await damaged((img) => img.blur(2));
+  assert.ok((await detail(blurred)).energy >= 65.465);
+  const soft = await tileDetails(blurred);
+  assert.throws(() => verifyTiles(soft), /Image detail below reference: create/);
+  const gray = await tileDetails(await damaged((img) => img.greyscale()));
+  assert.throws(() => verifyTiles(gray), /Image color below reference: create/);
+  for (const name of Object.keys(tiles)) {
+    const incomplete = structuredClone(tiles);
+    delete incomplete[name];
+    assert.throws(() => verifyTiles(incomplete));
+  }
+});
 
 test("Image evidence distinguishes density shortfalls, fitted images, vector artwork and decode failures", async (t) => {
   const img = {

@@ -1,5 +1,6 @@
 import { inspectFrame } from "../../scripts/public-qa/render.mjs";
 import { mediaEvidence } from "../../scripts/public-qa/browser-media.mjs";
+import { verifyBrand } from "../../scripts/public-qa/coverage.mjs";
 import { expect, test, devices } from "@playwright/test";
 import { configuration, routes, themes } from "../../scripts/public-qa/matrix.mjs";
 import { restoreDisplay, reloadDocument } from "../../scripts/public-qa/display.mjs";
@@ -55,6 +56,7 @@ for (const [i, route] of routes.entries())
           }, theme);
           const page = await context.newPage();
           const errors = [];
+          let brands;
           page.on("pageerror", (err) => errors.push(err.message));
           const path = route.split("#")[0];
           const verify = async () => {
@@ -76,7 +78,10 @@ for (const [i, route] of routes.entries())
               height: innerHeight,
               screen: [screen.width, screen.height],
               agent: navigator.userAgent,
+              brands: navigator.userAgentData?.brands,
             }));
+            verifyBrand(KOVA_CHANNEL || "engine", display.brands);
+            brands = display.brands;
             expect(display.dpr).toBeCloseTo(dpr, 2);
             expect(display).toMatchObject({
               dark: theme === "dark",
@@ -184,7 +189,9 @@ for (const [i, route] of routes.entries())
             });
           }
           await info.attach("platform-frames", {
-            body: Buffer.from(JSON.stringify({ sha: process.env.KOVA_BUILD_SHA, title, frames })),
+            body: Buffer.from(
+              JSON.stringify({ sha: process.env.KOVA_BUILD_SHA, title, frames, brands }),
+            ),
             contentType: "application/json",
           });
           // Start at the first enabled Tab stop regardless of form or menu focus.

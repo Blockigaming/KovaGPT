@@ -81,7 +81,9 @@ jobs:
             test-results/**/*.png
           if-no-files-found: error
           overwrite: true
-          retention-days: 7
+          # The join waits on every target and text size of all four matrices.
+          # Keep early shards for the same period as the derived receipts.
+          retention-days: 45
   part2:
     runs-on: ubuntu-24.04
     timeout-minutes: 355

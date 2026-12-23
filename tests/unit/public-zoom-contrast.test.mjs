@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
+import { checkContrast, interactionContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
 
 function fixture(results) {
   const target = { isConnected: true };
@@ -40,4 +40,60 @@ test("inconclusive colors remain manual and disconnected targets fail", async ()
   });
   target.isConnected = false;
   await assert.rejects(checkContrast(page, "focus", target), /Missing contrast target/);
+});
+
+test("An increased-contrast failure or lost focus blocks the action and restores the original setting", async () => {
+  for (const problem of ["contrast", "focus", "none"]) {
+    let more = false;
+    const target = { isConnected: true, matches: () => false, querySelectorAll: () => [] };
+    const media = (q) => ({ matches: q === "(prefers-contrast: more)" && more });
+    const axe = {
+      version: "4.10.3",
+      run: async () => ({
+        passes: [{ nodes: [{}] }],
+        incomplete: [],
+        violations:
+          more && problem === "contrast"
+            ? [
+                {
+                  nodes: [
+                    { target: ["button"], failureSummary: "insufficient increased contrast" },
+                  ],
+                },
+              ]
+            : [],
+      }),
+    };
+    const page = {
+      emulateMedia: async ({ contrast }) => {
+        more = contrast === "more";
+      },
+      evaluate(fn, arg) {
+        const call = Function(
+          "window",
+          "document",
+          "matchMedia",
+          "arg",
+          "return (" + fn.toString() + ")(arg)",
+        );
+        return call(
+          { axe },
+          { activeElement: more && problem === "focus" ? null : target },
+          media,
+          arg,
+        );
+      },
+    };
+    const result = interactionContrast(page, "focus", target);
+    if (problem === "none") {
+      const scan = await result;
+      assert.equal(scan.state, "focus");
+      assert.deepEqual(scan.more, { state: "focus more", passes: 1, manual: [] });
+    } else
+      await assert.rejects(
+        result,
+        problem === "focus" ? /Lost focus/ : /insufficient increased contrast/,
+      );
+    assert.equal(more, false);
+  }
 });

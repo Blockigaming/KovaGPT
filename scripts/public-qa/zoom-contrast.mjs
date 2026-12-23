@@ -24,3 +24,49 @@ export async function checkContrast(page, state, scope) {
     throw Error(state + " contrast " + JSON.stringify(result.violations));
   return { state, passes: result.passes, manual: result.manual };
 }
+
+// Capture the same live node in its interaction state with increased
+// contrast, then restore the original media preferences before activation.
+export async function interactionContrast(page, state, scope) {
+  const scan = await checkContrast(page, state, scope);
+  const read = (target) => {
+    const node = typeof target === "string" ? document.querySelector(target) : target;
+    if (!node?.isConnected) throw Error("Detached interaction target");
+    return {
+      more: matchMedia("(prefers-contrast: more)").matches,
+      forced: matchMedia("(forced-colors: active)").matches,
+      dark: matchMedia("(prefers-color-scheme: dark)").matches,
+      reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      focused: node === document.activeElement,
+      hovered: node.matches(":hover"),
+      selection: [...node.querySelectorAll("[aria-pressed]")].map((e) =>
+        e.getAttribute("aria-pressed"),
+      ),
+    };
+  };
+  const before = await page.evaluate(read, scope);
+  const verify = async (more) => {
+    const actual = await page.evaluate(read, scope);
+    if (
+      actual.more !== more ||
+      actual.forced !== before.forced ||
+      actual.dark !== before.dark ||
+      actual.reduced !== before.reduced ||
+      (state === "focus" && !actual.focused) ||
+      (state === "hover" && !actual.hovered) ||
+      (state === "selection" &&
+        JSON.stringify(before.selection) !== JSON.stringify(actual.selection))
+    )
+      throw Error("Lost " + state + " during contrast check " + JSON.stringify({ before, actual }));
+  };
+  try {
+    await page.emulateMedia({ contrast: "more" });
+    await verify(true);
+    scan.more = await checkContrast(page, state + " more", scope);
+    await verify(true);
+  } finally {
+    await page.emulateMedia({ contrast: before.more ? "more" : null });
+  }
+  await verify(before.more);
+  return scan;
+}

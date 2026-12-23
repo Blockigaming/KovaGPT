@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { routes, themes, configuration } from "./matrix.mjs";
-import { verifyMedia } from "./coverage.mjs";
+import { verifyBrand, verifyMedia } from "./coverage.mjs";
 
 function attachment(result, name) {
   const items = result.attachments.filter((item) => item.name === name);
@@ -43,6 +43,7 @@ export function verifyPlatform(report, env = process.env) {
     const visual = attachment(result, "platform-frames");
     assert.equal(visual.sha, sha);
     assert.equal(visual.title, title);
+    verifyBrand(channel || "engine", visual.brands);
     const modes = browserName === "chromium" ? ["normal", "more", "forced"] : ["normal", "more"];
     assert.deepEqual(
       visual.frames.map((f) => [f.percent, f.mode]),

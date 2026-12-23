@@ -148,7 +148,35 @@ function walk(size, start, memory) {
   return trail.reverse().slice(1);
 }
 
+export const groupDisclosures = {
+  ".public-example-options": "details.overview-example-disclosure",
+  ".overview-demo-tabs": '[data-product="research"] details.overview-demo-disclosure',
+  ".overview-image-options": '[data-product="create"] details.overview-demo-disclosure',
+};
+
+const planTypes = [[".pricing-plan-switch", ["Individual", "Business & Enterprise"]]];
 export const groups = {
+  "/overview": [
+    [".public-example-options", ["Write", "Learn", "Plan"]],
+    [".overview-demo-tabs", ["Inspect sources", "Try a quiz"]],
+    [".overview-image-options", ["Origami", "Watercolor", "Interior design"]],
+  ],
+  "/features": [
+    [".feature-story-tabs", ["Explore", "Understand", "Create", "Keep going"]],
+    [
+      ".feature-category-rail",
+      [
+        "All",
+        "Think and learn",
+        "Create and communicate",
+        "Make it your workspace",
+        "Work and automation",
+        "Access and control",
+      ],
+    ],
+  ],
+  "/pricing": planTypes,
+  "/pricing#compare-plans": planTypes,
   "/download": [[".download-platforms", ["Mac", "Windows", "iPhone & iPad", "Android"]]],
   "/getting-started": [
     [
@@ -164,7 +192,23 @@ export const groups = {
     ],
     [".gs-categories", ["Writing", "Learning", "Coding", "Research", "Images"]],
   ],
-  "/use-cases": [[".demo .tabs", ["Writing", "Learning", "Coding", "Research", "Planning"]]],
+  "/use-cases": [
+    [".filters", ["All", "Work", "Learning", "Everyday"]],
+    [".demo .tabs", ["Writing", "Learning", "Coding", "Research", "Planning"]],
+  ],
+  "/resources/faq": [
+    [
+      ".kova-faq-cats",
+      [
+        "All questions",
+        "Getting started",
+        "Plans & billing",
+        "Features & models",
+        "Privacy & security",
+        "Help & troubleshooting",
+      ],
+    ],
+  ],
   "/resources/supported-languages": [
     [
       ".lang-list",
@@ -191,6 +235,10 @@ export const groups = {
   ],
   "/features/files": [[".files-example-options", ["Document", "Spreadsheet", "Presentation"]]],
   "/features/projects": [[".projects-example-options", ["Chats", "Files", "Instructions"]]],
+  "/features/library": [
+    [".library-layout", ["Grid view", "List view"]],
+    [".library-filters", ["All", "Chats", "Images", "Files", "Text"]],
+  ],
   "/features/memory": [[".memory-options", ["Memory on", "Memory off", "Temporary chat"]]],
   "/features/personalization": [
     [".personalization-options", ["Concise", "Detailed", "Step by step"]],

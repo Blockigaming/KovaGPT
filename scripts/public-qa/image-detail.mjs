@@ -3,6 +3,65 @@ import sharp from "sharp";
 import { readdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
+const atlas = "images/overview/editorial-watercolors.avif";
+// The atlas has two columns and four rows. Each pair is 90% of that
+// illustration's reference luminance energy and average RGB channel range.
+const tileFloors = {
+  models: [71.188, 59.616],
+  research: [52.37, 20.88],
+  create: [31.28, 61.739],
+  work: [50.928, 42.705],
+  voice: [21.397, 40.599],
+  workspace: [69.912, 28.049],
+  connections: [30.887, 58.058],
+  api: [23.608, 59.801],
+};
+
+export async function tileDetails(source) {
+  const { width: w, height: h } = await sharp(source).metadata();
+  assert.ok(
+    w >= 1024 && h >= 680 && w % 2 === 0 && h % 4 === 0,
+    "Invalid Overview atlas dimensions",
+  );
+  const width = w / 2,
+    height = h / 4;
+  const tiles = {};
+  for (const [i, name] of Object.keys(tileFloors).entries()) {
+    const tile = await sharp(source)
+      .extract({ width, height, left: (i % 2) * width, top: Math.floor(i / 2) * height })
+      .png()
+      .toBuffer();
+    const rgb = await sharp(tile).removeAlpha().toColourspace("srgb").raw().toBuffer();
+    assert.equal(rgb.length, width * height * 3);
+    let range = 0;
+    for (let j = 0; j < rgb.length; j += 3) {
+      const r = rgb[j],
+        g = rgb[j + 1],
+        b = rgb[j + 2];
+      range += Math.max(r, g, b) - Math.min(r, g, b);
+    }
+    tiles[name] = { ...(await detail(tile)), colorRange: range / (width * height) };
+  }
+  return tiles;
+}
+
+export function verifyTiles(tiles) {
+  assert.deepEqual(Object.keys(tiles).sort(), Object.keys(tileFloors).sort());
+  for (const [name, [energy, color]] of Object.entries(tileFloors)) {
+    const tile = tiles[name];
+    assert.ok(tile.width >= 512 && tile.height >= 170, "Resolution reduced: " + name);
+    assert.ok(
+      Number.isFinite(tile.energy) && tile.energy >= energy,
+      "Image detail below reference: " + name,
+    );
+    assert.ok(
+      Number.isFinite(tile.colorRange) && tile.colorRange >= color,
+      "Image color below reference: " + name,
+    );
+    assert.match(tile.pixelHash, /^[a-f0-9]{64}$/);
+  }
+}
+
 // High-frequency luminance energy is a regression indicator, not visual approval.
 export async function detail(source) {
   const {
@@ -30,6 +89,7 @@ export async function inventory(root) {
     const name = path.replace(/^(assets\/.+)-[\w-]{8}(\.[^.]+)$/, "$1$2");
     assert.ok(!rows[name], name);
     rows[name] = await detail(root + "/" + path);
+    if (name === atlas) rows[name].tiles = await tileDetails(root + "/" + path);
   }
   return rows;
 }
@@ -94,6 +154,7 @@ export function verifyDetail(rows) {
     assert.ok(row, "Missing public artwork: " + name);
     assert.ok(row.width >= width && row.height >= height, "Resolution reduced: " + name);
     assert.ok(row.energy >= energy, "Image detail below reference: " + name);
+    if (name === atlas) verifyTiles(row.tiles);
   }
 }
 if (import.meta.main) {

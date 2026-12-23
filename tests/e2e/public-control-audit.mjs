@@ -1,10 +1,10 @@
 import { mediaEvidence } from "../../scripts/public-qa/browser-media.mjs";
 import { inspectArtwork } from "../../scripts/public-qa/artwork.mjs";
 import { captureHandoff } from "../../scripts/public-qa/handoffs.mjs";
-import { checkContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
+import { interactionContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
 import { auditScenarios, imageChat } from "../../scripts/public-qa/interaction-states.mjs";
 import { requiredScenarios, transitions } from "../../scripts/public-qa/paths.mjs";
-import { verifyPaths } from "../../scripts/public-qa/coverage.mjs";
+import { verifyBrand, verifyPaths } from "../../scripts/public-qa/coverage.mjs";
 import { restoreDisplay, reloadDocument } from "../../scripts/public-qa/display.mjs";
 import { test, expect, devices } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -502,7 +502,10 @@ async function verifyEnvironment(page, theme) {
     scale: visualViewport.scale,
     screen: [screen.width, screen.height],
     iphone: /iPhone/.test(navigator.userAgent),
+    brands: navigator.userAgentData?.brands,
   }));
+  if (process.env.KOVA_FULL_CHROME === "true") verifyBrand("chrome", actual.brands);
+  if (process.env.KOVA_FULL_EDGE === "true") verifyBrand("msedge", actual.brands);
   if (pinch !== 1) expect(actual.scale).toBeCloseTo(pinch, 2);
   expect(actual.dpr).toBeCloseTo(dpr, 2);
   expect(actual).toMatchObject({
@@ -1492,12 +1495,20 @@ for (const input of pointers)
                 await el.focus();
                 await expect(el).toBeFocused({ timeout: 1500 });
                 record.focus = true;
-                record.focusContrast = await checkContrast(page, "focus", await el.elementHandle());
+                record.focusContrast = await interactionContrast(
+                  page,
+                  "focus",
+                  await el.elementHandle(),
+                );
               }
               if (step.method === "mouse") {
                 await hover(el);
                 record.hover = true;
-                record.hoverContrast = await checkContrast(page, "hover", await el.elementHandle());
+                record.hoverContrast = await interactionContrast(
+                  page,
+                  "hover",
+                  await el.elementHandle(),
+                );
                 await discover([
                   ...step.chain,
                   {

@@ -17,6 +17,8 @@ function sample(route) {
       return {
         selector,
         names,
+        comparisonRestored: route === "/pricing#compare-plans" ? true : undefined,
+        outputs: names.length ** 2 + sequences.length + 4 * switchbacks(names.length).length + 1,
         returns: switchbacks(names.length),
         pairs: pairs.slice(1).map((_, i) => pairs.slice(i, i + 2)),
         sequences: sequences.slice(2).map((_, i) => sequences.slice(i, i + 3)),
@@ -43,6 +45,7 @@ for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
     verifyNative(target, sha, read);
     for (const key of target === "Android" ? ["state", "touchState"] : ["state"]) {
       for (const mutate of [
+        (s) => s.nativeGroups[0].outputs--,
         (s) => s.nativeGroups[0].sequences.pop(),
         (s) => s.nativeGroups[0].returns.pop(),
         (s) => s.nativeGroups[0].returns[0].reverse().pop(),
@@ -96,6 +99,7 @@ test("Channel totals retain manual and blocked handoffs and contrast evidence", 
       handoffs: 2,
       pinchZooms: 5,
       contrast: { scans: 4, measured: 12, inconclusive: 1, empty: 0 },
+      moreContrast: { scans: 4, measured: 10, inconclusive: 3, empty: 0 },
     };
     const r = {
       channel,
@@ -111,6 +115,7 @@ test("Channel totals retain manual and blocked handoffs and contrast evidence", 
     assert.equal(totals.actions, 8);
     assert.equal(totals.handoffs, 2);
     assert.deepEqual(totals.contrast, row.contrast);
+    assert.deepEqual(totals.moreContrast, row.moreContrast);
     assert.equal(totals.pinchZooms, 5);
     assert.ok(manual.has(channel + " manual"));
     assert.ok(blocked.has(channel + " blocked"));

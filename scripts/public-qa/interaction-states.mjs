@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { methodsFor } from "./matrix.mjs";
+import { groupOutput, sharedOutputs } from "./group-output.mjs";
 import {
+  groupDisclosures,
   groups,
   transitions,
   switchbacks,
@@ -10,7 +12,7 @@ import {
   faqTopics,
   mainTargets,
 } from "./paths.mjs";
-import { checkContrast } from "./zoom-contrast.mjs";
+import { interactionContrast } from "./zoom-contrast.mjs";
 import { overviewHandoffs } from "./handoffs.mjs";
 import { connectorExamples } from "./examples.mjs";
 
@@ -35,6 +37,14 @@ const hints = {
 };
 
 async function preview(page, route, selector, index, label) {
+  if (sharedOutputs.has(selector)) {
+    await expect
+      .poll(() => page.evaluate(groupOutput, { selector, index, label }), {
+        message: route + " " + selector + " should show " + label,
+      })
+      .toBe(true);
+    return;
+  }
   const at = (s) => page.locator(s);
   const title = async (s, expected) => {
     await expect(at(s)).toBeVisible();
@@ -180,6 +190,12 @@ async function preview(page, route, selector, index, label) {
 
 export async function switches(page, route, method, choose, record) {
   for (const [selector, names] of groups[route] ?? []) {
+    const disclosure = groupDisclosures[selector] && page.locator(groupDisclosures[selector]);
+    const closed = disclosure && !(await disclosure.evaluate((el) => el.open));
+    if (closed) {
+      await choose(disclosure.locator(":scope > summary"), method);
+      await expect(disclosure).toHaveJSProperty("open", true);
+    }
     const buttons = page.locator(selector).locator("button[aria-pressed]");
     await expect(buttons).toHaveCount(names.length);
     const active = () =>
@@ -192,7 +208,15 @@ export async function switches(page, route, method, choose, record) {
       const button = buttons.nth(i);
       if (selector === ".lang-list" || selector === ".download-platforms")
         await expect(button.locator("span").filter({ hasText: name }).first()).toHaveText(name);
-      else await expect(button).toHaveAccessibleName(name);
+      else if (selector === ".kova-faq-cats") {
+        // The compact category rail hides the count from the accessibility tree.
+        const count = button.locator(".kova-faq-num");
+        const expectedCount = String([23, 5, 5, 5, 4, 4][i]);
+        await expect(count).toHaveText(expectedCount);
+        await expect(button).toHaveAccessibleName(
+          (await count.isVisible()) ? name + " " + expectedCount : name,
+        );
+      } else await expect(button).toHaveAccessibleName(name);
     }
     let from = start[0];
     await preview(page, route, selector, from, names[from]);
@@ -208,7 +232,7 @@ export async function switches(page, route, method, choose, record) {
       await select(to);
       record("transition", JSON.stringify([selector, names[from], names[to]]));
       if (!scanned.has(to)) {
-        const contrast = await checkContrast(page, "selection", selector);
+        const contrast = await interactionContrast(page, "selection", selector);
         await expect.poll(active).toEqual([to]);
         record("selection-contrast", JSON.stringify([selector, names[to]]), { contrast });
         scanned.add(to);
@@ -236,6 +260,19 @@ export async function switches(page, route, method, choose, record) {
     }
     await select(start[0]);
     expect(await active()).toEqual(start);
+    if (closed) {
+      await choose(disclosure.locator(":scope > summary"), method);
+      await expect(disclosure).toHaveJSProperty("open", false);
+    }
+    if (route === "/pricing#compare-plans") {
+      // The business panel unmounts the individual-plan comparison.
+      // Enter the expanded state again through the actual disclosure.
+      const compare = page.locator("details.pricing-detailed-comparison");
+      if (!(await compare.evaluate((el) => el.open)))
+        await choose(compare.locator(":scope > summary"), method);
+      await expect(compare).toHaveJSProperty("open", true);
+      await expect(compare.locator(".pricing-detail-feature").first()).toBeVisible();
+    }
   }
 }
 

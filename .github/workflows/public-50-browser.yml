@@ -384,9 +384,22 @@ jobs:
           overwrite: true
           retention-days: 45
 
-  # Eight 38-target matrices and eight 35-target magnified touch matrices.
-  # Four text sizes each, one job at a time per matrix. A job checks all
-  # 50 states in both themes using the exact same preview and test suite.
+  # Also run the full control suite with the OS palette override in both
+  # branded channels. The frame-only checks do not exercise those controls.
+  branded-forced:
+    needs: interaction-build
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [chrome, msedge]
+        motion: [standard, reduced]
+        group: [targets, pinch_a, pinch_b]
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: ${{ matrix.channel == 'chrome' }}
+      edge: ${{ matrix.channel == 'msedge' }}
+      mode: forced_${{ matrix.motion }}
+      targets: ${{ needs.interaction-build.outputs[matrix.group] }}
   edge_standard:
     needs: interaction-build
     uses: ./.github/workflows/public-50-interactions.yml
@@ -918,6 +931,7 @@ jobs:
       - forced_standard_pinch_b
       - forced_reduced_pinch_a
       - forced_reduced_pinch_b
+      - branded-forced
       - platform-review
       - screen-reader
       - native-browser
@@ -956,7 +970,7 @@ jobs:
         with:
           pattern: edge-controls-*
           path: edge-evidence
-      - name: Reconcile Edge and Chrome plus all 467200 page and input reviews and list outstanding handoffs
+      - name: Reconcile 467200 engine and 691200 branded reviews and list outstanding handoffs
         if: ${{ !cancelled() }}
         run: node scripts/public-qa/coverage.mjs reconcile
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

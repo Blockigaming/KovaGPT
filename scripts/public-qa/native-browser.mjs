@@ -539,6 +539,11 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
     await wait(driver, (s) => document.activeElement === document.querySelector(s), email);
     state.actions.push("focus sign-in email");
   }
+  const input =
+    driver.identity.requested || driver.identity.browser === "Chrome"
+      ? nativeInput(driver, androidTouch)
+      : null;
+  if (input) state.nativeGroups = await nativeGroups(input, route);
   if (route.includes("#compare-plans")) {
     await click(panel + " > summary");
     await wait(driver, (s) => !document.querySelector(s).open, panel);
@@ -546,11 +551,7 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
   }
   if (androidTouch) verifyAndroidTaps(route, state);
   else if (driver.identity.requested?.["safari:useSimulator"]) verifyMobileTaps(route, state);
-  if (driver.identity.requested || driver.identity.browser === "Chrome") {
-    const input = nativeInput(driver, androidTouch);
-    state.nativeGroups = await nativeGroups(input, route);
-    state.nativeControls = await nativeControls(input);
-  }
+  if (input) state.nativeControls = await nativeControls(input);
   return state;
 }
 

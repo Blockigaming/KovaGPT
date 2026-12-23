@@ -4,9 +4,118 @@ import sharp from "sharp";
 import { readFileSync } from "node:fs";
 import { load } from "js-yaml";
 import { assetPath, compareDownload, presets } from "../../scripts/public-qa/browser-media.mjs";
-import { verifyMedia } from "../../scripts/public-qa/coverage.mjs";
+import {
+  brandedConfigurations,
+  verifyBrand,
+  verifyMedia,
+} from "../../scripts/public-qa/coverage.mjs";
 import { requiredScenarios, switchbacks, groups } from "../../scripts/public-qa/paths.mjs";
-import { pointers, allConfigurations } from "../../scripts/public-qa/matrix.mjs";
+import { sharedOutputs } from "../../scripts/public-qa/group-output.mjs";
+import {
+  pointers,
+  allConfigurations,
+  targets,
+  pinchGroups,
+  textSizes,
+} from "../../scripts/public-qa/matrix.mjs";
+
+test("Branded forced colors require every ordinary target, pinch, motion and font scale", () => {
+  const { jobs } = load(readFileSync(".github/workflows/public-50-browser.yml", "utf8"));
+  const job = jobs["branded-forced"];
+  assert.equal(job.uses, "./.github/workflows/public-50-interactions.yml");
+  assert.equal(job.needs, "interaction-build");
+  assert.ok(jobs["interaction-coverage"].needs.includes("branded-forced"));
+  assert.equal(job.strategy["fail-fast"], false);
+  const { channel, motion, group } = job.strategy.matrix;
+  assert.deepEqual(channel, ["chrome", "msedge"]);
+  assert.deepEqual(motion, ["standard", "reduced"]);
+  assert.deepEqual(group, ["targets", "pinch_a", "pinch_b"]);
+  assert.deepEqual(job.with, {
+    chrome: "${{ matrix.channel == 'chrome' }}",
+    edge: "${{ matrix.channel == 'msedge' }}",
+    mode: "forced_${{ matrix.motion }}",
+    targets: "${{ needs.interaction-build.outputs[matrix.group] }}",
+  });
+  const configs = allConfigurations();
+  const full = brandedConfigurations(configs);
+  assert.equal(full.length, 1728);
+  const keys = full.filter((c) => c.forced).map((c) => c.key);
+  const plan = motion.flatMap((m) =>
+    group.flatMap((g) =>
+      ({ targets, ...pinchGroups })[g].flatMap((t) =>
+        textSizes.map((size) => "forced_" + m + "-" + t + "-" + size),
+      ),
+    ),
+  );
+  assert.deepEqual(keys.sort(), plan.sort());
+  assert.throws(() => brandedConfigurations(configs.filter((c) => c.key !== keys[0])));
+  const dup = configs.find((c) => c.key === keys[1]);
+  assert.throws(() => brandedConfigurations(configs.map((c) => (c.key === keys[0] ? dup : c))));
+});
+
+test("All four matrices preserve their early reports until reconciliation", () => {
+  const { jobs } = load(readFileSync(".github/workflows/public-50-interactions.yml", "utf8"));
+  assert.deepEqual(jobs.interactive.needs, ["part1", "part2", "part3", "part4"]);
+  for (const name of jobs.interactive.needs) {
+    const upload = jobs[name].steps.find((step) => step.with?.name?.startsWith("shard-"));
+    assert.ok(upload.with["retention-days"] >= 35);
+    assert.equal(upload.with["if-no-files-found"], "error");
+  }
+});
+
+test("Ordered paths include nested examples, directory filters, both plan states and both Library selectors", () => {
+  const expected = {
+    "/overview": [".public-example-options", ".overview-demo-tabs", ".overview-image-options"],
+    "/features": [".feature-story-tabs", ".feature-category-rail"],
+    "/pricing": [".pricing-plan-switch"],
+    "/pricing#compare-plans": [".pricing-plan-switch"],
+    "/use-cases": [".filters"],
+    "/resources/faq": [".kova-faq-cats"],
+    "/features/library": [".library-layout", ".library-filters"],
+  };
+  for (const [route, selectors] of Object.entries(expected))
+    assert.deepEqual(
+      groups[route].filter(([key]) => sharedOutputs.has(key)).map(([key]) => key),
+      selectors,
+    );
+  const sizes = Object.values(groups)
+    .flat()
+    .map(([, names]) => names.length);
+  assert.equal(sizes.length, 39);
+  for (const [power, min] of [
+    [1, 141],
+    [2, 579],
+    [3, 2721],
+  ])
+    assert.equal(
+      sizes.reduce((total, n) => total + n ** power, 0),
+      min,
+    );
+  assert.equal(
+    sizes.reduce((total, n) => total + switchbacks(n).length, 0),
+    438,
+  );
+});
+
+test("An engine receipt or the opposite branded browser cannot satisfy a branded job", () => {
+  const engine = { brand: "Chromium", version: "140" };
+  const chrome = { brand: "Google Chrome", version: "140" };
+  const edge = { brand: "Microsoft Edge", version: "140" };
+  for (const [channel, expected, other] of [
+    ["chrome", chrome, edge],
+    ["msedge", edge, chrome],
+  ]) {
+    verifyBrand(channel, [engine, expected]);
+    for (const invalid of [
+      undefined,
+      [engine],
+      [other],
+      [expected, other],
+      [{ ...expected, version: "" }],
+    ])
+      assert.throws(() => verifyBrand(channel, invalid));
+  }
+});
 
 test("Local downloads must match the selected file, name, dimensions and bytes", async () => {
   const url = "http://127.0.0.1:4189/assets/origami-i_Y4q8.jpg";
@@ -56,7 +165,15 @@ test("Every configuration requires all three media input paths and complete rece
       bytes: 31807,
       digest: "a".repeat(64),
     },
-    replay: { frames: 101, partial: 100, reduced: false, interrupted: true, length: 123 },
+    replay: {
+      frames: 101,
+      partial: 100,
+      reduced: false,
+      interrupted: true,
+      length: 123,
+      feedback: false,
+      drift: 0,
+    },
   };
   verifyMedia(fixture, "standard");
   assert.throws(() => verifyMedia(fixture, "reduced"));
@@ -64,11 +181,17 @@ test("Every configuration requires all three media input paths and complete rece
     (x) => x.downloads.pop(),
     (x) => x.downloads.reverse(),
     (x) => (x.downloads[1].pixels = x.downloads[0].pixels),
+    // WebKit can defer a seek-to-zero at EOF into the next play.
+    (x) =>
+      (x.playback.events = ["playing", "seeked", "pause", "playing", "seeked", "pause", "ended"]),
+    (x) => x.playback.events.splice(4, 0, "seeked"),
     (x) => x.playback.events.splice(2, 1),
     (x) => x.playback.events.splice(1, 1),
     (x) => x.playback.events.pop(),
     (x) => (x.playback.digest = "wrong"),
     (x) => (x.replay.partial = 0),
+    (x) => (x.replay.drift = 10),
+    (x) => (x.replay.drift = undefined),
     (x) => (x.replay.interrupted = false),
   ]) {
     const bad = structuredClone(fixture);
@@ -77,6 +200,8 @@ test("Every configuration requires all three media input paths and complete rece
   }
   const reduced = structuredClone(fixture);
   Object.assign(reduced.replay, { frames: 3, partial: 0, reduced: true, interrupted: false });
+  assert.throws(() => verifyMedia(reduced, "reduced"));
+  reduced.replay.feedback = true;
   verifyMedia(reduced, "reduced");
   reduced.replay.partial = 1;
   assert.throws(() => verifyMedia(reduced, "reduced"));
@@ -157,7 +282,14 @@ test("Hosted platform receipts require 200 unique cases at the current commit wi
             sha256: "f".repeat(64),
           })),
         );
-        const attachments = [attachment("platform-frames", { sha, title, frames })];
+        const attachments = [
+          attachment("platform-frames", {
+            sha,
+            title,
+            frames,
+            brands: [{ brand: "Microsoft Edge", version: "140" }],
+          }),
+        ];
         const reduced = motion === "reduced";
         if (route === "/overview")
           attachments.push(
@@ -184,6 +316,8 @@ test("Hosted platform receipts require 200 unique cases at the current commit wi
                   partial: reduced ? 0 : 100,
                   reduced,
                   interrupted: !reduced,
+                  feedback: reduced,
+                  drift: 0,
                   length: 123,
                 },
               })),
@@ -213,6 +347,12 @@ test("Hosted platform receipts require 200 unique cases at the current commit wi
     (list) => list[0].tests[0].results[0].attachments.pop(),
     (list) =>
       list.find((s) => s.title.includes("/overview ")).tests[0].results[0].attachments.pop(),
+    (list) => {
+      const items = list[0].tests[0].results[0].attachments;
+      const row = JSON.parse(Buffer.from(items[0].body, "base64"));
+      row.brands = [{ brand: "Chromium", version: "140" }];
+      items[0] = attachment("platform-frames", row);
+    },
     (list) => {
       const items = list[0].tests[0].results[0].attachments;
       const row = JSON.parse(Buffer.from(items[0].body, "base64"));

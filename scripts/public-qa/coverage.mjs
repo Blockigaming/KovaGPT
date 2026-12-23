@@ -178,9 +178,13 @@ export function verifyHelpPagination(items, method) {
 
 // Preserve every inconclusive measurement in the detailed report and
 // propagate its count to the final receipt. An empty scope is not a pass.
-export function contrastEvidence(actions) {
+export function contrastEvidence(actions, increased = false) {
   const counts = { scans: 0, measured: 0, inconclusive: 0, empty: 0 };
   const add = (scan, state) => {
+    if (increased) {
+      scan = scan?.more;
+      state += " more";
+    }
     assert.equal(scan?.state, state, "Missing " + state + " contrast evidence");
     assert.ok(Number.isSafeInteger(scan.passes) && scan.passes >= 0);
     assert.ok(Array.isArray(scan.manual));
@@ -304,6 +308,7 @@ export function verifyPage(r, sha, config, route, theme, input) {
   assert.equal(r.actions.length, r.discovered + r.specialActions);
   assert.ok(r.actions.every((a) => a.completed === true && a.kind));
   contrastEvidence(r.actions);
+  contrastEvidence(r.actions, true);
   for (const a of r.actions.slice(0, r.specialActions)) {
     if (a.kind !== "example-handoff") continue;
     const [product, target] = JSON.parse(a.key);
@@ -379,17 +384,7 @@ export function verifyPage(r, sha, config, route, theme, input) {
   }
 }
 
-export function verifyMedia({ downloads, playback, replay }, motion) {
-  assert.deepEqual(
-    downloads.map((x) => x.label),
-    ["Origami", "Watercolor", "Interior design"],
-  );
-  for (const item of downloads) {
-    assert.match(item.sha256, /^[a-f0-9]{64}$/);
-    assert.match(item.pixels, /^[a-f0-9]{64}$/);
-    assert.ok(item.bytes > 4);
-  }
-  assert.equal(new Set(downloads.map((x) => x.pixels)).size, 3);
+export function verifyPlayback(playback) {
   assert.match(playback.digest, /^[a-f0-9]{64}$/);
   assert.ok(
     playback.bytes > 0 &&
@@ -404,11 +399,27 @@ export function verifyMedia({ downloads, playback, replay }, motion) {
     playback.events.indexOf("pause") > 0 &&
       playback.events.indexOf("pause") < playback.events.indexOf("seeked"),
   );
+}
+
+export function verifyMedia({ downloads, playback, replay }, motion) {
+  assert.deepEqual(
+    downloads.map((x) => x.label),
+    ["Origami", "Watercolor", "Interior design"],
+  );
+  for (const item of downloads) {
+    assert.match(item.sha256, /^[a-f0-9]{64}$/);
+    assert.match(item.pixels, /^[a-f0-9]{64}$/);
+    assert.ok(item.bytes > 4);
+  }
+  assert.equal(new Set(downloads.map((x) => x.pixels)).size, 3);
+  verifyPlayback(playback);
   assert.equal(replay.reduced, motion === "reduced");
   assert.ok(replay.length > 0 && replay.frames >= 3 && replay.partial < replay.frames);
   assert.equal(replay.interrupted, !replay.reduced);
+  assert.equal(replay.feedback, replay.reduced);
+  assert.ok(Number.isFinite(replay.drift) && replay.drift >= 0 && replay.drift <= 1);
   if (replay.reduced) assert.equal(replay.partial, 0);
-  else assert.ok(replay.partial > 0);
+  else assert.ok(replay.partial >= 2);
 }
 
 export function verifyDestinations(d, sha, config) {
@@ -430,7 +441,45 @@ export function verifyDestinations(d, sha, config) {
 }
 
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
+// A run label or a Chrome/ user-agent substring cannot distinguish Edge,
+// Chrome and Chromium. Require the branded browser's own client hints.
+export function verifyBrand(channel, brands) {
+  if (channel === "engine") return;
+  assert.ok(["chrome", "msedge"].includes(channel));
+  const expected = channel === "chrome" ? "Google Chrome" : "Microsoft Edge";
+  assert.ok(Array.isArray(brands), "Missing browser identity");
+  const selected = brands.filter((b) => ["Google Chrome", "Microsoft Edge"].includes(b.brand));
+  assert.deepEqual(
+    selected.map((b) => b.brand),
+    [expected],
+  );
+  assert.match(selected[0].version, /^[1-9][0-9]*$/);
+}
+
+export function brandedConfigurations(configs) {
+  const all = configs.filter((c) => c.browserName === "chromium");
+  const standard = all.filter((c) => !c.forced);
+  const forced = all.filter((c) => c.forced);
+  assert.equal(standard.length, 864);
+  assert.equal(forced.length, 864);
+  for (const list of [standard, forced]) {
+    assert.equal(list.length * pages.length, 172800);
+    assert.equal(new Set(list.map((c) => c.key)).size, list.length);
+  }
+  exact(
+    forced.map((c) => c.key),
+    standard.map((c) => c.key.replace(/^chromium_/, "forced_")),
+  );
+  return all;
+}
+
 function collect(sha, config) {
+  const channel =
+    process.env.KOVA_FULL_EDGE === "true"
+      ? "msedge"
+      : process.env.KOVA_FULL_CHROME === "true"
+        ? "chrome"
+        : "engine";
   verifyPlaywright(read("control-results.json"));
   const dir = "public-interactions/";
   exact(readdirSync(dir), [...pages.map((p) => p.file), "destinations.json"]);
@@ -443,6 +492,7 @@ function collect(sha, config) {
   const cases = pages.map(({ route, theme, file, input }) => {
     const r = read(dir + file);
     verifyPage(r, sha, config, route, theme, input);
+    verifyBrand(channel, r.environment.brands);
     for (const a of r.actions) {
       if (a.expected) manual.add(route + " -> " + a.expected + " -> " + a.destination);
       if (a.manual) manual.add(route + " -> " + a.destination);
@@ -455,6 +505,7 @@ function collect(sha, config) {
       route,
       theme,
       input,
+      ...(channel === "engine" ? {} : { brands: r.environment.brands }),
       artwork,
       outsideDismissal: r.outsideDismissal,
       skipToMenu: r.skipToMenu,
@@ -477,16 +528,12 @@ function collect(sha, config) {
       disabled: r.disabled.length,
       handoffs: r.actions.filter((a) => a.manual).length,
       contrast: contrastEvidence(r.actions),
+      moreContrast: contrastEvidence(r.actions, true),
       actionIds: r.actionIds,
     };
   });
   const receipt = {
-    channel:
-      process.env.KOVA_FULL_EDGE === "true"
-        ? "msedge"
-        : process.env.KOVA_FULL_CHROME === "true"
-          ? "chrome"
-          : "engine",
+    channel,
     sha,
     config,
     cases,
@@ -510,6 +557,7 @@ export function verifyReceipt(r, sha, config) {
     pages.map((p) => p.route + " " + p.theme + " " + p.input),
   );
   for (const c of r.cases) {
+    verifyBrand(r.channel, c.brands);
     assert.ok(Number.isSafeInteger(c.artwork.checked) && c.artwork.checked >= 0);
     assert.ok(
       Array.isArray(c.artwork.shortfalls) && c.artwork.shortfalls.length <= c.artwork.checked,
@@ -533,12 +581,15 @@ export function verifyReceipt(r, sha, config) {
         ? methodsFor(config, c.input).length
         : 0);
     assert.ok(c.handoffs >= minimumHandoffs && c.handoffs <= c.actions);
-    for (const key of ["scans", "measured", "inconclusive", "empty"])
-      assert.ok(Number.isSafeInteger(c.contrast[key]) && c.contrast[key] >= 0);
-    // Every page has a focused skip link in addition to the selection scans.
-    assert.ok(c.contrast.scans > required.filter(([, k]) => k === "selection-contrast").length);
-    assert.ok(c.contrast.empty <= c.contrast.scans);
-    assert.ok(c.contrast.measured + c.contrast.inconclusive + c.contrast.empty >= c.contrast.scans);
+    for (const counts of [c.contrast, c.moreContrast]) {
+      for (const key of ["scans", "measured", "inconclusive", "empty"])
+        assert.ok(Number.isSafeInteger(counts[key]) && counts[key] >= 0);
+      // Every page has a focused skip link in addition to the selection scans.
+      assert.ok(counts.scans > required.filter(([, k]) => k === "selection-contrast").length);
+      assert.ok(counts.empty <= counts.scans);
+      assert.ok(counts.measured + counts.inconclusive + counts.empty >= counts.scans);
+    }
+    assert.equal(c.contrast.scans, c.moreContrast.scans);
     assert.equal(c.scenarios, scenarios);
     assert.ok(
       Number.isSafeInteger(c.actions) &&
@@ -576,6 +627,7 @@ export function reviewTotals() {
     fixtureTests: 0,
     pinchZooms: 0,
     contrast: { scans: 0, measured: 0, inconclusive: 0, empty: 0 },
+    moreContrast: { scans: 0, measured: 0, inconclusive: 0, empty: 0 },
   };
 }
 
@@ -591,6 +643,7 @@ export function includeReview(totals, r, manual, blocked, channel) {
     for (const k of ["actions", "scenarios", "handoffs", "disabled", "pinchZooms"])
       totals[k] += row[k];
     for (const k of Object.keys(totals.contrast)) totals.contrast[k] += row.contrast[k];
+    for (const k of Object.keys(totals.moreContrast)) totals.moreContrast[k] += row.moreContrast[k];
   }
   for (const x of r.manual) manual.add(x);
   for (const x of r.blocked) blocked.add(x);
@@ -617,7 +670,7 @@ function reconcile(sha) {
       errors.push(c.key + " " + e.message.slice(0, 200));
     }
   }
-  const chrome = configs.filter((c) => c.browserName === "chromium" && !c.forced);
+  const chrome = brandedConfigurations(configs);
   totals.chromeStates = 0;
   try {
     exact(
@@ -638,8 +691,8 @@ function reconcile(sha) {
       errors.push("Chrome " + c.key + " " + e.message.slice(0, 200));
     }
   }
-  assert.equal(chrome.length, 864);
-  if (totals.chromeStates !== 172800) errors.push("Incomplete Chrome reviews");
+  assert.equal(chrome.length, 1728);
+  if (totals.chromeStates !== 345600) errors.push("Incomplete Chrome reviews");
   totals.edgeStates = 0;
   try {
     exact(
@@ -660,8 +713,8 @@ function reconcile(sha) {
       errors.push("Edge " + c.key + " " + e.message.slice(0, 200));
     }
   }
-  assert.equal(chrome.length, 864);
-  if (totals.edgeStates !== 172800) errors.push("Incomplete Edge reviews");
+  assert.equal(chrome.length, 1728);
+  if (totals.edgeStates !== 345600) errors.push("Incomplete Edge reviews");
   for (const [channel, reviews] of Object.entries(branded)) {
     const expected = chrome.filter((c) => c.touch && c.pinch === 100).length * 500;
     if (reviews.pinchZooms !== expected) errors.push(channel + " incomplete pinch checks");
@@ -680,9 +733,9 @@ function reconcile(sha) {
     configs.length * pages.length +
     " engine reviews plus " +
     totals.chromeStates +
-    "/172800 Google Chrome reviews plus " +
+    "/345600 Google Chrome reviews plus " +
     totals.edgeStates +
-    "/172800 Microsoft Edge reviews at " +
+    "/345600 Microsoft Edge reviews at " +
     sha +
     ". " +
     totals.actions +
@@ -697,6 +750,12 @@ function reconcile(sha) {
     " inconclusive nodes and " +
     totals.contrast.empty +
     " scans without applicable text. " +
+    totals.moreContrast.scans +
+    " increased-contrast checks measured " +
+    totals.moreContrast.measured +
+    " nodes with " +
+    totals.moreContrast.inconclusive +
+    " inconclusive nodes. " +
     totals.pinchZooms +
     " mobile visual zoom and focus checks. " +
     totals.visits +
@@ -715,7 +774,11 @@ function reconcile(sha) {
           reviews.contrast.measured +
           " measured and " +
           reviews.contrast.inconclusive +
-          " inconclusive contrast nodes. ",
+          " inconclusive contrast nodes, " +
+          reviews.moreContrast.scans +
+          " increased-contrast scans with " +
+          reviews.moreContrast.inconclusive +
+          " inconclusive nodes. ",
       )
       .join("") +
     errors.length +

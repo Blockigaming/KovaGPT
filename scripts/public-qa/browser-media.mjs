@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
+import { verifyPlayback } from "./coverage.mjs";
 import { expect } from "@playwright/test";
 
 const origin = "http://127.0.0.1:4189";
@@ -130,8 +131,11 @@ export async function samplePlayback(page, activate) {
     const decoded = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(buffer);
     if (!decoded.getChannelData(0).some((v) => Math.abs(v) > 0.01)) throw Error("Silent sample");
     const events = [];
+    const recording = new AbortController();
+    if (!a.paused || a.seeking || a.currentTime !== 0)
+      throw Error("Sample did not start in a clean state");
     for (const name of ["playing", "pause", "seeked", "ended"])
-      a.addEventListener(name, () => events.push(name));
+      a.addEventListener(name, () => events.push(name), { signal: recording.signal });
     const until = (event) =>
       new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(Error("No audio " + event)), 10000);
@@ -149,7 +153,9 @@ export async function samplePlayback(page, activate) {
     try {
       await a.play();
       while (!a.currentTime) await until("timeupdate");
+      const paused = until("pause");
       a.pause();
+      await paused;
       if (!a.paused || a.ended || a.currentTime <= 0) throw Error("Could not pause playing audio");
       const seeked = until("seeked");
       a.currentTime = a.duration / 2;
@@ -160,8 +166,11 @@ export async function samplePlayback(page, activate) {
       if (!a.ended || a.error || a.currentSrc !== src) throw Error("Playback failed");
       return { events, duration: a.duration, decoded: decoded.duration, bytes, digest };
     } finally {
+      recording.abort();
       a.pause();
-      a.currentTime = 0;
+      // A seek to zero at EOF is deferred until the next play in WebKit.
+      // Reset the element on the same verified blob without scheduling a seek.
+      a.load();
       a.muted = original;
     }
   });
@@ -169,6 +178,8 @@ export async function samplePlayback(page, activate) {
   assert.ok(result.duration > 0 && Math.abs(result.duration - result.decoded) < 0.2);
   assert.equal(result.events.filter((e) => e === "playing").length, 2);
   for (const event of ["pause", "seeked", "ended"]) assert.ok(result.events.includes(event));
+  // Fail the individual browser case as soon as the receipt is invalid.
+  verifyPlayback(result);
   await close();
   return result;
 }
@@ -195,6 +206,8 @@ export async function replayExample(page, activate) {
   assert.ok(expected?.trim().length);
   const replay = root.getByRole("button", { name: "Replay example", exact: true });
   const finish = root.getByRole("button", { name: "Finish example", exact: true });
+  const status = root.locator(".overview-replay-footer small [role=status]");
+  const previous = await status.textContent();
   const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   await replay.evaluate((button, expected) => {
     const root = button.closest(".overview-replay");
@@ -209,10 +222,17 @@ export async function replayExample(page, activate) {
           const text = root.querySelector(".overview-replay-text");
           const partial = text?.getAttribute("aria-hidden") === "true";
           const value = text?.textContent;
+          const finish = root.querySelector(".overview-replay-actions button:nth-of-type(2)");
+          const pos = finish?.getBoundingClientRect();
+          const anchor = root.getBoundingClientRect();
           state.frames.push({
             partial,
             count: value?.length,
             prefix: typeof value === "string" && expected.startsWith(value),
+            position:
+              pos && pos.width > 0 && pos.height > 0
+                ? [pos.left - anchor.left, pos.top - anchor.top]
+                : null,
           });
           if ((!partial && state.frames.length >= 3) || performance.now() - start > 6000)
             state.done = true;
@@ -242,11 +262,44 @@ export async function replayExample(page, activate) {
   await expect(text).toHaveText(expected);
   await expect(copy).toBeVisible();
   await expect(finish).toHaveCount(0);
-  if (!reduced) {
+  let interrupted = false;
+  let feedback = false;
+  let drift = 0;
+  if (reduced) {
+    await expect(status).toHaveAttribute("aria-atomic", "true");
+    await expect(status).toBeVisible();
+    await expect(status.locator(".sr-only")).toHaveText(expected);
+    const current = await status.textContent();
+    assert.notEqual(current, previous, "Instant replay must update the live region each time");
+    assert.match(current.trim(), /^Example replayed( \d+ times)?\./);
+    feedback = true;
+  } else {
+    assert.ok(partial.length >= 2 && partial.every((f) => f.position));
+    for (const frame of partial)
+      for (const axis of [0, 1])
+        drift = Math.max(drift, Math.abs(frame.position[axis] - partial[0].position[axis]));
+    assert.ok(drift <= 1, "Finish moved by " + drift + " CSS pixels during replay");
     await activate(replay);
     await expect(finish).toBeVisible({ timeout: 2000 });
+    await finish.evaluate((button) => {
+      window.playbackTrace.interrupted = false;
+      button.addEventListener(
+        "click",
+        (event) => {
+          window.playbackTrace.interrupted =
+            event.isTrusted &&
+            !!button
+              .closest(".overview-replay")
+              .querySelector(".overview-replay-text[aria-hidden=true]");
+        },
+        { capture: true, once: true },
+      );
+    });
     await activate(finish);
+    interrupted = await page.evaluate(() => window.playbackTrace.interrupted);
+    assert.equal(interrupted, true);
     await expect(finish).toHaveCount(0);
+    await expect(replay).toBeFocused();
     await expect(text).toHaveText(expected);
     await expect(copy).toBeVisible();
   }
@@ -256,7 +309,9 @@ export async function replayExample(page, activate) {
     reduced,
     frames: trace.frames.length,
     partial: partial.length,
-    interrupted: !reduced,
+    interrupted,
+    feedback,
+    drift,
     length: expected.length,
   };
 }

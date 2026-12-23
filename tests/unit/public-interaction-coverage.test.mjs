@@ -160,7 +160,12 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
       value: null,
       completed: true,
       focus: true,
-      focusContrast: { state: "focus", passes: 1, manual: [] },
+      focusContrast: {
+        state: "focus",
+        passes: 1,
+        manual: [],
+        more: { state: "focus more", passes: 1, manual: [] },
+      },
       destination: "http://127.0.0.1:4189/terms#main-content",
       mainTarget: "#main-content",
       backToTop: true,
@@ -174,7 +179,12 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     completed: true,
     destination: "http://127.0.0.1:4189/terms#main-content",
     focus: true,
-    focusContrast: { state: "focus", passes: 1, manual: [] },
+    focusContrast: {
+      state: "focus",
+      passes: 1,
+      manual: [],
+      more: { state: "focus more", passes: 1, manual: [] },
+    },
     skipFocus: true,
   });
   const ids = actions.map((a) => JSON.stringify([a.key, a.value, a.state, a.method])).sort();
@@ -352,6 +362,7 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
           requiredScenarios(route, config, input).length,
         scenarios: requiredScenarios(route, config, input).length,
         contrast: { scans: 100, measured: 98, inconclusive: 1, empty: 1 },
+        moreContrast: { scans: 100, measured: 99, inconclusive: 1, empty: 0 },
         skipToMenu: route === "/" ? null : input,
         drawerExit:
           route === "/"
@@ -392,12 +403,22 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
     sha,
     config,
     cases,
+    channel: "engine",
     tests: 243,
     destinations: results.length,
     visits: results.filter((x) => !x.manual).length,
   };
   verifyReceipt(good, sha, config);
   for (const patch of [
+    { channel: undefined },
+    { channel: "chrome" },
+    { channel: "msedge" },
+    { cases: cases.map((c) => (c.route === "/overview" ? { ...c, moreContrast: undefined } : c)) },
+    {
+      cases: cases.map((c) =>
+        c.route === "/overview" ? { ...c, moreContrast: { ...c.moreContrast, scans: 99 } } : c,
+      ),
+    },
     { cases: cases.map((c) => (c.route === "/overview" ? { ...c, handoffs: c.handoffs - 1 } : c)) },
     { cases: cases.map((c) => (c.route === "/download" ? { ...c, handoffs: 0 } : c)) },
     {
@@ -1520,6 +1541,23 @@ test("Selection, hover and focus receipts distinguish manual and empty contrast 
     { focus: true, focusContrast: { state: "focus", passes: 1, manual: [] } },
   ];
   assert.deepEqual(contrastEvidence(actions), { scans: 3, measured: 4, inconclusive: 1, empty: 1 });
+  assert.throws(() => contrastEvidence(actions, true), /Missing selection more/);
+  const more = structuredClone(actions);
+  for (const [i, key] of ["contrast", "hoverContrast", "focusContrast"].entries()) {
+    const scan = more[i][key];
+    scan.more = { ...scan, state: scan.state + " more" };
+  }
+  assert.deepEqual(contrastEvidence(more, true), {
+    scans: 3,
+    measured: 4,
+    inconclusive: 1,
+    empty: 1,
+  });
+  for (const [i, key] of ["contrast", "hoverContrast", "focusContrast"].entries()) {
+    const bad = structuredClone(more);
+    bad[i][key].more.state = bad[i][key].state;
+    assert.throws(() => contrastEvidence(bad, true));
+  }
   for (const [index, key] of ["contrast", "hoverContrast", "focusContrast"].entries()) {
     for (const patch of [
       undefined,
