@@ -655,15 +655,17 @@ function LibraryPage() {
         (isSignedIn && !userKey)
       )
         return;
+      const controller = new AbortController();
       const isCurrent = () =>
-        loadGenerationRef.current === generation && principalRef.current === principal;
+        !controller.signal.aborted &&
+        loadGenerationRef.current === generation &&
+        principalRef.current === principal;
       setLoadError(null);
       if (!more) {
         pageCursor.current = null;
         setNextPage(null);
         setSelected([]);
       }
-      const controller = new AbortController();
       pageRequests.current.add(controller);
       const localItems: LibItem[] = [
         ...savedChatLibraryItems(userKey),
