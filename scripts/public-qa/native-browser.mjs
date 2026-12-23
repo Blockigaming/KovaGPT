@@ -422,6 +422,14 @@ export async function nativeControls(driver, parent = null) {
   return results;
 }
 
+export function nativeInput(driver, androidTouch) {
+  if (driver.identity.requested) return driver;
+  assert.equal(driver.identity.browser, "Chrome");
+  const activate = androidTouch ? driver.tap : driver.click;
+  assert.equal(typeof activate, "function");
+  return { ...driver, click: activate, clickLink: activate };
+}
+
 export async function checkRoute(driver, route, theme, { androidTouch = false } = {}) {
   const taps = [];
   const click = async (selector) => {
@@ -538,8 +546,11 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
   }
   if (androidTouch) verifyAndroidTaps(route, state);
   else if (driver.identity.requested?.["safari:useSimulator"]) verifyMobileTaps(route, state);
-  if (driver.identity.requested) state.nativeGroups = await nativeGroups(driver, route);
-  if (driver.identity.requested) state.nativeControls = await nativeControls(driver);
+  if (driver.identity.requested || driver.identity.browser === "Chrome") {
+    const input = nativeInput(driver, androidTouch);
+    state.nativeGroups = await nativeGroups(input, route);
+    state.nativeControls = await nativeControls(input);
+  }
   return state;
 }
 

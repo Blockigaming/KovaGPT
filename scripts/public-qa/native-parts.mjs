@@ -1,3 +1,4 @@
+import { groups, transitions, triples } from "./paths.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { routes, themes } from "./matrix.mjs";
@@ -14,6 +15,38 @@ export function nativePages(target, part) {
   return [...routes.entries()].filter(([i]) => i % count === part - 1);
 }
 
+function verifyState(state, route) {
+  assert.match(state.image.sha256, /^[a-f0-9]{64}$/);
+  assert.ok(Array.isArray(state.nativeControls));
+  for (const item of state.nativeControls) {
+    if (item.href !== undefined) {
+      assert.ok(
+        item.href && item.trusted === true && item.intercepted === true && item.onTarget === true,
+      );
+    } else {
+      assert.ok(item.selector && item.restored === true && typeof item.open === "boolean");
+    }
+  }
+  const expected = groups[route] ?? [];
+  assert.equal(state.nativeGroups.length, expected.length);
+  for (const [index, [selector, names]] of expected.entries()) {
+    const record = state.nativeGroups[index];
+    assert.equal(record.selector, selector);
+    assert.deepEqual(record.names, names);
+    const start = record.pairs[0][0];
+    const pairSteps = [start, ...transitions(names.length, start)];
+    const tripleSteps = triples(names.length, start);
+    assert.deepEqual(
+      record.pairs,
+      pairSteps.slice(1).map((_, i) => pairSteps.slice(i, i + 2)),
+    );
+    assert.deepEqual(
+      record.sequences,
+      tripleSteps.slice(2).map((_, i) => tripleSteps.slice(i, i + 3)),
+    );
+  }
+}
+
 export function verifyNative(target, sha, read) {
   assert.match(sha, /^[a-f0-9]{40}$/);
   const seen = new Set();
@@ -26,7 +59,12 @@ export function verifyNative(target, sha, read) {
       assert.equal(row.route, pages.get(row.page - 1));
       assert.ok(themes.includes(row.theme));
       assert.ok(row.state && !("failure" in row));
-      if (target === "Android") assert.ok(row.touchState);
+      verifyState(row.state, row.route);
+      if (target === "Android") {
+        assert.ok(row.touchState);
+        verifyState(row.touchState, row.route);
+        assert.deepEqual(row.touchState.nativeControls, row.state.nativeControls);
+      }
       const key = row.theme + " " + row.route;
       assert.ok(!seen.has(key), key);
       seen.add(key);

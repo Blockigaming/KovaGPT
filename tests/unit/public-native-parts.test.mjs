@@ -2,6 +2,28 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { nativePages, verifyNative } from "../../scripts/public-qa/native-parts.mjs";
 
+import { groups, transitions, triples } from "../../scripts/public-qa/paths.mjs";
+import { nativeInput } from "../../scripts/public-qa/native-browser.mjs";
+import { includeReview, reviewTotals } from "../../scripts/public-qa/coverage.mjs";
+
+function sample(route) {
+  return {
+    touch: 1,
+    image: { sha256: "a".repeat(64) },
+    nativeControls: [{ href: "/about", trusted: true, onTarget: true, intercepted: true }],
+    nativeGroups: (groups[route] ?? []).map(([selector, names]) => {
+      const pairs = [0, ...transitions(names.length)];
+      const sequences = triples(names.length);
+      return {
+        selector,
+        names,
+        pairs: pairs.slice(1).map((_, i) => pairs.slice(i, i + 2)),
+        sequences: sequences.slice(2).map((_, i) => sequences.slice(i, i + 3)),
+      };
+    }),
+  };
+}
+
 const sha = "a".repeat(40);
 for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
   test(target + " requires 50 unique pages in both themes on one commit", () => {
@@ -13,11 +35,33 @@ for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
           sha,
           page: i + 1,
           route,
-          state: { touch: 1 },
-          touchState: { touch: 1 },
+          state: sample(route),
+          touchState: sample(route),
         })),
       );
     verifyNative(target, sha, read);
+    for (const key of target === "Android" ? ["state", "touchState"] : ["state"]) {
+      for (const mutate of [
+        (s) => s.nativeGroups[0].sequences.pop(),
+        (s) => s.nativeGroups[0].pairs.reverse(),
+        (s) => (s.nativeControls[0].trusted = false),
+        (s) => delete s.image.sha256,
+      ]) {
+        let changed = false;
+        assert.throws(() =>
+          verifyNative(target, sha, (part) => {
+            const rows = read(part);
+            const row = rows.find((r) => r[key].nativeGroups.length);
+            if (row) {
+              mutate(row[key]);
+              changed = true;
+            }
+            return rows;
+          }),
+        );
+        assert.ok(changed);
+      }
+    }
     assert.equal(nativePages(target, 0).length, 50);
     assert.throws(() => verifyNative(target, sha, (part) => read(part).slice(1)));
     assert.throws(() => verifyNative(target, sha, (part) => [...read(part), read(part)[0]]));
@@ -26,3 +70,46 @@ for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
     assert.throws(() => nativePages(target, 11));
   });
 }
+
+test("Android activation follows the selected pointer for groups, links and disclosures", () => {
+  const driver = { identity: { browser: "Chrome" }, click: () => "mouse", tap: () => "touch" };
+  for (const touch of [true, false]) {
+    const input = nativeInput(driver, touch);
+    assert.equal(input.click(), touch ? "touch" : "mouse");
+    assert.equal(input.clickLink(), touch ? "touch" : "mouse");
+  }
+  assert.throws(() => nativeInput({ ...driver, tap: undefined }, true));
+});
+
+test("Channel totals retain manual and blocked handoffs and contrast evidence", () => {
+  const manual = new Set(),
+    blocked = new Set();
+  for (const channel of ["engine", "chrome", "msedge"]) {
+    const totals = reviewTotals();
+    const row = {
+      actions: 8,
+      scenarios: 3,
+      disabled: 1,
+      handoffs: 2,
+      pinchZooms: 5,
+      contrast: { scans: 4, measured: 12, inconclusive: 1, empty: 0 },
+    };
+    const r = {
+      channel,
+      cases: [row],
+      tests: 3,
+      destinations: 7,
+      visits: 4,
+      manual: [channel + " manual"],
+      blocked: [channel + " blocked"],
+    };
+    assert.throws(() => includeReview(totals, r, manual, blocked, "wrong"));
+    includeReview(totals, r, manual, blocked, channel);
+    assert.equal(totals.actions, 8);
+    assert.equal(totals.handoffs, 2);
+    assert.deepEqual(totals.contrast, row.contrast);
+    assert.equal(totals.pinchZooms, 5);
+    assert.ok(manual.has(channel + " manual"));
+    assert.ok(blocked.has(channel + " blocked"));
+  }
+});

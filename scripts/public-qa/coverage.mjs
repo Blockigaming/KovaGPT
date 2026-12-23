@@ -457,12 +457,8 @@ export function verifyKeys(names) {
     allConfigurations().map((c) => "controls-" + c.key),
   );
 }
-function reconcile(sha) {
-  const configs = allConfigurations();
-  const errors = [],
-    manual = new Set(unlinked),
-    blocked = new Set();
-  const totals = {
+export function reviewTotals() {
+  return {
     configurations: 0,
     states: 0,
     actions: 0,
@@ -475,6 +471,32 @@ function reconcile(sha) {
     pinchZooms: 0,
     contrast: { scans: 0, measured: 0, inconclusive: 0, empty: 0 },
   };
+}
+
+export function includeReview(totals, r, manual, blocked, channel) {
+  assert.equal(r.channel, channel);
+  assert.ok(Array.isArray(r.manual) && Array.isArray(r.blocked));
+  totals.configurations++;
+  totals.states += r.cases.length;
+  totals.registered += r.destinations;
+  totals.visits += r.visits;
+  totals.fixtureTests += r.tests - r.cases.length - 1;
+  for (const row of r.cases) {
+    for (const k of ["actions", "scenarios", "handoffs", "disabled", "pinchZooms"])
+      totals[k] += row[k];
+    for (const k of Object.keys(totals.contrast)) totals.contrast[k] += row.contrast[k];
+  }
+  for (const x of r.manual) manual.add(x);
+  for (const x of r.blocked) blocked.add(x);
+}
+
+function reconcile(sha) {
+  const configs = allConfigurations();
+  const errors = [],
+    manual = new Set(unlinked),
+    blocked = new Set();
+  const totals = reviewTotals();
+  const branded = { chrome: reviewTotals(), msedge: reviewTotals() };
   try {
     verifyKeys(readdirSync("evidence"));
   } catch {
@@ -484,18 +506,7 @@ function reconcile(sha) {
     try {
       const r = read("evidence/controls-" + c.key + "/receipt.json");
       verifyReceipt(r, sha, c);
-      totals.configurations++;
-      totals.states += r.cases.length;
-      totals.registered += r.destinations;
-      totals.visits += r.visits;
-      totals.fixtureTests += r.tests - r.cases.length - 1;
-      for (const row of r.cases) {
-        for (const k of ["actions", "scenarios", "handoffs", "disabled", "pinchZooms"])
-          totals[k] += row[k];
-        for (const k of Object.keys(totals.contrast)) totals.contrast[k] += row.contrast[k];
-      }
-      for (const x of r.manual) manual.add(x);
-      for (const x of r.blocked) blocked.add(x);
+      includeReview(totals, r, manual, blocked, "engine");
     } catch (e) {
       errors.push(c.key + " " + e.message.slice(0, 200));
     }
@@ -515,6 +526,7 @@ function reconcile(sha) {
       const r = read("chrome-evidence/chrome-controls-" + c.key + "/receipt.json");
       assert.equal(r.channel, "chrome");
       verifyReceipt(r, sha, c);
+      includeReview(branded.chrome, r, manual, blocked, "chrome");
       totals.chromeStates += r.cases.length;
     } catch (e) {
       errors.push("Chrome " + c.key + " " + e.message.slice(0, 200));
@@ -536,6 +548,7 @@ function reconcile(sha) {
       const r = read("edge-evidence/edge-controls-" + c.key + "/receipt.json");
       assert.equal(r.channel, "msedge");
       verifyReceipt(r, sha, c);
+      includeReview(branded.msedge, r, manual, blocked, "msedge");
       totals.edgeStates += r.cases.length;
     } catch (e) {
       errors.push("Edge " + c.key + " " + e.message.slice(0, 200));
@@ -543,6 +556,10 @@ function reconcile(sha) {
   }
   assert.equal(chrome.length, 864);
   if (totals.edgeStates !== 172800) errors.push("Incomplete Edge reviews");
+  for (const [channel, reviews] of Object.entries(branded)) {
+    const expected = chrome.filter((c) => c.touch && c.pinch === 100).length * 500;
+    if (reviews.pinchZooms !== expected) errors.push(channel + " incomplete pinch checks");
+  }
   const jobs = JSON.parse(process.env.JOB_RESULTS);
   for (const [job, { result }] of Object.entries(jobs))
     if (result !== "success") errors.push(job + " " + result);
@@ -563,7 +580,7 @@ function reconcile(sha) {
     sha +
     ". " +
     totals.actions +
-    " recorded actions include " +
+    " engine actions include " +
     totals.scenarios +
     " required scenario steps and " +
     totals.handoffs +
@@ -579,13 +596,36 @@ function reconcile(sha) {
     totals.visits +
     " actual local visits out of " +
     totals.registered +
-    " destination entries. " +
+    " engine destination entries. " +
+    Object.entries(branded)
+      .map(
+        ([channel, reviews]) =>
+          channel +
+          ": " +
+          reviews.actions +
+          " actions, " +
+          reviews.handoffs +
+          " intercepted handoffs, " +
+          reviews.contrast.measured +
+          " measured and " +
+          reviews.contrast.inconclusive +
+          " inconclusive contrast nodes. ",
+      )
+      .join("") +
     errors.length +
     " coverage errors. Manual and external review remains separate. Batch 3 is on hold.";
   writeFileSync(
     "interaction-summary.json",
     JSON.stringify(
-      { sha, totals, errors, manual: [...manual], blockedRequests: [...blocked], batch3: "hold" },
+      {
+        sha,
+        totals,
+        branded,
+        errors,
+        manual: [...manual],
+        blockedRequests: [...blocked],
+        batch3: "hold",
+      },
       null,
       2,
     ),
