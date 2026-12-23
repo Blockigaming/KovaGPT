@@ -1,3 +1,4 @@
+import { mockDialogue } from "./dialogue-socket.fixture.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
@@ -62,6 +63,7 @@ function fixture(overrides = {}) {
     },
     config: () => ({ enabled: true, apiKey: "mock-key-never-live", voiceId: "mockVoice" }),
     modelPolicy: () => policy,
+    connectDialogue: mockDialogue(calls.provider),
     fetchImpl: async (...args) => {
       calls.provider.push(args);
       return new Response(new Uint8Array([73, 68, 51]), {
@@ -204,9 +206,13 @@ test("a different reply is a new quota charge and stream model is configurable b
   const b = await f.handler(post(other));
   await b.arrayBuffer();
   assert.equal(f.calls.quota, 2);
-  assert.equal(JSON.parse(f.calls.provider[0][1].body).model_id, "eleven_v4_turbo");
+  assert.match(f.calls.provider[0][0], /model_id=eleven_v4_turbo&output_format=mp3_44100_128$/);
   assert.equal(a.headers.get("x-kova-speech-model"), "eleven_v4_turbo");
-  assert.ok(f.calls.provider.every(([url]) => url.startsWith("https://api.elevenlabs.io/")));
+  assert.ok(
+    f.calls.provider.every(([url]) =>
+      url.startsWith("wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input?"),
+    ),
+  );
 });
 
 test("signed whole-reply fallback uses the configured live ElevenLabs model", async () => {
@@ -227,7 +233,7 @@ test("signed whole-reply fallback uses the configured live ElevenLabs model", as
   assert.equal(response.headers.get("x-kova-speech-provider"), "elevenlabs");
   assert.equal(response.headers.get("x-kova-speech-model"), "eleven_v4_turbo");
   await response.arrayBuffer();
-  assert.equal(JSON.parse(f.calls.provider[0][1].body).model_id, "eleven_v4_turbo");
+  assert.match(f.calls.provider[0][0], /model_id=eleven_v4_turbo&output_format=mp3_44100_128$/);
 });
 
 test("tampered text, replayed segments, forged receipts and an exhausted quota never reach the provider", async () => {
@@ -406,7 +412,7 @@ test("live Turbo renders signed cues only once and keeps the signed answer clean
     const segmentReceipt = issueVoiceSegmentReceipt(policy, { ...identity, index: 0, text, cue });
     const response = await f.handler(post(segmentBody(0, text, { segmentReceipt })));
     await response.arrayBuffer();
-    assert.equal(JSON.parse(f.calls.provider[0][1].body).text, cue + " " + text);
+    assert.equal(f.calls.provider[0][1].frames[1].inputs[0].text, cue + " " + text);
     assert.equal(
       verifyVoiceSegmentReceipt(policy, segmentReceipt, {
         ...identity,
@@ -432,7 +438,12 @@ test("live Turbo renders signed cues only once and keeps the signed answer clean
       cue: "[laughs]",
     });
     await (await f.handler(post(segmentBody(index, text, { segmentReceipt })))).arrayBuffer();
-    assert.equal(JSON.parse(f.calls.provider[0][1].body).text, text);
+    assert.equal(
+      index
+        ? f.calls.provider[0][1].frames[1].inputs[0].text
+        : JSON.parse(f.calls.provider[0][1].body).text,
+      text,
+    );
   }
 });
 
@@ -461,10 +472,62 @@ test("live requests keep the voice and follow the authenticated tier across upgr
     await response.arrayBuffer();
     assert.equal(response.headers.get("x-kova-speech-model"), expected);
     const [url, init] = f.calls.provider[i];
-    assert.match(url, /\/mockVoice\/stream/);
-    assert.deepEqual(JSON.parse(init.body), {
-      model_id: expected,
-      text: "[excited] Welcome back.",
+    const line = { voice_id: "mockVoice", text: "[excited] Welcome back." };
+    if (level === "free") {
+      assert.ok(url.startsWith("https://api.elevenlabs.io/v1/text-to-dialogue/stream?"));
+      assert.deepEqual(JSON.parse(init.body), { model_id: expected, inputs: [line] });
+    } else {
+      assert.equal(new URL(url).searchParams.get("model_id"), expected);
+      assert.deepEqual(init.frames, [
+        { voices: ["mockVoice"], xi_api_key: env.ELEVENLABS_API_KEY },
+        { inputs: [{ ...line, new_turn: false }] },
+        { close_socket: true },
+      ]);
+    }
+  }
+});
+
+test("Turbo emits PCM before final, then cancels its socket on disconnect", async () => {
+  let closed = false;
+  const f = fixture({
+    streamModelId: "eleven_v4_turbo",
+    connectDialogue(url) {
+      assert.equal(new URL(url).searchParams.get("output_format"), "pcm_24000");
+      const socket = {
+        send(raw) {
+          if (JSON.parse(raw).close_socket)
+            socket.onmessage({ data: JSON.stringify({ audio: "AAABAA==" }) });
+        },
+        close() {
+          closed = true;
+        },
+      };
+      queueMicrotask(() => socket.onopen());
+      return socket;
+    },
+  });
+  const req = post(segmentBody(0, "Three."));
+  req.headers.set("accept", "audio/pcm");
+  const response = await f.handler(req);
+  assert.equal(response.status, 200);
+  const reader = response.body.getReader();
+  assert.deepEqual(Array.from((await reader.read()).value), [0, 0, 1, 0]);
+  assert.equal(closed, false);
+  await reader.cancel();
+  assert.equal(closed, true);
+});
+test("empty or rejected Turbo responses never pass as generated speech", async () => {
+  for (const frame of [{ is_final: true }, { error: "private detail" }, { audio: "??" }]) {
+    const f = fixture({
+      streamModelId: "eleven_v4_turbo",
+      connectDialogue() {
+        const socket = { send() {}, close() {} };
+        queueMicrotask(() => socket.onmessage({ data: JSON.stringify(frame) }));
+        return socket;
+      },
     });
+    const response = await f.handler(post(segmentBody(0, "Three.")));
+    assert.ok(response.status >= 500);
+    assert.doesNotMatch(await response.text(), /private detail/);
   }
 });

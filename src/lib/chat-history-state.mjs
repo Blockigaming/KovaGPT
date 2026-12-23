@@ -71,7 +71,13 @@ export async function restoreChatHistoryState(stored, ownerId) {
     const local = row.local === null ? null : normalizeChatHistory(row.local, ownerId);
     if (local && local.id !== id) throw new Error("chat_history_device_unavailable");
     const localHash = await chatHistoryHash(local, row.archived);
-    if (localHash !== row.localHash) throw new Error("chat_history_device_unavailable");
+    // Older clients hashed their own canonical shape (e.g. mode "pro").
+    // Verify the original bytes before migrating, never accept an edited body.
+    if (
+      localHash !== row.localHash &&
+      (await chatHistoryHash(row.local, row.archived)) !== row.localHash
+    )
+      throw new Error("chat_history_device_unavailable");
     let request = null,
       conflict = null;
     if (row.request) {
@@ -106,7 +112,14 @@ export async function restoreChatHistoryState(stored, ownerId) {
       )
         throw new Error("chat_history_device_unavailable");
     }
-    records[id] = { ...row, local, request, conflict };
+    records[id] = {
+      ...row,
+      local,
+      localHash,
+      serverHash: row.serverHash === row.localHash ? localHash : row.serverHash,
+      request,
+      conflict,
+    };
   }
   return { ...stored, complete: false, records };
 }

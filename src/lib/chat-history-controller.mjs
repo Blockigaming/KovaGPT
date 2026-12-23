@@ -122,6 +122,71 @@ export function createChatHistoryController({
   // A fixed stage name lets the opt-in timing view distinguish a bad stored
   // snapshot from an IndexedDB failure without reporting any record contents.
   let initializationStage = null;
+  // Only replace a broken, acknowledged cache entry after seeing its
+  // authoritative revision. Never reset the local outbox or expose raw rows.
+  async function recoverCache(stored, failure) {
+    const records = {};
+    const missing = new Map();
+    if (!stored.epoch || Array.isArray(stored.records)) throw failure;
+    await restoreChatHistoryState({ ...stored, records: {} }, ownerId);
+    for (const [id, row] of Object.entries(stored.records)) {
+      try {
+        const restored = await restoreChatHistoryState(
+          { ...stored, records: { [id]: row } },
+          ownerId,
+        );
+        records[id] = restored.records[id];
+      } catch {
+        if (
+          row?.id !== id ||
+          row.dirty !== false ||
+          row.migration !== false ||
+          row.request ||
+          row.conflict ||
+          row.failure ||
+          !Number.isSafeInteger(row.revision) ||
+          row.revision < 1 ||
+          !row.serverHash ||
+          row.serverHash !== row.localHash
+        )
+          throw failure;
+        missing.set(id, row.revision);
+      }
+    }
+    if (!missing.size) throw failure;
+    let scan = createChatHistoryState(ownerId, stored.localEpoch);
+    for (let i = 0; missing.size && i < 10000; i++) {
+      if (!alive()) throw failure;
+      if (i && i % 12 === 0)
+        await new Promise((resolve) => {
+          const finish = () => {
+            clearTimeout(timer);
+            signal.removeEventListener("abort", finish);
+            resolve();
+          };
+          const timer = setTimeout(finish, 8000);
+          signal.addEventListener("abort", finish, { once: true });
+        });
+      signal.throwIfAborted();
+      const page = await transport({
+        method: "GET",
+        epoch: scan.epoch,
+        cursor: scan.cursor,
+        signal,
+      });
+      if (page?.epoch !== stored.epoch) throw failure;
+      scan = await applyChatHistoryPage(scan, page);
+      for (const { id } of page.records) {
+        if (missing.has(id) && scan.records[id]?.revision >= missing.get(id)) {
+          records[id] = scan.records[id];
+          missing.delete(id);
+        }
+      }
+      if (!page.hasMore || !page.records.length) break;
+    }
+    if (missing.size) throw failure;
+    return restoreChatHistoryState({ ...stored, records }, ownerId);
+  }
   async function initialize() {
     return queue(async () => {
       initializationStage = "read";
@@ -138,8 +203,13 @@ export function createChatHistoryController({
       )
         throw new Error("chat_history_device_unavailable");
       let next;
-      if (stored && !stored.cleared) next = await restoreChatHistoryState(stored, ownerId);
-      else {
+      if (stored && !stored.cleared) {
+        try {
+          next = await restoreChatHistoryState(stored, ownerId);
+        } catch (error) {
+          next = await recoverCache(stored, error);
+        }
+      } else {
         initializationStage = "import";
         const legacy = getLegacy();
         next = await seedChatHistory(

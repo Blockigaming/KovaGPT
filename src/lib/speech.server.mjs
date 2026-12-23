@@ -1,3 +1,4 @@
+import { turboDialogue } from "./voice/dialogue.server.mjs";
 import { createHash } from "node:crypto";
 import { matchResponseStarter } from "./voice/response-starters.mjs";
 import { readResponseBytesBounded } from "./endpoint-reliability.mjs";
@@ -104,6 +105,7 @@ export function createSpeechHandler({
   config,
   modelPolicy,
   fetchImpl = fetch,
+  connectDialogue = (url) => new WebSocket(url),
   admit,
   quota,
   streamModelId = "eleven_flash_v2_5",
@@ -411,32 +413,53 @@ export function createSpeechHandler({
         }
       }
       // Use the configured provider endpoint and server-owned voice catalog.
-      const upstream = await wait(
-        fetchImpl(
-          `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(settings.voiceId)}/stream?output_format=${outputFormat}`,
-          {
-            method: "POST",
-            redirect: "error",
-            credentials: "omit",
-            cache: "no-store",
-            signal: deadline.signal,
-            headers: {
-              "xi-api-key": settings.apiKey,
-              "Content-Type": "application/json",
-              Accept: outputType,
-            },
-            body: JSON.stringify({
-              text: cue && !selectedStarter ? cue + " " + providerText : providerText,
-              model_id: modelId,
-              ...(selectedStarter
-                ? { previous_text: selectedStarter.entry.text }
-                : previousText
-                  ? { previous_text: previousText }
-                  : {}),
-            }),
-          },
-        ),
-      );
+      const spokenText = cue && !selectedStarter ? cue + " " + providerText : providerText;
+      const context = selectedStarter?.entry.text ?? previousText;
+      const dialogue = modelId === "eleven_v4";
+      const upstream =
+        modelId === "eleven_v4_turbo"
+          ? turboDialogue({
+              connect: connectDialogue,
+              voiceId: settings.voiceId,
+              apiKey: settings.apiKey,
+              text: spokenText,
+              outputFormat,
+              outputType,
+              signal: deadline.signal,
+              maxBytes: SPEECH_LIMITS.audioBytes,
+            })
+          : await wait(
+              fetchImpl(
+                dialogue
+                  ? `https://api.elevenlabs.io/v1/text-to-dialogue/stream?output_format=${outputFormat}`
+                  : `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(settings.voiceId)}/stream?output_format=${outputFormat}`,
+                {
+                  method: "POST",
+                  redirect: "error",
+                  credentials: "omit",
+                  cache: "no-store",
+                  signal: deadline.signal,
+                  headers: {
+                    "xi-api-key": settings.apiKey,
+                    "Content-Type": "application/json",
+                    Accept: outputType,
+                  },
+                  body: JSON.stringify({
+                    ...(dialogue
+                      ? { inputs: [{ text: spokenText, voice_id: settings.voiceId }] }
+                      : { text: spokenText }),
+                    model_id: modelId,
+                    ...(context
+                      ? {
+                          previous_text: dialogue
+                            ? Array.from(context).slice(-100).join("")
+                            : context,
+                        }
+                      : {}),
+                  }),
+                },
+              ),
+            );
       const mediaType = upstream.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
       if (
         !upstream.ok ||

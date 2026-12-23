@@ -1,3 +1,4 @@
+import { mockDialogue } from "./dialogue-socket.fixture.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
@@ -89,6 +90,7 @@ function fixture(overrides = {}) {
     },
     config: () => ({ enabled: true, apiKey: "mock-key-never-live", voiceId: "mockVoice" }),
     modelPolicy: () => policy,
+    connectDialogue: mockDialogue(calls.provider),
     fetchImpl: async (...args) => {
       calls.provider.push(args);
       return new Response(new Uint8Array([73, 68, 51]), {
@@ -249,8 +251,15 @@ test("saved-response speech resolves the opaque selected voice and uses Plus Tur
   assert.equal(response.status, 200);
   await response.arrayBuffer();
   const [url, init] = f.calls.provider[0];
-  assert.match(url, /\/fixtureExpressiveProvider\/stream\?/);
-  assert.deepEqual(JSON.parse(init.body), { text, model_id: "eleven_v4_turbo" });
+  assert.equal(
+    url,
+    "wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input?model_id=eleven_v4_turbo&output_format=mp3_44100_128",
+  );
+  assert.deepEqual(init.frames, [
+    { voices: ["fixtureExpressiveProvider"], xi_api_key: "catalog-fixture-only" },
+    { inputs: [{ text, voice_id: "fixtureExpressiveProvider", new_turn: false }] },
+    { close_socket: true },
+  ]);
   assert.equal(admission.voiceId, "fixtureExpressiveProvider");
   assert.equal(admission.modelId, "eleven_v4_turbo");
 });
@@ -262,8 +271,8 @@ test("catalog-only default voice works without a legacy provider voice binding",
   const response = await f.handler(request());
   assert.equal(response.status, 200);
   await response.arrayBuffer();
-  assert.match(f.calls.provider[0][0], /\/fixtureExpressiveProvider\/stream\?/);
-  assert.equal(JSON.parse(f.calls.provider[0][1].body).model_id, "eleven_v4_turbo");
+  assert.deepEqual(f.calls.provider[0][1].frames[0].voices, ["fixtureExpressiveProvider"]);
+  assert.equal(new URL(f.calls.provider[0][0]).searchParams.get("model_id"), "eleven_v4_turbo");
 });
 
 test("legacy saved-response speech keeps its configured voice and uses Free v4", async () => {
@@ -276,7 +285,12 @@ test("legacy saved-response speech keeps its configured voice and uses Free v4",
   const response = await f.handler(request());
   assert.equal(response.status, 200);
   await response.arrayBuffer();
-  assert.match(f.calls.provider[0][0], /\/legacyFixtureProvider\/stream\?/);
+  assert.ok(
+    f.calls.provider[0][0].startsWith("https://api.elevenlabs.io/v1/text-to-dialogue/stream?"),
+  );
+  assert.deepEqual(JSON.parse(f.calls.provider[0][1].body).inputs, [
+    { voice_id: "legacyFixtureProvider", text },
+  ]);
   assert.equal(JSON.parse(f.calls.provider[0][1].body).model_id, "eleven_v4");
 });
 
