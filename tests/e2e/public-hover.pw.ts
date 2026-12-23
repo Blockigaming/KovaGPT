@@ -106,6 +106,7 @@ for (const theme of ["light", "dark"] as const) {
     const hover = await page.evaluate(
       () => matchMedia("(hover: hover) and (pointer: fine)").matches,
     );
+    if (!info.project.use.hasTouch) expect(hover, "Desktop mouse hover must be enabled").toBe(true);
     const forced = await page.evaluate(() => matchMedia("(forced-colors: active)").matches);
     const press = async (target: Locator) =>
       info.project.use.hasTouch ? target.tap() : target.click();

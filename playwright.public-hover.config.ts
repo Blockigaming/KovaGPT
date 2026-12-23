@@ -39,6 +39,17 @@ export default defineConfig({
         ...use,
         browserName: browser === "chrome" || browser === "msedge" ? ("chromium" as const) : browser,
         channel: browser === "chrome" || browser === "msedge" ? browser : undefined,
+        // Headless Firefox can report no pointer and skip the actual hover rules.
+        ...(browser === "firefox" && !(use && "hasTouch" in use && use.hasTouch)
+          ? {
+              launchOptions: {
+                firefoxUserPrefs: {
+                  "ui.primaryPointerCapabilities": 6,
+                  "ui.allPointerCapabilities": 6,
+                },
+              },
+            }
+          : {}),
         // Firefox supports the touch viewport, but not Playwright's isMobile flag.
         ...(browser === "firefox" ? { isMobile: false } : {}),
       },
