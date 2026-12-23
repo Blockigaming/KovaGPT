@@ -1,6 +1,7 @@
 """Exercise the built candidate in desktop Safari on a GitHub-hosted Mac."""
 
 from selenium import webdriver
+from selenium.common.exceptions import StaleElementReferenceException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
@@ -11,7 +12,7 @@ CLEAR = "rgba(0, 0, 0, 0)"
 with webdriver.Safari() as browser:
     print("Safari", browser.capabilities["browserVersion"], flush=True)
     browser.maximize_window()
-    wait = WebDriverWait(browser, 20)
+    wait = WebDriverWait(browser, 30, ignored_exceptions=(StaleElementReferenceException,))
     js = browser.execute_script
     browser.get(ORIGIN + "/contact-support")
 
@@ -22,6 +23,16 @@ with webdriver.Safari() as browser:
 
     def find(selector):
         return wait.until(lambda b: b.find_element(By.CSS_SELECTOR, selector))
+
+    def visible_group(selector, expected):
+        # Root hydration may finish while the destination still shows RouteLoading.
+        def ready(driver):
+            elements = driver.find_elements(By.CSS_SELECTOR, selector)
+            return elements if len(elements) == expected and all(
+                element.is_displayed() for element in elements
+            ) else False
+
+        return wait.until(ready, f"Expected {expected} visible {selector} on {browser.current_url}")
 
     def title_without_fill():
         title = find(".kova-support-answer summary")
@@ -39,8 +50,7 @@ with webdriver.Safari() as browser:
                 document.documentElement.classList.contains('dark') === arguments[0]
             """, theme == "dark"))
             assert js("return innerWidth >= 1024 && matchMedia('(hover:hover)').matches")
-            links = browser.find_elements(By.CSS_SELECTOR, ".kova-public-desktop-links > a")
-            assert len(links) == 7
+            links = visible_group(".kova-public-desktop-links > a", 7)
             for link in links:
                 hover(link)
                 wait.until(lambda _: js("""
@@ -52,8 +62,7 @@ with webdriver.Safari() as browser:
             if path != "/contact-support":
                 continue
             for index in range(3):
-                shortcuts = browser.find_elements(By.CSS_SELECTOR, ".kova-support-popular button")
-                assert len(shortcuts) == 3
+                shortcuts = visible_group(".kova-support-popular button", 3)
                 shortcut = shortcuts[index]
                 hover(shortcut)
                 wait.until(lambda _: js("""
