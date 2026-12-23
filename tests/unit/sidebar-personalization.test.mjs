@@ -166,7 +166,10 @@ test("sidebar colors and bounded drawer width come from one shared owner without
       rule.selector.includes(".kova-sidebar[data-kova-core-sidebar]") &&
       property(rule, "--sidebar-row-height"),
   );
-  assert.equal(property(desktop, "background"), "var(--sidebar)");
+  assert.equal(
+    property(desktop, "background"),
+    "var(--kova-sidebar-custom-background, var(--assistant-canvas, var(--background)))",
+  );
   assert.equal(property(desktop, "--sidebar-row-height"), "36px");
   const mobile = sharedRules.find(
     (rule) =>
@@ -186,6 +189,7 @@ test("sidebar colors and bounded drawer width come from one shared owner without
       property(rule, "border-radius"),
   );
   assert.equal(property(desktopFrame, "border-radius"), "0");
+  assert.match(property(desktopFrame, "border-inline-end"), /^1px solid color-mix/);
   const railFrame = sharedRules.find(
     (rule) =>
       rule.parent.type === "root" &&

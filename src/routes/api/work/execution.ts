@@ -5,6 +5,7 @@ import { BoundedJsonError, readBoundedJsonObject } from "@/lib/bounded-json.serv
 import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server";
 import { getAgentEntitlement } from "@/agents/execution.server";
 import { hasKovaWorkSelection, kovaWorkSubmissionBoundary } from "@/lib/kova-work-submission.mjs";
+import { readEnterpriseWorkScope } from "@/lib/enterprise-durable.server";
 import {
   controlWorkExecution,
   getWorkExecution,
@@ -48,17 +49,28 @@ export const Route = createFileRoute("/api/work/execution")({
           return json({ error: "work_rate_limited" }, rate.status === "limited" ? 429 : 503);
         try {
           const url = new URL(request.url);
-          const readiness = await workExecutionReadiness(auth);
+          const organizationId = url.searchParams.get("organizationId") ?? undefined;
+          const readiness = await workExecutionReadiness(auth, organizationId);
           if (url.searchParams.get("readiness") === "true") return json({ readiness });
           const id = url.searchParams.get("id");
-          return json(
-            id
-              ? { readiness, state: await getWorkExecution(auth, id) }
-              : {
-                  readiness,
-                  ...(await listWorkExecutions(auth, url.searchParams.get("before") ?? undefined)),
-                },
-          );
+          if (id) {
+            const state = await getWorkExecution(auth, id);
+            if (state.request.organizationId)
+              await readEnterpriseWorkScope(
+                auth.supabaseAdmin,
+                auth.userId,
+                state.request.organizationId,
+              );
+            return json({ readiness, state });
+          }
+          return json({
+            readiness,
+            ...(await listWorkExecutions(
+              auth,
+              url.searchParams.get("before") ?? undefined,
+              organizationId,
+            )),
+          });
         } catch (error) {
           return failure(error);
         }

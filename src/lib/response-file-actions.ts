@@ -18,6 +18,15 @@ export async function downloadResponseFile(file: Pick<ResponseFile, "name" | "co
       ? await createDocumentPdf(file.name.replace(/\.pdf$/iu, ""), file.content)
       : await createBlankLetterPdf();
     blob = new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
+  } else if (/\.(?:docx|pptx|xlsx)$/iu.test(file.name)) {
+    const format = file.name.split(".").at(-1)!.toLowerCase() as "docx" | "pptx" | "xlsx";
+    const { createDocumentFile } = await import("./writing-export/export");
+    const { bytes, type } = await createDocumentFile(
+      format,
+      file.name.replace(/\.[^.]+$/u, ""),
+      file.content,
+    );
+    blob = new Blob([new Uint8Array(bytes)], { type });
   } else {
     blob = new Blob([file.content], { type: file.mime });
   }

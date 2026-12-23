@@ -72,6 +72,16 @@ export default defineConfig(({ mode }) => {
         // Keep build intermediates local even when isolated worktrees share dependencies.
         buildDir: path.resolve(configDir, ".nitro"),
         preset: useNodeBrowserPreview ? "node-server" : "cloudflare-module",
+        routeRules: {
+          "/segmentation/u2netp-worker.mjs": {
+            headers: {
+              "Content-Security-Policy":
+                "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'",
+              "Cross-Origin-Resource-Policy": "same-origin",
+              "X-Content-Type-Options": "nosniff",
+            },
+          },
+        },
         output: {
           dir: "dist",
           serverDir: "dist/server",
@@ -135,6 +145,8 @@ export default defineConfig(({ mode }) => {
               path.resolve(configDir, "src/lib/appearance-preferences.mjs").replaceAll("\\", "/")
             )
               return "appearance-preferences";
+            // Share the pure queue state transitions between the chat bundles.
+            if (normalizedId.endsWith("/src/lib/chat-send-next.ts")) return "chat-queue";
             // Reuse stable directory data and home controls across navigation and deployments.
             if (
               /\/src\/lib\/(?:connectors-catalog|connector-page-profiles)\.ts$/.test(normalizedId)

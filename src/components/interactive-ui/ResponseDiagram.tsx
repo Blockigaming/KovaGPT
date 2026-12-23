@@ -10,7 +10,7 @@ export function ResponseDiagram({ block }: { block: DiagramBlock }) {
   }));
   const byId = new Map(nodes.map((node) => [node.id, node]));
   return (
-    <figure className="my-2 min-w-0 rounded-2xl border-0 bg-card p-4 sm:p-5">
+    <figure className="my-2 min-w-0">
       <figcaption id={id} className="font-semibold">
         {block.title}
       </figcaption>

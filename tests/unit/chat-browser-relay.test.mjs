@@ -51,6 +51,14 @@ test("replicas relay control only to the session owner and protect input and fra
     if (owner === ownerId && request === requestId)
       return async (action) => {
         calls.push(action);
+        if (action.kind === "resume")
+          return {
+            evidence: {
+              browser: { sessionId: requestId, tabCount: 1, observedAt: 1 },
+              title: "Example",
+              content: "Private authorized page text",
+            },
+          };
         return { frame: action.kind === "release" ? null : frame };
       };
   });
@@ -60,8 +68,12 @@ test("replicas relay control only to the session owner and protect input and fra
   assert.deepEqual(await remoteReplica.forward(ownerId, requestId, { kind: "release" }), {
     frame: null,
   });
+  const resume = { kind: "resume", chatId: randomUUID() };
+  const resumed = await remoteReplica.forward(ownerId, requestId, resume);
+  assert.equal(resumed.evidence.content, "Private authorized page text");
   peers[1].handlers.get("command")({ payload: { sealed: JSON.stringify(input) } });
-  assert.deepEqual(calls, [input, { kind: "release" }]);
+  assert.deepEqual(calls, [input, { kind: "release" }, resume]);
+  assert.ok(!JSON.stringify(packets).includes(resumed.evidence.content));
   assert.ok(packetSizes.every((size) => size < 256_000));
   assert.ok(!JSON.stringify(packets).includes(input.text));
   assert.ok(!JSON.stringify(packets).includes(frame.jpeg));

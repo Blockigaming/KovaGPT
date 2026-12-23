@@ -29,24 +29,31 @@ function loadMermaid() {
     const existing = (window as { mermaid?: MermaidApi }).mermaid;
     if (existing) return resolve(existing);
     const script = document.createElement("script");
+    const fail = () => {
+      window.clearTimeout(timeout);
+      script.remove();
+      reject(new Error("The diagram renderer could not load."));
+    };
+    const timeout = window.setTimeout(fail, 30_000);
     script.src = mermaidScriptUrl;
     script.async = true;
     script.onload = () => {
       const api = (window as { mermaid?: MermaidApi }).mermaid;
-      if (api) resolve(api);
-      else reject(new Error("Diagram renderer unavailable"));
+      if (!api) return fail();
+      window.clearTimeout(timeout);
+      resolve(api);
     };
-    script.onerror = () => {
-      mermaidLoad = null;
-      reject(new Error("Diagram renderer could not load"));
-    };
+    script.onerror = fail;
     document.head.append(script);
+  }).catch((error) => {
+    mermaidLoad = null;
+    throw error;
   });
   return mermaidLoad;
 }
 
 /* ------------------------------------------------------------------ */
-/* Code block: syntax colours; the output box owns the Copy action.    */
+/* Code block: syntax colours, line numbers, wrap, download            */
 /* ------------------------------------------------------------------ */
 
 function downloadText(name: string, text: string, type = "text/plain;charset=utf-8") {
@@ -258,34 +265,41 @@ function TableView({ model, children }: { model: TableModel; children: ReactNode
 let mermaidCounter = 0;
 function DiagramView({ source }: { source: string }) {
   const [svg, setSvg] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const [showSource, setShowSource] = useState(false);
-  const live = useRef(true);
+  const [dark, setDark] = useState(false);
   useEffect(() => {
-    live.current = true;
+    const root = document.documentElement;
+    const updateTheme = () => setDark(root.classList.contains("dark"));
+    updateTheme();
+    const observer = new MutationObserver(updateTheme);
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let live = true;
     setSvg(null);
-    setError(null);
+    setError(false);
     void loadMermaid()
       .then(async (mermaid) => {
+        if (!live) return;
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: "strict",
-          theme: document.documentElement.classList.contains("dark") ? "dark" : "default",
+          theme: dark ? "dark" : "default",
           fontFamily: "inherit",
         });
         const { svg: rendered } = await mermaid.render(`kova-diagram-${++mermaidCounter}`, source);
-        if (live.current) setSvg(rendered);
+        if (live) setSvg(rendered);
       })
-      .catch((reason: unknown) => {
-        if (live.current)
-          setError(
-            reason instanceof Error ? reason.message.split("\n")[0] : "Diagram could not be drawn.",
-          );
+      .catch(() => {
+        if (live) setError(true);
       });
     return () => {
-      live.current = false;
+      live = false;
     };
-  }, [source]);
+  }, [source, dark]);
   return (
     <figure className="kova-diagram">
       <div className="kova-diagram-tools">
@@ -301,17 +315,14 @@ function DiagramView({ source }: { source: string }) {
           </button>
         )}
       </div>
-      {showSource || error ? (
-        <>
-          {error && (
-            <p role="alert" className="kova-diagram-error">
-              Couldn’t draw this diagram: {error}. The source is shown instead.
-            </p>
-          )}
-          <pre tabIndex={0} aria-label="Diagram source">
-            <code>{source}</code>
-          </pre>
-        </>
+      {showSource ? (
+        <pre tabIndex={0} aria-label="Diagram source">
+          <code>{source}</code>
+        </pre>
+      ) : error ? (
+        <p role="alert" className="kova-diagram-error">
+          Couldn’t draw this diagram.
+        </p>
       ) : svg ? (
         <div
           className="kova-diagram-canvas"
@@ -427,7 +438,13 @@ function MediaView({
 /* ------------------------------------------------------------------ */
 
 export type ResponseEnhancedProps =
-  | { kind: "code"; language: string; text: string }
+  | {
+      kind: "code";
+      language: string;
+      text: string;
+      actions: HTMLDivElement | null;
+      filename?: string;
+    }
   | { kind: "table"; model: TableModel; children: ReactNode }
   | { kind: "diagram"; source: string }
   | { kind: "media"; src: string; media: "audio" | "video"; label: string; title?: string };
@@ -436,7 +453,7 @@ export type ResponseEnhancedProps =
 export default function ResponseEnhanced(props: ResponseEnhancedProps) {
   switch (props.kind) {
     case "code":
-      return <CodeView language={props.language} text={props.text} />;
+      return <CodeView {...props} />;
     case "table":
       return <TableView model={props.model}>{props.children}</TableView>;
     case "diagram":

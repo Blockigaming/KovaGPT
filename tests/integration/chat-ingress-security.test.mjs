@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { resolveAnonymousClientKey } from "../../src/lib/chat-ingress.server.mjs";
+import { chatRequestMessages } from "../../src/lib/chat-store.ts";
 
 const read = (path) => readFileSync(path, "utf8");
 
@@ -108,9 +109,16 @@ test("only the latest user turn can carry provider-bound attachments", () => {
   assert.ok(chat.indexOf("const currentAttachments") < chat.indexOf("missingAiProviderResponse()"));
 
   assert.match(mainChat, /chatRequestMessages\(priorMessages, userMsg\)/);
-  const store = read("src/lib/chat-store.ts");
-  assert.match(store, /previous\.map\(\(\{ role, content \}\) => \(\{ role, content \}\)\)/);
-  assert.match(store, /attachments: latest\.attachments/);
+  const latest = { role: "user", content: "next", attachments: [{ name: "current.png" }] };
+  const prior = [
+    { role: "user", content: "first", attachments: [{ name: "old.png" }] },
+    { role: "assistant", content: "![generated image](data:image/png;base64,YQ==)", id: "private" },
+  ];
+  assert.deepEqual(chatRequestMessages(prior, latest), [
+    { role: "user", content: "first" },
+    { role: "assistant", content: "[generated image]" },
+    latest,
+  ]);
   assert.doesNotMatch(mainChat, /\[\.\.\.priorMessages, userMsg\]\.map/);
 
   const projectRequest = projectChat.slice(

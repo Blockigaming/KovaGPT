@@ -7,6 +7,8 @@ import { BillingPolicyError } from "../../src/lib/billing-policy.mjs";
 import { BILLING_ENV, resolveBillingPlan } from "../../src/lib/billing-plans.ts";
 import { billingReturnUrls } from "../../src/lib/checkout-return-url.mjs";
 
+import { stagingCheckoutConfiguration } from "../../src/lib/staging-checkout.mjs";
+
 const source = await readFile("src/utils/payments.functions.ts", "utf8");
 const compiled = ts.transpileModule(
   source.replace(/^import[\s\S]*?;\n/gmu, "").replace(/^export /gmu, ""),
@@ -37,6 +39,7 @@ async function checkout({
     },
   };
   const context = {
+    stagingCheckoutConfiguration,
     process: {
       env: {
         STRIPE_MONTHLY_INTRO_COUPON_ID: "nonsecret_fixture_coupon",

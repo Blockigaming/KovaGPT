@@ -60,6 +60,7 @@ type Option = { id: string; label: string; projectId?: string };
 const control = "min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm";
 const button = "min-h-11 rounded-full border border-border px-3 py-2 text-sm disabled:opacity-50";
 type ScheduledTaskEditorProps = {
+  organizationId?: string;
   task?: ScheduledTask;
   draft?: Draft;
   userKey: string;
@@ -75,6 +76,7 @@ export function ScheduledTaskEditor(props: ScheduledTaskEditorProps) {
   return <ScheduledTaskEditorBody key={props.userKey} {...props} />;
 }
 function ScheduledTaskEditorBody({
+  organizationId,
   task,
   draft,
   userKey,
@@ -343,7 +345,11 @@ function ScheduledTaskEditorBody({
     try {
       if (operation.kind === "create") {
         const persistedTask = await create({
-          data: { ...operation.data, expectedUserId: userKey },
+          data: {
+            ...operation.data,
+            expectedUserId: userKey,
+            ...(organizationId ? { organizationId } : {}),
+          },
         });
         if (active.current) onCreated?.(persistedTask);
       } else if (operation.kind === "update")

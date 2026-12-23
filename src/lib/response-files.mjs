@@ -11,19 +11,22 @@ export function safeResponseFilename(value) {
   const name = String(value ?? "")
     .split(/[\\/]/)
     .pop();
-  return (
-    Array.from(name ?? "")
-      .filter(
-        (character) =>
-          character.charCodeAt(0) >= 32 &&
-          character.charCodeAt(0) !== 127 &&
-          !'<>:"|?*'.includes(character),
-      )
-      .join("")
-      .replace(/^\.+/, "")
-      .trim()
-      .slice(0, 160) || "output.txt"
-  );
+  const cleaned = Array.from(name ?? "")
+    .filter(
+      (character) =>
+        character.charCodeAt(0) >= 32 &&
+        character.charCodeAt(0) !== 127 &&
+        !'<>:"|?*'.includes(character),
+    )
+    .join("")
+    .trim()
+    .replace(/^\.{2,}/u, "")
+    .replace(/[. ]+$/u, "");
+  if (!cleaned) return "output.txt";
+  // Keep conventional dotfiles and the suffix of long names.
+  if (cleaned.length <= 160) return cleaned;
+  const suffix = /\.[a-z0-9]{1,24}$/iu.exec(cleaned)?.[0] ?? "";
+  return cleaned.slice(0, 160 - suffix.length).trimEnd() + suffix;
 }
 
 /** Filename named on a fence's opening line, if any. */
@@ -33,8 +36,10 @@ export function fenceFilename(infoLine) {
 }
 
 /** Every named file in a Markdown response, in order. Unclosed fences are still streaming. */
-export function extractResponseFiles(markdown) {
+export function extractResponseFiles(markdown, request = "") {
   const files = [];
+  const describe = (file, complete) =>
+    describeFile(file.name, file.language, file.lines.join("\n"), complete, request);
   let open = null;
   const lines = String(markdown ?? "")
     .replace(/\r\n?/g, "\n")
@@ -43,10 +48,11 @@ export function extractResponseFiles(markdown) {
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (!open && marker) {
       const info = marker[2].trim();
+      const language = (info.split(/\s+/)[0] || "").replace(/[{}]/g, "").toLowerCase();
       open = {
         fence: marker[1],
-        language: (info.split(/\s+/)[0] || "").replace(/[{}]/g, "").toLowerCase(),
-        name: fenceFilename(info),
+        language,
+        name: language.startsWith("kova-") ? null : fenceFilename(info),
         lines: [],
       };
     } else if (
@@ -56,14 +62,30 @@ export function extractResponseFiles(markdown) {
       marker[1].length >= open.fence.length &&
       !marker[2].trim()
     ) {
-      if (open.name)
-        files.push(describeFile(open.name, open.language, open.lines.join("\n"), true));
+      if (open.name) files.push(describe(open, true));
       open = null;
     } else if (open) open.lines.push(line);
   }
-  if (open?.name) files.push(describeFile(open.name, open.language, open.lines.join("\n"), false));
+  if (open?.name) files.push(describe(open, false));
   return files;
 }
+
+const BASENAME_LANGUAGE = {
+  Dockerfile: "dockerfile",
+  Containerfile: "dockerfile",
+  Makefile: "makefile",
+  GNUmakefile: "makefile",
+  CMakeLists: "cmake",
+  Gemfile: "ruby",
+  Rakefile: "ruby",
+  Jenkinsfile: "groovy",
+  Vagrantfile: "ruby",
+  Procfile: "text",
+  ".gitignore": "gitignore",
+  ".gitattributes": "gitattributes",
+  ".env": "dotenv",
+  ".editorconfig": "ini",
+};
 
 const EXTENSION_LANGUAGE = {
   html: "html",
@@ -103,6 +125,58 @@ const EXTENSION_LANGUAGE = {
   tsv: "tsv",
   txt: "text",
   pdf: "pdf",
+  docx: "docx",
+  pptx: "pptx",
+  xlsx: "xlsx",
+  cc: "cpp",
+  cxx: "cpp",
+  hpp: "cpp",
+  hh: "cpp",
+  csx: "csharp",
+  fs: "fsharp",
+  fsx: "fsharp",
+  ex: "elixir",
+  exs: "elixir",
+  erl: "erlang",
+  gleam: "gleam",
+  hs: "haskell",
+  lhs: "haskell",
+  ml: "ocaml",
+  mli: "ocaml",
+  clj: "clojure",
+  cljs: "clojure",
+  lisp: "lisp",
+  scm: "scheme",
+  rkt: "racket",
+  r: "r",
+  jl: "julia",
+  lua: "lua",
+  dart: "dart",
+  zig: "zig",
+  nim: "nim",
+  v: "verilog",
+  sv: "systemverilog",
+  vhd: "vhdl",
+  asm: "assembly",
+  s: "assembly",
+  cob: "cobol",
+  cbl: "cobol",
+  f90: "fortran",
+  sol: "solidity",
+  move: "move",
+  scala: "scala",
+  groovy: "groovy",
+  ps1: "powershell",
+  bat: "batch",
+  cmd: "batch",
+  fish: "fish",
+  svelte: "svelte",
+  vue: "vue",
+  astro: "astro",
+  proto: "protobuf",
+  graphql: "graphql",
+  tf: "hcl",
+  nix: "nix",
 };
 
 const LANGUAGE_LABEL = {
@@ -135,6 +209,20 @@ const LANGUAGE_LABEL = {
   tsv: "TSV",
   text: "Text",
   pdf: "PDF",
+  docx: "Word",
+  pptx: "PowerPoint",
+  xlsx: "Excel",
+  fsharp: "F#",
+  dockerfile: "Dockerfile",
+  makefile: "Makefile",
+  cmake: "CMake",
+  powershell: "PowerShell",
+  graphql: "GraphQL",
+  ocaml: "OCaml",
+  cobol: "COBOL",
+  verilog: "Verilog",
+  systemverilog: "SystemVerilog",
+  vhdl: "VHDL",
 };
 
 const MIME = {
@@ -145,22 +233,58 @@ const MIME = {
   javascript: "text/javascript",
   json: "application/json",
   csv: "text/csv",
+  tsv: "text/tab-separated-values",
   xml: "application/xml",
   pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
 /** Language, labels and preview support for a named file. */
-export function describeFile(name, fenceLanguage, content, complete = true) {
+export function describeFile(name, fenceLanguage, content, complete = true, request = "") {
+  const generic =
+    /^(?:untitled|artifact|output|file|generated[-_ ]?file|snippet)(\.[a-z0-9]+)$/iu.exec(name);
+  if (generic) {
+    const explicitName = request.match(
+      /\b(?:named|called|filename\s*[:=])\s*["'`]?(\b[\w.-]+\.[a-z0-9]+)\b/iu,
+    )?.[1];
+    const heading =
+      /<title[^>]*>([^<]+)<\/title>/iu.exec(content)?.[1] ??
+      /^#{1,3}\s+([^\n]+)/mu.exec(content)?.[1];
+    const subject = (heading ?? request.slice(0, 240))
+      .replace(
+        /^(?:(?:please|can|could|you|make|me|write|build|create|generate|a|an|the)\s+)+/iu,
+        "",
+      )
+      .match(/[\p{L}\p{N}]+/gu)
+      ?.slice(0, 7)
+      .join("-")
+      .toLowerCase();
+    if (explicitName) name = safeResponseFilename(explicitName);
+    else if (subject) name = safeResponseFilename(subject.slice(0, 90) + generic[1]);
+  }
   const extension = /\.([a-z0-9]+)$/iu.exec(name)?.[1]?.toLowerCase() ?? "";
+  const basename = /^\.?[^.]+/u.exec(name)?.[0] ?? name;
   const language =
-    EXTENSION_LANGUAGE[extension] ??
-    EXTENSION_LANGUAGE[fenceLanguage] ??
-    (fenceLanguage && /^[a-z0-9+#-]{1,20}$/u.test(fenceLanguage) ? fenceLanguage : "text");
+    (Object.hasOwn(BASENAME_LANGUAGE, basename) ? BASENAME_LANGUAGE[basename] : undefined) ??
+    (Object.hasOwn(EXTENSION_LANGUAGE, extension) ? EXTENSION_LANGUAGE[extension] : undefined) ??
+    (Object.hasOwn(EXTENSION_LANGUAGE, fenceLanguage)
+      ? EXTENSION_LANGUAGE[fenceLanguage]
+      : undefined) ??
+    (fenceLanguage &&
+    !["text", "plaintext", "txt"].includes(fenceLanguage) &&
+    /^[a-z0-9+#.-]{1,24}$/u.test(fenceLanguage)
+      ? fenceLanguage
+      : extension || "text");
   const languageLabel =
-    LANGUAGE_LABEL[language] ?? (extension ? extension.toUpperCase() : language.toUpperCase());
-  const writing = language === "markdown" || language === "text" || language === "pdf";
+    (Object.hasOwn(LANGUAGE_LABEL, language) ? LANGUAGE_LABEL[language] : undefined) ??
+    (fenceLanguage ? language.toUpperCase() : extension.toUpperCase() || "Text");
+  const writing = ["markdown", "text", "pdf", "docx", "pptx", "xlsx"].includes(language);
   const preview =
-    language === "html" || language === "svg" || language === "markdown" || language === "pdf";
+    language === "pdf" ||
+    (Boolean(content.trim()) &&
+      ["html", "svg", "markdown", "docx", "pptx", "xlsx", "csv", "tsv"].includes(language));
   const stem =
     name
       .replace(/\.[^.]+$/u, "")
@@ -174,7 +298,9 @@ export function describeFile(name, fenceLanguage, content, complete = true) {
     category: writing ? "Document" : "Code",
     preview,
     mime:
-      language === "pdf" ? "application/pdf" : (MIME[language] ?? "text/plain") + ";charset=utf-8",
+      language === "pdf"
+        ? "application/pdf"
+        : (Object.hasOwn(MIME, language) ? MIME[language] : "text/plain") + ";charset=utf-8",
     content,
     complete,
     lines: content ? content.split("\n").length : 0,
@@ -183,7 +309,13 @@ export function describeFile(name, fenceLanguage, content, complete = true) {
 
 /** One-line summary for the activity row above a response that created files. */
 export function summarizeCreatedFiles(files) {
-  const names = [...new Set(files.filter((file) => file.complete).map((file) => file.name))];
+  const names = [
+    ...new Set(
+      files
+        .filter((file) => file.complete && (file.content.trim() || file.language === "pdf"))
+        .map((file) => file.name),
+    ),
+  ];
   if (!names.length) return null;
   return names.length === 1 ? "Created a file" : `Created ${names.length} files`;
 }

@@ -10,7 +10,7 @@ import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server
 import { runtimeEnv } from "@/lib/runtime-env.server";
 import { createVoiceHandler } from "@/lib/voice/handler.server.mjs";
 
-const handle = createVoiceHandler({
+const handlePersonal = createVoiceHandler({
   requireUser,
   assertNotBanned,
   assertFeatureEnabled,
@@ -32,6 +32,13 @@ const handle = createVoiceHandler({
     );
   },
 });
+async function handle(request: Request) {
+  if (request.headers.has("x-kova-organization-id")) {
+    const { handleEnterpriseVoice } = await import("@/lib/enterprise-voice.server");
+    return handleEnterpriseVoice(request);
+  }
+  return handlePersonal(request);
+}
 export const Route = createFileRoute("/api/voice")({
   server: {
     handlers: {

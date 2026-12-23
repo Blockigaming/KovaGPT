@@ -30,3 +30,9 @@ test("analytics client batches, honors do-not-track, and never blocks actions", 
   assert.match(client, /failure-safe/);
   assert.doesNotMatch(client, /payload\.(prompt|message|content|url)/);
 });
+
+test("the platform queues analytics through the active page without fetching on pagehide", async () => {
+  const runtime = await read("src/components/PlatformRuntime.tsx");
+  assert.match(runtime, /queueOperationalEvent\(event\)/);
+  assert.doesNotMatch(runtime, /addEventListener\(["']pagehide["']|flushOperationalEvents/);
+});

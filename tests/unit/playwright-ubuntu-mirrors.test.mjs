@@ -125,3 +125,37 @@ test("native browser jobs avoid job-container pulls and verify real pinned engin
     /project: \[desktop-1440x900, phone-390x844, tablet-1024x768, phone-320x700\]/,
   );
 });
+
+test("mirror fallback waits for apt to finish before switching sources", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kova-apt-"));
+  try {
+    const mirrors = join(dir, "mirrors");
+    writeFileSync(mirrors, "original\n");
+    const script = readFileSync(helperPath, "utf8").replaceAll("/etc/apt/apt-mirrors.txt", mirrors);
+    const mocks = `
+      timeout() { grep -q azure.archive "$MIRRORS"; }
+      sudo() {
+        if [[ "$1" == fuser ]]; then
+          [[ ! -f "$MIRRORS.ready" ]]
+        else
+          [[ -f "$MIRRORS.ready" ]] || exit 77
+          "$@"
+        fi
+      }
+      sleep() { grep -qx original "$MIRRORS" && touch "$MIRRORS.ready"; }
+    `;
+    const run = (source) =>
+      spawnSync("bash", ["-c", mocks + source, "installer", "webkit"], {
+        env: { ...process.env, MIRRORS: mirrors },
+        encoding: "utf8",
+      });
+    const busy = run(script.replace("SECONDS + 120", "SECONDS + 0"));
+    assert.equal(busy.status, 1);
+    assert.match(busy.stderr, /Package manager still busy/);
+    assert.equal(readFileSync(mirrors, "utf8"), "original\n");
+    const recovered = run(script);
+    assert.equal(recovered.status, 0, recovered.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

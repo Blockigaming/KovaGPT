@@ -1,3 +1,9 @@
+import { chartVariant, normalizeChartVariant } from "./chart-variants.ts";
+import {
+  SPECIALTY_CHART_TYPES,
+  isSpecialtyType,
+  specialtyChartFits,
+} from "./specialty-chart-data.ts";
 import { responseFences } from "../lib/response-fences.mjs";
 import { getVisualization } from "../lib/visualization-catalog.mjs";
 import { catalogRowsFit } from "../lib/chart-catalog-math.mjs";
@@ -26,6 +32,7 @@ export const CHART_TYPES = [
   "histogram",
   "percent-stacked-bar",
   "funnel",
+  "conversion-funnel",
   "bubble",
   "treemap",
   "sankey",
@@ -33,7 +40,7 @@ export const CHART_TYPES = [
   "range",
 ] as const;
 /** Extended families, each with its own data shape; they render in ChatChartExtra. */
-export const EXTRA_CHART_TYPES = [
+const EXTRA_RENDERERS = [
   "grouped-bar",
   "diverging-bar",
   "dot",
@@ -67,14 +74,23 @@ export const EXTRA_CHART_TYPES = [
   "surface",
   "mesh",
   "scatter-3d",
+  "line-3d",
+  "bar-3d",
+  "volume-3d",
+  "wireframe",
   "vector-field",
   "choropleth",
   "point-map",
   "route-map",
   "density-map",
+  "dot-density-map",
+  "cartogram",
+  "geographic-flow",
+  "geographic-contour",
   "combo",
+  ...SPECIALTY_CHART_TYPES,
 ] as const;
-export type ExtraChartType = (typeof EXTRA_CHART_TYPES)[number];
+export type ExtraChartType = (typeof EXTRA_RENDERERS)[number];
 export const CATALOG_CHART_TYPES = [
   "scene",
   "unit",
@@ -102,14 +118,19 @@ export const CATALOG_CHART_TYPES = [
   "movement-map",
   "volume-rendering",
 ] as const;
+// List each chart name once, but keep alternate renderers for unnumbered specialty data.
+export const EXTRA_CHART_TYPES = EXTRA_RENDERERS.filter(
+  (type) => !(CATALOG_CHART_TYPES as readonly string[]).includes(type),
+);
 export type CatalogChartType = (typeof CATALOG_CHART_TYPES)[number];
 export type ChartType = (typeof CHART_TYPES)[number] | ExtraChartType | CatalogChartType;
 export const isCatalogChartType = (type: string): type is CatalogChartType =>
   (CATALOG_CHART_TYPES as readonly string[]).includes(type);
 export const isExtraChartType = (type: string): type is ExtraChartType =>
-  (EXTRA_CHART_TYPES as readonly string[]).includes(type);
+  (EXTRA_RENDERERS as readonly string[]).includes(type);
 
-const num = (value: unknown) => typeof value === "number" && Number.isFinite(value);
+const num = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
 const chartTime = (value: unknown) => {
   if (num(value)) return true;
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -177,16 +198,52 @@ export function extraChartFits(spec: ChartSpec): boolean {
     case "contour":
     case "surface":
     case "mesh":
+    case "wireframe":
       return !!gridFromRows(rows);
     case "scatter-3d":
+    case "line-3d":
+    case "bar-3d":
       return all(["x", "y", "z"]);
+    case "volume-3d":
+      return all(["x", "y", "z", "value"]);
     case "vector-field":
       return all(["x", "y", "dx", "dy"]);
     case "choropleth":
       return !!keys[0] && rows.every((row) => typeof row[xKey] === "string");
+    case "geographic-contour":
+      return (
+        rows.every(
+          ({ lat, lon }) => num(lat) && Math.abs(lat) <= 90 && num(lon) && Math.abs(lon) <= 180,
+        ) && !!gridFromRows(rows.map(({ lat, lon, value }) => ({ x: lon, y: lat, z: value })))
+      );
+    case "geographic-flow":
+      return rows.every(
+        ({ lat, lon, toLat, toLon, value }) =>
+          num(lat) &&
+          Math.abs(lat) <= 90 &&
+          num(lon) &&
+          Math.abs(lon) <= 180 &&
+          num(toLat) &&
+          Math.abs(toLat) <= 90 &&
+          num(toLon) &&
+          Math.abs(toLon) <= 180 &&
+          num(value) &&
+          value > 0,
+      );
     case "point-map":
     case "route-map":
     case "density-map":
+    case "dot-density-map":
+    case "cartogram":
+      if (
+        (spec.type === "dot-density-map" || spec.type === "cartogram") &&
+        (rows.length > 80 ||
+          !keys[0] ||
+          !all([keys[0]]) ||
+          !rows.some((row) => Number(row[keys[0]]) > 0) ||
+          rows.some((row) => Number(row[keys[0]]) < 0 || Number(row[keys[0]]) > 1e100))
+      )
+        return false;
       return rows.every(
         (row) =>
           num(row.lat) &&
@@ -208,6 +265,7 @@ export type ChartSpec = {
   xKey?: string;
   keys?: string[];
   sizeKey?: string;
+  window?: number;
   secondaryKey?: string;
   colors?: string[];
   data: Array<Record<string, string | number>>;
@@ -336,6 +394,18 @@ export function rangeChartRows(spec: ChartSpec, key?: string) {
   return rows.length ? rows : null;
 }
 
+// Several names have both a catalog schema and a specialty schema.
+// A numbered chart must satisfy its catalog contract. Unnumbered charts
+// may use a specialty layout when the catalog renderer cannot draw the rows.
+export function catalogRenderer(spec: ChartSpec): CatalogChartType | null {
+  if (!isCatalogChartType(spec.type)) return null;
+  return spec.catalogId !== undefined ||
+    !isSpecialtyType(spec.type) ||
+    catalogRowsFit(spec.type, spec)
+    ? spec.type
+    : null;
+}
+
 export function parseChartSpec(raw: string): ChartSpec | null {
   if (raw.length > 64_000) return null;
   try {
@@ -363,7 +433,9 @@ export function parseChartSpec(raw: string): ChartSpec | null {
       (CHART_TYPES as readonly string[]).includes(String(object.type)) ||
       isExtraChartType(String(object.type)) ||
       isCatalogChartType(String(object.type));
-    const entry = getVisualization(named ?? (knownType ? undefined : object.type));
+    const entry = getVisualization(
+      named ?? (knownType || chartVariant(object.type) ? undefined : object.type),
+    );
     if (named !== undefined && !entry) return null;
     if (entry) {
       if (entry.status === "requires-specialized-runtime") return null;
@@ -387,7 +459,8 @@ export function parseChartSpec(raw: string): ChartSpec | null {
       !(
         (CHART_TYPES as readonly string[]).includes(object.type as string) ||
         isExtraChartType(String(object.type)) ||
-        isCatalogChartType(String(object.type))
+        isCatalogChartType(String(object.type)) ||
+        chartVariant(object.type)
       ) ||
       !Array.isArray(object.data) ||
       object.data.length === 0 ||
@@ -406,6 +479,8 @@ export function parseChartSpec(raw: string): ChartSpec | null {
         (typeof object.sizeKey !== "string" ||
           !object.sizeKey.trim() ||
           object.sizeKey.length > 120)) ||
+      (object.window !== undefined &&
+        (!Number.isInteger(object.window) || object.window < 2 || object.window > 100)) ||
       (object.keys !== undefined &&
         (!Array.isArray(object.keys) ||
           object.keys.length > 24 ||
@@ -429,7 +504,27 @@ export function parseChartSpec(raw: string): ChartSpec | null {
     )
       return null;
     if (new Set(object.data.flatMap(Object.keys)).size > 25) return null;
-    const spec = object as ChartSpec;
+    const spec = normalizeChartVariant(object as ChartSpec, String(object.type));
+    if (!spec) return null;
+    const catalog = catalogRenderer(spec);
+    if (!catalog && isSpecialtyType(spec.type))
+      return specialtyChartFits({ ...spec, type: spec.type }) ? spec : null;
+    if (spec.type === "conversion-funnel") {
+      const xKey = spec.xKey ?? "name";
+      const key =
+        spec.keys?.[0] ??
+        Object.keys(spec.data[0]).find((field) => field !== xKey && num(spec.data[0][field]));
+      if (
+        !key ||
+        !spec.data.every((row, i) => {
+          const value = row[key];
+          return num(value) && value >= 0 && (i === 0 || Number(spec.data[i - 1][key]) >= value);
+        })
+      )
+        return null;
+      return { ...spec, keys: [key] };
+    }
+
     const xKey = spec.xKey ?? "name";
     const series = spec.keys?.length
       ? spec.keys
@@ -467,12 +562,12 @@ export function parseChartSpec(raw: string): ChartSpec | null {
       return null;
     if (spec.secondaryKey && !spec.data.some((row) => typeof row[spec.secondaryKey!] === "number"))
       return null;
-    if (isCatalogChartType(spec.type) && !catalogRowsFit(spec.type, spec)) return null;
+    if (catalog && !catalogRowsFit(catalog, spec)) return null;
     if (spec.type === "candlestick" && !candlestickRows(spec)) return null;
     if (spec.type === "sankey" && !sankeyData(spec)) return null;
     // Reject incompatible data. A bar chart is not a faithful substitute for a
     // requested scientific, geographic or statistical visualization.
-    if (isExtraChartType(spec.type) && !extraChartFits(spec)) return null;
+    if (!catalog && isExtraChartType(spec.type) && !extraChartFits(spec)) return null;
     if (["waterfall", "range"].includes(spec.type) && !rangeChartRows(spec, spec.keys?.[0]))
       return null;
     return spec;
