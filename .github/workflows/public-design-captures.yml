@@ -13,6 +13,8 @@ on:
       - "public/fonts/**"
       - "tests/e2e/public-design-capture.spec.ts"
       - "playwright.public-design.config.ts"
+      - "playwright.public-hover.config.ts"
+      - "tests/e2e/public-hover.pw.ts"
       - ".github/workflows/public-design-captures.yml"
 permissions:
   contents: read
@@ -20,6 +22,43 @@ concurrency:
   group: public-design-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
+  public-hover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit, chrome, msedge]
+    env:
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the selected browser
+        run: |
+          case "${{ matrix.browser }}" in
+            chrome) google-chrome --version ;;
+            msedge) npx playwright install msedge && microsoft-edge --version ;;
+            *) bash scripts/ci/install-playwright-browsers.sh "${{ matrix.browser }}" ;;
+          esac
+      - run: npm run build
+      - name: Test support questions and public navigation
+        run: npx playwright test -c playwright.public-hover.config.ts --project="${{ matrix.browser }}-*" --reporter=list
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: failure()
+        with:
+          name: public-hover-${{ matrix.browser }}-${{ github.event.pull_request.head.sha }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
   formatting-evidence:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

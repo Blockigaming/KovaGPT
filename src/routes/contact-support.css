@@ -49,7 +49,7 @@
 
   [data-public-shell]:has([data-ui-reference="chatgpt-support-collections"])
     .kova-public-header
-    :is(a:not(.kova-public-launch), button:not(:disabled)):hover {
+    :is(a:not(.kova-public-launch, .kova-public-desktop-links > a), button:not(:disabled)):hover {
     background-color: var(--muted);
     color: var(--foreground);
   }
@@ -63,7 +63,7 @@
     opacity: 1;
   }
 
-  [data-ui-reference="chatgpt-support-collections"] :is(button:not(:disabled), summary):hover {
+  [data-ui-reference="chatgpt-support-collections"] button:not(:disabled):hover {
     background-color: var(--muted);
     color: var(--foreground);
   }
@@ -152,12 +152,6 @@
   min-height: 48px;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  [data-ui-reference="chatgpt-support-collections"] .kova-support-answer summary:hover {
-    background: color-mix(in srgb, var(--foreground) 6%, transparent);
-  }
-}
-
 /* Keep search and its result column aligned across mouse and touch layouts. */
 [data-public-shell] main[data-ui-reference="chatgpt-support-collections"] {
   --support-surface: color-mix(in srgb, var(--foreground) 4%, var(--background));
@@ -195,8 +189,7 @@
 }
 
 @media (hover: none) and (pointer: coarse) {
-  [data-ui-reference="chatgpt-support-collections"]
-    :is(.kova-support-topic, .kova-support-answer summary):active {
+  [data-ui-reference="chatgpt-support-collections"] .kova-support-topic:active {
     background: var(--support-open-surface);
   }
 }
