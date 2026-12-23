@@ -182,6 +182,7 @@ test("Page evidence rejects dropped actions, duplicates, and stale browser setti
     sha,
     config,
     route: "/terms",
+    artwork: [],
     theme: "light",
     browserName: "chromium",
     reloaded: true,
@@ -358,6 +359,7 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
                 restored: config.width,
               },
         outsideDismissal: route === "/" ? null : { trusted: true, pointer: input, footer: true },
+        artwork: { checked: route === "/about" ? 3 : 0, shortfalls: [] },
         skipFocus: true,
         ...(["/privacy", "/terms", "/refund"].includes(route)
           ? { backToTop: [input, "keyboard"] }

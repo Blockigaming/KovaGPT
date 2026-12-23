@@ -187,7 +187,37 @@ export function contrastEvidence(actions) {
   return counts;
 }
 
+export function artworkSummary(rows, route) {
+  assert.ok(Array.isArray(rows), "Missing image inventory");
+  const shortfalls = new Set();
+  for (const r of rows) {
+    assert.ok(typeof r.path === "string" && r.path.length > 0);
+    for (const k of ["width", "height", "dpr"]) assert.ok(Number.isFinite(r[k]) && r[k] > 0);
+    for (const k of ["cssWidth", "cssHeight", "scale"])
+      assert.ok(Number.isFinite(r[k]) && r[k] >= 0);
+    assert.equal(typeof r.scalable, "boolean");
+    const ratios = [r.cssWidth / r.width, r.cssHeight / r.height];
+    const scale =
+      r.fit === "contain"
+        ? Math.min(...ratios)
+        : r.fit === "scale-down"
+          ? Math.min(1, ...ratios)
+          : r.fit === "none"
+            ? 1
+            : Math.max(...ratios);
+    assert.ok(Math.abs(r.scale - scale) < 1e-6);
+    assert.equal(r.densityShortfall, !r.scalable && scale * r.dpr > 1.01);
+    if (r.densityShortfall) shortfalls.add(r.path);
+  }
+  if (route === "/about") {
+    for (const name of ["vision", "structure", "future"])
+      assert.ok(rows.some((r) => r.path === "/images/about/" + name + ".webp" && r.width >= 1400));
+  }
+  return { checked: rows.length, shortfalls: [...shortfalls] };
+}
+
 export function verifyPage(r, sha, config, route, theme, input) {
+  artworkSummary(r.artwork, route);
   verifyPaths(r, config, route, input);
   assert.ok(pointers.includes(input));
   assert.equal(r.input, input);
@@ -353,10 +383,14 @@ function collect(sha, config) {
       if (a.manual) manual.add(route + " -> " + a.destination);
     }
     for (const b of r.blocked) blocked.add(route + " " + b);
+    const artwork = artworkSummary(r.artwork, route);
+    for (const path of artwork.shortfalls)
+      manual.add(route + " " + theme + " image density review " + path);
     return {
       route,
       theme,
       input,
+      artwork,
       outsideDismissal: r.outsideDismissal,
       skipToMenu: r.skipToMenu,
       drawerExit: r.drawerExit,
@@ -411,6 +445,13 @@ export function verifyReceipt(r, sha, config) {
     pages.map((p) => p.route + " " + p.theme + " " + p.input),
   );
   for (const c of r.cases) {
+    assert.ok(Number.isSafeInteger(c.artwork.checked) && c.artwork.checked >= 0);
+    assert.ok(
+      Array.isArray(c.artwork.shortfalls) && c.artwork.shortfalls.length <= c.artwork.checked,
+    );
+    if (c.route === "/about") assert.ok(c.artwork.checked >= 3);
+    for (const path of c.artwork.shortfalls)
+      assert.ok(r.manual.includes(c.route + " " + c.theme + " image density review " + path));
     verifyNavigation(c, config);
     assert.equal(c.skipFocus, true);
     if (legalDocuments.has(c.route)) exact(c.backToTop, [c.input, "keyboard"]);

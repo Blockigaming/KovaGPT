@@ -25,18 +25,11 @@ export async function detail(source) {
 }
 export async function inventory(root) {
   const rows = {};
-  for (const folder of ["images", "artwork", "assets"]) {
-    for (const path of readdirSync(root + "/" + folder, { recursive: true })) {
-      if (!/\.(webp|jpg|jpeg|avif)$/i.test(path)) continue;
-      if (
-        folder === "assets" &&
-        !/^(origami|interior-design|comic-book|3d-render|cyberpunk|watercolor)-/.test(path)
-      )
-        continue;
-      const name = folder + "/" + path.replace(/-[\w]{8}\.jpg$/, ".jpg");
-      assert.ok(!rows[name], name);
-      rows[name] = await detail(root + "/" + folder + "/" + path);
-    }
+  for (const path of readdirSync(root, { recursive: true })) {
+    if (!/\.(webp|jpg|jpeg|avif|png)$/i.test(path)) continue;
+    const name = path.replace(/^(assets\/.+)-[\w-]{8}(\.[^.]+)$/, "$1$2");
+    assert.ok(!rows[name], name);
+    rows[name] = await detail(root + "/" + path);
   }
   return rows;
 }
@@ -44,6 +37,38 @@ export async function inventory(root) {
 // Reference dimensions and minimum energy (90% of the decoded reference).
 // These thresholds detect detail loss relative to the existing assets.
 const floors = {
+  "apple-touch-icon.png": [180, 180, 17749.486],
+  "email-logo.png": [256, 256, 12445.685],
+  "favicon.png": [256, 256, 12445.685],
+  "kova-favicon-20260807.png": [64, 64, 11539.027],
+  "kova-logo.png": [1024, 1024, 568.684],
+  "kova-touch-icon-20260807.png": [180, 180, 4156.911],
+  "assets/android-health-connect.png": [192, 192, 1520.786],
+  "assets/apple-health.png": [192, 192, 4807.881],
+  "assets/calendly.png": [192, 136, 3054.329],
+  "assets/canva.png": [192, 192, 1470.658],
+  "assets/custom-mcp.png": [192, 192, 4081.385],
+  "assets/etoro.png": [192, 192, 1708.711],
+  "assets/gamma.png": [180, 180, 689.13],
+  "assets/granola.png": [192, 192, 7458.907],
+  "assets/hyperframes-heygen.png": [192, 192, 191.91],
+  "assets/interactive-brokers.png": [192, 192, 196.587],
+  "assets/meltwater.png": [180, 180, 145.239],
+  "assets/outlook-calendar.png": [192, 182, 824.013],
+  "assets/plaid.png": [180, 180, 1398.432],
+  "assets/tana.png": [180, 180, 711.235],
+  "assets/webull.png": [180, 180, 967.466],
+  "connectors/canva-poster.jpg": [800, 1000, 548.025],
+  "connectors/canva-presentation.jpg": [900, 691, 387.826],
+  "images/classroom-original.png": [164, 117, 1548.455],
+  "images/connector-tint-dither.png": [128, 128, 402930.14],
+  "og/code.jpg": [1200, 640, 1398.095],
+  "og/home.jpg": [1200, 640, 348.763],
+  "og/images.jpg": [1200, 640, 597.893],
+  "og/modes.jpg": [1200, 640, 780.821],
+  "og/pricing.jpg": [1200, 640, 1368.362],
+  "og/writer.jpg": [1200, 640, 402.725],
+
   "images/classroom-hero-restored-768.webp": [768, 548, 634.29],
   "images/classroom-hero-restored.webp": [1485, 1059, 267.947],
   "images/classroom-hero.webp": [1312, 936, 2.595],

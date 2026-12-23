@@ -1,3 +1,4 @@
+import { inspectArtwork } from "./artwork.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
@@ -21,6 +22,7 @@ export async function inspectFrame(bytes, width, height) {
 }
 
 export async function auditFrame(page, width, height) {
+  const artwork = await page.evaluate(inspectArtwork);
   const report = await page.evaluate(async () => {
     const audit = await window.axe.run(document, {
       runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
@@ -41,5 +43,5 @@ export async function auditFrame(page, width, height) {
     width,
     height,
   );
-  return { ...report, image };
+  return { ...report, image: { ...image, artwork } };
 }

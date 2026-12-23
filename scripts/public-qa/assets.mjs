@@ -36,9 +36,12 @@ if (import.meta.main) {
       await sleep(500);
     }
   }
-  const root = "dist/client/assets/";
-  const files = readdirSync(root, { recursive: true, withFileTypes: true }).filter((entry) =>
-    entry.isFile(),
+  const root = "dist/client/";
+  const files = readdirSync(root, { recursive: true, withFileTypes: true }).filter(
+    (entry) =>
+      entry.isFile() &&
+      (relative(root, join(entry.parentPath, entry.name)).startsWith("assets/") ||
+        /\.(?:png|jpe?g|webp|avif|svg)$/i.test(entry.name)),
   );
   assert.ok(
     files.some((f) => f.name.endsWith(".css")) && files.some((f) => f.name.endsWith(".js")),

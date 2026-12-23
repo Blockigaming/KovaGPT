@@ -1286,7 +1286,14 @@ for (const input of pointers)
           };
           const queue = [],
             keys = new Set();
+          const images = new Map();
+          const scanImages = async () => {
+            for (const row of await page.evaluate(inspectArtwork))
+              images.set(JSON.stringify(row), row);
+            data.artwork = [...images.values()];
+          };
           const discover = async (chain) => {
+            await scanImages();
             const list = await inventory(page);
             for (const row of list) {
               if (path === "/overview" && row.chapter) continue;
@@ -1408,7 +1415,7 @@ for (const input of pointers)
               ).toEqual([]);
             }
             data.environment = await verifyEnvironment(page, theme);
-            if (!data.artwork) data.artwork = await page.evaluate(inspectArtwork);
+            if (!data.artwork) await scanImages();
             if (path === "/academy") {
               await expect(page.getByRole("button", { name: "Next articles" })).toBeEnabled();
               await expect(page.getByRole("button", { name: "Previous articles" })).toBeDisabled();
