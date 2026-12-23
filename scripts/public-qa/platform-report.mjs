@@ -1,3 +1,4 @@
+import { groups } from "./paths.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { routes, themes, configuration } from "./matrix.mjs";
@@ -55,6 +56,21 @@ export function verifyPlatform(report, env = process.env) {
       assert.ok(frame.max - frame.min >= 20);
       assert.match(frame.sha256, /^[a-f0-9]{64}$/);
     }
+    const proof = attachment(result, "platform-choices");
+    assert.equal(proof.sha, sha);
+    assert.equal(proof.title, title);
+    assert.deepEqual(proof.review, artworkSummary(proof.images, row.route));
+    const methods = touch ? ["touch", "mouse", "keyboard"] : ["mouse", "keyboard"];
+    const required = (groups[row.route] ?? []).flatMap(([selector, names]) =>
+      methods.flatMap((method) => names.map((label) => [selector, method, label])),
+    );
+    assert.deepEqual(
+      proof.choices
+        .map(({ selector, method, label }) => JSON.stringify([selector, method, label]))
+        .sort(),
+      required.map((row) => JSON.stringify(row)).sort(),
+      "Missing, duplicate or unexpected selection on " + title,
+    );
     if (row.route === "/features") {
       const art = attachment(result, "features-artwork");
       assert.equal(art.title, title);

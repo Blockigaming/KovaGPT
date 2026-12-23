@@ -91,6 +91,12 @@ export async function inspectArtwork() {
       scale,
       densityShortfall: !scalable && scale * devicePixelRatio > 1.01,
     });
+    if (
+      location.pathname === "/" &&
+      path.startsWith("/images/classroom-hero") &&
+      (scale > 1.01 || (matchMedia("(min-width: 1024px)").matches && width < 1485))
+    )
+      throw Error("Undersized classroom artwork " + JSON.stringify(rows.at(-1)));
     if (path.startsWith("/images/about/") && (Math.max(...ratios) > 1.01 || width < 1400))
       throw Error("Undersized About artwork " + JSON.stringify(rows.at(-1)));
     if (
@@ -107,6 +113,11 @@ export async function inspectArtwork() {
     new Set(rows.map((r) => r.subject).filter(Boolean)).size !== 8
   )
     throw Error("Missing one or more of the eight Overview paintings");
+  if (
+    location.pathname === "/" &&
+    !rows.some((r) => /^\/images\/classroom-hero-restored(?:-768)?\.webp$/.test(r.path))
+  )
+    throw Error("Missing classroom artwork");
   if (location.pathname === "/about") {
     for (const name of ["vision", "structure", "future"])
       if (!rows.some((r) => r.path === "/images/about/" + name + ".webp"))

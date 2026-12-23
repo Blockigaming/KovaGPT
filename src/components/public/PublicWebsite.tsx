@@ -129,15 +129,20 @@ export function PublicWebsiteHome({
             </p>
           </div>
           <figure className="public-classroom">
-            <img
-              src="/images/classroom-hero-restored.webp"
-              srcSet="/images/classroom-hero-restored-768.webp 768w, /images/classroom-hero-restored.webp 1485w"
-              sizes="(min-width: 1600px) 640px, (min-width: 1024px) 46vw, (min-width: 520px) 448px, calc(100vw - 48px)"
-              width={1485}
-              height={1059}
-              fetchPriority="high"
-              alt="Students in a classroom, with a student in an orange sweater raising her hand."
-            />
+            {/* The portrait crop fills by height. A 768 × 548 source is too
+                short for the desktop frame even at a pixel ratio of one. */}
+            <picture>
+              <source media="(min-width: 1024px)" srcSet="/images/classroom-hero-restored.webp" />
+              <img
+                src="/images/classroom-hero-restored.webp"
+                srcSet="/images/classroom-hero-restored-768.webp 768w, /images/classroom-hero-restored.webp 1485w"
+                sizes="(max-width: 767px) calc(100vw - 32px), (max-height: 500px) and (pointer: coarse) calc(100vw - 32px), 472px"
+                width={1485}
+                height={1059}
+                fetchPriority="high"
+                alt="Students in a classroom, with a student in an orange sweater raising her hand."
+              />
+            </picture>
           </figure>
         </section>
         <PublicPlans />

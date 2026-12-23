@@ -1,3 +1,5 @@
+import { inspectArtwork } from "../../scripts/public-qa/artwork.mjs";
+import { artworkSummary } from "../../scripts/public-qa/coverage.mjs";
 import { checkContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
 import { zoomClick } from "../../scripts/public-qa/zoom-pointer.mjs";
 import { chromium, expect, test } from "@playwright/test";
@@ -259,7 +261,9 @@ for (const [i, route] of routes.entries()) {
             await expect(first).toBeFocused();
             if (before !== null) expect(await headerTop()).toBeCloseTo(before, 1);
             contrast.push(await checkContrast(page, "keyboard focus", await first.elementHandle()));
-            rows.push({ factor, actual, percent, mobile, contrast, ...measured });
+            const artwork = await page.evaluate(inspectArtwork);
+            const review = artworkSummary(artwork, route);
+            rows.push({ factor, actual, percent, mobile, contrast, artwork, review, ...measured });
           }
         }
         expect(rows).toHaveLength(nativeZoom.length * textSizes.length);

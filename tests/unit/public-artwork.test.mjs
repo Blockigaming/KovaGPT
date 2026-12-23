@@ -186,3 +186,37 @@ test("Each Overview painting must be present, aligned to its own cell and within
   nodes[0].getBoundingClientRect = () => ({ x: -183.5, y: -60, width: 1750, height: 1162 });
   await assert.rejects(inspectArtwork(), /enlarged or misaligned Overview artwork models/);
 });
+
+test("Homepage cover crops must fit their actual decoded source on both axes", () => {
+  const sample = {
+    path: "/images/classroom-hero-restored.webp",
+    width: 1485,
+    height: 1059,
+    cssWidth: 477.28125,
+    cssHeight: 596.59375,
+    scale: 596.59375 / 1059,
+    scalable: false,
+    dpr: 1,
+    fit: "cover",
+    densityShortfall: false,
+  };
+  assert.equal(artworkSummary([sample], "/").checked, 1);
+  assert.throws(() => artworkSummary([], "/"), /classroom/);
+  assert.throws(
+    () =>
+      artworkSummary(
+        [
+          {
+            ...sample,
+            path: "/images/classroom-hero-restored-768.webp",
+            width: 768,
+            height: 548,
+            scale: sample.cssHeight / 548,
+            densityShortfall: true,
+          },
+        ],
+        "/",
+      ),
+    /classroom/,
+  );
+});

@@ -1,3 +1,4 @@
+import { exerciseChoices } from "../../scripts/public-qa/platform-choices.mjs";
 import { inspectFrame } from "../../scripts/public-qa/render.mjs";
 import { inspectArtwork } from "../../scripts/public-qa/artwork.mjs";
 import { mediaEvidence } from "../../scripts/public-qa/browser-media.mjs";
@@ -212,8 +213,21 @@ for (const [i, route] of routes.entries())
           expect((await page.locator("main").first().ariaSnapshot()).trim().length).toBeGreaterThan(
             0,
           );
+          await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+          await page.evaluate(() => document.fonts.ready.then(() => true));
+          const selections = await exerciseChoices(
+            page,
+            route,
+            touch ? ["touch", "mouse", "keyboard"] : ["mouse", "keyboard"],
+          );
+          const review = artworkSummary(selections.images, route);
+          await info.attach("platform-choices", {
+            body: Buffer.from(
+              JSON.stringify({ sha: process.env.KOVA_BUILD_SHA, title, ...selections, review }),
+            ),
+            contentType: "application/json",
+          });
           if (route === "/overview") {
-            await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
             const results = [];
             for (const method of touch ? ["touch", "mouse", "keyboard"] : ["mouse", "keyboard"]) {
               const evidence = await mediaEvidence(page, (el) =>
@@ -234,7 +248,6 @@ for (const [i, route] of routes.entries())
             });
           }
           if (route === "/features") {
-            await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
             const layouts = [];
             // The final single-column width is wider than any phone profile.
             for (const viewport of [

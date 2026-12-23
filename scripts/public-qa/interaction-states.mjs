@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { methodsFor } from "./matrix.mjs";
-import { groupOutput, sharedOutputs } from "./group-output.mjs";
+import { groupOutput, expectedOutput } from "./group-output.mjs";
 import {
   groupDisclosures,
   groups,
@@ -14,178 +14,14 @@ import {
 } from "./paths.mjs";
 import { interactionContrast } from "./zoom-contrast.mjs";
 import { overviewHandoffs } from "./handoffs.mjs";
-import { connectorExamples } from "./examples.mjs";
-
-const languages = [
-  ["en", "/"],
-  ["es", "/es-ES"],
-  ["fr", "/fr-FR"],
-  ["de", "/de-DE"],
-  ["pt-BR", "/pt-BR"],
-  ["ja", "/ja-JP"],
-  ["ko", "/ko-KR"],
-  ["ar", "/ar"],
-];
-const hints = {
-  ".personalization-options": [
-    "container with drainage",
-    "drainage holes",
-    "Fill a draining container",
-  ],
-  ".security-controls-options": ["passkey", "sign out the old laptop", "read-only access"],
-  ".mobile-web-options": ["Open the conversation", "attachment button", "microphone access"],
-};
 
 async function preview(page, route, selector, index, label) {
-  if (sharedOutputs.has(selector)) {
-    await expect
-      .poll(() => page.evaluate(groupOutput, { selector, index, label }), {
-        message: route + " " + selector + " should show " + label,
-      })
-      .toBe(true);
-    return;
-  }
-  const at = (s) => page.locator(s);
-  const title = async (s, expected) => {
-    await expect(at(s)).toBeVisible();
-    await expect(at(s)).toHaveText(expected);
-  };
-  if (connectorExamples[route]) {
-    const articles = at("main [aria-live=polite] article");
-    const expected = connectorExamples[route][label];
-    await expect(articles).toHaveCount(3);
-    await expect(articles.locator("h2")).toHaveText(expected.map(([question]) => question));
-    await expect(articles.locator("section p:last-child")).toHaveText(
-      expected.map(([, answer]) => answer),
-    );
-    expect(
-      await articles.evaluateAll((els) =>
-        els.every((el) =>
-          ["h2", "section p:last-child"].every((css) => {
-            const node = el.querySelector(css);
-            return (
-              node?.getClientRects().length > 0 && getComputedStyle(node).visibility === "visible"
-            );
-          }),
-        ),
-      ),
-    ).toBe(true);
-    return;
-  }
-  switch (selector) {
-    case ".download-platforms":
-      await title("#download-guide-title", "Install on " + label);
-      await expect(at(".download-step h3")).toHaveCount(3);
-      await expect(at(".download-step h3").nth(1)).toHaveText(
-        ["Add the app", "Install from the browser", "Use the Share menu", "Open the browser menu"][
-          index
-        ],
-      );
-      break;
-    case ".gs-steps":
-      await title("#gs-step-title", label);
-      await expect(at(".gs-detail-bottom a")).toHaveAttribute(
-        "href",
-        ["/", "/modes", "/login", "/ai-image-generator", "/pricing", "/help"][index],
-      );
-      await expect(at(".gs-move button").first()).toBeEnabled({ enabled: index !== 0 });
-      await expect(at(".gs-move button").last()).toBeEnabled({ enabled: index !== 5 });
-      break;
-    case ".gs-categories":
-      await title(
-        ".gs-prompt-card h3",
-        [
-          "Make your ideas clearer",
-          "Understand something new",
-          "Work through a coding problem",
-          "Explore a question",
-          "Describe a visual idea",
-        ][index],
-      );
-      await expect(at(".gs-prompt-card a")).toHaveAttribute(
-        "href",
-        ["/ai-writer", "/study-assistant", "/code-helper", "/research-assistant", "/"][index],
-      );
-      await expect(at(".gs-prompt-copy blockquote")).not.toBeEmpty();
-      break;
-    case ".demo .tabs":
-      await title(
-        "#ex-title",
-        [
-          "Make a first draft better",
-          "Learn something new",
-          "Work through a bug",
-          "Investigate a question",
-          "Organize your next trip",
-        ][index],
-      );
-      await expect(at("#ex-prompt")).not.toBeEmpty();
-      await expect(at("#ex-approach li").first()).toBeVisible();
-      break;
-    case ".lang-list": {
-      const [code, href] = languages[index];
-      await title("#lang-preview-name", label);
-      await expect(at("#lang-localized")).toHaveAttribute("lang", code);
-      await expect(at("#lang-localized")).toHaveAttribute("dir", code === "ar" ? "rtl" : "ltr");
-      await expect(at("#lang-visit")).toHaveAttribute("href", href);
-      await expect(at("#lang-title")).not.toBeEmpty();
-      await expect(at("#lang-description")).not.toBeEmpty();
-      break;
-    }
-    case ".thinking-options":
-      await title(".thinking-selection h3", label);
-      await title(
-        ".thinking-selection span",
-        "Available on " + (index <= 1 ? "Free, Plus and Pro" : index <= 4 ? "Plus and Pro" : "Pro"),
-      );
-      await title(".public-try-effort", label);
-      break;
-    case ".create-images-grid":
-      await title(".create-images-prompt h3", label);
-      await expect(at(".create-images-prompt-text")).toContainText(
-        [
-          "futuristic city",
-          "3D character",
-          "watercolor mountain",
-          "sunlit living room",
-          "rocket launching",
-        ][index],
-      );
-      await expect(at(".create-images-grid button").nth(index).locator("img")).toBeVisible();
-      break;
-    case ".files-example-options":
-      await title(
-        ".files-example-filename span",
-        ["project-brief.pdf", "weekly-budget.xlsx", "project-overview.pptx"][index],
-      );
-      await expect(at(".files-example-question h3")).toContainText(
-        ["Summarize", "highest expense", "key points"][index],
-      );
-      break;
-    case ".projects-example-options":
-      await title(".projects-example-preview h3", label);
-      await title(
-        ".projects-example-copy h3",
-        ["Pick up where you left off.", "Keep your sources close.", "Set the direction once."][
-          index
-        ],
-      );
-      break;
-    case ".memory-options":
-      await title(
-        ".memory-state",
-        index === 0 ? "Available to this example" : "Not used in this example",
-      );
-      await expect(at(".memory-answer")).toContainText(
-        index === 0 ? "30 cm planter" : "suitable containers",
-      );
-      break;
-    default: {
-      const prefix = selector.replace(/-options$/, "");
-      await title(prefix + "-state", label);
-      await expect(at(prefix + "-answer")).toContainText(hints[selector][index]);
-    }
-  }
+  const expected = expectedOutput(route, selector, index, label);
+  await expect
+    .poll(() => page.evaluate(groupOutput, expected), {
+      message: route + " " + selector + " should show " + label,
+    })
+    .toBe(true);
 }
 
 export async function switches(page, route, method, choose, record) {

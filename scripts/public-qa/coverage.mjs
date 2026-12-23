@@ -240,6 +240,16 @@ export function artworkSummary(rows, route) {
       ["models", "research", "create", "work", "voice", "workspace", "connections", "api"],
     );
   }
+  if (route === "/") {
+    const classroom = rows.filter((r) =>
+      /^\/images\/classroom-hero-restored(?:-768)?\.webp$/.test(r.path),
+    );
+    assert.ok(
+      classroom.length &&
+        classroom.every((r) => !r.scalable && r.cssWidth > 0 && r.cssHeight > 0 && r.scale <= 1.01),
+      "Missing or enlarged classroom artwork",
+    );
+  }
   if (route === "/about") {
     for (const name of ["vision", "structure", "future"])
       assert.ok(rows.some((r) => r.path === "/images/about/" + name + ".webp" && r.width >= 1400));
@@ -582,6 +592,7 @@ export function verifyReceipt(r, sha, config) {
     assert.ok(
       Array.isArray(c.artwork.shortfalls) && c.artwork.shortfalls.length <= c.artwork.checked,
     );
+    if (c.route === "/") assert.ok(c.artwork.checked >= 1);
     if (c.route === "/about" || c.route === "/features") assert.ok(c.artwork.checked >= 3);
     if (c.route === "/overview") assert.ok(c.artwork.checked >= 8);
     for (const path of c.artwork.shortfalls)

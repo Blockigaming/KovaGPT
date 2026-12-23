@@ -1,0 +1,71 @@
+import { expect } from "@playwright/test";
+import { groups, groupDisclosures } from "./paths.mjs";
+import { groupOutput, expectedOutput } from "./group-output.mjs";
+import { inspectArtwork } from "./artwork.mjs";
+
+// Check visible content on each OS/browser combination, including the
+// options that only appear after opening an example. Restore the initial
+// choice and the original disclosure before moving to the next group.
+export async function exerciseChoices(page, route, methods) {
+  const choices = [];
+  const images = new Map();
+  const capture = async () => {
+    for (const image of await page.evaluate(inspectArtwork))
+      images.set(JSON.stringify(image), image);
+  };
+  await capture();
+  for (const [selector, names] of groups[route] ?? []) {
+    const scope = groupDisclosures[selector];
+    const disclosure = scope ? page.locator(scope) : null;
+    const buttons = page.locator(selector + " button[aria-pressed]");
+    const activate = (locator, method) =>
+      method === "keyboard"
+        ? locator.press("Enter")
+        : method === "touch"
+          ? locator.tap()
+          : locator.click();
+    for (const method of methods) {
+      const comparison =
+        route === "/pricing#compare-plans" && page.locator("details.pricing-detailed-comparison");
+      if (comparison) await expect(comparison).toHaveJSProperty("open", true);
+      const closed = disclosure && !(await disclosure.evaluate((el) => el.open));
+      if (closed) {
+        await activate(disclosure.locator(":scope > summary"), method);
+        await expect(disclosure).toHaveJSProperty("open", true);
+      }
+      await expect(buttons).toHaveCount(names.length);
+      const pressed = () =>
+        buttons.evaluateAll((els) =>
+          els.flatMap((el, i) => (el.getAttribute("aria-pressed") === "true" ? [i] : [])),
+        );
+      const initial = await pressed();
+      expect(initial).toHaveLength(1);
+      const [start] = initial;
+      for (let step = 1; step <= names.length; step++) {
+        const index = (start + step) % names.length;
+        const label = names[index];
+        const expected = expectedOutput(route, selector, index, label);
+        await activate(buttons.nth(index), method);
+        await expect.poll(pressed).toEqual([index]);
+        await expect
+          .poll(() => page.evaluate(groupOutput, expected), {
+            message: route + " " + selector + " should show " + label,
+          })
+          .toBe(true);
+        await capture();
+        choices.push({ selector, method, label });
+      }
+      if (comparison) {
+        if (!(await comparison.evaluate((el) => el.open)))
+          await activate(comparison.locator(":scope > summary"), method);
+        await expect(comparison).toHaveJSProperty("open", true);
+        await expect(comparison.locator(".pricing-detail-feature").first()).toBeVisible();
+      }
+      if (closed) {
+        await activate(disclosure.locator(":scope > summary"), method);
+        await expect(disclosure).toHaveJSProperty("open", false);
+      }
+    }
+  }
+  return { choices, images: [...images.values()] };
+}

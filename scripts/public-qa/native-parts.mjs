@@ -1,11 +1,13 @@
+import { verifyNavigationLinks } from "./native-navigation.mjs";
+import { artworkSummary } from "./coverage.mjs";
 import { groups, transitions, switchbacks, triples } from "./paths.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { routes, themes } from "./matrix.mjs";
-import { sharedOutputs } from "./group-output.mjs";
 
 export function parts(target) {
-  return ["iPhone", "iPad"].includes(target) ? 10 : 1;
+  assert.ok(["Mac", "iPhone", "iPad", "Android"].includes(target));
+  return 10;
 }
 
 export function nativePages(target, part) {
@@ -17,6 +19,8 @@ export function nativePages(target, part) {
 }
 
 function verifyState(state, route) {
+  verifyNavigationLinks(state.navigation, route, state.width);
+  assert.deepEqual(state.review, artworkSummary(state.artwork, route));
   assert.match(state.image.sha256, /^[a-f0-9]{64}$/);
   assert.ok(Array.isArray(state.nativeControls));
   for (const item of state.nativeControls) {
@@ -39,11 +43,10 @@ function verifyState(state, route) {
     const pairSteps = [start, ...transitions(names.length, start)];
     const tripleSteps = triples(names.length, start);
     assert.deepEqual(record.returns, switchbacks(names.length));
-    if (sharedOutputs.has(selector))
-      assert.equal(
-        record.outputs,
-        names.length ** 2 + tripleSteps.length + 4 * record.returns.length + 1,
-      );
+    assert.equal(
+      record.outputs,
+      names.length ** 2 + tripleSteps.length + 4 * record.returns.length + 2,
+    );
     assert.equal(new Set(record.returns.map(String)).size, names.length * (names.length - 1));
     assert.deepEqual(
       record.pairs,

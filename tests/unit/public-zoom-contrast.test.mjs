@@ -97,3 +97,60 @@ test("An increased-contrast failure or lost focus blocks the action and restores
     assert.equal(more, false);
   }
 });
+
+test("Zoom requires all 68 settings per page with matching DPR, image, input and contrast results", async () => {
+  const { verifyZoomCase } = await import("../../scripts/public-qa/zoom-report.mjs");
+  const { nativeZoom, textSizes, selected } = await import("../../scripts/public-qa/matrix.mjs");
+  const { artworkFixture } = await import("./public-artwork-fixtures.mjs");
+  const { artworkSummary } = await import("../../scripts/public-qa/coverage.mjs");
+  const env = {
+    KOVA_BUILD_SHA: "f".repeat(40),
+    KOVA_NATIVE_ZOOM: "light",
+    MODE: "chromium_standard",
+    TARGET: "desktop1280-100",
+    TEXT_SIZE: "100",
+  };
+  const config = selected(env);
+  const rows = nativeZoom.flatMap((factor) =>
+    textSizes.map((percent) => {
+      const artwork = artworkFixture("/").map((image) => ({
+        ...image,
+        dpr: factor,
+        densityShortfall: 0.5 * factor > 1.01,
+      }));
+      return {
+        factor,
+        percent,
+        actual: factor,
+        dpr: factor,
+        scale: 1,
+        font: (16 * percent) / 100,
+        width: Math.round(config.width / factor),
+        height: Math.round(config.height / factor),
+        mobile: false,
+        artwork,
+        review: artworkSummary(artwork, "/"),
+        contrast: ["page", "keyboard focus"].map((state) => ({ state, passes: 2, manual: [] })),
+      };
+    }),
+  );
+  const proof = { config, sha: env.KOVA_BUILD_SHA, route: "/", theme: "light", rows };
+  assert.equal(rows.length, 68);
+  verifyZoomCase(proof, "/", env);
+  for (const mutate of [
+    (p) => p.rows.pop(),
+    (p) => (p.rows[0] = p.rows[1]),
+    (p) => p.rows[0].contrast.pop(),
+    (p) => p.rows[0].artwork.pop(),
+    (p) => (p.rows[0].artwork[0].dpr = 0.4),
+    (p) => (p.rows[0].width += 10),
+    (p) => (p.rows[0].font += 2),
+    (p) => (p.rows[0].actual = 1),
+    (p) => (p.sha = "0".repeat(40)),
+    (p) => (p.theme = "dark"),
+  ]) {
+    const bad = structuredClone(proof);
+    mutate(bad);
+    assert.throws(() => verifyZoomCase(bad, "/", env));
+  }
+});

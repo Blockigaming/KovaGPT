@@ -1,3 +1,5 @@
+import { PUBLIC_WEBSITE_FOOTER } from "../../src/lib/public-website-footer.mjs";
+import { artworkFixture } from "./public-artwork-fixtures.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { nativePages, verifyNative } from "../../scripts/public-qa/native-parts.mjs";
@@ -7,7 +9,43 @@ import { nativeInput } from "../../scripts/public-qa/native-browser.mjs";
 import { includeReview, reviewTotals } from "../../scripts/public-qa/coverage.mjs";
 
 function sample(route) {
+  const link = (path) => ({
+    href: "http://127.0.0.1:4189" + path,
+    trusted: true,
+    intercepted: true,
+    onTarget: true,
+  });
+  const artwork = artworkFixture(route);
   return {
+    width: 390,
+    artwork,
+    review: { checked: artwork.length, shortfalls: [] },
+    navigation: {
+      header: (route === "/"
+        ? ["/", "/overview"]
+        : [
+            "/",
+            "/",
+            "/about",
+            "/features",
+            "/use-cases",
+            "/business",
+            "/pricing",
+            "/download",
+            "/review",
+            "/",
+          ]
+      ).map(link),
+      footer: [
+        link("/"),
+        ...PUBLIC_WEBSITE_FOOTER.flatMap((g) => g.links.map((item) => link(item.to))),
+      ],
+      compact: true,
+      toggles: PUBLIC_WEBSITE_FOOTER.flatMap((g) => [
+        [g.label, true],
+        [g.label, false],
+      ]),
+    },
     touch: 1,
     image: { sha256: "a".repeat(64) },
     nativeControls: [{ href: "/about", trusted: true, onTarget: true, intercepted: true }],
@@ -18,7 +56,7 @@ function sample(route) {
         selector,
         names,
         comparisonRestored: route === "/pricing#compare-plans" ? true : undefined,
-        outputs: names.length ** 2 + sequences.length + 4 * switchbacks(names.length).length + 1,
+        outputs: names.length ** 2 + sequences.length + 4 * switchbacks(names.length).length + 2,
         returns: switchbacks(names.length),
         pairs: pairs.slice(1).map((_, i) => pairs.slice(i, i + 2)),
         sequences: sequences.slice(2).map((_, i) => sequences.slice(i, i + 3)),
@@ -46,6 +84,13 @@ for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
     for (const key of target === "Android" ? ["state", "touchState"] : ["state"]) {
       for (const mutate of [
         (s) => s.nativeGroups[0].outputs--,
+        (s) => s.navigation.footer.pop(),
+        (s) => (s.navigation.header[0].href = "http://127.0.0.1:4189/other"),
+        (s) => (s.navigation.footer[0].trusted = false),
+        (s) => s.navigation.toggles.pop(),
+        (s) => delete s.artwork,
+        (s) => s.review.checked++,
+
         (s) => s.nativeGroups[0].sequences.pop(),
         (s) => s.nativeGroups[0].returns.pop(),
         (s) => s.nativeGroups[0].returns[0].reverse().pop(),

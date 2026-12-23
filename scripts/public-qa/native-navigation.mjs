@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+import { PUBLIC_WEBSITE_FOOTER } from "../../src/lib/public-website-footer.mjs";
+
+const origin = "http://127.0.0.1:4189";
+const header = [
+  "/",
+  "/about",
+  "/features",
+  "/use-cases",
+  "/business",
+  "/pricing",
+  "/download",
+  "/review",
+  "/",
+];
+const footer = [
+  "/",
+  ...PUBLIC_WEBSITE_FOOTER.flatMap((group) => group.links.map((link) => link.to)),
+];
+
+function headerLinks(route, mobile) {
+  if (route === "/") return ["/", "/overview"];
+  // The compact header has a persistent launcher and another link in the menu.
+  return mobile ? ["/", ...header] : header;
+}
+
+export function verifyNavigationLinks(navigation, route, width) {
+  assert.ok(width > 0);
+  for (const [key, expected] of [
+    ["header", headerLinks(route, width < 1024)],
+    ["footer", footer],
+  ]) {
+    assert.deepEqual(
+      navigation[key].map((item) => item.href),
+      expected.map((path) => origin + path),
+      route + " " + key,
+    );
+    for (const item of navigation[key]) {
+      assert.equal(item.trusted, true);
+      assert.equal(item.intercepted, true);
+      assert.equal(item.onTarget, true);
+    }
+  }
+  assert.equal(typeof navigation.compact, "boolean");
+  assert.deepEqual(
+    navigation.toggles,
+    navigation.compact
+      ? PUBLIC_WEBSITE_FOOTER.flatMap((group) => [
+          [group.label, true],
+          [group.label, false],
+        ])
+      : [],
+  );
+}
+
+// Observe an actual trusted activation while keeping this local preview on
+// its original route. Destination and history are exercised independently.
+export async function interceptLink(driver, selector, href) {
+  const before = await driver.evaluate((s) => {
+    const anchor = document.querySelector(s);
+    window.__qaLink = null;
+    document.addEventListener(
+      "click",
+      (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        window.__qaLink = {
+          trusted: event.isTrusted,
+          intercepted: event.defaultPrevented,
+          onTarget: event.composedPath().includes(anchor),
+          href: anchor.href,
+        };
+      },
+      { capture: true, once: true },
+    );
+    return location.href;
+  }, selector);
+  await driver.clickLink(selector);
+  const result = await driver.evaluate(() => ({ url: location.href, link: window.__qaLink }));
+  assert.equal(result.url, before);
+  assert.deepEqual(result.link, { trusted: true, intercepted: true, onTarget: true, href });
+  return result.link;
+}
+
+async function inspectLinks(driver, scope, expected) {
+  const paths = await driver.evaluate(
+    (query) =>
+      Array.from(document.querySelectorAll(query))
+        .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility === "visible")
+        .map((el, i) => {
+          el.dataset.qaNavigation = String(i);
+          return el.getAttribute("href");
+        }),
+    scope,
+  );
+  assert.deepEqual(paths, expected, scope);
+  const items = [];
+  try {
+    for (const [i, path] of paths.entries()) {
+      items.push(await interceptLink(driver, '[data-qa-navigation="' + i + '"]', origin + path));
+    }
+  } finally {
+    await driver.evaluate(() =>
+      document
+        .querySelectorAll("[data-qa-navigation]")
+        .forEach((el) => el.removeAttribute("data-qa-navigation")),
+    );
+  }
+  return items;
+}
+
+export async function nativeHeader(driver, route) {
+  const home = route === "/";
+  return inspectLinks(
+    driver,
+    home ? ".public-website-header a:not(.public-home-launch)" : ".kova-public-header a[href]",
+    headerLinks(route, await driver.evaluate(() => innerWidth < 1024)),
+  );
+}
+
+export async function nativeFooter(driver) {
+  const result = await inspectLinks(driver, ".kova-public-footer .kova-footer-brand a", ["/"]);
+  const compact = await driver.evaluate(
+    () =>
+      matchMedia(
+        "(max-width: 767px), (max-width: 1023px) and (max-height: 500px) and (pointer: coarse)",
+      ).matches,
+  );
+  const toggles = [];
+  for (const [index, group] of PUBLIC_WEBSITE_FOOTER.entries()) {
+    const root = ".kova-public-footer .kova-footer-nav > div:nth-child(" + (index + 1) + ")";
+    const toggle = root + " button.kova-footer-group-toggle";
+    const check = async (expanded) => {
+      const state = await driver.evaluate((s) => {
+        const b = document.querySelector(s);
+        const links = document.getElementById(b.getAttribute("aria-controls"));
+        return [
+          b.textContent.trim(),
+          !!b.getClientRects().length,
+          b.getAttribute("aria-expanded"),
+          !!links.getClientRects().length,
+        ];
+      }, toggle);
+      assert.deepEqual(state, [group.label, compact, String(expanded), !compact || expanded]);
+    };
+    await check(false);
+    if (compact) {
+      await driver.clickLink(toggle);
+      await check(true);
+      toggles.push([group.label, true]);
+    }
+    result.push(
+      ...(await inspectLinks(
+        driver,
+        root + " ul a",
+        group.links.map((link) => link.to),
+      )),
+    );
+    if (compact) {
+      await driver.clickLink(toggle);
+      await check(false);
+      toggles.push([group.label, false]);
+    }
+  }
+  return { footer: result, compact, toggles };
+}

@@ -1,3 +1,4 @@
+import { artworkFixture } from "./public-artwork-fixtures.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
@@ -10,7 +11,7 @@ import {
   verifyMedia,
 } from "../../scripts/public-qa/coverage.mjs";
 import { requiredScenarios, switchbacks, groups } from "../../scripts/public-qa/paths.mjs";
-import { sharedOutputs } from "../../scripts/public-qa/group-output.mjs";
+import { sharedOutputs, expectedOutput } from "../../scripts/public-qa/group-output.mjs";
 import {
   pointers,
   allConfigurations,
@@ -69,7 +70,7 @@ test("Ordered paths include nested examples, directory filters, both plan states
     "/features": [".feature-story-tabs", ".feature-category-rail"],
     "/pricing": [".pricing-plan-switch"],
     "/pricing#compare-plans": [".pricing-plan-switch"],
-    "/use-cases": [".filters"],
+    "/use-cases": [".filters", ".demo .tabs"],
     "/resources/faq": [".kova-faq-cats"],
     "/features/library": [".library-layout", ".library-filters"],
   };
@@ -78,6 +79,17 @@ test("Ordered paths include nested examples, directory filters, both plan states
       groups[route].filter(([key]) => sharedOutputs.has(key)).map(([key]) => key),
       selectors,
     );
+  for (const [route, lists] of Object.entries(groups)) {
+    for (const [selector, names] of lists) {
+      names.forEach((name, i) => {
+        const expected = expectedOutput(route, selector, i, name);
+        assert.equal(expected.label, name);
+        if (route.startsWith("/connections/")) assert.equal(expected.examples.length, 3);
+      });
+    }
+  }
+  assert.throws(() => expectedOutput("/features", ".unknown", 0, "All"));
+  assert.throws(() => expectedOutput("/connections/github", "main [role=group]", 0, "Wrong"));
   const sizes = Object.values(groups)
     .flat()
     .map(([, names]) => names.length);
@@ -290,24 +302,23 @@ test("Hosted platform receipts require 200 unique cases at the current commit wi
             brands: [{ brand: "Microsoft Edge", version: "140" }],
           }),
         ];
+        const images = artworkFixture(route);
+        const choices = (groups[route] ?? []).flatMap(([selector, names]) =>
+          ["touch", "mouse", "keyboard"].flatMap((method) =>
+            names.map((label) => ({ selector, method, label })),
+          ),
+        );
+        attachments.push(
+          attachment("platform-choices", {
+            sha,
+            title,
+            images,
+            choices,
+            review: { checked: images.length, shortfalls: [] },
+          }),
+        );
         const reduced = motion === "reduced";
         if (route === "/features") {
-          const images = [
-            ["ink-circle", 640, 470],
-            ["ideas-in-motion", 1400, 400],
-            ["pigment-bloom", 640, 476],
-          ].map(([name, width, height]) => ({
-            path: "/images/features/" + name + ".avif",
-            width,
-            height,
-            cssWidth: width / 2,
-            cssHeight: height / 2,
-            scale: 0.5,
-            scalable: false,
-            fit: "cover",
-            dpr: 2,
-            densityShortfall: false,
-          }));
           const layouts = [
             { width: 390, height: 844 },
             { width: 767, height: 940 },
@@ -365,6 +376,20 @@ test("Hosted platform receipts require 200 unique cases at the current commit wi
   };
   verifyPlatform(report, env);
   for (const mutate of [
+    ...[
+      (proof) => proof.choices.pop(),
+      (proof) => (proof.choices[0] = proof.choices[1]),
+      (proof) => (proof.choices[0].method = "unknown"),
+      (proof) => (proof.sha = "0".repeat(40)),
+      (proof) => proof.images.pop(),
+      (proof) => (proof.review.checked = 0),
+    ].map((change) => (list) => {
+      const items = list.find((s) => s.title.includes(" /features ")).tests[0].results[0]
+        .attachments;
+      const proof = JSON.parse(Buffer.from(items[1].body, "base64"));
+      change(proof);
+      items[1] = attachment("platform-choices", proof);
+    }),
     (list) => list.pop(),
     (list) => (list[1] = list[0]),
     (list) => (list[0].tests[0].status = "flaky"),
@@ -376,9 +401,9 @@ test("Hosted platform receipts require 200 unique cases at the current commit wi
     (list) => {
       const items = list.find((s) => s.title.includes(" /features ")).tests[0].results[0]
         .attachments;
-      const row = JSON.parse(Buffer.from(items[1].body, "base64"));
+      const row = JSON.parse(Buffer.from(items[2].body, "base64"));
       row.layouts[1].viewport.width = 768;
-      items[1] = attachment("features-artwork", row);
+      items[2] = attachment("features-artwork", row);
     },
     (list) => {
       const items = list[0].tests[0].results[0].attachments;
@@ -399,4 +424,41 @@ test("Hosted platform receipts require 200 unique cases at the current commit wi
   }
   assert.throws(() => verifyPlatform(report, { ...env, KOVA_BUILD_SHA: "a".repeat(40) }));
   assert.throws(() => verifyPlatform(report, { ...env, KOVA_CHANNEL: "chrome" }));
+});
+
+test("Use Cases checks the two-column limit and every filtered card", async () => {
+  const { groupOutput } = await import("../../scripts/public-qa/group-output.mjs");
+  const verify = Function(
+    "document",
+    "matchMedia",
+    "getComputedStyle",
+    "args",
+    "return (" + groupOutput.toString() + ")(args)",
+  );
+  const check = (width, count, label = "All", wrong = false) => {
+    const status = label === "All" ? "Showing " + count + " of 18 use cases" : count + " use cases";
+    const nodes = (text) => ({ getClientRects: () => [{}], closest: () => null, innerText: text });
+    const doc = {
+      querySelectorAll: (selector) =>
+        selector.includes("role=status")
+          ? [nodes(status)]
+          : Array.from({ length: count }, (_, i) => nodes(wrong && i === 1 ? "Other" : label)),
+    };
+    return verify(
+      doc,
+      (q) => {
+        assert.equal(q, "(min-width: 768px) and (max-width: 1023px)");
+        return { matches: width >= 768 && width <= 1023 };
+      },
+      () => ({ visibility: "visible" }),
+      { selector: ".filters", label, index: label === "All" ? 0 : 1 },
+    );
+  };
+  for (const width of [767, 768, 820, 1023, 1024]) {
+    const count = width >= 768 && width <= 1023 ? 8 : 9;
+    assert.equal(check(width, count), true);
+    assert.equal(check(width, 17 - count), false);
+    assert.equal(check(width, 6, "Work"), true);
+    assert.equal(check(width, 6, "Work", true), false);
+  }
 });

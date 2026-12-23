@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { groups, groupDisclosures, transitions, switchbacks, triples } from "./paths.mjs";
-import { groupOutput, sharedOutputs } from "./group-output.mjs";
+import { groupOutput, expectedOutput } from "./group-output.mjs";
 
-export async function nativeGroups(driver, route) {
+export async function nativeGroups(driver, route, capture) {
   const rows = [];
   for (const [selector, names] of groups[route] ?? []) {
     const disclosure = groupDisclosures[selector];
@@ -37,6 +37,23 @@ export async function nativeGroups(driver, route) {
         selector + " " + labels[i] + " expected " + name,
       );
     }
+    const sampled = new Set();
+    const checkOutput = async (index) => {
+      const expected = expectedOutput(route, selector, index, names[index]);
+      const deadline = Date.now() + 5000;
+      // Wait only for the result of this input, never repeat the input.
+      while (!(await driver.evaluate(groupOutput, expected))) {
+        if (Date.now() >= deadline)
+          throw Error("Wrong native output: " + route + " " + selector + " " + names[index]);
+        await new Promise((resolve) => setTimeout(resolve, 80));
+      }
+      if (!sampled.has(index)) {
+        await capture();
+        sampled.add(index);
+      }
+      outputs++;
+    };
+    await checkOutput(start);
     const select = async (index) => {
       const target = await driver.evaluate(
         ({ query, index }) => {
@@ -53,14 +70,7 @@ export async function nativeGroups(driver, route) {
           [index],
           selector + " " + names[index],
         );
-        if (sharedOutputs.has(selector)) {
-          assert.equal(
-            await driver.evaluate(groupOutput, { selector, index, label: names[index] }),
-            true,
-            selector + " " + names[index],
-          );
-          outputs++;
-        }
+        await checkOutput(index);
       } finally {
         await driver.evaluate(
           (s) =>

@@ -382,7 +382,14 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
               },
         outsideDismissal: route === "/" ? null : { trusted: true, pointer: input, footer: true },
         artwork: {
-          checked: route === "/overview" ? 8 : ["/about", "/features"].includes(route) ? 3 : 0,
+          checked:
+            route === "/overview"
+              ? 8
+              : ["/about", "/features"].includes(route)
+                ? 3
+                : route === "/"
+                  ? 1
+                  : 0,
           shortfalls: [],
         },
         skipFocus: true,
@@ -416,7 +423,7 @@ test("Destination entries must reconcile exactly and cannot masquerade as manual
     { channel: undefined },
     { channel: "chrome" },
     { channel: "msedge" },
-    ...["/features", "/overview"].map((path) => ({
+    ...["/", "/features", "/overview"].map((path) => ({
       cases: cases.map((c) =>
         c.route === path ? { ...c, artwork: { ...c.artwork, checked: c.artwork.checked - 1 } } : c,
       ),
@@ -704,16 +711,17 @@ test("Native tests keep simulator identities distinct and never fall back to a p
   assert.equal(jobs["native-browser"].needs, "native-shards");
   assert.ok(jobs["interaction-coverage"].needs.includes("native-browser"));
   assert.equal(native.strategy["fail-fast"], false);
-  const { host, part, include } = native.strategy.matrix;
+  const { host, part } = native.strategy.matrix;
   assert.deepEqual(
     host.map((h) => h.device),
-    ["iPhone", "iPad"],
+    ["iPhone", "iPad", "Mac", "Android"],
   );
   assert.deepEqual(part, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  assert.deepEqual(include, [
-    { host: { os: "macos-15", device: "Mac" }, part: 1 },
-    { host: { os: "ubuntu-24.04", device: "Android" }, part: 1 },
+  assert.deepEqual(host.slice(2), [
+    { os: "macos-15", device: "Mac" },
+    { os: "ubuntu-24.04", device: "Android" },
   ]);
+  assert.equal(host.length * part.length, 40);
   assert.deepEqual(safariTarget("Mac"), { browserName: "safari", platformName: "mac" });
   const udid = "11111111-2222-3333-4444-555555555555";
   for (const target of ["iPad", "iPhone"]) {

@@ -1,3 +1,11 @@
+import { inspectArtwork } from "./artwork.mjs";
+import { artworkSummary } from "./coverage.mjs";
+import {
+  interceptLink,
+  nativeHeader,
+  nativeFooter,
+  verifyNavigationLinks,
+} from "./native-navigation.mjs";
 import { nativePages } from "./native-parts.mjs";
 import { nativeGroups } from "./native-groups.mjs";
 import assert from "node:assert/strict";
@@ -193,6 +201,18 @@ async function safari(target) {
     },
     go: (url) => call("/url", { url }),
     evaluate,
+    async inspectImages() {
+      // SafariDriver must await actual load/decode promises before comparing pixels.
+      const result = await call("/execute/async", {
+        script:
+          "const done=arguments[arguments.length-1];(" +
+          inspectArtwork.toString() +
+          ")().then(images=>done({images}),error=>done({failure:String(error)}))",
+        args: [],
+      });
+      if (result.failure) throw Error(result.failure);
+      return result.images;
+    },
     clickLink: (selector) =>
       (target === "Mac" ? macLinkClick : simulatorTap)(
         evaluate,
@@ -218,6 +238,7 @@ export function playwrightDriver(page, identity) {
       assert.ok(r?.ok());
     },
     evaluate,
+    inspectImages: () => evaluate(inspectArtwork),
     // A layout pass after hydration can start additional font downloads.
     // Wait for their completion before measuring, then recheck readiness.
     async settleLayout() {
@@ -342,7 +363,8 @@ export function verifyMobileTaps(route, state) {
 
 // Exercise visible native disclosures and record actual browser activation of
 // links. Prevent navigation before it reaches the app or an external target.
-export async function nativeControls(driver, parent = null) {
+export async function nativeControls(driver, parent = null, capture) {
+  if (parent) await capture();
   const targets = await driver.evaluate(
     (scope) =>
       [...document.querySelectorAll("main a[href], main details > summary")]
@@ -380,32 +402,9 @@ export async function nativeControls(driver, parent = null) {
       selector,
     );
     if (href !== null) {
-      const before = await driver.evaluate((s) => {
-        const anchor = document.querySelector(s);
-        window.__qaLink = null;
-        document.addEventListener(
-          "click",
-          (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            window.__qaLink = {
-              trusted: event.isTrusted,
-              intercepted: event.defaultPrevented,
-              onTarget: event.composedPath().includes(anchor),
-              href: anchor.href,
-            };
-          },
-          { capture: true, once: true },
-        );
-        return location.href;
-      }, selector);
-      await (driver.clickLink ?? driver.click)(selector);
-      const result = await driver.evaluate(() => ({ url: location.href, link: window.__qaLink }));
-      assert.equal(result.url, before);
-      assert.deepEqual(result.link, { trusted: true, intercepted: true, onTarget: true, href });
-      results.push(result.link);
+      results.push(await interceptLink(driver, selector, href));
     } else {
-      if (open) results.push(...(await nativeControls(driver, selector)));
+      if (open) results.push(...(await nativeControls(driver, selector, capture)));
       for (const expected of [!open, open]) {
         await driver.click(selector);
         await wait(
@@ -414,7 +413,7 @@ export async function nativeControls(driver, parent = null) {
             document.querySelector(selector)?.parentElement.open === expected,
           { selector, expected },
         );
-        if (!open && expected) results.push(...(await nativeControls(driver, selector)));
+        if (!open && expected) results.push(...(await nativeControls(driver, selector, capture)));
       }
       results.push({ selector, restored: true, open });
     }
@@ -496,6 +495,14 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
   state.image = await inspectFrame(pixels, width, height);
   state.actions = [];
   state.taps = taps;
+  const input = nativeInput(driver, androidTouch);
+  const images = new Map();
+  const capture = async () => {
+    for (const img of await input.inspectImages()) images.set(JSON.stringify(img), img);
+  };
+  await capture();
+  let header;
+
   if (await driver.evaluate((s) => !!document.querySelector(s)?.getClientRects().length, menu)) {
     await click(menu);
     await wait(
@@ -505,6 +512,7 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
         !!document.querySelector("#public-mobile-navigation")?.getClientRects().length,
       menu,
     );
+    header = await nativeHeader(input, route);
     await click(menu);
     await wait(
       driver,
@@ -515,6 +523,7 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
     );
     state.actions.push("open and close navigation");
   }
+  header ??= await nativeHeader(input, route);
   if (path === "/contact-support") {
     await click(search);
     await wait(driver, (s) => document.activeElement === document.querySelector(s), search);
@@ -539,11 +548,8 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
     await wait(driver, (s) => document.activeElement === document.querySelector(s), email);
     state.actions.push("focus sign-in email");
   }
-  const input =
-    driver.identity.requested || driver.identity.browser === "Chrome"
-      ? nativeInput(driver, androidTouch)
-      : null;
-  if (input) state.nativeGroups = await nativeGroups(input, route);
+  await capture();
+  state.nativeGroups = await nativeGroups(input, route, capture);
   if (route.includes("#compare-plans")) {
     await click(panel + " > summary");
     await wait(driver, (s) => !document.querySelector(s).open, panel);
@@ -551,7 +557,11 @@ export async function checkRoute(driver, route, theme, { androidTouch = false } 
   }
   if (androidTouch) verifyAndroidTaps(route, state);
   else if (driver.identity.requested?.["safari:useSimulator"]) verifyMobileTaps(route, state);
-  if (input) state.nativeControls = await nativeControls(input);
+  state.nativeControls = await nativeControls(input, null, capture);
+  state.navigation = { header, ...(await nativeFooter(input)) };
+  verifyNavigationLinks(state.navigation, route, state.width);
+  state.artwork = [...images.values()];
+  state.review = artworkSummary(state.artwork, route);
   return state;
 }
 

@@ -592,12 +592,9 @@ jobs:
           # lost touch releases during W3C pointerUp (WebKit bug 319610).
           - { os: xcode-27, device: iPhone }
           - { os: xcode-27, device: iPad }
+          - { os: macos-15, device: Mac }
+          - { os: ubuntu-24.04, device: Android }
         part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-        include:
-          - host: { os: macos-15, device: Mac }
-            part: 1
-          - host: { os: ubuntu-24.04, device: Android }
-            part: 1
     env:
       KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       NATIVE_PART: ${{ matrix.part }}
@@ -839,6 +836,7 @@ jobs:
           export KOVA_AXE_PATH="$RUNNER_TEMP/contrast/node_modules/axe-core/axe.min.js"
           PLAYWRIGHT_JSON_OUTPUT_NAME=zoom.json npx playwright test --config playwright.public-controls.config.mjs --workers=1 --reporter=list,json
           node -e 'const s=require("./zoom.json").stats; if(s.expected!==50 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+          node scripts/public-qa/zoom-report.mjs
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:
