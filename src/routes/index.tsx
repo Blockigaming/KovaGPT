@@ -327,6 +327,7 @@ function KovaGPT() {
     generation: number;
     openedUrl: string;
     composerContext?: string;
+    transport?: typeof import("@/lib/chat-summary-snapshot.mjs");
   } | null>(null);
   const [voiceReveal, setVoiceReveal] = useState<{
     ownerId: string;
@@ -1693,6 +1694,14 @@ function KovaGPT() {
       openedUrl: window.location.href,
       composerContext: JSON.stringify([storagePrincipalRef.current, active?.id ?? null, null]),
     };
+    // Another import(), even of a loaded module, can wait behind the whole
+    // first chat render in Firefox. Retain only code on the open Voice session.
+    const session = composerVoiceSessionRef.current;
+    void import("@/lib/chat-summary-snapshot.mjs")
+      .then((transport) => {
+        if (composerVoiceSessionRef.current === session) session.transport = transport;
+      })
+      .catch(() => undefined);
     setComposerVoiceMode(next);
   };
   useEffect(() => {
@@ -1944,6 +1953,7 @@ function KovaGPT() {
       queuedSend?: NextPrompt,
       voiceRequest?: {
         signal: AbortSignal;
+        transport?: typeof import("@/lib/chat-summary-snapshot.mjs");
         onAssistant?: (chatId: string, messageId: string) => void;
       } & VoiceTurnEvents,
       quickAnswer = false,
@@ -2266,7 +2276,7 @@ function KovaGPT() {
       try {
         const activeTool = retryTool;
         controller.signal.throwIfAborted();
-        transport = await import("@/lib/chat-summary-snapshot.mjs");
+        transport = voiceRequest?.transport ?? (await import("@/lib/chat-summary-snapshot.mjs"));
         const {
           createChatHistoryPayload,
           fetchForPrincipal,
@@ -2830,6 +2840,7 @@ function KovaGPT() {
     const pending = submitTurn(text, [], null, 0, undefined, undefined, undefined, undefined, {
       signal,
       ...events,
+      transport: session?.transport,
       onAssistant: (chatId, messageId) => {
         if (session?.ownerId)
           setVoiceReveal({ ownerId: session.ownerId, chatId, messageId, fraction: 0 });

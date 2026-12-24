@@ -225,12 +225,16 @@ export async function createMemoryWritePayload(active, descriptor = null) {
   };
 }
 
+// Only module references survive a preload. Each send must still read the
+// current account, settings, personality and voice preferences afresh.
+let voiceModules;
+
 async function sessionFor(principal, dependencies) {
   const getSession =
     dependencies.getSession ??
     (async () => {
       const { supabase, getSupabaseClientConfigStatus } =
-        await import("../integrations/supabase/client");
+        voiceModules?.client ?? (await import("../integrations/supabase/client"));
       if (!getSupabaseClientConfigStatus().configured) return { data: { session: null } };
       return supabase.auth.getSession();
     });
@@ -523,7 +527,9 @@ export function preloadChatRequest({ voice = false } = {}) {
     import("../integrations/supabase/client"),
     import("./message-activity-list.mjs"),
   ]).then(
-    () => undefined,
+    ([personality, preferences, client]) => {
+      if (voice) voiceModules = { personality, preferences, client };
+    },
     () => undefined,
   );
 }
@@ -536,10 +542,13 @@ export async function chatRequestUser(settings, cleanTemporaryChat, webSearch, o
     };
   // These modules are independent. On a cold first turn, start both imports
   // together rather than adding a second chunk-load wait on the voice path.
-  const [{ loadPersonality, personalityToInstruction }, voicePreferences] = await Promise.all([
-    import("../components/PersonalitySliders.tsx"),
-    voice ? import("./voice/preference.ts") : null,
-  ]);
+  const [{ loadPersonality, personalityToInstruction }, voicePreferences] =
+    voice && voiceModules
+      ? [voiceModules.personality, voiceModules.preferences]
+      : await Promise.all([
+          import("../components/PersonalitySliders.tsx"),
+          voice ? import("./voice/preference.ts") : null,
+        ]);
   if (voicePreferences) settings = voicePreferences.applyLiveVoiceReply(settings, owner);
   return {
     voice: voice || undefined,

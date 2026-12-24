@@ -120,6 +120,32 @@ const sendFixture = () => {
   return f;
 };
 
+test("a warm spoken turn issues its authenticated request without waiting on another import", async () => {
+  const f = sendFixture();
+  const transport = await f.context.summaryModule;
+  f.context.summaryModule = deferred().promise;
+  const audio = new AbortController();
+  const pending = f.context.send(
+    "spoken turn",
+    [],
+    null,
+    0,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { signal: audio.signal, transport },
+  );
+  await settle();
+  assert.equal(f.requests.length, 1);
+  assert.equal(f.requests[0].principal, "owner-a");
+  assert.equal(f.requests[0].url, "/api/chat");
+  assert.equal(JSON.parse(f.requests[0].args.body).voice, true);
+  audio.abort();
+  f.requests[0].reject(new DOMException("cancelled", "AbortError"));
+  await pending;
+});
+
 test("the first spoken turn creates the normal chat and carries its voice scope", async () => {
   const f = sendFixture();
   f.context.activeId = null;
@@ -352,17 +378,39 @@ function bridgeFixture({ active = null } = {}) {
     },
   };
   context.currentComposerSendRef = { current: context.send };
+  context.transportModule = Promise.resolve({});
   context.voiceTurnModule = Promise.resolve({
     finishComposerVoiceTurn: context.finishComposerVoiceTurn,
   });
   vm.runInNewContext(
     js(
-      `globalThis.change = ${initializer("changeComposerVoiceMode").getText(route)}; globalThis.submit = ${initializer("submitComposerVoiceTurn").getText(route).replace('await import("@/lib/composer-voice-turn")', "await voiceTurnModule")}; globalThis.readEligible = () => ${initializer("composerVoiceEligible").getText(route)};`,
+      `globalThis.change = ${initializer("changeComposerVoiceMode").getText(route).replace('import("@/lib/chat-summary-snapshot.mjs")', "transportModule")}; globalThis.submit = ${initializer("submitComposerVoiceTurn").getText(route).replace('await import("@/lib/composer-voice-turn")', "await voiceTurnModule")}; globalThis.readEligible = () => ${initializer("composerVoiceEligible").getText(route)};`,
     ),
     context,
   );
   return { state, context };
 }
+
+test("a late transport preload cannot attach to a closed or replacement Voice session", async () => {
+  const f = bridgeFixture();
+  const first = deferred();
+  const next = deferred();
+  f.context.transportModule = first.promise;
+  f.context.change("voice");
+  const closed = f.context.composerVoiceSessionRef.current;
+  f.context.change(null);
+  f.context.transportModule = next.promise;
+  f.context.change("voice");
+  const current = f.context.composerVoiceSessionRef.current;
+  first.resolve({});
+  await settle();
+  assert.equal(closed.transport, undefined);
+  assert.equal(current.transport, undefined);
+  const transport = {};
+  next.resolve(transport);
+  await settle();
+  assert.equal(current.transport, transport);
+});
 
 test("opening and stopping voice on Home leaves the chat list and draft untouched", () => {
   const f = bridgeFixture();
@@ -407,6 +455,7 @@ for (const boundary of ["ineligible", "busy", "queued", "signed out"]) {
 test("route submission passes the captured signal and exact turn to the existing save/ack bridge", async () => {
   const f = bridgeFixture({ active: { id: "chat-a", messages: [] } });
   f.context.change("voice");
+  const transport = await f.context.transportModule;
   f.state.turn = {
     ownerId: "owner-a",
     chatId: "chat-a",
@@ -419,6 +468,7 @@ test("route submission passes the captured signal and exact turn to the existing
   assert.equal(f.state.sends[0][0], "spoken words");
   assert.equal(f.state.sends[0][1].length, 0);
   assert.equal(f.state.sends[0][8].signal, abort.signal);
+  assert.equal(f.state.sends[0][8].transport, transport);
   assert.equal(receipt.messageId, "new-assistant");
   const options = f.state.waits[0];
   assert.equal(options.turn, f.state.turn);
