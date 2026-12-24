@@ -84,6 +84,19 @@ jobs:
             echo "run_database=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # GitHub evaluates the combined workflow, but the tests run on the exact
+      # PR commit. Detect a stale checkout before installing or building.
+      - name: Verify support browser inputs on the checked-out commit
+        if: steps.scope.outputs.run_ci == 'true'
+        run: |
+          for file in playwright.support{,-devices}.config.ts \
+            tests/e2e/{support-focus.spec,support-recovery.pw,image-navigation.pw,ui-finish.spec}.ts; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error file=$file::Missing browser test input on this commit. Sync the support suite from the base branch."
+              exit 1
+            fi
+          done
+
       - name: Set up Node
         if: steps.scope.outputs.run_ci == 'true' || steps.scope.outputs.run_canonical_history == 'true'
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
@@ -236,7 +249,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Set up Node
         if: needs.verify-source.outputs.run_ci == 'true'
@@ -261,6 +274,20 @@ jobs:
           KOVA_BROWSER_PREVIEW: node
         run: npm run build
         timeout-minutes: 10
+
+      - name: Support focus and image navigation across browsers
+        if: needs.verify-source.outputs.run_ci == 'true'
+        run: |
+          for shard in 1 2; do
+            npx playwright test -c playwright.support.config.ts --shard="$shard/2"
+          done
+
+      - name: Support and image controls on phones, tablets and desktops with reduced motion
+        if: needs.verify-source.outputs.run_ci == 'true'
+        run: |
+          for shard in 1 2; do
+            npx playwright test -c playwright.support-devices.config.ts --shard="$shard/2"
+          done
 
       - name: Accessibility checks
         if: needs.verify-source.outputs.run_ci == 'true'

@@ -21,7 +21,7 @@ test("Scheduled Tasks does not render unrelated workspace browsing or errors", (
 });
 
 test("image failure remains adjacent to its prompt and linked for assistive reading", () => {
-  const source = read("routes/images.tsx");
+  const source = read("components/ImageWorkspace.tsx");
   assert.match(source, /aria-describedby=\{error \? "image-generation-error" : undefined\}/);
   const alert = source.indexOf('id="image-generation-error"');
   assert.ok(alert > source.indexOf("</form>"));

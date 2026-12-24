@@ -38,7 +38,7 @@ test("response actions use compact desktop geometry and 36 by 44px coarse target
 });
 
 test("assistant and Images retain bottom account access without duplicate top avatars", () => {
-  for (const path of ["src/routes/index.tsx", "src/routes/images.tsx"])
+  for (const path of ["src/routes/index.tsx", "src/components/ImageWorkspace.tsx"])
     assert.doesNotMatch(readFileSync(path, "utf8"), /<UserButton\b/);
   assert.match(readFileSync("src/components/Sidebar.tsx", "utf8"), /kova-rail-account/);
 });

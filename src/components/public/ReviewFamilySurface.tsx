@@ -420,7 +420,7 @@ export function ReviewFamilySurface({
               Keep the composition instructions here. Supported image tools remain in the existing
               workspace.
             </p>
-            <Link to="/images">Open Images</Link>
+            <Link to="/">Open chat</Link>
           </div>
         </section>
       </div>
