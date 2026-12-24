@@ -290,6 +290,7 @@ export async function writeMemoryForPrincipal(active, principal, dependencies = 
     !active.temporary &&
     active.messages.length - (active.memoryStartIndex ?? 0) >= 2
   ) {
+    dependencies.onNotes?.("running");
     const response = await fetchForPrincipal(
       principal,
       "/api/memory",
@@ -312,6 +313,7 @@ export async function writeMemoryForPrincipal(active, principal, dependencies = 
       throw new Error("memory_notes_write_failed");
     }
     const saved = await response.json();
+    dependencies.onNotes?.(saved.saved ? "saved" : "unchanged");
     memoryUpdated = true;
     if (saved.saved && typeof window !== "undefined")
       window.dispatchEvent(new Event("kova-memory-sources-changed"));

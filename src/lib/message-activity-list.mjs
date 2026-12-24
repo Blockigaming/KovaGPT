@@ -35,6 +35,10 @@ export function messageActivitiesFromDelta(current, delta) {
     ...(typeof delta.activity_id === "string" && delta.activity_id.trim()
       ? { activityId: delta.activity_id.slice(0, 160) }
       : {}),
+    // Symbols follow immutable UI updates but cannot leak into JSON history or shares.
+    ...(delta.status === "done" && Array.isArray(delta.results)
+      ? { [Symbol.for("kova.liveResults")]: delta.results.slice(0, 12) }
+      : {}),
     tool: String(delta.tool ?? ""),
     label: String(delta.label),
     ...(delta.tool === "browser_interact"

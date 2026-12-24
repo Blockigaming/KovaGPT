@@ -103,7 +103,7 @@ const result = await build({
   bundle: true,
   platform: "node",
   format: "cjs",
-  loader: { ".css": "empty" },
+  loader: { ".css": "empty", ".ttf": "dataurl" },
   logLevel: "silent",
 });
 const module = { exports: {} };
@@ -135,8 +135,8 @@ test("202,227: fenced code preserves whitespace and only explicit safe filenames
 test("199,233: tables remain semantic and actual citations open the source inspector", () => {
   const table = render("| Name | Value |\n|---|---|\n| First | 10 |");
   assert.match(table, /<table>/);
-  assert.match(table, /<th>Name<\/th>/);
-  assert.match(table, /aria-label="Scrollable comparison table"/);
+  assert.match(table, /<th scope="col" aria-sort="none">Name<\/th>/);
+  assert.match(table, /role="region" aria-label="Table" tabindex="0"/);
   const citation = render("Supported claim. [Source](https://example.com/source)", {
     sources: [
       {
@@ -148,6 +148,10 @@ test("199,233: tables remain semantic and actual citations open the source inspe
     ],
     onSourceClick() {},
   });
+  assert.match(
+    citation,
+    /<a[^>]*href="https:\/\/example.com\/source"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/,
+  );
   assert.match(citation, /<button[^>]*aria-label="View source: Example source"/);
 });
 test("safe Markdown rejects script links and SVG data URLs while allowing generated raster images", () => {

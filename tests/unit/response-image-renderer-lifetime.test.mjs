@@ -328,7 +328,12 @@ test("stable citation renderer reads the latest sources and source action", () =
   });
   assert.equal(view.components.a, renderer);
   const link = elements(view.parsed, (node) => node.type === renderer)[0];
-  const citation = link.type(link.props);
+  const chip = link.type(link.props);
+  const citation = elements(chip, (node) => node.type === "button")[0];
+  assert.equal(
+    elements(chip, (node) => node.type === "a")[0].props.href,
+    "https://example.test/source",
+  );
   assert.equal(citation.props["aria-label"], "View source: Latest title");
   const opener = { id: "exact-citation-button" };
   citation.props.onClick({ currentTarget: opener });

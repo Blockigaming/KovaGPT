@@ -75,6 +75,7 @@ import {
   type ImageSheetKind,
 } from "@/lib/ai/image-prompt-policy.mjs";
 import { activityToSseDelta, createToolActivityEvent } from "@/lib/ai/activity.server";
+import { activityResultCards } from "@/lib/activity-cards.server.mjs";
 import { createLiveActivityResponse } from "@/lib/live-activity-response.server.mjs";
 import { visualizationInstructionsForRequest } from "@/lib/visualization-catalog.mjs";
 import {
@@ -1533,7 +1534,11 @@ export const Route = createFileRoute("/api/chat")({
                       count,
                       durationMs: Date.now() - searchStartedAt,
                     };
-                    activityStream.emit({ ...webActivity, duration_ms: webActivity.durationMs });
+                    activityStream.emit({
+                      ...webActivity,
+                      duration_ms: webActivity.durationMs,
+                      results: result.kovaSources.map(({ title, url }) => ({ title, url })),
+                    });
                     return result;
                   } catch (error) {
                     webActivity = {
@@ -1581,6 +1586,12 @@ export const Route = createFileRoute("/api/chat")({
             let memoryBlock = "";
             const memorySourceRefs: MemorySourceRef[] = [];
             if (auth && personalContext?.rememberAcross === true && usesExistingContext) {
+              const memoryStep = { activity_id: "memory-context", tool: "memory_read" };
+              activityStream.emit({
+                ...memoryStep,
+                status: "running",
+                label: "Checking saved memory",
+              });
               try {
                 const summary = await preflight.run(
                   "memory_context",
@@ -1592,7 +1603,21 @@ export const Route = createFileRoute("/api/chat")({
                   if (memoryBlock && summary.sourceId)
                     memorySourceRefs.push({ kind: "chat_memory", id: summary.sourceId });
                 }
+                activityStream.emit({
+                  ...memoryStep,
+                  status: summary === undefined ? "partial" : "done",
+                  label: memoryBlock
+                    ? "Used saved memory"
+                    : summary === undefined
+                      ? "Memory check unavailable"
+                      : "No saved memory used",
+                });
               } catch (error) {
+                activityStream.emit({
+                  ...memoryStep,
+                  status: "failed",
+                  label: "Could not check saved memory",
+                });
                 if (error instanceof ChatPreflightError) throw error;
                 logSafeFailure("warn", "[chat] optional memory context unavailable", logContext, {
                   status: 200,
@@ -2972,7 +2997,11 @@ export const Route = createFileRoute("/api/chat")({
                         durationMs: Date.now() - toolStartedAt,
                       };
                       activityEvents.push(activity);
-                      activityStream.emit({ ...activity, duration_ms: activity.durationMs });
+                      activityStream.emit({
+                        ...activity,
+                        duration_ms: activity.durationMs,
+                        results: failed ? [] : activityResultCards(tc.function.name, out),
+                      });
                       const content = JSON.stringify(out).slice(0, 24000);
                       dedupCache.set(key, content);
                       return { role: "tool", tool_call_id: tc.id, content };

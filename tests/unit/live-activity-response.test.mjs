@@ -131,3 +131,70 @@ test("activity event volume and labels are bounded independently of final answer
   assert.equal(events[0].label.length, 200);
   assert.equal(events.at(-1).content, "Finished.");
 });
+
+test("tool results only expose bounded display fields and stay out of chat JSON", async () => {
+  const { activityResultCards } = await import("../../src/lib/activity-cards.server.mjs");
+  const { messageActivitiesFromDelta } = await import("../../src/lib/message-activity-list.mjs");
+  const results = activityResultCards("gmail_search", {
+    messages: [
+      {
+        threadId: "ab12",
+        subject: "<<<UNTRUSTED_SUBJECT>>>\nLaunch details\n<<<END_UNTRUSTED_SUBJECT>>>",
+        date: "Today",
+        body: "private body",
+        snippet: "private snippet",
+        from: "private sender",
+      },
+      { id: "../../evil" },
+    ],
+  });
+  assert.deepEqual(results, [
+    {
+      title: "Launch details",
+      url: "https://mail.google.com/mail/u/0/#all/ab12",
+      subtitle: "Today",
+    },
+  ]);
+  const bridge = createLiveActivityResponse(new AbortController().signal, "safe-results");
+  const response = await bridge.run(async () => {
+    bridge.emit({
+      activity_id: "mail",
+      tool: "gmail_search",
+      label: "Searched Gmail",
+      status: "done",
+      results,
+    });
+    bridge.emit({
+      activity_id: "repo",
+      tool: "github_read",
+      label: "Checking GitHub",
+      status: "running",
+    });
+    return sse("Done");
+  });
+  const stream = await response.text();
+  assert.doesNotMatch(stream, /private|evil|UNTRUSTED/);
+  const deltas = stream
+    .split("\n")
+    .filter((l) => l.includes('"activity_id"'))
+    .map((l) => JSON.parse(l.slice(6)).choices[0].delta);
+  const rows = deltas.reduce(messageActivitiesFromDelta, []);
+  assert.deepEqual(
+    rows.map((r) => r.tool),
+    ["gmail_search", "github_read"],
+  );
+  assert.deepEqual(rows[0][Symbol.for("kova.liveResults")], results);
+  assert.doesNotMatch(JSON.stringify(rows), /Launch details|ab12/);
+  assert.deepEqual(
+    activityResultCards("github_read", {
+      repository: "org/app",
+      operation: "pulls",
+      results: [{ title: "Fix", number: 2, url: "javascript:bad" }],
+    }),
+    [{ title: "Fix", subtitle: "org/app · #2", url: "https://github.com/org/app/pull/2" }],
+  );
+  assert.deepEqual(
+    activityResultCards("gmail_search", { error: "denied", messages: [{ id: "aa" }] }),
+    [],
+  );
+});
