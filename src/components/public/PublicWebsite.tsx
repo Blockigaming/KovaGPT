@@ -129,10 +129,13 @@ export function PublicWebsiteHome({
             </p>
           </div>
           <figure className="public-classroom">
-            {/* The portrait crop fills by height. A 768 × 548 source is too
-                short for the desktop frame even at a pixel ratio of one. */}
+            {/* Pinch zoom can enlarge the painted image without triggering srcset
+                selection again. Keep the larger original on dense and touch screens. */}
             <picture>
-              <source media="(min-width: 1024px)" srcSet="/images/classroom-hero-restored.webp" />
+              <source
+                media="(min-width: 1024px), (min-resolution: 2dppx), (any-pointer: coarse)"
+                srcSet="/images/classroom-hero-restored.webp"
+              />
               <img
                 src="/images/classroom-hero-restored.webp"
                 srcSet="/images/classroom-hero-restored-768.webp 768w, /images/classroom-hero-restored.webp 1485w"

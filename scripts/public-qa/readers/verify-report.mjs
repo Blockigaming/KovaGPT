@@ -2,6 +2,7 @@ import { verifyTraversal } from "./traverse.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { profiles, routes, themes } from "../matrix.mjs";
+import { readerSettings, verifyReaderDisplay } from "./display.mjs";
 import { verifyReaderSkip, verifySpeech } from "./speech.mjs";
 
 // The reader job must publish its actual utterances for each page state.
@@ -11,6 +12,7 @@ export function verifyReaderReport(report, env = process.env) {
   assert.match(sha, /^[0-9a-f]{40}$/);
   assert.ok(Object.hasOwn(profiles, profile));
   const browser = KOVA_CHANNEL || ENGINE;
+  const { text, contrast } = readerSettings(env);
   assert.ok(
     ["nvda/chrome", "nvda/msedge", "nvda/firefox", "orca/firefox"].includes(reader + "/" + browser),
   );
@@ -19,8 +21,29 @@ export function verifyReaderReport(report, env = process.env) {
   for (const [index, route] of routes.entries())
     for (const theme of themes)
       for (const motion of ["reduce", "no-preference"]) {
-        const title = [reader, browser, profile, index + 1, route, theme, motion].join(" ");
-        expected.set(title, { sha, reader, system, route, theme, motion, profile, browser });
+        const title = [
+          reader,
+          browser,
+          profile,
+          index + 1,
+          route,
+          theme,
+          motion,
+          text,
+          contrast,
+        ].join(" ");
+        expected.set(title, {
+          sha,
+          reader,
+          system,
+          route,
+          theme,
+          motion,
+          profile,
+          browser,
+          text,
+          contrast,
+        });
       }
   assert.equal(expected.size, 200);
   assert.equal(report.stats.expected, expected.size);
@@ -42,6 +65,8 @@ export function verifyReaderReport(report, env = process.env) {
     const evidence = JSON.parse(Buffer.from(speech[0].body, "base64").toString("utf8"));
     for (const [key, value] of Object.entries(identity))
       assert.equal(evidence[key], value, spec.title + " " + key);
+    for (const field of ["beforeHeading", "beforeTraversal", "afterTraversal"])
+      verifyReaderDisplay(evidence, evidence[field]);
     verifySpeech(evidence.headingSpeech, evidence.heading);
     verifySpeech(evidence.focusSpeech, evidence.focusName);
     assert.notEqual(evidence.nextName, evidence.focusName);

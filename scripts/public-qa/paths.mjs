@@ -133,6 +133,20 @@ export function switchbacks(size) {
   return result;
 }
 
+// After the four verified presses A B B A, continue the last B A in
+// place. Five more presses give B A B A B A B, exercising both directions
+// at lengths five and six without replaying an overlapping window.
+export async function extendSwitchback(path, select) {
+  const [a, b] = path;
+  if (a > b) return null;
+  const trace = path.slice(-2);
+  for (const next of [b, a, b, a, b]) {
+    await select(next);
+    trace.push(next);
+  }
+  return trace;
+}
+
 function walk(size, start, memory) {
   if (!Number.isInteger(size) || size < 1 || !Number.isInteger(start) || start < 0 || start >= size)
     throw Error("Invalid selection bounds");
@@ -286,7 +300,11 @@ export function requiredScenarios(route, config, input) {
         add("selection-contrast", JSON.stringify([selector, from]));
         for (const to of names) {
           add("transition", JSON.stringify([selector, from, to]));
-          if (from !== to) add("switchback", JSON.stringify([selector, from, to, to, from]));
+          if (from !== to) {
+            add("switchback", JSON.stringify([selector, from, to, to, from]));
+            add("alternation", JSON.stringify([selector, from, to, from, to, from]));
+            add("alternation", JSON.stringify([selector, from, to, from, to, from, to]));
+          }
           for (const last of names) add("triple", JSON.stringify([selector, from, to, last]));
         }
       }

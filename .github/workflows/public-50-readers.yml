@@ -1,0 +1,91 @@
+name: Public 001-050 screen reader checks
+on:
+  workflow_call:
+    inputs:
+      profiles:
+        required: true
+        type: string
+      text:
+        required: true
+        type: number
+permissions:
+  contents: read
+jobs:
+  speech:
+    runs-on: ${{ matrix.host.os }}
+    timeout-minutes: 315
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        host:
+          - { os: windows-2025, reader: nvda, engine: chromium, channel: chrome, contrast: normal }
+          - { os: windows-2025, reader: nvda, engine: chromium, channel: msedge, contrast: normal }
+          - { os: windows-2025, reader: nvda, engine: firefox, channel: "", contrast: normal }
+          - { os: ubuntu-26.04, reader: orca, engine: firefox, channel: "", contrast: normal }
+          - { os: windows-2025, reader: nvda, engine: chromium, channel: chrome, contrast: more }
+          - { os: windows-2025, reader: nvda, engine: chromium, channel: msedge, contrast: more }
+          - { os: windows-2025, reader: nvda, engine: firefox, channel: "", contrast: more }
+          - { os: ubuntu-26.04, reader: orca, engine: firefox, channel: "", contrast: more }
+          - { os: windows-2025, reader: nvda, engine: chromium, channel: chrome, contrast: forced }
+          - { os: windows-2025, reader: nvda, engine: chromium, channel: msedge, contrast: forced }
+        profile: ${{ fromJSON(inputs.profiles) }}
+    env:
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      KOVA_CHANNEL: ${{ matrix.host.channel }}
+      KOVA_READER: ${{ matrix.host.reader }}
+      KOVA_READER_TEXT: ${{ inputs.text }}
+      KOVA_READER_CONTRAST: ${{ matrix.host.contrast }}
+      ENGINE: ${{ matrix.host.engine }}
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            scripts/public-qa/readers/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Install the pinned screen reader tools and matching reader
+        working-directory: scripts/public-qa/readers
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          node node_modules/@guidepup/setup/bin/guidepup setup --ci
+          node node_modules/@guidepup/setup/bin/guidepup install "$KOVA_READER"
+      - if: matrix.host.engine == 'firefox'
+        run: npx playwright install firefox
+      - name: Require screen reader speech on every page in both themes and motion modes
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+          desktop=()
+          if [[ "$KOVA_READER" == orca ]]; then
+            desktop=(xvfb-run -a -s "-screen 0 2304x1536x24" dbus-run-session --)
+          fi
+          PLAYWRIGHT_JSON_OUTPUT_FILE=reader.json "${desktop[@]}" npx playwright test --config scripts/public-qa/readers/playwright.config.mjs --workers=1 --reporter=list,json
+          node -e 'const s=require("./reader.json").stats; if(s.expected!==200 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+          node scripts/public-qa/readers/verify-report.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: reader-${{ matrix.host.reader }}-${{ matrix.host.channel || matrix.host.engine }}-${{ matrix.profile }}-${{ inputs.text }}-${{ matrix.host.contrast }}
+          path: |
+            reader.json
+            scripts/public-qa/readers/test-results/**/*.png
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7

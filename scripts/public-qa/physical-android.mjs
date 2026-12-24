@@ -60,19 +60,21 @@ async function run(env) {
   });
   const { _android } = await import("playwright-core");
   const devices = await _android.devices({ omitDriverInstall: true });
-  let bound = false,
-    driver;
+  const bound = [];
+  let driver;
   try {
     assert.equal(devices.length, 1, "Connect only the dedicated test phone");
     const [device] = devices;
     assert.equal(device.serial(), serial);
-    adb("reverse", "--no-rebind", "tcp:4189", "tcp:4189");
-    bound = true;
+    for (const port of ["tcp:4189", "tcp:4191"]) {
+      adb("reverse", "--no-rebind", port, port);
+      bound.push(port);
+    }
     driver = await androidDriver(device, identity);
     await runNative(driver, "Android", preview, "physical-evidence/" + preview);
   } finally {
     if (!driver) await Promise.allSettled(devices.map((d) => d.close()));
-    if (bound) adb("reverse", "--remove", "tcp:4189");
+    for (const port of bound) adb("reverse", "--remove", port);
   }
 }
 

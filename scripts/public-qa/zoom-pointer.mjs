@@ -1,15 +1,16 @@
 import { expect } from "@playwright/test";
 
 // With real Firefox tab zoom the browser receives mouse coordinates in
-// device pixels. Find a reachable point in the current layout, including
+// unzoomed window coordinates. Remove the original display density before
+// mapping a zoomed CSS point back to the browser window. Find a reachable point in the current layout, including
 // multi-line links. Verify the browser's trusted events after one click.
-async function firefoxPoint(locator) {
+async function firefoxPoint(locator, initialDpr) {
   await expect(locator).toBeVisible();
   await expect(locator).toBeEnabled();
-  return locator.evaluate(async (el) => {
+  return locator.evaluate(async (el, baseline) => {
     el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const scale = devicePixelRatio;
+    const scale = devicePixelRatio / baseline;
     for (const box of el.getClientRects()) {
       const left = Math.max(0, box.left),
         top = Math.max(0, box.top);
@@ -24,16 +25,16 @@ async function firefoxPoint(locator) {
         }
     }
     throw Error("No reachable zoom target " + el.outerHTML.slice(0, 140));
-  });
+  }, initialDpr);
 }
 
 // A focus change can move the header between mouse down and mouse up.
 // Require both trusted events on the same control, including nested icons.
-export async function zoomClick(locator) {
+export async function zoomClick(locator, initialDpr = 1) {
   const page = locator.page();
   const point =
     page.context().browser().browserType().name() === "firefox"
-      ? await firefoxPoint(locator)
+      ? await firefoxPoint(locator, initialDpr)
       : null;
   await locator.evaluate((el) => {
     window.__zoomEvents = [];

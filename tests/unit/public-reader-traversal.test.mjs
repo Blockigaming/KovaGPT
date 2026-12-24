@@ -115,3 +115,57 @@ test("Media traversal requires speech, leaves the native controls and detects tr
     /trapped/,
   );
 });
+
+test("Reader settings reject unknown scales, missing preferences and unsupported forced colors", async () => {
+  const { readerSettings, verifyReaderDisplay } =
+    await import("../../scripts/public-qa/readers/display.mjs");
+  const env = {
+    KOVA_READER: "nvda",
+    ENGINE: "chromium",
+    KOVA_CHANNEL: "msedge",
+    KOVA_READER_TEXT: "200",
+    KOVA_READER_CONTRAST: "forced",
+  };
+  const settings = readerSettings(env);
+  assert.deepEqual(settings, { text: 200, contrast: "forced" });
+  for (const patch of [
+    { KOVA_READER_TEXT: undefined },
+    { KOVA_READER_TEXT: "110" },
+    { KOVA_READER_TEXT: "200px" },
+    { KOVA_READER_CONTRAST: undefined },
+    { KOVA_READER_CONTRAST: "disabled" },
+    { ENGINE: "firefox" },
+    { KOVA_READER: "orca" },
+    { KOVA_CHANNEL: "" },
+  ])
+    assert.throws(() => readerSettings({ ...env, ...patch }));
+  const expected = {
+    ...settings,
+    baseFont: 17,
+    profile: "desktop1280",
+    theme: "dark",
+    motion: "reduce",
+  };
+  const snapshot = {
+    width: 1280,
+    height: 800,
+    dark: true,
+    reduced: true,
+    forced: true,
+    more: false,
+    font: 34,
+  };
+  verifyReaderDisplay(expected, snapshot);
+  for (const patch of [
+    { dark: false },
+    { reduced: false },
+    { forced: false },
+    { more: true },
+    { font: 17 },
+    { font: 32 },
+    { font: "34" },
+    { width: 640 },
+    { height: 400 },
+  ])
+    assert.throws(() => verifyReaderDisplay(expected, { ...snapshot, ...patch }));
+});

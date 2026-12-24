@@ -259,7 +259,16 @@ export function artworkSummary(rows, route) {
             ? 1
             : Math.max(...ratios);
     assert.ok(Math.abs(r.scale - scale) < 1e-6);
-    assert.equal(r.densityShortfall, !r.scalable && scale * r.dpr > 1.01);
+    const visualScale = r.visualScale ?? 1;
+    assert.ok(Number.isFinite(visualScale) && visualScale > 0);
+    const demand = scale * r.dpr * visualScale;
+    if (r.visualScale !== undefined) {
+      assert.equal(r.requiredWidth, Math.ceil(r.width * demand));
+      assert.equal(r.requiredHeight, Math.ceil(r.height * demand));
+    }
+    assert.equal(r.densityShortfall, !r.scalable && demand > 1.01);
+    if (r.path === "/images/classroom-hero-restored-768.webp")
+      assert.ok(r.dpr < 2 && demand <= 1.01, "Higher resolution classroom artwork available");
     if (r.densityShortfall) shortfalls.add(r.path);
   }
   if (route === "/overview") {
@@ -313,11 +322,23 @@ export function artworkSummary(rows, route) {
       }
     }
   }
+  for (const row of rows)
+    if (!row.scalable)
+      assert.ok(row.scale <= 1.01, "Raster enlarged beyond its source at CSS size: " + row.path);
   return { checked: rows.length, shortfalls: [...shortfalls] };
 }
 
 export function verifyPage(r, sha, config, route, theme, input) {
   artworkSummary(r.artwork, route);
+  for (const image of r.artwork) {
+    assert.ok(Math.abs(image.dpr - config.dpr) < 0.005, "Different artwork device density");
+    assert.ok(Number.isFinite(image.visualScale) && image.visualScale > 0, "Missing artwork zoom");
+  }
+  if (config.pinch > 100 && r.artwork.length)
+    assert.ok(
+      r.artwork.some((image) => Math.abs(image.visualScale - config.pinch / 100) < 0.005),
+      "Artwork was never measured at the requested pinch zoom",
+    );
   verifyPaths(r, config, route, input);
   assert.ok(pointers.includes(input));
   assert.equal(r.input, input);

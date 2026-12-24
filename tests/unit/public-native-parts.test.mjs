@@ -8,11 +8,13 @@ import { nativePages, verifyNative } from "../../scripts/public-qa/native-parts.
 
 import { groups, transitions, switchbacks, triples } from "../../scripts/public-qa/paths.mjs";
 import { nativeInput } from "../../scripts/public-qa/native-browser.mjs";
+import { expectedNativeSupport } from "../../scripts/public-qa/native-support.mjs";
+import { expectedNativeAccount } from "../../scripts/public-qa/native-account.mjs";
 import { expectedScenarios } from "../../scripts/public-qa/native-scenarios.mjs";
 import { verifyPresets } from "../../scripts/public-qa/native-groups.mjs";
 import { includeReview, reviewTotals } from "../../scripts/public-qa/coverage.mjs";
 
-function sample(route, percent, pointer) {
+function sample(route, theme, percent, pointer) {
   const link = (path) => ({
     href: "http://127.0.0.1:4189" + path,
     trusted: true,
@@ -71,6 +73,8 @@ function sample(route, percent, pointer) {
     image: { sha256: "a".repeat(64) },
     secondary: expectedSecondary(route, 390),
     scenarios: expectedScenarios(route),
+    support: expectedNativeSupport(route, pointer),
+    account: expectedNativeAccount(route, { theme, percent, pointer }),
     nativeControls: [
       ...linkFixture(route),
       { selector: "main summary", open: false, restored: true },
@@ -78,13 +82,22 @@ function sample(route, percent, pointer) {
     nativeGroups: (groups[route] ?? []).map(([selector, names]) => {
       const pairs = [0, ...transitions(names.length)];
       const sequences = triples(names.length);
+      const alternating = switchbacks(names.length)
+        .filter(([a, b]) => a < b)
+        .map(([a, b]) => [b, a, b, a, b, a, b]);
       return {
         selector,
         names,
         presets: selector === ".overview-image-options" ? presetFixture() : [],
         comparisonRestored: route === "/pricing#compare-plans" ? true : undefined,
-        outputs: names.length ** 2 + sequences.length + 4 * switchbacks(names.length).length + 2,
+        outputs:
+          names.length ** 2 +
+          sequences.length +
+          4 * switchbacks(names.length).length +
+          5 * alternating.length +
+          2,
         returns: switchbacks(names.length),
+        alternating,
         pairs: pairs.slice(1).map((_, i) => pairs.slice(i, i + 2)),
         sequences: sequences.slice(2).map((_, i) => sequences.slice(i, i + 3)),
       };
@@ -103,8 +116,13 @@ const nativeFixture = (target, part) =>
         sha,
         page: i + 1,
         route,
-        state: sample(route, percent, ["iPhone", "iPad"].includes(target) ? "touch" : "mouse"),
-        touchState: sample(route, percent, "touch"),
+        state: sample(
+          route,
+          theme,
+          percent,
+          ["iPhone", "iPad"].includes(target) ? "touch" : "mouse",
+        ),
+        touchState: sample(route, theme, percent, "touch"),
       })),
     ),
   );
@@ -114,6 +132,19 @@ for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
     const read = (part) => nativeFixture(target, part);
     verifyNative(target, sha, read);
     for (const key of target === "Android" ? ["state", "touchState"] : ["state"]) {
+      for (const [route, field] of [
+        ["/help", "support"],
+        ["/features/reasoning", "account"],
+      ]) {
+        assert.throws(() =>
+          verifyNative(target, sha, (part) => {
+            const rows = read(part);
+            const match = rows.find((row) => row.route === route);
+            if (match) delete match[key][field];
+            return rows;
+          }),
+        );
+      }
       for (const mutate of [
         (s) => delete s.skip,
         (s) => (s.skip.focus = ""),
@@ -138,6 +169,8 @@ for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
 
         (s) => s.nativeGroups[0].sequences.pop(),
         (s) => s.nativeGroups[0].returns.pop(),
+        (s) => s.nativeGroups[0].alternating.pop(),
+        (s) => (s.nativeGroups[0].alternating[0][2] = s.nativeGroups[0].alternating[0][1]),
         (s) => s.nativeGroups[0].returns[0].reverse().pop(),
         (s) => s.nativeGroups[0].pairs.reverse(),
         (s) => (s.nativeControls[0].trusted = false),

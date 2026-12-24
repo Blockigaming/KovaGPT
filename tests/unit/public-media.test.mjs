@@ -11,7 +11,12 @@ import {
   verifyBrand,
   verifyMedia,
 } from "../../scripts/public-qa/coverage.mjs";
-import { requiredScenarios, switchbacks, groups } from "../../scripts/public-qa/paths.mjs";
+import {
+  requiredScenarios,
+  switchbacks,
+  extendSwitchback,
+  groups,
+} from "../../scripts/public-qa/paths.mjs";
 import { sharedOutputs, expectedOutput } from "../../scripts/public-qa/group-output.mjs";
 import {
   pointers,
@@ -497,4 +502,56 @@ test("Use Cases checks the two-column limit and every filtered card", async () =
     assert.equal(check(width, 6, "Work"), true);
     assert.equal(check(width, 6, "Work", true), false);
   }
+});
+
+test("Every distinct pair alternates in both directions for five and six actual selections", async () => {
+  const config = allConfigurations()[0];
+  let extra = 0;
+  for (const [route, sets] of Object.entries(groups)) {
+    const required = pointers
+      .flatMap((input) => requiredScenarios(route, config, input))
+      .filter(([, kind]) => kind === "alternation");
+    const scheduled = [];
+    for (const [selector, names] of sets) {
+      const seen = new Set();
+      for (const path of switchbacks(names.length)) {
+        const activations = [...path];
+        const trace = await extendSwitchback(path, async (index) => {
+          activations.push(index);
+          extra++;
+        });
+        if (!trace) {
+          assert.equal(activations.length, 4);
+          continue;
+        }
+        assert.equal(activations.length, 9);
+        assert.deepEqual(trace, activations.slice(2));
+        for (const start of [0, 1]) {
+          const [a, b] = trace.slice(start);
+          assert.notEqual(a, b);
+          assert.deepEqual(trace.slice(start, start + 6), [a, b, a, b, a, b]);
+          seen.add(a + "-" + b);
+          for (const count of [5, 6]) {
+            const key = JSON.stringify([
+              selector,
+              ...trace.slice(start, start + count).map((i) => names[i]),
+            ]);
+            for (const method of ["mouse", "keyboard", "touch"])
+              scheduled.push([method, "alternation", key]);
+          }
+        }
+      }
+      assert.equal(seen.size, names.length * (names.length - 1));
+    }
+    assert.deepEqual(scheduled.map(JSON.stringify).sort(), required.map(JSON.stringify).sort());
+  }
+  assert.equal(extra, 1095);
+  let steps = 0;
+  await assert.rejects(
+    extendSwitchback([0, 1, 1, 0], async () => {
+      if (++steps === 3) throw Error("wrong output");
+    }),
+    /wrong output/,
+  );
+  assert.equal(steps, 3);
 });

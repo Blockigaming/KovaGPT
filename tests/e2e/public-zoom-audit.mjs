@@ -3,14 +3,14 @@ import { inspectArtwork } from "../../scripts/public-qa/artwork.mjs";
 import { focusZoomWindow, workerDisplay } from "../../scripts/public-qa/branded-zoom.mjs";
 import { artworkSummary, verifyBrand } from "../../scripts/public-qa/coverage.mjs";
 import { checkContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
-import { zoomClick } from "../../scripts/public-qa/zoom-pointer.mjs";
+import { zoomClick as nativeZoomClick } from "../../scripts/public-qa/zoom-pointer.mjs";
 import { chromium, expect, test } from "@playwright/test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { routes, textSizes } from "../../scripts/public-qa/matrix.mjs";
 import { launchFirefoxZoom } from "../../scripts/public-qa/firefox-zoom.mjs";
-import { zoomPlan, layoutScale } from "../../scripts/public-qa/zoom-plan.mjs";
+import { zoomPlan, layoutScale, verifyZoomDesktop } from "../../scripts/public-qa/zoom-plan.mjs";
 
 const { config, mode, factors } = zoomPlan();
 const { width, height, motion, forced, profile, browserName } = config;
@@ -137,7 +137,7 @@ for (const [i, route] of routes.entries()) {
           ? await launchFirefoxZoom(config, factors)
           : await launchChromiumZoom();
       const rows = [];
-      let brands;
+      let brands, host;
       try {
         expect(context.browser().browserType().name()).toBe(browserName);
         await context.route("**/*", (r) => {
@@ -184,6 +184,8 @@ for (const [i, route] of routes.entries()) {
             matchMedia("(forced-colors: active)").matches,
           ]),
         ).toEqual([motion === "reduced", forced]);
+        const initialDpr = await page.evaluate(() => devicePixelRatio);
+        const zoomClick = (locator) => nativeZoomClick(locator, initialDpr);
         const comparison = page.locator("details.pricing-detailed-comparison > summary");
         if (route.includes("#compare-plans")) {
           await zoomClick(comparison);
@@ -196,11 +198,19 @@ for (const [i, route] of routes.entries()) {
             font: parseFloat(getComputedStyle(document.documentElement).fontSize),
           };
         });
-        expect(base.dpr).toBeCloseTo(1, 2);
+        if (process.env.KOVA_ZOOM_SYSTEM) {
+          host = {
+            system: process.platform,
+            runner: process.env.RUNNER_OS,
+            platform: await page.evaluate(() => navigator.platform),
+            initialDpr,
+          };
+        }
+        verifyZoomDesktop(host, process.env, base.dpr);
         for (const factor of factors) {
           const actual = await setZoom(factor);
           if (browserName === "firefox") await page.emulateMedia(media);
-          const scale = layoutScale(browserName, factor);
+          const scale = layoutScale(browserName, factor, base.dpr);
           expect(actual).toBeCloseTo(factor, 3);
           await expect
             .poll(() => page.evaluate(() => devicePixelRatio))
@@ -351,6 +361,7 @@ for (const [i, route] of routes.entries()) {
             sha: process.env.KOVA_BUILD_SHA,
             channel,
             brands,
+            host,
             route,
             theme,
             config,

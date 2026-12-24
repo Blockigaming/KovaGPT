@@ -4,6 +4,7 @@ on:
     paths:
       - ".github/workflows/public-50-browser.yml"
       - ".github/workflows/public-50-interactions.yml"
+      - ".github/workflows/public-50-readers.yml"
       - "tests/e2e/public-control-audit.mjs"
       - "tests/e2e/public-platform-audit.mjs"
       - "tests/e2e/public-zoom-audit.mjs"
@@ -639,6 +640,52 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
+  native-magnification:
+    needs: interaction-build
+    runs-on: ${{ matrix.host.os }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        host:
+          # Match SafariDriver to a current iOS WebKit. The 26.2 simulator
+          # lost touch releases during W3C pointerUp (WebKit bug 319610).
+          - { os: xcode-27, device: iPhone }
+          - { os: xcode-27, device: iPad }
+          - { os: macos-15, device: Mac }
+          - { os: ubuntu-24.04, device: Android }
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    env:
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      KOVA_NATIVE_MAGNIFY: "true"
+      NATIVE_PART: ${{ matrix.part }}
+      NATIVE_TARGET: ${{ matrix.host.device }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Measure actual Safari page zoom and two-finger mobile magnification
+        run: bash scripts/public-qa/native-run.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: magnify-${{ matrix.host.device }}-${{ matrix.part }}
+          path: |
+            native-evidence/
+            driver.log
+            preview.log
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
   native-browser:
     needs: native-shards
     runs-on: ubuntu-24.04
@@ -659,73 +706,18 @@ jobs:
           pattern: native-*
           path: receipts
       - run: node scripts/public-qa/native-parts.mjs
+  # Isolate the four text sizes so each call has 180 jobs, all retaining
+  # the full 200 speech cases and the original per-job timeout.
   screen-reader:
     needs: interaction-build
-    runs-on: ${{ matrix.host.os }}
-    timeout-minutes: 315
     strategy:
       fail-fast: false
-      max-parallel: 4
       matrix:
-        host:
-          - { os: windows-2025, reader: nvda, engine: chromium, channel: chrome }
-          - { os: windows-2025, reader: nvda, engine: chromium, channel: msedge }
-          - { os: windows-2025, reader: nvda, engine: firefox, channel: "" }
-          - { os: ubuntu-26.04, reader: orca, engine: firefox, channel: "" }
-        profile: ${{ fromJSON(needs.interaction-build.outputs.profiles) }}
-    env:
-      KOVA_BROWSER_PREVIEW: node
-      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      KOVA_CHANNEL: ${{ matrix.host.channel }}
-      KOVA_READER: ${{ matrix.host.reader }}
-      ENGINE: ${{ matrix.host.engine }}
-      PROFILE: ${{ matrix.profile }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ env.KOVA_BUILD_SHA }}
-          persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
-        with:
-          name: public-preview-${{ env.KOVA_BUILD_SHA }}
-      - name: Install the pinned screen reader tools and matching reader
-        working-directory: scripts/public-qa/readers
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm ci --ignore-scripts --no-audit --no-fund
-          node node_modules/@guidepup/setup/bin/guidepup setup --ci
-          node node_modules/@guidepup/setup/bin/guidepup install "$KOVA_READER"
-      - if: matrix.host.engine == 'firefox'
-        run: npx playwright install firefox
-      - name: Require screen reader speech on every page in both themes and motion modes
-        shell: bash
-        run: |
-          set -euo pipefail
-          tar -xzf preview.tgz
-          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
-          desktop=()
-          if [[ "$KOVA_READER" == orca ]]; then
-            desktop=(xvfb-run -a -s "-screen 0 2304x1536x24" dbus-run-session --)
-          fi
-          PLAYWRIGHT_JSON_OUTPUT_FILE=reader.json "${desktop[@]}" npx playwright test --config scripts/public-qa/readers/playwright.config.mjs --workers=1 --reporter=list,json
-          node -e 'const s=require("./reader.json").stats; if(s.expected!==200 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
-          node scripts/public-qa/readers/verify-report.mjs
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: ${{ !cancelled() }}
-        with:
-          name: reader-${{ matrix.host.reader }}-${{ matrix.host.channel || matrix.host.engine }}-${{ matrix.profile }}
-          path: |
-            reader.json
-            scripts/public-qa/readers/test-results/**/*.png
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 7
+        text: [100, 125, 150, 200]
+    uses: ./.github/workflows/public-50-readers.yml
+    with:
+      profiles: ${{ needs.interaction-build.outputs.profiles }}
+      text: ${{ matrix.text }}
   platform-review:
     needs: interaction-build
     runs-on: ${{ matrix.host.os }}
@@ -969,6 +961,87 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
+  desktop-zoom:
+    needs: interaction-build
+    runs-on: ${{ matrix.host.os }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        host:
+          - { os: macos-15, system: darwin }
+          - { os: windows-2025, system: win32 }
+        profile: [desktop1280, desktop1440, desktop1728, desktop1920]
+        theme: [light, dark]
+        mode:
+          - chromium_standard
+          - chromium_reduced
+          - forced_standard
+          - forced_reduced
+          - firefox_standard
+          - firefox_reduced
+        preference: [normal, more]
+        exclude:
+          - { mode: forced_standard, preference: more }
+          - { mode: forced_reduced, preference: more }
+    env:
+      KOVA_ZOOM_SYSTEM: ${{ matrix.host.system }}
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MODE: ${{ matrix.mode }}
+      TARGET: ${{ matrix.profile }}-100
+      TEXT_SIZE: 100
+      KOVA_NATIVE_ZOOM: ${{ matrix.theme }}
+      KOVA_ZOOM_PREFERENCE: ${{ matrix.preference }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Verify the shared preview revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+      - name: Install the matching desktop engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" == firefox_* ]]; then
+            npx playwright install --with-deps firefox
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Check real tab zoom in Chromium and Firefox on Windows and macOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          export KOVA_AXE_PATH="$(node -p 'require("node:path").join(process.env.RUNNER_TEMP, "contrast", "node_modules", "axe-core", "axe.min.js")')"
+          PLAYWRIGHT_JSON_OUTPUT_NAME=zoom.json npx playwright test --config playwright.public-controls.config.mjs --workers=2 --reporter=list,json
+          node -e 'const s=require("./zoom.json").stats; if(s.expected!==50 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+          node scripts/public-qa/zoom-report.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: zoom-${{ matrix.host.system }}-${{ matrix.profile }}-${{ matrix.theme }}-${{ matrix.mode }}-${{ matrix.preference }}
+          path: |
+            zoom.json
+            test-results/**/*.png
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
   page-behavior:
     needs: interaction-build
     runs-on: ubuntu-24.04
@@ -1055,8 +1128,10 @@ jobs:
       - platform-review
       - screen-reader
       - native-browser
+      - native-magnification
       - native-zoom
       - branded-zoom
+      - desktop-zoom
       - page-behavior
       - complete-coverage
     if: ${{ !cancelled() }}

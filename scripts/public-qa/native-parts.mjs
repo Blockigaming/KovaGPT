@@ -1,6 +1,8 @@
 import { expectedSecondary } from "./secondary-controls.mjs";
 import { requireDestinations } from "./setting-proof.mjs";
 import { verifyNavigationLinks } from "./native-navigation.mjs";
+import { verifyNativeSupport } from "./native-support.mjs";
+import { verifyNativeAccount } from "./native-account.mjs";
 import { expectedScenarios } from "./native-scenarios.mjs";
 import { verifyPresets } from "./native-groups.mjs";
 import { artworkSummary } from "./coverage.mjs";
@@ -39,7 +41,9 @@ export function verifyNativeSkip(skip, route, pointer) {
   });
 }
 
-function verifyState(state, route, percent, pointer) {
+function verifyState(state, route, theme, percent, pointer) {
+  verifyNativeSupport(state.support, route, pointer);
+  verifyNativeAccount(state.account, route, { theme, percent, pointer });
   verifyNativeSkip(state.skip, route, pointer);
   const { base, start, end } = state.text;
   assert.equal(state.text.percent, percent);
@@ -82,9 +86,19 @@ function verifyState(state, route, percent, pointer) {
     const pairSteps = [start, ...transitions(names.length, start)];
     const tripleSteps = triples(names.length, start);
     assert.deepEqual(record.returns, switchbacks(names.length));
+    // Independently reconstruct both directions from the reported seven
+    // selections. An extra click count alone cannot establish their order.
+    const expectedAlternations = [];
+    for (let a = 0; a < names.length; a++)
+      for (let b = a + 1; b < names.length; b++) expectedAlternations.push([b, a, b, a, b, a, b]);
+    assert.deepEqual(record.alternating, expectedAlternations);
     assert.equal(
       record.outputs,
-      names.length ** 2 + tripleSteps.length + 4 * record.returns.length + 2,
+      names.length ** 2 +
+        tripleSteps.length +
+        4 * record.returns.length +
+        5 * expectedAlternations.length +
+        2,
     );
     assert.equal(new Set(record.returns.map(String)).size, names.length * (names.length - 1));
     assert.deepEqual(
@@ -119,12 +133,13 @@ export function verifyNative(target, sha, read) {
       verifyState(
         row.state,
         row.route,
+        row.theme,
         row.percent,
         ["iPhone", "iPad"].includes(target) ? "touch" : "mouse",
       );
       if (target === "Android") {
         assert.ok(row.touchState);
-        verifyState(row.touchState, row.route, row.percent, "touch");
+        verifyState(row.touchState, row.route, row.theme, row.percent, "touch");
         assert.deepEqual(row.touchState.text, row.state.text);
         assert.deepEqual(row.touchState.secondary, row.state.secondary);
         assert.deepEqual(row.touchState.nativeControls, row.state.nativeControls);

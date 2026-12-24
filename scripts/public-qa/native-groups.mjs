@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { groups, groupDisclosures, transitions, switchbacks, triples } from "./paths.mjs";
+import {
+  groups,
+  groupDisclosures,
+  transitions,
+  switchbacks,
+  extendSwitchback,
+  triples,
+} from "./paths.mjs";
 import { groupOutput, expectedOutput } from "./group-output.mjs";
 import { interceptLink } from "./native-navigation.mjs";
 
@@ -135,10 +142,13 @@ export async function nativeGroups(driver, route, capture) {
     assert.deepEqual(history, [start, start]);
     assert.equal(new Set(pairs.map(String)).size, names.length ** 2);
     assert.equal(new Set(sequences.map(String)).size, names.length ** 3);
-    const returns = [];
+    const returns = [],
+      alternating = [];
     for (const path of switchbacks(names.length)) {
       for (const next of path) await select(next);
       returns.push(path);
+      const trace = await extendSwitchback(path, select);
+      if (trace) alternating.push(trace);
     }
     await select(start);
     if (closed) {
@@ -157,7 +167,17 @@ export async function nativeGroups(driver, route, capture) {
       assert.equal(comparisonRestored, true);
     }
     if (selector === ".overview-image-options") verifyPresets(presets);
-    rows.push({ selector, names, pairs, sequences, returns, outputs, comparisonRestored, presets });
+    rows.push({
+      selector,
+      names,
+      pairs,
+      sequences,
+      returns,
+      alternating,
+      outputs,
+      comparisonRestored,
+      presets,
+    });
   }
   return rows;
 }

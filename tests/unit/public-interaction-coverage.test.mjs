@@ -747,26 +747,50 @@ test("Require a genuine Firefox reload with an OK document and no retries", asyn
 });
 
 test("Reader jobs require all screens and actual speech from each supported hosted pairing", async () => {
-  const jobs = load(read(".github/workflows/public-50-browser.yml")).jobs;
-  const readers = jobs["screen-reader"];
+  const workflow = load(read(".github/workflows/public-50-browser.yml"));
+  const { jobs } = workflow;
+  const caller = jobs["screen-reader"];
   assert.ok(jobs["interaction-coverage"].needs.includes("screen-reader"));
-  assert.equal(readers.needs, "interaction-build");
+  assert.equal(caller.needs, "interaction-build");
+  assert.equal(caller.uses, "./.github/workflows/public-50-readers.yml");
+  assert.ok(workflow.on.pull_request.paths.includes(caller.uses.slice(2)));
+  assert.equal(caller.strategy["fail-fast"], false);
+  assert.deepEqual(caller.strategy.matrix, { text: [100, 125, 150, 200] });
+  assert.deepEqual(caller.with, {
+    profiles: "${{ needs.interaction-build.outputs.profiles }}",
+    text: "${{ matrix.text }}",
+  });
+  const readers = load(read(caller.uses)).jobs.speech;
   assert.equal(readers.strategy["fail-fast"], false);
-  assert.match(
-    readers.strategy.matrix.profile,
-    /fromJSON\(needs.interaction-build.outputs.profiles\)/,
-  );
+  assert.equal(readers.strategy.matrix.profile, "${{ fromJSON(inputs.profiles) }}");
+  const hosts = readers.strategy.matrix.host;
+  const baseline = [
+    "ubuntu-26.04/orca/firefox",
+    "windows-2025/nvda/chrome",
+    "windows-2025/nvda/firefox",
+    "windows-2025/nvda/msedge",
+  ];
   assert.deepEqual(
-    readers.strategy.matrix.host
-      .map((h) => [h.os, h.reader, h.channel || h.engine].join("/"))
+    hosts.map((h) => [h.os, h.reader, h.channel || h.engine, h.contrast].join("/")).sort(),
+    baseline
+      .flatMap((key) =>
+        ["normal", "more", ...(key.endsWith("/firefox") ? [] : ["forced"])].map(
+          (c) => key + "/" + c,
+        ),
+      )
       .sort(),
-    [
-      "ubuntu-26.04/orca/firefox",
-      "windows-2025/nvda/chrome",
-      "windows-2025/nvda/firefox",
-      "windows-2025/nvda/msedge",
-    ],
   );
+  assert.equal(readers.env.KOVA_READER_TEXT, "${{ inputs.text }}");
+  assert.equal(readers.env.KOVA_READER_CONTRAST, "${{ matrix.host.contrast }}");
+  assert.equal(readers.env.PROFILE, "${{ matrix.profile }}");
+  const artifact = readers.steps.find((s) => s.uses?.startsWith("actions/upload-artifact@"));
+  assert.equal(
+    artifact.with.name,
+    "reader-${{ matrix.host.reader }}-${{ matrix.host.channel || matrix.host.engine }}-${{ matrix.profile }}-${{ inputs.text }}-${{ matrix.host.contrast }}",
+  );
+  const jobsPerSize = hosts.length * Object.keys(profiles).length;
+  assert.equal(jobsPerSize, 180);
+  assert.equal(jobsPerSize * textSizes.length * routes.length * themes.length * 2, 144000);
   assert.ok(
     readers.steps.some((step) =>
       step.run?.includes("s.expected!==200 || s.skipped || s.flaky || s.unexpected"),
@@ -965,7 +989,13 @@ test("A footer duplicate, stale preview, one missing input or an untested Space 
   const check = (rows) =>
     verifyPaths({ actions: rows, specialActions: shots.length }, config, route, "touch");
   assert.equal(shots.filter((a) => a.kind === "switchback").length, 12);
-  assert.equal(check(actions), 90);
+  for (const length of [5, 6])
+    assert.equal(
+      shots.filter((a) => a.kind === "alternation" && JSON.parse(a.key).length === length + 1)
+        .length,
+      12,
+    );
+  assert.equal(check(actions), 114);
   for (let i = 0; i < actions.length; i++) {
     assert.throws(() =>
       check(actions.map((row, n) => (i === n ? { ...row, completed: false } : row))),
@@ -1475,125 +1505,161 @@ test("State 010 requires actual keyboard navigation in all three milestone selec
 
 test("Every hosted reader report must contain all 200 matching speech attachments at the upload path", async () => {
   const { verifyReaderReport } = await import("../../scripts/public-qa/readers/verify-report.mjs");
-  const job = load(read(".github/workflows/public-50-browser.yml")).jobs["screen-reader"];
+  const job = load(read(".github/workflows/public-50-readers.yml")).jobs.speech;
   const command = job.steps.find((s) =>
     s.run?.includes("scripts/public-qa/readers/playwright.config.mjs"),
   ).run;
   assert.match(command, /PLAYWRIGHT_JSON_OUTPUT_FILE=reader\.json /);
   assert.match(command, /node scripts\/public-qa\/readers\/verify-report\.mjs/);
   assert.ok(job.steps.some((s) => s.with?.path?.split("\n").includes("reader.json")));
-  for (const { reader, channel, engine } of job.strategy.matrix.host) {
-    const profile = "phone412",
-      browser = channel || engine;
-    const env = {
-      KOVA_BUILD_SHA: sha,
-      PROFILE: profile,
-      ENGINE: engine,
-      KOVA_CHANNEL: channel,
-      KOVA_READER: reader,
-    };
-    const specs = [];
-    for (const [index, route] of routes.entries())
-      for (const theme of themes)
-        for (const motion of ["reduce", "no-preference"]) {
-          const title = [reader, browser, profile, index + 1, route, theme, motion].join(" ");
-          const record = {
-            sha,
-            reader,
-            profile,
-            system: reader === "nvda" ? "win32" : "linux",
-            route,
-            theme,
-            motion,
-            browser,
-            heading: "Sample heading",
-            headingSpeech: ["Sample", "heading"],
-            focusName: "Skip to content",
-            focusSpeech: ["Skip to content link"],
-            nextName: "Second",
-            nextSpeech: ["Second link"],
-            reverseName: "Skip to content",
-            reverseSpeech: ["Skip to content link"],
-            skip: {
-              before: "http://127.0.0.1:4189" + route.split("#")[0],
-              after: "http://127.0.0.1:4189" + route.split("#")[0] + "#main-content",
-              landmark: "main#main-content",
-              insideMain: true,
-              comparison: route === "/pricing#compare-plans",
-              contentName: "Help",
-              contentSpeech: ["Help link"],
-              resumeNextName: "Second",
-              resumeNextSpeech: ["Second link"],
-              resumeName: "Skip to content",
-              resumeSpeech: ["Skip to content link"],
-            },
-            traversal: {
-              count: 3,
-              controls: [
-                { index: 0, name: "Skip to content", speech: ["Skip to content link"] },
-                { index: 1, name: "Second", speech: ["Second link"] },
-                { index: 2, name: "Help", speech: ["Help link"] },
-              ],
-            },
-          };
-          const attachment = {
-            name: "speech",
-            contentType: "application/json",
-            body: Buffer.from(JSON.stringify(record)).toString("base64"),
-          };
-          specs.push({
-            title,
-            tests: [
-              {
-                status: "expected",
-                expectedStatus: "passed",
-                results: [{ status: "passed", attachments: [attachment] }],
-              },
-            ],
-          });
-        }
-    const report = {
-      stats: { expected: 200, skipped: 0, flaky: 0, unexpected: 0 },
-      errors: [],
-      suites: [{ specs }],
-    };
-    verifyReaderReport(report, env);
-    const check = (replacement) =>
-      verifyReaderReport({ ...report, suites: [{ specs: replacement }] }, env);
-    assert.throws(() => check(specs.slice(1)));
-    assert.throws(() => check([specs[1], ...specs.slice(1)]));
-    const attachments = specs[0].tests[0].results[0].attachments;
-    const original = attachments.pop();
-    assert.throws(() => verifyReaderReport(report, env));
-    const data = JSON.parse(Buffer.from(original.body, "base64").toString());
-    for (const change of [
-      { sha: "old" },
-      { route: "/other" },
-      { profile: "tablet820" },
-      { system: "unknown" },
-      { headingSpeech: [] },
-      { focusSpeech: ["Wrong label"] },
-      { nextSpeech: [] },
-      { nextName: "Example", nextSpeech: ["Example link"] },
-      { reverseName: "Second", reverseSpeech: ["Second link"] },
-      { reverseSpeech: ["Wrong label"] },
-      { skip: undefined },
-      { skip: { ...data.skip, insideMain: false } },
-      { skip: { ...data.skip, contentSpeech: ["Skip to content"] } },
-      { skip: { ...data.skip, resumeSpeech: ["Skip to content, stale announcement"] } },
-      { traversal: undefined },
-      { traversal: { count: 3, controls: data.traversal.controls.toReversed() } },
-      { traversal: { count: 1, controls: [] } },
-      { traversal: { count: 2, controls: Array(2).fill(data.traversal.controls[0]) } },
-      { traversal: { count: 1, controls: [{ index: 0, name: "Help", speech: ["About"] }] } },
-    ]) {
-      attachments[0] = {
-        ...original,
-        body: Buffer.from(JSON.stringify({ ...data, ...change })).toString("base64"),
+  for (const text of textSizes)
+    for (const { reader, channel, engine, contrast } of job.strategy.matrix.host) {
+      const profile = "phone412",
+        browser = channel || engine;
+      const env = {
+        KOVA_BUILD_SHA: sha,
+        PROFILE: profile,
+        ENGINE: engine,
+        KOVA_CHANNEL: channel,
+        KOVA_READER: reader,
+        KOVA_READER_TEXT: String(text),
+        KOVA_READER_CONTRAST: contrast,
       };
+      const specs = [];
+      for (const [index, route] of routes.entries())
+        for (const theme of themes)
+          for (const motion of ["reduce", "no-preference"]) {
+            const title = [
+              reader,
+              browser,
+              profile,
+              index + 1,
+              route,
+              theme,
+              motion,
+              text,
+              contrast,
+            ].join(" ");
+            const snapshot = {
+              width: profiles[profile][0],
+              height: profiles[profile][1],
+              dark: theme === "dark",
+              reduced: motion === "reduce",
+              font: (16 * text) / 100,
+              more: contrast === "more",
+              forced: contrast === "forced",
+            };
+            const record = {
+              sha,
+              reader,
+              profile,
+              system: reader === "nvda" ? "win32" : "linux",
+              route,
+              theme,
+              motion,
+              browser,
+              text,
+              contrast,
+              baseFont: 16,
+              beforeHeading: snapshot,
+              beforeTraversal: snapshot,
+              afterTraversal: snapshot,
+              heading: "Sample heading",
+              headingSpeech: ["Sample", "heading"],
+              focusName: "Skip to content",
+              focusSpeech: ["Skip to content link"],
+              nextName: "Second",
+              nextSpeech: ["Second link"],
+              reverseName: "Skip to content",
+              reverseSpeech: ["Skip to content link"],
+              skip: {
+                before: "http://127.0.0.1:4189" + route.split("#")[0],
+                after: "http://127.0.0.1:4189" + route.split("#")[0] + "#main-content",
+                landmark: "main#main-content",
+                insideMain: true,
+                comparison: route === "/pricing#compare-plans",
+                contentName: "Help",
+                contentSpeech: ["Help link"],
+                resumeNextName: "Second",
+                resumeNextSpeech: ["Second link"],
+                resumeName: "Skip to content",
+                resumeSpeech: ["Skip to content link"],
+              },
+              traversal: {
+                count: 3,
+                controls: [
+                  { index: 0, name: "Skip to content", speech: ["Skip to content link"] },
+                  { index: 1, name: "Second", speech: ["Second link"] },
+                  { index: 2, name: "Help", speech: ["Help link"] },
+                ],
+              },
+            };
+            const attachment = {
+              name: "speech",
+              contentType: "application/json",
+              body: Buffer.from(JSON.stringify(record)).toString("base64"),
+            };
+            specs.push({
+              title,
+              tests: [
+                {
+                  status: "expected",
+                  expectedStatus: "passed",
+                  results: [{ status: "passed", attachments: [attachment] }],
+                },
+              ],
+            });
+          }
+      const report = {
+        stats: { expected: 200, skipped: 0, flaky: 0, unexpected: 0 },
+        errors: [],
+        suites: [{ specs }],
+      };
+      verifyReaderReport(report, env);
+      const check = (replacement) =>
+        verifyReaderReport({ ...report, suites: [{ specs: replacement }] }, env);
+      assert.throws(() => check(specs.slice(1)));
+      assert.throws(() => check([specs[1], ...specs.slice(1)]));
+      const attachments = specs[0].tests[0].results[0].attachments;
+      const original = attachments.pop();
       assert.throws(() => verifyReaderReport(report, env));
+      const data = JSON.parse(Buffer.from(original.body, "base64").toString());
+      for (const change of [
+        { sha: "old" },
+        { route: "/other" },
+        { profile: "tablet820" },
+        { system: "unknown" },
+        { text: text === 100 ? 150 : 100 },
+        { contrast: contrast === "normal" ? "more" : "normal" },
+        { baseFont: 0 },
+        { beforeHeading: undefined },
+        { beforeHeading: { ...data.beforeHeading, font: data.beforeHeading.font + 1 } },
+        { beforeTraversal: { ...data.beforeTraversal, more: !data.beforeTraversal.more } },
+        { afterTraversal: { ...data.afterTraversal, forced: !data.afterTraversal.forced } },
+        { afterTraversal: { ...data.afterTraversal, width: data.afterTraversal.width - 1 } },
+        { headingSpeech: [] },
+        { focusSpeech: ["Wrong label"] },
+        { nextSpeech: [] },
+        { nextName: "Example", nextSpeech: ["Example link"] },
+        { reverseName: "Second", reverseSpeech: ["Second link"] },
+        { reverseSpeech: ["Wrong label"] },
+        { skip: undefined },
+        { skip: { ...data.skip, insideMain: false } },
+        { skip: { ...data.skip, contentSpeech: ["Skip to content"] } },
+        { skip: { ...data.skip, resumeSpeech: ["Skip to content, stale announcement"] } },
+        { traversal: undefined },
+        { traversal: { count: 3, controls: data.traversal.controls.toReversed() } },
+        { traversal: { count: 1, controls: [] } },
+        { traversal: { count: 2, controls: Array(2).fill(data.traversal.controls[0]) } },
+        { traversal: { count: 1, controls: [{ index: 0, name: "Help", speech: ["About"] }] } },
+      ]) {
+        attachments[0] = {
+          ...original,
+          body: Buffer.from(JSON.stringify({ ...data, ...change })).toString("base64"),
+        };
+        assert.throws(() => verifyReaderReport(report, env));
+      }
     }
-  }
 });
 
 test("Xcode 27 opens the booted simulator in the selected Device Hub before Safari", () => {

@@ -4,8 +4,15 @@ import guidepup from "@guidepup/guidepup";
 import { routes, themes, profiles } from "../matrix.mjs";
 import { restoreDisplay } from "../display.mjs";
 import { verifyReaderSkip, verifySpeech } from "./speech.mjs";
+import {
+  readerSettings,
+  applyReaderDisplay,
+  sampleReaderDisplay,
+  verifyReaderDisplay,
+} from "./display.mjs";
 
 const { KOVA_READER, ENGINE, KOVA_CHANNEL, PROFILE, KOVA_BUILD_SHA } = process.env;
+const { text, contrast } = readerSettings();
 const origin = "http://127.0.0.1:4189";
 const reader = guidepup[KOVA_READER];
 const [width, height] = profiles[PROFILE];
@@ -72,7 +79,17 @@ for (const [index, route] of routes.entries())
   for (const theme of themes)
     for (const motion of ["reduce", "no-preference"]) {
       test(
-        [KOVA_READER, KOVA_CHANNEL || ENGINE, PROFILE, index + 1, route, theme, motion].join(" "),
+        [
+          KOVA_READER,
+          KOVA_CHANNEL || ENGINE,
+          PROFILE,
+          index + 1,
+          route,
+          theme,
+          motion,
+          text,
+          contrast,
+        ].join(" "),
         async ({ page, context, browserName }, info) => {
           const errors = [];
           page.on("pageerror", (err) => errors.push(err.message));
@@ -97,6 +114,8 @@ for (const [index, route] of routes.entries())
             theme,
             motion,
             profile: PROFILE,
+            text,
+            contrast,
             browser: KOVA_CHANNEL || ENGINE,
           };
           try {
@@ -112,13 +131,13 @@ for (const [index, route] of routes.entries())
             await expect(page.locator("#route-error-title,#not-found-title")).toHaveCount(0);
             await expect(page.locator("main").first()).toBeVisible();
             if (path === "/") await expect(page.locator("#public-home-title")).toBeVisible();
-            const display = await page.evaluate(() => [
-              innerWidth,
-              innerHeight,
-              matchMedia("(prefers-reduced-motion: reduce)").matches,
-              matchMedia("(prefers-color-scheme: dark)").matches,
-            ]);
-            expect(display).toEqual([width, height, motion === "reduce", theme === "dark"]);
+            evidence.baseFont = await applyReaderDisplay(page, browserName, evidence);
+            const sample = async () => {
+              const display = await page.evaluate(sampleReaderDisplay);
+              verifyReaderDisplay(evidence, display);
+              return display;
+            };
+            evidence.beforeHeading = await sample();
             const heading = page.getByRole("heading", { level: 1 }).first();
             await expect(heading).toBeVisible();
             evidence.heading = (await heading.innerText()).trim();
@@ -148,6 +167,7 @@ for (const [index, route] of routes.entries())
               await first.dispose();
             }
             // Reverse Tab returned to the first control. Continue with real reader keys.
+            evidence.beforeTraversal = await sample();
             let speech = evidence.skip.resumeSpeech;
             await traverse(
               page,
@@ -206,6 +226,7 @@ for (const [index, route] of routes.entries())
               },
               () => reader.press("Enter"),
             );
+            evidence.afterTraversal = await sample();
             expect(new URL(page.url()).pathname).toBe(path);
             expect(errors).toEqual([]);
           } finally {

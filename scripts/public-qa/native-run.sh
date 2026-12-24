@@ -134,7 +134,12 @@ sys.exit("No matching "+model+" simulator for "+runtime)
     test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
     adb shell pm path com.android.chrome | grep -q 'package:'
     adb reverse tcp:4189 tcp:4189
+    adb reverse tcp:4191 tcp:4191
     ;;
   *) exit 1 ;;
 esac
-node scripts/public-qa/native-browser.mjs
+if [[ "${KOVA_NATIVE_MAGNIFY:-}" == true ]]; then
+  node scripts/public-qa/native-magnify.mjs
+else
+  node scripts/public-qa/native-browser.mjs
+fi

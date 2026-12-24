@@ -46,6 +46,11 @@ export async function inspectArtwork() {
           : fit === "none"
             ? 1
             : Math.max(...ratios);
+    // Pinching shrinks the visual viewport without changing the CSS image
+    // bounds or the browser DPR. Count it exactly once, separately from tab zoom.
+    const visualScale = globalThis.visualViewport?.scale ?? 1;
+    if (!(Number.isFinite(visualScale) && visualScale > 0)) throw Error("Invalid visual scale");
+    const demand = scale * devicePixelRatio * visualScale;
     const scalable = /\.svg$/i.test(url.pathname) || src.startsWith("data:image/svg+xml");
     const path = url.protocol === "data:" ? "inline" : url.pathname;
     const tile = img.closest(".overview-artwork");
@@ -98,12 +103,19 @@ export async function inspectArtwork() {
       filters,
       dpr: devicePixelRatio,
       scale,
-      densityShortfall: !scalable && scale * devicePixelRatio > 1.01,
+      visualScale,
+      requiredWidth: Math.ceil(width * demand),
+      requiredHeight: Math.ceil(height * demand),
+      densityShortfall: !scalable && demand > 1.01,
     });
     if (
       location.pathname === "/" &&
       path.startsWith("/images/classroom-hero") &&
-      (scale > 1.01 || (matchMedia("(min-width: 1024px)").matches && width < 1485))
+      (scale > 1.01 ||
+        (width < 1485 &&
+          (demand > 1.01 ||
+            matchMedia("(min-width: 1024px), (min-resolution: 2dppx), (any-pointer: coarse)")
+              .matches)))
     )
       throw Error("Undersized classroom artwork " + JSON.stringify(rows.at(-1)));
     if (path.startsWith("/images/about/") && (Math.max(...ratios) > 1.01 || width < 1400))

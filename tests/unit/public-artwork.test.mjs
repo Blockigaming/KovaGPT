@@ -108,6 +108,25 @@ test("Image evidence distinguishes density shortfalls, fitted images, vector art
     });
   }
   const rows = await inspectArtwork();
+  const initial = Object.getOwnPropertyDescriptor(globalThis, "visualViewport");
+  Object.defineProperty(globalThis, "visualViewport", { value: { scale: 2 }, configurable: true });
+  try {
+    const [magnified] = await inspectArtwork();
+    assert.equal(magnified.visualScale, 2);
+    assert.equal(magnified.requiredWidth, 640);
+    assert.equal(magnified.requiredHeight, 320);
+    artworkSummary([magnified], "/features/images");
+    for (const change of [
+      { visualScale: 1 },
+      { requiredWidth: 320 },
+      { requiredHeight: 160 },
+      { densityShortfall: false },
+    ])
+      assert.throws(() => artworkSummary([{ ...magnified, ...change }], "/features/images"));
+  } finally {
+    if (initial) Object.defineProperty(globalThis, "visualViewport", initial);
+    else delete globalThis.visualViewport;
+  }
   assert.deepEqual(artworkSummary(rows, "/features/images"), {
     checked: 1,
     shortfalls: ["/images/sample.png"],
@@ -233,6 +252,35 @@ test("Homepage cover crops must fit their actual decoded source on both axes", (
   };
   assert.equal(artworkSummary([sample], "/").checked, 1);
   assert.throws(() => artworkSummary([], "/"), /classroom/);
+  const compact = {
+    ...sample,
+    path: "/images/classroom-hero-restored-768.webp",
+    width: 768,
+    height: 548,
+    cssWidth: 358,
+    cssHeight: 358 / 2.1,
+    scale: 358 / 768,
+    dpr: 1,
+  };
+  assert.equal(artworkSummary([compact], "/").checked, 1);
+  assert.throws(() => artworkSummary([{ ...compact, dpr: 2 }], "/"), /Higher resolution classroom/);
+  assert.throws(
+    () =>
+      artworkSummary(
+        [
+          {
+            ...compact,
+            dpr: 2,
+            visualScale: 2,
+            requiredWidth: 1432,
+            requiredHeight: Math.ceil(((548 * 358) / 768) * 4),
+            densityShortfall: true,
+          },
+        ],
+        "/",
+      ),
+    /Higher resolution classroom/,
+  );
   assert.throws(
     () =>
       artworkSummary(

@@ -11,6 +11,9 @@ export function zoomPlan(env = process.env) {
   const preference = env.KOVA_ZOOM_PREFERENCE ?? "normal";
   if (
     !themes.includes(env.KOVA_NATIVE_ZOOM) ||
+    (env.KOVA_ZOOM_SYSTEM !== undefined &&
+      (!["win32", "darwin"].includes(env.KOVA_ZOOM_SYSTEM) ||
+        env.KOVA_ZOOM_CHANNEL !== undefined)) ||
     !["chromium", "firefox"].includes(config.browserName) ||
     (env.KOVA_ZOOM_CHANNEL !== undefined &&
       (config.browserName !== "chromium" ||
@@ -31,6 +34,37 @@ export function zoomPlan(env = process.env) {
 
 // Gecko uses an integral number of layout units per physical pixel.
 // Keep the exact requested API level and validate the resulting scale separately.
-export function layoutScale(engine, factor) {
-  return engine === "firefox" ? 60 / Math.round(60 / factor) : factor;
+export function layoutScale(engine, factor, initialDpr = 1) {
+  const units = Math.round(60 / initialDpr);
+  // Gecko stores its full zoom as a float. At 2x density, for example,
+  // 240% resolves to just below 12.5 layout units per device pixel.
+  return engine === "firefox"
+    ? units / Math.round(Math.fround(units / Math.fround(factor)))
+    : factor;
+}
+
+// A native desktop may start at a higher display density than Linux CI.
+// Require independent OS and browser measurements before touching tab zoom.
+export function verifyZoomDesktop(host, env, dpr) {
+  const system = env.KOVA_ZOOM_SYSTEM;
+  if (system === undefined) {
+    if (host !== undefined || Math.abs(dpr - 1) >= 0.005 || !Number.isFinite(dpr))
+      throw Error("Invalid Linux zoom baseline");
+    return;
+  }
+  const expected = {
+    win32: { runner: "Windows", platform: /^Win/ },
+    darwin: { runner: "macOS", platform: /^Mac/ },
+  }[system];
+  if (
+    !expected ||
+    host?.system !== system ||
+    host.runner !== expected.runner ||
+    !expected.platform.test(host.platform) ||
+    !Number.isFinite(host.initialDpr) ||
+    ![1, 1.25, 1.5, 2].includes(host.initialDpr) ||
+    !Number.isFinite(dpr) ||
+    Math.abs(dpr - host.initialDpr) >= 0.005
+  )
+    throw Error("Mismatched desktop zoom host or initial display density");
 }

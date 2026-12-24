@@ -1,4 +1,4 @@
-import { zoomPlan, layoutScale } from "./zoom-plan.mjs";
+import { zoomPlan, layoutScale, verifyZoomDesktop } from "./zoom-plan.mjs";
 import { verifySetting } from "./setting-proof.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -22,10 +22,11 @@ export function verifyZoomCase(proof, route, env) {
     expected,
   );
   const base = proof.rows.find((r) => r.factor === 1 && r.percent === 100);
-  assert.ok(base.font > 0 && Math.abs(base.dpr - 1) < 0.005);
+  assert.ok(base.font > 0);
+  verifyZoomDesktop(proof.host, env, base.dpr);
   for (const row of proof.rows) {
     const { factor, percent } = row;
-    const scale = layoutScale(config.browserName, factor);
+    const scale = layoutScale(config.browserName, factor, base.dpr);
     assert.ok(Math.abs(row.actual - factor) < 0.0005);
     assert.ok(Math.abs(row.dpr - base.dpr * scale) < 0.005);
     assert.ok(Math.abs(row.scale - 1) < 0.005);

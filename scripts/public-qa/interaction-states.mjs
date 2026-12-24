@@ -7,6 +7,7 @@ import {
   groups,
   transitions,
   switchbacks,
+  extendSwitchback,
   triples,
   archives,
   faqTopics,
@@ -93,6 +94,20 @@ export async function switches(page, route, method, choose, record) {
         from = next;
       }
       record("switchback", JSON.stringify([selector, ...path.map((i) => names[i])]));
+      const trace = await extendSwitchback(path, async (next) => {
+        await select(next);
+        from = next;
+      });
+      if (trace)
+        for (const startAt of [0, 1])
+          for (const count of [5, 6])
+            record(
+              "alternation",
+              JSON.stringify([
+                selector,
+                ...trace.slice(startAt, startAt + count).map((i) => names[i]),
+              ]),
+            );
     }
     await select(start[0]);
     expect(await active()).toEqual(start);

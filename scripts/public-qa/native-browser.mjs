@@ -9,6 +9,8 @@ import {
 } from "./native-navigation.mjs";
 import { nativePages, verifyNativeSkip } from "./native-parts.mjs";
 import { nativeGroups } from "./native-groups.mjs";
+import { nativeSupport } from "./native-support.mjs";
+import { nativeAccount } from "./native-account.mjs";
 import { nativeScenarios } from "./native-scenarios.mjs";
 import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -53,25 +55,28 @@ export async function macLinkClick(evaluate, perform, selector) {
 function safariPointer(evaluate, perform, selector, pointerType) {
   return verifiedTap(
     evaluate,
-    (center) =>
-      perform({
-        actions: [
-          {
-            type: "pointer",
-            id: pointerType === "touch" ? "finger" : "mouse",
-            parameters: { pointerType },
-            actions: [
-              { type: "pointerMove", duration: 0, origin: "viewport", x: center.x, y: center.y },
-              { type: "pointerDown", button: 0 },
-              { type: "pause", duration: 90 },
-              { type: "pointerUp", button: 0 },
-            ],
-          },
-        ],
-      }),
+    (point) => perform(pointerActions(point, pointerType)),
     selector,
     pointerType,
   );
+}
+
+function pointerActions(center, pointerType) {
+  return {
+    actions: [
+      {
+        type: "pointer",
+        id: pointerType === "touch" ? "finger" : "mouse",
+        parameters: { pointerType },
+        actions: [
+          { type: "pointerMove", duration: 0, origin: "viewport", x: center.x, y: center.y },
+          { type: "pointerDown", button: 0 },
+          { type: "pause", duration: 90 },
+          { type: "pointerUp", button: 0 },
+        ],
+      },
+    ],
+  };
 }
 
 // Android Chrome runs with its own viewport and touch capabilities. Inject
@@ -169,7 +174,7 @@ export async function openSafariSession(send, requested, pause = sleep) {
   }
 }
 
-async function safari(target) {
+export async function safari(target) {
   assert.equal(process.platform, "darwin");
   async function send(path, data) {
     const response = await fetch("http://127.0.0.1:4445" + path, {
@@ -202,6 +207,24 @@ async function safari(target) {
       platform: capabilities.platformName,
     },
     go: (url) => call("/url", { url }),
+    reload: () => call("/refresh", {}),
+    performActions: (actions) => call("/actions", { actions }),
+    releaseActions: () => call("/actions", null),
+    pressPoint: (point) =>
+      call("/actions", pointerActions(point, target === "Mac" ? "mouse" : "touch")),
+    enter: () =>
+      call("/actions", {
+        actions: [
+          {
+            type: "key",
+            id: "keyboard",
+            actions: [
+              { type: "keyDown", value: "\uE007" },
+              { type: "keyUp", value: "\uE007" },
+            ],
+          },
+        ],
+      }),
     evaluate,
     async inspectImages() {
       // SafariDriver must await actual load/decode promises before comparing pixels.
@@ -241,6 +264,13 @@ export function playwrightDriver(page, identity) {
     },
     evaluate,
     inspectImages: () => evaluate(inspectArtwork),
+    reload: async () => {
+      const response = await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
+      assert.ok(response?.ok());
+    },
+    enter: () => page.keyboard.press("Enter"),
+    mousePoint: ({ x, y }) => page.mouse.click(x, y),
+    touchPoint: (point) => chromeTap(page, point),
     // A layout pass after hydration can start additional font downloads.
     // Wait for their completion before measuring, then recheck readiness.
     async settleLayout() {
@@ -264,7 +294,7 @@ export function playwrightDriver(page, identity) {
     close: () => page.close(),
   };
 }
-async function android() {
+export async function android() {
   assert.equal(process.platform, "linux");
   const { _android } = await import("playwright-core");
   const devices = await _android.devices({ omitDriverInstall: true });
@@ -287,13 +317,15 @@ export async function androidDriver(device, identity) {
     serviceWorkers: "block",
   });
   await context.route("**/*", (r) =>
-    new URL(r.request().url()).origin === origin && ["HEAD", "GET"].includes(r.request().method())
+    [origin, "http://127.0.0.1:4191"].includes(new URL(r.request().url()).origin) &&
+    ["HEAD", "GET"].includes(r.request().method())
       ? r.continue()
       : r.abort("blockedbyclient"),
   );
   const page = context.pages()[0] || (await context.newPage());
   return {
     ...playwrightDriver(page, identity),
+    touchSession: () => context.newCDPSession(page),
     close: async () => {
       try {
         await context.close();
@@ -428,7 +460,12 @@ export function nativeInput(driver, androidTouch) {
   assert.equal(driver.identity.browser, "Chrome");
   const activate = androidTouch ? driver.tap : driver.click;
   assert.equal(typeof activate, "function");
-  return { ...driver, click: activate, clickLink: activate };
+  return {
+    ...driver,
+    click: activate,
+    clickLink: activate,
+    pressPoint: androidTouch ? driver.touchPoint : driver.mousePoint,
+  };
 }
 
 function measuredFont() {
@@ -662,15 +699,17 @@ export async function checkRoute(
   state.navigation = { header, ...(await nativeFooter(input)) };
   verifyNavigationLinks(state.navigation, route, state.width);
   state.skip = await nativeSkipLink(input);
-  verifyNativeSkip(
-    state.skip,
-    route,
-    androidTouch || driver.identity.requested?.["safari:useSimulator"] ? "touch" : "mouse",
-  );
+  const pointer =
+    androidTouch || driver.identity.requested?.["safari:useSimulator"] ? "touch" : "mouse";
+  verifyNativeSkip(state.skip, route, pointer);
   state.artwork = [...images.values()];
   state.review = artworkSummary(state.artwork, route);
   state.text = { base, percent, start, end: await driver.evaluate(measuredFont) };
   assert.ok(Math.abs(state.text.end - requested) < 0.05, "Text size changed during interaction");
+  // These isolated fixtures can change the form or navigate to a separate
+  // loopback document. Run them only after gathering the signed-out evidence.
+  state.support = await nativeSupport(input, route, pointer);
+  state.account = await nativeAccount(input, route, { theme, percent, pointer });
   return state;
 }
 
