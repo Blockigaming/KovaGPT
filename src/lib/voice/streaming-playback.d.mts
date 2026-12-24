@@ -23,6 +23,7 @@ export function createStreamingVoicePlayback(options: {
     dispose(): void;
   };
   ackCache?: {
+    server?(voice: { voiceId?: string; modelId: string; fingerprint: string }): void;
     get(voiceId: string, kind: string): Promise<unknown>;
     getStarter?(voiceId: string, entry: { id: string; text: string }): Promise<unknown>;
   };

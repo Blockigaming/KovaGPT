@@ -3,6 +3,12 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { fixture, owner } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
+import {
+  chooseSettingsSection,
+  closeCurrentSettings,
+  dismissMobileSidebar,
+  openCurrentSettings,
+} from "./current-ui";
 import { ACK_VARIANTS } from "../../src/lib/voice/acknowledgments.mjs";
 import { RESPONSE_STARTERS } from "../../src/lib/voice/response-starters.mjs";
 
@@ -32,6 +38,13 @@ for (const entry of RESPONSE_STARTERS) delete waitManifest.clips[entry.id];
 const TOKEN = "voice-e2e-token";
 const RECEIPT = `${"r".repeat(40)}.${"s".repeat(43)}`;
 const FINGERPRINT = bank.clips["starter-01"].voiceFingerprint;
+const SECOND_VOICE = "roger";
+const SECOND_FINGERPRINT: string = JSON.parse(
+  readFileSync(
+    new URL(`../../public/voice-acks/${SECOND_VOICE}/manifest.json`, import.meta.url),
+    "utf8",
+  ),
+).clips["starter-01"].voiceFingerprint;
 const STARTER_MODEL = "eleven_flash_v2_5";
 const MOCK_CONTINUATION = readFileSync(
   new URL("../fixtures/voice/starter-tone.mp3", import.meta.url),
@@ -61,9 +74,25 @@ type SpeechCall = { body: Record<string, unknown>; headers: Record<string, strin
 
 async function installVoice(
   page: Page,
-  options: { starters?: boolean; turbo?: boolean; truncatedTurbo?: boolean } = {},
+  options: {
+    starters?: boolean;
+    tier?: "free" | "plus" | "pro";
+    switchVoice?: boolean;
+    truncatedTurbo?: boolean;
+  } = {},
 ) {
-  const modelId = options.turbo || options.truncatedTurbo ? "eleven_v4_turbo" : STARTER_MODEL;
+  const modelId =
+    options.tier === "free"
+      ? "eleven_v4"
+      : options.tier || options.truncatedTurbo
+        ? "eleven_v4_turbo"
+        : STARTER_MODEL;
+  const catalog = [
+    { id: VOICE, label: "Jessica", available: true, fingerprint: FINGERPRINT },
+    ...(options.switchVoice
+      ? [{ id: SECOND_VOICE, label: "Roger", available: true, fingerprint: SECOND_FINGERPRINT }]
+      : []),
+  ];
   const sockets: { ws: WebSocketRoute; url: URL; chunks: number }[] = [];
   const replies: Reply[] = [];
   const chats: ChatCall[] = [];
@@ -254,10 +283,13 @@ async function installVoice(
             sts: false,
             conversation: true,
             realtime: true,
-            voices: [{ id: VOICE, label: "Jessica", available: true }],
+            voices: catalog.map(({ id, label, available }) => ({ id, label, available })),
             defaultVoiceId: VOICE,
             // Like /api/voice: the live model and each usable voice's hash.
-            speech: { modelId, voices: [{ id: VOICE, fingerprint: FINGERPRINT }] },
+            speech: {
+              modelId,
+              voices: catalog.map(({ id, fingerprint }) => ({ id, fingerprint })),
+            },
           },
         })
       : route.fulfill({ json: { token: TOKEN } }),
@@ -309,15 +341,17 @@ async function installVoice(
     const ms = chat?.speechMs ?? 500;
     // Like /api/speech: every live segment names the server's model and voice
     // fingerprint, and a starter is honored only for this exact recording.
+    const fingerprint = catalog.find((voice) => voice.id === body.voiceId)?.fingerprint;
+    if (!fingerprint) return route.fulfill({ status: 403, json: { error: "speech_not_eligible" } });
     const requested =
       body.mode === "live-reply" ? headers["x-kova-voice-resume"] : headers["x-kova-voice-starter"];
     const starter =
-      requested && requested.split(":")[1] === modelId && requested.endsWith(FINGERPRINT)
+      requested && requested.split(":")[1] === modelId && requested.endsWith(fingerprint)
         ? requested.split(":")
         : undefined;
     const extra: Record<string, string> = {
       "X-Kova-Speech-Model": modelId,
-      "X-Kova-Speech-Voice": FINGERPRINT,
+      "X-Kova-Speech-Voice": fingerprint,
       ...(starter ? { "X-Kova-Speech-Starter": starter[0] } : {}),
     };
     // Simulate a truncated 16-bit sample. Only the complete, independently
@@ -769,7 +803,7 @@ for (const theme of ["light", "dark"] as const) {
       test(`an incomplete Turbo sample recovers once ${scenario} and resumes listening`, async ({
         page,
       }) => {
-        await fixture(page, theme);
+        await fixture(page, theme, true, false, "pro");
         const voice = await installVoice(page, { truncatedTurbo: true });
         await page.goto("/");
         await waitForKovaHydration(page);
@@ -808,36 +842,85 @@ for (const theme of ["light", "dark"] as const) {
         });
       });
     }
-    test("fast Turbo explanations stream the full answer under 500 ms without prerecorded playback", async ({
-      page,
-    }, info) => {
-      await fixture(page, theme);
-      const voice = await installVoice(page, { turbo: true });
+    for (const tier of ["free", "plus", "pro"] as const) {
+      const expectedModel = tier === "free" ? "eleven_v4" : "eleven_v4_turbo";
+      test(`${tier}: fast ${tier === "free" ? "v4" : "Turbo"} explanations stream the full answer under 500 ms without prerecorded playback`, async ({
+        page,
+      }, info) => {
+        await fixture(page, theme, true, false, tier);
+        const voice = await installVoice(page, { tier });
+        await page.goto("/?voiceTiming=1");
+        await waitForKovaHydration(page);
+        await voice.start();
+        const answer = "Air scatters blue light more strongly than red light.";
+        voice.reply({ text: answer });
+        await voice.say("Why is the sky blue?");
+        await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
+        await expect(voice.status).toHaveText("Listening…");
+        const opening = RESPONSE_STARTERS.find((entry) => entry.id === voice.chats[0].opening);
+        expect(opening).toBeDefined();
+        expect(voice.speech).toHaveLength(1);
+        expect(voice.speech[0].headers["x-kova-voice-starter"]).toBeUndefined();
+        const text = `${opening!.text} ${answer}`;
+        expect(voice.speech[0].body).toMatchObject({
+          mode: "live-segment",
+          text,
+          contentSha256: sha256(text),
+        });
+        const records = await voice.latency();
+        console.log(`[voice-latency] ${tier} ${info.project.name} ${JSON.stringify(records)}`);
+        expect(records.some((record) => "opening" in record)).toBe(false);
+        const turn = Object.assign({}, ...records);
+        expect(turn.endpoint).toBeGreaterThanOrEqual(0);
+        expect(turn.firstSubstantive).toBeGreaterThanOrEqual(turn.firstAudioBytes);
+        expect(turn.firstSubstantive).toBeLessThan(500);
+        expect(turn.speechModel).toBe(expectedModel);
+        expect(turn.firstGenerated).toBeGreaterThanOrEqual(turn.firstAudioBytes);
+        expect(turn.firstGenerated).toBeLessThan(500);
+        const timing = page
+          .locator("#kova-inline-voice small")
+          .filter({ hasText: "Generated playback estimate" });
+        await expect(timing).toContainText(`Server model ${expectedModel} ·`);
+        await expect(timing).toContainText(
+          `Generated playback estimate ${Math.round(turn.firstGenerated)} ms`,
+        );
+        await noHorizontalOverflow(page);
+      });
+    }
+
+    test("switching reply voices in Settings changes the next spoken turn", async ({ page }) => {
+      await fixture(page, theme, true, false, "plus");
+      const voice = await installVoice(page, { tier: "plus", switchVoice: true });
       await page.goto("/");
       await waitForKovaHydration(page);
-      await voice.start();
-      const answer = "Air scatters blue light more strongly than red light.";
-      voice.reply({ text: answer });
-      await voice.say("Why is the sky blue?");
-      await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
-      await expect(voice.status).toHaveText("Listening…");
-      const opening = RESPONSE_STARTERS.find((entry) => entry.id === voice.chats[0].opening);
-      expect(opening).toBeDefined();
-      expect(voice.speech).toHaveLength(1);
-      expect(voice.speech[0].headers["x-kova-voice-starter"]).toBeUndefined();
-      const text = `${opening!.text} ${answer}`;
-      expect(voice.speech[0].body).toMatchObject({
-        mode: "live-segment",
-        text,
-        contentSha256: sha256(text),
-      });
-      const records = await voice.latency();
-      console.log(`[voice-latency] turbo ${info.project.name} ${JSON.stringify(records)}`);
-      expect(records.some((record) => "opening" in record)).toBe(false);
-      const turn = Object.assign({}, ...records);
-      expect(turn.endpoint).toBeGreaterThanOrEqual(0);
-      expect(turn.firstSubstantive).toBeGreaterThanOrEqual(turn.firstAudioBytes);
-      expect(turn.firstSubstantive).toBeLessThan(500);
+      for (const [index, voiceId] of [VOICE, SECOND_VOICE].entries()) {
+        if (index) {
+          await openCurrentSettings(page);
+          const panel = await chooseSettingsSection(page, "Live Voice");
+          const picker = panel.getByLabel("Reply voice");
+          await expect(picker).toHaveValue(VOICE);
+          await picker.selectOption(voiceId);
+          await expect(picker).toHaveValue(voiceId);
+          await closeCurrentSettings(page);
+          // On a phone Settings returns to the open navigation drawer.
+          if (
+            await page.getByRole("dialog", { name: "Primary navigation", exact: true }).isVisible()
+          )
+            await dismissMobileSidebar(page);
+        }
+        const before = voice.sockets.length;
+        await voice.start();
+        voice.reply({ text: "The answer is forty two." });
+        await voice.say("What is 6 times 7?");
+        await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(before + 2);
+        await expect(voice.status).toHaveText("Listening…");
+        expect(voice.speech).toHaveLength(index + 1);
+        expect(voice.speech[index].body).toMatchObject({ voiceId, mode: "live-segment" });
+        await expect(page.getByText(/Generated playback estimate/)).toHaveCount(0);
+        await page.getByRole("button", { name: "Stop voice", exact: true }).click();
+        await expect(page.locator("#kova-inline-voice")).toHaveCount(0);
+        await noHorizontalOverflow(page);
+      }
     });
 
     test("explanations open with a recorded starter that joins the streamed answer", async ({
@@ -888,6 +971,17 @@ for (const theme of ["light", "dark"] as const) {
       expect(records.filter((record) => "continuationScheduled" in record)).toHaveLength(
         gaps.length,
       );
+      const generated = records.filter((record) => "firstGenerated" in record);
+      expect(generated).toHaveLength(2);
+      const continuations = records.filter((record) => "continuationScheduled" in record);
+      for (const [index, record] of generated.entries()) {
+        expect(record.speechModel).toBe(STARTER_MODEL);
+        expect(
+          Math.abs(
+            Number(record.firstGenerated) - Number(continuations[index].continuationScheduled),
+          ),
+        ).toBeLessThan(5);
+      }
       for (const gap of gaps) expect(gap).toBeLessThan(100);
       // Both a cold opening and one already learned on this device must pass
       // the full simulated turn budget, including all service time.
@@ -939,6 +1033,8 @@ for (const theme of ["light", "dark"] as const) {
       // The waiting clip is heard only after a real delay, and before the answer.
       expect(Number(clip?.firstFeedback)).toBeGreaterThanOrEqual(1_200);
       expect(Number(answer?.firstSubstantive)).toBeGreaterThan(Number(clip?.firstFeedback));
+      const generated = records.find((record) => "firstGenerated" in record);
+      expect(Number(generated?.firstGenerated)).toBeGreaterThan(Number(clip?.firstFeedback));
       await noHorizontalOverflow(page);
       await page.screenshot({ path: info.outputPath(`voice-waiting-${theme}.png`) });
     });

@@ -194,11 +194,15 @@ export function createStreamingVoicePlayback({
     }
   };
 
-  // Never put a long prerecorded phrase ahead of an on-time Turbo response.
+  // Never put a long prerecorded phrase ahead of an on-time v4 or Turbo response.
   // A late chat can still use the recording while its continuation is fetched.
   // This is a choice of rendering, not a timer: never hold back a ready segment.
-  const preferLiveTurbo = (clip) => {
-    if (clip?.modelId !== "eleven_v4_turbo" || !Number.isFinite(clip.durationMs)) return false;
+  const preferLiveSpeech = (clip) => {
+    if (
+      !["eleven_v4_turbo", "eleven_v4"].includes(clip?.modelId) ||
+      !Number.isFinite(clip.durationMs)
+    )
+      return false;
     const elapsed = now() - startedAt + (tracker?.currentTurn?.()?.endpoint ?? 0);
     return elapsed < LIVE_ANSWER_TARGET_MS && elapsed + clip.durationMs >= LIVE_ANSWER_TARGET_MS;
   };
@@ -207,7 +211,7 @@ export function createStreamingVoicePlayback({
   // first thing heard and a waiting clip can no longer play this turn.
   const commitOpening = () => {
     if (!live || !opening || opening.committed || !opening.ready || wroteAnything) return false;
-    if (preferLiveTurbo(opening.ready)) return false;
+    if (preferLiveSpeech(opening.ready)) return false;
     if (typeof sink?.writeStarter !== "function" || typeof sink.writePcm !== "function")
       return false;
     opening.committed = true;
@@ -243,7 +247,7 @@ export function createStreamingVoicePlayback({
     return true;
   };
 
-  const write = (bytes, pcm, first) => {
+  const write = (bytes, pcm, first, speechModel) => {
     const epoch = controller;
     const target = sink;
     writeChain = writeChain.then(() => {
@@ -251,6 +255,7 @@ export function createStreamingVoicePlayback({
       if (first) {
         target.expectGeneratedAudio?.((delayMs) => {
           if (!live || controller !== epoch) return;
+          tracker?.generated?.(delayMs, speechModel);
           if (opening?.committed) tracker?.stage("continuationScheduled", delayMs);
           confirmGeneratedAudio();
         });
@@ -298,9 +303,19 @@ export function createStreamingVoicePlayback({
         item.reader = response.body.getReader();
         const serverModel = response.headers.get("X-Kova-Speech-Model");
         const serverVoice = response.headers.get("X-Kova-Speech-Voice");
-        if (serverModel && serverVoice)
-          onServerVoice({ voiceId, modelId: serverModel, fingerprint: serverVoice });
+        const confirmedVoice =
+          serverModel && /^[a-f0-9]{64}$/u.test(serverVoice ?? "")
+            ? { voiceId, modelId: serverModel, fingerprint: serverVoice }
+            : null;
+        if (confirmedVoice) {
+          // A plan change or a remapped voice invalidates the previous bank.
+          // Keep both the planner and its recording cache in sync.
+          ackCache?.server?.(confirmedVoice);
+          onServerVoice(confirmedVoice);
+        }
         const selectedStarter = response.headers.get("X-Kova-Speech-Starter");
+        if (selectedStarter && serverVoice && serverVoice !== item.starter?.clip.voiceFingerprint)
+          throw new Error("speech_unavailable");
         const streamedOpening =
           Boolean(selectedStarter) && pcm && typeof sink.writeStarter === "function";
         if (streamedOpening) {
@@ -396,7 +411,7 @@ export function createStreamingVoicePlayback({
             }
           }
           if (!wroteAnything) wroteAnything = true;
-          await write(value, pcm, first);
+          await write(value, pcm, first, confirmedVoice?.modelId);
           if (!live || controller !== epoch) return;
           // Legacy sinks do not expose decoded samples. Web Audio confirms
           // separately, after it schedules the first non-silent generated sample.
@@ -470,7 +485,7 @@ export function createStreamingVoicePlayback({
             // A later turn may have started while the recording loaded: only
             // this turn's own opening may be used or forgotten here.
             const sameTurn = controller === epoch && Boolean(opening);
-            if (sameTurn && !opening.committed && preferLiveTurbo(clip)) {
+            if (sameTurn && !opening.committed && preferLiveSpeech(clip)) {
               // Omit the starter header so the provider speaks every signed word
               // once, in a single voice. No recording or trimmed text is needed.
               opening = null;

@@ -82,6 +82,9 @@ async function streamingTurn({ acknowledge = false, starter = null, status = 200
   const { createWebAudioSegmentSink } = await load();
   const { sources } = installAudio();
   const tracker = createVoiceLatencyTracker();
+  const committedAt = performance.now();
+  tracker.speechHeard({ lastSpeechAt: committedAt - 150, committedAt });
+  const learned = [];
   const requested = Promise.withResolvers();
   const waiting = Promise.withResolvers();
   const playing = Promise.withResolvers();
@@ -95,6 +98,7 @@ async function streamingTurn({ acknowledge = false, starter = null, status = 200
     setTimer: (fn) => (fireTimer = fn),
     clearTimer: () => {},
     ackCache: {
+      server: (voice) => learned.push(voice),
       get: async () => ({ bytes: new Uint8Array(100), durationMs: 1500, text: "One moment." }),
     },
     onAcknowledgment: waiting.resolve,
@@ -106,7 +110,11 @@ async function streamingTurn({ acknowledge = false, starter = null, status = 200
     fetchImpl: async () =>
       new Response(new ReadableStream({ start: requested.resolve }), {
         status,
-        headers: { "Content-Type": "audio/pcm; rate=24000" },
+        headers: {
+          "Content-Type": "audio/pcm; rate=24000",
+          "X-Kova-Speech-Model": starter?.modelId ?? "eleven_v4",
+          "X-Kova-Speech-Voice": starter?.voiceFingerprint ?? "a".repeat(64),
+        },
       }),
   });
   playback.begin();
@@ -137,7 +145,7 @@ async function streamingTurn({ acknowledge = false, starter = null, status = 200
   playback.segment({ ...ids, index: starter ? 1 : 0, text: "An answer." });
   assert.equal(playback.finish(), true);
   const first = playback.waitForFirstAudio();
-  return { playback, channel: await requested.promise, sources, states, tracker, first };
+  return { playback, channel: await requested.promise, sources, states, tracker, first, learned };
 }
 
 for (const ending of ["disconnect", "EOF"]) {
@@ -149,6 +157,7 @@ for (const ending of ["disconnect", "EOF"]) {
       await settle();
       assert.ok(Number.isFinite(tracker.currentTurn().firstAudioBytes));
       assert.equal(sources.length, 0);
+      assert.equal(tracker.currentTurn().firstGenerated, undefined);
       if (ending === "disconnect") channel.error(new Error("disconnected"));
       else channel.close();
       assert.equal(await first, false);
@@ -163,6 +172,7 @@ test("a skipped recorded opening cannot confirm generated speech or replay on fa
   await settle();
   assert.ok(Number.isFinite(tracker.currentTurn().firstAudioBytes));
   assert.equal(tracker.currentTurn().continuationScheduled, undefined);
+  assert.equal(tracker.currentTurn().firstGenerated, undefined);
   assert.ok(sources.length > 1, "silent continuation reached the sink");
   channel.error(new Error("disconnected"));
   assert.equal(await first, false);
@@ -209,7 +219,10 @@ test("a late failure after generated speech cannot replay the continuation", asy
   const { playback, channel, first, tracker } = await streamingTurn({ starter: verifiedStarter });
   channel.enqueue(new Uint8Array(1920).fill(16));
   assert.equal(await first, true);
-  assert.ok(Number.isFinite(tracker.currentTurn().continuationScheduled));
+  const timing = tracker.currentTurn();
+  assert.ok(Number.isFinite(timing.continuationScheduled));
+  assert.ok(timing.firstGenerated >= timing.firstSubstantive + 190);
+  assert.equal(timing.speechModel, "eleven_v4_turbo");
   channel.error(new Error("late disconnect"));
   await settle();
   assert.equal(playback.active, false);
@@ -229,6 +242,7 @@ test("a waiting clip followed only by silent PCM cannot complete a generated rep
   assert.equal(playback.recoverableFailure, true);
   assert.deepEqual(states, ["loading", "playing", "error"]);
   assert.equal(tracker.currentTurn().firstSubstantive, undefined);
+  assert.equal(tracker.currentTurn().firstGenerated, undefined);
 });
 
 test("non-silent PCM confirms playback before stream end and prevents a second reply", async () => {
@@ -243,6 +257,10 @@ test("non-silent PCM confirms playback before stream end and prevents a second r
   assert.equal(ready, true);
   assert.equal(sources.length, 3);
   assert.ok(Number.isFinite(tracker.currentTurn().firstSubstantive));
+  assert.ok(
+    tracker.currentTurn().firstGenerated >= 1500,
+    "waiting clip cannot count as generated speech",
+  );
   channel.error(new Error("late disconnect"));
   await settle();
   assert.equal(playback.recoverableFailure, false);
@@ -711,4 +729,23 @@ test("recorded opening removes leading silence but counts the retained margin", 
   assert.ok(Math.abs(sources[0].buffer.duration - 0.53) < 0.001);
   assert.ok(Math.abs(delays[0] - 10) < 0.01);
   sink.dispose();
+});
+
+test("generated latency includes leading silence and reports the segment's server model", async () => {
+  const { playback, channel, learned, first, tracker } = await streamingTurn();
+  channel.enqueue(new Uint8Array(1920));
+  await settle();
+  assert.equal(tracker.currentTurn().firstGenerated, undefined);
+  assert.equal(tracker.currentTurn().speechModel, undefined);
+  channel.enqueue(new Uint8Array(3840).fill(16));
+  assert.equal(await first, true);
+  const timing = tracker.currentTurn();
+  assert.equal(timing.endpoint, 150);
+  assert.ok(timing.firstGenerated >= timing.firstAudioBytes + 69);
+  assert.equal(timing.speechModel, "eleven_v4");
+  assert.deepEqual(learned, [
+    { voiceId: "jessica", modelId: "eleven_v4", fingerprint: "a".repeat(64) },
+  ]);
+  assert.ok(!JSON.stringify(tracker.records()).includes("a".repeat(64)));
+  playback.stop();
 });

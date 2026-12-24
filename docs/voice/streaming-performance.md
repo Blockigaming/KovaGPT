@@ -116,15 +116,17 @@ reply's critical path. These are configuration/implementation changes, not measu
 
 ## Latency measurement
 
-`voice-latency.mjs` records, per turn, in memory only (no text, audio or identifiers):
+The browser keeps timing measurements in memory. They contain no transcript, audio, account data or voice fingerprint.
 
-- `firstFeedback`: end of user speech to first audible audio (acknowledgment or reply).
-- `firstSubstantive`: end of user speech to first audible audio of the real reply.
-- `interrupt`: user speech over Kova to playback silenced.
+- `firstFeedback` measures time to any audio, including a waiting clip.
+- `firstSubstantive` measures reply onset and can include a prerecorded opening.
+- `firstGenerated` estimates time from the last detected microphone speech to the first non-silent generated sample scheduled for playback. This includes device output latency when reported. If a recording plays first, the measurement includes the full wait behind it.
+- `speechModel` records the recognized model returned by the speech server for that generated segment. Account settings alone do not establish the model used.
+- `interrupt` measures how long playback takes to stop after the user starts speaking over Kova.
 
-On a real device, after a few turns: `window.__kovaVoiceLatency.summary()` returns count, p50 and p95 for
-each. `node scripts/benchmark-voice-latency.mjs` runs the real playback engine against **simulated**
-model and TTS latencies (labelled synthetic; use it for regressions, not as production numbers).
+For an isolated staging check, open `/?voiceTiming=1` before starting Voice. Read the server model and generated playback estimate on each turn. A missing endpoint, unsupported sink, or fallback without a measured onset leaves the generated estimate unavailable. Count these turns separately. Never treat an unavailable estimate as a pass. Compare with real speaker and microphone recordings before accepting live responsiveness.
+
+Use `window.__kovaVoiceLatency.summary().firstGenerated` for count, p50 and p95 across measured turns. Check individual results for misses. The benchmark script uses simulated model and synthesis delays.
 
 ## Known limits
 
@@ -145,8 +147,10 @@ A verified response starter is an exact prefix of the signed first segment, not 
 
 ## Sub-half-second path
 
-Goal: under 500 ms from the end of the user's speech to the first audible words of the answer
-(`firstSubstantive`), with no filler on simple questions and no repeated clips.
+The live target is less than 500 ms from the end of speech to the first generated words.
+Free v4 and paid v4 Turbo turns that can still meet the target stream the full signed text
+when a long recording would consume the remaining time. Delayed turns can still use a matching
+opening. A recording alone cannot satisfy the generated speech target.
 
 The voice browser tests run separately from simultaneous rendering tests on the same CI runner.
 They use the checked-in opening recordings and simulated microphone, chat and speech services.
@@ -157,12 +161,12 @@ clip never counts. For openings, also report when the generated continuation sta
 
 Each spoken turn is classified in the browser (`opening-plan.mjs`, `planVoiceOpening`):
 
-| Kind      | Examples                                                                          | What plays first                                                               |
-| --------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `direct`  | greetings, small talk ("How are you?"), "what time is it", arithmetic, short asks | The answer itself. No waiting clip, even if it is slow.                        |
-| `starter` | explanations, why/how, comparisons, advice, yes/no + reason                       | A recorded opening that fits the question, joined to the streamed answer.      |
-| `search`  | current events, scores, prices, places nearby, products (not settled history)     | The answer; a search clip only if a search really runs and the answer is late. |
-| `wait`    | connector work (my mail, my calendar), long writing tasks, turns no opening fits  | A random, fitting waiting clip if the answer is late.                          |
+| Kind      | Examples                                                                          | What plays first                                                                 |
+| --------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `direct`  | greetings, small talk ("How are you?"), "what time is it", arithmetic, short asks | The answer itself. No waiting clip, even if it is slow.                          |
+| `starter` | explanations, why/how, comparisons, advice, yes/no + reason                       | A fitting opening, streamed with the answer or joined from a matching recording. |
+| `search`  | current events, scores, prices, places nearby, products (not settled history)     | The answer; a search clip only if a search really runs and the answer is late.   |
+| `wait`    | connector work (my mail, my calendar), long writing tasks, turns no opening fits  | A random, fitting waiting clip if the answer is late.                            |
 
 Server side (`/api/chat`, voice turns only):
 

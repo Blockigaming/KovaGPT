@@ -328,6 +328,7 @@ function KovaGPT() {
     openedUrl: string;
     composerContext?: string;
     transport?: typeof import("@/lib/chat-summary-snapshot.mjs");
+    transportReady?: Promise<typeof import("@/lib/chat-summary-snapshot.mjs") | undefined>;
   } | null>(null);
   const [voiceReveal, setVoiceReveal] = useState<{
     ownerId: string;
@@ -1697,9 +1698,14 @@ function KovaGPT() {
     // Another import(), even of a loaded module, can wait behind the whole
     // first chat render in Firefox. Retain only code on the open Voice session.
     const session = composerVoiceSessionRef.current;
-    void import("@/lib/chat-summary-snapshot.mjs")
+    session.transportReady = import("@/lib/chat-summary-snapshot.mjs")
       .then((transport) => {
-        if (composerVoiceSessionRef.current === session) session.transport = transport;
+        if (composerVoiceSessionRef.current !== session) return;
+        session.transport = transport;
+        // Start the dependencies here as soon as the transport arrives.
+        // The composer's parallel warmup shares the same code-only imports.
+        void transport.preloadChatRequest({ voice: true });
+        return transport;
       })
       .catch(() => undefined);
     setComposerVoiceMode(next);
@@ -1954,6 +1960,7 @@ function KovaGPT() {
       voiceRequest?: {
         signal: AbortSignal;
         transport?: typeof import("@/lib/chat-summary-snapshot.mjs");
+        transportReady?: Promise<typeof import("@/lib/chat-summary-snapshot.mjs") | undefined>;
         onAssistant?: (chatId: string, messageId: string) => void;
       } & VoiceTurnEvents,
       quickAnswer = false,
@@ -2276,7 +2283,11 @@ function KovaGPT() {
       try {
         const activeTool = retryTool;
         controller.signal.throwIfAborted();
-        transport = voiceRequest?.transport ?? (await import("@/lib/chat-summary-snapshot.mjs"));
+        transport =
+          voiceRequest?.transport ??
+          (voiceRequest?.transportReady && (await voiceRequest.transportReady)) ??
+          (await import("@/lib/chat-summary-snapshot.mjs"));
+        controller.signal.throwIfAborted();
         const {
           createChatHistoryPayload,
           fetchForPrincipal,
@@ -2841,6 +2852,7 @@ function KovaGPT() {
       signal,
       ...events,
       transport: session?.transport,
+      transportReady: session?.transportReady,
       onAssistant: (chatId, messageId) => {
         if (session?.ownerId)
           setVoiceReveal({ ownerId: session.ownerId, chatId, messageId, fraction: 0 });

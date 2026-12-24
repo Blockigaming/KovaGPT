@@ -1007,48 +1007,50 @@ function openingHarness({
   return { playback, calls, openings, requests, tracker, waitFor, stream: () => stream };
 }
 
-for (const commitAt of ["begin", "stream", "segment"]) {
-  test(`an early Turbo answer speaks every signed word without a long ${commitAt} recording`, async () => {
+for (const modelId of ["eleven_v4_turbo", "eleven_v4"]) {
+  for (const commitAt of ["begin", "stream", "segment"]) {
+    test(`an early ${modelId} answer speaks every signed word without a long ${commitAt} recording`, async () => {
+      let clock = 1000;
+      const h = openingHarness({ commitAt, modelId, now: () => clock });
+      await Promise.resolve();
+      clock += 125;
+      const text = "So, basically, the answer is forty two.";
+      h.playback.answerText(text);
+      h.playback.segment(seg(0, text));
+      await h.waitFor(() => h.stream());
+      assert.equal(h.requests.length, 1);
+      assert.equal(h.requests[0].headers["X-Kova-Voice-Starter"], undefined);
+      assert.equal(JSON.parse(h.requests[0].body).text, text);
+      h.stream().enqueue(new Uint8Array(1920).fill(16));
+      await h.waitFor(() => h.calls.length);
+      assert.deepEqual(h.calls, [["pcm", 1920]]);
+      h.stream().close();
+      h.playback.stop();
+    });
+  }
+
+  test(`a delayed ${modelId} turn can still use a verified opening and request only its continuation`, async () => {
     let clock = 1000;
-    const h = openingHarness({ commitAt, modelId: "eleven_v4_turbo", now: () => clock });
+    const h = openingHarness({ commitAt: "begin", modelId, now: () => clock });
     await Promise.resolve();
-    clock += 125;
+    assert.deepEqual(h.calls, []);
+    clock += 510;
     const text = "So, basically, the answer is forty two.";
     h.playback.answerText(text);
     h.playback.segment(seg(0, text));
     await h.waitFor(() => h.stream());
-    assert.equal(h.requests.length, 1);
-    assert.equal(h.requests[0].headers["X-Kova-Voice-Starter"], undefined);
-    assert.equal(JSON.parse(h.requests[0].body).text, text);
+    assert.deepEqual(h.calls[0], ["starter", [9, 9]]);
+    assert.equal(
+      h.requests[0].headers["X-Kova-Voice-Starter"],
+      `starter-01:${modelId}:` + "c".repeat(64),
+    );
     h.stream().enqueue(new Uint8Array(1920).fill(16));
-    await h.waitFor(() => h.calls.length);
-    assert.deepEqual(h.calls, [["pcm", 1920]]);
+    await h.waitFor(() => h.calls.length > 1);
+    assert.deepEqual(h.calls[1], ["pcm", 1920]);
     h.stream().close();
     h.playback.stop();
   });
 }
-
-test("a delayed Turbo turn can still use a verified opening and request only its continuation", async () => {
-  let clock = 1000;
-  const h = openingHarness({ commitAt: "begin", modelId: "eleven_v4_turbo", now: () => clock });
-  await Promise.resolve();
-  assert.deepEqual(h.calls, []);
-  clock += 510;
-  const text = "So, basically, the answer is forty two.";
-  h.playback.answerText(text);
-  h.playback.segment(seg(0, text));
-  await h.waitFor(() => h.stream());
-  assert.deepEqual(h.calls[0], ["starter", [9, 9]]);
-  assert.equal(
-    h.requests[0].headers["X-Kova-Voice-Starter"],
-    "starter-01:eleven_v4_turbo:" + "c".repeat(64),
-  );
-  h.stream().enqueue(new Uint8Array(1920).fill(16));
-  await h.waitFor(() => h.calls.length > 1);
-  assert.deepEqual(h.calls[1], ["pcm", 1920]);
-  h.stream().close();
-  h.playback.stop();
-});
 
 test("a recorded opening starts as soon as the answer text confirms it, then the rest streams after it", async () => {
   const h = openingHarness();

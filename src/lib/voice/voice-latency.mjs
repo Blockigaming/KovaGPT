@@ -1,6 +1,8 @@
 // Per-turn voice latency measurements. All times are monotonic milliseconds.
 //   firstFeedback    end of user speech -> first audible audio of any kind
 //   firstSubstantive end of user speech -> reply onset, including a prerecorded opening
+//   firstGenerated   measured speech end -> first non-silent generated sample
+//                    scheduled for output, including estimated device delay
 //   interrupt        user starts talking over Kova -> playback silenced
 // Stage breakdown (each from end of user speech):
 //   endpoint         last microphone speech -> committed transcript
@@ -17,6 +19,7 @@
 export const LATENCY_METRICS = Object.freeze([
   "firstFeedback",
   "firstSubstantive",
+  "firstGenerated",
   "interrupt",
   "endpoint",
   "firstSegment",
@@ -58,8 +61,9 @@ export function createVoiceLatencyTracker({
   const records = [];
   let turn = null;
   let heard = null;
-  const record = (metric, value) => {
+  const record = (metric, value, speechModel) => {
     const entry = { [metric]: Math.max(0, Math.round(value * 10) / 10) };
+    if (speechModel) entry.speechModel = speechModel;
     if (turn?.kind) entry.kind = turn.kind;
     // A turn's question type can be learned after its first measurement
     // (the endpoint); label() fills it in on every record of the turn.
@@ -81,9 +85,11 @@ export function createVoiceLatencyTracker({
         Number.isFinite(known.lastSpeechAt) &&
         Number.isFinite(known.committedAt) &&
         known.lastSpeechAt <= known.committedAt &&
+        known.committedAt <= at &&
         at - known.lastSpeechAt < 10_000;
       turn = {
         start: measured ? known.lastSpeechAt : at,
+        measured,
         feedback: false,
         substantive: false,
         interruptAt: null,
@@ -91,6 +97,28 @@ export function createVoiceLatencyTracker({
         entries: [],
       };
       if (measured) record("endpoint", known.committedAt - known.lastSpeechAt);
+    },
+    /** Clear the visible timing between sessions, retaining the aggregate history. */
+    resetTurn() {
+      turn = null;
+      heard = null;
+    },
+    /** Only the decoded output boundary can establish generated speech. If
+     * the microphone missed the end of speech, omit this sample entirely. */
+    generated(delayMs, modelId) {
+      if (
+        !turn?.measured ||
+        turn.stages.has("firstGenerated") ||
+        !Number.isFinite(delayMs) ||
+        delayMs < 0
+      )
+        return;
+      turn.stages.add("firstGenerated");
+      // Never retain arbitrary headers, voice fingerprints or account data.
+      const model = ["eleven_v4_turbo", "eleven_v4", "eleven_flash_v2_5"].includes(modelId)
+        ? modelId
+        : undefined;
+      record("firstGenerated", now() - turn.start + delayMs, model);
     },
     /** Label the current turn's question type for per-type summaries. */
     label(kind) {
@@ -100,12 +128,14 @@ export function createVoiceLatencyTracker({
     },
     /** A measured duration that is not counted from end of speech. */
     measure(name, ms) {
-      if (!turn || !METRICS.includes(name) || !Number.isFinite(ms)) return;
+      if (!turn || name === "firstGenerated" || !METRICS.includes(name) || !Number.isFinite(ms))
+        return;
       record(name, ms);
     },
     /** A pipeline stage was reached for the current turn (recorded once). */
     stage(name, delayMs = 0) {
-      if (!turn || turn.stages.has(name) || !METRICS.includes(name)) return;
+      if (!turn || name === "firstGenerated" || turn.stages.has(name) || !METRICS.includes(name))
+        return;
       turn.stages.add(name);
       record(name, now() - turn.start + (Number.isFinite(delayMs) ? Math.max(0, delayMs) : 0));
     },

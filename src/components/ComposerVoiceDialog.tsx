@@ -85,13 +85,16 @@ function VoiceTiming() {
       const t = latencyTracker.currentTurn();
       const metric = (label: string, n?: number) =>
         n === undefined ? null : label + " " + Math.round(n) + " ms";
-      const generated = t.opening !== undefined ? t.continuationScheduled : t.firstSubstantive;
       setLine(
         [
+          t.speechModel && "Server model " + t.speechModel,
           metric("Transcript", t.endpoint),
           metric("Text", t.firstSegment),
           metric("Audio data", t.firstAudioBytes),
-          metric("Generated playback estimate", generated),
+          metric("Generated playback estimate", t.firstGenerated),
+          t.endpoint === undefined &&
+            t.firstSegment !== undefined &&
+            "Speech end unavailable. Times start at transcript commit.",
         ]
           .filter(Boolean)
           .join(" · "),
@@ -101,7 +104,9 @@ function VoiceTiming() {
     const id = window.setInterval(update, 250);
     return () => window.clearInterval(id);
   }, []);
-  return line ? <small style={{ flexBasis: "100%" }}>{line}</small> : null;
+  return line ? (
+    <small style={{ flexBasis: "100%", minWidth: 0, overflowWrap: "anywhere" }}>{line}</small>
+  ) : null;
 }
 
 function safeLocalStorage(): Storage | null {
@@ -525,6 +530,7 @@ export function ComposerVoiceDialog({
     setSelectedVoiceId("");
     setLastVoiceReply("");
     setVoiceLog([]);
+    if (mode === "voice") latencyTracker.resetTurn();
     if (open) billingAfterClose.current = null;
     setChecking(false);
     setError("");
