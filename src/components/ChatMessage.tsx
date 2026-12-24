@@ -950,6 +950,11 @@ function ChatMessageInner({
                               : "User-uploaded image attached to message"
                         }
                         actions={imageActions}
+                        galleryIndex={index}
+                        gallery={imageAttachments.map((item, i) => ({
+                          src: item.dataUrl,
+                          name: `Attached image ${i + 1}`,
+                        }))}
                         imageClassName="max-h-64 max-w-full rounded-2xl border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
                     ))}

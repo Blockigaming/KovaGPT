@@ -119,7 +119,7 @@ test("review-only Library preview, delete cancellation and failed-delete retry",
   await page.getByRole("button", { name: /^Release notes(?:\s|$)/ }).click();
   const preview = page.getByRole("dialog", { name: "Release notes", exact: true });
   await expect(preview.locator('[data-file-preview-kind="text"]')).toBeVisible();
-  await expect(preview.locator(".typed-file-lines code").first()).toContainText(
+  await expect(preview.locator(".kova-reference-continuous-text")).toContainText(
     "Synthetic review content. No account records are included.",
   );
   const bounds = await preview.boundingBox();

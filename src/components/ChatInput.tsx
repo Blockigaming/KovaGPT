@@ -60,6 +60,7 @@ import {
   summarizeLocalPaste,
   utf8TextBytes,
 } from "@/lib/composer-local-attachments.mjs";
+import { ReferenceImageViewer } from "./ReferenceImageViewer";
 import { PastedTextCard } from "@/components/PastedTextCard";
 import {
   FileAttachmentThumbnail,
@@ -516,6 +517,7 @@ export function ChatInput({
     setPreviewState(attachment ? { attachment, identity: attachmentContextRef.current } : null);
   }, []);
   const [previewFullscreen, setPreviewFullscreen] = useState(false);
+  const [previewAskOpen, setPreviewAskOpen] = useState(false);
   const libraryPreview = useLibraryFilePreview({
     ownerId: isLoaded ? (user?.id ?? null) : null,
     itemId:
@@ -603,6 +605,7 @@ export function ChatInput({
     setExpanded(false);
     setPreviewAttachment(null);
     setPreviewFullscreen(false);
+    setPreviewAskOpen(false);
     setPreviewOffset(0);
     setPastePreviewOpen(false);
     setRemovedPaste(null);
@@ -2225,6 +2228,7 @@ export function ChatInput({
     setPasteEditDraft(null);
     setPreviewOffset(0);
     setPreviewFullscreen(false);
+    setPreviewAskOpen(false);
   };
   const savePastedEdit = () => {
     const target = previewAttachment;
@@ -2336,6 +2340,7 @@ export function ChatInput({
             previewReturnToInputRef.current = false;
             setPreviewOffset(0);
             setPreviewFullscreen(false);
+            setPreviewAskOpen(false);
             setPreviewAttachment(attachment);
           }}
         >
@@ -3178,15 +3183,27 @@ export function ChatInput({
         </DialogContent>
       </Dialog>
       <Dialog
-        attachmentPreview={previewFullscreen ? "fullscreen" : true}
+        attachmentPreview={
+          previewImage || typedSource?.imageUrl
+            ? "fullscreen"
+            : previewFullscreen
+              ? "workspace-full"
+              : "composer"
+        }
         open={previewAttachment !== null || pastePreviewOpen}
         onOpenChange={(open) => {
           if (!open) closeAttachmentPreview();
         }}
       >
         <DialogContent
-          attachmentPreview={previewFullscreen ? "fullscreen" : true}
-          className={`spec400-attachment-preview ${useTypedPreview ? "kova-typed-attachment-preview" : previewImage ? "kova-preview-mobile-image" : "kova-preview-mobile-file"}`}
+          attachmentPreview={
+            previewImage || typedSource?.imageUrl
+              ? "fullscreen"
+              : previewFullscreen
+                ? "workspace-full"
+                : "composer"
+          }
+          className={`spec400-attachment-preview ${previewImage || typedSource?.imageUrl ? "kova-reference-image-dialog" : useTypedPreview ? "kova-typed-attachment-preview" : "kova-preview-mobile-file"}`}
           closeLabel="Close preview"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -3217,10 +3234,68 @@ export function ChatInput({
                       : "Attachment"}
             </DialogDescription>
           </DialogHeader>
-          {useTypedPreview ? (
+          {previewImage || typedSource?.imageUrl ? (
+            <ReferenceImageViewer
+              key={`${user?.id ?? "guest"}:${previewAttachment?.clientId ?? previewName}`}
+              images={[
+                ...attachments.flatMap((item) =>
+                  item.kind === "image" && item.dataUrl
+                    ? [
+                        {
+                          src: item.dataUrl,
+                          name: item.name,
+                          uploadId: item.source === "file_upload" ? item.clientId : undefined,
+                        },
+                      ]
+                    : [],
+                ),
+                ...(!previewImage && typedSource?.imageUrl
+                  ? [{ src: typedSource.imageUrl, name: typedSource.name }]
+                  : []),
+              ]}
+              initial={(previewImage || typedSource?.imageUrl)!}
+              initialIndex={
+                previewImage
+                  ? attachments
+                      .filter((item) => item.kind === "image" && item.dataUrl)
+                      .indexOf(previewAttachment!)
+                  : undefined
+              }
+              temporary={!saveAttachmentsToLibrary}
+              onClose={closeAttachmentPreview}
+              onRemove={
+                previewImage
+                  ? (src) => {
+                      const index = attachments.findIndex(
+                        (item) => item.kind === "image" && item.dataUrl === src,
+                      );
+                      if (index >= 0) {
+                        removeAttachment(index);
+                        closeAttachmentPreview();
+                      }
+                    }
+                  : undefined
+              }
+            />
+          ) : useTypedPreview ? (
             typedSource ? (
               <TypedFilePreview
                 source={typedSource}
+                referenceLayout
+                libraryReference={
+                  libraryPreview.item && user
+                    ? {
+                        owner: user.id,
+                        id: libraryPreview.item.id,
+                        generation: libraryPreview.item.content_generation ?? undefined,
+                      }
+                    : user &&
+                        saveAttachmentsToLibrary &&
+                        previewAttachment.clientId &&
+                        previewAttachment.source === "file_upload"
+                      ? { owner: user.id, id: previewAttachment.clientId, unverified: true }
+                      : undefined
+                }
                 scope={
                   previewAttachment.kind === "library_file"
                     ? libraryPreview.scope
@@ -3240,6 +3315,20 @@ export function ChatInput({
                     : undefined
                 }
                 onClose={closeAttachmentPreview}
+                compactDraft={false}
+                onAskDraftFile={
+                  !isDesktop && !previewImage && onAskAttachment
+                    ? () => setPreviewAskOpen(true)
+                    : undefined
+                }
+                onRemoveDraftImage={
+                  previewImage
+                    ? () => {
+                        const index = attachments.indexOf(previewAttachment);
+                        if (index >= 0) removeAttachment(index);
+                      }
+                    : undefined
+                }
                 fullscreen={previewFullscreen}
                 onToggleFullscreen={() => setPreviewFullscreen((current) => !current)}
               />
@@ -3505,8 +3594,10 @@ export function ChatInput({
             !pastePreviewOpen &&
             !previewAttachment.localPaste &&
             !previewImage &&
-            onAskAttachment && (
+            onAskAttachment &&
+            (!useTypedPreview || previewAskOpen) && (
               <AttachmentPreviewAsk
+                autoFocus={previewAskOpen}
                 onAsk={(prompt) => {
                   if (!onAskAttachment(prompt, previewAttachment)) return false;
                   closeAttachmentPreview();

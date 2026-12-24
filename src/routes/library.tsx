@@ -362,6 +362,7 @@ function LibraryTypedPreview({
   onClose: () => void;
 }) {
   const image = useLibraryImageSource(isImageItem(item) ? item : null);
+  const { user } = useUser();
   if (isImageItem(item) && !image.url)
     return (
       <p role="status" className="p-6 text-sm text-muted-foreground">
@@ -371,6 +372,12 @@ function LibraryTypedPreview({
   return (
     <TypedFilePreview
       scope={scope}
+      referenceLayout
+      libraryReference={
+        user
+          ? { owner: user.id, id: item.id, generation: item.content_generation ?? undefined }
+          : undefined
+      }
       source={{
         name: item.file_name || item.title,
         mimeType: item.file_type ?? undefined,
@@ -879,6 +886,14 @@ function LibraryPage() {
     }
     setFavorites(readFavorites(favoritesKey));
     setFavoritesPrincipal(principal);
+  }, [favoritesKey, principal]);
+  useEffect(() => {
+    if (!favoritesKey || !principal) return;
+    const changed = (event: StorageEvent) => {
+      if (event.key === favoritesKey) setFavorites(readFavorites(favoritesKey));
+    };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
   }, [favoritesKey, principal]);
 
   useEffect(() => {
@@ -2382,14 +2397,18 @@ function LibraryPage() {
         <div id="library-attachment-preview-dock" />
         <Dialog
           open={Boolean(detailKey || visiblePreviewItem)}
-          attachmentPreview="library"
+          attachmentPreview={
+            typedPreviewItem && isImageItem(typedPreviewItem) ? "fullscreen" : "library"
+          }
           onOpenChange={(open) => {
             if (!open) closeItemPreview();
           }}
         >
           {detailKey || visiblePreviewItem ? (
             <DialogContent
-              attachmentPreview="library"
+              attachmentPreview={
+                typedPreviewItem && isImageItem(typedPreviewItem) ? "fullscreen" : "library"
+              }
               closeLabel="Close preview"
               onOpenAutoFocus={(event) => {
                 // Keep focus on the persistent dialog while the file controls load.
@@ -2399,7 +2418,11 @@ function LibraryPage() {
                 }
               }}
               className={
-                typedPreviewItem ? "kova-library-text-viewer" : "spec400-library-inspector"
+                typedPreviewItem
+                  ? isImageItem(typedPreviewItem)
+                    ? "spec400-attachment-preview kova-reference-image-dialog"
+                    : "kova-library-text-viewer"
+                  : "spec400-library-inspector"
               }
               onCloseAutoFocus={(event) => {
                 event.preventDefault();
@@ -2438,10 +2461,12 @@ function LibraryPage() {
                         : undefined
                     }
                   />
-                  <AttachmentPreviewAsk
-                    placeholder="Ask about this file"
-                    onAsk={(prompt) => reuseInChat(typedPreviewItem, prompt)}
-                  />
+                  {!isImageItem(typedPreviewItem) && (
+                    <AttachmentPreviewAsk
+                      placeholder="Ask about this file"
+                      onAsk={(prompt) => reuseInChat(typedPreviewItem, prompt)}
+                    />
+                  )}
                 </>
               ) : visiblePreviewItem ? (
                 <>

@@ -14,7 +14,7 @@ function Dialog({
   modal,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root> & {
-  attachmentPreview?: boolean | "fullscreen" | "library";
+  attachmentPreview?: boolean | "fullscreen" | "library" | "composer" | "workspace-full";
   sourcePreview?: boolean;
 }) {
   const dock = useAttachmentPreviewDock(
@@ -58,7 +58,7 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<
 > {
   constrainToViewport?: boolean;
   closeLabel?: string;
-  attachmentPreview?: boolean | "fullscreen" | "library";
+  attachmentPreview?: boolean | "fullscreen" | "library" | "composer" | "workspace-full";
   sourcePreview?: boolean;
 }
 
@@ -91,6 +91,8 @@ const DialogContent = React.forwardRef<
           data-slot="dialog-content"
           data-ui-reference="chatgpt.dialog.centered"
           data-kova-dialog-surface={constrainToViewport && !attachmentPreview ? "" : undefined}
+          data-composer-preview={attachmentPreview === "composer" ? "" : undefined}
+          data-expanded-preview={attachmentPreview === "workspace-full" ? "" : undefined}
           data-source-preview={sourcePreview ? (panel ? "docked" : "full") : undefined}
           data-attachment-preview={
             attachmentPreview

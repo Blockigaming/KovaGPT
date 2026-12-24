@@ -244,6 +244,7 @@ function menuFixture(mobile = false) {
         ].map((name) => [name, name]),
       ),
       sonner: { toast: { error: (value) => errors.push(value), success() {} } },
+      "./ReferenceImageViewer": { ReferenceImageViewer: "ReferenceImageViewer" },
       "./AttachmentPreviewMobile": {
         AttachmentPreviewMobileHeader: "AttachmentPreviewMobileHeader",
       },

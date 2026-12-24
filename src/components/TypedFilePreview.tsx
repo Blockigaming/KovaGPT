@@ -1,5 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
+  ChevronDown,
+  Info,
+  Star,
+  History,
+  ExternalLink,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -14,6 +19,8 @@ import {
   X,
   Plus,
   Minus,
+  Trash2,
+  MessageCircle,
 } from "lucide-react";
 import { safeImageUrl } from "@/lib/safe-image-url";
 import {
@@ -28,6 +35,14 @@ import {
   type PreviewTable,
 } from "@/lib/file-preview.mjs";
 import "@/styles/typed-file-preview.css";
+import "@/styles/reference-attachment-viewer.css";
+import { ReferenceImageViewer } from "./ReferenceImageViewer";
+import { toast } from "sonner";
+import { useUser } from "@/components/auth/ClerkSafe";
+import { resolveLibraryPreviewGeneration } from "@/lib/library-file-preview-client";
+import { libraryItemsRequest } from "@/lib/library-items-client";
+import { libraryItemDetailPath } from "@/lib/library-detail";
+import { principalScopedStorageKey, safeBrowserStorage } from "@/lib/principal-browser-storage.mjs";
 
 export type FilePreviewSource = PreviewSource;
 type PreviewAction = (signal: AbortSignal) => void | Promise<void>;
@@ -41,6 +56,11 @@ export type TypedFilePreviewProps = {
   onClose?: () => void;
   fullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  compactDraft?: boolean;
+  referenceLayout?: boolean;
+  libraryReference?: { owner: string; id: string; generation?: string; unverified?: boolean };
+  onRemoveDraftImage?: () => void;
+  onAskDraftFile?: () => void;
 };
 
 function previewImageUrl(source: FilePreviewSource) {
@@ -199,12 +219,73 @@ function TypedFilePreviewContents({
   onClose,
   fullscreen,
   onToggleFullscreen,
+  compactDraft = false,
+  referenceLayout = false,
+  libraryReference,
+  onRemoveDraftImage,
+  onAskDraftFile,
 }: TypedFilePreviewProps) {
   const model = useFilePreviewModel(source);
+  const { user } = useUser();
+  const currentOwner = useRef(user?.id);
+  currentOwner.current = user?.id;
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [versions, setVersions] = useState<string[] | null>(null);
+  const [favorite, setFavorite] = useState<boolean | null>(null);
+  const currentReference =
+    libraryReference && user?.id === libraryReference.owner ? libraryReference : null;
+  const referenceOwner = currentReference?.owner;
+  const referenceId = currentReference?.id;
+  useEffect(() => {
+    if (!referenceOwner || !referenceId) {
+      setFavorite(null);
+      return;
+    }
+    const key = principalScopedStorageKey("kova-library-favorites", referenceOwner);
+    try {
+      const raw: unknown = JSON.parse(
+        key ? (safeBrowserStorage("localStorage")?.getItem(key) ?? "[]") : "[]",
+      );
+      setFavorite(Array.isArray(raw) && raw.includes(referenceId));
+    } catch {
+      setFavorite(false);
+    }
+  }, [referenceOwner, referenceId]);
+  const checkReference = async (signal: AbortSignal) => {
+    if (!currentReference || currentOwner.current !== currentReference.owner)
+      throw new Error("This Library item is no longer available.");
+    const generation = await resolveLibraryPreviewGeneration(
+      currentReference.owner,
+      { id: currentReference.id, contentGeneration: currentReference.generation },
+      signal,
+    );
+    signal.throwIfAborted();
+    if (currentOwner.current !== currentReference.owner) throw new Error("Account changed.");
+    return { ...currentReference, generation };
+  };
+  const referenceCopy =
+    onCopy ??
+    (typeof source.text === "string"
+      ? async (signal: AbortSignal) => {
+          signal.throwIfAborted();
+          await navigator.clipboard.writeText(source.text!);
+          if (!signal.aborted) toast.success("Text copied");
+        }
+      : undefined);
+  const shareText = async (signal: AbortSignal) => {
+    if (typeof source.text !== "string") throw new Error("Sharing is unavailable for this file.");
+    signal.throwIfAborted();
+    if (navigator.share) await navigator.share({ title: source.name, text: source.text });
+    else if (navigator.clipboard) {
+      await navigator.clipboard.writeText(source.text);
+      if (!signal.aborted) toast.success("Text copied for sharing");
+    } else throw new Error("Sharing is unavailable in this browser.");
+  };
+
   const [zoom, setZoom] = useState(100);
   const [page, setPage] = useState(0);
   const [sheet, setSheet] = useState(0);
-  const [wrap, setWrap] = useState(false);
+  const [wrap, setWrap] = useState(compactDraft || referenceLayout);
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
@@ -215,7 +296,7 @@ function TypedFilePreviewContents({
   const isDrawing = !!model.drawing;
   const hasPreview = isImage || isDrawing || !!table || !!model.text;
   const count = table?.rows.length ?? model.text?.lines.length ?? 0;
-  const pageSize = table ? 50 : 100;
+  const pageSize = table ? 50 : referenceLayout ? Math.max(count, 1) : 100;
   const currentPage = Math.min(page, Math.max(0, Math.ceil(count / pageSize) - 1));
   const start = currentPage * pageSize,
     end = Math.min(count, start + pageSize);
@@ -274,9 +355,60 @@ function TypedFilePreviewContents({
       )}
     </>
   );
+  const zoomControls = (
+    <div className="typed-file-zoom" role="group" aria-label="Preview zoom">
+      <button
+        type="button"
+        aria-label="Zoom out"
+        disabled={zoom <= 50}
+        onClick={() => setZoom((value) => Math.max(50, value - 25))}
+      >
+        <Minus />
+      </button>
+      <button
+        type="button"
+        className="typed-file-zoom-reset"
+        aria-label="Reset zoom"
+        onClick={() => setZoom(100)}
+      >
+        {zoom}%
+      </button>
+      <button
+        type="button"
+        aria-label="Zoom in"
+        disabled={zoom >= 300}
+        onClick={() => setZoom((value) => Math.min(300, value + 25))}
+      >
+        <Plus />
+      </button>
+    </div>
+  );
+  const canWrap = !table && !isImage && !isDrawing && !!model.text;
+  const wrapControl = (
+    <label className="typed-file-wrap">
+      <input type="checkbox" checked={wrap} onChange={(event) => setWrap(event.target.checked)} />
+      Wrap lines
+    </label>
+  );
+  const closeButton = onClose && (
+    <button type="button" data-file-preview-close="" aria-label="Close preview" onClick={onClose}>
+      <X />
+    </button>
+  );
+  if (referenceLayout && model.image && onClose)
+    return (
+      <ReferenceImageViewer
+        images={[{ src: model.image, name: source.name }]}
+        initial={model.image}
+        onClose={onClose}
+        temporary={!currentReference}
+      />
+    );
   return (
     <section
       className="typed-file-preview"
+      data-reference-layout={referenceLayout || undefined}
+      data-compact-draft={compactDraft || undefined}
       data-file-preview-kind={
         isImage
           ? "image"
@@ -289,77 +421,261 @@ function TypedFilePreviewContents({
                 : "unavailable"
       }
     >
-      <header className="typed-file-header">
-        <div className="typed-file-title">
-          <strong title={source.name}>{source.name}</strong>
-          <span>
-            {kindLabel}
-            {typeof source.size === "number" && source.size > 0
-              ? ` · ${source.size < 1024 ? `${source.size} B` : source.size < 1024 * 1024 ? `${(source.size / 1024).toFixed(1)} KB` : `${(source.size / (1024 * 1024)).toFixed(1)} MB`}`
-              : ""}
-          </span>
-        </div>
-        <div className="typed-file-header-actions">
-          {onToggleFullscreen && (
-            <button
-              type="button"
-              data-file-preview-expand=""
-              aria-label={fullscreen ? "Exit fullscreen preview" : "Expand preview"}
-              title={fullscreen ? "Exit fullscreen preview" : "Expand preview"}
-              onClick={onToggleFullscreen}
-            >
-              {fullscreen ? <PanelRightOpen /> : <Maximize2 />}
-            </button>
-          )}
-          {(onCopy || onShare || onDownload) && (
-            <details className="typed-file-more">
-              <summary aria-label="More options" title="More options">
-                <MoreHorizontal aria-hidden="true" />
-              </summary>
-              <div className="typed-file-action-menu">{actions}</div>
-            </details>
-          )}
-          {onClose && (
-            <button
-              type="button"
-              data-file-preview-close=""
-              aria-label="Close preview"
-              onClick={onClose}
-            >
-              <X />
-            </button>
-          )}
-        </div>
-      </header>
-      <div className="typed-file-toolbar">
-        {hasPreview && (
-          <div className="typed-file-zoom" role="group" aria-label="Preview zoom">
-            <button
-              type="button"
-              aria-label="Zoom out"
-              disabled={zoom <= 50}
-              onClick={() => setZoom((value) => Math.max(50, value - 25))}
-            >
-              <Minus />
-            </button>
-            <button
-              type="button"
-              className="typed-file-zoom-reset"
-              aria-label="Reset zoom"
-              onClick={() => setZoom(100)}
-            >
-              {zoom}%
-            </button>
-            <button
-              type="button"
-              aria-label="Zoom in"
-              disabled={zoom >= 300}
-              onClick={() => setZoom((value) => Math.min(300, value + 25))}
-            >
-              <Plus />
-            </button>
+      {referenceLayout ? (
+        <header className="typed-file-header kova-reference-viewer-bar">
+          <details className="kova-reference-viewer-menu">
+            <summary aria-label="File options" title={source.name}>
+              <FileText />
+              <span>{source.name}</span>
+              <ChevronDown />
+            </summary>
+            <div className="kova-reference-dropdown">
+              <div className="kova-reference-menu-heading">
+                <strong>{source.name}</strong>
+                <small>
+                  {currentReference && !currentReference.unverified ? "Library" : "Chat attachment"}
+                </small>
+              </div>
+              <button onClick={() => setInfoOpen(!infoOpen)} aria-expanded={infoOpen}>
+                <Info />
+                File info
+              </button>
+              {infoOpen && (
+                <p className="kova-reference-menu-heading">
+                  {kindLabel}
+                  {typeof source.size === "number"
+                    ? ` · ${source.size.toLocaleString()} bytes`
+                    : ""}
+                  {source.mimeType ? ` · ${source.mimeType}` : ""}
+                </p>
+              )}
+              {currentReference && (
+                <>
+                  <button
+                    disabled={!!busy}
+                    onClick={() =>
+                      void run("Open in Library", async (signal) => {
+                        const ref = await checkReference(signal);
+                        const path = libraryItemDetailPath({
+                          id: ref.id,
+                          content_generation: ref.generation,
+                        });
+                        if (!path) throw new Error("Invalid Library link.");
+                        window.location.assign(path);
+                      })
+                    }
+                  >
+                    <ExternalLink />
+                    Open in Library
+                  </button>
+                  <button
+                    disabled={!!busy}
+                    onClick={() =>
+                      void run("Favorites", async (signal) => {
+                        const ref = await checkReference(signal);
+                        const key = principalScopedStorageKey("kova-library-favorites", ref.owner);
+                        const storage = safeBrowserStorage("localStorage");
+                        if (!key || !storage) throw new Error("Favorites unavailable.");
+                        let ids: string[] = [];
+                        try {
+                          const raw: unknown = JSON.parse(storage.getItem(key) ?? "[]");
+                          if (Array.isArray(raw))
+                            ids = raw.filter((x): x is string => typeof x === "string");
+                        } catch {
+                          /* invalid storage */
+                        }
+                        const next = new Set(ids);
+                        const added = !next.has(ref.id);
+                        if (added && next.size >= 1000)
+                          throw new Error("Library supports up to 1,000 favorites.");
+                        if (added) next.add(ref.id);
+                        else next.delete(ref.id);
+                        storage.setItem(key, JSON.stringify([...next]));
+                        window.dispatchEvent(
+                          new StorageEvent("storage", { key, newValue: JSON.stringify([...next]) }),
+                        );
+                        setFavorite(added);
+                      })
+                    }
+                  >
+                    <Star />
+                    {favorite === true ? "Remove from Favorites" : "Add to Favorites"}
+                  </button>
+                  <button
+                    disabled={!!busy}
+                    aria-expanded={versions !== null}
+                    onClick={() => {
+                      if (versions !== null) {
+                        setVersions(null);
+                        return;
+                      }
+                      void run("Version history", async (signal) => {
+                        const ref = await checkReference(signal);
+                        const value = await libraryItemsRequest(
+                          ref.owner,
+                          `?id=${encodeURIComponent(ref.id)}&generation=${encodeURIComponent(ref.generation)}&history=1`,
+                          signal,
+                        );
+                        signal.throwIfAborted();
+                        if (currentOwner.current !== ref.owner) return;
+                        if (!value || typeof value !== "object")
+                          throw new Error("Version history unavailable.");
+                        const result = value as {
+                          supported?: boolean;
+                          versions?: {
+                            revision?: number;
+                            current?: boolean;
+                            created_at?: string;
+                          }[];
+                        };
+                        setVersions(
+                          result.supported && Array.isArray(result.versions)
+                            ? result.versions.map(
+                                (v) =>
+                                  `Version ${v.revision}${v.current ? " (current)" : ""}${v.created_at ? ` · ${new Date(v.created_at).toLocaleDateString()}` : ""}`,
+                              )
+                            : ["Version history is unavailable for this item."],
+                        );
+                      });
+                    }}
+                  >
+                    <History />
+                    Version history
+                  </button>
+                  {versions && (
+                    <ul className="kova-reference-menu-heading">
+                      {versions.map((v, i) => (
+                        <li key={i}>{v}</li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+              {referenceCopy && (
+                <button disabled={!!busy} onClick={() => void run("Copy", referenceCopy)}>
+                  <Copy />
+                  Copy text
+                </button>
+              )}
+              {hasPreview && zoomControls}
+              {canWrap && wrapControl}
+              {onAskDraftFile && (
+                <button
+                  onClick={(event) => {
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                    onAskDraftFile();
+                  }}
+                >
+                  <MessageCircle />
+                  Ask about this file
+                </button>
+              )}
+            </div>
+          </details>
+          <div className="kova-reference-file-actions">
+            <div className="kova-reference-file-action-group">
+              {onDownload && (
+                <button
+                  disabled={!!busy}
+                  aria-label="Download file"
+                  onClick={() => void run("Download", onDownload)}
+                >
+                  <Download />
+                </button>
+              )}
+              {(onShare || typeof source.text === "string") && (
+                <button
+                  disabled={!!busy}
+                  aria-label="Share"
+                  onClick={() => void run("Share", onShare ?? shareText)}
+                >
+                  <Share2 />
+                  <span className="kova-reference-share-label">Share</span>
+                </button>
+              )}
+            </div>
+            {onToggleFullscreen && (
+              <button
+                className="kova-reference-file-expand"
+                data-file-preview-expand=""
+                aria-label={fullscreen ? "Exit full view" : "Expand preview"}
+                onClick={onToggleFullscreen}
+              >
+                {fullscreen ? <PanelRightOpen /> : <Maximize2 />}
+              </button>
+            )}
+            {closeButton}
           </div>
-        )}
+        </header>
+      ) : (
+        <header className="typed-file-header">
+          <div className="typed-file-title">
+            <strong title={source.name}>{source.name}</strong>
+            <span>
+              {kindLabel}
+              {typeof source.size === "number" && source.size > 0
+                ? ` · ${source.size < 1024 ? `${source.size} B` : source.size < 1024 * 1024 ? `${(source.size / 1024).toFixed(1)} KB` : `${(source.size / (1024 * 1024)).toFixed(1)} MB`}`
+                : ""}
+            </span>
+          </div>
+          <div className="typed-file-header-actions">
+            {compactDraft && closeButton}
+            {onToggleFullscreen && !compactDraft && (
+              <button
+                type="button"
+                data-file-preview-expand=""
+                aria-label={fullscreen ? "Exit fullscreen preview" : "Expand preview"}
+                title={fullscreen ? "Exit fullscreen preview" : "Expand preview"}
+                onClick={onToggleFullscreen}
+              >
+                {fullscreen ? <PanelRightOpen /> : <Maximize2 />}
+              </button>
+            )}
+            {(onCopy || onShare || onDownload || (compactDraft && hasPreview)) && (
+              <details className="typed-file-more">
+                <summary aria-label="More options" title="More options">
+                  <MoreHorizontal aria-hidden="true" />
+                </summary>
+                <div className="typed-file-action-menu">
+                  {actions}
+                  {onAskDraftFile && (
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.currentTarget.closest("details")?.removeAttribute("open");
+                        onAskDraftFile();
+                      }}
+                    >
+                      <MessageCircle aria-hidden="true" />
+                      Ask about this file
+                    </button>
+                  )}
+                  {compactDraft && hasPreview && zoomControls}
+                  {compactDraft && canWrap && wrapControl}
+                </div>
+              </details>
+            )}
+            {compactDraft && isImage && onRemoveDraftImage && (
+              <button
+                type="button"
+                data-file-preview-remove=""
+                aria-label={`Remove ${source.name}`}
+                onClick={onRemoveDraftImage}
+              >
+                <Trash2 aria-hidden="true" />
+              </button>
+            )}
+            {!compactDraft && closeButton}
+          </div>
+        </header>
+      )}
+      <div
+        className="typed-file-toolbar"
+        hidden={
+          (compactDraft || referenceLayout) && !(model.tables && model.tables.length > 1) && !busy
+        }
+      >
+        {!referenceLayout && !compactDraft && hasPreview && zoomControls}
         {model.tables && model.tables.length > 1 && (
           <label className="typed-file-sheet-label">
             Sheet
@@ -379,17 +695,8 @@ function TypedFilePreviewContents({
             </select>
           </label>
         )}
-        {!table && !isImage && !isDrawing && model.text && (
-          <label className="typed-file-wrap">
-            <input
-              type="checkbox"
-              checked={wrap}
-              onChange={(event) => setWrap(event.target.checked)}
-            />
-            Wrap lines
-          </label>
-        )}
-        <div className="typed-file-desktop-actions">{actions}</div>
+        {!referenceLayout && !compactDraft && canWrap && wrapControl}
+        {!referenceLayout && <div className="typed-file-desktop-actions">{actions}</div>}
         {busy && (
           <span className="typed-file-busy" role="status">
             <Loader2 className="animate-spin" aria-hidden="true" />
@@ -404,7 +711,10 @@ function TypedFilePreviewContents({
       )}
       <div className="typed-file-stage" tabIndex={0} aria-label={`${kindLabel}: ${source.name}`}>
         {isImage ? (
-          <div className="typed-file-image-size" style={{ width: `${zoom}%` }}>
+          <div
+            className="typed-file-image-size"
+            style={{ width: `${zoom}%`, "--file-image-zoom": zoom / 100 } as CSSProperties}
+          >
             <img
               className="typed-file-image"
               src={model.image!}
@@ -448,12 +758,20 @@ function TypedFilePreviewContents({
               ))}
             </tbody>
           </table>
+        ) : model.text && referenceLayout ? (
+          <div
+            className="kova-reference-continuous-text"
+            data-wrap={wrap || undefined}
+            style={{ fontSize: `calc(var(--kova-native-font-size,16px) * ${zoom / 100})` }}
+          >
+            {model.text.lines.join("\n")}
+          </div>
         ) : model.text ? (
           <ol
             className="typed-file-lines"
             start={start + 1}
             data-wrap={wrap || undefined}
-            style={{ fontSize: `${(13 * zoom) / 100}px` }}
+            style={{ fontSize: `${((compactDraft ? 16 : 13) * zoom) / 100}px` }}
           >
             {model.text.lines.slice(start, end).map((line, index) => (
               <li key={start + index}>
@@ -500,7 +818,10 @@ function TypedFilePreviewContents({
         </p>
       )}
       {!isImage && !isDrawing && count > 0 && (
-        <footer className="typed-file-pagination">
+        <footer
+          className="typed-file-pagination"
+          hidden={(compactDraft || referenceLayout) && !table && count <= pageSize}
+        >
           <span>
             {table ? "Rows" : "Lines"} {start + 1}–{end} of {count.toLocaleString()}
             {table?.truncated || model.text?.truncated ? "+" : ""}

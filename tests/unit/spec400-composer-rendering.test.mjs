@@ -39,6 +39,7 @@ const closedSurfaces = {
   "./ChatOutputTemplates": { ChatOutputTemplates: empty },
   "@/lib/chat-output-templates": { chatOutputTypes },
   "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
+  "./ReferenceImageViewer": { ReferenceImageViewer: "ReferenceImageViewer" },
   "./AttachmentPreviewMobile": Object.fromEntries(
     ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
       (name) => [name, () => null],

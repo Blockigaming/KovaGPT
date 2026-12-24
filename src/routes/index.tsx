@@ -761,6 +761,35 @@ function KovaGPT() {
   const readingPositionsRef = useRef(new Map<string, TranscriptReadingAnchor>());
   const [resultTab, setResultTab] = useState<"conversation" | "result">("conversation");
   const workspaceRef = useRef<HTMLDivElement>(null);
+  const [attachmentDockOpen, setAttachmentDockOpen] = useState(false);
+  const [compactAttachmentWidth, setCompactAttachmentWidth] = useState(false);
+  const [previewNavigationOverride, setPreviewNavigationOverride] = useState(false);
+  useLayoutEffect(() => {
+    const dock = workspaceRef.current?.querySelector("#chat-attachment-preview-dock");
+    if (!dock) return;
+    const media = window.matchMedia("(min-width:1024px) and (max-width:1199px)");
+    const update = () => {
+      const open = Boolean(dock.querySelector(":scope > [data-state='open']"));
+      setAttachmentDockOpen(open);
+      setCompactAttachmentWidth(media.matches);
+      if (!open) setPreviewNavigationOverride(false);
+    };
+    const observer = new MutationObserver(update);
+    observer.observe(dock, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-state"],
+    });
+    media.addEventListener("change", update);
+    update();
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", update);
+    };
+  }, [principalReady, isLoaded]);
+  const compactPreviewSidebar =
+    attachmentDockOpen && compactAttachmentWidth && !previewNavigationOverride;
   const responseDraftUrl = typeof window === "undefined" ? undefined : window.location.href;
   const responseDraftGeneration = storageGenerationRef.current;
   // Draft actions never dispatch. The caller focuses only after its popup closes.
@@ -798,7 +827,7 @@ function KovaGPT() {
   const openAttachmentSidebar = () => {
     if (!window.matchMedia(SIDEBAR_DRAWER_QUERY).matches) setSidebarOpen(true);
   };
-  const [attachmentPaneRatio, setAttachmentPaneRatio] = useState(0.4);
+  const [attachmentPaneRatio, setAttachmentPaneRatio] = useState(0.38);
   const resizeAttachmentPane = (next: number) =>
     setAttachmentPaneRatio(Math.max(0.3, Math.min(0.7, next)));
   const wideResult = workspaceWidth >= 1000;
@@ -3368,7 +3397,7 @@ function KovaGPT() {
         fallback={<div aria-hidden="true" className="kova-desktop-topbar hidden lg:block" />}
       >
         <DesktopChatToolbar
-          sidebarOpen={sidebarOpen}
+          sidebarOpen={sidebarOpen && !compactPreviewSidebar}
           isSignedIn={isSignedIn}
           isLoaded={isLoaded}
           chatStarted={chatStarted}
@@ -3394,7 +3423,7 @@ function KovaGPT() {
       </Suspense>
     ) : null;
 
-  const showSidebar = sidebarOpen && !(sidebarIsDrawer && settingsOpen);
+  const showSidebar = sidebarOpen && !compactPreviewSidebar && !(sidebarIsDrawer && settingsOpen);
   return (
     <div
       data-sidebar-ready={sidebarReady && principalReady}
@@ -3500,10 +3529,16 @@ function KovaGPT() {
         workspaceSearchOpen={commandOpen}
         onExpand={() => {
           readingAnchorControllerRef.current?.capture();
+          if (compactPreviewSidebar) setPreviewNavigationOverride(true);
           setSidebarOpen(true);
         }}
         onToggle={() => {
           readingAnchorControllerRef.current?.capture();
+          if (compactPreviewSidebar) {
+            setPreviewNavigationOverride(true);
+            setSidebarOpen(true);
+            return;
+          }
           setSidebarOpen((v) => !v);
         }}
         onOpenSettings={openSettings}
@@ -3563,7 +3598,7 @@ function KovaGPT() {
               : undefined
           }
         />
-        {desktopToolbar}
+        {(!attachmentDockOpen || !chatStarted) && desktopToolbar}
 
         {tempChat && chatStarted ? (
           <p
@@ -3605,6 +3640,7 @@ function KovaGPT() {
           style={
             {
               "--attachment-chat-width": `${attachmentPaneRatio}fr`,
+              "--attachment-chat-percent": `${attachmentPaneRatio * 100}%`,
               "--attachment-preview-width": `${1 - attachmentPaneRatio}fr`,
               ...(result && wideResult
                 ? {
@@ -3647,6 +3683,7 @@ function KovaGPT() {
             role={result && !wideResult ? "tabpanel" : "region"}
             aria-labelledby={result && !wideResult ? "conversation-tab" : undefined}
           >
+            {attachmentDockOpen && chatStarted && desktopToolbar}
             {!showEmptyChat && active && (
               <Suspense fallback={<ChatLoadingIndicator transcript />}>
                 <ActiveChatTranscript
@@ -3760,6 +3797,7 @@ function KovaGPT() {
               className="spec400-pane-divider kova-attachment-preview-divider"
               workspaceRef={workspaceRef}
               paneRatio={attachmentPaneRatio}
+              useRenderedRatio
               minimum={30}
               maximum={70}
               setLayoutRatio={resizeAttachmentPane}

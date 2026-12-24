@@ -125,6 +125,7 @@ function fixture(
       },
     },
     "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
+    "./ReferenceImageViewer": { ReferenceImageViewer: "ReferenceImageViewer" },
     "./AttachmentPreviewMobile": Object.fromEntries(
       ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
         (name) => [name, () => null],

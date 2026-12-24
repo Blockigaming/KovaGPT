@@ -1,0 +1,614 @@
+.kova-reference-image-dialog[data-attachment-preview="full"] {
+  padding: 0 !important;
+  border: none !important;
+  background: color-mix(in srgb, var(--background) 85%, transparent) !important;
+  backdrop-filter: blur(24px);
+  overflow: hidden !important;
+  gap: 0 !important;
+}
+.kova-reference-image-dialog > [data-kova-dialog-close] {
+  display: none !important;
+}
+.kova-reference-image-viewer {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 8px;
+  min-height: 0;
+  min-width: 0;
+  padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  font-family: var(--font-ui);
+  color: var(--foreground);
+}
+.kova-reference-viewer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+}
+.kova-reference-viewer-menu {
+  position: relative;
+  min-width: 0;
+  z-index: 3;
+}
+.kova-reference-viewer-menu summary,
+.kova-reference-viewer-actions button,
+.kova-reference-fit,
+.kova-reference-file-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 24px;
+  padding: 8px 12px;
+  background: var(--muted);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.kova-reference-viewer-menu summary {
+  list-style: none;
+  max-width: 100%;
+  overflow: hidden;
+}
+.kova-reference-viewer-menu summary::-webkit-details-marker {
+  display: none;
+}
+.kova-reference-viewer-menu summary span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kova-reference-viewer-menu svg,
+.kova-reference-viewer-actions svg,
+.kova-reference-file-actions svg,
+.kova-reference-edit-toolbar svg,
+.kova-reference-edit-composer svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.kova-reference-dropdown {
+  position: absolute;
+  inset: calc(100% + 8px) auto auto 0;
+  min-width: 220px;
+  max-width: min(320px, 85vw);
+  max-height: 70vh;
+  overflow: auto;
+  padding: 6px;
+  background: #fff;
+  color: var(--foreground);
+  border: 0;
+  border-radius: 16px;
+  box-shadow: var(--shadow-floating);
+}
+.dark .kova-reference-dropdown {
+  background: #414141;
+}
+.kova-reference-dropdown button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  gap: 10px;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.kova-reference-dropdown button:hover,
+.kova-reference-viewer-menu summary:hover,
+.kova-reference-viewer-actions button:hover,
+.kova-reference-file-actions button:hover {
+  background: var(--accent);
+}
+.kova-reference-viewer-actions,
+.kova-reference-file-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.kova-reference-fit {
+  position: relative;
+}
+.kova-reference-fit select {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0 18px 0 0;
+  outline-offset: 4px;
+  cursor: pointer;
+}
+.kova-reference-fit svg {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+}
+.kova-reference-image-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  flex: 1;
+  min-height: 0;
+  gap: 16px;
+}
+.kova-reference-image-stage[data-multiple] {
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.kova-reference-image-scroll {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+}
+[data-multiple] > .kova-reference-image-scroll {
+  grid-column: 2;
+}
+.kova-reference-image-frame {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  max-width: 100%;
+  max-height: 100%;
+  line-height: 0;
+}
+.kova-reference-image-frame img {
+  display: block;
+  max-width: 100%;
+  max-height: min(100%, calc(100dvh - 240px));
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+}
+[data-zoomed] .kova-reference-image-scroll {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+[data-zoomed] .kova-reference-image-frame {
+  max-height: none;
+}
+[data-zoomed] .kova-reference-image-frame img {
+  width: 100%;
+  max-height: none;
+}
+.kova-reference-image-markup {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  touch-action: none;
+}
+.kova-reference-image-markup[data-active] {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+.kova-reference-image-prev,
+.kova-reference-image-next {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--muted);
+  color: var(--foreground);
+}
+.kova-reference-image-prev {
+  grid-column: 1;
+  grid-row: 1;
+}
+.kova-reference-image-next {
+  grid-column: 3;
+  grid-row: 1;
+}
+.kova-reference-image-count {
+  grid-column: 2;
+  grid-row: 2;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.kova-reference-image-viewer button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.kova-reference-photo-tools {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, 760px);
+  margin-inline: auto;
+}
+.kova-reference-edit-toolbar {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kova-reference-edit-toolbar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 12px;
+  background: var(--muted);
+  border: 0;
+  border-radius: 24px;
+  font-size: 13px;
+}
+.kova-reference-edit-toolbar button[aria-pressed="true"],
+.kova-reference-edit-toolbar button[aria-expanded="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.kova-reference-edit-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--popover);
+  border: 0;
+  border-radius: 26px;
+  padding: 8px;
+  box-shadow: var(--shadow-floating);
+}
+.kova-reference-edit-composer textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  background: transparent;
+  border: 0;
+  outline: none;
+  line-height: 24px;
+  padding: 4px;
+  font-size: 16px;
+}
+.kova-reference-edit-composer button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  flex: none;
+}
+.kova-reference-edit-send {
+  background: var(--foreground);
+  color: var(--background);
+}
+.kova-reference-image-status {
+  font-size: 12px;
+  text-align: center;
+  color: var(--muted-foreground);
+  margin: 0;
+}
+.kova-reference-clear-selection,
+.kova-reference-resize {
+  align-self: center;
+  font-size: 13px;
+}
+.kova-reference-resize {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--popover);
+  padding: 8px 12px;
+  border-radius: 12px;
+}
+.kova-reference-image-viewer :focus-visible,
+.kova-reference-viewer-menu :focus-visible,
+.kova-reference-file-actions :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (max-width: 900px) and (orientation: portrait), (max-width: 600px) {
+  .kova-reference-image-viewer {
+    padding-inline: max(12px, env(safe-area-inset-left));
+  }
+  .kova-reference-image-stage[data-multiple] {
+    grid-template-columns: 1fr 44px auto 44px 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  [data-multiple] > .kova-reference-image-scroll {
+    grid-column: 1/-1;
+  }
+  .kova-reference-image-prev {
+    grid-column: 2;
+    grid-row: 2;
+    width: 44px;
+    height: 44px;
+  }
+  .kova-reference-image-next {
+    grid-column: 4;
+    grid-row: 2;
+    width: 44px;
+    height: 44px;
+  }
+  .kova-reference-image-count {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .kova-reference-edit-toolbar {
+    flex-wrap: nowrap;
+    gap: 3px;
+  }
+  .kova-reference-edit-toolbar button {
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    padding: 6px 2px;
+    gap: 3px;
+    border-radius: 12px;
+    font-size: 11px;
+    white-space: nowrap;
+    min-height: 44px;
+  }
+  .kova-reference-image-frame img {
+    max-height: min(100%, calc(100dvh - 280px));
+  }
+}
+.typed-file-preview[data-reference-layout] .typed-file-header {
+  overflow: visible;
+  position: relative;
+  z-index: 3;
+  gap: 8px;
+  border: 0;
+  padding: 12px 16px;
+}
+.typed-file-preview[data-reference-layout] .kova-reference-viewer-menu {
+  flex: 0 1 auto;
+}
+.typed-file-preview[data-reference-layout] .kova-reference-viewer-menu summary {
+  font-size: 14px;
+  font-weight: 500;
+}
+.typed-file-preview[data-reference-layout] .kova-reference-dropdown button {
+  justify-content: flex-start;
+  font-size: 13px;
+  min-height: 40px;
+}
+.kova-reference-menu-heading {
+  padding: 10px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.kova-reference-menu-heading small {
+  color: var(--muted-foreground);
+}
+.typed-file-preview[data-reference-layout] .kova-reference-file-action-group {
+  display: flex;
+  gap: 0;
+  border-radius: 24px;
+  background: var(--muted);
+}
+.typed-file-preview[data-reference-layout] .kova-reference-file-actions {
+  gap: 4px;
+}
+.typed-file-preview[data-reference-layout] .kova-reference-file-actions button {
+  border-radius: 24px;
+  min-width: 40px;
+  min-height: 40px;
+}
+.typed-file-preview[data-reference-layout] .typed-file-stage {
+  background: var(--background) !important;
+  padding: 0;
+  scrollbar-gutter: stable;
+}
+.kova-reference-continuous-text {
+  padding: clamp(20px, 4vw, 48px);
+  margin: 0 auto;
+  max-width: 900px;
+  line-height: 1.65;
+  white-space: pre;
+  overflow-wrap: normal;
+  font-family: var(--font-ui);
+}
+.kova-reference-continuous-text[data-wrap] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.typed-file-preview[data-reference-layout] .typed-file-toolbar {
+  border: none;
+}
+.typed-file-preview[data-reference-layout]
+  :is(.typed-file-toolbar, .typed-file-pagination)[hidden] {
+  display: none !important;
+}
+
+@media (min-width: 1024px) {
+  .spec400-chat-workspace:has(
+    > .kova-attachment-preview-dock > [data-composer-preview][data-state="open"]
+  ) {
+    grid-template-columns:
+      clamp(
+        min(320px, 45%),
+        calc(var(--attachment-chat-percent, 38%) - 5px),
+        calc(100% - min(380px, 45%) - 10px)
+      )
+      10px minmax(0, 1fr) !important;
+  }
+  .spec400-chat-workspace:has(
+    > .kova-attachment-preview-dock > [data-expanded-preview][data-state="open"]
+  ) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .spec400-chat-workspace:has(
+      > .kova-attachment-preview-dock > [data-expanded-preview][data-state="open"]
+    )
+    > :is(#conversation-pane, .kova-attachment-preview-divider) {
+    display: none !important;
+  }
+}
+@media (max-width: 1023px) {
+  .typed-file-preview[data-reference-layout] .kova-reference-file-expand {
+    display: none !important;
+  }
+  .typed-file-preview[data-reference-layout] .typed-file-header {
+    padding-inline: 12px;
+  }
+  .typed-file-preview[data-reference-layout] .kova-reference-file-actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+body:has(.kova-reference-image-dialog[data-state="open"]) :is(.kova-topbar, .kova-desktop-topbar) {
+  visibility: hidden !important;
+}
+
+@media (pointer: coarse) {
+  .kova-reference-viewer-menu summary,
+  .kova-reference-viewer-actions button,
+  .kova-reference-fit {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+@media (pointer: coarse) {
+  .kova-reference-fit select {
+    min-width: 44px;
+    min-height: 28px;
+  }
+}
+
+html[data-kova-keyboard] .kova-reference-image-dialog[data-attachment-preview="full"] {
+  inset: var(--kova-visible-top, 0px) 0 auto !important;
+  height: var(--kova-visible-height, 100dvh) !important;
+  max-height: var(--kova-visible-height, 100dvh) !important;
+}
+.kova-reference-image-scroll {
+  container-type: size;
+}
+.kova-reference-image-frame img {
+  max-height: 100cqh;
+}
+[data-zoomed] .kova-reference-image-frame img {
+  max-height: none;
+}
+@media (max-height: 500px) {
+  .kova-reference-image-viewer {
+    gap: 4px;
+    padding-block: 6px;
+  }
+  .kova-reference-photo-tools {
+    gap: 4px;
+  }
+  .kova-reference-edit-toolbar button {
+    min-height: 32px;
+    padding: 4px 8px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .spec400-chat-workspace:has(> .kova-attachment-preview-dock > [data-state="open"])
+    .kova-empty-chat {
+    padding: 16px !important;
+  }
+  .spec400-chat-workspace:has(> .kova-attachment-preview-dock > [data-state="open"])
+    .kova-empty-chat-content {
+    flex: 1;
+    min-height: 0;
+    justify-content: flex-end;
+  }
+  .spec400-chat-workspace:has(> .kova-attachment-preview-dock > [data-state="open"])
+    .kova-empty-chat-content
+    .kova-greeting {
+    margin-bottom: auto;
+    padding-top: 16px;
+  }
+  .spec400-chat-workspace:has(> .kova-attachment-preview-dock > [data-state="open"])
+    .kova-empty-chat-content
+    .kova-greeting
+    h1 {
+    font-size: clamp(18px, 2vw, 24px);
+  }
+  .spec400-chat-workspace:has(> .kova-attachment-preview-dock > [data-state="open"])
+    .kova-empty-chat-content
+    .kova-empty-composer {
+    width: 100%;
+    margin-top: 12px;
+  }
+  .spec400-chat-workspace:has(> .kova-attachment-preview-dock > [data-state="open"])
+    .kova-empty-chat-content
+    > .spec400-recent-work {
+    display: none;
+  }
+  .spec400-chat-workspace:has(> .kova-attachment-preview-dock > [data-state="open"])
+    .spec400-conversation-pane
+    > .kova-desktop-topbar {
+    flex: none;
+    min-width: 0;
+  }
+}
+
+.kova-reference-file-action-group {
+  white-space: nowrap;
+}
+.kova-reference-share-label {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .kova-reference-share-label {
+    display: inline;
+  }
+}
+
+/* A short touch viewport must retain the whole composer after closing a preview. */
+@media (max-width: 1023px) and (max-height: 500px) {
+  .kova-assistant .spec400-composer .spec400-attachment-chip.spec400-file-preview-card {
+    width: min(240px, calc(100% - 8px));
+    min-height: 54px;
+  }
+  .kova-assistant .spec400-composer .spec400-file-preview-card .spec400-chip-inspect {
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 44px 4px 4px;
+    gap: 4px;
+    min-height: 52px;
+  }
+  .kova-assistant .spec400-composer .spec400-file-preview-card .file-attachment-thumbnail {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    overflow: hidden;
+    border-radius: 6px;
+  }
+  .kova-assistant .spec400-composer .spec400-file-preview-card .spec400-chip-labels {
+    min-width: 0;
+    padding: 4px;
+  }
+  .kova-assistant .spec400-composer .spec400-file-preview-card .spec400-chip-remove {
+    inset: 5px 3px auto auto;
+    width: 44px;
+    height: 44px;
+  }
+  .kova-assistant .spec400-composer .spec400-attachment-chip[data-kind="image"] {
+    width: 64px;
+    min-height: 64px;
+  }
+  .kova-assistant .spec400-composer .spec400-attachment-thumb {
+    height: 64px;
+    max-height: 64px;
+    object-fit: cover;
+  }
+}

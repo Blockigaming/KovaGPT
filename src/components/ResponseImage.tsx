@@ -1,5 +1,10 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
-import { chatKeyFromScope, registerConversationImage } from "@/lib/conversation-images";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  chatKeyFromScope,
+  registerConversationImage,
+  conversationImages,
+  subscribeConversationImages,
+} from "@/lib/conversation-images";
 
 const ImageCanvasView = lazy(() =>
   import("./ImageCanvasView").then((module) => ({ default: module.ImageCanvasView })),
@@ -9,7 +14,7 @@ import { ExpandViewIcon } from "./ui/ExpandViewIcon";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { ChatImage, type ChatImageActions } from "./ChatImage";
 import { ResponseSpriteExport } from "./ResponseSpriteExport";
-import { useMobileImageGestures } from "@/hooks/use-mobile-image-gestures";
+import { ReferenceImageViewer } from "./ReferenceImageViewer";
 import { downloadChatImage } from "@/lib/chat-image-actions";
 
 export function ResponseImage({
@@ -25,12 +30,14 @@ export function ResponseImage({
 }) {
   const [full, setFull] = useState(false);
   const [spriteOpen, setSpriteOpen] = useState(false);
-  const [zoom, setZoom] = useState(100);
-  const zoomed = zoom > 100;
-  const gestures = useMobileImageGestures(zoom, setZoom);
   const [canvas, setCanvas] = useState(false);
   const chat = imageActions ? chatKeyFromScope(imageActions.scope) : null;
   useEffect(() => (chat ? registerConversationImage(chat, src, alt) : undefined), [chat, src, alt]);
+  const gallery = useSyncExternalStore(
+    subscribeConversationImages,
+    () => conversationImages(chat ?? ""),
+    () => conversationImages(""),
+  );
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -62,6 +69,9 @@ export function ResponseImage({
       src={src}
       alt={alt}
       actions={imageActions}
+      gallery={
+        gallery.length ? gallery.map((entry) => ({ src: entry.src, name: entry.alt })) : undefined
+      }
       className="kova-response-image"
       onHide={() => setFull(false)}
     >
@@ -152,71 +162,50 @@ export function ResponseImage({
       {full && (
         <Dialog
           open
+          attachmentPreview="fullscreen"
           onOpenChange={(open) => {
             setFull(open);
             if (!open) {
-              setZoom(100);
               setCanvas(false);
             }
           }}
         >
           <DialogContent
-            constrainToViewport={false}
+            attachmentPreview="fullscreen"
             data-kova-response-image-view=""
-            className="sm:max-w-[92vw]"
+            className={
+              canvas
+                ? "spec400-attachment-preview"
+                : "spec400-attachment-preview kova-reference-image-dialog"
+            }
             onCloseAutoFocus={(event) => {
               event.preventDefault();
               if (viewButton.current?.isConnected)
                 viewButton.current.focus({ preventScroll: true });
             }}
           >
-            <DialogTitle>{alt}</DialogTitle>
-            {chat && (
-              <div className="kova-image-view-tabs" role="group" aria-label="Image view">
-                <button type="button" aria-pressed={!canvas} onClick={() => setCanvas(false)}>
-                  Focused
-                </button>
-                <button type="button" aria-pressed={canvas} onClick={() => setCanvas(true)}>
-                  All images
-                </button>
-              </div>
-            )}
+            <DialogTitle className="sr-only">{alt}</DialogTitle>
             {canvas && chat ? (
-              <Suspense fallback={<p role="status">Loading images…</p>}>
-                <ImageCanvasView chat={chat} current={src} />
-              </Suspense>
-            ) : (
               <>
-                <button
-                  type="button"
-                  className="kova-image-zoom"
-                  aria-pressed={zoomed}
-                  onClick={() => setZoom((value) => (value > 100 ? 100 : 200))}
-                >
-                  Zoom image
+                <button type="button" onClick={() => setCanvas(false)}>
+                  Back to image
                 </button>
-                <div
-                  className="kova-image-view-scroll"
-                  data-zoomed={zoomed}
-                  {...gestures}
-                  style={{ "--image-zoom-width": `${zoom}%` } as CSSProperties}
-                  role="region"
-                  aria-label="Image preview"
-                  tabIndex={zoomed ? 0 : undefined}
-                >
-                  <ChatImage
-                    src={src}
-                    alt={alt}
-                    actions={imageActions}
-                    enablePreview={false}
-                    imageClassName="max-h-[70dvh] w-auto max-w-full object-contain"
-                    onHide={() => {
-                      setZoom(100);
-                      setFull(false);
-                    }}
-                  />
-                </div>
+                <Suspense fallback={<p role="status">Loading images…</p>}>
+                  <ImageCanvasView chat={chat} current={src} />
+                </Suspense>
               </>
+            ) : (
+              <ReferenceImageViewer
+                images={
+                  gallery.length
+                    ? gallery.map((entry) => ({ src: entry.src, name: entry.alt }))
+                    : [{ src, name: alt }]
+                }
+                initial={src}
+                temporary={imageActions?.temporary ?? !imageActions?.ownerId}
+                onClose={() => setFull(false)}
+                onCanvas={chat ? () => setCanvas(true) : undefined}
+              />
             )}
           </DialogContent>
         </Dialog>

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { waitForKovaHydration } from "./hydration";
-import { png } from "../helpers/image-fixture.mjs";
+import { readFileSync } from "node:fs";
 import { coreFixture } from "./core-app-fixture";
 import {
   expectsSeparateModeRow,
@@ -65,6 +65,43 @@ async function geometry(page: Page) {
     )
     .toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
+async function expectPreviewComposerControls(page: Page) {
+  const composer = page.locator(".spec400-chat-input[data-composer-surface='empty']");
+  const thinking = composer.getByTestId("thinking-toggle");
+  const project = composer.getByRole("button", { name: "Choose project", exact: true });
+  const files = composer.getByRole("button", { name: "Files", exact: true });
+  const controls = [
+    composer.getByRole("textbox", { name: "Message KovaGPT" }),
+    thinking,
+    project,
+    files,
+    composer.getByRole("button", { name: "Attach", exact: true }),
+    composer.getByRole("button", { name: "Type with voice", exact: true }),
+    composer.getByTestId("send-button"),
+  ];
+  if (page.viewportSize()!.width >= 1024)
+    controls.push(composer.getByRole("button", { name: "Open desktop app", exact: true }));
+  for (const control of controls) {
+    await expect(control).toBeVisible();
+    await expect(control).toBeInViewport({ ratio: 1 });
+  }
+  const pressed = await thinking.getAttribute("aria-pressed");
+  await thinking.click();
+  await expect(thinking).toHaveAttribute("aria-pressed", pressed === "true" ? "false" : "true");
+  await thinking.click();
+  await expect(thinking).toHaveAttribute("aria-pressed", pressed!);
+  await files.click();
+  const filesMenu = page.getByRole("dialog", { name: "Choose files", exact: true });
+  await expect(filesMenu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(filesMenu).toBeHidden();
+  await project.click();
+  const projectMenu = page.getByRole("dialog", { name: "Choose project", exact: true });
+  await expect(projectMenu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(projectMenu).toBeHidden();
 }
 
 test("signed-in Add menu uses one scroll region in a short desktop viewport", async ({
@@ -214,7 +251,9 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByLabel("Choose files", { exact: true }).setInputFiles({
       name: "Draft notes.txt",
       mimeType: "text/plain",
-      buffer: Buffer.from("Synthetic draft attachment."),
+      buffer: Buffer.from(
+        "Synthetic draft attachment.\n\nProject launch notes\n\n1. Review the launch checklist.\n2. Confirm the schedule and responsibilities.\n3. Record feedback before publishing.\n\nKeep the next steps clear and practical.",
+      ),
     });
     await expect(page.getByLabel("Remove Draft notes.txt", { exact: true })).toBeVisible();
     const preview = page.getByRole("button", { name: "Inspect Draft notes.txt", exact: true });
@@ -222,9 +261,42 @@ for (const theme of ["light", "dark"] as const) {
     const settings = page.getByRole("dialog", { name: "Draft notes.txt", exact: true });
     await expect(settings).toBeVisible();
     await expect(settings).toContainText("Synthetic draft attachment.");
+    const desktop = page.viewportSize()!.width >= 1024;
+    await expect(settings).toHaveAttribute("data-attachment-preview", desktop ? "docked" : "full");
+    await expect(settings).toHaveCSS("border-radius", "0px");
+    if (desktop) await expectPreviewComposerControls(page);
+    await expect(settings.locator(".kova-reference-continuous-text")).toBeVisible();
+    await settings.getByLabel("File options").click();
+    await expect(settings.getByRole("button", { name: "Copy text" })).toBeVisible();
+    await settings.getByRole("button", { name: "File info" }).click();
+    await expect(settings.getByText(/bytes/)).toBeVisible();
+    await settings.getByRole("button", { name: "Zoom in", exact: true }).click();
+    await expect(settings.getByRole("button", { name: "Reset zoom" })).toHaveText("125%");
+    await settings.getByRole("button", { name: "Reset zoom" }).click();
+    await settings.getByLabel("File options").click();
+    await expect(settings.getByRole("button", { name: "Download file" })).toBeVisible();
+    await expect(settings.getByRole("button", { name: "Share", exact: true })).toBeVisible();
+    if (desktop) {
+      const divider = page.getByRole("separator", {
+        name: "Resize conversation and attachment preview",
+      });
+      await divider.focus();
+      const oldWidth = (await settings.boundingBox())!.width;
+      await divider.press("ArrowRight");
+      await expect.poll(async () => (await settings.boundingBox())!.width).toBeLessThan(oldWidth);
+      await settings.getByRole("button", { name: "Expand preview" }).click();
+      await expect(page.locator("#conversation-pane")).toBeHidden();
+      await settings.getByRole("button", { name: "Exit full view" }).click();
+      await expect(page.locator("#conversation-pane")).toBeVisible();
+    }
+    await page.screenshot({
+      path: info.outputPath(`home-file-preview-${theme}.png`),
+      animations: "disabled",
+    });
     await page.keyboard.press("Escape");
     await expect(preview).toBeFocused();
     await expect(input).toHaveValue(/Plan a thoughtful product launch/);
+    if (!desktop) await expectPreviewComposerControls(page);
   });
 
   test(`${theme}: home image preview clears the toolbar and reaches the top`, async ({
@@ -244,63 +316,53 @@ for (const theme of ["light", "dark"] as const) {
     const input = page.getByRole("textbox", { name: "Message KovaGPT" });
     await input.fill("Keep this image draft");
     await page.getByLabel("Choose files", { exact: true }).setInputFiles({
-      name: "Home image.png",
-      mimeType: "image/png",
-      buffer: png(120, 80, false),
+      name: "Classroom.webp",
+      mimeType: "image/webp",
+      buffer: readFileSync("public/images/classroom-hero-restored-768.webp"),
     });
-    const thumbnail = page.getByRole("button", { name: "Inspect Home image.png" });
-    const preview = page.getByRole("dialog", { name: "Home image.png", exact: true });
+    const thumbnail = page.getByRole("button", { name: "Inspect Classroom.webp" });
+    const preview = page.getByRole("dialog", { name: "Classroom.webp", exact: true });
     await expect(preview.or(thumbnail).first()).toBeVisible();
     if (!(await preview.isVisible())) await thumbnail.click();
     await expect(preview).toBeVisible();
-    await expect(preview).toHaveAttribute("data-attachment-preview", desktop ? "docked" : "full");
-    await expect(preview.getByRole("img")).toBeVisible();
-    await expect(preview.getByRole("button", { name: "Close preview" })).toBeVisible();
-    await expect
-      .poll(async () => {
-        const box = await preview.boundingBox();
-        return box && Math.round(box.y);
-      })
-      .toBe(0);
-    await expect
-      .poll(async () => {
-        const box = await preview.boundingBox();
-        return box && Math.round(box.y + box.height);
-      })
-      .toBe(page.viewportSize()!.height);
-    await expect
-      .poll(async () => {
-        const header = await preview.locator(".typed-file-header").boundingBox();
-        const panel = await preview.boundingBox();
-        return header && panel && Math.round(header.y - panel.y);
-      })
-      .toBe(0);
-    if (desktop) await expect(toolbar).toBeHidden();
+    await expect(preview).toHaveAttribute("data-attachment-preview", "full");
+    await expect(preview.getByRole("img", { name: "Classroom.webp" })).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Close image preview" })).toBeVisible();
     await expect(offer).toBeHidden();
     await expect(temporary).toBeHidden();
+    await expect(preview.getByLabel("Image zoom")).toHaveValue("fit");
+    await preview.getByLabel("Image zoom").selectOption("150");
+    await expect(preview.getByLabel("Image zoom")).toHaveValue("150");
+    await preview.getByLabel("Image zoom").selectOption("fit");
+    for (const name of ["Markup", "Comment", "Remove BG", "Erase", "Resize"]) {
+      await expect(preview.getByRole("button", { name, exact: true })).toBeVisible();
+    }
+    await expect(preview.getByRole("textbox", { name: "Describe edits" })).toBeVisible();
+    await expect
+      .poll(async () => {
+        const b = await preview.boundingBox();
+        return b && [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)];
+      })
+      .toEqual([0, 0, page.viewportSize()!.width, page.viewportSize()!.height]);
     await page.screenshot({
       path: info.outputPath(`home-image-preview-${theme}.png`),
       animations: "disabled",
     });
-    await preview.getByRole("button", { name: "Close preview" }).click();
+    await preview.getByRole("button", { name: "Close image preview" }).click();
     await expect(preview).toBeHidden();
     await expect(offer).toBeVisible();
     await expect(temporary).toBeVisible();
     await expect(input).toHaveValue("Keep this image draft");
-    await expect(thumbnail).toBeVisible();
-
     await thumbnail.click();
     await expect(preview).toBeVisible();
-    await expect(offer).toBeHidden();
-    await expect(temporary).toBeHidden();
-    await expect
-      .poll(async () => Math.round((await preview.locator(".typed-file-header").boundingBox())!.y))
-      .toBe(0);
-    await preview.getByRole("button", { name: "Close preview" }).click();
+    await expect(preview.getByLabel("Image zoom")).toHaveValue("fit");
+    await preview.getByLabel("Image menu").click();
+    await expect(preview.getByRole("button", { name: "Copy image" })).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Share", exact: true })).toBeVisible();
+    await preview.getByRole("button", { name: "Remove attachment" }).click();
     await expect(preview).toBeHidden();
-    await expect(thumbnail).toBeFocused();
-    await expect(offer).toBeVisible();
-    await expect(temporary).toBeVisible();
+    await expect(thumbnail).toBeHidden();
+    await expect(input).toHaveValue("Keep this image draft");
   });
 
   test(`${theme}: desktop image preview keeps composer stable`, async ({ page }) => {
