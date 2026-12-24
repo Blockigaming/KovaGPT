@@ -11,6 +11,7 @@ export function createWebAudioSegmentSink(options: {
   /** Silence in ms between a recorded opening and its streamed continuation. */
   onJoin?: (gapMs: number, delayMs?: number) => void;
 }): {
+  expectGeneratedAudio?(notify: (delayMs: number) => void): void;
   afterAcknowledgment?(notify: (delayMs: number) => void): void;
   write(bytes: Uint8Array): Promise<void>;
   writePcm?(bytes: Uint8Array): Promise<void>;

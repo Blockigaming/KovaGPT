@@ -4,7 +4,7 @@
 // byte goes through the single sink, an acknowledgment can never overlap the
 // real response, and Stop silences everything at once.
 import { createAcknowledgmentPolicy } from "./acknowledgments.mjs";
-import { matchResponseStarter } from "./response-starters.mjs";
+import { matchResponseStarter, RESPONSE_STARTERS } from "./response-starters.mjs";
 
 const MAX_IN_FLIGHT = 3;
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -99,7 +99,7 @@ export function createStreamingVoicePlayback({
   let acknowledgmentText = null;
   let acknowledgmentReported = false;
   let realDispatched = false;
-  let realAudioReady = false;
+  let receivedAudioBytes = false;
   let substantiveMarked = false;
   let sinkPlaying = false;
   // Milliseconds from the sink starting playback until it is actually heard.
@@ -108,6 +108,7 @@ export function createStreamingVoicePlayback({
   let startedAt = 0;
   let drainAck = null;
   let recoverableFailure = false;
+  let recoveryStarter = null;
   let firstAudio = Promise.resolve(false);
   let resolveFirstAudio = null;
   let firstAudioTimer = null;
@@ -132,15 +133,37 @@ export function createStreamingVoicePlayback({
 
   const fail = (code) => {
     if (!live) return;
-    // Never retry authorization, plan, or quota denials, or repeat audio
-    // that may already have been played. Only an early transport/sink failure
-    // can be recovered using the independently signed complete reply.
+    // After a recorded opening the signed reply may only resume at its
+    // continuation. The server must match this exact recording to the
+    // signed text and current voice before it can remove the opening.
+    const clip = opening?.ready;
+    const resume =
+      opening?.committed &&
+      sinkPlaying &&
+      RESPONSE_STARTERS.some(
+        ({ id, text }) => id === opening.entry.id && text === opening.entry.text,
+      ) &&
+      ["eleven_flash_v2_5", "eleven_v4", "eleven_v4_turbo"].includes(clip?.modelId) &&
+      /^[a-f0-9]{64}$/u.test(clip.voiceFingerprint ?? "")
+        ? [opening.entry.id, clip.modelId, clip.voiceFingerprint].join(":")
+        : null;
+    // Never retry authorization, plan, or quota denials, or audio that
+    // already contains a generated part of the reply.
     recoverableFailure =
-      !realAudioReady &&
-      !opening?.committed &&
-      ["speech_unavailable", "speech_playback_failed"].includes(code);
+      resolveFirstAudio !== null &&
+      (!opening?.committed || resume !== null) &&
+      ["speech_unavailable", "speech_playback_failed", "speech_invalid_pcm"].includes(code);
+    recoveryStarter = recoverableFailure ? resume : null;
     stop(false);
     onState("error", code);
+  };
+
+  const confirmGeneratedAudio = () => {
+    if (!resolveFirstAudio) return;
+    clearTimer(firstAudioTimer);
+    firstAudioTimer = null;
+    resolveFirstAudio(true);
+    resolveFirstAudio = null;
   };
 
   const markSubstantive = () => {
@@ -201,7 +224,7 @@ export function createStreamingVoicePlayback({
         starterFailed = true;
         wroteAnything = false;
         // The wait is silent again, so a waiting clip may cover it after all.
-        if (!realAudioReady) {
+        if (!receivedAudioBytes) {
           policy.reopen?.();
           arm();
         }
@@ -209,11 +232,18 @@ export function createStreamingVoicePlayback({
     return true;
   };
 
-  const write = (bytes, pcm = false) => {
+  const write = (bytes, pcm, first) => {
     const epoch = controller;
     const target = sink;
     writeChain = writeChain.then(() => {
       if (!live || controller !== epoch) return;
+      if (first) {
+        target.expectGeneratedAudio?.((delayMs) => {
+          if (!live || controller !== epoch) return;
+          if (opening?.committed) tracker?.stage("continuationScheduled", delayMs);
+          confirmGeneratedAudio();
+        });
+      }
       return pcm ? target.writePcm(bytes) : target.write(bytes);
     });
     return writeChain;
@@ -242,13 +272,7 @@ export function createStreamingVoicePlayback({
         if (!live || controller !== epoch) return;
         if (item.skip) {
           // The first sentence was only the opening, and it is already playing.
-          realAudioReady = true;
-          if (resolveFirstAudio) {
-            clearTimer(firstAudioTimer);
-            firstAudioTimer = null;
-            resolveFirstAudio(true);
-            resolveFirstAudio = null;
-          }
+          // Wait for the generated continuation to confirm the reply.
           nextWrite++;
           continue;
         }
@@ -327,14 +351,9 @@ export function createStreamingVoicePlayback({
           });
           await writeChain;
           if (!live || controller !== epoch) return;
-          realAudioReady = true;
+          receivedAudioBytes = true;
           wroteAnything = true;
-          if (resolveFirstAudio) {
-            clearTimer(firstAudioTimer);
-            firstAudioTimer = null;
-            resolveFirstAudio(true);
-            resolveFirstAudio = null;
-          }
+          confirmGeneratedAudio();
           markSubstantive();
           nextWrite++;
           continue;
@@ -353,8 +372,9 @@ export function createStreamingVoicePlayback({
           if (!value.byteLength) continue;
           // A signed segment is only text authorization. TTS/network latency
           // can still leave the user waiting; suppress fillers on actual audio.
-          if (!realAudioReady) {
-            realAudioReady = true;
+          const first = !receivedAudioBytes;
+          if (first) {
+            receivedAudioBytes = true;
             policy.realSpeechStarted();
             clearTimer(timer);
             timer = null;
@@ -365,14 +385,11 @@ export function createStreamingVoicePlayback({
             }
           }
           if (!wroteAnything) wroteAnything = true;
-          await write(value, pcm);
+          await write(value, pcm, first);
           if (!live || controller !== epoch) return;
-          if (resolveFirstAudio) {
-            clearTimer(firstAudioTimer);
-            firstAudioTimer = null;
-            resolveFirstAudio(true);
-            resolveFirstAudio = null;
-          }
+          // Legacy sinks do not expose decoded samples. Web Audio confirms
+          // separately, after it schedules the first non-silent generated sample.
+          if (!sink.expectGeneratedAudio) confirmGeneratedAudio();
           if (nextWrite === 0) markSubstantive();
         }
         if (!total) throw new Error("speech_unavailable");
@@ -557,7 +574,7 @@ export function createStreamingVoicePlayback({
   const fireAcknowledgment = async () => {
     timer = null;
     const kind = policy.due();
-    if (!kind || !live || realAudioReady || !ackCache) return;
+    if (!kind || !live || receivedAudioBytes || !ackCache) return;
     if (openingAwaitsResponse()) {
       commitOpening();
       return;
@@ -569,7 +586,7 @@ export function createStreamingVoicePlayback({
       return;
     }
     // Real audio may have arrived while the clip loaded; then skip it.
-    if (!clip || !live || controller !== epoch || realAudioReady || wroteAnything) return;
+    if (!clip || !live || controller !== epoch || receivedAudioBytes || wroteAnything) return;
     acknowledgmentText = typeof clip.text === "string" ? clip.text : null;
     wroteAnything = true;
     ackDurationMs = clip.durationMs;
@@ -593,6 +610,10 @@ export function createStreamingVoicePlayback({
   const stop = (silent = true) => {
     const was = live;
     live = false;
+    if (silent) {
+      recoverableFailure = false;
+      recoveryStarter = null;
+    }
     clearTimer(firstAudioTimer);
     firstAudioTimer = null;
     clearTimer(drainTimer);
@@ -623,6 +644,7 @@ export function createStreamingVoicePlayback({
       controller = new AbortController();
       live = true;
       recoverableFailure = false;
+      recoveryStarter = null;
       firstAudio = new Promise((resolve) => {
         resolveFirstAudio = resolve;
       });
@@ -639,7 +661,7 @@ export function createStreamingVoicePlayback({
       acknowledgmentText = null;
       acknowledgmentReported = false;
       realDispatched = false;
-      realAudioReady = false;
+      receivedAudioBytes = false;
       substantiveMarked = false;
       sinkPlaying = false;
       audibleDelayMs = 0;
@@ -667,6 +689,8 @@ export function createStreamingVoicePlayback({
         onEnded: () => {
           if (!live) return;
           const acknowledgmentOnly = drainAck !== null;
+          if (!acknowledgmentOnly && segments.length && resolveFirstAudio)
+            return fail("speech_playback_failed");
           stop(false);
           onState("idle");
           if (!acknowledgmentOnly) onEnded();
@@ -674,7 +698,8 @@ export function createStreamingVoicePlayback({
         onError: () => fail("speech_playback_failed"),
         onJoin: (gapMs, delayMs) => {
           if (!live || !opening?.committed) return;
-          if (Number.isFinite(delayMs)) tracker?.stage("continuationScheduled", delayMs);
+          if (!sink?.expectGeneratedAudio && Number.isFinite(delayMs))
+            tracker?.stage("continuationScheduled", delayMs);
           tracker?.measure("openingGap", gapMs);
           onOpening({ mode: opening.commitAt ?? "segment", gapMs });
         },
@@ -736,7 +761,7 @@ export function createStreamingVoicePlayback({
     /** A search or extended-reasoning delay was detected for this turn. */
     delay(kind) {
       policy.reason(kind);
-      if (live && timer && !realAudioReady) arm();
+      if (live && timer && !receivedAudioBytes) arm();
     },
     /** One signed segment from the chat stream; speaks as soon as bytes arrive. */
     segment({ chatId, messageId, index, text, receipt }) {
@@ -744,7 +769,7 @@ export function createStreamingVoicePlayback({
       if (!realDispatched) {
         realDispatched = true;
         tracker?.stage("firstSegment");
-        if (timer && !realAudioReady) arm();
+        if (timer && !receivedAudioBytes) arm();
       }
       const item = { chatId, messageId, index, text, receipt, response: null, reader: null };
       segments[index] = item;
@@ -778,6 +803,10 @@ export function createStreamingVoicePlayback({
       if (!live) return false;
       closed = true;
       if (!segments.length) {
+        if (opening?.committed) {
+          fail("speech_unavailable");
+          return false;
+        }
         // An acknowledgment is not the answer. Stop it and let the caller
         // synthesize the authenticated complete reply instead.
         stop(false);
@@ -793,13 +822,16 @@ export function createStreamingVoicePlayback({
       if (live && resolveFirstAudio && firstAudioTimer === null) {
         firstAudioTimer = setTimer(() => {
           if (live && resolveFirstAudio)
-            fail(realAudioReady ? "speech_playback_failed" : "speech_unavailable");
+            fail(receivedAudioBytes ? "speech_playback_failed" : "speech_unavailable");
         }, 15000);
       }
       return firstAudio;
     },
     get recoverableFailure() {
       return recoverableFailure;
+    },
+    get recoveryStarter() {
+      return recoveryStarter;
     },
     stop: () => stop(true),
     /** The user spoke over Kova: stop now and record how long silencing took. */

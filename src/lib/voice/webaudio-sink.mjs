@@ -69,6 +69,7 @@ export function createWebAudioSegmentSink({
   let decoding = Promise.resolve();
   let nextStart = 0;
   let firstStart = null;
+  let generatedOnset = null;
   // The wait clip and reply share a clock. The reply must be scheduled AND
   // the waiting source must have finished, in either order, before reporting it.
   let afterWait = null;
@@ -173,7 +174,7 @@ export function createWebAudioSegmentSink({
     // The start of a buffer can be silent. Count the first audible sample,
     // including device latency, even if it lands in a later PCM block.
     let onset = 0;
-    if ((!started || afterWait?.start === null) && audio.sampleRate > 0) {
+    if ((!started || afterWait?.start === null || generatedOnset) && audio.sampleRate > 0) {
       const samples = audio.getChannelData(0);
       const index = samples.findIndex((value) => Math.abs(value) > 100 / 32768);
       onset = index < 0 ? null : index / audio.sampleRate;
@@ -198,6 +199,11 @@ export function createWebAudioSegmentSink({
       finishIfDone();
     };
     source.start(startAt);
+    if (generatedOnset && onset !== null) {
+      const notify = generatedOnset;
+      generatedOnset = null;
+      notify(audibleDelayMs(startAt + onset));
+    }
     if (afterWait && afterWait.start === null && onset !== null) {
       afterWait.start = startAt + onset;
       reportReply();
@@ -322,6 +328,13 @@ export function createWebAudioSegmentSink({
       signal.throwIfAborted();
       if (disposed || failed) throw new Error("speech_playback_failed");
       await scheduleAudio(joined);
+    },
+    expectGeneratedAudio(notify) {
+      // Queue this boundary after any waiting clip or recorded opening. Only
+      // a non-silent sample scheduled beyond it can confirm the generated reply.
+      decoding = decoding.then(() => {
+        if (!disposed && !failed && !signal.aborted) generatedOnset = notify;
+      });
     },
     afterAcknowledgment(notify) {
       // Insert the boundary behind the MP3 decode, ahead of all answer blocks.

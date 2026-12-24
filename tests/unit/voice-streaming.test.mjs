@@ -236,6 +236,53 @@ test("signed whole-reply fallback uses the configured live ElevenLabs model", as
   assert.match(f.calls.provider[0][0], /model_id=eleven_v4_turbo&output_format=mp3_44100_128$/);
 });
 
+test("signed Turbo recovery speaks only the continuation of the exact recorded opening", async () => {
+  const text = "So, basically, forty two. That is the result.";
+  const body = {
+    ownerId: owner,
+    chatId: identity.chatId,
+    messageId: identity.messageId,
+    mode: "live-reply",
+    text,
+    contentSha256: digest(text),
+    voiceModelReceipt: issueVoiceModelReceipt(policy, { ...identity, content: text }),
+  };
+  const recording = "starter-01:eleven_v4_turbo:" + digest("mockVoice");
+  const resume = (input, header) => {
+    const request = post(input);
+    request.headers.set("X-Kova-Voice-Resume", header);
+    return request;
+  };
+  const { handler, calls } = fixture({ streamModelId: "eleven_v4_turbo" });
+  for (const wrong of [
+    "",
+    recording.replace("01:", "02:"),
+    recording.replace("v4_turbo", "v4"),
+    "starter-01:eleven_v4_turbo:" + digest("other"),
+  ])
+    assert.equal((await handler(resume(body, wrong))).status, 400);
+  assert.equal((await handler(resume(segmentBody(0, text), recording))).status, 400);
+  const ambiguous = resume(body, recording);
+  ambiguous.headers.set("X-Kova-Voice-Starter", recording);
+  assert.equal((await handler(ambiguous)).status, 400);
+  const edited = text + " Added.";
+  assert.equal(
+    (await handler(resume({ ...body, text: edited, contentSha256: digest(edited) }, recording)))
+      .status,
+    403,
+  );
+  assert.equal(calls.provider.length, 0);
+  assert.equal(calls.quota, 0);
+  const response = await handler(resume(body, recording));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-Kova-Speech-Starter"), "starter-01");
+  assert.equal(response.headers.get("X-Kova-Speech-Model"), "eleven_v4_turbo");
+  await response.arrayBuffer();
+  assert.equal(calls.quota, 1);
+  assert.equal(calls.provider.length, 1);
+  assert.equal(calls.provider[0][1].frames[1].inputs[0].text, "forty two. That is the result.");
+});
+
 test("tampered text, replayed segments, forged receipts and an exhausted quota never reach the provider", async () => {
   const f = fixture();
   const good = segmentBody(0, "Sure, here is the plan.");

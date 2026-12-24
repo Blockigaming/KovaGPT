@@ -274,24 +274,6 @@ export function createSpeechHandler({
       }
       if (liveReply && (typeof saved.voiceModelReceipt !== "string" || !saved.voiceModelReceipt))
         throw fail("speech_model_not_eligible", 403);
-      // A starter is only a rendering choice for an already authorized exact
-      // first segment. A missing/stale cache or model/voice mismatch keeps
-      // the complete original text on the provider path. The continuation can
-      // stream as PCM, so the browser plays the recorded opening while the rest
-      // of the sentence is still being synthesized. A short remainder is
-      // accepted only when the browser names that exact recording, because it
-      // may already be playing and the full text would repeat the opening.
-      const starterHeader = request.headers.get("X-Kova-Voice-Starter");
-      const opening =
-        liveSegment && input.segmentIndex === 0
-          ? matchResponseStarter(text, { minRemainder: starterHeader ? 1 : 12 })
-          : null;
-      const fingerprint = createHash("sha256").update(settings.voiceId).digest("hex");
-      const selectedStarter =
-        opening && starterHeader === [opening.entry.id, modelId, fingerprint].join(":")
-          ? opening
-          : null;
-      const providerText = selectedStarter?.remainder ?? text;
       const policy = modelPolicy?.();
       // Older saved replies predate model receipts. Ownership, exact saved text,
       // session revalidation, and paid-provider rate limits apply to every reply.
@@ -306,6 +288,25 @@ export function createSpeechHandler({
         })
       )
         throw fail("speech_model_not_eligible", 403);
+      // Verify the entire signed text first. A normal segment can use a cached
+      // opening if it matches. Recovery after an audible opening MUST match it
+      // or stop before charging: replaying the full reply would repeat it.
+      const resume = request.headers.get("X-Kova-Voice-Resume");
+      const starter = request.headers.get("X-Kova-Voice-Starter");
+      if (resume !== null && (!liveReply || starter !== null))
+        throw fail("speech_invalid_request", 400);
+      const recording = resume ?? starter;
+      const opening =
+        (liveSegment && input.segmentIndex === 0) || resume !== null
+          ? matchResponseStarter(text, { minRemainder: recording ? 1 : 12 })
+          : null;
+      const fingerprint = createHash("sha256").update(settings.voiceId).digest("hex");
+      const selectedStarter =
+        opening && recording === [opening.entry.id, modelId, fingerprint].join(":")
+          ? opening
+          : null;
+      if (resume !== null && !selectedStarter) throw fail("speech_invalid_request", 400);
+      const providerText = selectedStarter?.remainder ?? text;
       const chargeAdmission = async () => {
         for (const bucket of [
           {

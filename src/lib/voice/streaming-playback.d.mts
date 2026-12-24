@@ -11,6 +11,7 @@ export function createStreamingVoicePlayback(options: {
     onError: () => void;
     onJoin?: (gapMs: number, delayMs?: number) => void;
   }) => {
+    expectGeneratedAudio?(notify: (delayMs: number) => void): void;
     afterAcknowledgment?(notify: (delayMs: number) => void): void;
     write(bytes: Uint8Array): Promise<void>;
     writePcm?(bytes: Uint8Array): Promise<void>;
@@ -68,6 +69,7 @@ export function createStreamingVoicePlayback(options: {
   finish(): boolean;
   waitForFirstAudio(): Promise<boolean>;
   readonly recoverableFailure: boolean;
+  readonly recoveryStarter: string | null;
   stop(): void;
   interrupt(): void;
   readonly active: boolean;

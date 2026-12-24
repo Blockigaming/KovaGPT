@@ -690,6 +690,77 @@ test("verified legacy mode migrates once and an edited local draft still fails c
   await assert.rejects(restoreChatHistoryState(state, OWNER), /unavailable/);
 });
 
+async function pendingLegacySave() {
+  const base = await applyChatHistoryPage(await loaded(), page([row(chat(), 3)]));
+  const state = await updateChatHistoryList(base, [chat("chat", "pending")], false);
+  const r = state.records.chat;
+  r.local.mode = "pro";
+  r.localHash = await chatHistoryHash(r.local);
+  return captureChatHistoryRequest(state, nextChatHistoryRequest(state));
+}
+
+test("a pending legacy save migrates once and retries with the original mutation and revision", async () => {
+  const stored = await pendingLegacySave();
+  const original = stored.records.chat.request;
+  const restored = await restoreChatHistoryState(stored, OWNER);
+  const reloaded = await restoreChatHistoryState(structuredClone(restored), OWNER);
+  const ready = await applyChatHistoryPage(
+    reloaded,
+    page([], { nextCursor: 1, currentVersion: 1 }),
+  );
+  const retry = nextChatHistoryRequest(ready);
+  assert.equal(original.payload.mode, "pro");
+  assert.equal(ready.records.chat.local.mode, "max");
+  assert.deepEqual(retry, {
+    ...original,
+    payload: { ...original.payload, mode: "max" },
+    hash: await chatHistoryHash(ready.records.chat.local),
+  });
+  assert.equal(retry.expectedRevision, 3);
+  const saved = await applyChatHistoryPage(
+    ready,
+    page([row(original.payload, 4, 2, retry.mutationId)]),
+  );
+  assert.equal(saved.records.chat.dirty, false);
+  assert.equal(nextChatHistoryRequest(saved), null);
+});
+
+test("recovering an older pending save cannot replace a more recent edit", async () => {
+  const stored = await updateChatHistoryList(
+    await pendingLegacySave(),
+    [chat("chat", "newer")],
+    false,
+  );
+  const restored = await restoreChatHistoryState(stored, OWNER);
+  const request = restored.records.chat.request;
+  assert.equal(request.payload.messages[0].content, "pending");
+  assert.equal(request.hash, await chatHistoryHash(request.payload));
+  const saved = await applyChatHistoryPage(
+    restored,
+    page([row(request.payload, 4, 2, request.mutationId)]),
+  );
+  assert.equal(saved.records.chat.dirty, true);
+  const next = nextChatHistoryRequest(saved);
+  assert.equal(next.expectedRevision, 4);
+  assert.equal(next.payload.messages[0].content, "newer");
+  assert.notEqual(next.mutationId, request.mutationId);
+});
+
+test("a changed pending payload or archive flag is rejected even with an intact local draft", async () => {
+  const stored = await pendingLegacySave();
+  for (const change of [{ title: "edited" }, { id: "other" }]) {
+    const request = stored.records.chat.request;
+    const changed = { ...request, payload: { ...request.payload, ...change } };
+    if (change.id) changed.hash = await chatHistoryHash(changed.payload);
+    await assert.rejects(
+      restoreChatHistoryState(captureChatHistoryRequest(stored, changed), OWNER),
+      /unavailable/,
+    );
+  }
+  stored.records.chat.request.archived = true;
+  await assert.rejects(restoreChatHistoryState(stored, OWNER), /unavailable/);
+});
+
 test("restore repairs only confirmed cloud rows and keeps a pending local edit intact", async () => {
   const base = await applyChatHistoryPage(await loaded(), page([row(chat())]));
   const stored = await updateChatHistoryList(base, [chat(), chat("draft", "private draft")], false);

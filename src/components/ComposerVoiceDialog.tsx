@@ -1094,8 +1094,8 @@ export function ComposerVoiceDialog({
         if (!isCurrent(scope) || controller.signal.aborted || !voiceSessionActive.current) return;
       }
       if (streaming?.playback.finish()) {
-        // A segment receipt alone is not audio. Wait for the first actual bytes
-        // or failure so a late transport failure can still use the signed reply.
+        // Web Audio confirms the first non-silent generated sample it schedules.
+        // Keep the signed reply available if the stream fails before that point.
         const hasAudio = await streaming.playback.waitForFirstAudio();
         if (!isCurrent(scope) || controller.signal.aborted || !voiceSessionActive.current) return;
         if (hasAudio) {
@@ -1104,6 +1104,11 @@ export function ComposerVoiceDialog({
         }
         if (!streaming.playback.recoverableFailure) return;
       }
+      if (!isCurrent(scope) || controller.signal.aborted || !voiceSessionActive.current) return;
+      const recoveryStarter =
+        realtime && streaming?.playback.recoverableFailure
+          ? streaming.playback.recoveryStarter
+          : null;
       // Stop the acknowledgment's monitor before starting the fallback.
       // It must never interrupt or restart listening during the actual reply.
       if (streaming) {
@@ -1123,7 +1128,26 @@ export function ComposerVoiceDialog({
         typeof window !== "undefined" &&
         (typeof window.AudioContext !== "undefined" || "webkitAudioContext" in window);
       const playback = createSpeechPlayback({
-        fetchImpl: authFetch,
+        // Keep the complete text and its receipt intact. Only the server
+        // may trim the matching recorded opening from this one live reply.
+        fetchImpl: recoveryStarter
+          ? async (input, init) => {
+              const headers = new Headers(init?.headers);
+              headers.set("X-Kova-Voice-Resume", recoveryStarter);
+              const response = await authFetch(input, { ...init, headers });
+              const [starter, model] = recoveryStarter.split(":");
+              if (
+                response.ok &&
+                (response.headers.get("X-Kova-Speech-Starter") !== starter ||
+                  response.headers.get("X-Kova-Speech-Model") !== model)
+              ) {
+                // A stale server may have ignored the resume request.
+                void response.body?.cancel().catch(() => undefined);
+                throw new Error("speech_unavailable");
+              }
+              return response;
+            }
+          : authFetch,
         createSink: (options) =>
           (useWebAudio ? createWebAudioSegmentSink : createReadAloudSpeechSink)({
             ...options,

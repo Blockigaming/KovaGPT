@@ -59,7 +59,11 @@ type Reply = { text: string; delayMs?: number; speechMs?: number };
 type ChatCall = { text: string; opening: string | null; chatId: string; messageId: string };
 type SpeechCall = { body: Record<string, unknown>; headers: Record<string, string> };
 
-async function installVoice(page: Page, options: { starters?: boolean } = {}) {
+async function installVoice(
+  page: Page,
+  options: { starters?: boolean; truncatedTurbo?: boolean } = {},
+) {
+  const modelId = options.truncatedTurbo ? "eleven_v4_turbo" : STARTER_MODEL;
   const sockets: { ws: WebSocketRoute; url: URL; chunks: number }[] = [];
   const replies: Reply[] = [];
   const chats: ChatCall[] = [];
@@ -253,7 +257,7 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
             voices: [{ id: VOICE, label: "Jessica", available: true }],
             defaultVoiceId: VOICE,
             // Like /api/voice: the live model and each usable voice's hash.
-            speech: { modelId: STARTER_MODEL, voices: [{ id: VOICE, fingerprint: FINGERPRINT }] },
+            speech: { modelId, voices: [{ id: VOICE, fingerprint: FINGERPRINT }] },
           },
         })
       : route.fulfill({ json: { token: TOKEN } }),
@@ -305,16 +309,31 @@ async function installVoice(page: Page, options: { starters?: boolean } = {}) {
     const ms = chat?.speechMs ?? 500;
     // Like /api/speech: every live segment names the server's model and voice
     // fingerprint, and a starter is honored only for this exact recording.
-    const requested = headers["x-kova-voice-starter"];
+    const requested =
+      body.mode === "live-reply" ? headers["x-kova-voice-resume"] : headers["x-kova-voice-starter"];
     const starter =
-      requested && requested.split(":")[1] === STARTER_MODEL && requested.endsWith(FINGERPRINT)
+      requested && requested.split(":")[1] === modelId && requested.endsWith(FINGERPRINT)
         ? requested.split(":")
         : undefined;
     const extra: Record<string, string> = {
-      "X-Kova-Speech-Model": STARTER_MODEL,
+      "X-Kova-Speech-Model": modelId,
       "X-Kova-Speech-Voice": FINGERPRINT,
       ...(starter ? { "X-Kova-Speech-Starter": starter[0] } : {}),
     };
+    // Simulate a truncated 16-bit sample. Only the complete, independently
+    // authorized reply can produce playable audio for this turn.
+    if (options.truncatedTurbo) {
+      const segment = body.mode === "live-segment";
+      return route.fulfill({
+        status: 200,
+        headers: {
+          "Content-Type": segment ? "audio/pcm" : "audio/mpeg",
+          "Cache-Control": "no-store",
+          ...extra,
+        },
+        body: segment ? Buffer.from([0]) : MOCK_CONTINUATION,
+      });
+    }
     if (!starter || headers.accept === "audio/pcm")
       return route.fulfill({
         status: 200,
@@ -742,6 +761,45 @@ for (const theme of ["light", "dark"] as const) {
       await page.screenshot({ path: info.outputPath(`voice-direct-${theme}.png`) });
     });
 
+    for (const withOpening of [false, true]) {
+      test(`an incomplete Turbo sample recovers once ${withOpening ? "after a recorded opening" : "on a direct answer"} and resumes listening`, async ({
+        page,
+      }) => {
+        await fixture(page, theme);
+        const voice = await installVoice(page, { truncatedTurbo: true });
+        await page.goto("/");
+        await waitForKovaHydration(page);
+        await voice.start();
+        const answer = "The answer is forty two.";
+        voice.reply({ text: answer });
+        await voice.say(withOpening ? "What is six times seven?" : "What is 6 times 7?");
+        await expect.poll(() => voice.speech.length, { timeout: 10_000 }).toBe(2);
+        await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
+        await expect(voice.status).toHaveText("Listening…");
+        expect(voice.chats).toHaveLength(1);
+        expect(voice.speech.map(({ body }) => body.mode)).toEqual(["live-segment", "live-reply"]);
+        const opening = RESPONSE_STARTERS.find((entry) => entry.id === voice.chats[0].opening);
+        const resume = voice.speech[1].headers["x-kova-voice-resume"];
+        if (withOpening) {
+          expect(opening).toBeDefined();
+          expect(resume).toBe(`${opening!.id}:eleven_v4_turbo:${FINGERPRINT}`);
+          expect(voice.speech[0].headers["x-kova-voice-starter"]).toBe(resume);
+        } else {
+          expect(voice.chats[0].opening).toBeNull();
+          expect(resume).toBeUndefined();
+        }
+        const text = opening ? `${opening.text} ${answer}` : answer;
+        expect(voice.speech[1].body).toMatchObject({
+          ownerId: owner,
+          chatId: voice.chats[0].chatId,
+          messageId: voice.chats[0].messageId,
+          voiceModelReceipt: RECEIPT,
+          voiceId: VOICE,
+          contentSha256: sha256(text),
+          text,
+        });
+      });
+    }
     test("explanations open with a recorded starter that joins the streamed answer", async ({
       page,
     }, info) => {

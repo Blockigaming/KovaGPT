@@ -40,6 +40,17 @@ function checkCapacity(records) {
     if (bytes > 150 * 1024 * 1024) throw new Error("chat_history_device_capacity");
   }
 }
+// The snapshot captured for a retry can predate the current draft. Validate
+// each independently, including the original shape written by older clients.
+async function restorePayload(raw, archived, storedHash, ownerId, id) {
+  const payload = raw === null ? null : normalizeChatHistory(raw, ownerId);
+  if (payload && payload.id !== id) throw new Error("chat_history_device_unavailable");
+  const hash = await chatHistoryHash(payload, archived);
+  if (hash !== storedHash && (await chatHistoryHash(raw, archived)) !== storedHash)
+    throw new Error("chat_history_device_unavailable");
+  return { payload, hash };
+}
+
 /** Validate durable cache content before it can render or become an upload. */
 export async function restoreChatHistoryState(stored, ownerId) {
   if (
@@ -68,16 +79,13 @@ export async function restoreChatHistoryState(stored, ownerId) {
       (row.serverHash !== null && !/^[a-f0-9]{64}$/u.test(row.serverHash))
     )
       throw new Error("chat_history_device_unavailable");
-    const local = row.local === null ? null : normalizeChatHistory(row.local, ownerId);
-    if (local && local.id !== id) throw new Error("chat_history_device_unavailable");
-    const localHash = await chatHistoryHash(local, row.archived);
-    // Older clients hashed their own canonical shape (e.g. mode "pro").
-    // Verify the original bytes before migrating, never accept an edited body.
-    if (
-      localHash !== row.localHash &&
-      (await chatHistoryHash(row.local, row.archived)) !== row.localHash
-    )
-      throw new Error("chat_history_device_unavailable");
+    const { payload: local, hash: localHash } = await restorePayload(
+      row.local,
+      row.archived,
+      row.localHash,
+      ownerId,
+      id,
+    );
     let request = null,
       conflict = null;
     if (row.request) {
@@ -91,13 +99,15 @@ export async function restoreChatHistoryState(stored, ownerId) {
         typeof request.archived !== "boolean"
       )
         throw new Error("chat_history_device_unavailable");
-      request.payload =
-        request.payload === null ? null : normalizeChatHistory(request.payload, ownerId);
-      if (
-        (request.payload && request.payload.id !== id) ||
-        request.hash !== (await chatHistoryHash(request.payload, request.archived))
-      )
-        throw new Error("chat_history_device_unavailable");
+      const restored = await restorePayload(
+        request.payload,
+        request.archived,
+        request.hash,
+        ownerId,
+        id,
+      );
+      request.payload = restored.payload;
+      request.hash = restored.hash;
     }
     if (row.conflict) {
       conflict = {

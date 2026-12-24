@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createStreamingVoicePlayback } from "../../src/lib/voice/streaming-playback.mjs";
+import { createVoiceLatencyTracker } from "../../src/lib/voice/voice-latency.mjs";
 let instance = 0;
 // A fresh module instance per test so the shared AudioContext starts clean.
 const load = () => import(`../../src/lib/voice/webaudio-sink.mjs?case=${++instance}`);
@@ -73,6 +75,178 @@ const events = () => {
   };
 };
 const settle = () => new Promise((r) => setTimeout(r, 5));
+
+// Exercise the handoff between HTTP, the streaming player and real sink logic.
+// The AudioContext and network are the only simulated parts of this path.
+async function streamingTurn({ acknowledge = false, starter = null, status = 200 } = {}) {
+  const { createWebAudioSegmentSink } = await load();
+  const { sources } = installAudio();
+  const tracker = createVoiceLatencyTracker();
+  const requested = Promise.withResolvers();
+  const waiting = Promise.withResolvers();
+  const playing = Promise.withResolvers();
+  const states = [];
+  let fireTimer;
+  const playback = createStreamingVoicePlayback({
+    ownerId: "owner",
+    voiceId: "jessica",
+    createSink: createWebAudioSegmentSink,
+    tracker,
+    setTimer: (fn) => (fireTimer = fn),
+    clearTimer: () => {},
+    ackCache: {
+      get: async () => ({ bytes: new Uint8Array(100), durationMs: 1500, text: "One moment." }),
+    },
+    onAcknowledgment: waiting.resolve,
+    onState: (state) => {
+      states.push(state);
+      if (state === "playing") playing.resolve();
+    },
+    onEnded: () => states.push("ended"),
+    fetchImpl: async () =>
+      new Response(new ReadableStream({ start: requested.resolve }), {
+        status,
+        headers: { "Content-Type": "audio/pcm; rate=24000" },
+      }),
+  });
+  playback.begin();
+  if (acknowledge) {
+    playback.delay("search");
+    fireTimer();
+    assert.equal(await waiting.promise, "One moment.");
+    sources[0].onended();
+  }
+  const ids = { chatId: "c", messageId: "m", receipt: "r" };
+  if (starter) {
+    globalThis.AudioContext.prototype.decodeAudioData = function (_bytes, ok) {
+      const audio = this.createBuffer(1, 4800, 24000);
+      audio.getChannelData(0).fill(0.25);
+      ok(audio);
+    };
+    playback.plan({
+      kind: "starter",
+      opening: {
+        entry: { id: "starter-01", text: "So, basically," },
+        clip: { bytes: new Uint8Array([1]), ...starter },
+        commitAt: "begin",
+      },
+    });
+    await playing.promise;
+    playback.segment({ ...ids, index: 0, text: "So, basically, ..." });
+  }
+  playback.segment({ ...ids, index: starter ? 1 : 0, text: "An answer." });
+  assert.equal(playback.finish(), true);
+  const first = playback.waitForFirstAudio();
+  return { playback, channel: await requested.promise, sources, states, tracker, first };
+}
+
+for (const ending of ["disconnect", "EOF"]) {
+  test(
+    "a partial PCM sample followed by " + ending + " permits signed whole-reply recovery",
+    async () => {
+      const { playback, channel, sources, first, tracker } = await streamingTurn();
+      channel.enqueue(new Uint8Array([0]));
+      await settle();
+      assert.ok(Number.isFinite(tracker.currentTurn().firstAudioBytes));
+      assert.equal(sources.length, 0);
+      if (ending === "disconnect") channel.error(new Error("disconnected"));
+      else channel.close();
+      assert.equal(await first, false);
+      assert.equal(playback.recoverableFailure, true);
+    },
+  );
+}
+
+test("a skipped recorded opening cannot confirm generated speech or replay on failure", async () => {
+  const { playback, channel, sources, first, tracker } = await streamingTurn({ starter: {} });
+  channel.enqueue(new Uint8Array(14400));
+  await settle();
+  assert.ok(Number.isFinite(tracker.currentTurn().firstAudioBytes));
+  assert.equal(tracker.currentTurn().continuationScheduled, undefined);
+  assert.ok(sources.length > 1, "silent continuation reached the sink");
+  channel.error(new Error("disconnected"));
+  assert.equal(await first, false);
+  assert.equal(playback.recoverableFailure, false, "the opening must not be repeated");
+  assert.equal(playback.recoveryStarter, null);
+});
+
+const verifiedStarter = { modelId: "eleven_v4_turbo", voiceFingerprint: "b".repeat(64) };
+
+test("a truncated continuation can resume only after the exact verified recording", async () => {
+  const { playback, channel, first, sources } = await streamingTurn({ starter: verifiedStarter });
+  channel.enqueue(new Uint8Array([0]));
+  channel.close();
+  assert.equal(await first, false);
+  assert.equal(sources.length, 1, "only the opening was scheduled");
+  assert.equal(playback.recoverableFailure, true);
+  assert.equal(playback.recoveryStarter, "starter-01:eleven_v4_turbo:" + "b".repeat(64));
+  playback.begin();
+  assert.equal(playback.recoveryStarter, null);
+  assert.equal(playback.recoverableFailure, false);
+  playback.stop();
+});
+
+test("a verified opening cannot bypass authorization, plan or quota denials", async () => {
+  for (const status of [401, 403, 409, 429, 503]) {
+    const { playback, first } = await streamingTurn({ starter: verifiedStarter, status });
+    assert.equal(await first, false);
+    assert.equal(playback.recoverableFailure, false, String(status));
+    assert.equal(playback.recoveryStarter, null);
+  }
+});
+
+test("stopping or speaking over a verified opening invalidates recovery", async () => {
+  for (const action of ["stop", "interrupt"]) {
+    const { playback, first } = await streamingTurn({ starter: verifiedStarter });
+    playback[action]();
+    assert.equal(await first, false);
+    assert.equal(playback.recoverableFailure, false);
+    assert.equal(playback.recoveryStarter, null);
+  }
+});
+
+test("a late failure after generated speech cannot replay the continuation", async () => {
+  const { playback, channel, first, tracker } = await streamingTurn({ starter: verifiedStarter });
+  channel.enqueue(new Uint8Array(1920).fill(16));
+  assert.equal(await first, true);
+  assert.ok(Number.isFinite(tracker.currentTurn().continuationScheduled));
+  channel.error(new Error("late disconnect"));
+  await settle();
+  assert.equal(playback.active, false);
+  assert.equal(playback.recoverableFailure, false);
+  assert.equal(playback.recoveryStarter, null);
+});
+
+test("a waiting clip followed only by silent PCM cannot complete a generated reply", async () => {
+  const { playback, channel, sources, states, first, tracker } = await streamingTurn({
+    acknowledge: true,
+  });
+  channel.enqueue(new Uint8Array(1920));
+  channel.close();
+  await settle();
+  sources[1].onended();
+  assert.equal(await first, false);
+  assert.equal(playback.recoverableFailure, true);
+  assert.deepEqual(states, ["loading", "playing", "error"]);
+  assert.equal(tracker.currentTurn().firstSubstantive, undefined);
+});
+
+test("non-silent PCM confirms playback before stream end and prevents a second reply", async () => {
+  const { playback, channel, sources, first, tracker } = await streamingTurn({ acknowledge: true });
+  let ready = false;
+  void first.then((ok) => (ready = ok));
+  channel.enqueue(new Uint8Array(1920));
+  await settle();
+  assert.equal(ready, false);
+  channel.enqueue(new Uint8Array(3840).fill(16));
+  await settle();
+  assert.equal(ready, true);
+  assert.equal(sources.length, 3);
+  assert.ok(Number.isFinite(tracker.currentTurn().firstSubstantive));
+  channel.error(new Error("late disconnect"));
+  await settle();
+  assert.equal(playback.recoverableFailure, false);
+});
 
 test("Web Audio is used wherever the browser has it, including iPhones with no MP3 MediaSource", async () => {
   const { supportsStreamingMp3, supportsWebAudio } = await load();
