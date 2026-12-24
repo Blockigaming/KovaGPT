@@ -157,25 +157,20 @@ function mountComputer(ipc) {
       live = null;
       host.dispatchEvent(new CustomEvent("kova-computer-result", { detail: text }));
     }
-    const stop = () =>
-      button("Stop", async () => {
-        await invoke("stop");
-        finish("Computer Use stopped.");
-      });
     function step(data) {
       if (live !== item) return;
       title.textContent = data.title;
       detail.textContent = data.detail || "";
-      row.replaceChildren(stop());
+      row.replaceChildren();
       if (data.id) {
-        const reply = async (allow) => {
-          row.replaceChildren(stop());
-          await invoke("reply", { id: data.id, allow });
+        const reply = async (allow, remember = false) => {
+          row.replaceChildren();
+          await invoke("reply", { id: data.id, allow, remember });
         };
         row.replaceChildren(
           button("Allow once", () => reply(true), true),
           button("Don’t allow", () => reply(false)),
-          stop(),
+          ...(data.canRemember ? [button("Always Allow", () => reply(true, true))] : []),
         );
       }
     }
@@ -244,7 +239,7 @@ function mountComputer(ipc) {
         start.disabled = false;
       }
     });
-    row.append(start, choose, stop());
+    row.append(start, choose);
   }
   ipc.on("computer:step", (_event, step) => live?.step(step));
   const selector = "[data-kova-computer-task],[data-kova-computer-settings]";

@@ -42,10 +42,21 @@ for (const engine of [chromium, firefox, webkit]) {
                       window.calls = (window.calls || 0) + 1;
                       return new Promise((resolve) => {
                         window.finish = resolve;
-                        window.step(null, { id: "test", title: "Open Calculator?" });
+                        window.step(null, {
+                          id: "test",
+                          canRemember: true,
+                          title: "Open Calculator?",
+                        });
                       });
                     }
-                    if (op === "reply") window.finish(data.allow ? "Opened" : "Declined");
+                    if (op === "reply")
+                      window.finish(
+                        data.remember && data.allow
+                          ? "Remembered"
+                          : data.allow
+                            ? "Opened"
+                            : "Declined",
+                      );
                     if (op === "stop") {
                       window.stopped = true;
                       window.finish?.("Stopped");
@@ -88,6 +99,8 @@ for (const engine of [chromium, firefox, webkit]) {
             await page.locator("main select").selectOption("0");
             await click("Continue");
             await page.getByText("Open Calculator?", { exact: true }).waitFor();
+            assert.equal(await page.getByRole("button", { name: "Stop", exact: true }).count(), 0);
+            await page.getByRole("button", { name: "Always Allow", exact: true }).waitFor();
             if (width === 390) {
               await click("Don’t allow");
               await page.waitForFunction(() => window.result === "Declined");
@@ -95,8 +108,8 @@ for (const engine of [chromium, firefox, webkit]) {
               await page.locator("main").evaluate((el) => el.remove());
               await page.waitForFunction(() => window.stopped);
             } else if (contrast === "more") {
-              await click("Stop");
-              await page.waitForFunction(() => window.stopped);
+              await click("Always Allow");
+              await page.waitForFunction(() => window.result === "Remembered");
             } else {
               await click("Allow once");
               await page.waitForFunction(() => window.result === "Opened");

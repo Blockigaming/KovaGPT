@@ -90,7 +90,13 @@ export function bindComputer(win, session) {
     }
     if (command === "reply") {
       if (pending && pending.id === data?.id)
-        pending.finish(data.allow === true && win.isFocused());
+        pending.finish(
+          data.allow === true && win.isFocused()
+            ? data.remember === true
+              ? "remember"
+              : true
+            : false,
+        );
       return;
     }
     if (command === "load") return { prefs: await read(), rules: rules(platform) };
@@ -157,8 +163,11 @@ export function bindComputer(win, session) {
             return false;
           }
           if (permission === "allow") return true;
-          return confirmStep(
+          const key = action.kind === "open" ? "open:" + action.arg : action.kind;
+          const canRemember = decision(action, { mode: "always" }) === "allow";
+          const answer = await confirmStep(
             {
+              canRemember,
               title:
                 action.kind === "open"
                   ? rules(platform)["open:" + action.arg] + "?"
@@ -174,6 +183,24 @@ export function bindComputer(win, session) {
             },
             signal,
           );
+          if (answer !== "remember") return answer;
+          if (!canRemember) return false;
+          signal.throwIfAborted();
+          if (
+            !(await ask(
+              "Always allow this action?",
+              rules(platform)[key] +
+                " will be allowed for all accounts on this desktop profile. You can change this in Settings → Security → Computer Use.",
+            ))
+          )
+            return false;
+          signal.throwIfAborted();
+          const next = preferences(prefs.mode === "custom" ? prefs : null, platform);
+          next.mode = "custom";
+          next.choices[key] = "allow";
+          await writeFile(settings, JSON.stringify(next), { mode: 0o600, signal });
+          Object.assign(prefs, next);
+          return true;
         },
         async (action) => {
           const { kind, arg } = action;

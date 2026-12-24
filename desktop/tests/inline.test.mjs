@@ -6,12 +6,14 @@ import vm from "node:vm";
 import * as policy from "../computer-policy.mjs";
 import { isKovaUrl } from "../policy.mjs";
 const source = readFileSync(new URL("../computer.mjs", import.meta.url), "utf8");
-function fixture(platform) {
+function fixture(platform, approved = true, initial = {}) {
+  let saved = JSON.stringify(initial);
   const win = new EventEmitter(),
     wc = new EventEmitter(),
     session = { cookies: new EventEmitter() };
   win.webContents = wc;
   win.isFocused = () => true;
+  win.isDestroyed = () => false;
   wc.mainFrame = { url: "https://kovagpt.com/" };
   wc.getURL = () => wc.mainFrame.url;
   let handler,
@@ -37,7 +39,12 @@ function fixture(platform) {
       setTimeout,
       clearTimeout,
       randomUUID: () => "step1",
-      readFile: async () => "{}",
+      readFile: async () => saved,
+      writeFile: async (_, value) => {
+        saved = value;
+      },
+      dialog: { showMessageBox: async () => ({ response: approved ? 1 : 0 }) },
+
       plan: async () => [{ kind: "open", arg: "calculator" }],
       launch: async () => {
         launches++;
@@ -49,6 +56,29 @@ function fixture(platform) {
   return { step, call, win, wc, launches: () => launches };
 }
 for (const platform of ["win32", "darwin"]) {
+  test(platform + " remembers only the approved app and keeps prior blocks", async () => {
+    const f = fixture(platform, true, { mode: "custom", choices: { "open:files": "block" } });
+    const result = f.call("run", "Open Calculator");
+    const step = await f.step;
+    assert.equal(step.canRemember, true);
+    await f.call("reply", { id: step.id, allow: true, remember: true });
+    await result;
+    const { prefs } = await f.call("load");
+    assert.equal(prefs.mode, "custom");
+    assert.equal(prefs.choices["open:calculator"], "allow");
+    assert.equal(prefs.choices["open:files"], "block");
+    assert.equal(prefs.choices.draft, "ask");
+    await f.call("run", "Open Calculator");
+    assert.equal(f.launches(), 2);
+  });
+  test(platform + " cancelling Always Allow leaves permissions unchanged", async () => {
+    const f = fixture(platform, false);
+    const result = f.call("run", "Open Calculator");
+    await f.call("reply", { id: (await f.step).id, allow: true, remember: true });
+    await result;
+    assert.equal((await f.call("load")).prefs.mode, "ask");
+    assert.equal(f.launches(), 0);
+  });
   for (const choice of ["allow", "decline", "stop", "navigate", "close"]) {
     test(platform + " inline " + choice, async () => {
       const f = fixture(platform);
