@@ -65,14 +65,20 @@ export async function revealSidebar(page: Page) {
     // opener is the contract, even if the mobile header briefly appears.
     const viewport = page.viewportSize();
     const drawer = viewport ? viewport.width < 1024 : await usesSidebarDrawer(page);
-    const trigger = page
-      .getByRole("button", {
-        name: drawer
-          ? /^(Open menu|Open sidebar|Expand sidebar|Toggle sidebar)$/
-          : /^(Open sidebar|Expand sidebar|Toggle sidebar)$/,
-      })
-      .filter({ visible: true })
-      .first();
+    // At the exact breakpoint WebKit can miss the opener in a role query
+    // during hydration. Match the native rail regression and check its name
+    // and role separately before activating the same button.
+    const useRail = viewport?.width === 1024 && new URL(page.url()).pathname === "/";
+    const trigger = useRail
+      ? page.locator('nav[data-kova-core-rail][data-state="open"] button.kova-sidebar-toggle')
+      : page
+          .getByRole("button", {
+            name: drawer
+              ? /^(Open menu|Open sidebar|Expand sidebar|Toggle sidebar)$/
+              : /^(Open sidebar|Expand sidebar|Toggle sidebar)$/,
+          })
+          .filter({ visible: true })
+          .first();
     // Wait for the correct opener or a restored open preference, rather than
     // clicking a transient mobile header or a not-yet-mounted desktop toolbar.
     await expect
@@ -83,6 +89,11 @@ export async function revealSidebar(page: Page) {
       .toBe(true);
     try {
       if ((await sidebar.getAttribute("data-state")) === "closed") {
+        if (useRail) {
+          await expect(trigger).toHaveRole("button");
+          await expect(trigger).toHaveAccessibleName("Expand sidebar");
+          await expect(trigger).toBeEnabled();
+        }
         await trigger.click({ timeout: 5_000 });
       }
     } catch (error) {

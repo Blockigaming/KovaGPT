@@ -202,7 +202,10 @@ test("actual route and UI bind attribution to prompt assembly, current generatio
   assert.match(summary, /sourceId: row\.id/);
   assert.doesNotMatch(route, /chat-memory-\$/);
   assert.match(route, /formatAccountMemoryBlock\(summary\.text, true, usesExistingContext\)/);
-  assert.match(route, /kind: "chat_memory", id: summary\.sourceId/);
+  assert.match(
+    route,
+    /if \(memoryBlock && summary\.sourceId\)\s*memorySourceRefs\.push\(\{\s*kind: "chat_memory",\s*id: summary\.sourceId,?\s*\}\)/,
+  );
   assert.match(
     route,
     /if \(conversationSummary\) \{\s*memorySourceRefs\.push\(\{\s*kind: "conversation_summary",\s*id: conversationSummary\.source\.id/,
