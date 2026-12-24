@@ -183,8 +183,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "Sí. Usa el botón de quitar en la vista previa del adjunto antes de enviar.",
     "How do I generate an image?": "¿Cómo genero una imagen?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "Abre Imágenes, describe el tema, la composición y el estilo, elige los ajustes y genera. Necesitas iniciar sesión y tener cupo de imágenes.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "En el chat, elige Crear una imagen, describe el tema, la composición y el estilo, elige los ajustes y genera. Necesitas iniciar sesión y tener cupo de imágenes.",
     "How should I describe the image I want?": "¿Cómo describo la imagen que quiero?",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "Indica el tema, el entorno, la composición, la luz, la técnica y lo que no quieres. Las indicaciones claras funcionan mejor que muchos adjetivos vagos.",
@@ -423,6 +423,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Use the support form below, choose Privacy & security, and send it from the email associated with your account. You can also email support@kovagpt.com.":
       "Usa el formulario de abajo, elige Privacidad y seguridad y envíalo desde el correo de tu cuenta. También puedes escribir a support@kovagpt.com.",
     "What are Scheduled Tasks?": "¿Qué son las tareas programadas?",
+    "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
+      "Son registros de flujos periódicos o por eventos. La ejecución en segundo plano no está disponible en esta versión; puedes seguir gestionando las tareas guardadas.",
     "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
       "Ejecuta una instrucción como máximo cada hora con Free, cada 30 minutos con Plus o cada 15 minutos con Pro. También puedes ejecutarla una vez, a diario, cada semana o cada mes. Consulta los resultados en Tareas programadas.",
     "Why can I not create a Scheduled Task?": "¿Por qué no puedo crear una tarea programada?",
@@ -733,8 +735,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "Oui. Utilisez le bouton Retirer sur l'aperçu de la pièce jointe avant d'envoyer.",
     "How do I generate an image?": "Comment générer une image ?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "Ouvrez Images, décrivez le sujet, la composition et le style, choisissez les réglages et générez. Vous devez être connecté et disposer d'un quota.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "Dans le chat, choisissez Créer une image, décrivez le sujet, la composition et le style, choisissez les réglages et générez. Vous devez être connecté et disposer d'un quota.",
     "How should I describe the image I want?": "Comment décrire l'image souhaitée ?",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "Précisez le sujet, le décor, la composition, l'éclairage, la technique et les exclusions. Des contraintes claires valent mieux qu'une liste d'adjectifs vagues.",
@@ -980,6 +982,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Use the support form below, choose Privacy & security, and send it from the email associated with your account. You can also email support@kovagpt.com.":
       "Utilisez le formulaire ci-dessous, choisissez Confidentialité et sécurité et envoyez-le depuis l'e-mail du compte. Vous pouvez aussi écrire à support@kovagpt.com.",
     "What are Scheduled Tasks?": "Que sont les tâches planifiées ?",
+    "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
+      "Ce sont des enregistrements de flux récurrents ou déclenchés par un événement. L'exécution en arrière-plan n'est pas disponible ici ; les tâches existantes restent gérables.",
     "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
       "Exécutez une consigne au maximum une fois par heure avec Free, toutes les 30 minutes avec Plus ou toutes les 15 minutes avec Pro. Vous pouvez aussi choisir une exécution unique, quotidienne, hebdomadaire ou mensuelle. Consultez les résultats dans Tâches planifiées.",
     "Why can I not create a Scheduled Task?": "Pourquoi ne puis-je pas créer de tâche planifiée ?",
@@ -1290,8 +1294,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "Ja. Nutze „Entfernen“ in der Anhangsvorschau vor dem Senden.",
     "How do I generate an image?": "Wie erstelle ich ein Bild?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "Öffne Bilder, beschreibe Motiv, Aufbau und Stil, wähle Einstellungen und erstelle das Bild. Du musst angemeldet sein und Kontingent haben.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "Wähle im Chat „Bild erstellen“, beschreibe Motiv, Aufbau und Stil, wähle Einstellungen und erstelle das Bild. Du musst angemeldet sein und Kontingent haben.",
     "How should I describe the image I want?": "Wie beschreibe ich das gewünschte Bild?",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "Nenne Motiv, Umgebung, Aufbau, Licht, Technik und Ausschlüsse. Klare Vorgaben wirken besser als viele vage Adjektive.",
@@ -1531,6 +1535,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Use the support form below, choose Privacy & security, and send it from the email associated with your account. You can also email support@kovagpt.com.":
       "Nutze das Formular unten, wähle „Datenschutz & Sicherheit“ und sende es von deiner Konto-E-Mail. Oder schreibe an support@kovagpt.com.",
     "What are Scheduled Tasks?": "Was sind geplante Aufgaben?",
+    "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
+      "Das sind Einträge für wiederkehrende oder ereignisgesteuerte Abläufe. Hintergrundausführung ist hier nicht verfügbar; gespeicherte Aufgaben lassen sich weiter verwalten.",
     "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
       "Eine Aufgabe kann mit Free höchstens stündlich, mit Plus alle 30 Minuten und mit Pro alle 15 Minuten ausgeführt werden. Du kannst auch einmalige, tägliche, wöchentliche oder monatliche Termine wählen. Ergebnisse findest du unter „Geplante Aufgaben“.",
     "Why can I not create a Scheduled Task?": "Warum kann ich keine geplante Aufgabe erstellen?",
@@ -1839,8 +1845,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "Sim. Use o botão de remover na prévia do anexo antes de enviar.",
     "How do I generate an image?": "Como gero uma imagem?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "Abra Imagens, descreva o tema, a composição e o estilo, escolha as configurações e gere. É preciso estar conectado e ter cota.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "No chat, escolha Criar uma imagem, descreva o tema, a composição e o estilo, escolha as configurações e gere. É preciso estar conectado e ter cota.",
     "How should I describe the image I want?": "Como descrevo a imagem que quero?",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "Informe o tema, o cenário, a composição, a luz, a técnica e o que não quer. Restrições claras funcionam melhor que muitos adjetivos vagos.",
@@ -2079,6 +2085,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Use the support form below, choose Privacy & security, and send it from the email associated with your account. You can also email support@kovagpt.com.":
       "Use o formulário abaixo, escolha Privacidade e segurança e envie pelo e-mail da conta. Você também pode escrever para support@kovagpt.com.",
     "What are Scheduled Tasks?": "O que são tarefas agendadas?",
+    "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
+      "São registros de fluxos recorrentes ou por eventos. A execução em segundo plano não está disponível aqui; tarefas salvas ainda podem ser gerenciadas.",
     "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
       "Execute uma instrução no máximo a cada hora no Free, a cada 30 minutos no Plus ou a cada 15 minutos no Pro. Também é possível executar uma vez, diariamente, semanalmente ou mensalmente. Confira os resultados em Tarefas agendadas.",
     "Why can I not create a Scheduled Task?": "Por que não consigo criar uma tarefa agendada?",
@@ -2384,8 +2392,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "はい。送信前に添付プレビューの削除ボタンを使います。",
     "How do I generate an image?": "画像を生成するには？",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "「画像」を開き、被写体・構図・スタイルを説明し、設定を選んで生成します。サインインと画像の利用枠が必要です。",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "チャットで「画像を作成」を選び、被写体・構図・スタイルを説明し、設定を選んで生成します。サインインと画像の利用枠が必要です。",
     "How should I describe the image I want?": "欲しい画像はどう説明すればいい？",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "被写体、場所、構図、照明、表現手法、入れたくないものを伝えます。曖昧な形容詞を並べるより明確な条件のほうが効果的です。",
@@ -2624,6 +2632,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Use the support form below, choose Privacy & security, and send it from the email associated with your account. You can also email support@kovagpt.com.":
       "下のフォームで「プライバシーとセキュリティ」を選び、アカウントのメールから送信してください。support@kovagpt.com へのメールでも構いません。",
     "What are Scheduled Tasks?": "スケジュールタスクとは？",
+    "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
+      "繰り返しやイベント駆動のワークフローの記録です。この環境ではバックグラウンド実行は使えませんが、保存済みのタスクは管理できます。",
     "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
       "タスクの最短実行間隔はFreeで1時間、Plusで30分、Proで15分です。1回、毎日、毎週、毎月の実行も選択できます。結果はスケジュールタスクで確認できます。",
     "Why can I not create a Scheduled Task?": "スケジュールタスクを作れないのはなぜ？",
@@ -2930,8 +2940,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "네. 보내기 전에 첨부 미리 보기의 제거 버튼을 사용하세요.",
     "How do I generate an image?": "이미지를 생성하려면?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "이미지를 열고 주제, 구도, 스타일을 설명한 뒤 설정을 골라 생성하세요. 로그인과 이미지 한도가 필요합니다.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "채팅에서 ‘이미지 만들기’를 선택하고 주제, 구도, 스타일을 설명한 뒤 설정을 골라 생성하세요. 로그인과 이미지 한도가 필요합니다.",
     "How should I describe the image I want?": "원하는 이미지를 어떻게 설명하나요?",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "주제, 배경, 구도, 조명, 표현 방식, 제외할 요소를 적으세요. 막연한 형용사보다 명확한 조건이 더 잘 통합니다.",
@@ -3169,6 +3179,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Use the support form below, choose Privacy & security, and send it from the email associated with your account. You can also email support@kovagpt.com.":
       "아래 양식에서 개인정보 및 보안을 선택하고 계정 이메일로 보내세요. support@kovagpt.com으로 이메일을 보내도 됩니다.",
     "What are Scheduled Tasks?": "예약 작업이란?",
+    "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
+      "반복되거나 이벤트 기반인 작업의 기록입니다. 이 배포에서는 백그라운드 실행을 쓸 수 없지만 저장된 작업은 관리할 수 있습니다.",
     "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
       "최소 실행 간격은 Free 1시간, Plus 30분, Pro 15분입니다. 한 번, 매일, 매주 또는 매월 실행하도록 설정할 수도 있습니다. 예약 작업에서 결과를 확인하세요.",
     "Why can I not create a Scheduled Task?": "예약 작업을 만들 수 없는 이유는?",
@@ -3475,8 +3487,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Yes. Use the remove control on the attachment preview before sending the message.":
       "نعم. استخدم زر الإزالة في معاينة المرفق قبل الإرسال.",
     "How do I generate an image?": "كيف أنشئ صورة؟",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
-      "افتح الصور وصف الموضوع والتكوين والأسلوب واختر الإعدادات ثم أنشئ الصورة. يلزم تسجيل الدخول ورصيد صور متاح.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.":
+      "اختر «إنشاء صورة» في المحادثة وصف الموضوع والتكوين والأسلوب واختر الإعدادات ثم أنشئ الصورة. يلزم تسجيل الدخول ورصيد صور متاح.",
     "How should I describe the image I want?": "كيف أصف الصورة التي أريدها؟",
     "State the subject, setting, composition, lighting, medium, and important exclusions. Clear constraints usually work better than a long list of vague adjectives.":
       "اذكر الموضوع والمكان والتكوين والإضاءة والأسلوب والاستثناءات المهمة. القيود الواضحة أفضل عادةً من قائمة صفات مبهمة.",
@@ -3714,6 +3726,8 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "Use the support form below, choose Privacy & security, and send it from the email associated with your account. You can also email support@kovagpt.com.":
       "استخدم النموذج أدناه واختر الخصوصية والأمان وأرسله من بريد حسابك، أو راسل support@kovagpt.com.",
     "What are Scheduled Tasks?": "ما المهام المجدولة؟",
+    "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
+      "هي سجلات لمهام متكررة أو مرتبطة بالأحداث. التنفيذ في الخلفية غير متاح في هذا الإصدار، ويمكن إدارة المهام المحفوظة سابقًا.",
     "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
       "أقصر فاصل بين مرات التشغيل هو ساعة في Free و30 دقيقة في Plus و15 دقيقة في Pro. يمكنك أيضًا اختيار التشغيل مرة واحدة أو يوميًا أو أسبوعيًا أو شهريًا. راجع النتائج في المهام المجدولة.",
     "Why can I not create a Scheduled Task?": "لماذا لا أستطيع إنشاء مهمة مجدولة؟",

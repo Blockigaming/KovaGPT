@@ -1,3 +1,4 @@
+import { PUBLISH_TASK_INTERVALS } from "./public-task-intervals.mjs";
 /** Public information only. Presence here never enables an app, provider, or entitlement. */
 const section = (title, body, points = []) => ({ title, body, points });
 const page = (path, title, description, sections, related = [], options = {}) => ({
@@ -58,7 +59,7 @@ const featureRows = [
     "Create images",
     "Turn a visual idea into an image when your account has an available image allowance.",
     "Describe the picture",
-    "Choose Create Image in the composer or open Images. Describe the subject, style, framing, and any text to include. Use the size options supported by the selected image model.",
+    "Choose Create Image in the composer. Describe the subject, style, framing, and any text to include. Use the size options supported by the selected image model.",
     [
       "Choose an aspect ratio",
       "Be precise about text and placement",
@@ -66,7 +67,7 @@ const featureRows = [
     ],
     "Know the limits",
     "Image generation requires sign-in, a configured provider, and remaining plan allowance. It is separate from attaching an existing image for discussion. Generated text and fine details may need correction.",
-    "/images",
+    "/",
   ],
   [
     "files",
@@ -178,7 +179,9 @@ const featureRows = [
     "Scheduled Tasks",
     "Prepare recurring work and check its execution history.",
     "Define the schedule",
-    "Choose a prompt, schedule, and time zone in Scheduled Tasks. Free includes 2 slots with hourly runs, Plus includes 5 with runs every 30 minutes, and Pro has no plan-based slot limit and supports runs every 15 minutes. Paused tasks count toward the slot limit. All tasks share your daily allowance.",
+    PUBLISH_TASK_INTERVALS
+      ? "Choose a prompt, schedule, and time zone in Scheduled Tasks. Free includes 2 slots with hourly runs, Plus includes 5 with runs every 30 minutes, and Pro has no plan-based slot limit and supports runs every 15 minutes. Paused tasks count toward the slot limit. All tasks share your daily allowance."
+      : "Choose a prompt, schedule, and time zone in Scheduled Tasks. Review the selected context and permissions. Free allows 2 active tasks, Plus 5, and Pro has no active-task count cap; execution budgets still apply.",
     ["State a specific outcome", "Check the time zone", "Pause a task you no longer need"],
     "Saved does not mean completed",
     "A saved schedule needs a healthy execution service and a configured AI provider to run. Inspect the actual run status and saved result. A service error should not be presented as a successful execution.",
@@ -804,11 +807,17 @@ const helpRows = [
     "Free is $0; Plus is $16/month; Pro is $80/month.",
     "Choose around the work",
     "Free offers very limited chat usage. Plus offers expanded dynamic usage, and Pro has our highest allowance. Usage varies with the model and task. Limits apply to all chat models; check Usage for your next refresh.",
-    [
-      "Free includes 2 task slots with hourly runs",
-      "Plus includes 5 task slots with runs every 30 minutes",
-      "Pro supports runs every 15 minutes with no plan-based slot limit",
-    ],
+    PUBLISH_TASK_INTERVALS
+      ? [
+          "Free includes 2 task slots with hourly runs",
+          "Plus includes 5 task slots with runs every 30 minutes",
+          "Pro supports runs every 15 minutes with no plan-based slot limit",
+        ]
+      : [
+          "Free: 2 active Scheduled Tasks",
+          "Plus: 5 active Scheduled Tasks",
+          "Pro: no active-task count cap; execution budgets remain",
+        ],
     "/pricing",
   ],
   [

@@ -1,3 +1,4 @@
+import { PUBLISH_TASK_INTERVALS } from "./public-task-intervals.mjs";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
 import { HELP_EXPANSION } from "./help-center-expansion.mjs";
 
@@ -321,7 +322,7 @@ const rows: Row[] = [
   [
     "Files & images",
     "How do I generate an image?",
-    "Open Images, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.",
+    "Choose Create Image in chat, describe the subject, composition, and style, choose available settings, and generate. You must be signed in and have image allowance remaining.",
   ],
   [
     "Files & images",
@@ -708,7 +709,9 @@ const rows: Row[] = [
   [
     "Scheduled tasks",
     "What are Scheduled Tasks?",
-    "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.",
+    PUBLISH_TASK_INTERVALS
+      ? "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks."
+      : "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.",
   ],
   ["Scheduled tasks", "Why can I not create a Scheduled Task?", features.scheduledTasks.summary],
   [

@@ -1,3 +1,4 @@
+import { PUBLISH_TASK_INTERVALS } from "../../src/lib/public-task-intervals.mjs";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { waitForKovaHydration } from "./hydration";
@@ -3144,17 +3145,29 @@ for (const theme of ["light", "dark"] as const) {
         await expect(features).toHaveCount(2);
         await search.fill("");
         await differences.check();
-        await expect(features).toHaveCount(4);
-        await search.fill("scheduled tasks");
-        await expect(features).toHaveCount(1);
-        const taskCells = features.getByRole("cell");
-        for (const [index, label] of [
-          "Free: 2 task slots · every hour",
-          "Plus: 5 task slots · every 30 minutes",
-          "Pro: No plan-based slot limit · every 15 minutes",
-        ].entries()) {
-          await expect(taskCells.nth(index)).toHaveAccessibleName(label);
-          await expect(taskCells.nth(index)).toBeVisible();
+        if (PUBLISH_TASK_INTERVALS) {
+          await expect(features).toHaveCount(4);
+          await search.fill("scheduled tasks");
+          await expect(features).toHaveCount(1);
+          const taskCells = features.getByRole("cell");
+          for (const [index, label] of [
+            "Free: 2 task slots · every hour",
+            "Plus: 5 task slots · every 30 minutes",
+            "Pro: No plan-based slot limit · every 15 minutes",
+          ].entries()) {
+            await expect(taskCells.nth(index)).toHaveAccessibleName(label);
+            await expect(taskCells.nth(index)).toBeVisible();
+          }
+        } else {
+          await expect(features).toHaveCount(3);
+          await search.fill("scheduled");
+          await expect(features).toHaveCount(0);
+          await differences.uncheck();
+          await expect(features).toHaveCount(1);
+          await expect(features).toContainText(
+            "Unavailable until an approved scheduler is connected",
+          );
+          await expect(details).not.toContainText("every 15 minutes");
         }
         await search.clear();
         await differences.uncheck();
@@ -3587,7 +3600,7 @@ for (const theme of ["light", "dark"] as const) {
           ["Learning", "/study-assistant"],
           ["Coding", "/code-helper"],
           ["Research", "/research-assistant"],
-          ["Images", "/images"],
+          ["Images", "/"],
         ] as const;
         const status = prompts.getByRole("status");
         await assertStarterPromptSelector(categories);

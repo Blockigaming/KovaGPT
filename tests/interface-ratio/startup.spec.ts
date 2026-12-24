@@ -102,10 +102,10 @@ for (const theme of ["dark", "light"] as const) {
         await page.route("**/auth/v1/user", holdAccount);
         let first: HomeFrame | undefined;
         try {
-          // Account readiness is deliberately blocked; do not wait for the load event
-          // while a browser may still be waiting for the intercepted request.
-          if (visit === "reload") await page.reload({ waitUntil: "domcontentloaded" });
-          else await page.goto("/", { waitUntil: "domcontentloaded" });
+          // On Firefox a reload can defer DOMContentLoaded until the intercepted
+          // account lookup finishes. Check the new document's hydrated shell first.
+          if (visit === "reload") await page.reload({ waitUntil: "commit" });
+          else await page.goto("/", { waitUntil: "commit" });
           await waitForKovaHydration(page);
           await expect(entryDialog).toHaveAttribute("open", "");
           await expect(input).toHaveCount(0);
@@ -161,9 +161,10 @@ for (const theme of ["dark", "light"] as const) {
             await page.screenshot({ path: info.outputPath("before-interactive.png") });
         } finally {
           release();
-          await page.unroute("**/auth/v1/user", holdAccount);
+          if (!page.isClosed()) await page.unroute("**/auth/v1/user", holdAccount);
         }
 
+        await page.waitForLoadState("domcontentloaded");
         await expect(input).toBeEnabled();
         await expect(pending).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);

@@ -63,9 +63,11 @@ export function inspectVisibleControlContract({
     }
   }
 
-  const images = readFileSync("src/routes/images.tsx", "utf8");
+  const images = readFileSync("src/components/ImageWorkspace.tsx", "utf8");
   if (/aria-label=["']Edit image["']|>\s*Edit image\s*</iu.test(images)) {
-    errors.push("src/routes/images.tsx:image editing is advertised without an editing backend");
+    errors.push(
+      "src/components/ImageWorkspace.tsx:image editing is advertised without an editing backend",
+    );
   }
 
   const scheduled = readFileSync("src/routes/scheduled-tasks.tsx", "utf8");

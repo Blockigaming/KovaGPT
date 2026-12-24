@@ -18,6 +18,18 @@ test.beforeAll(async () => {
     write: false,
     jsx: "automatic",
     platform: "browser",
+    // Exercise the follow-up pricing copy before it is enabled in production.
+    plugins: [
+      {
+        name: "preview-verified-task-pricing",
+        setup(builder) {
+          builder.onLoad({ filter: /public-task-intervals\.mjs$/ }, () => ({
+            contents: "export const PUBLISH_TASK_INTERVALS = true;",
+            loader: "js",
+          }));
+        },
+      },
+    ],
   });
   bundle = result.outputFiles[0].text;
 });

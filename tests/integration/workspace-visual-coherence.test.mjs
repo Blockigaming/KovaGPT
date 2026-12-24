@@ -7,7 +7,7 @@ const routes = {
   projects: await readFile("src/routes/projects.tsx", "utf8"),
   library: await readFile("src/routes/library.tsx", "utf8"),
   apps: await readFile("src/routes/apps.tsx", "utf8"),
-  images: await readFile("src/routes/images.tsx", "utf8"),
+  images: await readFile("src/components/ImageWorkspace.tsx", "utf8"),
 };
 const restoreFocus = await readFile("src/lib/dialog-return-focus.ts", "utf8");
 const destinationLoading = await readFile("src/components/DestinationLoading.tsx", "utf8");
