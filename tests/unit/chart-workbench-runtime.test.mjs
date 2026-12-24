@@ -13,6 +13,20 @@ import * as math from "../../src/lib/chart-workbench.mjs";
 const label = (node) => text(node).trim().replace(/\s+/g, " ");
 const props = {
   spec: {
+    interactiveTools: [
+      "filter",
+      "palette",
+      "series",
+      "range",
+      "hierarchy",
+      "analysis",
+      "formula",
+      "annotation",
+      "table",
+      "fullscreen",
+      "export",
+      "explain",
+    ],
     type: "line",
     title: "Owner A private chart",
     xKey: "x",
@@ -233,7 +247,13 @@ test("local stem-and-leaf edits preserve its bounded integer observation contrac
   const f = fixture();
   const input = {
     ...props,
-    spec: { type: "stem-leaf", xKey: "name", keys: ["value"], data: [{ name: "A", value: 12 }] },
+    spec: {
+      interactiveTools: ["table"],
+      type: "stem-leaf",
+      xKey: "name",
+      keys: ["value"],
+      data: [{ name: "A", value: 12 }],
+    },
   };
   let tree = f.render(input);
   const edit = elements(

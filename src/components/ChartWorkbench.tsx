@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Download, Maximize2, RotateCcw } from "lucide-react";
+import { Download, Maximize2, RotateCcw } from "lucide-react";
 import type { ChartSpec } from "./chat-chart-utils";
 import {
   CHART_PALETTES,
@@ -89,6 +89,7 @@ export function ChartWorkbench({
   onAsk?: (prompt: string) => void;
 }) {
   const id = useId();
+  const requested = new Set(spec.interactiveTools);
   const root = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const exportIdentity = JSON.stringify([scope, spec]);
@@ -348,7 +349,7 @@ export function ChartWorkbench({
     <div
       ref={root}
       className="kova-chart-workbench"
-      data-chart-theme={theme === "inherit" ? undefined : theme}
+      data-chart-theme={theme === "inherit" ? spec.theme : theme}
     >
       <div
         ref={plot}
@@ -395,418 +396,465 @@ export function ChartWorkbench({
           ))}
         </ul>
       )}
-      <details className="kova-chart-options">
-        <summary>
-          Chart options <ChevronDown aria-hidden="true" />
-        </summary>
+      {requested.size > 0 && (
         <div className="kova-chart-option-panel">
-          <div className="kova-chart-control-row">
-            {controls.filter && (
-              <label>
-                Filter data
-                <input
-                  type="search"
-                  value={query}
-                  maxLength={200}
-                  placeholder="Find a label or value"
-                  onChange={(event) => {
-                    setQuery(event.target.value);
-                    setWindow([0, input.data.length]);
-                    setPage(0);
-                  }}
-                />
-              </label>
-            )}
-            <label>
-              Colors
-              <select value={palette} onChange={(event) => setPalette(event.target.value)}>
-                {Object.keys(CHART_PALETTES).map((name) => (
-                  <option key={name} value={name}>
-                    {name[0].toUpperCase() + name.slice(1)}
-                  </option>
-                ))}
-                <option value="custom">Custom first color</option>
-              </select>
-            </label>
-            {palette === "custom" && (
-              <label>
-                First series color
-                <input
-                  type="color"
-                  value={customColor}
-                  onChange={(event) => setCustomColor(event.target.value)}
-                />
-              </label>
-            )}
-            <label>
-              Chart appearance
-              <select value={theme} onChange={(event) => setTheme(event.target.value)}>
-                <option value="inherit">Match page</option>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-              </select>
-            </label>
-          </div>
-          {controls.series && keys.length > 1 && (
-            <fieldset className="kova-chart-series">
-              <legend>Visible series</legend>
-              {keys.map((key, index) => (
-                <label key={key}>
-                  <input
-                    type="checkbox"
-                    checked={!hidden.includes(key)}
-                    disabled={!hidden.includes(key) && shownKeys.length === 1}
-                    onChange={(event) =>
-                      setHidden((current) =>
-                        event.target.checked
-                          ? current.filter((item) => item !== key)
-                          : [...current, key],
-                      )
-                    }
-                  />
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      background: (colors ?? DEFAULT_COLORS)[
-                        index % (colors?.length || DEFAULT_COLORS.length)
-                      ],
-                    }}
-                  />
-                  {key}
-                </label>
-              ))}
-            </fieldset>
+          {(requested.has("filter") || requested.has("palette")) && (
+            <div className="kova-chart-control-row">
+              {requested.has("filter") && (
+                <>
+                  {controls.filter && (
+                    <label>
+                      Filter data
+                      <input
+                        type="search"
+                        value={query}
+                        maxLength={200}
+                        placeholder="Find a label or value"
+                        onChange={(event) => {
+                          setQuery(event.target.value);
+                          setWindow([0, input.data.length]);
+                          setPage(0);
+                        }}
+                      />
+                    </label>
+                  )}
+                </>
+              )}
+              {requested.has("palette") && (
+                <>
+                  <label>
+                    Colors
+                    <select value={palette} onChange={(event) => setPalette(event.target.value)}>
+                      {Object.keys(CHART_PALETTES).map((name) => (
+                        <option key={name} value={name}>
+                          {name[0].toUpperCase() + name.slice(1)}
+                        </option>
+                      ))}
+                      <option value="custom">Custom first color</option>
+                    </select>
+                  </label>
+                  {palette === "custom" && (
+                    <label>
+                      First series color
+                      <input
+                        type="color"
+                        value={customColor}
+                        onChange={(event) => setCustomColor(event.target.value)}
+                      />
+                    </label>
+                  )}
+                  <label>
+                    Chart appearance
+                    <select value={theme} onChange={(event) => setTheme(event.target.value)}>
+                      <option value="inherit">Match page</option>
+                      <option value="light">Light</option>
+                      <option value="dark">Dark</option>
+                    </select>
+                  </label>
+                </>
+              )}
+            </div>
           )}
-          {controls.range && view.total > 1 && (
-            <fieldset>
-              <legend>{controls.temporalX ? "Time range" : "Visible data range"}</legend>
+          {requested.has("series") && (
+            <>
+              {controls.series && keys.length > 1 && (
+                <fieldset className="kova-chart-series">
+                  <legend>Visible series</legend>
+                  {keys.map((key, index) => (
+                    <label key={key}>
+                      <input
+                        type="checkbox"
+                        checked={!hidden.includes(key)}
+                        disabled={!hidden.includes(key) && shownKeys.length === 1}
+                        onChange={(event) =>
+                          setHidden((current) =>
+                            event.target.checked
+                              ? current.filter((item) => item !== key)
+                              : [...current, key],
+                          )
+                        }
+                      />
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          background: (colors ?? DEFAULT_COLORS)[
+                            index % (colors?.length || DEFAULT_COLORS.length)
+                          ],
+                        }}
+                      />
+                      {key}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+            </>
+          )}
+          {requested.has("range") && (
+            <>
+              {controls.range && view.total > 1 && (
+                <fieldset>
+                  <legend>{controls.temporalX ? "Time range" : "Visible data range"}</legend>
+                  <div className="kova-chart-control-row">
+                    <label>
+                      First row
+                      <input
+                        type="range"
+                        min={0}
+                        max={Math.max(0, view.end - 1)}
+                        value={view.start}
+                        onChange={(event) => setRange(Number(event.target.value), view.end)}
+                      />
+                    </label>
+                    <label>
+                      Last row
+                      <input
+                        type="range"
+                        min={view.start + 1}
+                        max={view.total}
+                        value={view.end}
+                        onChange={(event) => setRange(view.start, Number(event.target.value))}
+                      />
+                    </label>
+                  </div>
+                  <p className="kova-chart-note">
+                    Rows {view.start + 1}–{view.end} of {view.total}
+                    {view.data.length
+                      ? ` · ${String(view.data[0][xKey] ?? "")} to ${String(view.data.at(-1)?.[xKey] ?? "")}`
+                      : ""}
+                  </p>
+                  <div className="kova-chart-button-row">
+                    <button
+                      type="button"
+                      disabled={view.end - view.start < 3}
+                      onClick={() => {
+                        const size = Math.max(2, Math.ceil((view.end - view.start) / 2));
+                        const start = view.start + Math.floor((view.end - view.start - size) / 2);
+                        setRange(start, start + size);
+                      }}
+                    >
+                      Zoom in
+                    </button>
+                    <button
+                      type="button"
+                      disabled={view.start === 0 && view.end === view.total}
+                      onClick={() => {
+                        const size = view.end - view.start;
+                        setRange(
+                          Math.max(0, view.start - Math.ceil(size / 2)),
+                          Math.min(view.total, view.end + Math.ceil(size / 2)),
+                        );
+                      }}
+                    >
+                      Zoom out
+                    </button>
+                    <button
+                      type="button"
+                      disabled={view.start === 0}
+                      onClick={() => {
+                        const shift = Math.min(
+                          view.start,
+                          Math.max(1, Math.round((view.end - view.start) / 4)),
+                        );
+                        setRange(view.start - shift, view.end - shift);
+                      }}
+                    >
+                      Pan left
+                    </button>
+                    <button
+                      type="button"
+                      disabled={view.end === view.total}
+                      onClick={() => {
+                        const shift = Math.min(
+                          view.total - view.end,
+                          Math.max(1, Math.round((view.end - view.start) / 4)),
+                        );
+                        setRange(view.start + shift, view.end + shift);
+                      }}
+                    >
+                      Pan right
+                    </button>
+                  </div>
+                  {scope && (
+                    <label className="kova-chart-check">
+                      <input
+                        type="checkbox"
+                        checked={sync}
+                        onChange={(event) => setSync(event.target.checked)}
+                      />
+                      Synchronize view proportions with enabled charts in this response
+                    </label>
+                  )}
+                </fieldset>
+              )}
+            </>
+          )}
+          {requested.has("hierarchy") && (
+            <>
+              {controls.hierarchy && (
+                <fieldset>
+                  <label>
+                    Explore a hierarchy
+                    <select
+                      value={prefix}
+                      onChange={(event) => {
+                        setPrefix(event.target.value);
+                        setPage(0);
+                      }}
+                    >
+                      <option value="">Entire hierarchy</option>
+                      {[
+                        ...new Set(
+                          input.data
+                            .flatMap((row) => {
+                              const parts = String(row[xKey]).split("/");
+                              return parts
+                                .slice(0, -1)
+                                .map((_, index) => parts.slice(0, index + 1).join("/"));
+                            })
+                            .filter(Boolean),
+                        ),
+                      ].map((path) => (
+                        <option key={path} value={path}>
+                          {path}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {prefix && (
+                    <nav className="kova-chart-button-row" aria-label="Hierarchy path">
+                      <button type="button" onClick={() => setPrefix("")}>
+                        Entire hierarchy
+                      </button>
+                      {prefix.split("/").map((part, index, parts) => (
+                        <button
+                          key={index}
+                          type="button"
+                          aria-current={index === parts.length - 1 ? "location" : undefined}
+                          onClick={() => setPrefix(parts.slice(0, index + 1).join("/"))}
+                        >
+                          {part}
+                        </button>
+                      ))}
+                    </nav>
+                  )}
+                </fieldset>
+              )}
+            </>
+          )}
+          {requested.has("analysis") && (
+            <>
               <div className="kova-chart-control-row">
-                <label>
-                  First row
-                  <input
-                    type="range"
-                    min={0}
-                    max={Math.max(0, view.end - 1)}
-                    value={view.start}
-                    onChange={(event) => setRange(Number(event.target.value), view.end)}
-                  />
-                </label>
-                <label>
-                  Last row
-                  <input
-                    type="range"
-                    min={view.start + 1}
-                    max={view.total}
-                    value={view.end}
-                    onChange={(event) => setRange(view.start, Number(event.target.value))}
-                  />
-                </label>
-              </div>
-              <p className="kova-chart-note">
-                Rows {view.start + 1}–{view.end} of {view.total}
-                {view.data.length
-                  ? ` · ${String(view.data[0][xKey] ?? "")} to ${String(view.data.at(-1)?.[xKey] ?? "")}`
-                  : ""}
-              </p>
-              <div className="kova-chart-button-row">
-                <button
-                  type="button"
-                  disabled={view.end - view.start < 3}
-                  onClick={() => {
-                    const size = Math.max(2, Math.ceil((view.end - view.start) / 2));
-                    const start = view.start + Math.floor((view.end - view.start - size) / 2);
-                    setRange(start, start + size);
-                  }}
-                >
-                  Zoom in
-                </button>
-                <button
-                  type="button"
-                  disabled={view.start === 0 && view.end === view.total}
-                  onClick={() => {
-                    const size = view.end - view.start;
-                    setRange(
-                      Math.max(0, view.start - Math.ceil(size / 2)),
-                      Math.min(view.total, view.end + Math.ceil(size / 2)),
-                    );
-                  }}
-                >
-                  Zoom out
-                </button>
-                <button
-                  type="button"
-                  disabled={view.start === 0}
-                  onClick={() => {
-                    const shift = Math.min(
-                      view.start,
-                      Math.max(1, Math.round((view.end - view.start) / 4)),
-                    );
-                    setRange(view.start - shift, view.end - shift);
-                  }}
-                >
-                  Pan left
-                </button>
-                <button
-                  type="button"
-                  disabled={view.end === view.total}
-                  onClick={() => {
-                    const shift = Math.min(
-                      view.total - view.end,
-                      Math.max(1, Math.round((view.end - view.start) / 4)),
-                    );
-                    setRange(view.start + shift, view.end + shift);
-                  }}
-                >
-                  Pan right
-                </button>
-              </div>
-              {scope && (
+                {controls.regression && (
+                  <label className="kova-chart-check">
+                    <input
+                      type="checkbox"
+                      checked={trend}
+                      onChange={(event) => setTrend(event.target.checked)}
+                    />
+                    Show linear trend
+                  </label>
+                )}
+                {controls.forecast && (
+                  <label>
+                    Linear extrapolation
+                    <select
+                      value={forecast}
+                      onChange={(event) => setForecast(Number(event.target.value))}
+                    >
+                      <option value={0}>Off</option>
+                      {[1, 3, 6, 12].map((count) => (
+                        <option key={count} value={count}>
+                          {count} future points
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {controls.secondaryAxis && (
+                  <label>
+                    Series on right axis
+                    <select
+                      value={secondaryKey}
+                      onChange={(event) => setSecondaryKey(event.target.value)}
+                    >
+                      <option value="">Use one axis</option>
+                      {shownKeys.map((key) => (
+                        <option key={key} value={key}>
+                          {key}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className="kova-chart-check">
                   <input
                     type="checkbox"
-                    checked={sync}
-                    onChange={(event) => setSync(event.target.checked)}
+                    checked={animate}
+                    onChange={(event) => setAnimate(event.target.checked)}
                   />
-                  Synchronize view proportions with enabled charts in this response
+                  Animate view changes
                 </label>
-              )}
-            </fieldset>
+              </div>
+            </>
           )}
-          {controls.hierarchy && (
-            <fieldset>
-              <label>
-                Explore a hierarchy
-                <select
-                  value={prefix}
-                  onChange={(event) => {
-                    setPrefix(event.target.value);
-                    setPage(0);
-                  }}
-                >
-                  <option value="">Entire hierarchy</option>
-                  {[
-                    ...new Set(
-                      input.data
-                        .flatMap((row) => {
-                          const parts = String(row[xKey]).split("/");
-                          return parts
-                            .slice(0, -1)
-                            .map((_, index) => parts.slice(0, index + 1).join("/"));
-                        })
-                        .filter(Boolean),
-                    ),
-                  ].map((path) => (
-                    <option key={path} value={path}>
-                      {path}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {prefix && (
-                <nav className="kova-chart-button-row" aria-label="Hierarchy path">
-                  <button type="button" onClick={() => setPrefix("")}>
-                    Entire hierarchy
-                  </button>
-                  {prefix.split("/").map((part, index, parts) => (
-                    <button
-                      key={index}
-                      type="button"
-                      aria-current={index === parts.length - 1 ? "location" : undefined}
-                      onClick={() => setPrefix(parts.slice(0, index + 1).join("/"))}
-                    >
-                      {part}
-                    </button>
-                  ))}
-                </nav>
-              )}
-            </fieldset>
-          )}
-          <div className="kova-chart-control-row">
-            {controls.regression && (
-              <label className="kova-chart-check">
-                <input
-                  type="checkbox"
-                  checked={trend}
-                  onChange={(event) => setTrend(event.target.checked)}
-                />
-                Show linear trend
-              </label>
-            )}
-            {controls.forecast && (
-              <label>
-                Linear extrapolation
-                <select
-                  value={forecast}
-                  onChange={(event) => setForecast(Number(event.target.value))}
-                >
-                  <option value={0}>Off</option>
-                  {[1, 3, 6, 12].map((count) => (
-                    <option key={count} value={count}>
-                      {count} future points
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {controls.secondaryAxis && (
-              <label>
-                Series on right axis
-                <select
-                  value={secondaryKey}
-                  onChange={(event) => setSecondaryKey(event.target.value)}
-                >
-                  <option value="">Use one axis</option>
-                  {shownKeys.map((key) => (
-                    <option key={key} value={key}>
-                      {key}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <label className="kova-chart-check">
-              <input
-                type="checkbox"
-                checked={animate}
-                onChange={(event) => setAnimate(event.target.checked)}
-              />
-              Animate view changes
-            </label>
-          </div>
-          {controls.equation && (
-            <fieldset>
-              <legend>Explore a formula</legend>
-              <label className="kova-chart-check">
-                <input
-                  type="checkbox"
-                  checked={equation}
-                  onChange={(event) => {
-                    setEquation(event.target.checked);
-                    setWindow([0, 101]);
-                  }}
-                />
-                Use a local formula template
-              </label>
-              {equation && (
-                <>
-                  <label>
-                    Formula
-                    <select value={family} onChange={(event) => setFamily(event.target.value)}>
-                      <option value="linear">y = ax + b</option>
-                      <option value="quadratic">y = ax² + bx + c</option>
-                      <option value="sine">y = a sin(bx + c)</option>
-                      <option value="cosine">y = a cos(bx + c)</option>
-                      <option value="exponential">y = a exp(bx) + c</option>
-                    </select>
+          {requested.has("formula") && (
+            <>
+              {controls.equation && (
+                <fieldset>
+                  <legend>Explore a formula</legend>
+                  <label className="kova-chart-check">
+                    <input
+                      type="checkbox"
+                      checked={equation}
+                      onChange={(event) => {
+                        setEquation(event.target.checked);
+                        setWindow([0, 101]);
+                      }}
+                    />
+                    Use a local formula template
                   </label>
-                  <div className="kova-chart-control-row">
-                    {(["a", "b", "c"] as const).map((key) => (
-                      <label key={key}>
-                        {key}: {coefficients[key]}
-                        <input
-                          type="range"
-                          min={-5}
-                          max={5}
-                          step={0.1}
-                          value={coefficients[key]}
-                          onChange={(event) =>
-                            setCoefficients((current) => ({
-                              ...current,
-                              [key]: Number(event.target.value),
-                            }))
-                          }
-                        />
+                  {equation && (
+                    <>
+                      <label>
+                        Formula
+                        <select value={family} onChange={(event) => setFamily(event.target.value)}>
+                          <option value="linear">y = ax + b</option>
+                          <option value="quadratic">y = ax² + bx + c</option>
+                          <option value="sine">y = a sin(bx + c)</option>
+                          <option value="cosine">y = a cos(bx + c)</option>
+                          <option value="exponential">y = a exp(bx) + c</option>
+                        </select>
                       </label>
-                    ))}
-                  </div>
-                  <p className="kova-chart-note">
-                    Generated locally from the selected formula, x from −5 to 5. Radians for
-                    trigonometric functions.
-                  </p>
+                      <div className="kova-chart-control-row">
+                        {(["a", "b", "c"] as const).map((key) => (
+                          <label key={key}>
+                            {key}: {coefficients[key]}
+                            <input
+                              type="range"
+                              min={-5}
+                              max={5}
+                              step={0.1}
+                              value={coefficients[key]}
+                              onChange={(event) =>
+                                setCoefficients((current) => ({
+                                  ...current,
+                                  [key]: Number(event.target.value),
+                                }))
+                              }
+                            />
+                          </label>
+                        ))}
+                      </div>
+                      <p className="kova-chart-note">
+                        Generated locally from the selected formula, x from −5 to 5. Radians for
+                        trigonometric functions.
+                      </p>
+                    </>
+                  )}
+                </fieldset>
+              )}
+            </>
+          )}
+          {requested.has("annotation") && (
+            <>
+              <fieldset>
+                <legend>Add an annotation</legend>
+                <div className="kova-chart-control-row">
+                  <label>
+                    At label
+                    <input
+                      value={annotationAt}
+                      maxLength={80}
+                      onChange={(event) => setAnnotationAt(event.target.value)}
+                      placeholder="e.g. June"
+                    />
+                  </label>
+                  <label>
+                    Note
+                    <input
+                      value={annotationText}
+                      maxLength={200}
+                      onChange={(event) => setAnnotationText(event.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={!annotationText.trim() || annotations.length >= 8}
+                    onClick={() => {
+                      setAnnotations((current) => [
+                        ...current,
+                        { at: annotationAt.trim() || "Note", text: annotationText.trim() },
+                      ]);
+                      setAnnotationText("");
+                    }}
+                  >
+                    Add note
+                  </button>
+                </div>
+              </fieldset>
+            </>
+          )}
+          {(requested.has("table") ||
+            requested.has("fullscreen") ||
+            requested.has("range") ||
+            requested.has("filter") ||
+            requested.has("series")) && (
+            <div className="kova-chart-button-row">
+              {requested.has("table") && (
+                <>
+                  <button
+                    type="button"
+                    aria-expanded={showTable}
+                    onClick={() => setShowTable((value) => !value)}
+                  >
+                    {showTable ? "Hide data table" : "Show data table"}
+                  </button>
+                  {controls.editable && !equation && (
+                    <label className="kova-chart-check">
+                      <input
+                        type="checkbox"
+                        checked={edit}
+                        onChange={(event) => {
+                          setEdit(event.target.checked);
+                          setShowTable(true);
+                        }}
+                      />
+                      Edit data locally
+                    </label>
+                  )}
                 </>
               )}
-            </fieldset>
-          )}
-          <fieldset>
-            <legend>Add an annotation</legend>
-            <div className="kova-chart-control-row">
-              <label>
-                At label
-                <input
-                  value={annotationAt}
-                  maxLength={80}
-                  onChange={(event) => setAnnotationAt(event.target.value)}
-                  placeholder="e.g. June"
-                />
-              </label>
-              <label>
-                Note
-                <input
-                  value={annotationText}
-                  maxLength={200}
-                  onChange={(event) => setAnnotationText(event.target.value)}
-                />
-              </label>
-              <button
-                type="button"
-                disabled={!annotationText.trim() || annotations.length >= 8}
-                onClick={() => {
-                  setAnnotations((current) => [
-                    ...current,
-                    { at: annotationAt.trim() || "Note", text: annotationText.trim() },
-                  ]);
-                  setAnnotationText("");
-                }}
-              >
-                Add note
+              {requested.has("fullscreen") && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (document.fullscreenElement === root.current)
+                        void document
+                          .exitFullscreen()
+                          .catch(() =>
+                            setStatus(
+                              "Could not exit fullscreen. Use your browser’s exit control.",
+                            ),
+                          );
+                      else if (root.current?.requestFullscreen)
+                        void root.current
+                          .requestFullscreen()
+                          .catch(() => setStatus("Fullscreen is unavailable in this browser."));
+                      else setStatus("Fullscreen is unavailable in this browser.");
+                    }}
+                  >
+                    <Maximize2 aria-hidden="true" />
+                    {fullscreen ? "Exit fullscreen" : "Fullscreen"}
+                  </button>
+                </>
+              )}
+              <button type="button" onClick={reset}>
+                <RotateCcw aria-hidden="true" />
+                Reset chart
               </button>
             </div>
-          </fieldset>
-          <div className="kova-chart-button-row">
-            <button
-              type="button"
-              aria-expanded={showTable}
-              onClick={() => setShowTable((value) => !value)}
-            >
-              {showTable ? "Hide data table" : "Show data table"}
-            </button>
-            {controls.editable && !equation && (
-              <label className="kova-chart-check">
-                <input
-                  type="checkbox"
-                  checked={edit}
-                  onChange={(event) => {
-                    setEdit(event.target.checked);
-                    setShowTable(true);
-                  }}
-                />
-                Edit data locally
-              </label>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                if (document.fullscreenElement === root.current)
-                  void document
-                    .exitFullscreen()
-                    .catch(() =>
-                      setStatus("Could not exit fullscreen. Use your browser’s exit control."),
-                    );
-                else if (root.current?.requestFullscreen)
-                  void root.current
-                    .requestFullscreen()
-                    .catch(() => setStatus("Fullscreen is unavailable in this browser."));
-                else setStatus("Fullscreen is unavailable in this browser.");
-              }}
-            >
-              <Maximize2 aria-hidden="true" />
-              {fullscreen ? "Exit fullscreen" : "Fullscreen"}
-            </button>
-            <button type="button" onClick={reset}>
-              <RotateCcw aria-hidden="true" />
-              Reset chart
-            </button>
-          </div>
+          )}
           {edit && controls.drag && !equation && (
             <PointEditor
               data={view.data}
@@ -896,30 +944,38 @@ export function ChartWorkbench({
               )}
             </div>
           )}
-          <div className="kova-chart-button-row" aria-label="Export chart">
-            <Download aria-hidden="true" />
-            {(["csv", "svg", "png", "pdf"] as const).map((format) => (
-              <button
-                type="button"
-                key={format}
-                disabled={exporting || !view.data.length}
-                onClick={() => void exportChart(format)}
-              >
-                Export {format.toUpperCase()}
-              </button>
-            ))}
-          </div>
-          {onAsk && (
-            <button
-              type="button"
-              onClick={() =>
-                onAsk(
-                  `Explain this chart, its units, trends, assumptions and limitations. ${modified ? "This is a locally edited view." : "Use the original conversation for source context."} ${forecast > 0 ? "Forecast points are linear extrapolations, not measured data." : ""}\n${JSON.stringify({ ...enhanced.spec, data: enhanced.spec.data.slice(0, 30), excerpt: enhanced.spec.data.length > 30 ? `First 30 of ${enhanced.spec.data.length} displayed rows` : undefined })}`,
-                )
-              }
-            >
-              Ask Kova to explain this chart
-            </button>
+          {requested.has("export") && (
+            <>
+              <div className="kova-chart-button-row" aria-label="Export chart">
+                <Download aria-hidden="true" />
+                {(["csv", "svg", "png", "pdf"] as const).map((format) => (
+                  <button
+                    type="button"
+                    key={format}
+                    disabled={exporting || !view.data.length}
+                    onClick={() => void exportChart(format)}
+                  >
+                    Export {format.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {requested.has("explain") && (
+            <>
+              {onAsk && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAsk(
+                      `Explain this chart, its units, trends, assumptions and limitations. ${modified ? "This is a locally edited view." : "Use the original conversation for source context."} ${forecast > 0 ? "Forecast points are linear extrapolations, not measured data." : ""}\n${JSON.stringify({ ...enhanced.spec, data: enhanced.spec.data.slice(0, 30), excerpt: enhanced.spec.data.length > 30 ? `First 30 of ${enhanced.spec.data.length} displayed rows` : undefined })}`,
+                    )
+                  }
+                >
+                  Ask Kova to explain this chart
+                </button>
+              )}
+            </>
           )}
           {status && (
             <p className="kova-chart-note" role="status">
@@ -927,7 +983,7 @@ export function ChartWorkbench({
             </p>
           )}
         </div>
-      </details>
+      )}
     </div>
   );
 }

@@ -177,10 +177,9 @@ for (const theme of ["light", "dark"] as const) {
       for (const id of ids) {
         const chart = page.locator(`#chart-${id}`);
         await expect(chart.locator("figure")).toBeVisible();
-        await expect(chart.locator(".kova-chart-workbench > details")).not.toHaveAttribute(
-          "open",
-          "",
-        );
+        await expect(
+          chart.locator(".kova-chart-workbench > details, .kova-chart-option-panel"),
+        ).toHaveCount(0);
         const box = await chart.locator("figure").boundingBox();
         expect(box?.width).toBeGreaterThan(250);
         const invalidGeometry = await chart

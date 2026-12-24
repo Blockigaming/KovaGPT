@@ -1874,6 +1874,14 @@ export const Route = createFileRoute("/api/chat")({
                       (useRichResponseCatalog
                         ? FINAL_CHART_INSTRUCTION
                         : COMPACT_CHART_INSTRUCTION)) +
+                    (trimmedMessages.some(
+                      (m) =>
+                        m.role === "assistant" &&
+                        typeof m.content === "string" &&
+                        m.content.includes("kova-chart"),
+                    ) || /\b(chart|plot|graph|visualization|heatmap)\b/i.test(lastText)
+                      ? '\nFor chart revisions, use the relevant prior chart in this chat and emit a complete updated kova-chart fence. Preserve unrelated values and units. Apply requested filters, sorting, range, data edits, series, colors (hex array), theme ("light" or "dark") and secondaryKey directly. Explain annotations in prose. Never refer to a settings menu. Omit interactiveTools by default. Only for explicitly requested interactive actions, include just the requested names in interactiveTools: filter, palette, series, range (zoom/pan/sync), hierarchy, analysis (trend/forecast/animation/axis), formula, annotation, table (editing), fullscreen, export (CSV/SVG/PNG/PDF), explain. Downloads and fullscreen require the user to click. Never claim a file was saved automatically.\n'
+                      : "") +
                     GENERATIVE_UI_INSTRUCTIONS +
                     "\n\n" +
                     (useRichInteractiveCatalog

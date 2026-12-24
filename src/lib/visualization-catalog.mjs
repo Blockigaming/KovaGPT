@@ -474,7 +474,7 @@ export const VISUALIZATION_CAPABILITIES = Object.freeze(
     [
       "Click-to-expand",
       "implemented",
-      "Collapsed chart options and an explicit native fullscreen action expand supported views.",
+      "Request fullscreen in chat and activate the native fullscreen action on supported views.",
     ],
     [
       "Zoom and pan",

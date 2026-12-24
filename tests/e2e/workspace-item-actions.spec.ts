@@ -172,3 +172,26 @@ for (const theme of ["light", "dark"] as const) {
     expect(writes).toEqual([]);
   });
 }
+
+for (const theme of ["light", "dark"] as const) {
+  test(`Library grid stacks full previews above selection, metadata and actions (${theme})`, async ({
+    page,
+  }) => {
+    await coreFixture(page, theme);
+    await page.goto("/library", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await page.getByRole("button", { name: "Grid view", exact: true }).click();
+    const cards = page.locator(".kova-file-grid .kova-file-card[data-library-item]");
+    await expect(cards.first()).toBeVisible();
+    for (const card of await cards.all()) {
+      const open = (await card.locator(".kova-file-open").boundingBox())!;
+      const footer = (await card.locator(".kova-file-card-footer").boundingBox())!;
+      const action = (await card.getByRole("button", { name: /^Actions for / }).boundingBox())!;
+      const meta = (await card.locator(".kova-file-metadata").boundingBox())!;
+      expect(footer.y).toBeGreaterThanOrEqual(open.y + open.height - 1);
+      expect(Math.abs(open.width - footer.width)).toBeLessThanOrEqual(1);
+      expect(meta.x + meta.width).toBeLessThanOrEqual(action.x + 1);
+      expect(action.x + action.width).toBeLessThanOrEqual(footer.x + footer.width + 1);
+    }
+  });
+}

@@ -3576,7 +3576,7 @@ function KovaGPT() {
 
         {tempChat && chatStarted ? (
           <p
-            className="mx-auto my-2 max-w-3xl px-4 text-center text-xs text-muted-foreground"
+            className="mx-auto my-2 max-w-3xl px-4 text-center text-xs text-muted-foreground lg:hidden"
             role="status"
           >
             Temporary chat. Start a new chat to change this setting.

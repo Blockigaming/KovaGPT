@@ -35,34 +35,6 @@
   background: #171717;
   border-radius: 16px;
 }
-.kova-chart-options {
-  margin: 0 0 8px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.kova-chart-options > summary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
-  min-height: 36px;
-  cursor: pointer;
-  list-style: none;
-  color: var(--muted-foreground);
-  border: 0;
-}
-.kova-chart-options > summary::-webkit-details-marker {
-  display: none;
-}
-.kova-chart-options > summary svg {
-  width: 14px;
-  height: 14px;
-  transition: transform 150ms ease;
-}
-.kova-chart-options[open] > summary svg {
-  transform: rotate(180deg);
-}
-.kova-chart-options > summary:focus-visible,
 .kova-chart-option-panel button:focus-visible,
 .kova-chart-option-panel input:focus-visible,
 .kova-chart-option-panel select:focus-visible {
@@ -70,6 +42,7 @@
   outline-offset: 3px;
 }
 .kova-chart-option-panel {
+  font-size: 13px;
   display: grid;
   gap: 14px;
   padding: 12px;
@@ -269,7 +242,6 @@
   }
 }
 @media (max-width: 600px) {
-  .kova-chart-options > summary,
   .kova-chart-option-panel button,
   .kova-chart-option-panel .kova-chart-check,
   .kova-chart-series label {
@@ -282,8 +254,5 @@
 @media (prefers-reduced-motion: reduce) {
   .kova-chart-workbench-plot[data-animate] {
     animation: none;
-  }
-  .kova-chart-options > summary svg {
-    transition: none;
   }
 }

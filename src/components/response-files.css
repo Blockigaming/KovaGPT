@@ -1,5 +1,5 @@
 /* ---------- File card under a reply ---------- */
-.kova-file-card {
+.kova-file-card[data-state] {
   position: relative;
   display: flex;
   align-items: stretch;
@@ -12,8 +12,8 @@
   background: color-mix(in oklab, var(--background) 82%, var(--muted));
   transition: background-color 140ms ease;
 }
-.kova-file-card:hover:not([data-state="writing"]),
-.kova-file-card[data-active] {
+.kova-file-card[data-state]:hover:not([data-state="writing"]),
+.kova-file-card[data-state][data-active] {
   background: var(--accent);
 }
 .kova-file-card-open {
@@ -98,8 +98,8 @@
   width: 18px;
   height: 18px;
 }
-.kova-file-card:hover .kova-file-card-download,
-.kova-file-card:focus-within .kova-file-card-download {
+.kova-file-card[data-state]:hover .kova-file-card-download,
+.kova-file-card[data-state]:focus-within .kova-file-card-download {
   opacity: 1;
 }
 .kova-file-card-download:hover {
@@ -151,7 +151,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kova-file-card,
+  .kova-file-card[data-state],
   .kova-file-card-download,
   .kova-activity-summary svg {
     transition: none;
