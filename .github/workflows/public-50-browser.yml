@@ -872,6 +872,103 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
+  branded-zoom:
+    needs: interaction-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        channel: [chrome, msedge]
+        profile: [desktop1280, desktop1440, desktop1728, desktop1920]
+        theme: [light, dark]
+        mode:
+          - chromium_standard
+          - chromium_reduced
+          - forced_standard
+          - forced_reduced
+        preference: [normal, more]
+        exclude:
+          - { mode: forced_standard, preference: more }
+          - { mode: forced_reduced, preference: more }
+    env:
+      KOVA_ZOOM_CHANNEL: ${{ matrix.channel }}
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MODE: ${{ matrix.mode }}
+      TARGET: ${{ matrix.profile }}-100
+      TEXT_SIZE: 100
+      KOVA_NATIVE_ZOOM: ${{ matrix.theme }}
+      KOVA_ZOOM_PREFERENCE: ${{ matrix.preference }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Verify the shared preview revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+      - name: Prepare isolated browser windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xdotool xvfb
+          if [[ "$KOVA_ZOOM_CHANNEL" == chrome ]]; then
+            command -v google-chrome >/dev/null || npx playwright install chrome
+            google-chrome --version | grep '^Google Chrome '
+          else
+            command -v microsoft-edge >/dev/null || npx playwright install msedge
+            microsoft-edge --version | grep '^Microsoft Edge '
+          fi
+      - name: Check native Chrome and Edge zoom on all 50 page states
+        shell: bash
+        env:
+          KOVA_ZOOM_RUNNER: ${{ runner.environment }}
+        run: |
+          set -euo pipefail
+          # Each worker receives a separate display so shortcuts cannot cross windows.
+          pids=()
+          trap 'kill "${pids[@]}" 2>/dev/null || true' EXIT
+          for worker in 0 1; do
+            file="$RUNNER_TEMP/display-$worker"
+            Xvfb -displayfd 3 -screen 0 2300x1500x24 -nolisten tcp -noreset 3>"$file" &
+            pids+=("$!")
+            for _ in {1..100}; do
+              if [[ -s "$file" ]]; then break; fi
+              sleep 0.1
+            done
+            grep -Eq '^[0-9]+$' "$file"
+            kill -0 "${pids[$worker]}"
+          done
+          export KOVA_ZOOM_DISPLAYS=":$(cat "$RUNNER_TEMP/display-0"),:$(cat "$RUNNER_TEMP/display-1")"
+          npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          export KOVA_AXE_PATH="$RUNNER_TEMP/contrast/node_modules/axe-core/axe.min.js"
+          PLAYWRIGHT_JSON_OUTPUT_NAME=zoom.json npx playwright test --config playwright.public-controls.config.mjs --workers=2 --reporter=list,json
+          node -e 'const s=require("./zoom.json").stats; if(s.expected!==50 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+          node scripts/public-qa/zoom-report.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: zoom-${{ matrix.channel }}-${{ matrix.profile }}-${{ matrix.theme }}-${{ matrix.mode }}-${{ matrix.preference }}
+          path: |
+            zoom.json
+            test-results/**/*.png
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
   page-behavior:
     needs: interaction-build
     runs-on: ubuntu-24.04
@@ -959,6 +1056,7 @@ jobs:
       - screen-reader
       - native-browser
       - native-zoom
+      - branded-zoom
       - page-behavior
       - complete-coverage
     if: ${{ !cancelled() }}

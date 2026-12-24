@@ -8,6 +8,8 @@ import { nativePages, verifyNative } from "../../scripts/public-qa/native-parts.
 
 import { groups, transitions, switchbacks, triples } from "../../scripts/public-qa/paths.mjs";
 import { nativeInput } from "../../scripts/public-qa/native-browser.mjs";
+import { expectedScenarios } from "../../scripts/public-qa/native-scenarios.mjs";
+import { verifyPresets } from "../../scripts/public-qa/native-groups.mjs";
 import { includeReview, reviewTotals } from "../../scripts/public-qa/coverage.mjs";
 
 function sample(route, percent, pointer) {
@@ -68,6 +70,7 @@ function sample(route, percent, pointer) {
     touch: 1,
     image: { sha256: "a".repeat(64) },
     secondary: expectedSecondary(route, 390),
+    scenarios: expectedScenarios(route),
     nativeControls: [
       ...linkFixture(route),
       { selector: "main summary", open: false, restored: true },
@@ -78,6 +81,7 @@ function sample(route, percent, pointer) {
       return {
         selector,
         names,
+        presets: selector === ".overview-image-options" ? presetFixture() : [],
         comparisonRestored: route === "/pricing#compare-plans" ? true : undefined,
         outputs: names.length ** 2 + sequences.length + 4 * switchbacks(names.length).length + 2,
         returns: switchbacks(names.length),
@@ -89,23 +93,25 @@ function sample(route, percent, pointer) {
 }
 
 const sha = "a".repeat(40);
+const nativeFixture = (target, part) =>
+  nativePages(target, part).flatMap(([i, route]) =>
+    ["light", "dark"].flatMap((theme) =>
+      [100, 125, 150, 200].map((percent) => ({
+        percent,
+        target,
+        theme,
+        sha,
+        page: i + 1,
+        route,
+        state: sample(route, percent, ["iPhone", "iPad"].includes(target) ? "touch" : "mouse"),
+        touchState: sample(route, percent, "touch"),
+      })),
+    ),
+  );
+
 for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
   test(target + " requires 50 unique pages in both themes at four text sizes on one commit", () => {
-    const read = (part) =>
-      nativePages(target, part).flatMap(([i, route]) =>
-        ["light", "dark"].flatMap((theme) =>
-          [100, 125, 150, 200].map((percent) => ({
-            percent,
-            target,
-            theme,
-            sha,
-            page: i + 1,
-            route,
-            state: sample(route, percent, ["iPhone", "iPad"].includes(target) ? "touch" : "mouse"),
-            touchState: sample(route, percent, "touch"),
-          })),
-        ),
-      );
+    const read = (part) => nativeFixture(target, part);
     verifyNative(target, sha, read);
     for (const key of target === "Android" ? ["state", "touchState"] : ["state"]) {
       for (const mutate of [
@@ -121,6 +127,7 @@ for (const target of ["Mac", "Android", "iPhone", "iPad"]) {
         (s) => s.text.percent++,
         (s) => (s.overflow = 2),
         (s) => s.secondary.push(42),
+        (s) => delete s.scenarios,
         (s) => s.nativeGroups[0].outputs--,
         (s) => s.navigation.footer.pop(),
         (s) => (s.navigation.header[0].href = "http://127.0.0.1:4189/other"),
@@ -207,5 +214,96 @@ test("Channel totals retain manual and blocked handoffs and contrast evidence", 
     assert.equal(totals.pinchZooms, 5);
     assert.ok(manual.has(channel + " manual"));
     assert.ok(blocked.has(channel + " blocked"));
+  }
+});
+
+function presetFixture() {
+  return ["Origami", "Watercolor", "Interior design"].map((name) => {
+    const slug = name.toLowerCase().replaceAll(" ", "-");
+    const href = "http://127.0.0.1:4189/assets/" + slug + "-ab_Cd123.jpg";
+    return {
+      name,
+      href,
+      source: href,
+      filename: "kova-" + slug + ".jpg",
+      trusted: true,
+      intercepted: true,
+      onTarget: true,
+    };
+  });
+}
+
+test("native preset downloads must match the selected local image and be intercepted", () => {
+  verifyPresets(presetFixture());
+  for (const change of [
+    (rows) => rows.pop(),
+    (rows) => rows.reverse(),
+    (rows) => (rows[1].filename = rows[0].filename),
+    (rows) => (rows[1].source = rows[0].href),
+    (rows) => (rows[0].source = rows[0].href = "https://example.test/assets/origami-abcd.jpg"),
+    (rows) => (rows[2].trusted = false),
+    (rows) => (rows[1].intercepted = false),
+  ]) {
+    const rows = presetFixture();
+    change(rows);
+    assert.throws(() => verifyPresets(rows));
+  }
+});
+
+test("native scenarios pin category pages, restored results and all article handoffs", () => {
+  const { steps, articles } = expectedScenarios("/changelog");
+  assert.equal(steps.length, 45);
+  assert.equal(new Set(steps.map((step) => step.category + "/" + step.page)).size, 29);
+  assert.equal(articles.length, 100);
+  assert.equal(new Set(articles.map((a) => a.href)).size, 100);
+  assert.equal(steps.at(-1).category, "All");
+  assert.equal(steps.at(-1).page, 1);
+  const faq = expectedScenarios("/resources/faq").steps;
+  assert.equal(faq.length, 42);
+  assert.equal(faq.filter((step) => step.empty).length, 6);
+  assert.equal(faq.filter((step) => step.query && step.rows[0]?.[1]).length, 6);
+  assert.equal(faq.at(-1).rows.length, 23);
+  assert.deepEqual(
+    expectedScenarios("/").steps.map((step) => step.label),
+    ["Create an account", "Log in", "Create an account"],
+  );
+  assert.deepEqual(
+    expectedScenarios("/legal").steps.map((step) => step.links.length),
+    [1, 9, 0, 9],
+  );
+  for (const route of ["/pricing", "/pricing#compare-plans"]) {
+    const steps = expectedScenarios(route).steps;
+    assert.deepEqual(
+      steps.filter((step) => step.open).map((step) => step.rows.length),
+      [16, 3, 1, 0, 16, 16],
+    );
+    assert.equal(steps.at(-1).open, route.includes("#"));
+  }
+});
+
+test("native report rejects dropped article activations and partial search evidence", () => {
+  for (const [targetRoute, change] of [
+    ["/changelog", (state) => state.scenarios.articles.pop()],
+    ["/changelog", (state) => (state.scenarios.articles[41].trusted = false)],
+    ["/changelog", (state) => state.scenarios.steps[2].cards.reverse()],
+    ["/resources/faq", (state) => state.scenarios.steps[1].rows.pop()],
+    ["/legal", (state) => state.scenarios.steps.pop()],
+    ["/", (state) => state.scenarios.steps.splice(1, 1)],
+    ["/pricing", (state) => state.scenarios.steps[2].rows.splice(1, 1)],
+    ["/overview", (state) => state.nativeGroups.find((item) => item.presets.length).presets.pop()],
+  ]) {
+    let changed = false;
+    assert.throws(() =>
+      verifyNative("Mac", sha, (part) => {
+        const rows = nativeFixture("Mac", part);
+        const row = rows.find((row) => row.route === targetRoute);
+        if (row) {
+          change(row.state);
+          changed = true;
+        }
+        return rows;
+      }),
+    );
+    assert.ok(changed);
   }
 });

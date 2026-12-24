@@ -9,6 +9,7 @@ import {
 } from "./native-navigation.mjs";
 import { nativePages, verifyNativeSkip } from "./native-parts.mjs";
 import { nativeGroups } from "./native-groups.mjs";
+import { nativeScenarios } from "./native-scenarios.mjs";
 import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -648,6 +649,7 @@ export async function checkRoute(
   }
   await capture();
   state.secondary = await secondaryControls(input, route, state.width, capture);
+  state.scenarios = await nativeScenarios(input, route, capture);
   state.nativeGroups = await nativeGroups(input, route, capture);
   if (route.includes("#compare-plans")) {
     await click(panel + " > summary");

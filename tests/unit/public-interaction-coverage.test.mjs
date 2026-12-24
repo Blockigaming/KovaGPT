@@ -134,7 +134,8 @@ test("All hosted frames and native zoom levels require input, page links and vis
 
 test("The actual workflows schedule the full independent product and gate every mode", () => {
   const main = load(read(".github/workflows/public-50-browser.yml")).jobs;
-  const called = load(read(".github/workflows/public-50-interactions.yml")).jobs.interactive;
+  const jobs = load(read(".github/workflows/public-50-interactions.yml")).jobs;
+  const called = jobs.interactive;
   const gate = main["interaction-coverage"];
   const checkout = gate.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
   const files = checkout.with["sparse-checkout"].trim().split("\n");
@@ -145,7 +146,19 @@ test("The actual workflows schedule the full independent product and gate every 
   ])
     assert.ok(files.includes(path), "The final verifier requires " + path);
   assert.deepEqual(textSizes, [100, 125, 150, 200]);
-  assert.deepEqual(called.strategy.matrix.text, textSizes);
+  assert.deepEqual(Object.keys(called.strategy.matrix), ["target"]);
+  assert.deepEqual(called.needs, ["part1", "part2", "part3", "part4"]);
+  for (const [index, name] of called.needs.entries()) {
+    const shard = jobs[name];
+    assert.deepEqual(shard.strategy.matrix, {
+      part: [index + 1],
+      target: called.strategy.matrix.target,
+      text: textSizes,
+    });
+    assert.equal(shard.strategy["fail-fast"], false);
+    assert.equal(shard.env.TEXT_SIZE, "${{ matrix.text }}");
+    assert.ok(shard.steps.some((step) => step.run?.includes('--shard="${{ matrix.part }}/4"')));
+  }
   assert.equal(called.strategy["fail-fast"], false);
   assert.match(called.strategy.matrix.target, /fromJSON\(inputs.targets\)/);
   assert.equal(Object.keys(profiles).length, 18);
@@ -1495,13 +1508,33 @@ test("Every hosted reader report must contain all 200 matching speech attachment
             browser,
             heading: "Sample heading",
             headingSpeech: ["Sample", "heading"],
-            focusName: "Example",
-            focusSpeech: ["Example link"],
+            focusName: "Skip to content",
+            focusSpeech: ["Skip to content link"],
             nextName: "Second",
             nextSpeech: ["Second link"],
-            reverseName: "Example",
-            reverseSpeech: ["Example link"],
-            traversal: { count: 1, controls: [{ index: 0, name: "Help", speech: ["Help link"] }] },
+            reverseName: "Skip to content",
+            reverseSpeech: ["Skip to content link"],
+            skip: {
+              before: "http://127.0.0.1:4189" + route.split("#")[0],
+              after: "http://127.0.0.1:4189" + route.split("#")[0] + "#main-content",
+              landmark: "main#main-content",
+              insideMain: true,
+              comparison: route === "/pricing#compare-plans",
+              contentName: "Help",
+              contentSpeech: ["Help link"],
+              resumeNextName: "Second",
+              resumeNextSpeech: ["Second link"],
+              resumeName: "Skip to content",
+              resumeSpeech: ["Skip to content link"],
+            },
+            traversal: {
+              count: 3,
+              controls: [
+                { index: 0, name: "Skip to content", speech: ["Skip to content link"] },
+                { index: 1, name: "Second", speech: ["Second link"] },
+                { index: 2, name: "Help", speech: ["Help link"] },
+              ],
+            },
           };
           const attachment = {
             name: "speech",
@@ -1544,7 +1577,12 @@ test("Every hosted reader report must contain all 200 matching speech attachment
       { nextName: "Example", nextSpeech: ["Example link"] },
       { reverseName: "Second", reverseSpeech: ["Second link"] },
       { reverseSpeech: ["Wrong label"] },
+      { skip: undefined },
+      { skip: { ...data.skip, insideMain: false } },
+      { skip: { ...data.skip, contentSpeech: ["Skip to content"] } },
+      { skip: { ...data.skip, resumeSpeech: ["Skip to content, stale announcement"] } },
       { traversal: undefined },
+      { traversal: { count: 3, controls: data.traversal.controls.toReversed() } },
       { traversal: { count: 1, controls: [] } },
       { traversal: { count: 2, controls: Array(2).fill(data.traversal.controls[0]) } },
       { traversal: { count: 1, controls: [{ index: 0, name: "Help", speech: ["About"] }] } },
@@ -1646,13 +1684,26 @@ test("Selection, hover and focus receipts distinguish manual and empty contrast 
   const actions = [
     {
       kind: "selection-contrast",
-      contrast: { state: "selection", passes: 3, manual: [[".badge"]] },
+      contrast: {
+        state: "selection",
+        passes: 3,
+        manual: [[".badge"]],
+        followUp: {
+          nodes: [{ target: [".badge"], status: "incomplete", points: 9, hits: 8 }],
+          additional: [],
+        },
+      },
     },
     { hover: true, hoverContrast: { state: "hover", passes: 0, manual: [] } },
     { focus: true, focusContrast: { state: "focus", passes: 1, manual: [] } },
   ];
   assert.deepEqual(contrastEvidence(actions), { scans: 3, measured: 4, inconclusive: 1, empty: 1 });
   assert.throws(() => contrastEvidence(actions, true), /Missing selection more/);
+  const extra = structuredClone(actions);
+  extra[0].contrast.followUp.additional.push([".child"]);
+  assert.equal(contrastEvidence(extra).inconclusive, 2);
+  delete extra[0].contrast.followUp;
+  assert.throws(() => contrastEvidence(extra), /Missing scoped contrast follow-up/);
   const more = structuredClone(actions);
   for (const [i, key] of ["contrast", "hoverContrast", "focusContrast"].entries()) {
     const scan = more[i][key];

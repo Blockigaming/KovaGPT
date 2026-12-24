@@ -3,17 +3,17 @@ import { test, expect } from "@playwright/test";
 import guidepup from "@guidepup/guidepup";
 import { routes, themes, profiles } from "../matrix.mjs";
 import { restoreDisplay } from "../display.mjs";
-import { verifySpeech } from "./speech.mjs";
+import { verifyReaderSkip, verifySpeech } from "./speech.mjs";
 
 const { KOVA_READER, ENGINE, KOVA_CHANNEL, PROFILE, KOVA_BUILD_SHA } = process.env;
 const origin = "http://127.0.0.1:4189";
 const reader = guidepup[KOVA_READER];
 const [width, height] = profiles[PROFILE];
 let started = false;
-async function readControl(page, key, evidence, prefix, first) {
+async function readControl(scope, key, evidence, prefix, first) {
   await reader.clearSpokenPhraseLog();
   await reader.press(key);
-  const focus = page.locator(":focus");
+  const focus = scope.locator(":focus");
   await expect(focus).toBeVisible();
   if (first)
     await expect
@@ -25,6 +25,34 @@ async function readControl(page, key, evidence, prefix, first) {
   evidence[prefix + "Name"] = name;
   await expect(focus).toHaveAccessibleName(name);
   verifySpeech(speech, name);
+}
+
+async function skipNavigation(page, evidence, first) {
+  const link = page.locator('a.sr-only[href="#main-content"]');
+  const main = page.locator("main#main-content");
+  await expect(link).toBeFocused();
+  const skip = { before: page.url() };
+  evidence.skip = skip;
+  // Test the original pricing state before traversal opens closed disclosures.
+  await reader.press("Enter", { capture: false });
+  await expect(main).toBeFocused();
+  await expect(page).toHaveURL(new URL("#main-content", skip.before).href);
+  skip.after = page.url();
+  skip.landmark = await page.evaluate(() => {
+    const el = document.activeElement;
+    return el.localName + "#" + el.id;
+  });
+  await readControl(main, "Tab", skip, "content");
+  skip.insideMain = await page.evaluate(() =>
+    document.activeElement.matches("main#main-content :focus"),
+  );
+  skip.comparison = await page.locator("details.pricing-detailed-comparison[open]").isVisible();
+  // Restore the starting point without navigating back or submitting a form.
+  // Require real reader keys and fresh speech again before full traversal.
+  await link.focus();
+  await readControl(page, "Tab", skip, "resumeNext", first);
+  await readControl(page, "Shift+Tab", skip, "resume", first);
+  verifyReaderSkip(evidence);
 }
 
 test.beforeAll(async () => {
@@ -115,11 +143,12 @@ for (const [index, route] of routes.entries())
               expect(evidence.nextName).not.toBe(evidence.focusName);
               await readControl(page, "Shift+Tab", evidence, "reverse", first);
               expect(evidence.reverseName).toBe(evidence.focusName);
+              await skipNavigation(page, evidence, first);
             } finally {
               await first.dispose();
             }
             // Reverse Tab returned to the first control. Continue with real reader keys.
-            let speech = evidence.reverseSpeech;
+            let speech = evidence.skip.resumeSpeech;
             await traverse(
               page,
               evidence,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import sharp from "sharp";
-import { readdirSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 const atlas = "images/overview/editorial-watercolors.avif";
@@ -84,11 +84,14 @@ export async function detail(source) {
 }
 export async function inventory(root) {
   const rows = {};
-  for (const path of readdirSync(root, { recursive: true })) {
+  for (const file of readdirSync(root, { recursive: true })) {
+    const path = file.replaceAll("\\", "/");
     if (!/\.(webp|jpg|jpeg|avif|png)$/i.test(path)) continue;
     const name = path.replace(/^(assets\/.+)-[\w-]{8}(\.[^.]+)$/, "$1$2");
     assert.ok(!rows[name], name);
-    rows[name] = await detail(root + "/" + path);
+    const bytes = readFileSync(root + "/" + path);
+    rows[name] = await detail(bytes);
+    rows[name].fileHash = createHash("sha256").update(bytes).digest("hex");
     if (name === atlas) rows[name].tiles = await tileDetails(root + "/" + path);
   }
   return rows;
@@ -148,8 +151,34 @@ const floors = {
   "assets/origami.jpg": [512, 704, 7.418],
   "assets/watercolor.jpg": [512, 704, 927.875],
 };
-export function verifyDetail(rows) {
-  for (const [name, [width, height, energy]] of Object.entries(floors)) {
+// Some preset and connector files are inline or only used in other builds.
+// Check them at source without making them required public downloads.
+const additionalSources = {
+  "assets/action-figure.jpg": [512, 704, 1346.552],
+  "assets/action-shot.jpg": [512, 704, 426.573],
+  "assets/anime.jpg": [512, 704, 1492.692],
+  "assets/app-icon.jpg": [512, 704, 25.516],
+  "assets/blueprint.jpg": [512, 704, 1365.078],
+  "assets/bobblehead.jpg": [512, 704, 1265.685],
+  "assets/disco-mode.jpg": [512, 704, 1487.353],
+  "assets/ghibli.jpg": [512, 704, 404.041],
+  "assets/handwritten.jpg": [512, 704, 1477.046],
+  "assets/isometric.jpg": [512, 704, 736.303],
+  "assets/line-drawing.jpg": [512, 704, 878.696],
+  "assets/logo-mark.jpg": [512, 704, 220.75],
+  "assets/low-poly.jpg": [512, 704, 416.883],
+  "assets/oil-painting.jpg": [512, 704, 389.778],
+  "assets/pixel-art.jpg": [512, 704, 396.901],
+  "assets/pop-art.jpg": [512, 704, 1179.256],
+  "assets/portrait-mode.jpg": [512, 704, 72.193],
+  "assets/sticker-pack.jpg": [512, 704, 644.126],
+  "assets/vintage-poster.jpg": [512, 704, 634.106],
+  "assets/oura.png": [180, 180, 1837.467],
+  "assets/sp-global.png": [192, 192, 841.769],
+};
+
+function checkMinimums(rows, limits) {
+  for (const [name, [width, height, energy]] of Object.entries(limits)) {
     const row = rows[name];
     assert.ok(row, "Missing public artwork: " + name);
     assert.ok(row.width >= width && row.height >= height, "Resolution reduced: " + name);
@@ -157,14 +186,49 @@ export function verifyDetail(rows) {
     if (name === atlas) verifyTiles(row.tiles);
   }
 }
+export function verifyDetail(rows) {
+  checkMinimums(rows, floors);
+}
+
+export async function sourceImages() {
+  const sources = await inventory("public");
+  for (const [path, row] of Object.entries(await inventory("src/assets"))) {
+    const key = "assets/" + path.split("/").at(-1);
+    assert.ok(!sources[key], "Ambiguous raster source " + key);
+    sources[key] = row;
+  }
+  return sources;
+}
+
+export function verifySources(sources) {
+  const limits = { ...floors, ...additionalSources };
+  checkMinimums(sources, limits);
+  for (const name of Object.keys(sources))
+    assert.ok(Object.hasOwn(limits, name), "Missing image detail reference for " + name);
+}
+
+export function verifyCompiledImages(sources, rows) {
+  verifySources(sources);
+  verifyDetail(rows);
+  // The build copies these files without transcoding. Comparing bytes also
+  // catches transparency or palette changes invisible in the luminance score.
+  for (const [name, row] of Object.entries(rows)) {
+    assert.ok(Object.hasOwn(sources, name), "Unregistered compiled image " + name);
+    assert.match(row.fileHash, /^[a-f0-9]{64}$/);
+    assert.equal(row.fileHash, sources[name].fileHash, "Compiled artwork changed: " + name);
+  }
+}
+
 if (import.meta.main) {
   const sha = process.env.KOVA_BUILD_SHA;
   assert.match(sha, /^[a-f0-9]{40}$/);
+  const sources = await sourceImages();
   const rows = await inventory("dist/client");
   writeFileSync(
     "image-detail.json",
-    JSON.stringify({ sha, rows, manualVisualReview: true }, null, 2),
+    JSON.stringify({ sha, rows, sources, manualVisualReview: true }, null, 2),
   );
-  verifyDetail(rows);
+  verifyCompiledImages(sources, rows);
+  console.log("Verified raster sources", Object.keys(sources).length);
   console.log("Verified image detail for", Object.keys(rows).length, "assets at", sha);
 }

@@ -3,12 +3,14 @@ import { verifySetting } from "./setting-proof.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { routes, textSizes, themes } from "./matrix.mjs";
-import { artworkSummary } from "./coverage.mjs";
+import { artworkSummary, verifyBrand, verifyContrastScan } from "./coverage.mjs";
 
 export function verifyZoomCase(proof, route, env) {
   const { config, mode, factors } = zoomPlan(env);
   assert.match(env.KOVA_BUILD_SHA, /^[a-f0-9]{40}$/);
   assert.equal(proof.sha, env.KOVA_BUILD_SHA);
+  assert.equal(proof.channel, env.KOVA_ZOOM_CHANNEL);
+  if (proof.channel) verifyBrand(proof.channel, proof.brands);
   assert.equal(proof.route, route);
   assert.ok(themes.includes(proof.theme));
   assert.equal(proof.theme, env.KOVA_NATIVE_ZOOM);
@@ -53,10 +55,7 @@ export function verifyZoomCase(proof, route, env) {
       row.contrast.map((scan) => scan.state),
       states,
     );
-    for (const scan of row.contrast) {
-      assert.ok(Number.isSafeInteger(scan.passes) && scan.passes >= 0);
-      assert.ok(Array.isArray(scan.manual));
-    }
+    for (const scan of row.contrast) verifyContrastScan(scan);
     assert.deepEqual(row.review, artworkSummary(row.artwork, route));
     for (const image of row.artwork) assert.ok(Math.abs(image.dpr - row.dpr) < 0.005);
   }
@@ -68,7 +67,7 @@ export function verifyZoomReport(report, env = process.env) {
     routes.map((route, i) => [
       [
         "Native zoom",
-        config.browserName,
+        env.KOVA_ZOOM_CHANNEL ?? config.browserName,
         config.profile,
         env.KOVA_NATIVE_ZOOM,
         config.motion,
@@ -83,6 +82,13 @@ export function verifyZoomReport(report, env = process.env) {
   assert.equal(report.stats.expected, titles.size);
   for (const key of ["unexpected", "skipped", "flaky"]) assert.equal(report.stats[key], 0);
   assert.deepEqual(report.errors, []);
+  const contrast = {
+    initiallyInconclusive: 0,
+    measuredOnRecheck: 0,
+    stillUnresolved: 0,
+    additional: 0,
+    possibleOverlap: 0,
+  };
   for (const spec of report.suites.flatMap((s) => s.specs)) {
     assert.ok(titles.has(spec.title), "Duplicate or unexpected zoom case " + spec.title);
     assert.equal(spec.tests.length, 1);
@@ -97,8 +103,23 @@ export function verifyZoomReport(report, env = process.env) {
     assert.equal(records[0].contentType, "application/json");
     const proof = JSON.parse(Buffer.from(records[0].body, "base64").toString("utf8"));
     verifyZoomCase(proof, titles.get(spec.title), env);
+    for (const row of proof.rows)
+      for (const scan of row.contrast) {
+        if (!scan.followUp) continue;
+        contrast.initiallyInconclusive += scan.manual.length;
+        contrast.additional += scan.followUp.additional.length;
+        for (const node of scan.followUp.nodes) {
+          if (node.status === "pass") contrast.measuredOnRecheck++;
+          else contrast.stillUnresolved++;
+          if (node.hits < node.points) contrast.possibleOverlap++;
+        }
+      }
     titles.delete(spec.title);
   }
   assert.equal(titles.size, 0, "Missing zoom evidence: " + [...titles.keys()].slice(0, 4));
+  return contrast;
 }
-if (import.meta.main) verifyZoomReport(JSON.parse(readFileSync("zoom.json", "utf8")));
+if (import.meta.main) {
+  const totals = verifyZoomReport(JSON.parse(readFileSync("zoom.json", "utf8")));
+  console.log("Native zoom contrast follow-up", totals);
+}

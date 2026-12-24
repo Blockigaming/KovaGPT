@@ -176,6 +176,35 @@ export function verifyHelpPagination(items, method) {
   );
 }
 
+export function verifyContrastScan(scan) {
+  assert.ok(Number.isSafeInteger(scan.passes) && scan.passes >= 0);
+  assert.ok(Array.isArray(scan.manual));
+  if (!scan.manual.length) {
+    assert.equal(scan.followUp, undefined);
+    return;
+  }
+  assert.ok(Array.isArray(scan.followUp?.nodes), "Missing scoped contrast follow-up");
+  const { nodes, additional } = scan.followUp;
+  assert.equal(nodes.length, scan.manual.length);
+  assert.deepEqual(
+    nodes.map((n) => n.target),
+    scan.manual,
+  );
+  assert.ok(Array.isArray(additional));
+  for (const target of [...scan.manual, ...additional])
+    assert.ok(Array.isArray(target) && target.length > 0);
+  for (const node of nodes) {
+    if (node.status === "unavailable") {
+      assert.equal(node.points, undefined);
+      assert.equal(node.hits, undefined);
+      continue;
+    }
+    assert.ok(["pass", "incomplete", "unmeasured"].includes(node.status));
+    assert.ok(Number.isSafeInteger(node.points) && node.points >= 0);
+    assert.ok(Number.isSafeInteger(node.hits) && node.hits >= 0 && node.hits <= node.points);
+  }
+}
+
 // Preserve every inconclusive measurement in the detailed report and
 // propagate its count to the final receipt. An empty scope is not a pass.
 export function contrastEvidence(actions, increased = false) {
@@ -186,11 +215,10 @@ export function contrastEvidence(actions, increased = false) {
       state += " more";
     }
     assert.equal(scan?.state, state, "Missing " + state + " contrast evidence");
-    assert.ok(Number.isSafeInteger(scan.passes) && scan.passes >= 0);
-    assert.ok(Array.isArray(scan.manual));
+    verifyContrastScan(scan);
     counts.scans++;
     counts.measured += scan.passes;
-    counts.inconclusive += scan.manual.length;
+    counts.inconclusive += scan.manual.length + (scan.followUp?.additional.length ?? 0);
     if (!scan.passes && !scan.manual.length) counts.empty++;
   };
   for (const action of actions) {

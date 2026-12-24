@@ -1,6 +1,7 @@
 import { exerciseSetting } from "../../scripts/public-qa/setting-controls.mjs";
 import { inspectArtwork } from "../../scripts/public-qa/artwork.mjs";
-import { artworkSummary } from "../../scripts/public-qa/coverage.mjs";
+import { focusZoomWindow, workerDisplay } from "../../scripts/public-qa/branded-zoom.mjs";
+import { artworkSummary, verifyBrand } from "../../scripts/public-qa/coverage.mjs";
 import { checkContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
 import { zoomClick } from "../../scripts/public-qa/zoom-pointer.mjs";
 import { chromium, expect, test } from "@playwright/test";
@@ -13,6 +14,7 @@ import { zoomPlan, layoutScale } from "../../scripts/public-qa/zoom-plan.mjs";
 
 const { config, mode, factors } = zoomPlan();
 const { width, height, motion, forced, profile, browserName } = config;
+const channel = process.env.KOVA_ZOOM_CHANNEL;
 const theme = process.env.KOVA_NATIVE_ZOOM;
 const origin = "http://127.0.0.1:4189";
 
@@ -20,7 +22,7 @@ const origin = "http://127.0.0.1:4189";
 // host permissions and can only see the tabs in this isolated browser.
 let directory;
 test.beforeAll(() => {
-  if (browserName !== "chromium") return;
+  if (browserName !== "chromium" || channel) return;
   directory = mkdtempSync(join(tmpdir(), "public-zoom-"));
   writeFileSync(
     join(directory, "manifest.json"),
@@ -40,6 +42,46 @@ test.beforeAll(() => {
 test.afterAll(() => {
   if (directory) rmSync(directory, { recursive: true, force: true });
 });
+
+async function sizeWindow(context, page) {
+  // Resize the actual window once to account for browser chrome. No device
+  // metrics override, synthetic device scale or CSS zoom during the sweep.
+  const cdp = await context.newCDPSession(page);
+  const { windowId, bounds } = await cdp.send("Browser.getWindowForTarget");
+  const initial = await page.evaluate(() => [innerWidth, innerHeight]);
+  if (initial[0] !== width || initial[1] !== height)
+    await cdp.send("Browser.setWindowBounds", {
+      windowId,
+      bounds: {
+        width: bounds.width + width - initial[0],
+        height: bounds.height + height - initial[1],
+      },
+    });
+  await cdp.detach();
+}
+
+async function launchBrandedZoom(index) {
+  const display = workerDisplay(index);
+  const context = await chromium.launchPersistentContext("", {
+    channel,
+    env: { ...process.env, DISPLAY: display },
+    headless: false,
+    viewport: null,
+    acceptDownloads: false,
+    args: ["--window-size=" + width + "," + height, "--no-first-run", "--no-default-browser-check"],
+  });
+  try {
+    const [page, ...extra] = context.pages();
+    for (const other of extra) await other.close();
+    await page.goto("about:blank");
+    const setZoom = await focusZoomWindow(page, display);
+    await sizeWindow(context, page);
+    return { context, page, setZoom, close: () => context.close() };
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
+}
 
 async function launchChromiumZoom() {
   const context = await chromium.launchPersistentContext("", {
@@ -68,20 +110,7 @@ async function launchChromiumZoom() {
       if (tabs.length !== 1) throw Error("Ambiguous active browser tab");
       return tabs[0].id;
     });
-    // Resize the actual window once to account for browser chrome. No device
-    // metrics override, synthetic device scale or CSS zoom during the sweep.
-    const cdp = await context.newCDPSession(page);
-    const { windowId, bounds } = await cdp.send("Browser.getWindowForTarget");
-    const initial = await page.evaluate(() => [innerWidth, innerHeight]);
-    if (initial[0] !== width || initial[1] !== height)
-      await cdp.send("Browser.setWindowBounds", {
-        windowId,
-        bounds: {
-          width: bounds.width + width - initial[0],
-          height: bounds.height + height - initial[1],
-        },
-      });
-    await cdp.detach();
+    await sizeWindow(context, page);
     const setZoom = (factor) =>
       controller.evaluate(
         async ({ id, factor }) => {
@@ -99,14 +128,16 @@ async function launchChromiumZoom() {
 }
 for (const [i, route] of routes.entries()) {
   test(
-    ["Native zoom", browserName, profile, theme, motion, mode, i + 1, route].join(" "),
+    ["Native zoom", channel ?? browserName, profile, theme, motion, mode, i + 1, route].join(" "),
     async ({}, info) => {
       test.setTimeout(1200000);
-      const { context, page, setZoom, close } =
-        browserName === "firefox"
+      const { context, page, setZoom, close } = channel
+        ? await launchBrandedZoom(info.parallelIndex)
+        : browserName === "firefox"
           ? await launchFirefoxZoom(config, factors)
           : await launchChromiumZoom();
       const rows = [];
+      let brands;
       try {
         expect(context.browser().browserType().name()).toBe(browserName);
         await context.route("**/*", (r) => {
@@ -131,6 +162,10 @@ for (const [i, route] of routes.entries()) {
         const path = route.split("#")[0];
         const response = await page.goto(origin + path, { waitUntil: "domcontentloaded" });
         expect(response?.ok()).toBe(true);
+        if (channel) {
+          brands = await page.evaluate(() => navigator.userAgentData?.brands);
+          verifyBrand(channel, brands);
+        }
         if (browserName === "firefox") await page.emulateMedia(media);
         await expect(page.locator("html")).toHaveAttribute("data-kova-hydration", "ready", {
           timeout: 30000,
@@ -314,6 +349,8 @@ for (const [i, route] of routes.entries()) {
         await info.attach("native-zoom", {
           body: JSON.stringify({
             sha: process.env.KOVA_BUILD_SHA,
+            channel,
+            brands,
             route,
             theme,
             config,

@@ -2,7 +2,7 @@ import { verifyTraversal } from "./traverse.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { profiles, routes, themes } from "../matrix.mjs";
-import { verifySpeech } from "./speech.mjs";
+import { verifyReaderSkip, verifySpeech } from "./speech.mjs";
 
 // The reader job must publish its actual utterances for each page state.
 // A green Playwright summary alone cannot verify the uploaded evidence.
@@ -48,7 +48,12 @@ export function verifyReaderReport(report, env = process.env) {
     verifySpeech(evidence.nextSpeech, evidence.nextName);
     assert.equal(evidence.reverseName, evidence.focusName);
     verifySpeech(evidence.reverseSpeech, evidence.reverseName);
+    verifyReaderSkip(evidence);
     verifyTraversal(evidence.traversal);
+    const [first, second] = evidence.traversal.controls;
+    assert.equal(first.name, evidence.skip.resumeName);
+    assert.deepEqual(first.speech, evidence.skip.resumeSpeech);
+    assert.equal(second?.name, evidence.skip.resumeNextName);
     expected.delete(spec.title);
   }
   assert.deepEqual([...expected.keys()], [], "Missing screen reader evidence");

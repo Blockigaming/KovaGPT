@@ -1,6 +1,51 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { verifyReaderSkip } from "../../scripts/public-qa/readers/speech.mjs";
 import { traverse } from "../../scripts/public-qa/readers/traverse.mjs";
+
+test("Reader skip requires main focus, fresh content speech, the pricing state and a spoken return", () => {
+  const before = "http://127.0.0.1:4189/pricing?mode=preview";
+  const evidence = {
+    route: "/pricing#compare-plans",
+    focusName: "Skip to content",
+    nextName: "Home",
+    skip: {
+      before,
+      after: before + "#main-content",
+      landmark: "main#main-content",
+      insideMain: true,
+      comparison: true,
+      contentName: "Get started",
+      contentSpeech: ["main landmark", "Get", "started, link"],
+      resumeNextName: "Home",
+      resumeNextSpeech: ["Home link"],
+      resumeName: "Skip to content",
+      resumeSpeech: ["Skip to content link"],
+    },
+  };
+  const check = (changes, route = evidence.route) =>
+    verifyReaderSkip({ ...evidence, route, skip: { ...evidence.skip, ...changes } });
+  check({});
+  check({ comparison: false }, "/pricing");
+  assert.throws(() => check({}, "/pricing"));
+  assert.throws(() => check({}, "/help"));
+  for (const changes of [
+    { before: before + "#main-content" },
+    { before: "https://example.org/pricing", after: "https://example.org/pricing#main-content" },
+    { after: before },
+    { after: "http://127.0.0.1:4189/pricing#main-content" },
+    { landmark: "div#main-content" },
+    { insideMain: false },
+    { comparison: false },
+    { contentName: "Skip to content", contentSpeech: ["Skip to content link"] },
+    { contentSpeech: ["main landmark"] },
+    { resumeNextName: "Other", resumeNextSpeech: ["Other link"] },
+    { resumeNextSpeech: [] },
+    { resumeName: "Home", resumeSpeech: ["Home link"] },
+    { resumeSpeech: ["Home link"] },
+  ])
+    assert.throws(() => check(changes), JSON.stringify(changes));
+});
 
 test("Speech traversal follows keyboard order, rejects focus traps and missing speech", async () => {
   const stops = [{}, {}, {}];

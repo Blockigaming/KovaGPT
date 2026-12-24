@@ -1,6 +1,8 @@
 import { expectedSecondary } from "./secondary-controls.mjs";
 import { requireDestinations } from "./setting-proof.mjs";
 import { verifyNavigationLinks } from "./native-navigation.mjs";
+import { expectedScenarios } from "./native-scenarios.mjs";
+import { verifyPresets } from "./native-groups.mjs";
 import { artworkSummary } from "./coverage.mjs";
 import { groups, transitions, switchbacks, triples } from "./paths.mjs";
 import assert from "node:assert/strict";
@@ -53,6 +55,7 @@ function verifyState(state, route, percent, pointer) {
 
   verifyNavigationLinks(state.navigation, route, state.width);
   assert.deepEqual(state.secondary, expectedSecondary(route, state.width));
+  assert.deepEqual(state.scenarios, expectedScenarios(route), route + " native scenarios");
   assert.deepEqual(state.review, artworkSummary(state.artwork, route));
   assert.match(state.image.sha256, /^[a-f0-9]{64}$/);
   assert.ok(Array.isArray(state.nativeControls));
@@ -74,6 +77,7 @@ function verifyState(state, route, percent, pointer) {
     assert.equal(record.selector, selector);
     if (route === "/pricing#compare-plans") assert.equal(record.comparisonRestored, true);
     assert.deepEqual(record.names, names);
+    if (selector === ".overview-image-options") verifyPresets(record.presets);
     const start = record.pairs[0][0];
     const pairSteps = [start, ...transitions(names.length, start)];
     const tripleSteps = triples(names.length, start);

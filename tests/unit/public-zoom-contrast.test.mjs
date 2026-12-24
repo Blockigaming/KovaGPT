@@ -37,6 +37,7 @@ test("inconclusive colors remain manual and disconnected targets fail", async ()
     state: "page",
     passes: 0,
     manual: [["button"]],
+    followUp: { nodes: [{ target: ["button"], status: "unavailable" }], additional: [] },
   });
   target.isConnected = false;
   await assert.rejects(checkContrast(page, "focus", target), /Missing contrast target/);
@@ -154,6 +155,39 @@ test("Zoom requires all 68 settings per page with matching DPR, image, input and
   };
   assert.equal(rows.length, 68);
   verifyZoomCase(proof, "/", env);
+  for (const [channel, brand] of [
+    ["chrome", "Google Chrome"],
+    ["msedge", "Microsoft Edge"],
+  ]) {
+    const brandedEnv = { ...env, KOVA_ZOOM_CHANNEL: channel };
+    const branded = { ...proof, channel, brands: [{ brand, version: "142" }] };
+    verifyZoomCase(branded, "/", brandedEnv);
+    assert.throws(() => verifyZoomCase(proof, "/", brandedEnv));
+    assert.throws(() => verifyZoomCase(branded, "/", env));
+    assert.throws(() => verifyZoomCase({ ...branded, brands: [] }, "/", brandedEnv));
+    assert.throws(() =>
+      verifyZoomCase(
+        { ...branded, channel: channel === "chrome" ? "msedge" : "chrome" },
+        "/",
+        brandedEnv,
+      ),
+    );
+    assert.throws(() =>
+      verifyZoomCase(
+        {
+          ...branded,
+          brands: [
+            {
+              brand: brand === "Google Chrome" ? "Microsoft Edge" : "Google Chrome",
+              version: "142",
+            },
+          ],
+        },
+        "/",
+        brandedEnv,
+      ),
+    );
+  }
   for (const mutate of [
     (p) => p.rows.pop(),
     (p) => (p.rows[0] = p.rows[1]),

@@ -41,6 +41,8 @@ import {
   tileDetails,
   verifyTiles,
   verifyDetail,
+  sourceImages,
+  verifyCompiledImages,
 } from "../../scripts/public-qa/image-detail.mjs";
 
 test("Overview rejects a single blurred or colorless painting even when the whole atlas passes", async () => {
@@ -248,4 +250,30 @@ test("Homepage cover crops must fit their actual decoded source on both axes", (
       ),
     /classroom/,
   );
+});
+
+test("All raster sources have reference floors and compiled images preserve their exact bytes", async () => {
+  const sources = await sourceImages();
+  assert.equal(Object.keys(sources).length, 70);
+  const build = { ...sources };
+  const extra = "assets/portrait-mode.jpg";
+  delete build[extra];
+  verifyCompiledImages(sources, build);
+  for (const patch of [{ energy: 0 }, { width: 100 }, { height: 200 }]) {
+    assert.throws(
+      () => verifyCompiledImages({ ...sources, [extra]: { ...sources[extra], ...patch } }, build),
+      /portrait-mode/,
+    );
+  }
+  const required = "images/about/structure.webp";
+  const unknown = { ...build, "images/unknown.png": build[required] };
+  assert.throws(() => verifyCompiledImages(sources, unknown), /Unregistered compiled image/);
+  assert.throws(
+    () => verifyCompiledImages({ ...sources, ...unknown }, build),
+    /Missing image detail reference/,
+  );
+  build[required] = { ...build[required], fileHash: "f".repeat(64) };
+  assert.throws(() => verifyCompiledImages(sources, build), /Compiled artwork changed/);
+  delete build[required];
+  assert.throws(() => verifyCompiledImages(sources, build), /Missing public artwork/);
 });

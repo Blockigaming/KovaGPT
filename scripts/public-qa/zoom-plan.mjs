@@ -12,6 +12,9 @@ export function zoomPlan(env = process.env) {
   if (
     !themes.includes(env.KOVA_NATIVE_ZOOM) ||
     !["chromium", "firefox"].includes(config.browserName) ||
+    (env.KOVA_ZOOM_CHANNEL !== undefined &&
+      (config.browserName !== "chromium" ||
+        !["chrome", "msedge"].includes(env.KOVA_ZOOM_CHANNEL))) ||
     config.touch ||
     config.zoom !== 100 ||
     config.text !== 100 ||

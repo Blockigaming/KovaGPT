@@ -1,6 +1,29 @@
 import assert from "node:assert/strict";
 import { groups, groupDisclosures, transitions, switchbacks, triples } from "./paths.mjs";
 import { groupOutput, expectedOutput } from "./group-output.mjs";
+import { interceptLink } from "./native-navigation.mjs";
+
+export function verifyPresets(presets) {
+  const names = groups["/overview"].find(([selector]) => selector === ".overview-image-options")[1];
+  assert.equal(presets.length, names.length);
+  for (const [i, name] of names.entries()) {
+    const slug = name.toLowerCase().replaceAll(" ", "-");
+    const { href } = presets[i];
+    assert.match(
+      href,
+      new RegExp("^http://127\\.0\\.0\\.1:4189/assets/" + slug + "-[\\w-]+\\.jpg$"),
+    );
+    assert.deepEqual(presets[i], {
+      name,
+      href,
+      source: href,
+      filename: "kova-" + slug + ".jpg",
+      trusted: true,
+      intercepted: true,
+      onTarget: true,
+    });
+  }
+}
 
 export async function nativeGroups(driver, route, capture) {
   const rows = [];
@@ -38,6 +61,7 @@ export async function nativeGroups(driver, route, capture) {
       );
     }
     const sampled = new Set();
+    const presets = [];
     const checkOutput = async (index) => {
       const expected = expectedOutput(route, selector, index, names[index]);
       const deadline = Date.now() + 5000;
@@ -49,6 +73,17 @@ export async function nativeGroups(driver, route, capture) {
       }
       if (!sampled.has(index)) {
         await capture();
+        if (selector === ".overview-image-options") {
+          const link = ".overview-image-download";
+          const image = await driver.evaluate(() => ({
+            name: document
+              .querySelector('.overview-image-options [aria-pressed="true"]')
+              .textContent.trim(),
+            source: document.querySelector(".overview-image-stage img").src,
+            filename: document.querySelector(".overview-image-download").download,
+          }));
+          presets[index] = { ...image, ...(await interceptLink(driver, link, image.source)) };
+        }
         sampled.add(index);
       }
       outputs++;
@@ -121,7 +156,8 @@ export async function nativeGroups(driver, route, capture) {
       );
       assert.equal(comparisonRestored, true);
     }
-    rows.push({ selector, names, pairs, sequences, returns, outputs, comparisonRestored });
+    if (selector === ".overview-image-options") verifyPresets(presets);
+    rows.push({ selector, names, pairs, sequences, returns, outputs, comparisonRestored, presets });
   }
   return rows;
 }
