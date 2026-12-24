@@ -16,7 +16,7 @@ for (const engine of [chromium, firefox, webkit]) {
               contrast,
               reducedMotion: contrast === "more" ? "reduce" : "no-preference",
             });
-            page.setDefaultTimeout(6000);
+            page.setDefaultTimeout(30000);
             await page.route("https://kovagpt.com/", (route) =>
               route.fulfill({
                 contentType: "text/html",
@@ -31,13 +31,21 @@ for (const engine of [chromium, firefox, webkit]) {
               };
               window.process = { isMainFrame: true };
               window.require = () => ({
+                contextBridge: {
+                  exposeInMainWorld: (_, register) => register(async () => "test-only-session"),
+                },
                 ipcRenderer: {
                   on: (_, fn) => (window.step = fn),
                   invoke: async (_, op, data) => {
                     if (op === "load") return { prefs, rules: labels };
                     if (op === "save") return data;
                     if (op === "list") return ["Example"];
-                    if (op === "select") return null;
+                    if (op === "select") {
+                      window.selected = data;
+                      return data === 0
+                        ? "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+                        : null;
+                    }
                     if (op === "run") {
                       window.calls = (window.calls || 0) + 1;
                       return new Promise((resolve) => {
@@ -73,8 +81,10 @@ for (const engine of [chromium, firefox, webkit]) {
             const click = (name) => page.getByRole("button", { name, exact: true }).click();
             const settings = page.locator("[data-kova-computer-settings]");
             const mode = settings.locator("select").first();
-            await mode.selectOption("custom");
-            await settings.locator("select").nth(1).selectOption("block");
+            await mode.press("ArrowDown");
+            assert.equal(await mode.inputValue(), "custom");
+            await settings.locator("select").nth(1).press("End");
+            assert.equal(await settings.locator("select").nth(1).inputValue(), "block");
             for (const scale of [1, 1.25, 2]) {
               assert.ok(
                 await page.evaluate((s) => {
@@ -84,7 +94,8 @@ for (const engine of [chromium, firefox, webkit]) {
               );
             }
             await click("Save changes");
-            await mode.selectOption("always");
+            await mode.press("End");
+            assert.equal(await mode.inputValue(), "always");
             await click("Save changes");
             await click("Reset to ask");
             assert.equal(await mode.inputValue(), "ask");
@@ -96,11 +107,16 @@ for (const engine of [chromium, firefox, webkit]) {
             });
             assert.equal(await page.evaluate(() => window.calls), undefined);
             await click("Share a window");
-            await page.locator("main select").selectOption("0");
+            await page.locator("main select").press("Home");
+            await page.waitForFunction(() => window.selected === 0);
+            await page.getByAltText("Snapshot to share with Kova").waitFor();
+            await page.locator("main select").press("End");
+            await page.waitForFunction(() => window.selected === -1);
             await click("Continue");
             await page.getByText("Open Calculator?", { exact: true }).waitFor();
             assert.equal(await page.getByRole("button", { name: "Stop", exact: true }).count(), 0);
             await page.getByRole("button", { name: "Always Allow", exact: true }).waitFor();
+            const approve = page.getByRole("button", { name: "Allow once", exact: true });
             if (width === 390) {
               await click("Don’t allow");
               await page.waitForFunction(() => window.result === "Declined");
@@ -115,6 +131,36 @@ for (const engine of [chromium, firefox, webkit]) {
               await page.waitForFunction(() => window.result === "Opened");
             }
             assert.equal(await page.evaluate(() => window.calls), 1);
+            for (const choice of ["Declined", "Opened", "Remembered", "Removed"]) {
+              // Exercise consecutive chat turns in the same desktop session.
+              await page.evaluate(() => {
+                window.result = null;
+                window.stopped = false;
+                document.querySelector("main")?.remove();
+                const host = document.createElement("main");
+                host.dataset.kovaComputerTask = "Open Calculator";
+                document.body.prepend(host);
+              });
+              await page.evaluate(() =>
+                document
+                  .querySelector("main")
+                  .addEventListener("kova-computer-result", (e) => (window.result = e.detail)),
+              );
+              await click("Continue");
+              await approve.waitFor();
+              if (choice === "Removed") {
+                await page.locator("main").evaluate((el) => el.remove());
+                await page.waitForFunction(() => window.stopped);
+              } else {
+                await click(
+                  { Declined: "Don’t allow", Opened: "Allow once", Remembered: "Always Allow" }[
+                    choice
+                  ],
+                );
+                await page.waitForFunction((value) => window.result === value, choice);
+              }
+            }
+            console.log(engine.name(), platform, width, colorScheme, contrast, "passed");
             await page.close();
           }
   } finally {

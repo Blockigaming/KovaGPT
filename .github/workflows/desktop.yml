@@ -20,7 +20,7 @@ jobs:
           - { os: windows-latest, arch: x64 }
           - { os: ubuntu-latest, arch: x64 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: desktop
@@ -45,6 +45,36 @@ jobs:
             desktop/release/*.exe
             desktop/release/*.AppImage
             desktop/release/*.deb
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Package isolated staging app
+        if: runner.os != 'Linux'
+        run: |
+          node stage.mjs
+          npm run dist -- --${{ matrix.arch }}
+        env:
+          KOVA_BUILD_TARGET: staging
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: runner.os != 'Linux'
+        with:
+          name: KovaGPT-staging-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            desktop/release/KovaGPT-Staging-*.exe
+            desktop/release/KovaGPT-Staging-*.dmg
+            desktop/release/KovaGPT-Staging-*.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Real OS controls in light and dark
+        if: runner.os != 'Linux'
+        timeout-minutes: 5
+        run: npx --no-install electron tests/native-window.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always() && runner.os != 'Linux'
+        with:
+          name: Native-evidence-${{ matrix.os }}-${{ matrix.arch }}
+          path: desktop/evidence
           if-no-files-found: error
           retention-days: 14
 

@@ -1,7 +1,11 @@
-// No contextBridge, page-callable IPC, or model-supplied markup. All actionable
+// Only a session provider can be registered. No page-callable IPC or model markup. All actionable
 // controls are created here in the isolated world and require a trusted click.
-const { ipcRenderer } = require("electron");
+const { ipcRenderer, contextBridge } = require("electron");
+let sessionProvider;
 if (process.isMainFrame && location.origin === "https://kovagpt.com") {
+  contextBridge.exposeInMainWorld("kovaDesktopSession", (provider) => {
+    sessionProvider = typeof provider === "function" ? provider : undefined;
+  });
   window.addEventListener("DOMContentLoaded", () => mountComputer(ipcRenderer), { once: true });
 }
 function mountComputer(ipc) {
@@ -182,7 +186,10 @@ function mountComputer(ipc) {
         hint.remove();
         step({ title: "Planning on this computer…" });
         try {
-          finish(await invoke("run", requested));
+          const authorization = await sessionProvider?.();
+          if (live !== item || !host.isConnected) return;
+          if (!authorization) return finish("Sign in to Kova before using this computer.");
+          finish(await invoke("run", { task: requested, authorization }));
         } catch {
           finish("Computer Use is unavailable. Try again.");
         }

@@ -120,3 +120,30 @@ test("server checks effective seats before generation and only marks the metered
   assert.ok(indexes.every((v, i) => v >= 0 && (!i || v > indexes[i - 1])));
   assert.match(code, /!computerUse && email === OWNER_EMAIL/);
 });
+for (const platform of ["win32", "darwin"]) {
+  test(platform + " scoped text, checkbox and scrolling controls", () => {
+    const actions = [
+      { fill: { field: "Title", text: "Weekly update" } },
+      { toggle: "Word wrap" },
+      { scroll: "down" },
+      { press: "Preview" },
+    ];
+    assert.throws(() => validate(actions, platform, false));
+    const plan = validate(actions, platform, true);
+    assert.deepEqual(plan[0], { kind: "fill", arg: "Title", text: "Weekly update" });
+    for (const action of plan.slice(0, 2))
+      assert.equal(decision(action, { mode: "always" }), "ask");
+    assert.equal(
+      decision(plan[2], preferences({ mode: "custom", choices: { scroll: "block" } }, platform)),
+      "block",
+    );
+    for (const invalid of [
+      { fill: { field: "Password", text: "test" } },
+      { fill: { field: "Name", text: "a\nb" } },
+      { toggle: "" },
+      { scroll: "sideways" },
+      { fill: { field: "Title", text: "x", extra: true } },
+    ])
+      assert.throws(() => validate([invalid], platform, true));
+  });
+}

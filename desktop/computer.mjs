@@ -141,14 +141,26 @@ export function bindComputer(win, session) {
         return shot.image;
       }
       if (command !== "run") throw Error("Invalid");
+      if (
+        typeof data?.authorization !== "string" ||
+        !/^[a-zA-Z0-9_.-]{16,16384}$/.test(data.authorization)
+      )
+        throw Error("401");
       const shared = shot;
       shot = null;
       choices = [];
       const prefs = await read();
       signal.throwIfAborted();
       const actions = await plan(
-        (...args) => session.fetch(...args),
-        data,
+        (url, init) => {
+          if (!isKovaUrl(url) || new URL(url).pathname !== "/api/chat")
+            throw Error("Invalid destination");
+          return session.fetch(url, {
+            ...init,
+            headers: { ...init.headers, Authorization: "Bearer " + data.authorization },
+          });
+        },
+        data.task,
         platform,
         shared?.image,
         AbortSignal.any([signal, AbortSignal.timeout(90000)]),
@@ -165,17 +177,24 @@ export function bindComputer(win, session) {
           if (permission === "allow") return true;
           const key = action.kind === "open" ? "open:" + action.arg : action.kind;
           const canRemember = decision(action, { mode: "always" }) === "allow";
+          const target = {
+            fill: "Replace text in “" + action.arg + "”?",
+            toggle: "Toggle “" + action.arg + "”?",
+            scroll: "Scroll " + action.arg + " one page?",
+          }[action.kind];
           const answer = await confirmStep(
             {
               canRemember,
               title:
-                action.kind === "open"
+                target ??
+                (action.kind === "open"
                   ? rules(platform)["open:" + action.arg] + "?"
                   : action.kind === "draft"
                     ? "Create a text draft?"
-                    : "Press “" + action.arg + "”?",
-              detail:
-                action.kind === "draft"
+                    : "Press “" + action.arg + "”?"),
+              detail: target
+                ? shared.name + (action.kind === "fill" ? "\nNew text: " + action.text : "")
+                : action.kind === "draft"
                   ? action.arg
                   : action.kind === "press"
                     ? shared.name
@@ -206,13 +225,16 @@ export function bindComputer(win, session) {
           const { kind, arg } = action;
           wc.send("computer:step", {
             title:
-              kind === "open"
+              { fill: "Entering text…", toggle: "Changing checkbox…", scroll: "Scrolling…" }[
+                kind
+              ] ??
+              (kind === "open"
                 ? rules(platform)["open:" + arg]
                 : kind === "draft"
                   ? "Creating a text draft…"
                   : kind === "press"
                     ? "Pressing “" + arg + "”…"
-                    : "Finishing…",
+                    : "Finishing…"),
           });
           if (kind === "answer") {
             log.push(arg);
@@ -241,8 +263,16 @@ export function bindComputer(win, session) {
           );
           if (!match) throw Error("Changed");
           signal.throwIfAborted();
-          await press(match, arg, signal);
-          log.push("Pressed “" + arg + "”.");
+          await press(match, arg, signal, kind, action.text);
+          log.push(
+            kind === "fill"
+              ? "Updated “" + arg + "”."
+              : kind === "scroll"
+                ? "Scrolled " + arg + "."
+                : kind === "toggle"
+                  ? "Toggled “" + arg + "”."
+                  : "Pressed “" + arg + "”.",
+          );
         },
         signal,
       );

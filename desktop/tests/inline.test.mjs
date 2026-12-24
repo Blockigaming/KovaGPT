@@ -52,7 +52,11 @@ function fixture(platform, approved = true, initial = {}) {
     },
   );
   const call = (cmd, arg, frame = wc.mainFrame) =>
-    handler({ sender: wc, senderFrame: frame }, cmd, arg);
+    handler(
+      { sender: wc, senderFrame: frame },
+      cmd,
+      cmd === "run" ? { task: arg, authorization: "test-only-session" } : arg,
+    );
   return { step, call, win, wc, launches: () => launches };
 }
 for (const platform of ["win32", "darwin"]) {

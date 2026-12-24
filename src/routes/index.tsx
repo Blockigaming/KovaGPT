@@ -371,6 +371,26 @@ function KovaGPT() {
     setAttachmentsState(attachments);
   }, []);
   const [mode, setMode] = useState<ModeId>("instant");
+  useEffect(() => {
+    const register = (
+      window as Window & {
+        kovaDesktopSession?: (provider: null | (() => Promise<string | null>)) => void;
+      }
+    ).kovaDesktopSession;
+    if (!userKey || typeof register !== "function") return;
+    let activeSession = true;
+    register(async () => {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      return activeSession && session?.user.id === userKey ? session.access_token : null;
+    });
+    return () => {
+      activeSession = false;
+      register(null);
+    };
+  }, [userKey]);
   const [computerTurn, setComputerTurn] = useState<{
     id: string;
     chat: string;
