@@ -28,6 +28,8 @@
     "files": [
       "main.mjs",
       "policy.mjs",
+      "computer*",
+      "computer/**/*",
       "package.json"
     ],
     "directories": {
@@ -54,6 +56,7 @@
         "zip"
       ],
       "extendInfo": {
+        "NSAppleEventsUsageDescription": "Press approved buttons in a selected window through System Events.",
         "NSMicrophoneUsageDescription": "Use your microphone when you start voice or dictation in KovaGPT.",
         "NSCameraUsageDescription": "Use your camera when you choose to attach a photo in KovaGPT."
       }

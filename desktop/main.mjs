@@ -141,6 +141,25 @@ else {
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
         ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
+        ...(["darwin", "win32"].includes(process.platform)
+          ? [
+              {
+                label: "Kova",
+                submenu: [
+                  {
+                    label: "Computer Use…",
+                    accelerator: "CmdOrCtrl+Shift+U",
+                    click: async () => {
+                      openApp();
+                      const { showComputer } = await import("./computer.mjs");
+                      if (mainWindow && !mainWindow.isDestroyed())
+                        showComputer(mainWindow, appSession);
+                    },
+                  },
+                ],
+              },
+            ]
+          : []),
         { role: "editMenu" },
         { role: "viewMenu" },
         { role: "windowMenu" },

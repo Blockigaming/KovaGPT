@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:"
+  />
+  <title>Computer Use</title>
+  <link rel="stylesheet" href="./style.css" />
+  <main>
+    <header>
+      <svg
+        width="25"
+        height="25"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path
+          d="M9 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v7M6 21h4M9 17l-1 4M13 10l8 6-4 1-2 4z"
+        />
+      </svg>
+      <h1>Computer Use</h1>
+      <button id="toggle">Settings</button>
+    </header>
+    <section id="home">
+      <h2>What can I do on this computer?</h2>
+      <p>Open apps, create a text draft or press a button in a window you share.</p>
+      <label class="field"
+        >Task<textarea
+          id="task"
+          maxlength="2000"
+          rows="5"
+          placeholder="Open Calculator and draft a packing list for a ski trip."
+        ></textarea>
+      </label>
+      <div class="row">
+        <button id="share">Share a window…</button
+        ><select aria-label="Window" id="windows" hidden></select>
+      </div>
+      <img id="preview" alt="The snapshot Kova will receive" hidden />
+      <p id="notice"></p>
+      <footer>
+        <span id="summary"></span><button class="primary" id="run">Start task</button
+        ><button id="stop" hidden>Stop</button>
+      </footer>
+      <output id="status" aria-live="polite"></output>
+    </section>
+    <section id="settings" hidden>
+      <h2>Action permissions</h2>
+      <p>
+        Choose when Kova asks before acting. Settings apply to every account on this desktop
+        profile.
+      </p>
+      <fieldset>
+        <legend>Approval mode</legend>
+        <label
+          ><input type="radio" name="mode" value="ask" checked /><span
+            >Ask every time<small>Approve each action in every task.</small></span
+          ></label
+        >
+        <label
+          ><input type="radio" name="mode" value="custom" /><span
+            >Custom permissions<small>Allow, ask or block by app and action.</small></span
+          ></label
+        >
+        <label
+          ><input type="radio" name="mode" value="always" /><span
+            >Always allow<small
+              >Run supported app launches, drafts and navigation without asking.</small
+            ></span
+          ></label
+        >
+      </fieldset>
+      <div id="rules" hidden></div>
+      <p>
+        Sharing a window is always your choice. Other button presses still require approval. Drafts
+        open in your text editor.
+      </p>
+      <footer>
+        <button id="reset">Reset to ask</button
+        ><button id="save" class="primary">Save settings</button>
+      </footer>
+    </section>
+    <p role="alert" id="error"></p>
+  </main>
+  <script src="./panel.js"></script>
+</html>

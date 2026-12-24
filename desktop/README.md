@@ -23,3 +23,13 @@ Remote renderers have sandboxing, context isolation and web security enabled, wi
 Before public distribution, install the artifacts on each target OS and verify password sign-in, window persistence, `kovagpt://open`, attachment selection, drawing, voice permissions and sign-out. Google sign-in through a system browser needs a separately reviewed session handoff; embedded Google login is not certified. macOS needs Developer ID signing and notarization, Windows needs a trusted signing certificate, and the public download page should link only to a verified release. There is no native background execution or native auto-updater in this preview. Updating the website updates its rendered UI; Electron security updates require a new package.
 
 Official references: [Electron security](https://www.electronjs.org/docs/latest/tutorial/security), [packaging](https://www.electronjs.org/docs/latest/tutorial/application-distribution), [protocol lifecycle](https://www.electronjs.org/docs/latest/api/app#event-open-url-macos), [electron-builder configuration](https://www.electron.build/configuration/).
+
+## Computer Use preview
+
+On Windows or macOS choose Kova → Computer Use (Ctrl/Cmd+Shift+U, Alt to show the Windows menu). The local panel has its own sandbox. Only that bundled document can invoke the desktop handler. The remote Kova page has no bridge.
+
+Each task sends one clean temporary instant turn through the existing chat meter. An optional window snapshot counts as an image upload. The server requires effective Plus or Pro access, including qualifying active workspace seats. Enterprise contracts must provision those seats. Older servers cannot authorize execution. Avoid using an old server for testing because a normal chat request can still consume usage.
+
+Settings apply to the OS profile. Ask every time is the default. Custom rules control app launches, drafts and navigation. Always allow skips those prompts. Other named buttons still require confirmation. Only the explicitly previewed snapshot goes to Kova. A plan can include up to six steps and at most one final button press. Stop cancels pending work but cannot undo completed actions. Drafts are local temporary text files. Use Save As to keep them.
+
+Before release, verify signed builds with actual screen recording, automation and accessibility permissions, cancellation, sign-out, quota exhaustion, revoked seats and both appearance modes. This preview does not grant general keyboard, terminal or filesystem access.
