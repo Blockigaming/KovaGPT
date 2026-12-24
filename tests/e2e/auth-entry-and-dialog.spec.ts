@@ -38,7 +38,7 @@ test("missing and invalid email deep links return to the canonical auth dialog",
     { path: "/auth?email=not-an-email&mode=sign-in", title: "Log in to Kova" },
     {
       path: `/auth?email=${encodeURIComponent(tooLongEmail)}&mode=sign-up`,
-      title: "Create your Kova account",
+      title: "Log in to Kova",
     },
   ];
 
