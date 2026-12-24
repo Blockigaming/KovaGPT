@@ -16,8 +16,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
-      group: ghcr-staging-candidate
-      cancel-in-progress: false
+      # Images have unique tags. A different PR must never replace a waiting build.
+      group: ghcr-staging-candidate-${{ github.event.pull_request.number }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
       packages: write
