@@ -56,6 +56,25 @@ const GREETING =
 // "What's 25 times 4?" or "What's 15 percent of 80?": a number, said at once.
 const ARITHMETIC =
   /^(?:what(?:'s| is)\s+)?[-+]?\d[\d.,]*(?:\s*(?:[+*/x×÷-]|plus|minus|times|divided by|over|(?:%|percent) of)\s*[-+]?\d[\d.,]*)+\s*[?!.]?$/iu;
+// Transcription can spell either operand out. Only classify a complete
+// calculation here, never a request to explain it or a question about a name.
+const NUMBER_WORD =
+  /^(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)$/iu;
+function spokenCalculation(q) {
+  const terms = q
+    .replace(/^(?:what(?:'s| is|s)|how much is) /iu, "")
+    .replace(/[?!.]+$/u, "")
+    .split(/ (?:plus|minus|times|multiplied by|divided by|over|percent of|[+*/×÷-]) /iu);
+  if (terms.length < 2) return false;
+  return terms.every((term) => {
+    const number = term.replace(/^negative /iu, "");
+    if (/^[-+]?\d[\d,]*(?:\.\d+)?$/u.test(number)) return true;
+    return number
+      .replace(/\b(hundred|thousand|million|billion) and /giu, "$1 ")
+      .split(/[ -]/u)
+      .every((word) => NUMBER_WORD.test(word));
+  });
+}
 // "What's going on?" on its own is small talk, answered at once.
 const SMALL_TALK =
   /^(?:(?:hey|so|okay|ok)[, ]+)?(?:kova(?:gpt)?[, ]+)?what(?:'s| is|s)? (?:going on|good|up|new)[?!.\s]*$/iu;
@@ -167,6 +186,7 @@ export function planVoiceOpening(text, { webSearch } = {}) {
       GREETING.test(q) ||
       SMALL_TALK.test(q) ||
       ARITHMETIC.test(q) ||
+      spokenCalculation(q) ||
       ABOUT_ASSISTANT.test(q))
   )
     return { kind: "direct", starters: [] };

@@ -18,6 +18,29 @@ test("simple questions are answered directly with no filler", () => {
     assert.equal(planVoiceOpening(q).kind, "direct", q);
 });
 
+test("spoken and numeric calculations both suppress openings in the browser and on the server", () => {
+  for (const q of [
+    "What is six times seven?",
+    "What is 6 times 7?",
+    "What's six times 7?",
+    "What’s twenty-four divided by six?",
+    "How much is negative two plus fifteen?",
+    "One hundred and five minus 32.",
+    "What is twenty percent of eighty?",
+  ]) {
+    assert.deepEqual(planVoiceOpening(q), { kind: "direct", starters: [] }, q);
+    assert.equal(openingFromId("starter-03", q), null, q);
+  }
+  for (const q of [
+    "Why does six times seven equal forty two?",
+    "What is the New York Times known for?",
+    "What is one Times Square?",
+    "Explain twenty percent of eighty.",
+  ]) {
+    assert.equal(planVoiceOpening(q).kind, "starter", q);
+  }
+});
+
 test("searches, app work and long tasks never get a recorded opening", () => {
   assert.equal(planVoiceOpening("What's the weather today?").kind, "search");
   assert.equal(planVoiceOpening("Who won the game last night?").kind, "search");

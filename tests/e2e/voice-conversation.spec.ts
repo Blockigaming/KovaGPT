@@ -796,6 +796,7 @@ for (const theme of ["light", "dark"] as const) {
 
     for (const scenario of [
       "on a direct answer",
+      "on a spoken calculation",
       "on a fast explanation",
       "after a recorded opening",
     ]) {
@@ -807,11 +808,17 @@ for (const theme of ["light", "dark"] as const) {
         await page.goto("/");
         await waitForKovaHydration(page);
         await voice.start();
-        const answer = "The answer is forty two.";
         const recorded = scenario === "after a recorded opening";
-        const direct = scenario === "on a direct answer";
+        const direct = scenario === "on a direct answer" || scenario === "on a spoken calculation";
+        const answer = direct ? "The answer is forty two." : "Ice is less dense than water.";
         voice.reply({ text: answer, delayMs: recorded ? 550 : 0 });
-        await voice.say(direct ? "What is 6 times 7?" : "What is six times seven?");
+        await voice.say(
+          scenario === "on a spoken calculation"
+            ? "What is six times seven?"
+            : direct
+              ? "What is 6 times 7?"
+              : "Why does ice float?",
+        );
         await expect.poll(() => voice.speech.length, { timeout: 10_000 }).toBe(2);
         await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
         await expect(voice.status).toHaveText("Listening…");
