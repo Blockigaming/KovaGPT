@@ -48,7 +48,11 @@ export function HomeWelcome({
       frame = null;
     };
     queueFollowLatest();
-    // Only follow when layout moves the end of the content out of view.
+    // The sentinel can stay visible inside the bottom padding while the
+    // composer, history or viewport resizes. Track both boxes through hydration.
+    const sizes = new ResizeObserver(queueFollowLatest);
+    sizes.observe(section);
+    if (bottom.parentElement) sizes.observe(bottom.parentElement);
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) queueFollowLatest();
@@ -62,6 +66,7 @@ export function HomeWelcome({
     return () => {
       stopFollowing();
       observer.disconnect();
+      sizes.disconnect();
       for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
         section.removeEventListener(event, stopFollowing);
       }

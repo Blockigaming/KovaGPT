@@ -31,6 +31,20 @@ if timeout --signal=TERM --kill-after=10s 360s \
 fi
 echo "::warning::Runner's signed Ubuntu mirror could not install browser dependencies" >&2
 
+# A timed-out Playwright process can leave a privileged apt-get child running.
+# Check live locks before changing mirrors, never delete lock files or stop dpkg.
+for ((attempt = 0; ; attempt++)); do
+  locks="$(sudo lslocks --noheadings --raw --notruncate --output PATH)"
+  if ! grep -Eq '^/var/(lib/dpkg/lock(-frontend)?|lib/apt/lists/lock|cache/apt/archives/lock)$' <<< "$locks"; then
+    break
+  fi
+  if (( attempt >= 45 )); then
+    echo "::error::APT is still busy after 90s. Leaving the original mirrors in place." >&2
+    exit 1
+  fi
+  sleep 2
+done
+
 if [[ "$original_mirrors" == *"azure.archive.ubuntu.com"* ]]; then
   fallback="https://archive.ubuntu.com/ubuntu/"
 else

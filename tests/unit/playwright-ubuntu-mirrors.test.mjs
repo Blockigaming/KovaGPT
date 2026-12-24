@@ -69,6 +69,58 @@ test("Playwright dependencies retain signed Ubuntu mirrors and bounded fallback"
   assert.doesNotMatch(helper, /--allow-unauthenticated|--force-yes|trusted=yes|--no-sandbox/);
 });
 
+test("a timed-out installer waits for apt before switching mirrors and never breaks a lock", () => {
+  const directory = mkdtempSync(join(tmpdir(), "kova-playwright-lock-"));
+  try {
+    const installer = readFileSync(helperPath, "utf8")
+      .replaceAll("/etc/apt/apt-mirrors.txt", "mirrors")
+      .replace("source /etc/os-release", "VERSION_CODENAME=noble");
+    // Simulate sudo and both attempts in a scratch directory without real APT or timers.
+    const harness = `
+      timeout() {
+        echo install >> events
+        grep -q 'archive.ubuntu.com' mirrors || return 124
+      }
+      sleep() { echo wait >> events; }
+      sudo() {
+        case "$1" in
+          lslocks)
+            echo /unrelated/lock
+            if [[ "$BUSY" == always || ! -e released ]]; then
+              echo /var/lib/dpkg/lock-frontend
+              touch released
+            fi ;;
+          tee) echo switch >> events; tee mirrors ;;
+          *) exit 99 ;;
+        esac
+      }
+    `;
+    for (const busy of ["once", "always"]) {
+      writeFileSync(join(directory, "mirrors"), "original\n");
+      writeFileSync(join(directory, "events"), "");
+      const result = spawnSync("/bin/bash", ["-c", harness + installer, "helper", "chromium"], {
+        cwd: directory,
+        env: { ...process.env, BUSY: busy },
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      assert.ifError(result.error);
+      const events = readFileSync(join(directory, "events"), "utf8").trim().split("\n");
+      if (busy === "once") {
+        assert.equal(result.status, 0, result.stderr);
+        assert.deepEqual(events, ["install", "wait", "switch", "install"]);
+      } else {
+        assert.equal(result.status, 1, result.stderr);
+        assert.match(result.stderr, /APT is still busy/);
+        assert.deepEqual(events, ["install", ...Array(45).fill("wait")]);
+        assert.equal(readFileSync(join(directory, "mirrors"), "utf8"), "original\n");
+      }
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("browser release workflows retain version-matched containers or verified native browsers", () => {
   const { devDependencies } = JSON.parse(readFileSync("package.json", "utf8"));
   const image = `mcr.microsoft.com/playwright:v${devDependencies["@playwright/test"]}-noble`;
