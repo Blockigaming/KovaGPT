@@ -1,40 +1,33 @@
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain } from "electron";
+import { app, desktopCapturer, dialog, ipcMain } from "electron";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
 import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { isKovaUrl } from "./policy.mjs";
 import { decision, preferences, rules, names, plan, execute } from "./computer-policy.mjs";
 import { launch, press } from "./computer/native.mjs";
-let panel;
-export function showComputer(parent, session) {
-  if (panel && !panel.isDestroyed()) {
-    panel.show();
-    panel.focus();
-    return;
-  }
-  const url = new URL("./computer/index.html", import.meta.url);
+export function bindComputer(win, session) {
   const platform = process.platform;
   const settings = join(app.getPath("userData"), "computer-use.json");
-  const win = (panel = new BrowserWindow({
-    parent,
-    width: 600,
-    height: 690,
-    minWidth: 420,
-    minHeight: 490,
-    title: "Computer Use",
-    autoHideMenuBar: true,
-    webPreferences: {
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-      partition: "computer-local",
-      preload: fileURLToPath(new URL("./computer/preload.cjs", import.meta.url)),
-    },
-  }));
-  if (platform === "win32") win.setMenu(null);
   const wc = win.webContents;
-  wc.setWindowOpenHandler(() => ({ action: "deny" }));
-  wc.on("will-navigate", (e) => e.preventDefault());
+  let pending;
+  function confirmStep(action, signal) {
+    signal.throwIfAborted();
+    const id = randomUUID();
+    return new Promise((resolve) => {
+      const finish = (allow) => {
+        if (pending?.id !== id) return;
+        pending = null;
+        signal.removeEventListener("abort", cancel);
+        clearTimeout(timer);
+        resolve(allow);
+      };
+      const cancel = () => finish(false);
+      const timer = setTimeout(cancel, 120000);
+      pending = { id, finish };
+      signal.addEventListener("abort", cancel, { once: true });
+      wc.send("computer:step", { id, ...action });
+    });
+  }
   let current,
     shot,
     choices = [],
@@ -44,20 +37,19 @@ export function showComputer(parent, session) {
     shot = null;
     choices = [];
   }
-  const close = () => {
-    if (!win.isDestroyed()) win.destroy();
-  };
-  parent.webContents.on("did-start-navigation", close);
+  wc.on("did-start-navigation", (_e, _url, inPlace, main) => {
+    if (main && !inPlace) stop();
+  });
+  wc.on("render-process-gone", stop);
   const cookieChange = (_event, cookie) => {
     if (cookie.httpOnly && cookie.domain?.replace(/^\./, "") === "kovagpt.com") stop();
   };
   session.cookies.on("changed", cookieChange);
   win.on("closed", () => {
     stop();
-    parent.webContents.off("did-start-navigation", close);
+
     session.cookies.off("changed", cookieChange);
     ipcMain.removeHandler("computer");
-    panel = null;
   });
   async function read() {
     try {
@@ -83,27 +75,30 @@ export function showComputer(parent, session) {
         types: ["window"],
         thumbnailSize: { width: size, height: size },
       })
-    ).filter(
-      (s) => s.id !== win.getMediaSourceId() && s.id !== parent.getMediaSourceId() && s.name,
-    );
+    ).filter((s) => s.id !== win.getMediaSourceId() && s.name);
   ipcMain.handle("computer", async (event, command, data) => {
     if (
       event.sender !== wc ||
       event.senderFrame !== wc.mainFrame ||
-      wc.getURL() !== url.href ||
-      !isKovaUrl(parent.webContents.getURL())
+      !isKovaUrl(wc.getURL()) ||
+      !isKovaUrl(event.senderFrame.url)
     )
       throw Error("Unavailable");
     if (command === "stop") {
       stop();
       return;
     }
-    if (busy) throw Error("Busy");
+    if (command === "reply") {
+      if (pending && pending.id === data?.id)
+        pending.finish(data.allow === true && win.isFocused());
+      return;
+    }
+    if (command === "load") return { prefs: await read(), rules: rules(platform) };
+    if (busy || !win.isFocused()) throw Error("Busy");
     busy = true;
     const control = (current = new AbortController()),
       signal = control.signal;
     try {
-      if (command === "load") return { prefs: await read(), rules: rules(platform) };
       if (command === "save") {
         const prefs = preferences(data, platform);
         if (
@@ -144,6 +139,7 @@ export function showComputer(parent, session) {
       shot = null;
       choices = [];
       const prefs = await read();
+      signal.throwIfAborted();
       const actions = await plan(
         (...args) => session.fetch(...args),
         data,
@@ -161,28 +157,43 @@ export function showComputer(parent, session) {
             return false;
           }
           if (permission === "allow") return true;
-          if (action.kind === "open")
-            return ask(
-              "Open " + names(platform)[action.arg] + "?",
-              "Kova will launch this application on your computer.",
-            );
-          if (action.kind === "draft") return ask("Create a new text document?", action.arg);
-          return ask(
-            "Press “" + action.arg + "”?",
-            "Window: " +
-              shared.name +
-              "\nCheck the button and its effect before allowing this action.",
+          return confirmStep(
+            {
+              title:
+                action.kind === "open"
+                  ? rules(platform)["open:" + action.arg] + "?"
+                  : action.kind === "draft"
+                    ? "Create a text draft?"
+                    : "Press “" + action.arg + "”?",
+              detail:
+                action.kind === "draft"
+                  ? action.arg
+                  : action.kind === "press"
+                    ? shared.name
+                    : "Kova will open this app on your computer.",
+            },
+            signal,
           );
         },
         async (action) => {
           const { kind, arg } = action;
+          wc.send("computer:step", {
+            title:
+              kind === "open"
+                ? rules(platform)["open:" + arg]
+                : kind === "draft"
+                  ? "Creating a text draft…"
+                  : kind === "press"
+                    ? "Pressing “" + arg + "”…"
+                    : "Finishing…",
+          });
           if (kind === "answer") {
             log.push(arg);
             return;
           }
           if (kind === "open") {
             await launch(arg, signal);
-            log.push("Requested " + names(platform)[arg]);
+            log.push("Requested launch of " + names(platform)[arg] + ".");
             return;
           }
           if (kind === "draft") {
@@ -227,5 +238,4 @@ export function showComputer(parent, session) {
       current = null;
     }
   });
-  void win.loadURL(url.href);
 }

@@ -371,6 +371,16 @@ function KovaGPT() {
     setAttachmentsState(attachments);
   }, []);
   const [mode, setMode] = useState<ModeId>("instant");
+  const [computerTurn, setComputerTurn] = useState<{
+    id: string;
+    chat: string;
+    task: string;
+    finish: (text: string) => void;
+  } | null>(null);
+  useEffect(() => {
+    if (computerTurn && (computerTurn.chat !== activeId || !isSignedIn))
+      computerTurn.finish("Computer Use stopped.");
+  }, [computerTurn, activeId, isSignedIn]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamAnnouncement, setStreamAnnouncement] = useState("");
   const [tempChat, setTempChat] = useState(false);
@@ -2283,6 +2293,46 @@ function KovaGPT() {
       try {
         const activeTool = retryTool;
         controller.signal.throwIfAborted();
+        // Only a fresh, plain composer turn may initiate desktop work.
+        // Reopening, regenerating and automatic retries must never replay actions.
+        if (
+          typeof document !== "undefined" &&
+          document.documentElement?.dataset?.kovaComputer === "desktop" &&
+          !activeTool &&
+          !voiceRequest &&
+          !requestId &&
+          !_retryAttempt &&
+          !retryConversationId &&
+          !retryHistory &&
+          !queuedSend &&
+          !atts.length &&
+          !activePluginContexts.length &&
+          !existingConversation?.kova &&
+          !selectedWorkflowSkill &&
+          !requestWebSearch &&
+          /^(?:(?:hey )?kova[, ]+)?(?:(?:can|could|would) you |please )?(?:use (?:my |this )?(?:computer|desktop|mac|pc)\b|computer use\s*[:,-]|(?:open|launch|start) (?:the )?(?:calculator|notepad|textedit|finder|file explorer|calendar|notes|preview|paint|system settings|control panel)\b|(?:click|press|type|write|create|open) .{0,150}\b(?:on my (?:computer|desktop|mac|pc)|in (?:notepad|textedit|calculator))\b)/i.test(
+            trimmed,
+          )
+        ) {
+          skipThinkingRef.current = null;
+          const result = await new Promise<string>((resolve) => {
+            let done = false;
+            const abort = () => finish("Computer Use stopped.");
+            const finish = (text: string) => {
+              if (done) return;
+              done = true;
+              controller.signal.removeEventListener("abort", abort);
+              setComputerTurn((turn) => (turn?.id === assistantMsg.id ? null : turn));
+              resolve(text);
+            };
+            controller.signal.addEventListener("abort", abort, { once: true });
+            setComputerTurn({ id: assistantMsg.id, chat: nextConvId, task: trimmed, finish });
+          });
+          if (!controller.signal.aborted && isCurrentRequest()) {
+            updateAssistantMessage((message) => ({ ...message, content: result }));
+          }
+          return;
+        }
         transport = await import("@/lib/chat-summary-snapshot.mjs");
         const {
           createChatHistoryPayload,
@@ -3033,6 +3083,25 @@ function KovaGPT() {
 
   const renderTranscriptMessage: TranscriptMessageRenderer = (m, i, ChatMessage, onBranch) => {
     if (!active) return null;
+    if (computerTurn && m.id === computerTurn.id && active.id === computerTurn.chat) {
+      return (
+        <div key={m.id} className="kova-message w-full px-4 py-3 text-base sm:px-6 lg:px-8">
+          <div
+            className="kova-message-reading-column mx-auto"
+            data-kova-computer-task={computerTurn.task}
+            ref={(node) => {
+              if (!node) return;
+              const receive = (event: Event) => {
+                const value = (event as CustomEvent).detail;
+                if (typeof value === "string" && value.length <= 24000) computerTurn.finish(value);
+              };
+              node.addEventListener("kova-computer-result", receive);
+              return () => node.removeEventListener("kova-computer-result", receive);
+            }}
+          />
+        </div>
+      );
+    }
     const isLastAssistant = m.role === "assistant" && i === active.messages.length - 1;
     // Find the user message that prompted this assistant reply (immediately before).
     const priorUser =

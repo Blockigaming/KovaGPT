@@ -1,6 +1,8 @@
 import { chromium, firefox, webkit } from "playwright";
-import { preferences, rules } from "../computer-policy.mjs";
+import { readFileSync } from "node:fs";
+import { rules, preferences } from "../computer-policy.mjs";
 import assert from "node:assert/strict";
+const source = readFileSync(new URL("../computer/preload.cjs", import.meta.url), "utf8");
 for (const engine of [chromium, firefox, webkit]) {
   const browser = await engine.launch();
   try {
@@ -14,26 +16,54 @@ for (const engine of [chromium, firefox, webkit]) {
               contrast,
               reducedMotion: contrast === "more" ? "reduce" : "no-preference",
             });
-            page.setDefaultTimeout(5000);
-            await page.addInitScript(
-              (data) => {
-                window.computer = async (cmd, arg) =>
-                  cmd === "load"
-                    ? data
-                    : cmd === "save"
-                      ? arg
-                      : cmd === "list"
-                        ? ["Example"]
-                        : cmd === "run"
-                          ? "Done"
-                          : null;
-              },
-              { prefs: preferences(null, platform), rules: rules(platform) },
+            page.setDefaultTimeout(6000);
+            await page.route("https://kovagpt.com/", (route) =>
+              route.fulfill({
+                contentType: "text/html",
+                body: '<!doctype html><html><body><main data-kova-computer-task="Open Calculator"></main><div data-kova-computer-settings></div></body></html>',
+              }),
             );
-            await page.goto(new URL("../computer/index.html", import.meta.url).href);
-            await page.locator("#toggle").click();
-            await page.locator('[value="custom"]').check();
-            await page.locator("#rules select").first().selectOption("block");
+            const setup = ({ labels, prefs }) => {
+              // Only in the test page, expose the shadow trees to the test driver.
+              const attach = Element.prototype.attachShadow;
+              Element.prototype.attachShadow = function () {
+                return attach.call(this, { mode: "open" });
+              };
+              window.process = { isMainFrame: true };
+              window.require = () => ({
+                ipcRenderer: {
+                  on: (_, fn) => (window.step = fn),
+                  invoke: async (_, op, data) => {
+                    if (op === "load") return { prefs, rules: labels };
+                    if (op === "save") return data;
+                    if (op === "list") return ["Example"];
+                    if (op === "select") return null;
+                    if (op === "run") {
+                      window.calls = (window.calls || 0) + 1;
+                      return new Promise((resolve) => {
+                        window.finish = resolve;
+                        window.step(null, { id: "test", title: "Open Calculator?" });
+                      });
+                    }
+                    if (op === "reply") window.finish(data.allow ? "Opened" : "Declined");
+                    if (op === "stop") {
+                      window.stopped = true;
+                      window.finish?.("Stopped");
+                    }
+                  },
+                },
+              });
+            };
+            const fixture = { labels: rules(platform), prefs: preferences(null, platform) };
+            await page.addInitScript({
+              content: "(" + setup.toString() + ")(" + JSON.stringify(fixture) + ");\n" + source,
+            });
+            await page.goto("https://kovagpt.com/");
+            const click = (name) => page.getByRole("button", { name, exact: true }).click();
+            const settings = page.locator("[data-kova-computer-settings]");
+            const mode = settings.locator("select").first();
+            await mode.selectOption("custom");
+            await settings.locator("select").nth(1).selectOption("block");
             for (const scale of [1, 1.25, 2]) {
               assert.ok(
                 await page.evaluate((s) => {
@@ -42,19 +72,36 @@ for (const engine of [chromium, firefox, webkit]) {
                 }, scale),
               );
             }
-            await page.locator("#save").click();
-            assert.equal(await page.locator("#summary").innerText(), "Custom permissions");
-            await page.locator("#toggle").click();
-            await page.locator('[value="always"]').check();
-            await page.locator("#save").click();
-            await page.locator("#toggle").click();
-            await page.locator("#reset").click();
-            assert.equal(await page.locator("#summary").innerText(), "Ask every time");
-            await page.locator("#share").click();
-            await page.locator("#share").click();
-            await page.locator("#task").fill("Open Calculator");
-            await page.locator("#run").click();
-            await page.getByText("Done", { exact: true }).waitFor();
+            await click("Save changes");
+            await mode.selectOption("always");
+            await click("Save changes");
+            await click("Reset to ask");
+            assert.equal(await mode.inputValue(), "ask");
+            await page.evaluate(() => {
+              document
+                .querySelector("main")
+                .addEventListener("kova-computer-result", (e) => (window.result = e.detail));
+              document.querySelector("main").shadowRoot.querySelector("button").click();
+            });
+            assert.equal(await page.evaluate(() => window.calls), undefined);
+            await click("Share a window");
+            await page.locator("main select").selectOption("0");
+            await click("Continue");
+            await page.getByText("Open Calculator?", { exact: true }).waitFor();
+            if (width === 390) {
+              await click("Don’t allow");
+              await page.waitForFunction(() => window.result === "Declined");
+            } else if (width === 768) {
+              await page.locator("main").evaluate((el) => el.remove());
+              await page.waitForFunction(() => window.stopped);
+            } else if (contrast === "more") {
+              await click("Stop");
+              await page.waitForFunction(() => window.stopped);
+            } else {
+              await click("Allow once");
+              await page.waitForFunction(() => window.result === "Opened");
+            }
+            assert.equal(await page.evaluate(() => window.calls), 1);
             await page.close();
           }
   } finally {

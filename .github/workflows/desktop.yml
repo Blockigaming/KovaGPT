@@ -49,7 +49,7 @@ jobs:
           retention-days: 14
 
   panel:
-    name: Computer Use panel
+    name: Inline chat and Settings permissions
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

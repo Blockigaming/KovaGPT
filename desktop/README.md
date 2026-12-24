@@ -16,7 +16,7 @@ The separate package does not change the web app's dependency tree. Electron, el
 
 `kovagpt://open` launches or focuses the installed app. Protocol links cannot supply URLs, commands or authentication tokens. macOS registration comes from the package; NSIS/deb integrate the protocol. AppImage integration depends on the Linux desktop.
 
-Remote renderers have sandboxing, context isolation and web security enabled, with no preload or Node integration. External HTTPS links require confirmation and open in the system browser; other schemes and cross-origin redirects are blocked. Camera, microphone and notifications require a native permission choice from the Kova main frame. Local files use the web app's existing user-initiated chooser.
+Remote renderers have sandboxing, context isolation and web security enabled, with no Node integration or page-callable IPC. External HTTPS links require confirmation and open in the system browser; other schemes and cross-origin redirects are blocked. Camera, microphone and notifications require a native permission choice from the Kova main frame. Local files use the web app's existing user-initiated chooser.
 
 ## Release acceptance
 
@@ -26,7 +26,7 @@ Official references: [Electron security](https://www.electronjs.org/docs/latest/
 
 ## Computer Use preview
 
-On Windows or macOS choose Kova → Computer Use (Ctrl/Cmd+Shift+U, Alt to show the Windows menu). The local panel has its own sandbox. Only that bundled document can invoke the desktop handler. The remote Kova page has no bridge.
+On Windows and macOS, type “Open Calculator” or “Use my computer to …” into the normal chat composer. Continue from the inline request, optionally sharing one window. Action approvals and progress appear in that same message. Change the defaults in Settings → Security → Computer Use. The isolated preload mounts closed shadow trees inside chat and Settings. It exports no command API to the page. A trusted user click starts the request. The native process checks the origin and top frame and confirms changes to persistent grants. Replaying chat history cannot replay an action. The request and result remain in the current chat, subject to its history settings.
 
 Each task sends one clean temporary instant turn through the existing chat meter. An optional window snapshot counts as an image upload. The server requires effective Plus or Pro access, including qualifying active workspace seats. Enterprise contracts must provision those seats. Older servers cannot authorize execution. Avoid using an old server for testing because a normal chat request can still consume usage.
 
