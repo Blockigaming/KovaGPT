@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { waitForKovaHydration } from "./hydration";
+import { png } from "../helpers/image-fixture.mjs";
 import { coreFixture } from "./core-app-fixture";
 import {
   expectsSeparateModeRow,
@@ -224,6 +225,82 @@ for (const theme of ["light", "dark"] as const) {
     await page.keyboard.press("Escape");
     await expect(preview).toBeFocused();
     await expect(input).toHaveValue(/Plan a thoughtful product launch/);
+  });
+
+  test(`${theme}: home image preview clears the toolbar and reaches the top`, async ({
+    page,
+  }, info) => {
+    await fixture(page, theme, true);
+    await page.goto("/");
+    await waitForKovaHydration(page);
+    const desktop = page.viewportSize()!.width >= 1024;
+    const toolbar = page.locator(
+      desktop ? ".kova-desktop-topbar" : ".kova-topbar:not(.kova-desktop-topbar)",
+    );
+    const offer = toolbar.getByRole("button", { name: /Free offer/ });
+    const temporary = toolbar.getByRole("button", { name: "Start temporary chat", exact: true });
+    await expect(offer).toBeVisible();
+    await expect(temporary).toBeVisible();
+    const input = page.getByRole("textbox", { name: "Message KovaGPT" });
+    await input.fill("Keep this image draft");
+    await page.getByLabel("Choose files", { exact: true }).setInputFiles({
+      name: "Home image.png",
+      mimeType: "image/png",
+      buffer: png(120, 80, false),
+    });
+    const thumbnail = page.getByRole("button", { name: "Inspect Home image.png" });
+    const preview = page.getByRole("dialog", { name: "Home image.png", exact: true });
+    await expect(preview.or(thumbnail).first()).toBeVisible();
+    if (!(await preview.isVisible())) await thumbnail.click();
+    await expect(preview).toBeVisible();
+    await expect(preview).toHaveAttribute("data-attachment-preview", desktop ? "docked" : "full");
+    await expect(preview.getByRole("img")).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Close preview" })).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await preview.boundingBox();
+        return box && Math.round(box.y);
+      })
+      .toBe(0);
+    await expect
+      .poll(async () => {
+        const box = await preview.boundingBox();
+        return box && Math.round(box.y + box.height);
+      })
+      .toBe(page.viewportSize()!.height);
+    await expect
+      .poll(async () => {
+        const header = await preview.locator(".typed-file-header").boundingBox();
+        const panel = await preview.boundingBox();
+        return header && panel && Math.round(header.y - panel.y);
+      })
+      .toBe(0);
+    if (desktop) await expect(toolbar).toBeHidden();
+    await expect(offer).toBeHidden();
+    await expect(temporary).toBeHidden();
+    await page.screenshot({
+      path: info.outputPath(`home-image-preview-${theme}.png`),
+      animations: "disabled",
+    });
+    await preview.getByRole("button", { name: "Close preview" }).click();
+    await expect(preview).toBeHidden();
+    await expect(offer).toBeVisible();
+    await expect(temporary).toBeVisible();
+    await expect(input).toHaveValue("Keep this image draft");
+    await expect(thumbnail).toBeVisible();
+
+    await thumbnail.click();
+    await expect(preview).toBeVisible();
+    await expect(offer).toBeHidden();
+    await expect(temporary).toBeHidden();
+    await expect
+      .poll(async () => Math.round((await preview.locator(".typed-file-header").boundingBox())!.y))
+      .toBe(0);
+    await preview.getByRole("button", { name: "Close preview" }).click();
+    await expect(preview).toBeHidden();
+    await expect(thumbnail).toBeFocused();
+    await expect(offer).toBeVisible();
+    await expect(temporary).toBeVisible();
   });
 
   test(`${theme}: desktop image preview keeps composer stable`, async ({ page }) => {

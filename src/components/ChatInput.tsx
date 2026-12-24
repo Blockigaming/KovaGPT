@@ -3199,7 +3199,11 @@ export function ChatInput({
             previewReturnToInputRef.current = false;
           }}
         >
-          <DialogHeader className="kova-preview-mobile-description">
+          <DialogHeader
+            className={
+              useTypedPreview && typedSource ? "sr-only" : "kova-preview-mobile-description"
+            }
+          >
             <DialogTitle>{previewName}</DialogTitle>
             <DialogDescription>
               {pastePreviewOpen

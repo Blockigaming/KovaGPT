@@ -1500,6 +1500,13 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 }
 
 @media (min-width: 1024px) {
+  .kova-chat-main:has(
+      > .spec400-chat-workspace > .kova-attachment-preview-dock > [data-state="open"]
+    )
+    > [data-home-preview-toolbar] {
+    display: none;
+  }
+
   .spec400-chat-workspace:has(> .kova-attachment-preview-dock > [data-state="open"]) {
     display: grid;
     grid-template-rows: minmax(0, 1fr);
