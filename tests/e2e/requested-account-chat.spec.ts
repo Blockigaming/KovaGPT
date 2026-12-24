@@ -196,13 +196,29 @@ test("requested: Share confirms only a copied public view-only snapshot; Activit
   await expect
     .poll(() => pane.evaluate((node) => getComputedStyle(node, "::before").backgroundImage))
     .toContain("linear-gradient");
-  await expect
-    .poll(() => dock.evaluate((node) => getComputedStyle(node).backgroundImage))
-    .toContain("linear-gradient");
+  const fade = await dock.evaluate((node) => {
+    const style = getComputedStyle(node, "::before");
+    return {
+      background: style.backgroundImage,
+      pointerEvents: style.pointerEvents,
+      height: style.height,
+      enabled:
+        matchMedia("(height > 500px) and (forced-colors: none)").matches &&
+        !node.closest('[data-keyboard-open="true"]'),
+    };
+  });
+  if (fade.enabled) {
+    expect(fade.background).toContain("linear-gradient");
+    expect(fade.height).toBe("12px");
+    expect(fade.pointerEvents).toBe("none");
+  } else {
+    expect(fade.background).toBe("none");
+  }
   const transcriptBounds = (await transcript.boundingBox())!;
   const dockBounds = (await dock.boundingBox())!;
-  const overlap = page.viewportSize()!.height > 500 ? 16 : 0;
-  expect(transcriptBounds.y + transcriptBounds.height - dockBounds.y).toBeCloseTo(overlap, 0);
+  expect(transcriptBounds.y + transcriptBounds.height).toBeCloseTo(dockBounds.y, 0);
+  const editor = (await dock.locator(".spec400-chat-input").boundingBox())!;
+  expect(editor.y).toBeGreaterThanOrEqual(dockBounds.y);
   await header.getByRole("button", { name: "Activity", exact: true }).click();
   const activity = page.locator(".kova-conversation-outputs");
   await expect(activity.getByRole("button", { name: "Outputs", exact: true })).toHaveAttribute(

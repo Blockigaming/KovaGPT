@@ -1586,12 +1586,18 @@ export const Route = createFileRoute("/api/chat")({
             let memoryBlock = "";
             const memorySourceRefs: MemorySourceRef[] = [];
             if (auth && personalContext?.rememberAcross === true && usesExistingContext) {
-              const memoryStep = { activity_id: "memory-context", tool: "memory_read" };
-              activityStream.emit({
-                ...memoryStep,
-                status: "running",
-                label: "Checking saved memory",
-              });
+              // Captures return a JSON receipt. Emitting a live event would commit
+              // the response to SSE before the receipt can be returned.
+              const memoryStep = {
+                activity_id: "memory-context",
+                tool: "memory_read",
+              };
+              if (!capture)
+                activityStream.emit({
+                  ...memoryStep,
+                  status: "running",
+                  label: "Checking saved memory",
+                });
               try {
                 const summary = await preflight.run(
                   "memory_context",
@@ -1601,23 +1607,28 @@ export const Route = createFileRoute("/api/chat")({
                 if (summary) {
                   memoryBlock = formatAccountMemoryBlock(summary.text, true, usesExistingContext);
                   if (memoryBlock && summary.sourceId)
-                    memorySourceRefs.push({ kind: "chat_memory", id: summary.sourceId });
+                    memorySourceRefs.push({
+                      kind: "chat_memory",
+                      id: summary.sourceId,
+                    });
                 }
-                activityStream.emit({
-                  ...memoryStep,
-                  status: summary === undefined ? "partial" : "done",
-                  label: memoryBlock
-                    ? "Used saved memory"
-                    : summary === undefined
-                      ? "Memory check unavailable"
-                      : "No saved memory used",
-                });
+                if (!capture)
+                  activityStream.emit({
+                    ...memoryStep,
+                    status: summary === undefined ? "partial" : "done",
+                    label: memoryBlock
+                      ? "Used saved memory"
+                      : summary === undefined
+                        ? "Memory check unavailable"
+                        : "No saved memory used",
+                  });
               } catch (error) {
-                activityStream.emit({
-                  ...memoryStep,
-                  status: "failed",
-                  label: "Could not check saved memory",
-                });
+                if (!capture)
+                  activityStream.emit({
+                    ...memoryStep,
+                    status: "failed",
+                    label: "Could not check saved memory",
+                  });
                 if (error instanceof ChatPreflightError) throw error;
                 logSafeFailure("warn", "[chat] optional memory context unavailable", logContext, {
                   status: 200,
