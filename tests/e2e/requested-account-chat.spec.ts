@@ -191,7 +191,6 @@ test("requested: Share confirms only a copied public view-only snapshot; Activit
   await expect(header.getByRole("button")).toHaveCount(2);
   await expect(header.locator("xpath=ancestor::header")).toHaveCSS("border-bottom-width", "0px");
   const pane = page.locator(".spec400-conversation-pane");
-  const transcript = pane.locator("[data-chat-transcript]");
   const dock = pane.locator(".spec400-composer-dock");
   await expect
     .poll(() => pane.evaluate((node) => getComputedStyle(node, "::before").backgroundImage))
@@ -214,11 +213,20 @@ test("requested: Share confirms only a copied public view-only snapshot; Activit
   } else {
     expect(fade.background).toBe("none");
   }
-  const transcriptBounds = (await transcript.boundingBox())!;
-  const dockBounds = (await dock.boundingBox())!;
-  expect(transcriptBounds.y + transcriptBounds.height).toBeCloseTo(dockBounds.y, 0);
-  const editor = (await dock.locator(".spec400-chat-input").boundingBox())!;
-  expect(editor.y).toBeGreaterThanOrEqual(dockBounds.y);
+  // Measure both edges in one frame while mobile viewport changes settle.
+  await expect
+    .poll(() =>
+      pane.evaluate((node) => {
+        const transcript = node.querySelector("[data-chat-transcript]")!.getBoundingClientRect();
+        const dock = node.querySelector(".spec400-composer-dock")!.getBoundingClientRect();
+        const editor = node.querySelector(".spec400-composer-dock .spec400-chat-input")!;
+        return {
+          flush: Math.abs(transcript.bottom - dock.top) < 0.5,
+          clear: editor.getBoundingClientRect().top >= dock.top,
+        };
+      }),
+    )
+    .toEqual({ flush: true, clear: true });
   await header.getByRole("button", { name: "Activity", exact: true }).click();
   const activity = page.locator(".kova-conversation-outputs");
   await expect(activity.getByRole("button", { name: "Outputs", exact: true })).toHaveAttribute(
