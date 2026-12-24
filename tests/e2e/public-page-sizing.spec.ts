@@ -87,13 +87,17 @@ for (const [id, path] of pages) {
           await page.evaluate(() => document.fonts.ready);
           // Bring deferred artwork into view before recording the entire document.
           for (const image of await page.locator("img:visible").all()) {
-            if (
-              await image.evaluate(
-                (img: HTMLImageElement) => !img.complete && img.loading === "lazy",
-              )
-            )
+            if ((await image.getAttribute("loading")) === "lazy") {
               await image.scrollIntoViewIfNeeded();
-            await image.evaluate((img: HTMLImageElement) => img.decode());
+              // Chromium can finish scrolling before it selects a lazy image's source.
+              // Wait for the browser's own request, keeping real lazy loading under test.
+              await expect(image).toHaveJSProperty("complete", true, { timeout: 15_000 });
+            }
+            await image.evaluate(async (img: HTMLImageElement) => {
+              await img.decode();
+              if (!img.currentSrc || !img.naturalWidth || !img.naturalHeight)
+                throw new Error("Missing decoded image pixels for " + img.src);
+            });
           }
           const geometry = await page.evaluate(() => {
             const main = document.querySelector("main, [role=main]");
