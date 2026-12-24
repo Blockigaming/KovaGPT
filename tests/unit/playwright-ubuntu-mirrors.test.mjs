@@ -125,3 +125,60 @@ test("native browser jobs avoid job-container pulls and verify real pinned engin
     /project: \[desktop-1440x900, phone-390x844, tablet-1024x768, phone-320x700\]/,
   );
 });
+
+test("a timed-out installer cannot switch mirrors while apt still owns the frontend lock", () => {
+  const directory = mkdtempSync(join(tmpdir(), "kova-apt-lock-"));
+  try {
+    // Use ordinary files and an actual POSIX lock, without sudo or package installs.
+    const script = readFileSync(helperPath, "utf8")
+      .replaceAll("/etc/apt/apt-mirrors.txt", "./mirrors")
+      .replaceAll("/var/lib/dpkg/", "./")
+      .replaceAll("/var/lib/apt/", "./")
+      .replaceAll("/var/cache/apt/", "./")
+      .replace("source /etc/os-release", "VERSION_CODENAME=noble")
+      .replace("120s", "2s");
+    writeFileSync(join(directory, "install.sh"), 'sudo() { "$@"; }\n' + script);
+    writeFileSync(
+      join(directory, "npx"),
+      `#!/bin/sh
+echo "$@" >> attempts
+grep -q azure.archive mirrors && exit 124
+exit 0
+`,
+      { mode: 0o755 },
+    );
+    const result = spawnSync(
+      "python3",
+      [
+        "-c",
+        `import fcntl, pathlib, subprocess
+mirrors = pathlib.Path("mirrors")
+original = "https://azure.archive.ubuntu.com/ubuntu/\\n"
+mirrors.write_text(original)
+cmd = ["bash", "install.sh", "firefox"]
+with open("lock-frontend", "w") as lock:
+    fcntl.lockf(lock, fcntl.LOCK_EX)
+    blocked = subprocess.run(cmd, timeout=15)
+    if blocked.returncode == 0 or mirrors.read_text() != original:
+        raise RuntimeError("Fallback raced the active package manager")
+subprocess.run(cmd, check=True, timeout=15)
+`,
+      ],
+      {
+        cwd: directory,
+        env: { ...process.env, PATH: `${directory}:${process.env.PATH}` },
+        encoding: "utf8",
+      },
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /package manager locks/);
+    const attempts = readFileSync(join(directory, "attempts"), "utf8").trim().split("\n");
+    assert.deepEqual(
+      attempts,
+      Array(3).fill("--no-install playwright install --with-deps firefox"),
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
