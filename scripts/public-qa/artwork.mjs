@@ -73,8 +73,8 @@ export async function inspectArtwork() {
       if (
         path !== "/images/overview/editorial-watercolors.avif" ||
         index < 0 ||
-        width < 1024 ||
-        height < 680 ||
+        width < 1536 ||
+        height < 1024 ||
         rect.width > width + 0.5 ||
         rect.height > height + 0.5 ||
         !(bounds.width > 0 && bounds.height > 0 && rect.width > 0 && rect.height > 0) ||

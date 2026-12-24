@@ -276,8 +276,8 @@ export function artworkSummary(rows, route) {
     for (const row of rows.filter((r) => r.subject)) {
       assert.equal(row.path, "/images/overview/editorial-watercolors.avif");
       assert.ok(
-        row.width >= 1024 &&
-          row.height >= 680 &&
+        row.width >= 1536 &&
+          row.height >= 1024 &&
           row.cssWidth <= row.width + 0.5 &&
           row.cssHeight <= row.height + 0.5,
       );

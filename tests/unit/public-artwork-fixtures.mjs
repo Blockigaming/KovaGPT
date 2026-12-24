@@ -30,7 +30,7 @@ export function artworkFixture(route) {
   if (route === "/overview")
     return ["models", "research", "create", "work", "voice", "workspace", "connections", "api"].map(
       (subject) => ({
-        ...sample("/images/overview/editorial-watercolors.avif", 1024, 680),
+        ...sample("/images/overview/editorial-watercolors.avif", 1536, 1024),
         subject,
       }),
     );

@@ -39,14 +39,14 @@ const viewports = [
 ] as const;
 
 for (const [id, path] of pages) {
-  test(`public page ${id} preserves normal responsive sizing`, async ({ browser }) => {
+  test(`public page ${id} preserves normal responsive sizing`, async ({ browser, baseURL }) => {
     test.setTimeout(180_000);
     const directory = `artifacts/public-page-sizing/${id}`;
     await mkdir(directory, { recursive: true });
     for (const [device, width, height] of viewports) {
       for (const theme of ["light", "dark"] as const) {
         const context = await browser.newContext({
-          baseURL: "http://127.0.0.1:4189",
+          baseURL,
           viewport: { width, height },
           deviceScaleFactor: 1,
           isMobile: width < 768,
@@ -63,13 +63,37 @@ for (const [id, path] of pages) {
           const response = await page.goto(path);
           expect(response?.ok(), path).toBe(true);
           await waitForKovaHydration(page);
-          await page.evaluate(() => document.fonts.ready);
-          if (id === "013") {
-            const comparison = page.locator(".pricing-detailed-comparison");
+          // Hydration can finish while the account gate still displays the chat skeleton.
+          if (path === "/") {
+            await expect(page.locator("[data-kova-account-entry] #public-home-title")).toBeVisible({
+              timeout: 30_000,
+            });
+            await expect(page.locator("[data-kova-home-startup]")).toHaveCount(0);
+          }
+          await expect(page).toHaveURL((url) => url.pathname === path);
+          await expect(page.locator("#route-error-title, #not-found-title")).toHaveCount(0);
+          await expect(page.locator("main#main-content h1")).toBeVisible();
+          await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+          if (path === "/pricing") {
+            const comparison = page.locator("details.pricing-detailed-comparison");
             await expect(comparison).toBeVisible();
-            if (!(await comparison.getAttribute("open")))
+            await expect(comparison).toHaveJSProperty("open", false);
+            if (id === "013") {
               await comparison.locator("summary").click();
-            await expect(comparison).toHaveAttribute("open", "");
+              await expect(comparison).toHaveJSProperty("open", true);
+              await expect(comparison.getByPlaceholder("Find a feature")).toBeVisible();
+            }
+          }
+          await page.evaluate(() => document.fonts.ready);
+          // Bring deferred artwork into view before recording the entire document.
+          for (const image of await page.locator("img:visible").all()) {
+            if (
+              await image.evaluate(
+                (img: HTMLImageElement) => !img.complete && img.loading === "lazy",
+              )
+            )
+              await image.scrollIntoViewIfNeeded();
+            await image.evaluate((img: HTMLImageElement) => img.decode());
           }
           const geometry = await page.evaluate(() => {
             const main = document.querySelector("main, [role=main]");
@@ -144,6 +168,10 @@ for (const [id, path] of pages) {
               borderless: true,
             });
           }
+          // Playwright captures a sticky header at the current scroll offset. Restore the
+          // top after the real interaction without hiding or restyling any controls.
+          await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: "instant" }));
+          await expect.poll(() => page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0]);
           await page.screenshot({ path: `${directory}/${device}-${theme}.png`, fullPage: true });
         } finally {
           await context.close();

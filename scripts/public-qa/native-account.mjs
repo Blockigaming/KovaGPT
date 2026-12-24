@@ -160,7 +160,7 @@ async function runCase(driver, state, profile, tier, resume, { theme, percent })
         if (
           location.origin !== origin ||
           location.pathname !== "/login" ||
-          document.documentElement.dataset.kovaHydration !== "ready" ||
+          document.documentElement?.dataset.kovaHydration !== "ready" ||
           !document.querySelector("#public-sign-in-email")?.getClientRects().length ||
           !sessionStorage.getItem(guestKey)
         )
@@ -184,7 +184,7 @@ async function runCase(driver, state, profile, tier, resume, { theme, percent })
     ({ answer, origin }) =>
       location.origin === origin &&
       location.pathname !== "/login" &&
-      document.body.innerText.includes(answer),
+      document.body?.innerText.includes(answer),
     { answer, origin: fixtureOrigin },
   );
   const before = await driver.evaluate(currentAudit);
@@ -205,7 +205,7 @@ async function runCase(driver, state, profile, tier, resume, { theme, percent })
       const row = JSON.parse(sessionStorage.getItem("native-account-audit"));
       return (
         location.origin === origin &&
-        document.documentElement.dataset.kovaHydration === "ready" &&
+        document.documentElement?.dataset.kovaHydration === "ready" &&
         row?.documents.length === previous + 1 &&
         document.fonts.status === "loaded" &&
         row.tiers.length > 0
@@ -242,7 +242,7 @@ async function runCase(driver, state, profile, tier, resume, { theme, percent })
 
 export async function nativeAccount(driver, route, config) {
   if (route !== path) return null;
-  const state = { theme: config.theme, prompt, answer, send };
+  const state = { theme: config.theme, prompt, answer, send, framed: driver.safariFrame === true };
   const close = await startAccountSite(state);
   const evidence = [];
   try {

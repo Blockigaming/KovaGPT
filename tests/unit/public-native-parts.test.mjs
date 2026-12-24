@@ -1,3 +1,16 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { load } from "js-yaml";
+import sharp from "sharp";
+import { profiles, themes } from "../../scripts/public-qa/matrix.mjs";
+import {
+  captureViewport,
+  profilePages,
+  verifyProfilePart,
+  verifyProfileImage,
+  verifyProfileRow,
+} from "../../scripts/public-qa/native-safari-profiles.mjs";
+
 import { expectedSecondary } from "../../scripts/public-qa/secondary-controls.mjs";
 import { linkFixture } from "./public-artwork-fixtures.mjs";
 import { PUBLIC_WEBSITE_FOOTER } from "../../src/lib/public-website-footer.mjs";
@@ -339,4 +352,168 @@ test("native report rejects dropped article activations and partial search evide
     );
     assert.ok(changed);
   }
+});
+
+function safariFixture(profile, part) {
+  const [width, height] = profiles[profile];
+  return profilePages(profile, part).flatMap(([i, route]) =>
+    themes.map((theme) => {
+      const state = sample(route, theme, 100, "mouse");
+      const dimensions = { width, height, theme, framed: true };
+      if (width >= 1024 && route !== "/") state.navigation.header.shift();
+      if (width >= 768) Object.assign(state.navigation, { compact: false, toggles: [] });
+      Object.assign(state, dimensions, {
+        afterInteractions: { ...dimensions },
+        image: { width, height, min: 20, max: 250, sha256: "b".repeat(64) },
+        url: "http://127.0.0.1:4189" + route,
+        agent: "Mozilla/5.0 Version/26.0 Safari/605.1.15",
+        secondary: expectedSecondary(route, width),
+        actions: [
+          ...(route !== "/" && width < 1024 ? ["open and close navigation"] : []),
+          ...(route === "/contact-support" ? ["search, clear and return focus"] : []),
+          ...(route === "/" ? ["focus sign-in email"] : []),
+          ...(route === "/pricing#compare-plans" ? ["open and close comparison"] : []),
+        ],
+      });
+      return {
+        sha,
+        theme,
+        route,
+        page: i + 1,
+        profile,
+        state,
+        environment: {
+          requested: { browserName: "safari", platformName: "mac" },
+          browser: "Safari",
+          version: "26.0",
+          platform: "macOS",
+        },
+      };
+    }),
+  );
+}
+
+test("Safari CSS viewport receipts require all 1,800 exact cases with native interaction evidence", () => {
+  const seen = new Set();
+  for (const profile of Object.keys(profiles)) {
+    for (let part = 1; part <= 5; part++) {
+      const rows = safariFixture(profile, part);
+      assert.equal(verifyProfilePart(rows, profile, part, sha), 20);
+      for (const row of rows) seen.add([row.profile, row.page, row.theme].join("/"));
+    }
+  }
+  assert.equal(seen.size, 1800);
+  assert.throws(() => profilePages("invented", 1));
+  assert.throws(() => profilePages("phone390", 0));
+  const rows = safariFixture("phone390", 2);
+  for (const bad of [
+    rows.slice(1),
+    [rows[0], ...rows.slice(0, -1)],
+    safariFixture("phone390", 1),
+  ]) {
+    assert.throws(() => verifyProfilePart(bad, "phone390", 2, sha));
+  }
+  const example = rows.find((row) => row.route === "/features/reasoning");
+  for (const mutate of [
+    (row) => (row.sha = "b".repeat(40)),
+    (row) => (row.profile = "phone375"),
+    (row) => (row.route = "/"),
+    (row) => (row.environment.browser = "WebKit"),
+    (row) => (row.environment.platform = "iOS"),
+    (row) => row.state.width++,
+    (row) => row.state.height--,
+    (row) => delete row.state.theme,
+    (row) => (row.state.framed = false),
+    (row) => row.state.afterInteractions.width--,
+    (row) => (row.state.afterInteractions.theme = "dark"),
+    (row) => row.state.actions.pop(),
+    (row) => row.state.nativeGroups[0].sequences.pop(),
+    (row) => row.state.account.pop(),
+    (row) => row.state.image.height--,
+    (row) => (row.state.image.min = 250),
+    (row) => (row.failure = "timeout"),
+  ]) {
+    const row = structuredClone(example);
+    mutate(row);
+    assert.throws(() => verifyProfileRow(row, "phone390", sha));
+  }
+});
+
+test("Safari aggregation compares the full frame PNG and measured size against its receipt", async () => {
+  const bytes = await sharp({
+    create: { width: 320, height: 700, channels: 3, background: "white" },
+  })
+    .png()
+    .toBuffer();
+  const proof = {
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    width: 320,
+    height: 700,
+  };
+  await verifyProfileImage(bytes, proof);
+  await assert.rejects(verifyProfileImage(bytes.subarray(0, -1), proof));
+  await assert.rejects(verifyProfileImage(bytes, { ...proof, width: 375 }));
+  await assert.rejects(verifyProfileImage(bytes, { ...proof, sha256: "0".repeat(64) }));
+});
+
+test("A Safari frame larger than its window retains every pixel at the original scale", async () => {
+  // Three by three CSS pixels, a two by two viewport and a Retina capture.
+  // Each second tile overlaps the first, just as the parent scroll clamps.
+  const original = Buffer.from(Array.from({ length: 6 * 6 * 3 }, (_, i) => i));
+  let left = 0;
+  let top = 0;
+  const png = await captureViewport(
+    {
+      async evaluate(_fn, point) {
+        if (!point) return [2, 2];
+        left = Math.min(1, point.x);
+        top = Math.min(1, point.y);
+        return { left: point.x - left, top: point.y - top };
+      },
+      async screenshot() {
+        return sharp(original, { raw: { width: 6, height: 6, channels: 3 } })
+          .extract({ left: left * 2, top: top * 2, width: 4, height: 4 })
+          .png()
+          .toBuffer();
+      },
+    },
+    3,
+    3,
+  );
+  assert.deepEqual(await sharp(png).removeAlpha().raw().toBuffer(), original);
+});
+
+test("Safari profile shards and their verifier are mandatory alongside the native device jobs", () => {
+  const jobs = load(readFileSync(".github/workflows/public-50-browser.yml", "utf8")).jobs;
+  const shards = jobs["safari-profile-shards"];
+  assert.equal(shards["runs-on"], "macos-15");
+  assert.equal(shards.strategy["fail-fast"], false);
+  assert.match(
+    shards.strategy.matrix.profile,
+    /fromJSON\(needs\.interaction-build\.outputs\.profiles\)/,
+  );
+  assert.deepEqual(shards.strategy.matrix.part, [1, 2, 3, 4, 5]);
+  assert.equal(shards.env.NATIVE_TARGET, "Mac");
+  assert.match(shards.env.KOVA_SAFARI_PROFILE, /matrix\.profile/);
+  assert.match(shards.env.NATIVE_PART, /matrix\.part/);
+  assert.ok(shards.steps.some((step) => step.run === "bash scripts/public-qa/native-run.sh"));
+  assert.ok(
+    shards.steps.some((step) =>
+      /safari-profile-.*matrix\.profile.*matrix\.part/.test(step.with?.name),
+    ),
+  );
+  const gate = jobs["safari-profiles"];
+  assert.equal(gate.needs, "safari-profile-shards");
+  assert.ok(
+    gate.steps.some(
+      (step) => step.run === "node scripts/public-qa/native-safari-profiles.mjs verify",
+    ),
+  );
+  assert.ok(jobs["interaction-coverage"].needs.includes("safari-profiles"));
+  assert.ok(jobs["interaction-coverage"].needs.includes("native-browser"));
+  const dispatch = readFileSync("scripts/public-qa/native-run.sh", "utf8");
+  assert.match(
+    dispatch,
+    /if .*KOVA_SAFARI_PROFILE.*\n.*NATIVE_TARGET.*Mac.*\n\s+node scripts\/public-qa\/native-safari-profiles.mjs/,
+  );
 });

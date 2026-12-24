@@ -41,7 +41,7 @@ export function verifyNativeSkip(skip, route, pointer) {
   });
 }
 
-function verifyState(state, route, theme, percent, pointer) {
+export function verifyState(state, route, theme, percent, pointer) {
   verifyNativeSupport(state.support, route, pointer);
   verifyNativeAccount(state.account, route, { theme, percent, pointer });
   verifyNativeSkip(state.skip, route, pointer);

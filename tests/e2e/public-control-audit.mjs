@@ -2256,12 +2256,20 @@ test("Independent destination register", async ({ browser, browserName }) => {
     );
   for (const theme of themes) {
     const ctx = await publicContext(browser, browserName, theme);
-    const page = await ctx.newPage();
-    page.on("pageerror", (error) =>
-      failures.push([page.url(), theme, error.message.slice(0, 420)]),
-    );
+    // Bound accumulated history during the long register sweep. Retain failures
+    // from every tab, including a crash on the last navigation in a group.
+    let page;
     try {
-      for (const path of destinationList) {
+      for (const [index, path] of destinationList.entries()) {
+        if (!page || index % 16 === 0) {
+          await page?.close();
+          const tab = await ctx.newPage();
+          tab.on("pageerror", (error) =>
+            failures.push([tab.url(), theme, error.message.slice(0, 420)]),
+          );
+          tab.on("crash", () => failures.push([tab.url(), theme, "Destination tab crashed"]));
+          page = tab;
+        }
         const entry = { path, theme };
         results.push(entry);
         try {
@@ -2291,6 +2299,8 @@ test("Independent destination register", async ({ browser, browserName }) => {
           if (entry.final !== u.href) entry.redirectReview = true;
         } catch (err) {
           failures.push([path, theme, err.message.slice(0, 420)]);
+          await page.close();
+          page = undefined;
         }
         save();
       }
@@ -2445,7 +2455,12 @@ for (const theme of themes)
               if (method === "keyboard" && resume) await composer.press("Enter");
               else await choose(send, method);
               if (resume) {
-                await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
+                // Firefox commits the URL before the login document is ready for
+                // viewport and media restoration. Wait for that document explicitly.
+                await page.waitForURL((url) => url.origin === origin && url.pathname === "/login", {
+                  timeout: 30000,
+                  waitUntil: "domcontentloaded",
+                });
                 expect(requests).toHaveLength(0);
                 const path = new URL(page.url()).searchParams.get("return_to");
                 expect(path).toMatch(/^\/features\/reasoning\?public_launch=[0-9a-f-]+$/);

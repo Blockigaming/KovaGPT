@@ -24,8 +24,49 @@ permissions:
 concurrency:
   group: public-destination-review-${{ github.event.pull_request.number }}
   cancel-in-progress: true
+env:
+  KOVA_BROWSER_PREVIEW: node
+  KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}
 jobs:
+  destination-build:
+    if: github.head_ref == 'public-pages-batch-2-026-050' || github.head_ref == 'ci/public-001-050-cross-browser' || github.head_ref == 'fix/chat-images-support-focus'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      preview: ${{ steps.package.outputs.preview }}
+      checksum: ${{ steps.package.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: test "$(git rev-parse HEAD)" = "$KOVA_BUILD_SHA"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - name: Package the Node preview and compiled fixture registry
+        id: package
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD > preview.sha
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+          test -s dist/server/index.mjs
+          tar -czf "$RUNNER_TEMP/destination.tgz" preview.sha dist .nitro/vite/services/ssr/assets
+          echo "preview=destination-preview-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$KOVA_BUILD_SHA" >> "$GITHUB_OUTPUT"
+          echo "checksum=$(sha256sum "$RUNNER_TEMP/destination.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: ${{ steps.package.outputs.preview }}
+          path: ${{ runner.temp }}/destination.tgz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
   browser-evidence:
+    needs: destination-build
     if: github.head_ref == 'public-pages-batch-2-026-050' || github.head_ref == 'ci/public-001-050-cross-browser' || github.head_ref == 'fix/chat-images-support-focus'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -89,9 +130,6 @@ jobs:
             grep: "Image quality Batch 1"
           - scope: typography
             grep: "Typography review"
-    env:
-      KOVA_BROWSER_PREVIEW: node
-      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -108,8 +146,22 @@ jobs:
       - name: Check public connector coverage
         if: matrix.scope == 'page-044'
         run: node --test tests/unit/public-connector-guides.test.mjs
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: ${{ needs.destination-build.outputs.preview }}
+          path: ${{ runner.temp }}/destination
+      - name: Verify the shared build before starting an isolated preview
+        env:
+          PREVIEW_CHECKSUM: ${{ needs.destination-build.outputs.checksum }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$KOVA_BUILD_SHA"
+          archive="$RUNNER_TEMP/destination/destination.tgz"
+          printf '%s  %s\n' "$PREVIEW_CHECKSUM" "$archive" | sha256sum --check -
+          tar -xzf "$archive"
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+          test -s dist/server/index.mjs
       - run: npx playwright install chromium
-      - run: npm run build
       - name: Capture actual browser review
         run: npx playwright test --config playwright.public-destination.config.ts --grep "${{ matrix.grep }}"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

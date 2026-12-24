@@ -138,7 +138,10 @@ sys.exit("No matching "+model+" simulator for "+runtime)
     ;;
   *) exit 1 ;;
 esac
-if [[ "${KOVA_NATIVE_MAGNIFY:-}" == true ]]; then
+if [[ -n "${KOVA_SAFARI_PROFILE:-}" ]]; then
+  [[ "$NATIVE_TARGET" == Mac && "${KOVA_NATIVE_MAGNIFY:-}" != true ]]
+  node scripts/public-qa/native-safari-profiles.mjs
+elif [[ "${KOVA_NATIVE_MAGNIFY:-}" == true ]]; then
   node scripts/public-qa/native-magnify.mjs
 else
   node scripts/public-qa/native-browser.mjs

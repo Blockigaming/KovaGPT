@@ -58,7 +58,7 @@ test("Native handoffs require all tiers, guest returns, verified prompt and one 
 
 test("The native fixture server forwards only local read-only preview pages and static assets", async () => {
   const calls = [];
-  async function request(url, method = "GET", host = "127.0.0.1:4191") {
+  async function request(url, method = "GET", host = "127.0.0.1:4191", state = {}) {
     const headers = {};
     let status = 200;
     const result = await serveAccount(
@@ -75,7 +75,7 @@ test("The native fixture server forwards only local read-only preview pages and 
           return body;
         },
       },
-      {},
+      state,
       async (url, options) => {
         calls.push(url);
         assert.equal(options.redirect, "error");
@@ -98,6 +98,7 @@ test("The native fixture server forwards only local read-only preview pages and 
     ["https://external.example/"],
     ["/", "GET", "other.example"],
     ["/admin"],
+    ["/__native_frame.html"],
   ])
     assert.equal((await request(...args)).status, 403);
   assert.deepEqual(calls, []);
@@ -108,12 +109,21 @@ test("The native fixture server forwards only local read-only preview pages and 
   );
   assert.match(document.headers["Content-Security-Policy"], /connect-src 'self'/);
   assert.match(document.headers["Content-Security-Policy"], /form-action 'none'/);
+  assert.match(document.headers["Content-Security-Policy"], /frame-ancestors 'none'/);
   const js = await request("/assets/example.js?extra=ignored");
   assert.ok(Buffer.isBuffer(js.result));
   assert.deepEqual(calls, [
     "http://127.0.0.1:4189/features/reasoning",
     "http://127.0.0.1:4189/assets/example.js",
   ]);
+  const frame = await request("/__native_frame.html", "GET", undefined, { framed: true });
+  assert.equal(calls.length, 2);
+  assert.match(frame.headers["Content-Security-Policy"], /default-src 'none'; frame-src 'self'/);
+  assert.match(frame.headers["Content-Security-Policy"], /frame-ancestors 'none'/);
+  assert.doesNotMatch(frame.result, /<script/);
+  const framed = await request(path, "GET", undefined, { framed: true });
+  assert.match(framed.headers["Content-Security-Policy"], /frame-ancestors 'self'/);
+  assert.match(framed.headers["Content-Security-Policy"], /connect-src 'self'; form-action 'none'/);
 });
 
 test("The isolated account fixture records only local test requests and never calls a remote backend", async () => {
@@ -186,5 +196,48 @@ test("The isolated account fixture records only local test requests and never ca
       },
     }),
     /Missing compiled plan fixture/,
+  );
+});
+
+test("Native accounts retain mock responses when Playwright handlers await fulfill and return void", async () => {
+  const fixture = (backend) => ({
+    functionNames: [["demo", "getMyPlanTier_demo"]],
+    async installAuthenticatedFixture(page, { tier }) {
+      await page.addInitScript(() => {}, null);
+      await page.route("**/_serverFn/**", (route) => route.fulfill({ json: { result: { tier } } }));
+      await page.route(/fixture/, backend);
+    },
+  });
+  const profile = await accountProfile(
+    "plus",
+    fixture(async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      await route.fulfill({ body: JSON.stringify({ path, ok: true }) });
+    }),
+  );
+  const responses = JSON.parse(JSON.stringify(profile.responses));
+  assert.equal(responses["/_serverFn/demo"].result.tier, "plus");
+  for (const url of [
+    "/auth/v1/user",
+    "/rest/v1/rpc/current_subscription_summary",
+    "/rest/v1/user_onboarding",
+  ])
+    assert.deepEqual(responses[url], { path: url, ok: true });
+  await assert.rejects(
+    accountProfile(
+      "plus",
+      fixture(async () => {}),
+    ),
+    /Missing native fixture response/,
+  );
+  await assert.rejects(
+    accountProfile(
+      "plus",
+      fixture(async (route) => {
+        await route.fulfill({ json: {} });
+        await route.fulfill({ json: {} });
+      }),
+    ),
+    /Duplicate native fixture response/,
   );
 });

@@ -7,20 +7,20 @@ const atlas = "images/overview/editorial-watercolors.avif";
 // The atlas has two columns and four rows. Each pair is 90% of that
 // illustration's reference luminance energy and average RGB channel range.
 const tileFloors = {
-  models: [71.188, 59.616],
-  research: [52.37, 20.88],
-  create: [31.28, 61.739],
-  work: [50.928, 42.705],
-  voice: [21.397, 40.599],
-  workspace: [69.912, 28.049],
-  connections: [30.887, 58.058],
-  api: [23.608, 59.801],
+  models: [554.878, 71.091],
+  research: [867.804, 27.354],
+  create: [379.759, 77.087],
+  work: [617.375, 45.775],
+  voice: [331.78, 46.195],
+  workspace: [986.192, 35.783],
+  connections: [574.23, 66.965],
+  api: [438.945, 78.678],
 };
 
 export async function tileDetails(source) {
   const { width: w, height: h } = await sharp(source).metadata();
   assert.ok(
-    w >= 1024 && h >= 680 && w % 2 === 0 && h % 4 === 0,
+    w >= 1536 && h >= 1024 && w % 2 === 0 && h % 4 === 0,
     "Invalid Overview atlas dimensions",
   );
   const width = w / 2,
@@ -49,7 +49,7 @@ export function verifyTiles(tiles) {
   assert.deepEqual(Object.keys(tiles).sort(), Object.keys(tileFloors).sort());
   for (const [name, [energy, color]] of Object.entries(tileFloors)) {
     const tile = tiles[name];
-    assert.ok(tile.width >= 512 && tile.height >= 170, "Resolution reduced: " + name);
+    assert.ok(tile.width >= 768 && tile.height >= 256, "Resolution reduced: " + name);
     assert.ok(
       Number.isFinite(tile.energy) && tile.energy >= energy,
       "Image detail below reference: " + name,
@@ -141,7 +141,7 @@ const floors = {
   "images/features/ideas-in-motion.avif": [1400, 400, 155.226],
   "images/features/ink-circle.avif": [640, 470, 185.248],
   "images/features/pigment-bloom.avif": [640, 476, 37.235],
-  "images/overview/editorial-watercolors.avif": [1024, 680, 65.465],
+  "images/overview/editorial-watercolors.avif": [1536, 1024, 622.478],
   "artwork/learn-orbit.webp": [700, 611, 2081.36],
   "artwork/learn-ribbon.webp": [700, 441, 1537.624],
   "assets/3d-render.jpg": [512, 704, 76.121],

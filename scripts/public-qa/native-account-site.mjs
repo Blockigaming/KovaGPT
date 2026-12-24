@@ -44,14 +44,23 @@ export async function accountProfile(tier, fixture) {
   const responses = {};
   const [rpc, backend] = handlers;
   assert.equal(rpc.pattern, "**/_serverFn/**");
-  const response = (handler, url) =>
-    handler({
+  // Playwright handlers can await fulfill() and return void. Record the
+  // response at the call site instead of serializing an empty return value.
+  const response = async (handler, url) => {
+    let result;
+    await handler({
       request: () => ({ url: () => url }),
-      fulfill: ({ json, body }) => json ?? JSON.parse(body),
+      fulfill: ({ json, body }) => {
+        assert.equal(result, undefined, "Duplicate native fixture response");
+        result = json === undefined ? JSON.parse(body) : json;
+      },
       fallback: () => {
         throw Error("Missing fixture for compiled function");
       },
     });
+    assert.notEqual(result, undefined, "Missing native fixture response");
+    return result;
+  };
   for (const [id, name] of functionNames) {
     if (!/^(getMyPlanTier|listMyLibrary|listProjects)_/.test(name)) continue;
     const path = "/_serverFn/" + id;
@@ -165,6 +174,16 @@ export async function serveAccount(req, res, state, fetchPage = fetch) {
   if (url.origin !== fixtureOrigin) return deny();
   const path = url.pathname;
   res.setHeader("Cache-Control", "no-store");
+  // Only the isolated Safari CSS viewport harness needs a framing document.
+  // No application headers are changed and this page cannot host a script.
+  if (state.framed === true && path === "/__native_frame.html") {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'none'; frame-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+    );
+    return res.end("<!doctype html><title>Native Safari fixture</title><body></body>");
+  }
   if (path === script) {
     const { profile, authenticated, theme, fresh, prompt, answer, send } = state;
     const settings = {
@@ -203,7 +222,9 @@ export async function serveAccount(req, res, state, fetchPage = fetch) {
   assert.match(html, /<head(?:\s[^>]*)?>/i);
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; form-action 'none'; frame-ancestors " +
+      (state.framed === true ? "'self'" : "'none'") +
+      "; object-src 'none'",
   );
   return res.end(
     html.replace(/<head(?:\s[^>]*)?>/i, (head) => head + '<script src="' + script + '"></script>'),

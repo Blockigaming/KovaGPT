@@ -595,6 +595,69 @@ jobs:
     with:
       mode: forced_reduced
       targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  # Match each requested CSS viewport in native macOS Safari. These rows
+  # supplement the independent unframed Mac, iPhone and iPad sessions.
+  safari-profile-shards:
+    needs: interaction-build
+    runs-on: macos-15
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON(needs.interaction-build.outputs.profiles) }}
+        part: [1, 2, 3, 4, 5]
+    env:
+      KOVA_SAFARI_PROFILE: ${{ matrix.profile }}
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      NATIVE_PART: ${{ matrix.part }}
+      NATIVE_TARGET: Mac
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Exercise the exact viewport and both themes in native macOS Safari
+        run: bash scripts/public-qa/native-run.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: safari-profile-${{ matrix.profile }}-${{ matrix.part }}
+          path: |
+            native-evidence/
+            driver.log
+            preview.log
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+  safari-profiles:
+    needs: safari-profile-shards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: safari-profile-*
+          path: receipts
+      - run: node scripts/public-qa/native-safari-profiles.mjs verify
   native-shards:
     needs: interaction-build
     runs-on: ${{ matrix.host.os }}
@@ -1128,6 +1191,7 @@ jobs:
       - platform-review
       - screen-reader
       - native-browser
+      - safari-profiles
       - native-magnification
       - native-zoom
       - branded-zoom

@@ -51,7 +51,7 @@ test("Overview rejects a single blurred or colorless painting even when the whol
   const tiles = await tileDetails(path);
   verifyTiles(tiles);
   assert.equal(Object.keys(tiles).length, 8);
-  const region = { left: 0, top: 170, width: 512, height: 170 };
+  const region = { left: 0, top: 256, width: 768, height: 256 };
   const damaged = async (change) => {
     const input = await change(sharp(path).extract(region)).png().toBuffer();
     return sharp(path)
@@ -60,7 +60,7 @@ test("Overview rejects a single blurred or colorless painting even when the whol
       .toBuffer();
   };
   const blurred = await damaged((img) => img.blur(2));
-  assert.ok((await detail(blurred)).energy >= 65.465);
+  assert.ok((await detail(blurred)).energy >= 622.478);
   const soft = await tileDetails(blurred);
   assert.throws(() => verifyTiles(soft), /Image detail below reference: create/);
   const gray = await tileDetails(await damaged((img) => img.greyscale()));
@@ -196,16 +196,16 @@ test("Each Overview painting must be present, aligned to its own cell and within
     };
     return {
       src: "http://127.0.0.1:4189/images/overview/editorial-watercolors.avif",
-      naturalWidth: 1024,
-      naturalHeight: 680,
+      naturalWidth: 1536,
+      naturalHeight: 1024,
       complete: true,
       decode: async () => {},
       closest: (selector) => (selector === ".overview-artwork" ? tile : null),
       getClientRects: () => [{}],
       getBoundingClientRect: () => ({
-        x: -2 - (index % 2) * 512,
+        x: -1 - (index % 2) * 510,
         y: -Math.floor(index / 2) * 170,
-        width: 1024,
+        width: 1020,
         height: 680,
       }),
     };
@@ -225,6 +225,18 @@ test("Each Overview painting must be present, aligned to its own cell and within
   }
   const rows = await inspectArtwork();
   assert.equal(artworkSummary(rows, "/overview").checked, 8);
+  const reduced = structuredClone(rows);
+  Object.assign(reduced[0], {
+    width: 1024,
+    height: 680,
+    scale: 1,
+    requiredWidth: 2048,
+    requiredHeight: 1360,
+  });
+  assert.throws(() => artworkSummary(reduced, "/overview"));
+  Object.assign(nodes[0], { naturalWidth: 1024, naturalHeight: 680 });
+  await assert.rejects(inspectArtwork(), /Overview artwork models/);
+  Object.assign(nodes[0], { naturalWidth: 1536, naturalHeight: 1024 });
   assert.throws(() => artworkSummary(rows.slice(1), "/overview"));
   const last = nodes.pop();
   await assert.rejects(inspectArtwork(), /Missing one or more/);

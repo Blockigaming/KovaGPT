@@ -95,7 +95,7 @@ async function chromeTap(page, point) {
   }
 }
 
-async function verifiedTap(evaluate, press, selector, pointerType = "touch") {
+export async function verifiedTap(evaluate, press, selector, pointerType = "touch") {
   await evaluate((s) => {
     const el = document.querySelector(s);
     if (!el) throw Error("Missing tap target: " + s);
@@ -207,6 +207,7 @@ export async function safari(target) {
       platform: capabilities.platformName,
     },
     go: (url) => call("/url", { url }),
+    switchFrame: (id) => call("/frame", { id }),
     reload: () => call("/refresh", {}),
     performActions: (actions) => call("/actions", { actions }),
     releaseActions: () => call("/actions", null),
@@ -597,6 +598,8 @@ export async function checkRoute(
     heading: document
       .querySelector(location.pathname === "/" ? "main h1#public-home-title" : "main h1")
       .innerText.trim(),
+    theme: getComputedStyle(document.documentElement).colorScheme,
+    framed: window !== window.top,
     error: !!document.querySelector("#not-found-title,#route-error-title"),
     width: innerWidth,
     height: innerHeight,
@@ -706,6 +709,7 @@ export async function checkRoute(
   state.review = artworkSummary(state.artwork, route);
   state.text = { base, percent, start, end: await driver.evaluate(measuredFont) };
   assert.ok(Math.abs(state.text.end - requested) < 0.05, "Text size changed during interaction");
+  if (driver.safariFrame) state.afterInteractions = await driver.frameGeometry();
   // These isolated fixtures can change the form or navigate to a separate
   // loopback document. Run them only after gathering the signed-out evidence.
   state.support = await nativeSupport(input, route, pointer);
