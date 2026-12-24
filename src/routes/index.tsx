@@ -1507,6 +1507,13 @@ function KovaGPT() {
     if (reviewedMemoryTarget && !currentMemoryTarget) setReviewedMemoryTarget(null);
   }, [reviewedMemoryTarget, currentMemoryTarget]);
   const chatStarted = Boolean(active?.messages.length);
+  // The first spoken turn mounts the conversation header. Load its code
+  // during microphone setup so it doesn't compete with the first speech
+  // request. A failed warmup leaves React's normal lazy load available.
+  useEffect(() => {
+    if (composerVoiceMode !== "voice" || chatStarted) return;
+    void import("@/components/ConversationHeaderActions").catch(() => undefined);
+  }, [composerVoiceMode, chatStarted]);
   const activeTemporary = active ? Boolean(active.temporary) : null;
   const activeTemporaryContext = active?.temporary ? (active.temporaryContext ?? "clean") : null;
   const historyConversations = useMemo(

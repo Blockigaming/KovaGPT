@@ -120,6 +120,44 @@ const sendFixture = () => {
   return f;
 };
 
+test("only Live Voice starting an empty chat warms the header before the first answer", async () => {
+  const effect = find(
+    route,
+    (node) =>
+      ts.isCallExpression(node) &&
+      node.expression.getText(route) === "useEffect" &&
+      node.arguments[0]
+        ?.getText(route)
+        .includes('import("@/components/ConversationHeaderActions")'),
+  );
+  const source = effect.arguments[0]
+    .getText(route)
+    .replace('import("@/components/ConversationHeaderActions")', "loadHeader()");
+  const calls = [];
+  for (const [composerVoiceMode, chatStarted] of [
+    [null, false],
+    ["dictate", false],
+    ["voice", true],
+    ["voice", false],
+    ["voice", false],
+  ]) {
+    const warm = vm.runInNewContext(`(${source})`, {
+      composerVoiceMode,
+      chatStarted,
+      loadHeader: async () => {
+        calls.push([composerVoiceMode, chatStarted]);
+        if (calls.length === 1) throw new Error("offline");
+      },
+    });
+    assert.equal(warm(), undefined);
+  }
+  await settle();
+  assert.deepEqual(calls, [
+    ["voice", false],
+    ["voice", false],
+  ]);
+});
+
 // Exercise the actual transport with controllable module delivery, including
 // imports that finish during a first send. No auth or settings are preloaded.
 const transportSource = ts.transpileModule(
