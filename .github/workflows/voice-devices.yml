@@ -10,6 +10,7 @@ on:
       - tests/fixtures/voice/**
       - src/lib/voice/**
       - src/lib/speech.server.mjs
+      - src/components/ChatInput.tsx
       - src/components/ComposerVoiceDialog.tsx
       - src/components/VoiceConnectionStatus.tsx
       - public/worklets/**
@@ -26,7 +27,7 @@ concurrency:
 
 jobs:
   devices:
-    name: Live Voice (${{ matrix.target }})
+    name: Live Voice (${{ matrix.target }}, ${{ matrix.shard }}/2)
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -34,6 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         target: [chrome, msedge, ios-webkit]
+        shard: [1, 2]
     env:
       AI_GENERATION_ENABLED: "false"
       KOVA_GENERATION_DISABLED: "true"
@@ -75,12 +77,13 @@ jobs:
       - name: Exercise both themes, voice switching, reflow, timing, interruption and recovery
         run: >-
           npx --no-install playwright test --config=playwright.voice-devices.config.ts
+          --shard=${{ matrix.shard }}/2
           --output="test-results/voice-devices/${{ matrix.target }}/runs"
       - name: Preserve run results and failure traces
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: voice-${{ matrix.target }}-${{ github.event.pull_request.head.sha || github.sha }}
+          name: voice-${{ matrix.target }}-${{ matrix.shard }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: test-results/voice-devices/
           if-no-files-found: error
           retention-days: 7

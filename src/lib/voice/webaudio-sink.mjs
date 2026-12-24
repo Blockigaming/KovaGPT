@@ -371,6 +371,14 @@ export function createWebAudioSegmentSink({
         queuedPcm = true;
         offset += size;
       }
+      // A full first block can be silent. Until the first audible sample
+      // is scheduled, keep the 40 ms startup threshold for the next packet.
+      // Preserve all samples, including any odd byte split across packets.
+      if (!started && joined.byteLength - offset >= PCM_FIRST_BLOCK_BYTES) {
+        const end = joined.byteLength - (joined.byteLength % 2);
+        enqueuePcm(joined.slice(offset, end));
+        offset = end;
+      }
       pcmTail = joined.slice(offset);
     },
     /** Finish either a compressed clip or the final short PCM block. */

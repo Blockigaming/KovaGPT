@@ -391,6 +391,33 @@ test("PCM starts before the segment ends and preserves incomplete samples betwee
   assert.equal(e.ended, 1);
 });
 
+test("40 ms of speech following a silent packet plays before the next packet or EOF", async () => {
+  const { createWebAudioSegmentSink } = await load();
+  const { sources } = installAudio();
+  const { e, options } = events();
+  const sink = createWebAudioSegmentSink(options);
+  const generated = [];
+  sink.expectGeneratedAudio((ms) => generated.push(ms));
+  await sink.writePcm(new Uint8Array(1920));
+  await settle();
+  assert.equal(e.playing, 0);
+  assert.deepEqual(generated, []);
+  const packet = new Uint8Array(1921).fill(16);
+  packet[1920] = 0;
+  await sink.writePcm(packet);
+  await settle();
+  assert.equal(e.playing, 1);
+  assert.equal(generated.length, 1);
+  assert.ok(Math.abs(generated[0] - 70) < 0.1, "the silent packet still counts");
+  assert.equal(sources.length, 2);
+  assert.equal(sources[1].buffer.duration, 0.04);
+  await sink.writePcm(new Uint8Array([128]));
+  await sink.end();
+  assert.equal(sources[2].buffer.getChannelData(0)[0], -1);
+  assert.equal(generated.length, 1);
+  sink.dispose();
+});
+
 test("failed decoding cannot emit a natural completion or schedule subsequent audio", async () => {
   const { createWebAudioSegmentSink } = await load();
   const { log } = installAudio({ decodeFails: true });

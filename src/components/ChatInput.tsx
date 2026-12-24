@@ -802,10 +802,10 @@ export function ChatInput({
   }, [signedInChat]);
   const hasComposerText = value.trim().length > 0;
   useEffect(() => {
-    if (signedInChat && hasComposerText) {
+    if (signedInChat && (hasComposerText || activeVoiceMode === "voice")) {
       void preloadActiveChatTranscript().catch(() => undefined);
     }
-  }, [signedInChat, hasComposerText]);
+  }, [signedInChat, hasComposerText, activeVoiceMode]);
   const streamingRef = useRef(isStreaming);
   streamingRef.current = isStreaming;
   const composingRef = useRef(false);

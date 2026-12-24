@@ -934,6 +934,7 @@ function openingHarness({
 } = {}) {
   const calls = [];
   const openings = [];
+  const prepared = [];
   const requests = [];
   let stream;
   const entry = { id: "starter-01", text: "So, basically," };
@@ -954,6 +955,9 @@ function openingHarness({
       getStarter: async () => clip,
     },
     createSink: (events) => ({
+      prepareStarter(bytes) {
+        prepared.push(bytes);
+      },
       async writeStarter(bytes) {
         calls.push(["starter", Array.from(bytes)]);
         events.onPlaying();
@@ -1004,7 +1008,7 @@ function openingHarness({
   const waitFor = async (check) => {
     for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 2));
   };
-  return { playback, calls, openings, requests, tracker, waitFor, stream: () => stream };
+  return { playback, calls, openings, prepared, requests, tracker, waitFor, stream: () => stream };
 }
 
 for (const modelId of ["eleven_v4_turbo", "eleven_v4"]) {
@@ -1021,6 +1025,7 @@ for (const modelId of ["eleven_v4_turbo", "eleven_v4"]) {
       assert.equal(h.requests.length, 1);
       assert.equal(h.requests[0].headers["X-Kova-Voice-Starter"], undefined);
       assert.equal(JSON.parse(h.requests[0].body).text, text);
+      assert.deepEqual(h.prepared, [], "no decoding work for a bypassed clip");
       h.stream().enqueue(new Uint8Array(1920).fill(16));
       await h.waitFor(() => h.calls.length);
       assert.deepEqual(h.calls, [["pcm", 1920]]);

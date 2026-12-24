@@ -424,21 +424,20 @@ async function installVoice(
       const socket = sockets.at(-1)!;
       await expect(status).toHaveText("Listening…");
       await expect.poll(() => socket.chunks).toBeGreaterThan(0);
-      await page.evaluate(() =>
-        (
-          window as unknown as { __kovaTestMic: { speak(level: number): void } }
-        ).__kovaTestMic.speak(0.5),
-      );
-      await page.waitForTimeout(400);
-      await page.evaluate(() =>
-        (
-          window as unknown as { __kovaTestMic: { speak(level: number): void } }
-        ).__kovaTestMic.speak(0),
-      );
-      await page.waitForTimeout(120);
-      await page.evaluate(() =>
-        (window as unknown as { __kovaTestFetches: { turn(): void } }).__kovaTestFetches.turn(),
-      );
+      // Drive both mic edges and the 120 ms pause on the browser clock.
+      // No driver round trips between them. The real worklet and WebSocket
+      // delivery still determine the measured speech endpoint.
+      await page.evaluate(async () => {
+        const { __kovaTestMic: mic, __kovaTestFetches: fetches } = window as unknown as {
+          __kovaTestMic: { speak(level: number): void };
+          __kovaTestFetches: { turn(): void };
+        };
+        mic.speak(0.5);
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        mic.speak(0);
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        fetches.turn();
+      });
       socket.ws.send(JSON.stringify({ message_type: "committed_transcript", text }));
       return Date.now();
     },
@@ -523,7 +522,7 @@ function turnShares(
     const within = log
       .slice(marks[index] + 1, marks[index + 1] ?? log.length)
       .filter((entry) =>
-        kind === "direct"
+        kind === "direct" || (kind === "starter" && !Number.isFinite(value("opening")))
           ? entry.path === "/api/chat" || entry.path === "/api/speech"
           : entry.path === "/api/chat" && mode !== "begin",
       )
@@ -883,6 +882,44 @@ for (const theme of ["light", "dark"] as const) {
         await expect(timing).toContainText(`Server model ${expectedModel} ·`);
         await expect(timing).toContainText(
           `Generated playback estimate ${Math.round(turn.firstGenerated)} ms`,
+        );
+        const firstShares = await voice.shares("starter");
+        expect(firstShares).toHaveLength(1);
+        expect(firstShares[0].browser).toBeLessThan(200);
+
+        // A second turn in the same session must deliver an actual answer
+        // with no opening at all, on the same plan and model.
+        const directAnswer = "Forty two.";
+        voice.reply({ text: directAnswer });
+        await voice.say("What is 6 times 7?");
+        await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(3);
+        await expect(voice.status).toHaveText("Listening…");
+        expect(voice.chats[1].opening).toBeNull();
+        expect(voice.speech).toHaveLength(2);
+        expect(voice.speech[1].body).toMatchObject({
+          mode: "live-segment",
+          voiceId: VOICE,
+          text: directAnswer,
+          contentSha256: sha256(directAnswer),
+        });
+        expect(voice.speech[1].headers["x-kova-voice-starter"]).toBeUndefined();
+        const direct = (await voice.latency()).filter((record) => record.kind === "direct");
+        console.log(
+          `[voice-latency] ${tier}-direct ${info.project.name} ${JSON.stringify(direct)}`,
+        );
+        expect(direct.filter((record) => "firstGenerated" in record)).toHaveLength(1);
+        const next = Object.assign({}, ...direct);
+        expect(next.speechModel).toBe(expectedModel);
+        expect(next.opening).toBeUndefined();
+        expect(next.endpoint).toBeGreaterThanOrEqual(0);
+        expect(next.firstGenerated).toBeGreaterThanOrEqual(next.firstAudioBytes);
+        expect(next.firstGenerated).toBeLessThan(500);
+        const directShares = await voice.shares("direct");
+        expect(directShares).toHaveLength(1);
+        expect(directShares[0].total).toBeLessThan(500);
+        expect(directShares[0].browser).toBeLessThan(200);
+        await expect(timing).toContainText(
+          `Generated playback estimate ${Math.round(next.firstGenerated)} ms`,
         );
         await noHorizontalOverflow(page);
       });

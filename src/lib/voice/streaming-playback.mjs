@@ -767,7 +767,9 @@ export function createStreamingVoicePlayback({
         (clip) => {
           if (opening !== current || !clip) return;
           current.ready = clip;
-          prepareOpening(clip);
+          // The full signed segment is preferred while the answer is on time.
+          // A late turn can still prepare the clip when selecting the starter.
+          if (!preferLiveSpeech(clip)) prepareOpening(clip);
           if (current.commitAt === null) current.commitAt = chosen.commitAt(clip.durationMs, clip);
           if (current.commitAt === "begin" || (current.commitAt === "stream" && current.streamSeen))
             commitOpening();
