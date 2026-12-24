@@ -51,6 +51,7 @@ function sample(route, theme, percent, pointer) {
     },
     width: 390,
     height: 844,
+    layout: { clientWidth: 390, desktopHeader: false, tabletCards: false },
     overflow: 0,
     dpr: 2,
     text: { base: 16, percent, start: (16 * percent) / 100, end: (16 * percent) / 100 },
@@ -363,6 +364,11 @@ function safariFixture(profile, part) {
       if (width >= 1024 && route !== "/") state.navigation.header.shift();
       if (width >= 768) Object.assign(state.navigation, { compact: false, toggles: [] });
       Object.assign(state, dimensions, {
+        layout: {
+          clientWidth: width,
+          desktopHeader: width >= 1024,
+          tabletCards: width >= 768 && width < 1024,
+        },
         afterInteractions: { ...dimensions },
         image: { width, height, min: 20, max: 250, sha256: "b".repeat(64) },
         url: "http://127.0.0.1:4189" + route,
@@ -392,6 +398,42 @@ function safariFixture(profile, part) {
     }),
   );
 }
+
+test("Safari retains exact viewports while independently checking scrollbar-sensitive layouts", () => {
+  const useCases = (profile) => safariFixture(profile, 1).find((row) => row.route === "/use-cases");
+  const row = useCases("tablet1024");
+  const { state } = row;
+  state.layout.clientWidth = 1009;
+  // With a scrollbar included in media queries, all nine desktop links are required.
+  verifyProfileRow(row, "tablet1024", sha);
+  state.layout.desktopHeader = false;
+  state.layout.tabletCards = true;
+  assert.throws(() => verifyProfileRow(row, "tablet1024", sha));
+  state.actions.unshift("open and close navigation");
+  state.secondary = [18, 8];
+  assert.throws(() => verifyProfileRow(row, "tablet1024", sha));
+  state.navigation.header.unshift({ ...state.navigation.header[0] });
+  verifyProfileRow(row, "tablet1024", sha);
+  for (const mutate of [
+    (s) => (s.layout.clientWidth = 1024),
+    (s) => (s.layout.clientWidth = 1025),
+    (s) => (s.layout.desktopHeader = true),
+    (s) => (s.navigation.header[1].trusted = false),
+    (s) => (s.secondary = [18, 9]),
+    (s) => (s.width = 1009),
+    (s) => s.actions.shift(),
+    (s) => delete s.layout,
+  ]) {
+    const bad = structuredClone(row);
+    mutate(bad.state);
+    assert.throws(() => verifyProfileRow(bad, "tablet1024", sha));
+  }
+  const narrow = useCases("tablet768");
+  narrow.state.layout = { clientWidth: 753, desktopHeader: false, tabletCards: false };
+  assert.throws(() => verifyProfileRow(narrow, "tablet768", sha));
+  narrow.state.secondary = [18, 9];
+  verifyProfileRow(narrow, "tablet768", sha);
+});
 
 test("Safari CSS viewport receipts require all 1,800 exact cases with native interaction evidence", () => {
   const seen = new Set();

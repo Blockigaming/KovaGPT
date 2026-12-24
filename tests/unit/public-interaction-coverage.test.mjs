@@ -1268,7 +1268,13 @@ test("Android Chrome requires trusted taps on every expected phone control in or
       8: [".public-home-launch"],
       13: [comparison, menu, menu, comparison],
     }[i + 1] ?? [menu, menu];
-    const state = { agent: "Android Chrome/130", width: 412, touch: 5, taps: selectors.map(tap) };
+    const state = {
+      agent: "Android Chrome/130",
+      width: 412,
+      layout: { clientWidth: 412, desktopHeader: false, tabletCards: false },
+      touch: 5,
+      taps: selectors.map(tap),
+    };
     const verify = (changes) => verifyAndroidTaps(route, { ...state, ...changes });
     verify();
     count += state.taps.length;
@@ -1463,10 +1469,15 @@ test("A missing mobile navigation toggle fails simulator evidence at every compa
         taps.unshift(summary);
         taps.push(summary);
       }
-      verifyMobileTaps(route, { width, taps });
+      const layout = {
+        clientWidth: width,
+        desktopHeader: width >= 1024,
+        tabletCards: width >= 768 && width < 1024,
+      };
+      verifyMobileTaps(route, { width, layout, taps });
       for (let i = 0; i < taps.length; i++)
         assert.throws(() =>
-          verifyMobileTaps(route, { width, taps: taps.filter((_, j) => i !== j) }),
+          verifyMobileTaps(route, { width, layout, taps: taps.filter((_, j) => i !== j) }),
         );
     }
 });

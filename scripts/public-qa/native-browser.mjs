@@ -5,6 +5,7 @@ import {
   interceptLink,
   nativeHeader,
   nativeFooter,
+  nativeLayoutWidth,
   verifyNavigationLinks,
 } from "./native-navigation.mjs";
 import { nativePages, verifyNativeSkip } from "./native-parts.mjs";
@@ -370,9 +371,9 @@ export function verifyAndroidTaps(route, state) {
 }
 
 export function verifyMobileTaps(route, state) {
-  assert.ok(state.width > 0);
+  const layoutWidth = nativeLayoutWidth(state);
   const compare = panel + " > summary";
-  const expected = route === "/" ? [".public-home-launch"] : state.width < 1024 ? [menu, menu] : [];
+  const expected = route === "/" ? [".public-home-launch"] : layoutWidth < 1024 ? [menu, menu] : [];
   if (route === "/contact-support") expected.push(search, 'button[aria-label="Clear search"]');
   if (route === "/pricing#compare-plans") {
     expected.unshift(compare);
@@ -603,6 +604,11 @@ export async function checkRoute(
     error: !!document.querySelector("#not-found-title,#route-error-title"),
     width: innerWidth,
     height: innerHeight,
+    layout: {
+      clientWidth: document.documentElement.clientWidth,
+      desktopHeader: matchMedia("(min-width: 64rem)").matches,
+      tabletCards: matchMedia("(min-width: 768px) and (max-width: 1023px)").matches,
+    },
     dpr: devicePixelRatio,
     screen: [screen.width, screen.height],
     motion: matchMedia("(prefers-reduced-motion:reduce)").matches,
@@ -640,7 +646,13 @@ export async function checkRoute(
   await capture();
   let header;
 
-  if (await driver.evaluate((s) => !!document.querySelector(s)?.getClientRects().length, menu)) {
+  const layoutWidth = nativeLayoutWidth(state);
+  const hasMenu = await driver.evaluate(
+    (s) => !!document.querySelector(s)?.getClientRects().length,
+    menu,
+  );
+  assert.equal(hasMenu, route !== "/" && layoutWidth < 1024, route + " navigation toggle");
+  if (hasMenu) {
     await focusSkipLink(driver);
     await click(menu);
     await wait(
@@ -650,7 +662,7 @@ export async function checkRoute(
         !!document.querySelector("#public-mobile-navigation")?.getClientRects().length,
       menu,
     );
-    header = await nativeHeader(input, route);
+    header = await nativeHeader(input, route, layoutWidth);
     await click(menu);
     await wait(
       driver,
@@ -661,7 +673,7 @@ export async function checkRoute(
     );
     state.actions.push("open and close navigation");
   }
-  header ??= await nativeHeader(input, route);
+  header ??= await nativeHeader(input, route, layoutWidth);
   if (path === "/contact-support") {
     await click(search);
     await wait(driver, (s) => document.activeElement === document.querySelector(s), search);
@@ -688,7 +700,7 @@ export async function checkRoute(
     state.actions.push("focus sign-in email");
   }
   await capture();
-  state.secondary = await secondaryControls(input, route, state.width, capture);
+  state.secondary = await secondaryControls(input, route, layoutWidth, capture);
   state.scenarios = await nativeScenarios(input, route, capture);
   state.nativeGroups = await nativeGroups(input, route, capture);
   if (route.includes("#compare-plans")) {
@@ -700,7 +712,7 @@ export async function checkRoute(
   else if (driver.identity.requested?.["safari:useSimulator"]) verifyMobileTaps(route, state);
   state.nativeControls = await nativeControls(input, null, capture);
   state.navigation = { header, ...(await nativeFooter(input)) };
-  verifyNavigationLinks(state.navigation, route, state.width);
+  verifyNavigationLinks(state.navigation, route, layoutWidth);
   state.skip = await nativeSkipLink(input);
   const pointer =
     androidTouch || driver.identity.requested?.["safari:useSimulator"] ? "touch" : "mouse";

@@ -1,6 +1,6 @@
 import { expectedSecondary } from "./secondary-controls.mjs";
 import { requireDestinations } from "./setting-proof.mjs";
-import { verifyNavigationLinks } from "./native-navigation.mjs";
+import { nativeLayoutWidth, verifyNavigationLinks } from "./native-navigation.mjs";
 import { verifyNativeSupport } from "./native-support.mjs";
 import { verifyNativeAccount } from "./native-account.mjs";
 import { expectedScenarios } from "./native-scenarios.mjs";
@@ -57,8 +57,9 @@ export function verifyState(state, route, theme, percent, pointer) {
   assert.ok(state.width > 0 && state.height > 0 && state.dpr > 0);
   for (const image of state.artwork) assert.ok(Math.abs(image.dpr - state.dpr) < 0.005);
 
-  verifyNavigationLinks(state.navigation, route, state.width);
-  assert.deepEqual(state.secondary, expectedSecondary(route, state.width));
+  const layoutWidth = nativeLayoutWidth(state);
+  verifyNavigationLinks(state.navigation, route, layoutWidth);
+  assert.deepEqual(state.secondary, expectedSecondary(route, layoutWidth));
   assert.deepEqual(state.scenarios, expectedScenarios(route), route + " native scenarios");
   assert.deepEqual(state.review, artworkSummary(state.artwork, route));
   assert.match(state.image.sha256, /^[a-f0-9]{64}$/);

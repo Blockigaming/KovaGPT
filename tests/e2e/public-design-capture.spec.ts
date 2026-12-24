@@ -2362,10 +2362,13 @@ for (const theme of ["light", "dark"] as const) {
             (nodes) => new Set(nodes.map((node) => node.getAttribute("data-artwork"))).size,
           ),
         ).toBe(8);
-        for (const image of await artwork.locator("img").all()) {
-          await expect
-            .poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth))
-            .toBe(1024);
+        for (const tile of await artwork.all()) {
+          const image = tile.locator("img");
+          await expect(image).toHaveCount(1);
+          await expect(image).toHaveAttribute("src", "/images/overview/editorial-watercolors.avif");
+          await image.evaluate((img: HTMLImageElement) => img.decode());
+          await expect(image).toHaveJSProperty("naturalWidth", 1536);
+          await expect(image).toHaveJSProperty("naturalHeight", 1024);
         }
         const summaries = main.locator(
           ":is(.overview-example-disclosure, .overview-demo-disclosure) > summary",

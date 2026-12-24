@@ -7,6 +7,7 @@ import { profiles, routes, themes } from "./matrix.mjs";
 import { fixtureOrigin } from "./native-account-site.mjs";
 import { checkRoute, safari, verifiedTap } from "./native-browser.mjs";
 import { verifyState } from "./native-parts.mjs";
+import { nativeLayoutWidth } from "./native-navigation.mjs";
 
 const origin = "http://127.0.0.1:4189";
 const shards = 5;
@@ -201,7 +202,7 @@ export function verifyProfileRow(row, profile, sha) {
   assert.equal(state.image.height, height * scale);
   assert.ok(state.image.max - state.image.min >= 20);
   assert.deepEqual(state.actions, [
-    ...(route !== "/" && width < 1024 ? ["open and close navigation"] : []),
+    ...(route !== "/" && nativeLayoutWidth(state) < 1024 ? ["open and close navigation"] : []),
     ...(route === "/contact-support" ? ["search, clear and return focus"] : []),
     ...(route === "/" ? ["focus sign-in email"] : []),
     ...(route.includes("#compare-plans") ? ["open and close comparison"] : []),

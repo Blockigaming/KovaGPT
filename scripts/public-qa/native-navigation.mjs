@@ -18,6 +18,22 @@ const footer = [
   ...PUBLIC_WEBSITE_FOOTER.flatMap((group) => group.links.map((link) => link.to)),
 ];
 
+// Safari can exclude the scrollbar from media queries at a 1024px window.
+// Keep the viewport and screenshots at their requested size. Select the layout
+// from independent media queries, never from the controls that happened to render.
+export function nativeLayoutWidth({ width, layout }) {
+  const { clientWidth, desktopHeader, tabletCards } = layout;
+  assert.ok(Number.isInteger(width) && Number.isInteger(clientWidth));
+  assert.ok(clientWidth > 0 && clientWidth <= width);
+  const measured = [width, clientWidth].find((w) => {
+    const desktop = w >= 1024;
+    const tablet = w >= 768 && w < 1024;
+    return desktopHeader === desktop && tabletCards === tablet;
+  });
+  assert.ok(measured, "Native breakpoints disagree with viewport and client widths");
+  return measured;
+}
+
 function headerLinks(route, mobile) {
   if (route === "/") return ["/", "/overview"];
   // The compact header has a persistent launcher and another link in the menu.
@@ -109,12 +125,13 @@ async function inspectLinks(driver, scope, expected) {
   return items;
 }
 
-export async function nativeHeader(driver, route) {
+export async function nativeHeader(driver, route, layoutWidth) {
+  assert.ok(layoutWidth > 0);
   const home = route === "/";
   return inspectLinks(
     driver,
     home ? ".public-website-header a:not(.public-home-launch)" : ".kova-public-header a[href]",
-    headerLinks(route, await driver.evaluate(() => innerWidth < 1024)),
+    headerLinks(route, layoutWidth < 1024),
   );
 }
 
