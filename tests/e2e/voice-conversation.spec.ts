@@ -61,9 +61,9 @@ type SpeechCall = { body: Record<string, unknown>; headers: Record<string, strin
 
 async function installVoice(
   page: Page,
-  options: { starters?: boolean; truncatedTurbo?: boolean } = {},
+  options: { starters?: boolean; turbo?: boolean; truncatedTurbo?: boolean } = {},
 ) {
-  const modelId = options.truncatedTurbo ? "eleven_v4_turbo" : STARTER_MODEL;
+  const modelId = options.turbo || options.truncatedTurbo ? "eleven_v4_turbo" : STARTER_MODEL;
   const sockets: { ws: WebSocketRoute; url: URL; chunks: number }[] = [];
   const replies: Reply[] = [];
   const chats: ChatCall[] = [];
@@ -761,8 +761,12 @@ for (const theme of ["light", "dark"] as const) {
       await page.screenshot({ path: info.outputPath(`voice-direct-${theme}.png`) });
     });
 
-    for (const withOpening of [false, true]) {
-      test(`an incomplete Turbo sample recovers once ${withOpening ? "after a recorded opening" : "on a direct answer"} and resumes listening`, async ({
+    for (const scenario of [
+      "on a direct answer",
+      "on a fast explanation",
+      "after a recorded opening",
+    ]) {
+      test(`an incomplete Turbo sample recovers once ${scenario} and resumes listening`, async ({
         page,
       }) => {
         await fixture(page, theme);
@@ -771,8 +775,10 @@ for (const theme of ["light", "dark"] as const) {
         await waitForKovaHydration(page);
         await voice.start();
         const answer = "The answer is forty two.";
-        voice.reply({ text: answer });
-        await voice.say(withOpening ? "What is six times seven?" : "What is 6 times 7?");
+        const recorded = scenario === "after a recorded opening";
+        const direct = scenario === "on a direct answer";
+        voice.reply({ text: answer, delayMs: recorded ? 550 : 0 });
+        await voice.say(direct ? "What is 6 times 7?" : "What is six times seven?");
         await expect.poll(() => voice.speech.length, { timeout: 10_000 }).toBe(2);
         await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
         await expect(voice.status).toHaveText("Listening…");
@@ -780,12 +786,14 @@ for (const theme of ["light", "dark"] as const) {
         expect(voice.speech.map(({ body }) => body.mode)).toEqual(["live-segment", "live-reply"]);
         const opening = RESPONSE_STARTERS.find((entry) => entry.id === voice.chats[0].opening);
         const resume = voice.speech[1].headers["x-kova-voice-resume"];
-        if (withOpening) {
+        if (recorded) {
           expect(opening).toBeDefined();
           expect(resume).toBe(`${opening!.id}:eleven_v4_turbo:${FINGERPRINT}`);
           expect(voice.speech[0].headers["x-kova-voice-starter"]).toBe(resume);
         } else {
-          expect(voice.chats[0].opening).toBeNull();
+          if (direct) expect(voice.chats[0].opening).toBeNull();
+          else expect(opening).toBeDefined();
+          expect(voice.speech[0].headers["x-kova-voice-starter"]).toBeUndefined();
           expect(resume).toBeUndefined();
         }
         const text = opening ? `${opening.text} ${answer}` : answer;
@@ -800,6 +808,38 @@ for (const theme of ["light", "dark"] as const) {
         });
       });
     }
+    test("fast Turbo explanations stream the full answer under 500 ms without prerecorded playback", async ({
+      page,
+    }, info) => {
+      await fixture(page, theme);
+      const voice = await installVoice(page, { turbo: true });
+      await page.goto("/");
+      await waitForKovaHydration(page);
+      await voice.start();
+      const answer = "Air scatters blue light more strongly than red light.";
+      voice.reply({ text: answer });
+      await voice.say("Why is the sky blue?");
+      await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
+      await expect(voice.status).toHaveText("Listening…");
+      const opening = RESPONSE_STARTERS.find((entry) => entry.id === voice.chats[0].opening);
+      expect(opening).toBeDefined();
+      expect(voice.speech).toHaveLength(1);
+      expect(voice.speech[0].headers["x-kova-voice-starter"]).toBeUndefined();
+      const text = `${opening!.text} ${answer}`;
+      expect(voice.speech[0].body).toMatchObject({
+        mode: "live-segment",
+        text,
+        contentSha256: sha256(text),
+      });
+      const records = await voice.latency();
+      console.log(`[voice-latency] turbo ${info.project.name} ${JSON.stringify(records)}`);
+      expect(records.some((record) => "opening" in record)).toBe(false);
+      const turn = Object.assign({}, ...records);
+      expect(turn.endpoint).toBeGreaterThanOrEqual(0);
+      expect(turn.firstSubstantive).toBeGreaterThanOrEqual(turn.firstAudioBytes);
+      expect(turn.firstSubstantive).toBeLessThan(500);
+    });
+
     test("explanations open with a recorded starter that joins the streamed answer", async ({
       page,
     }, info) => {

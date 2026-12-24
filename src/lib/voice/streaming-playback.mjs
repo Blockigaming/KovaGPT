@@ -8,6 +8,7 @@ import { matchResponseStarter, RESPONSE_STARTERS } from "./response-starters.mjs
 
 const MAX_IN_FLIGHT = 3;
 const MAX_BYTES = 8 * 1024 * 1024;
+const LIVE_ANSWER_TARGET_MS = 500;
 const STATUS_CODES = {
   400: "speech_invalid_request",
   401: "speech_unauthorized",
@@ -193,10 +194,20 @@ export function createStreamingVoicePlayback({
     }
   };
 
+  // Never put a long prerecorded phrase ahead of an on-time Turbo response.
+  // A late chat can still use the recording while its continuation is fetched.
+  // This is a choice of rendering, not a timer: never hold back a ready segment.
+  const preferLiveTurbo = (clip) => {
+    if (clip?.modelId !== "eleven_v4_turbo" || !Number.isFinite(clip.durationMs)) return false;
+    const elapsed = now() - startedAt + (tracker?.currentTurn?.()?.endpoint ?? 0);
+    return elapsed < LIVE_ANSWER_TARGET_MS && elapsed + clip.durationMs >= LIVE_ANSWER_TARGET_MS;
+  };
+
   // Start the recorded opening. Nothing else has been written, so it is the
   // first thing heard and a waiting clip can no longer play this turn.
   const commitOpening = () => {
     if (!live || !opening || opening.committed || !opening.ready || wroteAnything) return false;
+    if (preferLiveTurbo(opening.ready)) return false;
     if (typeof sink?.writeStarter !== "function" || typeof sink.writePcm !== "function")
       return false;
     opening.committed = true;
@@ -459,7 +470,11 @@ export function createStreamingVoicePlayback({
             // A later turn may have started while the recording loaded: only
             // this turn's own opening may be used or forgotten here.
             const sameTurn = controller === epoch && Boolean(opening);
-            if (sameTurn && live && clip && (opening.committed || !wroteAnything)) {
+            if (sameTurn && !opening.committed && preferLiveTurbo(clip)) {
+              // Omit the starter header so the provider speaks every signed word
+              // once, in a single voice. No recording or trimmed text is needed.
+              opening = null;
+            } else if (sameTurn && live && clip && (opening.committed || !wroteAnything)) {
               opening.ready = clip;
               prepareOpening(clip);
               item.starter = { entry: opening.entry, clip };
@@ -756,7 +771,7 @@ export function createStreamingVoicePlayback({
         return;
       }
       opening.streamSeen = true;
-      if (opening.commitAt === "stream") commitOpening();
+      if (opening.commitAt === "stream" || opening.commitAt === "begin") commitOpening();
     },
     /** A search or extended-reasoning delay was detected for this turn. */
     delay(kind) {

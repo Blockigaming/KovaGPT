@@ -926,7 +926,12 @@ test("starter waits for the complete continuation, never duplicates the transcri
   playback.stop();
 });
 
-function openingHarness({ commitAt = "stream", clipDelay = 0 } = {}) {
+function openingHarness({
+  commitAt = "stream",
+  clipDelay = 0,
+  modelId = "eleven_flash_v2_5",
+  now,
+} = {}) {
   const calls = [];
   const openings = [];
   const requests = [];
@@ -934,15 +939,16 @@ function openingHarness({ commitAt = "stream", clipDelay = 0 } = {}) {
   const entry = { id: "starter-01", text: "So, basically," };
   const clip = {
     bytes: new Uint8Array([9, 9]),
-    modelId: "eleven_flash_v2_5",
+    modelId,
     voiceFingerprint: "c".repeat(64),
     durationMs: 700,
   };
-  const tracker = createVoiceLatencyTracker();
+  const tracker = createVoiceLatencyTracker({ now });
   const playback = createStreamingVoicePlayback({
     ownerId: "o",
     voiceId: "jessica",
     tracker,
+    now,
     ackCache: {
       get: async () => ({ bytes: new Uint8Array([7]), durationMs: 300 }),
       getStarter: async () => clip,
@@ -982,7 +988,7 @@ function openingHarness({ commitAt = "stream", clipDelay = 0 } = {}) {
             ...(init.headers["X-Kova-Voice-Starter"]
               ? {
                   "X-Kova-Speech-Starter": "starter-01",
-                  "X-Kova-Speech-Model": "eleven_flash_v2_5",
+                  "X-Kova-Speech-Model": modelId,
                 }
               : {}),
           },
@@ -1000,6 +1006,49 @@ function openingHarness({ commitAt = "stream", clipDelay = 0 } = {}) {
   };
   return { playback, calls, openings, requests, tracker, waitFor, stream: () => stream };
 }
+
+for (const commitAt of ["begin", "stream", "segment"]) {
+  test(`an early Turbo answer speaks every signed word without a long ${commitAt} recording`, async () => {
+    let clock = 1000;
+    const h = openingHarness({ commitAt, modelId: "eleven_v4_turbo", now: () => clock });
+    await Promise.resolve();
+    clock += 125;
+    const text = "So, basically, the answer is forty two.";
+    h.playback.answerText(text);
+    h.playback.segment(seg(0, text));
+    await h.waitFor(() => h.stream());
+    assert.equal(h.requests.length, 1);
+    assert.equal(h.requests[0].headers["X-Kova-Voice-Starter"], undefined);
+    assert.equal(JSON.parse(h.requests[0].body).text, text);
+    h.stream().enqueue(new Uint8Array(1920).fill(16));
+    await h.waitFor(() => h.calls.length);
+    assert.deepEqual(h.calls, [["pcm", 1920]]);
+    h.stream().close();
+    h.playback.stop();
+  });
+}
+
+test("a delayed Turbo turn can still use a verified opening and request only its continuation", async () => {
+  let clock = 1000;
+  const h = openingHarness({ commitAt: "begin", modelId: "eleven_v4_turbo", now: () => clock });
+  await Promise.resolve();
+  assert.deepEqual(h.calls, []);
+  clock += 510;
+  const text = "So, basically, the answer is forty two.";
+  h.playback.answerText(text);
+  h.playback.segment(seg(0, text));
+  await h.waitFor(() => h.stream());
+  assert.deepEqual(h.calls[0], ["starter", [9, 9]]);
+  assert.equal(
+    h.requests[0].headers["X-Kova-Voice-Starter"],
+    "starter-01:eleven_v4_turbo:" + "c".repeat(64),
+  );
+  h.stream().enqueue(new Uint8Array(1920).fill(16));
+  await h.waitFor(() => h.calls.length > 1);
+  assert.deepEqual(h.calls[1], ["pcm", 1920]);
+  h.stream().close();
+  h.playback.stop();
+});
 
 test("a recorded opening starts as soon as the answer text confirms it, then the rest streams after it", async () => {
   const h = openingHarness();
