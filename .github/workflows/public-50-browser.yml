@@ -346,11 +346,24 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Trust only the preview checkout inside the job container
+        shell: bash
+        run: |
+          set -euo pipefail
+          # checkout's temporary Git config is gone when the next step starts.
+          # Use the container mount path for the tests and the build's tracked-file audit.
+          {
+            echo 'GIT_CONFIG_COUNT=1'
+            echo 'GIT_CONFIG_KEY_0=safe.directory'
+            echo "GIT_CONFIG_VALUE_0=$(pwd -P)"
+          } >> "$GITHUB_ENV"
       - id: plan
         name: Prove the interaction matrix before launching browsers
         shell: bash
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$KOVA_BUILD_SHA"
+          git ls-files --error-unmatch -- 'src/routes/api/*.ts' > /dev/null
           node --test --test-concurrency=2 tests/unit/public-*.test.mjs \
             tests/unit/azure-local-isolation.test.mjs tests/unit/playwright-ubuntu-mirrors.test.mjs \
             tests/integration/browser-preview-config-source.test.mjs
