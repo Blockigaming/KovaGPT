@@ -1,3 +1,4 @@
+import { TASK_REPEAT_LABEL } from "@/lib/scheduled-task-policy.mjs";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -10,7 +11,7 @@ type Offer = {
   source_task_id: string;
   title: string;
   prompt: string;
-  repeat: string;
+  repeat: ScheduledTask["repeat"];
   timezone: string;
   expires_at: string;
 };
@@ -117,7 +118,7 @@ function ScheduledTaskCopiesBody({
           <strong>{offer.title}</strong>
           <p className="my-2 whitespace-pre-wrap">{offer.prompt}</p>
           <p>
-            {offer.repeat} · {offer.timezone} · expires{" "}
+            {TASK_REPEAT_LABEL[offer.repeat]} · {offer.timezone} · expires{" "}
             {new Date(offer.expires_at).toLocaleDateString()}
           </p>
           <p className="my-2 text-xs">

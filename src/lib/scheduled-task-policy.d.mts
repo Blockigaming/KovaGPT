@@ -1,3 +1,16 @@
+export const TASK_REPEATS: readonly [
+  "none",
+  "hourly",
+  "every_30_minutes",
+  "every_15_minutes",
+  "daily",
+  "weekly",
+  "monthly",
+];
+export type TaskRepeat = (typeof TASK_REPEATS)[number];
+export const TASK_REPEAT_LABEL: Readonly<Record<TaskRepeat, string>>;
+export const TASK_FREQUENCY_ERROR: string;
+export function taskRepeatAllowed(tier: string, repeat: string): boolean;
 export type TaskProvider = "gmail" | "slack" | "github";
 export type TaskContextRef =
   | { kind: "snapshot"; text: string; sourceChatId: string; capturedAt: string }
@@ -19,7 +32,7 @@ export type TaskPayload = {
   prompt?: string;
   run_at?: string;
   localTime?: string;
-  repeat?: "none" | "daily" | "weekly" | "monthly";
+  repeat?: TaskRepeat;
   timezone?: string;
   triggerMode?: "time" | "event";
   contextRefs?: TaskContextRef[];

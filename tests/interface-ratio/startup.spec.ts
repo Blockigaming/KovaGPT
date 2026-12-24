@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { chatA, chatB, fixture, owner } from "../e2e/actual-app-fixture";
 import { dismissMobileSidebar, openComposerAddMenu, revealSidebar } from "../e2e/current-ui";
 import { waitForKovaHydration } from "../e2e/hydration";
@@ -92,18 +92,24 @@ for (const theme of ["dark", "light"] as const) {
       const phone = /^(phone|landscape)-/.test(info.project.name);
       const capture = tier === "plus" && ["desktop-1440", "phone-390"].includes(info.project.name);
 
-      for (const visit of ["first interactive load", "reload"]) {
-        let release!: () => void;
-        const account = new Promise<void>((resolve) => (release = resolve));
-        const holdAccount = async (route: Route) => {
-          await account;
-          await route.fallback();
+      // Let Firefox finish network activity during reload. Hold only the app's access
+      // to the fixture response so document and font readiness can settle normally.
+      await page.addInitScript(() => {
+        const original = window.fetch.bind(window);
+        const gate = new Promise<void>((resolve) => {
+          window.addEventListener("release-test-account", () => resolve(), { once: true });
+        });
+        window.fetch = async (input, init) => {
+          const response = await original(input, init);
+          const url = input instanceof Request ? input.url : String(input);
+          if (new URL(url, location.href).pathname === "/auth/v1/user") await gate;
+          return response;
         };
-        await page.route("**/auth/v1/user", holdAccount);
+      });
+
+      for (const visit of ["first interactive load", "reload"]) {
         let first: HomeFrame | undefined;
         try {
-          // Account readiness is deliberately blocked; do not wait for the load event
-          // while a browser may still be waiting for the intercepted request.
           if (visit === "reload") await page.reload({ waitUntil: "domcontentloaded" });
           else await page.goto("/", { waitUntil: "domcontentloaded" });
           await waitForKovaHydration(page);
@@ -160,8 +166,7 @@ for (const theme of ["dark", "light"] as const) {
           if (capture && visit === "first interactive load")
             await page.screenshot({ path: info.outputPath("before-interactive.png") });
         } finally {
-          release();
-          await page.unroute("**/auth/v1/user", holdAccount);
+          await page.evaluate(() => window.dispatchEvent(new Event("release-test-account")));
         }
 
         await expect(input).toBeEnabled();

@@ -3144,7 +3144,19 @@ for (const theme of ["light", "dark"] as const) {
         await expect(features).toHaveCount(2);
         await search.fill("");
         await differences.check();
-        await expect(features).toHaveCount(3);
+        await expect(features).toHaveCount(4);
+        await search.fill("scheduled tasks");
+        await expect(features).toHaveCount(1);
+        const taskCells = features.getByRole("cell");
+        for (const [index, label] of [
+          "Free: 2 task slots · every hour",
+          "Plus: 5 task slots · every 30 minutes",
+          "Pro: No plan-based slot limit · every 15 minutes",
+        ].entries()) {
+          await expect(taskCells.nth(index)).toHaveAccessibleName(label);
+          await expect(taskCells.nth(index)).toBeVisible();
+        }
+        await search.clear();
         await differences.uncheck();
         await search.fill("zz-no-such-feature-zz");
         await expect(features).toHaveCount(0);

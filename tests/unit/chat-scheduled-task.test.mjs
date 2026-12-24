@@ -98,3 +98,30 @@ test("a time clarification keeps the original user request without injecting ass
   assert.doesNotMatch(combined, /What time/);
   assert.equal(scheduledTaskRequestText([question, answer], answer.content), null);
 });
+
+test("chat preserves requested intervals and explains rejected plan frequencies without a receipt", async () => {
+  const { requestsScheduledTask, chatScheduledTaskTool, createChatScheduledTask } = load(
+    async () => {
+      throw new Error(policy.TASK_FREQUENCY_ERROR);
+    },
+  );
+  const repeatChoices = chatScheduledTaskTool.function.parameters.properties.repeat.enum;
+  for (const [phrase, repeat] of [
+    ["every hour", "hourly"],
+    ["every 30m", "every_30_minutes"],
+    ["every 15 minutes", "every_15_minutes"],
+  ]) {
+    assert.ok(requestsScheduledTask("Check my notes " + phrase));
+    assert.ok(repeatChoices.includes(repeat));
+    assert.equal(policy.parseTaskPayload({ ...args, repeat }).repeat, repeat);
+    const response = await createChatScheduledTask({
+      request,
+      userId,
+      turnId: "interval",
+      args: { ...args, repeat },
+    });
+    assert.equal(response.status, "not-created");
+    assert.equal(response.reason, policy.TASK_FREQUENCY_ERROR);
+    assert.equal(response.receipt, undefined);
+  }
+});

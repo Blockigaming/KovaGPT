@@ -1,3 +1,4 @@
+import * as repeatPolicy from "../../src/lib/scheduled-task-policy.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -237,6 +238,7 @@ function routeFixture(initialTasks = [task]) {
       },
       "@/lib/management-list-preferences.mjs": { MAX_MANAGEMENT_QUERY_LENGTH: 200 },
       "@/components/auth/ClerkSafe": { useUser: () => account },
+      "@/lib/capability-registry": { TASK_SLOT_LIMITS: { free: 2, plus: 5, pro: null } },
       "@/hooks/useTier": { useTier: () => ({ tier: "free", status: "ready" }) },
       "@/hooks/use-time-format-preference": { useTimeFormatPreference: () => "system" },
       "@/lib/time-format": { formatDisplayDateTime: () => "Jan 1" },
@@ -256,6 +258,7 @@ function routeFixture(initialTasks = [task]) {
       "@/components/ScheduledTaskLastRun": { ScheduledTaskLastRun: "ScheduledTaskLastRun" },
       "@/components/WorkspaceIntelligence": { RelatedWorkspaceItems: "RelatedWorkspaceItems" },
       "@/hooks/use-scheduled-task-run-previews": { useScheduledTaskRunPreviews: () => ({}) },
+      "@/lib/scheduled-task-policy.mjs": repeatPolicy,
       "@/lib/scheduled-task-run-page": { TASK_RUN_PAGE_SIZE: 20 },
       "@/components/ui/dropdown-menu": primitives(
         "DropdownMenu DropdownMenuTrigger DropdownMenuContent DropdownMenuItem DropdownMenuSeparator",
@@ -492,6 +495,7 @@ function editorFixture() {
         taskRunDeliveryLabel: () => "",
         taskRunFailureLabel: () => "",
       },
+      "@/lib/scheduled-task-policy.mjs": repeatPolicy,
       "@/lib/scheduled-task-draft-validation": { validateScheduledTaskDraft: () => [] },
     },
     f.globals,

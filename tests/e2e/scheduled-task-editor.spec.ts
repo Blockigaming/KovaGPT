@@ -34,7 +34,7 @@ test.beforeAll(async () => {
     stdin: {
       contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{ScheduledTaskEditor}from'./src/components/ScheduledTaskEditor';
  window.fixture={calls:[],pending:[],failCreate:true,user:'${owner}'};
- function Harness(){const[user,setUser]=useState('${owner}');window.fixture.switchUser=()=>{window.fixture.user='${other}';setUser('${other}')};return <ScheduledTaskEditor userKey={user} draft={{title:user==='${owner}'?'Private old draft':'New account draft',prompt:'Saved prompt',localTime:'2027-01-01T09:00',repeat:'daily'}} executionAvailable={true} onClose={()=>{}} onSaved={()=>{}}/>};createRoot(document.getElementById('root')).render(<Harness/>);`,
+ function Harness(){const[user,setUser]=useState('${owner}');window.fixture.switchUser=()=>{window.fixture.user='${other}';setUser('${other}')};return <ScheduledTaskEditor tier={document.documentElement.dataset.plan} userKey={user} draft={{title:user==='${owner}'?'Private old draft':'New account draft',prompt:'Saved prompt',localTime:'2027-01-01T09:00',repeat:'daily'}} executionAvailable={true} onClose={()=>{}} onSaved={()=>{}}/>};createRoot(document.getElementById('root')).render(<Harness/>);`,
       resolveDir: process.cwd(),
       loader: "tsx",
     },
@@ -80,11 +80,14 @@ test.beforeAll(async () => {
   });
   bundle = result.outputFiles[0].text;
 });
-async function mount(page: import("@playwright/test").Page) {
+async function mount(page: import("@playwright/test").Page, tier = "free") {
   await page.route("https://tasks-fixture.invalid/", (route) =>
     route.fulfill({ contentType: "text/html", body: '<div id="root"></div>' }),
   );
   await page.goto("https://tasks-fixture.invalid/");
+  await page.evaluate((value) => {
+    document.documentElement.dataset.plan = value;
+  }, tier);
   await page.addScriptTag({ content: bundle });
 }
 test("Tasks retries the exact captured mutation and pins the rendered account", async ({
@@ -152,3 +155,37 @@ test("new scheduled tasks never offer connected events or request event sources"
   await expect(page.getByRole("region", { name: "Gmail event delivery" })).toHaveCount(0);
   expect(requests).toEqual([]);
 });
+
+const intervalOptions = ["Every hour", "Every 30 minutes", "Every 15 minutes"];
+for (const [tier, count, repeat] of [
+  ["free", 1, "hourly"],
+  ["plus", 2, "every_30_minutes"],
+  ["pro", 3, "every_15_minutes"],
+] as const) {
+  test(`${tier} offers and saves only supported task intervals`, async ({ page }) => {
+    await mount(page, tier);
+    await page.getByRole("combobox", { name: "Frequency", exact: true }).click();
+    await expect(page.getByRole("option")).toHaveText([
+      "Once",
+      ...intervalOptions.slice(0, count),
+      "Daily",
+      "Weekly",
+      "Monthly",
+    ]);
+    const fastest = intervalOptions[count - 1];
+    await page.getByRole("option", { name: fastest, exact: true }).click();
+    await expect(page.getByText(fastest + " starting at", { exact: false })).toBeVisible();
+    await page.getByLabel("Run this prompt in the background", { exact: false }).check();
+    await page.getByRole("button", { name: "Save schedule", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("Response interrupted");
+    await page.getByRole("button", { name: "Retry the same request" }).click();
+    const calls = await page.evaluate(() =>
+      (window as unknown as TaskBrowserWindow).fixture.calls.filter(
+        (call) => call.name === "createScheduledTask",
+      ),
+    );
+    expect(calls).toHaveLength(2);
+    expect(calls[0].data.repeat).toBe(repeat);
+    expect(calls[1].data).toEqual(calls[0].data);
+  });
+}

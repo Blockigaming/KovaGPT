@@ -1,5 +1,9 @@
 import { useRef, useState } from "react";
-import { CAPABILITY_REGISTRY, PLAN_ALLOWANCE_COPY } from "@/lib/capability-registry";
+import {
+  CAPABILITY_REGISTRY,
+  PLAN_ALLOWANCE_COPY,
+  TASK_SLOT_LIMITS,
+} from "@/lib/capability-registry";
 
 const tiers = ["free", "plus", "pro"] as const;
 const rows = [
@@ -144,7 +148,19 @@ function detailedGroups(): readonly DetailGroup[] {
         same("Conversation history", "Account sync when available"),
         same("Voice", "Provider dependent"),
         same("Multi-factor authentication", "Supported sign-in methods"),
-        same("Scheduled execution", "Unavailable until an approved scheduler is connected"),
+        {
+          label: "Scheduled tasks",
+          values: tiers.map((tier) => {
+            const limit = TASK_SLOT_LIMITS[tier];
+            const fastest =
+              tier === "pro"
+                ? "every 15 minutes"
+                : tier === "plus"
+                  ? "every 30 minutes"
+                  : "every hour";
+            return `${limit === null ? "No plan-based slot limit" : limit + " task slots"} · ${fastest}`;
+          }),
+        },
       ],
     },
   ];
@@ -259,8 +275,11 @@ function DetailedPlanComparison() {
           </div>
         )}
         <p className="pricing-detail-note">
-          Service-dependent features require configured providers, eligible plans, account
-          permissions and available allowances. These comparisons do not imply unlimited usage.
+          Paused tasks count toward your slot limit. The fastest intervals shown are per task. All
+          tasks share a daily limit of 24 runs on Free, 48 on Plus, or 300 on Pro. Limits reset at
+          midnight UTC. Account usage limits also apply. Service-dependent features require
+          configured providers, eligible plans, account permissions and available allowances. These
+          comparisons do not imply unlimited usage.
         </p>
       </div>
     </details>
