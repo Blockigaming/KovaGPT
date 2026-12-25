@@ -70,14 +70,31 @@ export function createLiveActivityResponse(sourceSignal, requestId) {
 
   const emit = (activity) => {
     if (closed || signal.aborted || events >= 128) return;
-    // The route supplies public status labels only. Never serialize tool args,
-    // provider output, credentials or internal model reasoning into this feed.
+    // Only accept the projected display fields. Never serialize tool args,
+    // raw provider output, credentials or internal model reasoning into this feed.
     const delta = {
       kind: "activity",
       activity_id: String(activity.activity_id ?? "").slice(0, 160),
       tool: String(activity.tool ?? "").slice(0, 100),
       label: String(activity.label ?? "").slice(0, 200),
       status: activity.status,
+      ...(activity.status === "done" && activity.results?.length
+        ? {
+            results: activity.results
+              .slice(0, 12)
+              .filter(
+                (card) =>
+                  typeof card?.title === "string" &&
+                  typeof card.url === "string" &&
+                  card.url.length <= 2048,
+              )
+              .map(({ title, url, subtitle }) => ({
+                title: title.slice(0, 160),
+                url: url.slice(0, 2048),
+                subtitle: typeof subtitle === "string" ? subtitle.slice(0, 90) : undefined,
+              })),
+          }
+        : {}),
       ...(Number.isSafeInteger(activity.duration_ms) && activity.duration_ms >= 0
         ? { duration_ms: activity.duration_ms }
         : {}),

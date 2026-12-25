@@ -9,7 +9,7 @@ import { PublicPlans } from "./PublicPlans";
 export const WEBSITE_FAQ = [
   [
     "What is KovaGPT and how does it work?",
-    "KovaGPT is an AI workspace for asking questions, writing, working with supported files, and organizing projects. Responses are generated from your prompt and the context you choose to provide. Check important information against its original sources.",
+    "Your AI assistant for everything. Responses are generated from your prompt and the context you choose to provide. Check important information against its original sources.",
   ],
   [
     "What should I use KovaGPT for?",
@@ -84,7 +84,7 @@ export function WebsiteFaq() {
   return (
     <section className="public-website-faq" aria-labelledby="public-faq-title">
       <h2 id="public-faq-title">Frequently asked questions</h2>
-      <div>
+      <div data-nosnippet="">
         {WEBSITE_FAQ.map(([question, answer]) => (
           <details key={question}>
             <summary>{question}</summary>

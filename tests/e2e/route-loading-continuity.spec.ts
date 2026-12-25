@@ -227,6 +227,16 @@ for (const theme of ["light", "dark"] as const) {
     }) => {
       await fixture(page, theme, false);
       const runtimeErrors = captureRuntimeErrors(page);
+      // Mobile hides the overview link. Exercise browser Back into the same
+      // uncached route without loading its chunk before the barrier is set.
+      const backToOverview = destination.path === "/overview" && page.viewportSize()!.width <= 1024;
+      if (backToOverview) {
+        await page.addInitScript(() => {
+          if (location.pathname !== "/login") return;
+          history.replaceState(null, "", "/overview");
+          history.pushState(null, "", "/login");
+        });
+      }
       await page.goto("/login", { waitUntil: "domcontentloaded" });
       await waitForKovaHydration(page);
       const held = barrier();
@@ -280,7 +290,12 @@ for (const theme of ["light", "dark"] as const) {
           const toggle = group.locator(".kova-footer-group-toggle");
           if (await toggle.isVisible()) await toggle.click();
         }
-        await link.click();
+        if (backToOverview) {
+          await expect(link).toBeHidden();
+          await page.goBack();
+        } else {
+          await link.click();
+        }
         await expect.poll(() => requests).toBeGreaterThan(0);
         const pending = page.locator(`[data-kova-loading-destination="${destination.path}"]`);
         await expect(pending).toBeVisible();

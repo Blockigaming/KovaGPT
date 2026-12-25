@@ -5,6 +5,20 @@ import { waitForKovaHydration } from "./hydration";
 
 const chart = (spec: object) => `\n\n\`\`\`kova-chart\n${JSON.stringify(spec)}\n\`\`\``;
 const line = (title: string) => ({
+  interactiveTools: [
+    "filter",
+    "palette",
+    "series",
+    "range",
+    "hierarchy",
+    "analysis",
+    "formula",
+    "annotation",
+    "table",
+    "fullscreen",
+    "export",
+    "explain",
+  ],
   type: "line",
   title,
   xKey: "x",
@@ -55,11 +69,11 @@ for (const theme of ["light", "dark"] as const) {
       second = panels.nth(1);
     const isolated = page.locator('[data-message-id="chart-isolated"] .kova-chart-workbench');
     await expect(panels).toHaveCount(2);
-    await expect(first.locator(".kova-chart-options")).not.toHaveAttribute("open", "");
-    await expect(first.getByRole("button", { name: "Export CSV" })).not.toBeVisible();
+    await expect(first.locator(".kova-chart-options")).toHaveCount(0);
+    await expect(first.getByRole("button", { name: "Export CSV" })).toBeVisible();
     await expect(first.locator("figure")).toHaveCSS("border-top-width", "0px");
     for (const panel of [first, second, isolated]) {
-      await panel.locator(".kova-chart-options > summary").click();
+      await expect(panel.locator("details")).toHaveCount(0);
       await panel
         .getByLabel("Synchronize view proportions with enabled charts in this response")
         .check();
@@ -148,6 +162,7 @@ for (const theme of ["light", "dark"] as const) {
             "Here are the supplied observations." +
             chart({
               type: "heatmap",
+              interactiveTools: ["export"],
               title: "Observed scores",
               xKey: "name",
               keys: ["score"],
@@ -158,6 +173,7 @@ for (const theme of ["light", "dark"] as const) {
             }) +
             chart({
               type: "satellite-map",
+              interactiveTools: ["export"],
               title: "Satellite sample",
               data: [{ date: "2021-09-21", west: -180, south: -90, east: 180, north: 90 }],
             }),
@@ -169,7 +185,7 @@ for (const theme of ["light", "dark"] as const) {
     const panels = page.locator('[data-message-id="export-response"] .kova-chart-workbench');
     const heatmap = panels.nth(0),
       satellite = panels.nth(1);
-    await heatmap.locator(".kova-chart-options > summary").click();
+    await expect(heatmap.locator("details")).toHaveCount(0);
     const svg = (await exported(page, heatmap, "SVG")).toString("utf8");
     for (const value of ["Observed scores", "Low", "High", "-8", "12"])
       expect(svg).toContain(value);
@@ -182,7 +198,7 @@ for (const theme of ["light", "dark"] as const) {
           .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
       )
       .toBeTruthy();
-    await satellite.locator(".kova-chart-options > summary").click();
+    await expect(satellite.locator("details")).toHaveCount(0);
     let downloads = 0;
     page.on("download", () => downloads++);
     await satellite.getByRole("button", { name: "Export SVG", exact: true }).click();
@@ -193,5 +209,66 @@ for (const theme of ["light", "dark"] as const) {
       ),
     ).toBeVisible();
     expect(downloads).toBe(0);
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`ordinary fruit chart keeps the full plot width and compact values (${theme})`, async ({
+    page,
+  }) => {
+    await fixture(page, theme, true, true, "plus", {
+      savedMessages: [
+        { id: "fruit-request", role: "user", content: "Compare the fruit counts." },
+        {
+          id: "fruit-response",
+          role: "assistant",
+          content:
+            "Fruit counts by type." +
+            chart({
+              type: "bar",
+              title: "Fruit Counts",
+              xKey: "fruit",
+              keys: ["value"],
+              data: [
+                { fruit: "Apples", value: 3 },
+                { fruit: "Pears", value: 5 },
+              ],
+            }),
+        },
+      ],
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    const panel = page.locator('[data-message-id="fruit-response"] .kova-chart-workbench');
+    const bar = panel.locator(".recharts-bar-rectangle path").first();
+    await expect(bar).toBeVisible();
+    await expect(panel.locator("details, .kova-chart-option-panel")).toHaveCount(0);
+    await expect
+      .poll(() =>
+        panel.evaluate((el) =>
+          Math.abs(
+            el.querySelector(".kova-chart-layout")!.getBoundingClientRect().width -
+              el.querySelector(".recharts-wrapper")!.getBoundingClientRect().width,
+          ),
+        ),
+      )
+      .toBeLessThan(1);
+    if (
+      await page.evaluate(
+        () => matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0,
+      )
+    )
+      await bar.click();
+    else await bar.hover();
+    const tip = panel.locator(".recharts-default-tooltip");
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText("Apples");
+    await expect(tip).toContainText("3");
+    await expect(tip).toHaveCSS("border-radius", "12px");
+    expect((await tip.boundingBox())!.height).toBeLessThan(70);
+    await expect(panel.locator(".recharts-tooltip-cursor").first()).toHaveCSS(
+      "fill-opacity",
+      "0.55",
+    );
   });
 }

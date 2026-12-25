@@ -181,10 +181,18 @@ body .kova-assistant .kova-desktop-topbar {
   z-index: 3;
 }
 @media (min-width: 1024px) {
+  .kova-desktop-topbar .kova-temporary-status + div {
+    flex: 1 0 0%;
+    min-width: max-content;
+    justify-content: flex-end;
+  }
   /* The expanded navigation header is 56px; the chat toolbar is 64px.
      Align their content centers without moving the frozen toolbar frame,
      transcript, composer, or the 64px collapsed navigation rail. */
-  body .kova-assistant .kova-chat-main[data-sidebar="open"] .spec400-chat-title {
+  body
+    .kova-assistant
+    .kova-chat-main[data-sidebar="open"]
+    :is(.spec400-chat-title, .kova-temporary-status) {
     position: relative;
     top: -4px;
   }

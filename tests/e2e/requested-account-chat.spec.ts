@@ -191,18 +191,42 @@ test("requested: Share confirms only a copied public view-only snapshot; Activit
   await expect(header.getByRole("button")).toHaveCount(2);
   await expect(header.locator("xpath=ancestor::header")).toHaveCSS("border-bottom-width", "0px");
   const pane = page.locator(".spec400-conversation-pane");
-  const transcript = pane.locator("[data-chat-transcript]");
   const dock = pane.locator(".spec400-composer-dock");
   await expect
     .poll(() => pane.evaluate((node) => getComputedStyle(node, "::before").backgroundImage))
     .toContain("linear-gradient");
+  const fade = await dock.evaluate((node) => {
+    const style = getComputedStyle(node, "::before");
+    return {
+      background: style.backgroundImage,
+      pointerEvents: style.pointerEvents,
+      height: style.height,
+      enabled:
+        matchMedia("(height > 500px) and (forced-colors: none)").matches &&
+        !node.closest('[data-keyboard-open="true"]'),
+    };
+  });
+  if (fade.enabled) {
+    expect(fade.background).toContain("linear-gradient");
+    expect(fade.height).toBe("12px");
+    expect(fade.pointerEvents).toBe("none");
+  } else {
+    expect(fade.background).toBe("none");
+  }
+  // Measure both edges in one frame while mobile viewport changes settle.
   await expect
-    .poll(() => dock.evaluate((node) => getComputedStyle(node).backgroundImage))
-    .toContain("linear-gradient");
-  const transcriptBounds = (await transcript.boundingBox())!;
-  const dockBounds = (await dock.boundingBox())!;
-  const overlap = page.viewportSize()!.height > 500 ? 16 : 0;
-  expect(transcriptBounds.y + transcriptBounds.height - dockBounds.y).toBeCloseTo(overlap, 0);
+    .poll(() =>
+      pane.evaluate((node) => {
+        const transcript = node.querySelector("[data-chat-transcript]")!.getBoundingClientRect();
+        const dock = node.querySelector(".spec400-composer-dock")!.getBoundingClientRect();
+        const editor = node.querySelector(".spec400-composer-dock .spec400-chat-input")!;
+        return {
+          flush: Math.abs(transcript.bottom - dock.top) < 0.5,
+          clear: editor.getBoundingClientRect().top >= dock.top,
+        };
+      }),
+    )
+    .toEqual({ flush: true, clear: true });
   await header.getByRole("button", { name: "Activity", exact: true }).click();
   const activity = page.locator(".kova-conversation-outputs");
   await expect(activity.getByRole("button", { name: "Outputs", exact: true })).toHaveAttribute(

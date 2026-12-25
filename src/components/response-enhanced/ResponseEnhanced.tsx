@@ -193,6 +193,11 @@ function TableView({ model, children }: { model: TableModel; children: ReactNode
                     <th
                       key={column}
                       scope="col"
+                      style={
+                        isValidElement<{ style?: React.CSSProperties }>(cell)
+                          ? { textAlign: cell.props.style?.textAlign }
+                          : undefined
+                      }
                       aria-sort={
                         active ? (sort.direction === 1 ? "ascending" : "descending") : "none"
                       }
