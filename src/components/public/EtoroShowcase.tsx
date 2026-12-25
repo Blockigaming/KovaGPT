@@ -210,7 +210,7 @@ export function EtoroShowcase() {
               Connection help
             </PublicAction>
           </div>
-          <div className="etoro-connection-example" aria-label="eToro scenarios">
+          <div className="etoro-connection-example" role="group" aria-label="eToro scenarios">
             <div className="etoro-connection-options" role="group" aria-label="eToro examples">
               {styles.map((label) => (
                 <button

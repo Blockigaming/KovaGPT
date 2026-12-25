@@ -1776,6 +1776,24 @@ for (const input of pointers)
               await expect(page.locator("#public-home-title")).toBeVisible({ timeout: 30000 });
             await expect.poll(() => new URL(page.url()).pathname).toBe(path);
             await verifyEnvironment(page, theme);
+            // A generic div or span cannot expose an accessible name. Check the
+            // rendered tree as well as the presence of labels in the markup.
+            await expect(
+              page.locator("main :is(div, span)[aria-label]:not([role]):visible"),
+            ).toHaveCount(0);
+            if (path === "/") {
+              await expect(page.locator(".public-sign-in")).toHaveAccessibleName(
+                "Sign in to KovaGPT",
+              );
+            }
+            if (path === "/overview") {
+              await expect(page.locator(".public-gallery-controls")).toHaveAccessibleName(
+                "Product gallery controls",
+              );
+              await expect(page.locator(".public-gallery-chapters")).toHaveAccessibleName(
+                "Choose a product chapter",
+              );
+            }
             data.reloaded = true;
             data.pinch = [];
             if (input === primary && touch && browserName === "chromium" && pinch === 1) {

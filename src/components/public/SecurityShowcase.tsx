@@ -55,7 +55,7 @@ export function SecurityShowcase() {
               Get help
             </PublicAction>
           </div>
-          <div className="security-controls-example" aria-label="Security scenarios">
+          <div className="security-controls-example" role="group" aria-label="Security scenarios">
             <div className="security-controls-options" role="group" aria-label="Security topic">
               {styles.map((label) => (
                 <button

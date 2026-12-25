@@ -335,7 +335,7 @@ export function AuthDialog({
     const githubPending =
       browserKovaAuthMode() !== "kova" && !providers.resolved && !providers.error;
     return (
-      <div className="public-sign-in" aria-label="Sign in to KovaGPT">
+      <div className="public-sign-in" role="group" aria-label="Sign in to KovaGPT">
         <AppleSignInButton disabled={loading} onStart={() => guard("apple")} onEnd={release} />
         {showOwnedGoogle && (
           <>

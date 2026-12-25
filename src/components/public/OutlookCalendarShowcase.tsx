@@ -260,6 +260,7 @@ export function OutlookCalendarShowcase() {
           </div>
           <div
             className="outlook-calendar-connection-example"
+            role="group"
             aria-label="Outlook Calendar scenarios"
           >
             <div

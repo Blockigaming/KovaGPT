@@ -449,7 +449,7 @@ function EffortSlider({ value, onChange }: { value: number; onChange: (value: nu
           onPointerCancel={finish}
         />
       </div>
-      <div className="models-effort-labels" aria-label="Effort levels">
+      <div className="models-effort-labels" role="group" aria-label="Effort levels">
         {CONFIGURATIONS.map((mode, index) => (
           <button
             type="button"

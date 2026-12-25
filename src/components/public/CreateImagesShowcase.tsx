@@ -156,7 +156,11 @@ export function CreateImagesShowcase() {
           </div>
         </section>
         <section className="about-editorial about-structure" aria-labelledby="image-shapes-title">
-          <div className="create-images-shapes" aria-label="Supported workspace aspect ratios">
+          <div
+            className="create-images-shapes"
+            role="group"
+            aria-label="Supported workspace aspect ratios"
+          >
             {IMAGE_SHAPES.map((shape) => {
               const [width, height] = shape.id.split(":").map(Number);
               const scale = 68 / Math.max(width, height);

@@ -248,7 +248,7 @@ export function LinearShowcase() {
               Connection help
             </PublicAction>
           </div>
-          <div className="linear-connection-example" aria-label="Linear scenarios">
+          <div className="linear-connection-example" role="group" aria-label="Linear scenarios">
             <div className="linear-connection-options" role="group" aria-label="Linear examples">
               {styles.map((label) => (
                 <button
