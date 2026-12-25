@@ -62,10 +62,68 @@ for (const theme of ["light", "dark"] as const) {
       const geometry = async (count: number) => {
         for (const scale of [1, 1.25, 1.5, 2]) {
           const data = await widget.evaluate(async (el, s) => {
+            // A new media setting can change transition duration at the same
+            // time that the card changes scale. Observe the applied style and the
+            // next three painted frames without changing the app's motion settings.
+            const frame = () =>
+              new Promise<void>((resolve) =>
+                requestAnimationFrame(() => resolve()),
+              );
+            const observed = () => {
+              const css = getComputedStyle(el);
+              const rect = el.getBoundingClientRect();
+              return {
+                zoom: css.zoom.endsWith("%")
+                  ? parseFloat(css.zoom) / 100
+                  : Number(css.zoom),
+                width: rect.width,
+                height: rect.height,
+                borderColor: css.borderTopColor,
+                horizontalBorder: el.offsetWidth - el.clientWidth,
+                verticalBorder: el.offsetHeight - el.clientHeight,
+                deviceScale: devicePixelRatio,
+                reducedMotion: matchMedia("(prefers-reduced-motion: reduce)")
+                  .matches,
+                forcedColors: matchMedia("(forced-colors: active)").matches,
+                widths: ["top", "right", "bottom", "left"].map((side) =>
+                  css.getPropertyValue("border-" + side + "-width"),
+                ),
+                styles: ["top", "right", "bottom", "left"].map((side) =>
+                  css.getPropertyValue("border-" + side + "-style"),
+                ),
+                running: el
+                  .getAnimations()
+                  .filter((a) => a.pending || a.playState === "running")
+                  .map((a) =>
+                    a instanceof CSSTransition
+                      ? a.transitionProperty
+                      : a.playState,
+                  ),
+              };
+            };
+            await document.fonts.ready;
+            await frame();
             el.style.zoom = String(s);
-            await new Promise<void>((r) =>
-              requestAnimationFrame(() => requestAnimationFrame(() => r())),
-            );
+            const firstStyle = observed();
+            const deadline = performance.now() + 2500;
+            let prior = firstStyle,
+              current = firstStyle,
+              settled = 0;
+            do {
+              await frame();
+              current = observed();
+              settled =
+                current.running.length === 0 &&
+                JSON.stringify(prior) === JSON.stringify(current)
+                  ? settled + 1
+                  : 0;
+              prior = current;
+            } while (settled < 3 && performance.now() < deadline);
+            if (settled < 3)
+              throw Error(
+                "Unstable geometry " +
+                  JSON.stringify({ s, firstStyle, current }),
+              );
             const legend = el.querySelector("legend")!.getBoundingClientRect();
             const first = el
               .querySelector("label[data-study-choice]")!
@@ -79,14 +137,15 @@ for (const theme of ["light", "dark"] as const) {
               top:
                 el.querySelector("h3")!.getBoundingClientRect().top -
                 el.getBoundingClientRect().top,
-              widths: ["top", "right", "bottom", "left"].map((side) =>
-                getComputedStyle(el).getPropertyValue(
-                  "border-" + side + "-width",
-                ),
-              ),
+              firstStyle,
+              ...current,
             };
           }, scale);
-          expect(data.widths).toEqual(["0px", "0px", "0px", "0px"]);
+          const evidence = JSON.stringify({ count, scale, ...data });
+          expect(data.zoom, evidence).toBeCloseTo(scale, 3);
+          expect(data.widths, evidence).toEqual(["0px", "0px", "0px", "0px"]);
+          if (data.firstStyle.widths.some((w) => w !== "0px"))
+            console.log("Recorded zoom transition", evidence);
           expect(data.delta).toHaveLength(count);
           expect(Math.max(...data.delta)).toBeLessThanOrEqual(1);
           expect(data.gap).toBeLessThanOrEqual(16 * scale);

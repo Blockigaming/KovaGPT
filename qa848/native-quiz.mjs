@@ -195,6 +195,31 @@ try {
       await page.getByText(name, { exact: true }).click({ timeout: 10000 });
     };
   }
+  const feedbackFrame = async (text) => {
+    // A WebDriver viewport capture may lag the live DOM on macOS.
+    const confirmed = await painted(async (expected) => {
+      await document.fonts.ready;
+      const frame = () => new Promise((r) => requestAnimationFrame(r));
+      const status = [...document.querySelectorAll('[role="status"]')].find(
+        (el) => el.textContent.includes(expected),
+      );
+      if (!status) return false;
+      status.scrollIntoView({ block: "center", behavior: "instant" });
+      await frame();
+      await frame();
+      await frame();
+      const box = status.getBoundingClientRect();
+      return (
+        box.height > 0 &&
+        box.bottom <= innerHeight + 1 &&
+        box.top >= -1 &&
+        status.innerText.includes(expected)
+      );
+    }, text);
+    assert(confirmed, "Answer feedback must be visible before capture");
+    await pause(180);
+    return capture();
+  };
   const ua = await run(() => navigator.userAgent);
   console.log(ua);
   if (engine === "safari") assert.match(ua, /Version\/.*Safari\//);
@@ -311,14 +336,20 @@ try {
         await click("Gram");
         await click("Check answer");
         await waitText("Incorrect");
-        await writeFile(out + "/" + theme + "-incorrect.png", await capture());
+        await writeFile(
+          out + "/" + theme + "-incorrect.png",
+          await feedbackFrame("Incorrect"),
+        );
         await click("Next question");
       } else {
         await click("Millimeters");
         await click("Kilometers");
         await click("Check answer");
         await waitText("Both are units of length.");
-        await writeFile(out + "/" + theme + "-multiple.png", await capture());
+        await writeFile(
+          out + "/" + theme + "-multiple.png",
+          await feedbackFrame("Both are units of length."),
+        );
         await click("See score");
         await waitText("1 of 2 correct");
         await click("Review missed questions");
