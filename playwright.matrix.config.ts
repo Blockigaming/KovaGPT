@@ -10,6 +10,7 @@ export default defineConfig({
     "zz-media.pw.ts",
     "support-recovery.pw.ts",
   ],
+  testIgnore: process.env.VITE_KOVA_AUDIO_PREVIEW === "true" ? [] : ["matrix-audio.pw.ts"],
   timeout: 120000,
   expect: { timeout: 16000 },
   projects: (["chrome", "msedge", "webkit"] as const).flatMap((channel) =>

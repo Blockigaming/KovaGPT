@@ -5,6 +5,12 @@ on:
       - ".github/workflows/images-support-matrix.yml"
       - "playwright.matrix.config.ts"
       - "tests/e2e/matrix-links.pw.ts"
+      - "tests/e2e/matrix-audio.pw.ts"
+      - "src/components/AudioPreview.tsx"
+      - "src/components/EffectLoop.tsx"
+      - "src/components/audio-preview.css"
+      - "src/lib/audio-preview.server.*"
+      - "src/routes/api/audio-preview.ts"
       - "tests/e2e/zz-media.pw.ts"
       - "tests/e2e/support-*.ts"
       - "tests/e2e/image-navigation.pw.ts"
@@ -38,7 +44,11 @@ jobs:
       - if: matrix.browser == 'msedge'
         run: microsoft-edge --version
       - run: npm run build:azure
+        env:
+          VITE_KOVA_AUDIO_PREVIEW: "true"
       - run: npx playwright test -c playwright.matrix.config.ts --project="${{ matrix.browser }}-*" --reporter=list
+        env:
+          VITE_KOVA_AUDIO_PREVIEW: "true"
   safari-public:
     runs-on: macos-15
     timeout-minutes: 15

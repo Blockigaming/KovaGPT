@@ -1,3 +1,5 @@
+import { AudioPreview } from "./AudioPreview";
+import { fetchWithTimeoutAuthenticated as audioFetch } from "@/lib/auth-fetch";
 import { observeElementWidth } from "@/lib/observe-element-width";
 import HomeAutocompleteHost from "@/components/HomeAutocompleteHost";
 import { ChatOutputTemplates } from "./ChatOutputTemplates";
@@ -564,6 +566,7 @@ export function ChatInput({
   const [composerFocusOrigin, setComposerFocusOrigin] = useState<"keyboard" | "pointer">(
     "keyboard",
   );
+  const [audioOpen, setAudioOpen] = useState(false);
   const [utilityMenu, setUtilityMenu] = useState<"files" | null>(null);
   const addMenuRef = useRef<HTMLDivElement>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -1955,6 +1958,24 @@ export function ChatInput({
           <span>Create an image</span>
           <small>Visualize anything</small>
         </button>
+        {import.meta.env.VITE_KOVA_AUDIO_PREVIEW === "true" && (
+          <button
+            type="button"
+            className="kova-composer-action"
+            aria-label="Create audio"
+            disabled={disabled || isStreaming || !!activeVoiceMode}
+            onClick={() => {
+              closeActions();
+              if (requireFileAccount(trigger)) setAudioOpen(true);
+            }}
+          >
+            <span aria-hidden="true">
+              <AudioLines />
+            </span>
+            <span>Create audio</span>
+            <small>Music and sound effects</small>
+          </button>
+        )}
         {(["docx", "pptx", "xlsx"] as const).map((format) => {
           const Icon = { docx: FileText, pptx: PanelsTopLeft, xlsx: Table2 }[format];
           return (
@@ -3085,6 +3106,44 @@ export function ChatInput({
         </p>
       )}
       {nextPromptPanel}
+      {audioOpen && user && (
+        <Dialog open onOpenChange={setAudioOpen}>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-3xl">
+            <DialogHeader>
+              <DialogTitle>Create audio</DialogTitle>
+              <DialogDescription className="sr-only">
+                Describe original music or sound effects.
+              </DialogDescription>
+            </DialogHeader>
+            <AudioPreview
+              key={user.id}
+              render={async (data, signal) => {
+                const response = await audioFetch(
+                  "/api/audio-preview",
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-Kova-Owner": user.id },
+                    body: JSON.stringify(data),
+                    signal,
+                  },
+                  255000,
+                );
+                if (!response.ok || !response.headers.get("content-type")?.startsWith("audio/"))
+                  throw new Error(
+                    response.status === 402
+                      ? "Could not confirm available credits with overages disabled."
+                      : response.status === 429
+                        ? "Preview limit reached."
+                        : response.status === 422
+                          ? "Try describing an original sound using instruments and mood."
+                          : "Audio generation is unavailable. Check your preview access.",
+                  );
+                return response.blob();
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
       <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>
         <DialogContent
           onCloseAutoFocus={(event) => {
