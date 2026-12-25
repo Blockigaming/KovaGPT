@@ -391,14 +391,8 @@ async function installVoice(
       starterLoads.push(name.replace(/\.mp3$/u, ""));
       if (!options.starters) return route.fulfill({ status: 404, body: "" });
     }
-    // The three-engine audit exercises the built server’s asset handler. In the
-    // shared preview use the same checked-in MP3s directly from the bank.
-    if (process.env.KOVA_INTERFACE_AUDIT_SCOPE === "voice") return route.continue();
-    if (!/^[a-z0-9-]+\.mp3$/u.test(name)) throw new Error("Unexpected recording path");
-    return route.fulfill({
-      contentType: "audio/mpeg",
-      body: readFileSync(new URL(`../../public/voice-acks/${VOICE}/${name}`, import.meta.url)),
-    });
+    // Exercise the built server's headers and bytes in every browser suite.
+    return route.continue();
   });
 
   page.on("console", (message) => {
@@ -553,6 +547,20 @@ async function noHorizontalOverflow(page: Page) {
   );
   expect(overflow).toBeLessThanOrEqual(1);
 }
+
+test("the server delivers intact Voice recordings as MP3 audio", async ({ request }) => {
+  for (const file of [
+    `voice-acks/${VOICE}/check.mp3`,
+    `voice-openings/eleven_v4/${VOICE}/starter-01.mp3`,
+    `voice-openings/eleven_v4_turbo/${VOICE}/starter-01.mp3`,
+  ]) {
+    const response = await request.get(`/${file}`);
+    expect(response.status(), file).toBe(200);
+    expect(response.headers()["content-type"]?.split(";")[0], file).toBe("audio/mpeg");
+    const expected = readFileSync(new URL(`../../public/${file}`, import.meta.url));
+    expect((await response.body()).equals(expected), file).toBe(true);
+  }
+});
 
 test("this browser can capture the microphone for Live Voice", async ({ page }, info) => {
   await fixture(page, "dark");
