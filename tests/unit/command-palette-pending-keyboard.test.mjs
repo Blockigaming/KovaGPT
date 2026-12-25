@@ -16,7 +16,7 @@ function actualEffect(path, marker) {
   const visit = (node) => {
     if (
       ts.isCallExpression(node) &&
-      node.expression.getText(parsed) === "useEffect" &&
+      ["useEffect", "useLayoutEffect"].includes(node.expression.getText(parsed)) &&
       node.arguments[0]?.getText(parsed).includes(marker)
     )
       found = node.arguments[0];
@@ -139,9 +139,16 @@ function fixture(commandOpen) {
         stopPropagation() {
           this.stopped = true;
         },
+        stopImmediatePropagation() {
+          this.stopped = true;
+          this.immediateStopped = true;
+        },
         ...options,
       };
-      for (const { handler } of windowListeners.filter((item) => item.capture)) handler(event);
+      for (const { handler } of windowListeners.filter((item) => item.capture)) {
+        handler(event);
+        if (event.immediateStopped) break;
+      }
       // Real menu/dialog primitives consume their own Escape at the target.
       if (!event.stopped && event.target.overlay) {
         state.overlayKeys++;
@@ -205,8 +212,21 @@ for (const options of [
 }
 test("public Ctrl+K remains available and both registered phases clean up", () => {
   const f = fixture(false);
-  f.key({ key: "k", ctrlKey: true });
+  let competingShortcut = 0;
+  f.windowListeners.push({
+    capture: false,
+    handler: () => {
+      competingShortcut++;
+    },
+  });
+  const event = f.key({ key: "k", ctrlKey: true });
   assert.equal(f.state.opened, 1);
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(competingShortcut, 0);
+  f.key({ key: "k", ctrlKey: true, repeat: true });
+  f.key({ key: "k", ctrlKey: true, isComposing: true });
+  assert.equal(f.state.opened, 1);
+  f.windowListeners.pop();
   f.cleanup();
   assert.equal(f.windowListeners.length, 0);
   assert.equal(f.documentListeners.length, 0);

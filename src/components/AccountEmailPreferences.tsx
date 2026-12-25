@@ -166,7 +166,8 @@ function AccountEmailControls({ ownerId }: { ownerId: string | null }) {
           )}
           <Button
             type="button"
-            variant={error ? "outline" : "ghost"}
+            variant="secondary"
+            className="kova-settings-action-pill"
             size="sm"
             disabled={busy}
             onClick={() => void load()}

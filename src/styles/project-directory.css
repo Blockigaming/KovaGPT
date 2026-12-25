@@ -710,6 +710,29 @@ body [role="dialog"] form.kova-project-create-form .kova-project-create-field > 
   margin-bottom: 0;
 }
 
+.kova-project-directory .kova-project-folder-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.kova-app-shell[data-ui="modern"]
+  .kova-project-directory.kova-core-page.kova-file-directory.spec400-projects
+  .kova-file-grid
+  .kova-project-file-link {
+  align-items: center;
+}
+.kova-app-shell[data-ui="modern"]
+  .kova-project-directory.kova-core-page.kova-file-directory.spec400-projects
+  .kova-file-grid
+  .kova-project-file-name
+  h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* The modern directory's 36px filter height has higher specificity than the
    shared touch-size rule above, so phones and tablets kept 36px targets. Restore
    the 44px minimum on touch screens, and let the three filters share each row so

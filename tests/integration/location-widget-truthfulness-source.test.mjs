@@ -40,7 +40,7 @@ test("location and copy controls expose truthful availability and failure states
   assert.match(infoChip, /min-h-11 min-w-11/);
   assert.match(infoChip, /aria-label=\{copied \? "Copied" : "Copy card"\}/);
   assert.match(settings, /Device location is not requested/);
-  assert.match(settings, /will not request, save, or send your device coordinates/);
+  assert.match(settings, /will not request, save, or send your\s+device coordinates/);
   assert.doesNotMatch(settings, /navigator\.geolocation|getCurrentPosition|LOCATION_KEY_BASE/);
   assert.match(modes, /does not request\/store device coordinates/);
   assert.match(modes, /ask for a relevant city\/region when needed/);

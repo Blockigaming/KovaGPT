@@ -48,3 +48,31 @@ export function scheduleDialogFocusReturn(
     restoreDialogFocus(target, openedUrl);
   });
 }
+
+/** Cancel a pending workspace focus transfer on any subsequent user interaction. */
+export function scheduleUninterruptedFocusFrame(
+  cleanupRef: { current: (() => void) | null },
+  apply: (previousFocus: Element | null) => void,
+) {
+  cleanupRef.current?.();
+  const previousFocus = document.activeElement;
+  let interrupted = false;
+  const onInteraction = () => {
+    interrupted = true;
+  };
+  const events = ["pointerdown", "keydown", "focusin"];
+  for (const type of events) document.addEventListener(type, onInteraction, true);
+  window.addEventListener("blur", onInteraction);
+  const cleanup = () => {
+    window.cancelAnimationFrame(frame);
+    for (const type of events) document.removeEventListener(type, onInteraction, true);
+    window.removeEventListener("blur", onInteraction);
+    if (cleanupRef.current === cleanup) cleanupRef.current = null;
+  };
+  const frame = window.requestAnimationFrame(() => {
+    const ownsFocus = cleanupRef.current === cleanup;
+    cleanup();
+    if (ownsFocus && !interrupted) apply(previousFocus);
+  });
+  cleanupRef.current = cleanup;
+}

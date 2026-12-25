@@ -88,7 +88,8 @@ import {
 import { useTier, tierRank } from "@/hooks/useTier";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
-import { MASTER_PLUGIN_REVIEW_CATALOG } from "@/lib/plugin-review-catalog";
+import { SettingsConnectedConnections } from "@/components/SettingsConnectedConnections";
+import { UsageAlertPreferences } from "@/components/UsageAlerts";
 import {
   useEffect,
   useCallback,
@@ -1953,62 +1954,7 @@ export function SettingsDialog({
                 {!loggedIn ? (
                   <SignInGate label="Connections" />
                 ) : (
-                  <section className="space-y-4">
-                    <p className="text-xs text-muted-foreground">
-                      Open a connection to see its status, change permissions, reconnect, or
-                      disconnect on the Connections page.
-                    </p>
-                    <ul className="grid min-w-0 gap-2">
-                      {MASTER_PLUGIN_REVIEW_CATALOG.filter(
-                        (entry) => entry.availability === "implemented",
-                      ).map((entry) => (
-                        <li
-                          key={entry.connector.id}
-                          className="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-muted/40 px-3 py-3"
-                        >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span
-                              className="spec400-plugin-logo"
-                              data-logo={entry.connector.id}
-                              aria-hidden="true"
-                            >
-                              {entry.brandAsset.src ? (
-                                <img src={entry.brandAsset.src} alt="" />
-                              ) : (
-                                <Link2 />
-                              )}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="truncate text-sm font-medium">
-                                {entry.connector.label}
-                              </div>
-                              <div className="truncate text-xs text-muted-foreground">
-                                {entry.connector.category}
-                              </div>
-                            </div>
-                          </div>
-                          <Button asChild variant="outline" className="shrink-0 rounded-full">
-                            <Link
-                              to="/apps"
-                              search={{ plugin: entry.connector.id } as never}
-                              onClick={closeForNavigation}
-                            >
-                              Manage
-                            </Link>
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                    <Button
-                      asChild
-                      variant="outline"
-                      className="h-auto min-h-11 max-w-full whitespace-normal rounded-full py-2 text-center"
-                    >
-                      <Link to="/apps" onClick={closeForNavigation}>
-                        Manage apps and permissions
-                      </Link>
-                    </Button>
-                  </section>
+                  <SettingsConnectedConnections ownerId={userKey} onNavigate={closeForNavigation} />
                 )}
               </TabsContent>
 
@@ -2064,6 +2010,7 @@ export function SettingsDialog({
                     )}
                   </div>
                 </section>
+                {userKey && <UsageAlertPreferences key={userKey} ownerId={userKey} />}
                 <section className="kova-settings-section">
                   <h3>How limits work</h3>
                   <p className="mt-2 text-sm text-muted-foreground">
@@ -2481,9 +2428,44 @@ export function SettingsDialog({
               {/* LOCATION */}
               <TabsContent aria-labelledby={currentSectionHeadingId} value="location">
                 <p className="text-xs text-muted-foreground">
-                  Location-based personalization is not connected to chat or Maps yet.
+                  Optionally provide a city or region for relevant chat responses. Off by default.
                 </p>
-                <LocationControlsUnavailable />
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <label htmlFor="kova-location-enabled" className="text-sm font-medium">
+                      Use location in chat
+                    </label>
+                    <Switch
+                      id="kova-location-enabled"
+                      checked={settings.locationEnabled === true}
+                      onCheckedChange={(enabled) =>
+                        onChange({ ...settings, locationEnabled: enabled })
+                      }
+                    />
+                  </div>
+                  {settings.locationEnabled && (
+                    <div className="space-y-2">
+                      <label htmlFor="kova-location-city" className="text-sm">
+                        City or region
+                      </label>
+                      <Input
+                        id="kova-location-city"
+                        maxLength={120}
+                        value={settings.locationCity ?? ""}
+                        placeholder="Enter a city or region"
+                        onChange={(event) =>
+                          onChange({ ...settings, locationCity: event.target.value })
+                        }
+                      />
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Device location is not requested. KovaGPT will not request, save, or send your
+                    device coordinates. Your optional city is stored on this device and shared with
+                    personalized chats only when enabled. Maps remains subject to separate release
+                    approval.
+                  </p>
+                </section>
               </TabsContent>
 
               {/* SAFETY & SECURITY */}
@@ -3591,25 +3573,6 @@ function ShortcutRow({
       >
         {recording ? "Press keys…" : display}
       </button>
-    </div>
-  );
-}
-
-// ---------- Location availability ----------
-
-function LocationControlsUnavailable() {
-  return (
-    <div className="rounded-lg border border-dashed border-border p-4" role="note">
-      <div className="flex gap-3">
-        <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <div>
-          <p className="text-sm font-medium">Device location is not requested</p>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            KovaGPT will not request, save, or send your device coordinates from Settings. You can
-            still type a city or place into chat when location context is useful.
-          </p>
-        </div>
-      </div>
     </div>
   );
 }

@@ -52,14 +52,26 @@ test("keyboard users can dismiss menus and dialogs with focus restoration", asyn
   } else {
     await expect(page.getByRole("button", { name: "Account menu", exact: true })).toBeFocused();
   }
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  const draft = "Keep this unsent draft while expanding and collapsing.";
+  await input.fill(draft);
   const expand = page.getByRole("button", { name: "Expand input", exact: true });
+  const collapse = page.getByRole("button", { name: "Collapse input", exact: true });
   await expand.focus();
   await expand.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Expand input", exact: true });
-  await expect(dialog).toBeVisible();
+  await expect(collapse).toHaveAttribute("aria-expanded", "true");
+  await expect(collapse).toBeFocused();
+  await expect(input).toHaveValue(draft);
+  await expect(page.getByRole("dialog", { name: "Expand input", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
   await expect(expand).toBeFocused();
+  await expand.press("Enter");
+  await input.focus();
+  await input.press("Escape");
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  await expect(expand).toBeFocused();
+  await expect(input).toHaveValue(draft);
 });
 
 test("keyboard focus is visibly distinguishable on primary controls", async ({ page }) => {

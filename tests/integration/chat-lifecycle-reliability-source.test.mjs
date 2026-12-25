@@ -120,7 +120,7 @@ test("manual stop preserves a truthful retryable assistant turn", () => {
   assert.match(homeChat, /abort\(new DOMException\(USER_STOP_REASON, "AbortError"\)\)/u);
   assert.match(
     homeChat,
-    /const stop = useCallback\(\(\) => \{[\s\S]{0,400}target\?\.flushPendingContent\(\);[\s\S]{0,200}retryGenerationRef\.current \+= 1;[\s\S]{0,200}target\?\.controller\.abort/u,
+    /const stop = useCallback\(\(\) => \{[\s\S]*?target\.flushPendingContent\(\);[\s\S]{0,200}retryGenerationRef\.current \+= 1;[\s\S]{0,200}target\.controller\.abort/u,
   );
   const stop = homeChat.slice(
     homeChat.indexOf("const stop = useCallback"),
@@ -128,7 +128,7 @@ test("manual stop preserves a truthful retryable assistant turn", () => {
   );
   assert.match(
     stop,
-    /setIsStreaming\(false\);\s*if \(!composerDraftRef\.current\.text && !composerDraftRef\.current\.attachments\.length\)\s*setSelectedTool\(null\);/u,
+    /inFlightTargets\.current\.delete\(id\);\s*refreshStreamingIds\(\);\s*if \(!composerDraftRef\.current\.text && !composerDraftRef\.current\.attachments\.length\)\s*setSelectedTool\(null\);/u,
   );
   assert.match(homeChat, /conversation\.id !== target\.conversationId/u);
   assert.match(

@@ -40,7 +40,12 @@ import { loadChatHistoryDevice } from "@/lib/chat-history-idb.mjs";
 
 import type { WorkspaceResultDescriptor } from "@/components/WorkspaceResultContent";
 import { latestFileResult, notifyResponseReady } from "@/lib/response-completion";
-import { restoreDialogFocus, scheduleDialogFocusReturn } from "@/lib/dialog-return-focus";
+import { goalForRequest } from "@/lib/chat-goal";
+import {
+  restoreDialogFocus,
+  scheduleDialogFocusReturn,
+  scheduleUninterruptedFocusFrame,
+} from "@/lib/dialog-return-focus";
 import {
   beginChatEdit,
   restoreChatEditDraft,
@@ -85,6 +90,7 @@ import { focusReopenedSidebar } from "@/lib/sidebar-keyboard-focus";
 
 import type { TranscriptMessageRenderer } from "@/components/ActiveChatTranscript";
 import { HomeWelcome } from "@/components/HomeChatStarters";
+import { UsageAlerts } from "@/components/UsageAlerts";
 import {
   ChatInput,
   type ChatActivityComposer,
@@ -317,7 +323,12 @@ function KovaGPT() {
     },
     [isLoaded, storagePrincipal, userKey],
   );
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveIdState] = useState<string | null>(null);
+  const activeIdRef = useRef<string | null>(null);
+  const setActiveId = useCallback((id: string | null) => {
+    activeIdRef.current = id;
+    setActiveIdState(id);
+  }, []);
   const [composerVoiceMode, setComposerVoiceMode] = useState<"dictate" | "voice" | null>(null);
   const composerVoiceSessionRef = useRef<{
     mode: "dictate" | "voice";
@@ -372,7 +383,8 @@ function KovaGPT() {
     setAttachmentsState(attachments);
   }, []);
   const [mode, setMode] = useState<ModeId>("instant");
-  const [isStreaming, setIsStreaming] = useState(false);
+  const [streamingChatIds, setStreamingChatIds] = useState<Set<string>>(() => new Set());
+  const isStreaming = activeId !== null && streamingChatIds.has(activeId);
   const [streamAnnouncement, setStreamAnnouncement] = useState("");
   const [tempChat, setTempChat] = useState(false);
   const [tempChatContext, setTempChatContext] = useState<TemporaryChatContext>("clean");
@@ -648,17 +660,44 @@ function KovaGPT() {
     scope?: NextPromptScope;
     browserUrl?: string;
   }>({ open: false, kind: "image" });
-  const abortRef = useRef<AbortController | null>(null);
-  const inFlightTargetRef = useRef<{
+  type InFlightTarget = {
     controller: AbortController;
     conversationId: string;
     assistantMessageId: string;
     startedAt: number;
     flushPendingContent: () => void;
-  } | null>(null);
-  const inFlightRef = useRef(false);
+  };
+  const inFlightTargets = useRef(new Map<string, InFlightTarget>());
+  const inFlightTargetRef = {
+    get current() {
+      return activeId === null ? null : (inFlightTargets.current.get(activeId) ?? null);
+    },
+  };
+  const hasActiveGeneration = useCallback(
+    () => activeIdRef.current !== null && inFlightTargets.current.has(activeIdRef.current),
+    [],
+  );
+  // The launch controller reads this between renders, for the visible chat only.
+  const activeInFlight = useMemo(
+    () => ({
+      get current() {
+        return hasActiveGeneration();
+      },
+    }),
+    [hasActiveGeneration],
+  );
+  const refreshStreamingIds = useCallback(
+    () => setStreamingChatIds(new Set(inFlightTargets.current.keys())),
+    [],
+  );
+  const abortAllGenerations = useCallback(() => {
+    for (const target of inFlightTargets.current.values()) target.controller.abort();
+    inFlightTargets.current.clear();
+    refreshStreamingIds();
+  }, [refreshStreamingIds]);
   useEffect(() => {
-    if (userKey) return registerChatHistoryActivity(userKey, () => inFlightRef.current);
+    if (userKey)
+      return registerChatHistoryActivity(userKey, () => inFlightTargets.current.size > 0);
   }, [userKey]);
   const [nextPrompt, setNextPrompt] = useState<NextPrompt | null>(null);
   const nextPromptRef = useRef<NextPrompt | null>(null);
@@ -693,7 +732,7 @@ function KovaGPT() {
     nextPromptRef.current = next;
     if (nextPromptMountedRef.current) setNextPrompt(next);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     nextPromptMountedRef.current = true;
     return () => {
       nextPromptMountedRef.current = false;
@@ -755,7 +794,6 @@ function KovaGPT() {
       updateRequestNotice(null);
     }
   }, [nextPromptScope, requestNotice, updateRequestNotice]);
-  const activeIdRef = useRef<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
   const readingPositionsRef = useRef(new Map<string, TranscriptReadingAnchor>());
@@ -768,7 +806,7 @@ function KovaGPT() {
     const isCurrent = () =>
       principalReady &&
       nextPromptMountedRef.current &&
-      !inFlightRef.current &&
+      !hasActiveGeneration() &&
       storagePrincipalRef.current === storagePrincipal &&
       responseDraftGeneration === storageGenerationRef.current &&
       sameNextPromptScope(nextPromptScope, nextPromptScopeRef.current) &&
@@ -821,7 +859,8 @@ function KovaGPT() {
   useEffect(() => {
     safeBrowserStorage("localStorage")?.setItem("kova-result-pane-ratio", String(paneRatio));
   }, [paneRatio]);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Commit the result scope before a visible file card can receive a click.
     // Session-only result drafts never enter browser storage or another account.
     resultFocusCleanupRef.current?.();
     resultReturnRef.current = null;
@@ -842,28 +881,8 @@ function KovaGPT() {
     destination: "result" | "conversation",
     expectedResult: ResultDescriptor | null,
   ) => {
-    resultFocusCleanupRef.current?.();
-    const previousFocus = document.activeElement;
-    let interrupted = false;
-    const onInteraction = () => {
-      interrupted = true;
-    };
-    for (const type of ["pointerdown", "keydown", "focusin"])
-      document.addEventListener(type, onInteraction, true);
-    window.addEventListener("blur", onInteraction);
-    const cleanup = () => {
-      window.cancelAnimationFrame(frame);
-      for (const type of ["pointerdown", "keydown", "focusin"])
-        document.removeEventListener(type, onInteraction, true);
-      window.removeEventListener("blur", onInteraction);
-      if (resultFocusCleanupRef.current === cleanup) resultFocusCleanupRef.current = null;
-    };
-    const frame = window.requestAnimationFrame(() => {
-      const ownsFocus = resultFocusCleanupRef.current === cleanup;
-      cleanup();
+    scheduleUninterruptedFocusFrame(resultFocusCleanupRef, (previousFocus) => {
       if (
-        !ownsFocus ||
-        interrupted ||
         !nextPromptMountedRef.current ||
         resultReturnRef.current !== origin ||
         resultRef.current !== expectedResult ||
@@ -886,7 +905,6 @@ function KovaGPT() {
             : conversation;
       if (available(target)) restoreDialogFocus(target, origin.url);
     });
-    resultFocusCleanupRef.current = cleanup;
   };
   const openResult = (next: WorkspaceResultDescriptor, trigger?: HTMLElement) => {
     if (
@@ -961,6 +979,7 @@ function KovaGPT() {
       setInitializedPrincipal(null);
       storageGenerationRef.current += 1;
       updateNextPrompt(null);
+      abortAllGenerations();
       setConversationState({ principal: null, items: [] });
       setSettingsPrincipal(null);
       setTempChat(false);
@@ -976,12 +995,8 @@ function KovaGPT() {
     retryableFailedResponsesRef.current.clear();
     updateRequestNotice(null);
     toast.dismiss();
-    abortRef.current?.abort();
-    abortRef.current = null;
-    inFlightTargetRef.current = null;
-    inFlightRef.current = false;
+    abortAllGenerations();
     clearRetryTimer(retryTimerRef);
-    setIsStreaming(false);
     setTempChat(false);
     setTempChatContext("clean");
     setTempChatStartOpen(false);
@@ -1039,7 +1054,7 @@ function KovaGPT() {
       if (
         storagePrincipalRef.current !== storagePrincipal ||
         chatHistoryView(userKey)?.dirty ||
-        inFlightRef.current
+        inFlightTargets.current.size > 0
       )
         return;
       setConversationState((previous) => ({
@@ -1129,10 +1144,7 @@ function KovaGPT() {
       setFreshChatContext(null);
       storageGenerationRef.current += 1;
       updateNextPrompt(null);
-      abortRef.current?.abort();
-      abortRef.current = null;
-      inFlightTargetRef.current = null;
-      inFlightRef.current = false;
+      abortAllGenerations();
       clearRetryTimer(retryTimerRef);
       lastLoadedDraftRef.current = null;
       pendingDraftLoadRef.current = null;
@@ -1149,7 +1161,6 @@ function KovaGPT() {
       setShareChatId(null);
       setCommandOpen(false);
       setCommandQuery("");
-      setIsStreaming(false);
       setTempChat(false);
       setTempChatContext("clean");
       setTempChatStartOpen(false);
@@ -1571,10 +1582,6 @@ function KovaGPT() {
     [setConversations],
   );
 
-  useEffect(() => {
-    activeIdRef.current = activeId;
-  }, [activeId]);
-
   useEffect(
     () => () => {
       clearRetryTimer(retryTimerRef);
@@ -1698,7 +1705,7 @@ function KovaGPT() {
     if (!isSignedIn || !userKey) return;
     if (
       next === "voice" &&
-      (!composerVoiceEligible || inFlightRef.current || nextPromptRef.current)
+      (!composerVoiceEligible || hasActiveGeneration() || nextPromptRef.current)
     ) {
       toast.error("Finish the current message before starting voice chat.");
       return;
@@ -1726,9 +1733,13 @@ function KovaGPT() {
   }, [nextPromptScope]);
 
   const newChat = useCallback(() => {
+    setConversations((previous) =>
+      previous.filter(
+        (conversation) => !conversation.temporary || inFlightTargets.current.has(conversation.id),
+      ),
+    );
     freshChatContextRef.current = null;
     setFreshChatContext(null);
-    setConversations((previous) => previous.filter((conversation) => !conversation.temporary));
     setActiveId(null);
     setInput("");
     setAttachments([]);
@@ -1841,7 +1852,11 @@ function KovaGPT() {
       active.id,
       (retryActionEpochRef.current.get(active.id) ?? 0) + 1,
     );
-    setConversations(nextConversations);
+    const saved = nextConversations.find((conversation) => conversation.id === active.id);
+    if (saved)
+      setConversations((current) =>
+        current.map((conversation) => (conversation.id === active.id ? saved : conversation)),
+      );
     setTempChat(false);
     setTempChatContext("clean");
     toast.success("Chat saved to history", {
@@ -1881,7 +1896,11 @@ function KovaGPT() {
 
   useEffect(() => {
     const reloadImportedChats = () => {
-      setConversations(loadConversations(userKey));
+      const imported = loadConversations(userKey);
+      setConversations((current) => {
+        const running = current.filter((chat) => inFlightTargets.current.has(chat.id));
+        return [...running, ...imported.filter((chat) => !inFlightTargets.current.has(chat.id))];
+      });
       setActiveId(null);
       setEditingMessage(null);
     };
@@ -1889,7 +1908,8 @@ function KovaGPT() {
     return () => window.removeEventListener("kova:conversations-imported", reloadImportedChats);
   }, [setConversations, userKey]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Register before the hydrated shell can receive or replay keyboard input.
     // Own pending-palette Escape before Sidebar's document listener. Mounted
     // menus/dialogs and IME composition retain their existing key handling.
     const onPendingPaletteEscape = (event: KeyboardEvent) => {
@@ -1907,22 +1927,35 @@ function KovaGPT() {
       event.stopPropagation();
       setCommandOpen(false);
     };
+    const onPaletteShortcut = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        event.altKey ||
+        (!event.metaKey && !event.ctrlKey) ||
+        event.key.toLowerCase() !== "k"
+      )
+        return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.repeat) return;
+      if (commandOpen) setCommandOpen(false);
+      else openCommandPalette();
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
-      if ((event.metaKey || event.ctrlKey) && key === "k") {
-        event.preventDefault();
-        if (commandOpen) setCommandOpen(false);
-        else openCommandPalette();
-      }
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && key === "o") {
         event.preventDefault();
         startNewChat();
       }
     };
     window.addEventListener("keydown", onPendingPaletteEscape, true);
+    window.addEventListener("keydown", onPaletteShortcut, true);
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onPendingPaletteEscape, true);
+      window.removeEventListener("keydown", onPaletteShortcut, true);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [commandOpen, startNewChat, openCommandPalette]);
@@ -1982,7 +2015,13 @@ function KovaGPT() {
         return;
       }
       const trimmed = text.trim();
-      if (!principalReady || (!trimmed && atts.length === 0) || inFlightRef.current) return;
+      const nextConvId = retryConversationId ?? activeId ?? newId();
+      if (
+        !principalReady ||
+        (!trimmed && atts.length === 0) ||
+        inFlightTargets.current.has(nextConvId)
+      )
+        return;
       if (!canSendChatHistory(userKey)) {
         toast.error("Chat history is not ready for editing. Check the sync status.");
         return;
@@ -2031,13 +2070,12 @@ function KovaGPT() {
       const requestRetryGeneration = retryGenerationRef.current;
       const requestPrincipal = storagePrincipal;
       const isCurrentRequest = () =>
-        requestRetryGeneration === retryGenerationRef.current &&
+        inFlightTargets.current.get(nextConvId)?.controller === controller &&
         requestGeneration === storageGenerationRef.current &&
         requestPrincipal === storagePrincipalRef.current;
 
       if (_retryAttempt === 0 && !isSignedIn) guestPromptTurnsRef.current += 1;
 
-      const nextConvId = retryConversationId ?? activeId ?? newId();
       // Creating a chat is this request's own transition, not a stale-scope change.
       const requestScope = advanceNextPromptScope(nextPromptScopeRef.current, {
         ...nextPromptScopeRef.current,
@@ -2053,7 +2091,9 @@ function KovaGPT() {
       nextPromptScopeRef.current = requestScope;
       const isCurrentRetryScope = () =>
         nextPromptMountedRef.current &&
-        isCurrentRequest() &&
+        requestRetryGeneration === retryGenerationRef.current &&
+        requestGeneration === storageGenerationRef.current &&
+        requestPrincipal === storagePrincipalRef.current &&
         sameNextPromptScope(requestScope, nextPromptScopeRef.current);
       if (projectContext && projectSelection)
         setProjectSelection({ ...projectSelection, chat: nextConvId });
@@ -2158,11 +2198,7 @@ function KovaGPT() {
         clearedComposerRevision = composerRevisionRef.current;
       }
       const requestComposerRevision = composerRevisionRef.current;
-      setIsStreaming(true);
-      inFlightRef.current = true;
-
       const controller = new AbortController();
-      abortRef.current = controller;
       skipThinkingRef.current =
         quickAnswer || voiceRequest
           ? null
@@ -2170,13 +2206,14 @@ function KovaGPT() {
               if (
                 !isCurrentRequest() ||
                 controller.signal.aborted ||
-                inFlightTargetRef.current?.assistantMessageId !== assistantMsg.id
+                inFlightTargets.current.get(nextConvId)?.assistantMessageId !== assistantMsg.id
               )
                 return;
               skipThinkingRef.current = null;
               controller.abort(new DOMException(USER_STOP_REASON, "AbortError"));
               retryGenerationRef.current += 1;
-              inFlightRef.current = false;
+              inFlightTargets.current.delete(nextConvId);
+              refreshStreamingIds();
               void send(
                 text,
                 atts,
@@ -2215,7 +2252,7 @@ function KovaGPT() {
         pendingContent += chunk;
         if (assistantFrame === null) assistantFrame = requestAnimationFrame(flushAssistant);
       };
-      inFlightTargetRef.current = {
+      inFlightTargets.current.set(nextConvId, {
         controller,
         conversationId: nextConvId,
         assistantMessageId: assistantMsg.id,
@@ -2224,7 +2261,8 @@ function KovaGPT() {
           if (assistantFrame !== null) cancelAnimationFrame(assistantFrame);
           flushAssistant();
         },
-      };
+      });
+      refreshStreamingIds();
 
       const updateAssistantMessage = (update: (message: Message) => Message, touch = true) => {
         setConversations((prev) =>
@@ -2246,7 +2284,7 @@ function KovaGPT() {
 
       const cancelVoiceRequest = () => {
         // A close/Stop callback can abort only the generation this session owns.
-        const target = inFlightTargetRef.current;
+        const target = inFlightTargets.current.get(nextConvId);
         if (target?.controller !== controller) return;
         if (isCurrentRetryScope()) {
           stopComposerVoiceRequestRef.current();
@@ -2257,10 +2295,8 @@ function KovaGPT() {
         target.flushPendingContent();
         retryGenerationRef.current += 1;
         controller.abort(new DOMException(USER_STOP_REASON, "AbortError"));
-        if (abortRef.current === controller) abortRef.current = null;
-        inFlightTargetRef.current = null;
-        inFlightRef.current = false;
-        setIsStreaming(false);
+        inFlightTargets.current.delete(nextConvId);
+        refreshStreamingIds();
         setConversations((previous) =>
           previous.map((conversation) =>
             conversation.id === nextConvId
@@ -2405,6 +2441,7 @@ function KovaGPT() {
           if (assembledReply) setStreamAnnouncement("KovaGPT response complete");
         } else if (
           requestSucceeded &&
+          !tempChat &&
           userKey &&
           nextPromptMountedRef.current &&
           isCurrentRequest()
@@ -2423,7 +2460,8 @@ function KovaGPT() {
         }
       } catch (e: unknown) {
         if (!isCurrentRequest()) return;
-        updateNextPrompt(settleNextPrompt(nextPromptRef.current, assistantMsg.id, false));
+        if (isCurrentRetryScope())
+          updateNextPrompt(settleNextPrompt(nextPromptRef.current, assistantMsg.id, false));
         const browserErrorKind = transport?.cloudBrowserErrorKind(e);
         const addressReply = transport?.browserAddressReply(e);
         if (addressReply) {
@@ -2559,7 +2597,7 @@ function KovaGPT() {
                       if (
                         !isCurrentRetryScope() ||
                         activeIdRef.current !== nextConvId ||
-                        inFlightRef.current ||
+                        hasActiveGeneration() ||
                         retryTimerRef.current !== null
                       )
                         return;
@@ -2596,14 +2634,17 @@ function KovaGPT() {
             }
             if (voiceRequest && err.code === "message_window_limit" && isCurrentRetryScope())
               throw err;
-          } else {
+          } else if (!assembledReply.trim()) {
             updateAssistant(`\n\n_${detail}_`);
           }
         }
       } finally {
         voiceRequest?.signal.removeEventListener("abort", cancelVoiceRequest);
-        if (isCurrentRequest()) {
-          setIsStreaming(false);
+        if (inFlightTargets.current.get(nextConvId)?.controller === controller) {
+          if (assistantFrame !== null) cancelAnimationFrame(assistantFrame);
+          flushAssistant();
+          inFlightTargets.current.delete(nextConvId);
+          refreshStreamingIds();
           if (
             isCurrentRetryScope() &&
             composerRevisionRef.current === requestComposerRevision &&
@@ -2612,13 +2653,15 @@ function KovaGPT() {
             composerDraftRef.current.tool === (retryTool ?? null)
           )
             setSelectedTool(null);
-          if (abortRef.current === controller) abortRef.current = null;
-          if (inFlightTargetRef.current?.controller === controller)
-            inFlightTargetRef.current = null;
-          inFlightRef.current = false;
-          updateNextPrompt(
-            settleNextPrompt(nextPromptRef.current, assistantMsg.id, requestSucceeded),
-          );
+          if (isCurrentRetryScope())
+            updateNextPrompt(
+              settleNextPrompt(nextPromptRef.current, assistantMsg.id, requestSucceeded),
+            );
+          if (tempChat && activeIdRef.current !== nextConvId) {
+            setConversations((previous) =>
+              previous.filter((chat) => chat.id !== nextConvId || !chat.temporary),
+            );
+          }
         }
       }
       if (
@@ -2741,7 +2784,7 @@ function KovaGPT() {
 
   useEffect(() => {
     const next = nextPromptRef.current;
-    if (!next || next.status !== "ready" || isStreaming || inFlightRef.current) return;
+    if (!next || next.status !== "ready" || isStreaming || hasActiveGeneration()) return;
     if (
       !nextPromptMountedRef.current ||
       !principalReady ||
@@ -2775,6 +2818,15 @@ function KovaGPT() {
   }, [nextPrompt, isStreaming, principalReady, editingMessage, send, userKey, updateNextPrompt]);
 
   const stop = useCallback(() => {
+    const id = activeIdRef.current;
+    const target = id === null ? undefined : inFlightTargets.current.get(id);
+    if (!target || id === null) {
+      if (retryTimerRef.current !== null) {
+        retryGenerationRef.current += 1;
+        clearRetryTimer(retryTimerRef);
+      }
+      return;
+    }
     updateRequestNotice(null);
     updateNextPrompt(
       holdNextPrompt(
@@ -2783,19 +2835,15 @@ function KovaGPT() {
       ),
     );
     clearRetryTimer(retryTimerRef);
-    const target = inFlightTargetRef.current;
-    target?.flushPendingContent();
+    target.flushPendingContent();
     // Preflight work may not observe AbortSignal immediately. Invalidate the old
     // closure before exposing Retry so its catch/finally cannot clear a replacement.
     retryGenerationRef.current += 1;
-    target?.controller.abort(new DOMException(USER_STOP_REASON, "AbortError"));
-    abortRef.current = null;
-    inFlightTargetRef.current = null;
-    inFlightRef.current = false;
-    setIsStreaming(false);
+    target.controller.abort(new DOMException(USER_STOP_REASON, "AbortError"));
+    inFlightTargets.current.delete(id);
+    refreshStreamingIds();
     if (!composerDraftRef.current.text && !composerDraftRef.current.attachments.length)
       setSelectedTool(null);
-    if (!target) return;
     setConversations((previous) =>
       previous.map((conversation) => {
         if (conversation.id !== target.conversationId) return conversation;
@@ -2805,7 +2853,13 @@ function KovaGPT() {
         };
       }),
     );
-  }, [setConversations, updateNextPrompt, updateRequestNotice, setSelectedTool]);
+  }, [
+    setConversations,
+    updateNextPrompt,
+    updateRequestNotice,
+    setSelectedTool,
+    refreshStreamingIds,
+  ]);
 
   stopComposerVoiceRequestRef.current = stop;
   const submitComposerVoiceTurn = async (
@@ -2829,7 +2883,7 @@ function KovaGPT() {
         sameNextPromptScope(session.scope, nextPromptScopeRef.current) &&
         !signal.aborted,
       );
-    if (!composerVoiceEligible || !isCurrent() || inFlightRef.current || nextPromptRef.current)
+    if (!composerVoiceEligible || !isCurrent() || hasActiveGeneration() || nextPromptRef.current)
       throw new Error("voice_turn_cancelled");
     let submitTurn = send;
     // Voice can open while another tab owns the history writer. Acquire the
@@ -2840,7 +2894,7 @@ function KovaGPT() {
       if (!isCurrent()) throw new DOMException("Voice turn cancelled", "AbortError");
       if (!ready) throw new Error("voice_history_unavailable");
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
-      if (!isCurrent() || inFlightRef.current || nextPromptRef.current)
+      if (!isCurrent() || hasActiveGeneration() || nextPromptRef.current)
         throw new DOMException("Voice turn cancelled", "AbortError");
       if (!canSendChatHistory(userKey)) throw new Error("voice_history_unavailable");
       submitTurn = currentComposerSendRef.current;
@@ -2971,7 +3025,7 @@ function KovaGPT() {
         return;
       if (restore) {
         if (
-          inFlightRef.current ||
+          hasActiveGeneration() ||
           retryTimerRef.current !== null ||
           editingMessage ||
           composerDraftRef.current.text ||
@@ -3014,7 +3068,7 @@ function KovaGPT() {
   const canAskAboutAttachment =
     !isStreaming && isSignedIn && principalReady && historyReady && !editingMessage;
   const askAboutAttachment = (prompt: string, attachment: PendingAttachment) => {
-    if (inFlightRef.current || !canAskAboutAttachment) return false;
+    if (hasActiveGeneration() || !canAskAboutAttachment) return false;
     void send(
       prompt,
       [attachment],
@@ -3029,7 +3083,7 @@ function KovaGPT() {
       undefined,
       { preserveDraft: true },
     );
-    return inFlightRef.current;
+    return hasActiveGeneration();
   };
 
   const renderTranscriptMessage: TranscriptMessageRenderer = (m, i, ChatMessage, onBranch) => {
@@ -3124,7 +3178,7 @@ function KovaGPT() {
           isLastAssistant && !isStreaming && isSignedIn && principalReady && historyReady
             ? (prompt) => {
                 if (
-                  inFlightRef.current ||
+                  hasActiveGeneration() ||
                   editingMessage ||
                   activeIdRef.current !== active.id ||
                   !sameNextPromptScope(nextPromptScope, nextPromptScopeRef.current) ||
@@ -3145,7 +3199,7 @@ function KovaGPT() {
                   undefined,
                   { preserveDraft: true },
                 );
-                return inFlightRef.current;
+                return hasActiveGeneration();
               }
             : undefined
         }
@@ -3441,7 +3495,7 @@ function KovaGPT() {
                   : null
             }
             streaming={isStreaming}
-            inFlight={inFlightRef}
+            inFlight={activeInFlight}
             occupied={Boolean(
               activeId !== null ||
               tempChat ||
@@ -3501,6 +3555,7 @@ function KovaGPT() {
       <Sidebar
         conversations={historyConversations}
         trackBackgroundReplies={principalReady}
+        streamingChatIds={streamingChatIds}
         activeId={activeId}
         onSelect={setActiveId}
         onNew={startNewChat}
@@ -3584,6 +3639,9 @@ function KovaGPT() {
           }
         />
         {desktopToolbar}
+        {isLoaded && isSignedIn && userKey && (
+          <UsageAlerts key={userKey} ownerId={userKey} activity={streamingChatIds.size} />
+        )}
 
         {tempChat && chatStarted ? (
           <p
@@ -3804,10 +3862,7 @@ function KovaGPT() {
               pendingDraftLoadRef.current = null;
               storageGenerationRef.current += 1;
               updateNextPrompt(null);
-              abortRef.current?.abort();
-              abortRef.current = null;
-              inFlightTargetRef.current = null;
-              inFlightRef.current = false;
+              abortAllGenerations();
               clearRetryTimer(retryTimerRef);
               // A same-principal local reset should remain usable with a clean,
               // empty workspace. The incremented generation rejects every
@@ -3822,7 +3877,6 @@ function KovaGPT() {
               setCommandOpen(false);
               setCommandQuery("");
               setEditingMessage(null);
-              setIsStreaming(false);
             }}
             onOpenHelp={openHelp}
             initialTab={settingsTab}
