@@ -83,6 +83,8 @@ for (const theme of ["light", "dark"] as const) {
   test(`Library menus keep filters, sorting and nested focus in ${theme}`, async ({
     page,
   }, info) => {
+    // This journey also repeats search and filtering after resizing to tablet width.
+    test.setTimeout(60_000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await coreFixture(page, theme, "free", { preserveStorageOnReload: true });
@@ -160,20 +162,57 @@ for (const theme of ["light", "dark"] as const) {
     await choose(page, date, "Any time");
     await page.keyboard.press("Escape");
     await expect(rows).toHaveCount(4);
+
+    const search = page.getByPlaceholder("Search Library", { exact: true });
+    const list = page.getByRole("button", { name: "List view", exact: true });
+    const grid = page.getByRole("button", { name: "Grid view", exact: true });
+    const cards = page.locator(".kova-file-card");
+    const verifyLibraryView = async () => {
+      await search.fill("Release notes");
+      await expect(rows).toHaveCount(1);
+      await expect(rows.first()).toContainText("Release notes");
+      await grid.click();
+      await expect(grid).toHaveAttribute("aria-pressed", "true");
+      await expect(cards).toHaveCount(1);
+      await expect(cards.first()).toContainText("Release notes");
+      await list.click();
+      await expect(list).toHaveAttribute("aria-pressed", "true");
+      await expect(rows).toHaveCount(1);
+      await search.clear();
+      await expect(rows).toHaveCount(4);
+    };
+    await verifyLibraryView();
+    if (page.viewportSize()!.width < 1024) {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await verifyLibraryView();
+      await choose(page, sort, "Size");
+      await expect(sort).toContainText("Size");
+      await filters.click();
+      await choose(page, source, "Manual");
+      await choose(page, date, "Last 90 days");
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect(filters).toBeFocused();
+      await expect(rows).toHaveCount(2);
+    }
     expect(errors).toEqual([]);
   });
 
   test(`Settings menus keep response and workspace preferences in ${theme}`, async ({
     page,
   }, info) => {
+    test.setTimeout(60_000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await coreFixture(page, theme, "free", { preserveStorageOnReload: true });
-    await page.goto("/settings/responses");
+    await page.goto("/settings/responses", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     const settings = page.locator(".kova-settings-dialog");
     const format = settings.getByRole("combobox", { name: "Format", exact: true });
     const tone = settings.getByRole("combobox", { name: "Tone", exact: true });
+    const ratio = settings.getByRole("combobox", { name: "Default image ratio", exact: true });
+    await expect(ratio).toContainText("Square (1:1)");
+    await choose(page, ratio, "Widescreen (16:9)");
     await expect(format).toContainText("Automatic");
     await dismissWithKeyboard(page, format);
     await format.press("ArrowDown");
@@ -232,10 +271,11 @@ for (const theme of ["light", "dark"] as const) {
     });
     await page.keyboard.press("Escape");
     await expect(artifact).toBeFocused();
-    await page.goto("/settings/responses");
+    await page.goto("/settings/responses", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     await expect(format).toContainText("Plain text");
     await expect(tone).toContainText("Formal");
+    await expect(ratio).toContainText("Widescreen (16:9)");
     await expect(artifact).toContainText("Split view");
     await expect(
       settings.getByRole("combobox", { name: "Project defaults", exact: true }),

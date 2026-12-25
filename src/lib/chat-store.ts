@@ -1,3 +1,4 @@
+import { compactGeneratedImageForChatHistory } from "./multimodal/image-size-policy.mjs";
 import { normalizeVoiceAcknowledgment } from "./voice/acknowledgment-transcript.mjs";
 import type { PendingAttachment } from "@/components/ChatInput";
 import type { ConsumerModelId } from "./consumer-model-selection.mjs";
@@ -240,7 +241,10 @@ export function markAssistantStopped(messages: Message[], assistantMessageId: st
 /** Only content is replayed; attribution IDs and other response metadata stay private. */
 export function chatRequestMessages(previous: Message[], latest: Message) {
   return [
-    ...previous.map(({ role, content }) => ({ role, content })),
+    ...previous.map(({ role, content }) => ({
+      role,
+      content: role === "assistant" ? compactGeneratedImageForChatHistory(content) : content,
+    })),
     { role: latest.role, content: latest.content, attachments: latest.attachments },
   ];
 }

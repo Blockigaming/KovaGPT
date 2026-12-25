@@ -111,6 +111,7 @@ test("guest auth dialog visual baseline", async ({ page }, testInfo) => {
     name: "Continue with Google",
   });
   await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCSS("border-top-width", "0px");
   await expect(email).toBeFocused();
   await expect(googleButton).toBeEnabled({ timeout: 15_000 });
   await expect(googleButton).toHaveAttribute("aria-busy", "false");

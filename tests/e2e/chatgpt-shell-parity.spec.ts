@@ -239,6 +239,9 @@ test.describe("ChatGPT-like Kova conversation shell", () => {
         } else {
           await expectAuthenticatedDesktopReady(page);
         }
+        const sidebar = await revealSidebar(page);
+        await expect(sidebar.getByRole("link", { name: "Library", exact: true })).toBeVisible();
+        await expect(sidebar.locator('a[href="/inbox"], a[href="/images"]')).toHaveCount(0);
       }
     }
     expect(mockedBackendOrigins.size).toBe(1);

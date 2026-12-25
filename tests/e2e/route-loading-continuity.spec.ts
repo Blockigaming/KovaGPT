@@ -280,7 +280,19 @@ for (const theme of ["light", "dark"] as const) {
           const toggle = group.locator(".kova-footer-group-toggle");
           if (await toggle.isVisible()) await toggle.click();
         }
-        await link.click();
+        const overviewLinkIsHidden =
+          destination.path === "/overview" &&
+          (await page.evaluate(
+            (query) => window.matchMedia(query).matches,
+            "(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
+          ));
+        if (overviewLinkIsHidden) {
+          await expect(link).toBeAttached();
+          await expect(link).toBeHidden();
+          await link.evaluate((element: HTMLAnchorElement) => element.click());
+        } else {
+          await link.click();
+        }
         await expect.poll(() => requests).toBeGreaterThan(0);
         const pending = page.locator(`[data-kova-loading-destination="${destination.path}"]`);
         await expect(pending).toBeVisible();

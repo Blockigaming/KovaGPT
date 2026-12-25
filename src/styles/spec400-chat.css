@@ -41,7 +41,7 @@
       .spec400-composer:not(
         :has(
           .spec400-composer-input[data-multiline="true"],
-          .spec400-attachment-chip,
+          .spec400-attachment-chip:not([data-kind="image"]),
           .spec400-plugin-tokens,
           .spec400-selected-tool
         )
@@ -1500,6 +1500,13 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 }
 
 @media (min-width: 1024px) {
+  .kova-chat-main:has(
+      > .spec400-chat-workspace > .kova-attachment-preview-dock > [data-state="open"]
+    )
+    > [data-home-preview-toolbar] {
+    display: none;
+  }
+
   .spec400-chat-workspace:has(> .kova-attachment-preview-dock > [data-state="open"]) {
     display: grid;
     grid-template-rows: minmax(0, 1fr);
@@ -1801,6 +1808,47 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   .spec400-chat-workspace:has(> .kova-attachment-preview-dock > [data-state="open"])
     > .kova-attachment-preview-divider {
     display: block;
+    position: relative;
+    border: 0;
+  }
+
+  .kova-attachment-preview-divider::before {
+    position: absolute;
+    inset: 0 auto 0 50%;
+    width: 1px;
+    background: var(--border);
+    content: "";
+    pointer-events: none;
+  }
+
+  /* Keep the original home composer layout and enough room for every control. */
+  .spec400-chat-workspace:has(
+    > .kova-attachment-preview-dock > [data-composer-preview][data-state="open"]
+  ) {
+    grid-template-columns:
+      clamp(
+        min(420px, 60%),
+        calc(var(--attachment-chat-percent, 50%) - 5px),
+        calc(100% - min(260px, 35%) - 10px)
+      )
+      10px
+      minmax(0, 1fr) !important;
+  }
+
+  .spec400-chat-workspace:has(
+      > .kova-attachment-preview-dock > [data-composer-preview][data-state="open"]
+    )
+    .kova-composer-tray {
+    margin-inline: 0;
+    padding-inline: 0;
+    gap: 4px;
+  }
+
+  .spec400-chat-workspace:has(
+      > .kova-attachment-preview-dock > [data-composer-preview][data-state="open"]
+    )
+    .kova-composer-tray-action {
+    padding-inline: 8px;
   }
 
   .spec400-chat-workspace:has(> .kova-attachment-preview-dock > [data-state="open"])

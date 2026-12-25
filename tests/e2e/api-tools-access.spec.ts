@@ -39,3 +39,62 @@ test("attachment menu stays focused on attachments and image creation without in
   await expect(page.getByRole("button", { name: "Attach", exact: true })).toBeFocused();
   await expect(input).toHaveValue("Keep this unsent draft.");
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`legacy Images redirects and creation stays in chat in ${theme} mode`, async ({ page }) => {
+    await fixture(page, theme, true);
+    const generationRequests: string[] = [];
+    await page.route("**/api/generate-image", (route) => {
+      generationRequests.push(route.request().method());
+      return route.fulfill({ json: {} });
+    });
+
+    await page.goto("/images");
+    await waitForKovaHydration(page);
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    await expect(page.getByRole("heading", { name: "Previous images" })).toHaveCount(0);
+    const menu = await openComposerAddMenu(page);
+    await menu.getByRole("button", { name: "Create an image", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove Create Image" })).toBeVisible();
+    expect(generationRequests).toEqual([]);
+  });
+}
+
+test("image completion in chat keeps focus on a newer unsent draft", async ({ page }) => {
+  await fixture(page, "dark", true);
+  let complete!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    complete = resolve;
+  });
+  let requestTool: unknown;
+  await page.route("**/api/chat", async (route) => {
+    requestTool = route.request().postDataJSON().clientTool;
+    await waiting;
+    await route.fulfill({
+      contentType: "text/event-stream",
+      body: [
+        'data: {"choices":[{"delta":{"content":"Synthetic image response"}}]}',
+        "data: [DONE]",
+        "",
+      ].join("\n\n"),
+    });
+  });
+
+  await page.goto("/?compose=image");
+  await waitForKovaHydration(page);
+  await expect(page.getByRole("button", { name: "Remove Create Image" })).toBeVisible();
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await input.fill("Draw a blue circle");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  try {
+    await expect.poll(() => requestTool).toBe("image");
+    await input.fill("Keep this newer draft");
+    await expect(input).toBeFocused();
+  } finally {
+    complete();
+  }
+  await expect(page.getByText("Synthetic image response", { exact: true })).toBeVisible();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("Keep this newer draft");
+});

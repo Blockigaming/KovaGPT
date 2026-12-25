@@ -259,9 +259,10 @@ for (const { width, height, textSize } of typographyCases) {
       // Establish the non-hover state before checking its hidden detail.
       await header.hover();
       await expect(hoverDetail).toBeHidden();
-      if (width === 1440) {
+      if (width >= 1024) {
         await preview.getByRole("button", { name: "Responsive preview", exact: true }).hover();
         await expect(hoverDetail).toBeVisible();
+        await expect(hoverDetail).toHaveCSS("border-width", "0px");
         await header.hover();
         await expect(hoverDetail).toBeHidden();
       }
@@ -274,9 +275,9 @@ for (const { width, height, textSize } of typographyCases) {
         await fullImage.press("Enter");
         await expect(page.getByRole("dialog")).toHaveCount(1);
       }
-      const zoom = imageView.getByRole("button", { name: "Zoom image" });
-      await zoom.click();
-      await expect(zoom).toHaveAttribute("aria-pressed", "true");
+      const zoom = imageView.getByLabel("Image zoom");
+      await zoom.selectOption("200");
+      await expect(zoom).toHaveValue("200");
       await expect
         .poll(() =>
           imageView
@@ -284,12 +285,12 @@ for (const { width, height, textSize } of typographyCases) {
             .evaluate((element) => element.scrollWidth - element.clientWidth),
         )
         .toBeGreaterThan(0);
-      await zoom.click();
-      await expect(zoom).toHaveAttribute("aria-pressed", "false");
+      await zoom.selectOption("fit");
+      await expect(zoom).toHaveValue("fit");
       if (width < 768) {
         await expect.poll(async () => (await imageView.boundingBox())?.width).toBe(width);
       }
-      await imageView.getByRole("button", { name: "Close", exact: true }).click();
+      await imageView.getByRole("button", { name: "Close image preview", exact: true }).click();
       await expect(openImage).toBeFocused();
 
       expect(await html.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);

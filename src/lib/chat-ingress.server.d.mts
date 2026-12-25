@@ -74,6 +74,7 @@ export type NormalizedChatPayload = {
   voice?: true;
   temporaryContext?: "clean" | "personalized";
   clientTool?: ChatClientTool;
+  imageAspectRatio?: Exclude<import("./multimodal/image-size-policy.mjs").ImageShape, "custom">;
   connectorId?: string;
   connectorIds?: string[];
 };

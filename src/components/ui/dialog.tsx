@@ -14,7 +14,7 @@ function Dialog({
   modal,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root> & {
-  attachmentPreview?: boolean | "fullscreen" | "library";
+  attachmentPreview?: boolean | "fullscreen" | "library" | "composer" | "workspace-full";
   sourcePreview?: boolean;
 }) {
   const dock = useAttachmentPreviewDock(
@@ -58,7 +58,7 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<
 > {
   constrainToViewport?: boolean;
   closeLabel?: string;
-  attachmentPreview?: boolean | "fullscreen" | "library";
+  attachmentPreview?: boolean | "fullscreen" | "library" | "composer" | "workspace-full";
   sourcePreview?: boolean;
 }
 
@@ -91,6 +91,8 @@ const DialogContent = React.forwardRef<
           data-slot="dialog-content"
           data-ui-reference="chatgpt.dialog.centered"
           data-kova-dialog-surface={constrainToViewport && !attachmentPreview ? "" : undefined}
+          data-composer-preview={attachmentPreview === "composer" ? "" : undefined}
+          data-expanded-preview={attachmentPreview === "workspace-full" ? "" : undefined}
           data-source-preview={sourcePreview ? (panel ? "docked" : "full") : undefined}
           data-attachment-preview={
             attachmentPreview
@@ -103,7 +105,7 @@ const DialogContent = React.forwardRef<
           }
           ref={ref}
           className={cn(
-            "font-[family-name:var(--font-ui)] fixed left-1/2 top-1/2 z-50 flex min-w-0 w-[calc(100%-2rem)] max-w-[450px] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-[var(--kova-radius-panel)] border border-border bg-popover p-5 text-popover-foreground shadow-[var(--shadow-floating)] duration-[var(--kova-motion-standard)] ease-[var(--kova-ease)] [overflow-wrap:anywhere] data-[state=closed]:pointer-events-none",
+            "font-[family-name:var(--font-ui)] fixed left-1/2 top-1/2 z-50 flex min-w-0 w-[calc(100%-2rem)] max-w-[450px] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-[var(--kova-radius-panel)] border-0 bg-popover p-5 text-popover-foreground shadow-[var(--shadow-floating)] duration-[var(--kova-motion-standard)] ease-[var(--kova-ease)] [overflow-wrap:anywhere] data-[state=closed]:pointer-events-none",
             "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
             "max-h-[calc(100vh-2rem)] overflow-y-auto overscroll-contain supports-[height:100dvh]:max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-2rem)]",
             className,

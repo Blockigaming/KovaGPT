@@ -38,6 +38,17 @@ async function fileFixture(page: Page, theme: "light" | "dark") {
         (candidate) => candidate.id === url.searchParams.get("id"),
       );
       details.push(url.search);
+      if (item && url.searchParams.get("history") === "1")
+        return route.fulfill({
+          json: {
+            supported: true,
+            versions: [
+              { revision: 2, current: true, created_at: "2026-12-20T00:00:00Z" },
+              { revision: 1, current: false, created_at: "2026-12-19T00:00:00Z" },
+            ],
+          },
+        });
+
       return route.fulfill({
         status: item ? 200 : 404,
         json: item ?? { error: "Item unavailable" },
@@ -101,7 +112,7 @@ for (const theme of ["light", "dark"] as const) {
     expect(mutations).toEqual([]);
   });
 
-  test(`One click previews text files as numbered inert text in ${theme}`, async ({
+  test(`One click previews text files as continuous inert text in ${theme}`, async ({
     page,
   }, testInfo) => {
     const { mutations } = await fileFixture(page, theme);
@@ -114,20 +125,41 @@ for (const theme of ["light", "dark"] as const) {
       .click();
     const preview = page.getByRole("dialog", { name: logItem.title, exact: true });
     await expect(preview.locator('[data-file-preview-kind="text"]')).toBeVisible();
-    await expect(preview.locator(".typed-file-lines li")).toHaveCount(3);
-    await expect(preview.locator(".typed-file-lines li").nth(2)).toContainText(
+    await expect(preview.locator(".kova-reference-continuous-text")).toBeVisible();
+    await expect(preview.locator(".kova-reference-continuous-text")).toContainText(
       "<script>neverExecute()</script>",
     );
-    await expect(preview.locator(".typed-file-lines script")).toHaveCount(0);
+    await expect(preview.locator(".kova-reference-continuous-text script")).toHaveCount(0);
     const bounds = (await preview.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.y).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
+    await preview.getByLabel("File options").click();
+    await preview.getByRole("button", { name: "File info" }).click();
+    await expect(preview.getByText(/text\/plain/)).toBeVisible();
+    await preview.getByRole("button", { name: "Version history" }).click();
+    await expect(preview.getByText(/Version 2 \(current\)/)).toBeVisible();
+    await expect(preview.getByText(/Version 1/)).toBeVisible();
+    await preview.getByRole("button", { name: "Add to Favorites" }).click();
+    await expect(preview.getByRole("button", { name: "Remove from Favorites" })).toBeVisible();
+    await preview.getByRole("button", { name: "Remove from Favorites" }).click();
+    await expect(preview.getByRole("button", { name: "Add to Favorites" })).toBeVisible();
     const wrap = preview.getByRole("checkbox", { name: "Wrap lines", exact: true });
+    // Expanded details and history can require scrolling inside the short menu.
+    await wrap.scrollIntoViewIfNeeded();
     await expect(wrap).toBeInViewport();
+    await wrap.uncheck();
+    await expect(preview.locator(".kova-reference-continuous-text")).not.toHaveAttribute(
+      "data-wrap",
+      "true",
+    );
     await wrap.check();
-    await expect(preview.locator(".typed-file-lines")).toHaveAttribute("data-wrap", "true");
+    await expect(preview.locator(".kova-reference-continuous-text")).toHaveAttribute(
+      "data-wrap",
+      "true",
+    );
+    await preview.getByLabel("File options").click();
     await page.screenshot({ path: testInfo.outputPath(`text-preview-${theme}.png`) });
     const close = preview.getByRole("button", { name: "Close preview", exact: true });
     await expect(close).toHaveCount(1);

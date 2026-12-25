@@ -34,7 +34,7 @@ import {
 import { sameReviewedMemoryConversation } from "@/lib/reviewed-memory-conversation.mjs";
 import { appendFollowupToDraft } from "@/lib/response-followups.mjs";
 import type { ResultDescriptor } from "@/components/ArtifactEditor";
-import { splitGenerativeContent } from "@/lib/generative-ui.mjs";
+import { firstWidgetCanvasResult, widgetCanvasResult } from "@/lib/generative-ui.mjs";
 import type { ComposerVoiceTurn, VoiceTurnEvents } from "@/lib/composer-voice-turn";
 import { loadChatHistoryDevice } from "@/lib/chat-history-idb.mjs";
 
@@ -627,18 +627,19 @@ function KovaGPT() {
   }, []);
   const [settingsPrincipal, setSettingsPrincipal] = useState<string | null>(null);
   const settingsReady = isLoaded && settingsPrincipal === storagePrincipal;
-  const linkedSettingsSection = Route.useSearch({ select: (search) => search.settings });
+  const { compose, settings: linkedSettingsSection } = Route.useSearch();
   useEffect(() => {
-    if (!settingsReady || !linkedSettingsSection) return;
+    if (!settingsReady || (!compose && !linkedSettingsSection)) return;
     void navigate({
       to: "/",
       replace: true,
       hash: true,
       resetScroll: false,
-      search: (search) => ({ ...search, settings: undefined }),
+      search: (search) => ({ ...search, compose: undefined, settings: undefined }),
     });
-    openSettings(settingsTabForSection(linkedSettingsSection));
-  }, [linkedSettingsSection, navigate, openSettings, settingsReady]);
+    if (compose === "image") setSelectedTool("image");
+    if (linkedSettingsSection) openSettings(settingsTabForSection(linkedSettingsSection));
+  }, [compose, linkedSettingsSection, navigate, openSettings, setSelectedTool, settingsReady]);
   const [signupPromptOpen, setSignupPromptOpen] = useState(false);
   const [signupPromptShown, setSignupPromptShown] = useState(false);
   const [limitDialog, setLimitDialog] = useState<{
@@ -761,6 +762,35 @@ function KovaGPT() {
   const readingPositionsRef = useRef(new Map<string, TranscriptReadingAnchor>());
   const [resultTab, setResultTab] = useState<"conversation" | "result">("conversation");
   const workspaceRef = useRef<HTMLDivElement>(null);
+  const [attachmentDockOpen, setAttachmentDockOpen] = useState(false);
+  const [compactAttachmentWidth, setCompactAttachmentWidth] = useState(false);
+  const [previewNavigationOverride, setPreviewNavigationOverride] = useState(false);
+  useLayoutEffect(() => {
+    const dock = workspaceRef.current?.querySelector("#chat-attachment-preview-dock");
+    if (!dock) return;
+    const media = window.matchMedia("(min-width:1024px) and (max-width:1199px)");
+    const update = () => {
+      const open = Boolean(dock.querySelector(":scope > [data-state='open']"));
+      setAttachmentDockOpen(open);
+      setCompactAttachmentWidth(media.matches);
+      if (!open) setPreviewNavigationOverride(false);
+    };
+    const observer = new MutationObserver(update);
+    observer.observe(dock, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-state"],
+    });
+    media.addEventListener("change", update);
+    update();
+    return () => {
+      observer.disconnect();
+      media.removeEventListener("change", update);
+    };
+  }, [principalReady, isLoaded]);
+  const compactPreviewSidebar =
+    attachmentDockOpen && compactAttachmentWidth && !previewNavigationOverride;
   const responseDraftUrl = typeof window === "undefined" ? undefined : window.location.href;
   const responseDraftGeneration = storageGenerationRef.current;
   // Draft actions never dispatch. The caller focuses only after its popup closes.
@@ -798,7 +828,7 @@ function KovaGPT() {
   const openAttachmentSidebar = () => {
     if (!window.matchMedia(SIDEBAR_DRAWER_QUERY).matches) setSidebarOpen(true);
   };
-  const [attachmentPaneRatio, setAttachmentPaneRatio] = useState(0.4);
+  const [attachmentPaneRatio, setAttachmentPaneRatio] = useState(0.38);
   const resizeAttachmentPane = (next: number) =>
     setAttachmentPaneRatio(Math.max(0.3, Math.min(0.7, next)));
   const wideResult = workspaceWidth >= 1000;
@@ -1451,21 +1481,8 @@ function KovaGPT() {
       return;
     }
     if (resultRef.current || resultDraftsRef.current.has(scope)) return;
-    const parts = splitGenerativeContent(latest.content);
-    const index = parts.findIndex((part) => part.kind === "widget");
-    const part = parts[index];
-    if (part?.kind !== "widget") return;
-    openResultRef.current({
-      title: part.widget.title,
-      initialContent: JSON.stringify(part.widget, null, 2),
-      kind: "writing",
-      initialMode: "edit",
-      widget: part.widget,
-      canvasSourceKey: `${latest.id}:${index}:${part.source}`,
-      chatId: null,
-      messageId: null,
-      projectId: null,
-    });
+    const widgetResult = firstWidgetCanvasResult(latest);
+    if (widgetResult) openResultRef.current(widgetResult);
   }, [active, activeId, isStreaming, principalReady, storagePrincipal]);
   const [reviewedMemoryTarget, setReviewedMemoryTarget] = useState<{
     ownerId: string;
@@ -1778,6 +1795,8 @@ function KovaGPT() {
       setTempChatConfirmed(true);
       window.setTimeout(() => setTempChatConfirmed(false), 1400);
       toast.success("Temporary chat on", {
+        className: "pointer-events-none!",
+        closeButton: false,
         description:
           context === "personalized"
             ? "No history or new memory. Your enabled context and connected apps may be used."
@@ -1805,6 +1824,8 @@ function KovaGPT() {
       setTempChat(enabled);
       setTempChatContext("clean");
       toast.message("Temporary chat off", {
+        className: "pointer-events-none!",
+        closeButton: false,
         description: settings.rememberAcross
           ? "New chats save on this device and may use saved memory."
           : "New chats save on this device. Saved memory stays off.",
@@ -3063,20 +3084,7 @@ function KovaGPT() {
         }
         onOpenResult={openResult}
         onOpenCanvas={(widget, trigger, sourceKey) =>
-          openResult(
-            {
-              title: widget.title,
-              initialContent: JSON.stringify(widget, null, 2),
-              kind: "writing",
-              initialMode: "edit",
-              widget,
-              canvasSourceKey: sourceKey,
-              chatId: null,
-              messageId: null,
-              projectId: null,
-            },
-            trigger,
-          )
+          openResult(widgetCanvasResult(widget, sourceKey), trigger)
         }
         temporary={Boolean(active.temporary)}
         onReplaceContent={
@@ -3390,7 +3398,7 @@ function KovaGPT() {
         fallback={<div aria-hidden="true" className="kova-desktop-topbar hidden lg:block" />}
       >
         <DesktopChatToolbar
-          sidebarOpen={sidebarOpen}
+          sidebarOpen={sidebarOpen && !compactPreviewSidebar}
           isSignedIn={isSignedIn}
           isLoaded={isLoaded}
           chatStarted={chatStarted}
@@ -3416,7 +3424,7 @@ function KovaGPT() {
       </Suspense>
     ) : null;
 
-  const showSidebar = sidebarOpen && !(sidebarIsDrawer && settingsOpen);
+  const showSidebar = sidebarOpen && !compactPreviewSidebar && !(sidebarIsDrawer && settingsOpen);
   return (
     <div
       data-sidebar-ready={sidebarReady && principalReady}
@@ -3520,10 +3528,16 @@ function KovaGPT() {
         workspaceSearchOpen={commandOpen}
         onExpand={() => {
           readingAnchorControllerRef.current?.capture();
+          if (compactPreviewSidebar) setPreviewNavigationOverride(true);
           setSidebarOpen(true);
         }}
         onToggle={() => {
           readingAnchorControllerRef.current?.capture();
+          if (compactPreviewSidebar) {
+            setPreviewNavigationOverride(true);
+            setSidebarOpen(true);
+            return;
+          }
           setSidebarOpen((v) => !v);
         }}
         onOpenSettings={openSettings}
@@ -3583,7 +3597,7 @@ function KovaGPT() {
               : undefined
           }
         />
-        {desktopToolbar}
+        {(!attachmentDockOpen || !chatStarted) && desktopToolbar}
 
         {tempChat && chatStarted ? (
           <p
@@ -3625,6 +3639,7 @@ function KovaGPT() {
           style={
             {
               "--attachment-chat-width": `${attachmentPaneRatio}fr`,
+              "--attachment-chat-percent": `${attachmentPaneRatio * 100}%`,
               "--attachment-preview-width": `${1 - attachmentPaneRatio}fr`,
               ...(result && wideResult
                 ? {
@@ -3667,6 +3682,7 @@ function KovaGPT() {
             role={result && !wideResult ? "tabpanel" : "region"}
             aria-labelledby={result && !wideResult ? "conversation-tab" : undefined}
           >
+            {attachmentDockOpen && chatStarted && desktopToolbar}
             {!showEmptyChat && active && (
               <Suspense fallback={<ChatLoadingIndicator transcript />}>
                 <ActiveChatTranscript
@@ -3780,6 +3796,7 @@ function KovaGPT() {
               className="spec400-pane-divider kova-attachment-preview-divider"
               workspaceRef={workspaceRef}
               paneRatio={attachmentPaneRatio}
+              useRenderedRatio
               minimum={30}
               maximum={70}
               setLayoutRatio={resizeAttachmentPane}

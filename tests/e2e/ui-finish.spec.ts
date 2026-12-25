@@ -2,7 +2,14 @@ import { test, expect } from "@playwright/test";
 import { fixture, owner, chatA, planUsageFixture } from "./actual-app-fixture";
 import { resolveFixtureFunctionName } from "./server-function-fixture";
 import { waitForKovaHydration } from "./hydration";
-import { composerResourceTrigger, usesSidebarDrawer } from "./current-ui";
+import {
+  chooseSettingsSection,
+  composerResourceTrigger,
+  dismissMobileSidebar,
+  openComposerAddMenu,
+  openCurrentSettings,
+  usesSidebarDrawer,
+} from "./current-ui";
 import { CHAT_USAGE_WINDOWS } from "../../src/lib/plan-usage-policy.mjs";
 
 test("a signed-out visitor must choose login or signup", async ({ page }) => {
@@ -77,6 +84,8 @@ test("sidebar resizes, customizes, scrolls and matches account popup insets", as
   await sidebar.getByRole("button", { name: "Customize sidebar", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Customize sidebar" });
   await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCSS("border-width", "0px");
+  await expect(dialog.getByRole("switch", { name: "Inbox", exact: true })).toHaveCount(0);
   await dialog.getByLabel("Search position").selectOption("navigation");
   await expect(dialog.getByRole("switch", { name: "Images", exact: true })).toHaveCount(0);
   await dialog.getByRole("switch", { name: "Projects", exact: true }).click();
@@ -181,14 +190,57 @@ for (const tier of ["free", "plus", "pro"] as const)
       fullPage: true,
     });
   });
+test("five image ratios are available in Settings and the selection reaches chat", async ({
+  page,
+}) => {
+  await fixture(page, "dark", true);
+  let requestBody: { clientTool?: unknown; imageAspectRatio?: unknown } | undefined;
+  await page.route("**/api/chat", (route) => {
+    requestBody = route.request().postDataJSON();
+    return route.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"choices":[{"delta":{"content":"Synthetic image response"}}]}\n\ndata: [DONE]\n\n',
+    });
+  });
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  await openCurrentSettings(page);
+  const settings = await chooseSettingsSection(page, "General");
+  const shape = settings.getByRole("combobox", { name: "Default image ratio", exact: true });
+  await expect(shape).toHaveText("Square (1:1)");
+  await shape.click();
+  for (const name of [
+    "Square (1:1)",
+    "Landscape (3:2)",
+    "Portrait (2:3)",
+    "Widescreen (16:9)",
+    "Story (9:16)",
+  ])
+    await expect(page.getByRole("option", { name, exact: true })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Custom dimensions" })).toHaveCount(0);
+  await page.getByRole("option", { name: "Widescreen (16:9)", exact: true }).click();
+  await expect(shape).toHaveText("Widescreen (16:9)");
+  await settings.getByRole("button", { name: "Close settings", exact: true }).click();
+  await expect(settings).toBeHidden();
+  const drawer = page.getByRole("dialog", { name: "Primary navigation", exact: true });
+  if (await drawer.isVisible()) await dismissMobileSidebar(page);
+
+  const menu = await openComposerAddMenu(page);
+  await menu.getByRole("button", { name: "Create an image", exact: true }).click();
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await input.fill("Draw a blue circle.");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  await expect(page.getByText("Synthetic image response", { exact: true })).toBeVisible();
+  expect(requestBody).toMatchObject({ clientTool: "image", imageAspectRatio: "16:9" });
+});
 test("old Images links open chat and image creation stays in the composer", async ({ page }) => {
   await fixture(page, "dark", true, false, "plus");
   await page.goto("/images");
   await waitForKovaHydration(page);
   await expect.poll(() => new URL(page.url()).pathname).toBe("/");
   await expect(page.locator('a[href="/images"]')).toHaveCount(0);
-  await page.getByRole("button", { name: "Attach", exact: true }).click();
-  await page.getByRole("button", { name: "Create an image", exact: true }).click();
+  const menu = await openComposerAddMenu(page);
+  await menu.getByRole("button", { name: "Create an image", exact: true }).click();
   const prompt = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await prompt.fill("Paint a winter lake");
   await expect(prompt).toHaveValue("Paint a winter lake");
@@ -656,12 +708,17 @@ test("the page highlights band keeps the page background on wide screens", async
   await waitForKovaHydration(page);
   const band = page.getByRole("region", { name: "Page highlights" });
   await expect(band).toBeVisible();
-  const [bandColor, pageColor] = await band.evaluate((node) => {
-    const solid = (element: Element) => getComputedStyle(element).backgroundColor;
-    const body = solid(document.body);
-    return [solid(node), body === "rgba(0, 0, 0, 0)" ? solid(document.documentElement) : body];
-  });
-  expect(bandColor).toBe(pageColor);
+  await expect
+    .poll(() =>
+      band.evaluate((node) => {
+        const solid = (element: Element) => getComputedStyle(element).backgroundColor;
+        const body = solid(document.body);
+        const pageColor = body === "rgba(0, 0, 0, 0)" ? solid(document.documentElement) : body;
+        const bandColor = solid(node);
+        return node.isConnected && bandColor !== "" && bandColor === pageColor;
+      }),
+    )
+    .toBe(true);
 });
 
 test("Sites stops saying Loading when the list can't load", async ({ page }) => {

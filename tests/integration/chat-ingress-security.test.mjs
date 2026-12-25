@@ -109,7 +109,8 @@ test("only the latest user turn can carry provider-bound attachments", () => {
 
   assert.match(mainChat, /chatRequestMessages\(priorMessages, userMsg\)/);
   const store = read("src/lib/chat-store.ts");
-  assert.match(store, /previous\.map\(\(\{ role, content \}\) => \(\{ role, content \}\)\)/);
+  assert.match(store, /previous\.map\(\(\{ role, content \}\) => \(\{\s*role,\s*content:/);
+  assert.match(store, /role === "assistant" \? compactGeneratedImageForChatHistory\(content\)/);
   assert.match(store, /attachments: latest\.attachments/);
   assert.doesNotMatch(mainChat, /\[\.\.\.priorMessages, userMsg\]\.map/);
 

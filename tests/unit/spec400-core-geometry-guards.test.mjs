@@ -180,3 +180,9 @@ test("Projects loading retains toolbar and uses matching title description metad
     /data-kova-density="compact"[\s\S]*?kova-file-loading-list[\s\S]*?min-height: 48px/,
   );
 });
+
+test("chat announces pending image generation through its polite live region", () => {
+  const chat = read("src/routes/index.tsx");
+  assert.match(chat, /const markPendingImage = \(\) =>/);
+  assert.match(chat, /aria-live="polite">\s*\{streamAnnouncement\}/);
+});

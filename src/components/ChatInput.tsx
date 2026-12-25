@@ -60,6 +60,7 @@ import {
   summarizeLocalPaste,
   utf8TextBytes,
 } from "@/lib/composer-local-attachments.mjs";
+import { ReferenceImageViewer } from "./ReferenceImageViewer";
 import { PastedTextCard } from "@/components/PastedTextCard";
 import {
   FileAttachmentThumbnail,
@@ -104,6 +105,8 @@ import {
   useSyncExternalStore,
   Fragment,
   type ReactNode,
+  type MouseEvent,
+  type PointerEvent,
   useImperativeHandle,
   type Ref,
 } from "react";
@@ -458,6 +461,16 @@ export function ChatInput({
   const isCoarsePointer = interaction === "touch";
 
   const ref = useRef<HTMLTextAreaElement>(null);
+  const keepComposerFocusOnProjectRemoval = (event: PointerEvent<HTMLButtonElement>) => {
+    // Keep a focused input (and its mobile keyboard) in place through the click.
+    if (event.button === 0 && document.activeElement === ref.current) event.preventDefault();
+  };
+  const removeProjectContext = (event: MouseEvent<HTMLButtonElement>) => {
+    if (document.activeElement === event.currentTarget) {
+      ref.current?.focus({ preventScroll: true });
+    }
+    onProjectContext?.(null);
+  };
   useEffect(() => {
     if (focusOnHomeStartup === undefined || handledHomeStartupFocus) return;
     handledHomeStartupFocus = true;
@@ -504,6 +517,7 @@ export function ChatInput({
     setPreviewState(attachment ? { attachment, identity: attachmentContextRef.current } : null);
   }, []);
   const [previewFullscreen, setPreviewFullscreen] = useState(false);
+  const [previewAskOpen, setPreviewAskOpen] = useState(false);
   const libraryPreview = useLibraryFilePreview({
     ownerId: isLoaded ? (user?.id ?? null) : null,
     itemId:
@@ -591,6 +605,7 @@ export function ChatInput({
     setExpanded(false);
     setPreviewAttachment(null);
     setPreviewFullscreen(false);
+    setPreviewAskOpen(false);
     setPreviewOffset(0);
     setPastePreviewOpen(false);
     setRemovedPaste(null);
@@ -1162,7 +1177,7 @@ export function ChatInput({
     triggerSubmit();
   };
 
-  async function addFiles(files: File[]): Promise<boolean> {
+  async function addFiles(files: File[], previewUploadedImage = false): Promise<boolean> {
     if (disabled || !showAddMenu || files.length === 0) return false;
     if (!requireFileAccount()) return false;
     if (
@@ -1387,9 +1402,18 @@ export function ChatInput({
       }
       if (!currentRead()) return false;
       updateAttachments(nextAttachments);
-      return composerStateRef.current.attachments.some(
+      const accepted = nextAttachments.filter(
         (item) => item.status === "complete" && !!item.clientId && acceptedIds.has(item.clientId),
       );
+      const image = previewUploadedImage ? accepted.find((item) => item.kind === "image") : null;
+      if (image) {
+        previewTriggerRef.current = null;
+        previewReturnToInputRef.current = true;
+        setPreviewOffset(0);
+        setPastePreviewOpen(false);
+        setPreviewAttachment(image);
+      }
+      return accepted.length > 0;
     } finally {
       uploadBatchRef.current = false;
     }
@@ -1458,7 +1482,7 @@ export function ChatInput({
   const onFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
-    await addFiles(files);
+    await addFiles(files, isDesktop && !isCoarsePointer);
   };
 
   const attachLocalPaste = (paste: NonNullable<typeof pasteOffer>) => {
@@ -2204,6 +2228,7 @@ export function ChatInput({
     setPasteEditDraft(null);
     setPreviewOffset(0);
     setPreviewFullscreen(false);
+    setPreviewAskOpen(false);
   };
   const savePastedEdit = () => {
     const target = previewAttachment;
@@ -2315,6 +2340,7 @@ export function ChatInput({
             previewReturnToInputRef.current = false;
             setPreviewOffset(0);
             setPreviewFullscreen(false);
+            setPreviewAskOpen(false);
             setPreviewAttachment(attachment);
           }}
         >
@@ -2632,7 +2658,8 @@ export function ChatInput({
                 type="button"
                 className="spec400-selected-tool min-w-0"
                 disabled={isStreaming}
-                onClick={() => onProjectContext?.(null)}
+                onPointerDown={keepComposerFocusOnProjectRemoval}
+                onClick={removeProjectContext}
                 aria-label={`Remove project ${projectContext.name}`}
               >
                 <Folder aria-hidden="true" />
@@ -3014,7 +3041,8 @@ export function ChatInput({
                 disabled={isStreaming}
                 aria-label={`Remove project ${projectContext.name}`}
                 title={`Remove project ${projectContext.name}`}
-                onClick={() => onProjectContext?.(null)}
+                onPointerDown={keepComposerFocusOnProjectRemoval}
+                onClick={removeProjectContext}
               >
                 <X aria-hidden="true" />
               </button>
@@ -3155,15 +3183,27 @@ export function ChatInput({
         </DialogContent>
       </Dialog>
       <Dialog
-        attachmentPreview={previewFullscreen ? "fullscreen" : true}
+        attachmentPreview={
+          previewImage || typedSource?.imageUrl
+            ? "fullscreen"
+            : previewFullscreen
+              ? "workspace-full"
+              : "composer"
+        }
         open={previewAttachment !== null || pastePreviewOpen}
         onOpenChange={(open) => {
           if (!open) closeAttachmentPreview();
         }}
       >
         <DialogContent
-          attachmentPreview={previewFullscreen ? "fullscreen" : true}
-          className={`spec400-attachment-preview ${useTypedPreview ? "kova-typed-attachment-preview" : previewImage ? "kova-preview-mobile-image" : "kova-preview-mobile-file"}`}
+          attachmentPreview={
+            previewImage || typedSource?.imageUrl
+              ? "fullscreen"
+              : previewFullscreen
+                ? "workspace-full"
+                : "composer"
+          }
+          className={`spec400-attachment-preview ${previewImage || typedSource?.imageUrl ? "kova-reference-image-dialog" : useTypedPreview ? "kova-typed-attachment-preview" : "kova-preview-mobile-file"}`}
           closeLabel="Close preview"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -3176,7 +3216,11 @@ export function ChatInput({
             previewReturnToInputRef.current = false;
           }}
         >
-          <DialogHeader className="kova-preview-mobile-description">
+          <DialogHeader
+            className={
+              useTypedPreview && typedSource ? "sr-only" : "kova-preview-mobile-description"
+            }
+          >
             <DialogTitle>{previewName}</DialogTitle>
             <DialogDescription>
               {pastePreviewOpen
@@ -3190,10 +3234,68 @@ export function ChatInput({
                       : "Attachment"}
             </DialogDescription>
           </DialogHeader>
-          {useTypedPreview ? (
+          {previewImage || typedSource?.imageUrl ? (
+            <ReferenceImageViewer
+              key={`${user?.id ?? "guest"}:${previewAttachment?.clientId ?? previewName}`}
+              images={[
+                ...attachments.flatMap((item) =>
+                  item.kind === "image" && item.dataUrl
+                    ? [
+                        {
+                          src: item.dataUrl,
+                          name: item.name,
+                          uploadId: item.source === "file_upload" ? item.clientId : undefined,
+                        },
+                      ]
+                    : [],
+                ),
+                ...(!previewImage && typedSource?.imageUrl
+                  ? [{ src: typedSource.imageUrl, name: typedSource.name }]
+                  : []),
+              ]}
+              initial={(previewImage || typedSource?.imageUrl)!}
+              initialIndex={
+                previewImage
+                  ? attachments
+                      .filter((item) => item.kind === "image" && item.dataUrl)
+                      .indexOf(previewAttachment!)
+                  : undefined
+              }
+              temporary={!saveAttachmentsToLibrary}
+              onClose={closeAttachmentPreview}
+              onRemove={
+                previewImage
+                  ? (src) => {
+                      const index = attachments.findIndex(
+                        (item) => item.kind === "image" && item.dataUrl === src,
+                      );
+                      if (index >= 0) {
+                        removeAttachment(index);
+                        closeAttachmentPreview();
+                      }
+                    }
+                  : undefined
+              }
+            />
+          ) : useTypedPreview ? (
             typedSource ? (
               <TypedFilePreview
                 source={typedSource}
+                referenceLayout
+                libraryReference={
+                  libraryPreview.item && user
+                    ? {
+                        owner: user.id,
+                        id: libraryPreview.item.id,
+                        generation: libraryPreview.item.content_generation ?? undefined,
+                      }
+                    : user &&
+                        saveAttachmentsToLibrary &&
+                        previewAttachment.clientId &&
+                        previewAttachment.source === "file_upload"
+                      ? { owner: user.id, id: previewAttachment.clientId, unverified: true }
+                      : undefined
+                }
                 scope={
                   previewAttachment.kind === "library_file"
                     ? libraryPreview.scope
@@ -3213,6 +3315,20 @@ export function ChatInput({
                     : undefined
                 }
                 onClose={closeAttachmentPreview}
+                compactDraft={false}
+                onAskDraftFile={
+                  !isDesktop && !previewImage && onAskAttachment
+                    ? () => setPreviewAskOpen(true)
+                    : undefined
+                }
+                onRemoveDraftImage={
+                  previewImage
+                    ? () => {
+                        const index = attachments.indexOf(previewAttachment);
+                        if (index >= 0) removeAttachment(index);
+                      }
+                    : undefined
+                }
                 fullscreen={previewFullscreen}
                 onToggleFullscreen={() => setPreviewFullscreen((current) => !current)}
               />
@@ -3478,8 +3594,10 @@ export function ChatInput({
             !pastePreviewOpen &&
             !previewAttachment.localPaste &&
             !previewImage &&
-            onAskAttachment && (
+            onAskAttachment &&
+            (!useTypedPreview || previewAskOpen) && (
               <AttachmentPreviewAsk
+                autoFocus={previewAskOpen}
                 onAsk={(prompt) => {
                   if (!onAskAttachment(prompt, previewAttachment)) return false;
                   closeAttachmentPreview();

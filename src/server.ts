@@ -156,10 +156,12 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   return brandedErrorResponse();
 }
 
-function normalizeStagingIntegrationRequest(request: Request): Request {
+function normalizeAzureStagingRequest(request: Request): Request {
   const configuredOrigin = process.env.KOVA_STAGING_PUBLIC_ORIGIN;
   if (process.env.AZURE_ENVIRONMENT !== "staging" || !configuredOrigin) return request;
 
+  // ACA terminates TLS before every application route. Reconstruct only the
+  // configured authority so route-level origin checks see the public URL.
   const publicOrigin = new URL(configuredOrigin);
   const target = new URL(request.url);
   if (
@@ -167,7 +169,6 @@ function normalizeStagingIntegrationRequest(request: Request): Request {
     publicOrigin.origin !== configuredOrigin ||
     target.protocol !== "http:" ||
     target.host !== publicOrigin.host ||
-    !target.pathname.startsWith("/api/integrations/") ||
     request.headers.get("x-forwarded-proto") !== "https" ||
     (request.headers.has("host") && request.headers.get("host") !== publicOrigin.host) ||
     (request.headers.has("x-forwarded-host") &&
@@ -192,7 +193,7 @@ export default {
     try {
       const rejectedOrigin = enforceAzureProductionOriginBoundary(request);
       if (rejectedOrigin) return hardenResponse(rejectedOrigin);
-      request = normalizeStagingIntegrationRequest(normalizeAzureProductionRequest(request));
+      request = normalizeAzureStagingRequest(normalizeAzureProductionRequest(request));
       // Never trust a caller-supplied nonce. Both CSP layers and SSR receive
       // this fresh, request-local value only when advertising is activated.
       const nonce = withRuntimeBindings(env, () =>

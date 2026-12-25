@@ -1,4 +1,10 @@
 import { RouteLoading } from "@/components/RouteLoading";
+import { useServerFn } from "@tanstack/react-start";
+import { AttachmentViewerServices } from "@/components/attachment-viewer-services";
+import { saveImageToLibrary } from "@/lib/library-images.functions";
+import { imageApiRequest } from "@/lib/image-api-client";
+import { resolveLibraryPreviewGeneration } from "@/lib/library-file-preview-client";
+import { libraryItemsRequest } from "@/lib/library-items-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -426,6 +432,9 @@ function RootThemeManager() {
 }
 
 function DestinationOutlet() {
+  const { user, isSignedIn } = useUser();
+  const owner = isSignedIn ? (user?.id ?? null) : null;
+  const saveImage = useServerFn(saveImageToLibrary);
   const [isIOSApp, setIsIOSApp] = useState(false);
   useLayoutEffect(() => {
     setIsIOSApp(nativeKovaPlatform() === "ios");
@@ -455,7 +464,17 @@ function DestinationOutlet() {
     <RouteLoading pathname={pathname} />
   ) : (
     <AppAccountGate>
-      <Outlet />
+      <AttachmentViewerServices.Provider
+        value={{
+          owner,
+          saveImage,
+          requestImage: imageApiRequest,
+          resolveLibraryPreviewGeneration,
+          libraryItemsRequest,
+        }}
+      >
+        <Outlet />
+      </AttachmentViewerServices.Provider>
     </AppAccountGate>
   );
 }

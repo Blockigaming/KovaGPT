@@ -231,6 +231,29 @@ export function splitGenerativeContent(value) {
   return parts;
 }
 
+export function widgetCanvasResult(widget, sourceKey) {
+  return {
+    title: widget.title,
+    initialContent: JSON.stringify(widget, null, 2),
+    kind: "writing",
+    initialMode: "edit",
+    widget,
+    canvasSourceKey: sourceKey,
+    chatId: null,
+    messageId: null,
+    projectId: null,
+  };
+}
+
+export function firstWidgetCanvasResult(message) {
+  const parts = splitGenerativeContent(message.content);
+  const index = parts.findIndex((part) => part.kind === "widget");
+  const part = parts[index];
+  return part?.kind === "widget"
+    ? widgetCanvasResult(part.widget, `${message.id}:${index}:${part.source}`)
+    : null;
+}
+
 export const GENERATIVE_UI_INSTRUCTIONS = `When a task benefits from an editable canvas, date picker, timeline or idea board, you may emit a complete fenced kova-ui JSON object. Otherwise answer normally. Only these exact version-1 shapes are supported:
 document: {"version":1,"type":"document","title":"Draft","content":"Editable text"}
 code: {"version":1,"type":"code","title":"Code","language":"javascript","content":"Source text"}

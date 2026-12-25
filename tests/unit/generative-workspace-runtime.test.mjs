@@ -3,7 +3,11 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
-import { splitGenerativeContent } from "../../src/lib/generative-ui.mjs";
+import {
+  firstWidgetCanvasResult,
+  splitGenerativeContent,
+  widgetCanvasResult,
+} from "../../src/lib/generative-ui.mjs";
 import { extractResponseFiles } from "../../src/lib/response-files.mjs";
 import { loadUiModule } from "../helpers/ui-state-harness.mjs";
 
@@ -45,7 +49,7 @@ const autoWorkspace = find(
     ts.isCallExpression(node) &&
     node.expression.getText(route) === "useEffect" &&
     node.arguments[0]?.getText(route).includes("pendingCanvasRef.current") &&
-    node.arguments[0]?.getText(route).includes("splitGenerativeContent"),
+    node.arguments[0]?.getText(route).includes("firstWidgetCanvasResult"),
 ).arguments[0].getText(route);
 function widgetAttribute(root, name, includes) {
   const canvas = find(
@@ -65,7 +69,7 @@ const routeCanvasOpener = find(
   (node) =>
     ts.isJsxAttribute(node) &&
     node.name.getText(route) === "onOpenCanvas" &&
-    node.getText(route).includes("canvasSourceKey: sourceKey"),
+    node.getText(route).includes("widgetCanvasResult"),
 ).initializer.expression.getText(route);
 const compiled = ts.transpileModule(
   `
@@ -106,7 +110,8 @@ function fixture() {
   const { sameNextPromptScope } = loadUiModule("src/lib/chat-send-next.ts", {});
   const context = {
     sameNextPromptScope,
-    splitGenerativeContent,
+    firstWidgetCanvasResult,
+    widgetCanvasResult,
     latestFileResult: (message) => {
       const file = extractResponseFiles(message.content)
         .filter((candidate) => candidate.complete)

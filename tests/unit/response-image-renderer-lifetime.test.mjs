@@ -32,6 +32,7 @@ function fixture(initial = {}) {
       (...args) => activeHooks.react[name](...args),
     ]),
   );
+  react.useSyncExternalStore = (_subscribe, getSnapshot) => getSnapshot();
   react.memo = (component) => component;
   // Enhanced blocks load lazily; this harness renders their plain fallbacks.
   react.lazy = () => "ResponseEnhanced";
@@ -61,12 +62,15 @@ function fixture(initial = {}) {
       "lucide-react": icons,
       "./ui/ExpandViewIcon": { ExpandViewIcon: "ExpandViewIcon" },
       "./ui/dialog": { Dialog: "dialog", DialogContent: "dialog-content", DialogTitle: "title" },
+      "./ReferenceImageViewer": { ReferenceImageViewer: "reference-image-viewer" },
       "./ChatImage": { ChatImage: "chat-image" },
       "./ResponseSpriteExport": { ResponseSpriteExport: "response-sprite-export" },
       "@/lib/chat-image-actions": { downloadChatImage: async () => {} },
       "@/lib/conversation-images": {
         chatKeyFromScope: () => null,
         registerConversationImage: () => () => {},
+        conversationImages: () => [],
+        subscribeConversationImages: () => () => {},
       },
     },
     { Error },
@@ -191,18 +195,17 @@ function fixture(initial = {}) {
   };
 }
 
-test("image zoom resets when the viewer is reopened", () => {
+test("closing the dialog unmounts the viewer so reopening starts a new session", () => {
   const view = fixture();
   view.button("View full size").props.onClick();
   view.render();
-  view.button("Zoom image").props.onClick();
-  view.render();
-  assert.equal(view.button("Zoom image").props["aria-pressed"], true);
+  assert.equal(elements(view.tree, (node) => node.type === "reference-image-viewer").length, 1);
   view.dialog.props.onOpenChange(false);
   view.render();
+  assert.equal(elements(view.tree, (node) => node.type === "reference-image-viewer").length, 0);
   view.button("View full size").props.onClick();
   view.render();
-  assert.equal(view.button("Zoom image").props["aria-pressed"], false);
+  assert.equal(elements(view.tree, (node) => node.type === "reference-image-viewer").length, 1);
 });
 
 for (const wrap of [(value) => value, (value) => `> ${value}`, (value) => `Before\n\n${value}`]) {

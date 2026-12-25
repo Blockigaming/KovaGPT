@@ -196,3 +196,13 @@ test("only verified final account deletion removes IndexedDB image history from 
     await storagePage.close();
   }
 });
+
+test("following an old Images bookmark leaves local image records intact", async ({ page }) => {
+  await coreFixture(page);
+  await page.goto("/");
+  await seedImageHistory(page);
+  await page.goto("/images");
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+  await expect(page.getByRole("dialog", { name: "Image preview" })).toHaveCount(0);
+  expect(await imageOwners(page)).toEqual([owner, otherOwner]);
+});

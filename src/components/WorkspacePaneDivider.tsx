@@ -7,6 +7,7 @@ export function WorkspacePaneDivider({
   minimum = 20,
   maximum = 80,
   paneRatio,
+  useRenderedRatio = false,
   setLayoutRatio,
   setPaneRatio,
 }: {
@@ -16,6 +17,7 @@ export function WorkspacePaneDivider({
   maximum?: number;
   workspaceRef: RefObject<HTMLDivElement | null>;
   paneRatio: number;
+  useRenderedRatio?: boolean;
   setLayoutRatio: (next: number) => void;
   setPaneRatio: (next: number) => void;
 }) {
@@ -45,7 +47,13 @@ export function WorkspacePaneDivider({
       onKeyDown={(event) => {
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
           event.preventDefault();
-          setLayoutRatio(paneRatio + (event.key === "ArrowLeft" ? -0.02 : 0.02));
+          const workspace = workspaceRef.current?.getBoundingClientRect();
+          const handle = event.currentTarget.getBoundingClientRect();
+          const actual =
+            useRenderedRatio && workspace?.width
+              ? (handle.x + handle.width / 2 - workspace.x) / workspace.width
+              : paneRatio;
+          setLayoutRatio(actual + (event.key === "ArrowLeft" ? -0.02 : 0.02));
         } else if (event.key === "Home") {
           event.preventDefault();
           setPaneRatio(0.45);

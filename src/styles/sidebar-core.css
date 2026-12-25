@@ -1080,7 +1080,7 @@ body .kova-profile-menu [role="menuitem"]:focus-visible {
   --chat-search-padding-top: 16px;
   --chat-search-padding-bottom: 16px;
   --chat-search-field-height: 44px;
-  --chat-search-border-width: 1px;
+  --chat-search-border-width: 0px;
   width: min(640px, calc(100vw - 40px));
   max-height: var(--chat-search-max-height);
   margin: auto;
