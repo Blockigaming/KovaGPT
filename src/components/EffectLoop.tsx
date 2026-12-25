@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from "react";
-import { Play, Pause, Square, RotateCcw, Download, LoaderCircle, Volume2 } from "lucide-react";
+import { Pause, Square, RotateCcw, Download, LoaderCircle, Volume2 } from "lucide-react";
 
 // Blend the tail into the head before repeating a single decoded buffer.
 // Web Audio schedules repeats on the sample clock, without network or timer gaps.
@@ -242,7 +242,7 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
             stop();
           }}
         >
-          <Square size={17} fill="currentColor" />
+          <Square size={32} fill="currentColor" />
         </button>
         <button
           type="button"

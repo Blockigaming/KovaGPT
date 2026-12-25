@@ -103,6 +103,8 @@
     margin-top: 0;
   }
   .kova-assistant .spec400-composer .spec400-composer-input {
+    position: relative;
+    top: 4px;
     padding: 4px 0 0 !important;
   }
   .kova-assistant .spec400-composer .spec400-composer-toolbar {
@@ -116,6 +118,7 @@
     display: contents !important;
   }
   .kova-assistant .spec400-composer .spec400-composer-tools {
+    margin-inline-start: -4px;
     order: 0;
     flex: none;
   }
