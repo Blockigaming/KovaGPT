@@ -56,12 +56,20 @@ export function HomeWelcome({
       { root: section },
     );
     observer.observe(bottom);
+    // A visible sentinel can still sit above the scrollable bottom padding.
+    // Follow late content/font/viewport size changes as well as intersection.
+    const resizeObserver = new ResizeObserver(queueFollowLatest);
+    resizeObserver.observe(section);
+    if (bottom.parentElement) resizeObserver.observe(bottom.parentElement);
+    phoneLayout.addEventListener("change", queueFollowLatest);
     for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
       section.addEventListener(event, stopFollowing, { passive: true });
     }
     return () => {
       stopFollowing();
       observer.disconnect();
+      resizeObserver.disconnect();
+      phoneLayout.removeEventListener("change", queueFollowLatest);
       for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
         section.removeEventListener(event, stopFollowing);
       }

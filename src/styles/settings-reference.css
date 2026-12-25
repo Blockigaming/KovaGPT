@@ -190,12 +190,14 @@
 .kova-settings-reference .kova-settings-nav-copy > span {
   display: block;
 }
-.kova-settings-reference .kova-settings-nav-item:hover {
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-.kova-settings-reference .kova-settings-nav-item[aria-selected="true"] {
+.kova-settings-reference .kova-settings-nav .kova-settings-nav-item:hover {
+  border-radius: 999px;
   background: var(--settings-surface);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.kova-settings-reference .kova-settings-nav .kova-settings-nav-item[aria-selected="true"] {
+  border-radius: 999px;
+  background: var(--settings-surface);
+  box-shadow: none;
   font-weight: 600;
 }
 .kova-settings-reference .kova-settings-no-results {
@@ -472,6 +474,28 @@
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
+/* Keep the back arrow's full touch target without drawing a large focus circle. */
+.kova-settings-reference .kova-settings-content-header .kova-settings-back:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+:root:not([data-kova-input-modality="pointer"])
+  .kova-settings-reference
+  .kova-settings-back:focus-visible
+  svg {
+  border-radius: 4px;
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+/* These model names are informational, not indented pill controls. */
+.kova-settings-reference [aria-label="Models on your plan"] > li {
+  padding-inline: 0;
+  background: transparent;
+}
+.kova-settings-reference .kova-settings-section:has([aria-label="Models on your plan"]) > button {
+  justify-content: flex-start;
+  padding-inline: 0;
+}
 @container (max-width: 560px) {
   .kova-settings-reference-row:has([role="combobox"]) {
     grid-template-columns: minmax(0, 1fr);
@@ -640,7 +664,10 @@
     place-items: center;
     width: 44px;
     height: 44px;
+    border: 0;
     border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
   }
   .kova-settings-reference .kova-settings-back svg {
     width: 20px;

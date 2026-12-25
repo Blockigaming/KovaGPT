@@ -73,7 +73,8 @@ for (const theme of ["dark", "light"] as const) {
     const results = navigation.getByRole("group", { name: "Matching settings" });
     await expect(results).toBeVisible();
     await expect(results.locator("mark").first()).toBeVisible();
-    await expect(navigation.getByRole("tab")).toHaveCount(21);
+    await expect(navigation.getByRole("tab")).toHaveCount(22);
+    await expect(navigation.getByRole("tab", { name: "Gift cards", exact: true })).toHaveCount(1);
     await capture("settings-search");
     await results.getByRole("button", { name: "Data controls", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Data controls", exact: true })).toBeVisible();

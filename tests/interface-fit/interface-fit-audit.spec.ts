@@ -176,12 +176,20 @@ if (scope === "public") {
     await page.route("**/api/chat/history**", (route) =>
       route.fulfill({ status: 401, json: { error: "Synthetic expired session" } }),
     );
+    // The notice is driven by asynchronous IndexedDB initialization, Web Lock
+    // acquisition and the first authenticated request, not route hydration.
+    const rejectedSync = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/chat/history" && response.status() === 401,
+      { timeout: 20_000 },
+    );
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
+    await rejectedSync;
     const notice = page.getByLabel("Chat history synchronization", {
       exact: true,
     });
-    await expect(notice).toBeVisible();
+    await expect(notice).toBeVisible({ timeout: 15_000 });
     // Measure recovery controls and their scroll reach in one rendered snapshot.
     await expect(async () => {
       const layout = await page.evaluate(() => {
