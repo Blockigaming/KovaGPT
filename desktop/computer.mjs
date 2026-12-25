@@ -28,11 +28,13 @@ export function bindComputer(win, session) {
       wc.send("computer:step", { id, ...action });
     });
   }
+  let continuation;
   let current,
     shot,
     choices = [],
     busy = false;
   function stop() {
+    continuation = null;
     current?.abort();
     shot = null;
     choices = [];
@@ -146,7 +148,24 @@ export function bindComputer(win, session) {
         !/^[a-zA-Z0-9_.-]{16,16384}$/.test(data.authorization)
       )
         throw Error("401");
+      const previous = continuation;
+      continuation = null;
       const shared = shot;
+      const history = [];
+      let round = 1;
+      if (data.resume) {
+        if (
+          !previous ||
+          previous.id !== data.resume ||
+          previous.task !== data.task ||
+          previous.authorization !== data.authorization ||
+          Date.now() > previous.expires ||
+          !shared
+        )
+          throw Error("Expired");
+        history.push(...previous.history);
+        round = previous.round + 1;
+      }
       shot = null;
       choices = [];
       const prefs = await read();
@@ -164,8 +183,11 @@ export function bindComputer(win, session) {
         platform,
         shared?.image,
         AbortSignal.any([signal, AbortSignal.timeout(90000)]),
+        history,
       );
-      const log = [];
+      const review = actions.at(-1)?.kind === "review";
+      if (review) actions.pop();
+      const log = [...history];
       const count = await execute(
         actions,
         async (action) => {
@@ -277,6 +299,25 @@ export function bindComputer(win, session) {
         signal,
       );
       if (count !== actions.length) log.push("Stopped. No further actions will run.");
+      signal.throwIfAborted();
+      if (review && count === actions.length) {
+        if (round >= 6) log.push("Reached the task limit. Start a new request to continue.");
+        else {
+          const id = randomUUID();
+          continuation = {
+            id,
+            task: data.task,
+            authorization: data.authorization,
+            round,
+            history: log,
+            expires: Date.now() + 120000,
+          };
+          setTimeout(() => {
+            if (continuation?.id === id && Date.now() >= continuation.expires) stop();
+          }, 120001).unref();
+          return { resume: id, summary: log.join("\n") };
+        }
+      }
       return log.join("\n");
     } catch (e) {
       if (command !== "run") throw Error("Unavailable");

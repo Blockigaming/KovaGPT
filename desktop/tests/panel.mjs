@@ -51,6 +51,12 @@ for (const engine of selected) {
                     }
                     if (op === "run") {
                       window.calls = (window.calls || 0) + 1;
+                      if (window.review) {
+                        if (!data.resume) return { resume: "next", summary: "Opened." };
+                        return data.resume === "next" && window.selected === 0
+                          ? "Continued"
+                          : "Failed";
+                      }
                       return new Promise((resolve) => {
                         window.finish = resolve;
                         window.step(null, {
@@ -161,6 +167,33 @@ for (const engine of selected) {
                   ],
                 );
                 await page.waitForFunction((value) => window.result === value, choice);
+              }
+            }
+            for (const proceed of [true, false]) {
+              await page.evaluate(() => {
+                window.review = true;
+                window.result = null;
+                document.querySelector("main")?.remove();
+                const host = document.createElement("main");
+                host.dataset.kovaComputerTask = "Open Calculator";
+                host.addEventListener("kova-computer-result", (e) => (window.result = e.detail));
+                document.body.prepend(host);
+              });
+              await click("Continue");
+              await page.getByText("Share the next window?").waitFor();
+              assert.equal(
+                await page.getByRole("button", { name: "Continue", exact: true }).count(),
+                0,
+              );
+              if (proceed) {
+                await click("Share a window");
+                await page.locator("main select").press("Home");
+                await page.getByAltText("Snapshot to share with Kova").waitFor();
+                await click("Continue");
+                await page.waitForFunction(() => window.result === "Continued");
+              } else {
+                await click("Finish here");
+                await page.waitForFunction(() => window.result?.includes("Stopped."));
               }
             }
             console.log(engine.name(), platform, width, colorScheme, contrast, "passed");

@@ -84,10 +84,11 @@ jobs:
 
   panel:
     name: Inline chat and Settings permissions
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
         engine: [chromium, firefox, webkit]
     timeout-minutes: 15
     steps:

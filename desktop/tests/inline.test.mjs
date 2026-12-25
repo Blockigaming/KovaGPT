@@ -6,12 +6,13 @@ import vm from "node:vm";
 import * as policy from "../computer-policy.mjs";
 import { isKovaUrl } from "../policy.mjs";
 const source = readFileSync(new URL("../computer.mjs", import.meta.url), "utf8");
-function fixture(platform, approved = true, initial = {}) {
+function fixture(platform, approved = true, initial = {}, overrides = {}) {
   let saved = JSON.stringify(initial);
   const win = new EventEmitter(),
     wc = new EventEmitter(),
     session = { cookies: new EventEmitter() };
   win.webContents = wc;
+  win.getMediaSourceId = () => "window:2:0";
   win.isFocused = () => true;
   win.isDestroyed = () => false;
   wc.mainFrame = { url: "https://kovagpt.com/" };
@@ -49,13 +50,16 @@ function fixture(platform, approved = true, initial = {}) {
       launch: async () => {
         launches++;
       },
+      ...overrides,
     },
   );
   const call = (cmd, arg, frame = wc.mainFrame) =>
     handler(
       { sender: wc, senderFrame: frame },
       cmd,
-      cmd === "run" ? { task: arg, authorization: "test-only-session" } : arg,
+      cmd === "run" && typeof arg === "string"
+        ? { task: arg, authorization: "test-only-session" }
+        : arg,
     );
   return { step, call, win, wc, launches: () => launches };
 }
@@ -99,6 +103,72 @@ for (const platform of ["win32", "darwin"]) {
       await result;
       await f.call("reply", { id: step.id, allow: true });
       assert.equal(f.launches(), choice === "allow" ? 1 : 0);
+    });
+  }
+}
+
+for (const platform of ["win32", "darwin"]) {
+  test(platform + " review requires a completed action and final marker", () => {
+    for (const invalid of [
+      [{ review: true }],
+      [{ answer: "OK" }, { review: true }],
+      [{ open: "files" }, { review: true }, { open: "editor" }],
+      [{ open: "editor" }, { review: false }],
+    ])
+      assert.throws(() => policy.validate(invalid, platform, true));
+    assert.equal(policy.validate([{ press: "Next" }, { review: true }], platform, true).length, 2);
+  });
+  for (const scenario of ["continue", "cancel", "wrong session", "no snapshot", "limit"]) {
+    test(platform + " follow-up " + scenario, async () => {
+      let calls = 0;
+      const f = fixture(
+        platform,
+        true,
+        { mode: "always" },
+        {
+          desktopCapturer: {
+            getSources: async () => [
+              {
+                id: "window:5:0",
+                name: "Example",
+                thumbnail: { isEmpty: () => false, toJPEG: () => Buffer.from("image") },
+              },
+            ],
+          },
+          plan: async (_fetch, _task, _platform, image, _signal, history) => {
+            calls++;
+            if (calls > 1) {
+              assert.match(image, /^data:image/);
+              assert.equal(history.length, calls - 1);
+            }
+            return calls === 1 || scenario === "limit"
+              ? [{ kind: "open", arg: "calculator" }, { kind: "review" }]
+              : [{ kind: "answer", arg: "Finished" }];
+          },
+        },
+      );
+      let result = await f.call("run", "Open Calculator");
+      assert.ok(result.resume);
+      if (scenario === "cancel") await f.call("stop");
+      const request = {
+        task: "Open Calculator",
+        authorization: scenario === "wrong session" ? "alternate-session" : "test-only-session",
+      };
+      for (let i = 0; i < 6 && result.resume; i++) {
+        if (scenario !== "no snapshot") {
+          await f.call("list");
+          await f.call("select", 0);
+        }
+        request.resume = result.resume;
+        result = await f.call("run", request);
+      }
+      if (scenario === "continue") assert.match(result, /Requested launch.*\nFinished/);
+      else if (scenario === "limit") assert.match(result, /task limit/);
+      else assert.match(result, /Could not finish/);
+      await f.call("list");
+      await f.call("select", 0);
+      assert.match(await f.call("run", request), /Could not finish/);
+      assert.equal(calls, scenario === "continue" ? 2 : scenario === "limit" ? 6 : 1);
     });
   }
 }

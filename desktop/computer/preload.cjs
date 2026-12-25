@@ -178,10 +178,12 @@ function mountComputer(ipc) {
         );
       }
     }
+    let resume, expiry;
     const start = button(
       "Continue",
       async () => {
         if (live !== item) return;
+        clearTimeout(expiry);
         share.replaceChildren();
         hint.remove();
         step({ title: "Planning on this computer…" });
@@ -189,7 +191,27 @@ function mountComputer(ipc) {
           const authorization = await sessionProvider?.();
           if (live !== item || !host.isConnected) return;
           if (!authorization) return finish("Sign in to Kova before using this computer.");
-          finish(await invoke("run", { task: requested, authorization }));
+          const result = await invoke("run", { task: requested, authorization, resume });
+          if (!result?.resume) return finish(result);
+          if (live !== item || !host.isConnected) return;
+          resume = result.resume;
+          expiry = setTimeout(() => {
+            if (live !== item) return;
+            void invoke("stop").catch(() => {});
+            finish(result.summary + "\nWindow sharing expired. Start a new request to continue.");
+          }, 120000);
+          step({ title: "Share the next window?", detail: result.summary });
+          hint.textContent =
+            "Choose a fresh snapshot within two minutes. Continuing uses standard chat usage.";
+          box.insertBefore(hint, share);
+          row.append(
+            choose,
+            button("Finish here", async () => {
+              clearTimeout(expiry);
+              await invoke("stop");
+              finish(result.summary + "\nStopped. No further actions will run.");
+            }),
+          );
         } catch {
           finish("Computer Use is unavailable. Try again.");
         }
@@ -199,6 +221,7 @@ function mountComputer(ipc) {
     const choose = button("Share a window", async () => {
       start.disabled = true;
       try {
+        if (resume) start.remove();
         const list = await invoke("list");
         share.replaceChildren();
         if (!list.length) {
@@ -217,9 +240,11 @@ function mountComputer(ipc) {
             start.disabled = choose.disabled = true;
             select.querySelector("select").disabled = true;
             preview.replaceChildren();
+            if (resume) start.remove();
             try {
               const src = await invoke("select", Number(v));
               if (src) {
+                if (resume) row.prepend(start);
                 const img = make("img");
                 img.src = src;
                 img.alt = "Snapshot to share with Kova";
