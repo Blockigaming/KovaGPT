@@ -1,0 +1,160 @@
+name: PR 848 sidebar regression and WebKit touch follow-up
+
+on:
+  push:
+    branches: [qa/848-phone-settings-64693ab]
+    paths:
+      - .github/workflows/phones-848-64693ab.yml
+      - phone848/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phones-848-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AI_GENERATION_ENABLED: "false"
+  KOVA_GENERATION_DISABLED: "true"
+
+defaults:
+  run:
+    shell: bash
+    working-directory: app
+
+jobs:
+  mobile:
+    name: Account menu (${{ matrix.source }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - source: PR 848 pointer navigation
+            sha: 64693ab759c794d470eedc835fe7053050c2049f
+            tree: 1585f59488d80abbbe697c01515d4b41fb29afb2
+            flow: pointer
+          - source: WebKit fix and touch navigation
+            sha: 28d34d39332ae3404d6cf1e54dc2304e2191934a
+            tree: ba9ce17e19377c0bdd7b87c429d3d35f49881dd7
+            flow: touch
+    env:
+      FLOW: ${{ matrix.flow }}
+      KOVA_BUILD_SHA: ${{ matrix.sha }}
+      SOURCE_SHA: ${{ matrix.sha }}
+      SOURCE_TREE: ${{ matrix.tree }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 56
+    steps:
+      - name: Check out the reviewed commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify the unmodified source and tree
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          git diff --exit-code HEAD
+          mkdir -p test-results
+          git rev-parse HEAD 'HEAD^{tree}' > test-results/source.txt
+      - name: Check out only the extra tests
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: review
+          ref: ${{ github.sha }}
+          sparse-checkout: phone848
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check source, menu fixtures and existing regression tests
+        run: |
+          npx --no-install prettier --check src/components/Sidebar.tsx tests/e2e/composer-actual-app.spec.ts
+          npx --no-install eslint src/components/Sidebar.tsx tests/e2e/composer-actual-app.spec.ts
+          node --test tests/unit/sidebar-*.test.mjs tests/unit/settings-return-focus.test.mjs
+          npm run typecheck
+      - name: Build the exact application once
+        run: npm run build:azure
+        timeout-minutes: 10
+      - name: Install the pinned browsers and check both installed channels
+        run: |
+          bash scripts/ci/install-playwright-browsers.sh chromium firefox webkit
+          command -v google-chrome || bash scripts/ci/install-playwright-browsers.sh chrome
+          command -v microsoft-edge || bash scripts/ci/install-playwright-browsers.sh msedge
+          google-chrome --version
+          microsoft-edge --version
+          cp ../review/phone848/playwright.phones-848.config.ts .
+          cp ../review/phone848/account-*-848.pw.ts tests/e2e/
+          cp "../review/phone848/$FLOW.pw.ts" tests/e2e/sidebar-settings-848.pw.ts
+      - name: Verify account controls on all phone sizes, tablets and desktop in both themes
+        run: |
+          result=0
+          for engine in chromium webkit firefox chrome msedge; do
+            echo "::group::$engine"
+            ENGINE="$engine" npx --no-install playwright test -c playwright.phones-848.config.ts --workers=2 || result=1
+            echo "::endgroup::"
+          done
+          exit "$result"
+      - name: Require all reports and verify no original files changed
+        if: always() && !cancelled()
+        run: |
+          git diff --exit-code HEAD
+          node ../review/phone848/check.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always() && !cancelled()
+        with:
+          name: phone-nav-${{ matrix.flow }}-${{ github.run_attempt }}
+          path: app/test-results/
+          if-no-files-found: error
+          retention-days: 7
+
+  source:
+    name: Follow-up source, build, unit, API and integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    env:
+      HOME: /root
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: ${{ github.workspace }}/app
+      SOURCE_SHA: 28d34d39332ae3404d6cf1e54dc2304e2191934a
+      KOVA_BUILD_SHA: 28d34d39332ae3404d6cf1e54dc2304e2191934a
+      SOURCE_TREE: ba9ce17e19377c0bdd7b87c429d3d35f49881dd7
+    steps:
+      - name: Check out the reviewed commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify the unmodified source and tree
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          git diff --exit-code HEAD
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run test:api
+      - run: npm run build
+      - run: npm run release:bundle
+      - run: bash scripts/ci/install-playwright-browsers.sh chromium firefox webkit
+      - run: npm run test:integration
+      - run: git diff --exit-code HEAD
