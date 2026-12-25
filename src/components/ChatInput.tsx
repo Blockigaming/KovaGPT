@@ -79,6 +79,10 @@ import {
 } from "@/lib/document-extraction/pdf-metadata.mjs";
 import { ComposerUploadAllowance } from "@/components/ComposerUploadAllowance";
 import { ComposerContextPanel } from "@/components/ComposerContextPanel";
+import {
+  ComposerFormattingToolbar,
+  type ComposerSelection,
+} from "@/components/ComposerFormattingToolbar";
 import { ComposerModelStatus } from "@/components/ComposerModelStatus";
 import { ComposerVoiceDialog } from "@/components/ComposerVoiceDialog";
 import { primeVoiceAudio } from "@/lib/voice/webaudio-sink.mjs";
@@ -132,6 +136,7 @@ import { OpenDesktopAppButton } from "@/components/OpenDesktopAppButton";
 import { ComposerDrawingDialog } from "@/components/ComposerDrawingDialog";
 import { LinkPreviewChip } from "@/components/LinkPreviewChip";
 import {
+  COMPOSER_LINK_MARKER,
   canonicalComposerOffset,
   composerLinkDisplay,
   composerTextChange,
@@ -458,6 +463,51 @@ export function ChatInput({
   const isCoarsePointer = interaction === "touch";
 
   const ref = useRef<HTMLTextAreaElement>(null);
+  const [formatSelection, setFormatSelection] = useState<ComposerSelection | null>(null);
+  useEffect(() => setFormatSelection(null), [attachmentContext, attachmentAutoSave.scope]);
+  // Escape closes the controls but leaves the text selected. The key release
+  // that follows reports that same selection again, so ignore it until it changes.
+  const dismissedFormatSelection = useRef<ComposerSelection | null>(null);
+  const readFormatSelection = useCallback((field: HTMLTextAreaElement) => {
+    const { selectionStart: start, selectionEnd: end, value } = field;
+    const dismissed = dismissedFormatSelection.current;
+    if (dismissed?.start === start && dismissed.end === end && dismissed.draft === value) return;
+    dismissedFormatSelection.current = null;
+    const selected = value.slice(start, end);
+    // A collapsed link stands in for its full address, so leave it alone.
+    setFormatSelection(
+      selected.trim() && !selected.includes(COMPOSER_LINK_MARKER)
+        ? { start, end, draft: value }
+        : null,
+    );
+  }, []);
+  useEffect(() => {
+    // React's onSelect misses selections the browser makes without a pointer or
+    // key event, such as Select All from a menu or an assistive tool.
+    const field = ref.current;
+    if (!field) return;
+    const select = () => readFormatSelection(field);
+    field.addEventListener("select", select);
+    return () => field.removeEventListener("select", select);
+  }, [readFormatSelection]);
+  useEffect(() => {
+    if (!formatSelection) return;
+    const closeOutside = (event: Event) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target !== ref.current &&
+        !target.closest(".kova-composer-formatting")
+      )
+        setFormatSelection(null);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+    };
+  }, [formatSelection]);
   useEffect(() => {
     if (focusOnHomeStartup === undefined || handledHomeStartupFocus) return;
     handledHomeStartupFocus = true;
@@ -2551,6 +2601,17 @@ export function ChatInput({
           if (event.key === "Tab") setComposerFocusOrigin("keyboard");
         }}
       >
+        {!isMobileLayout &&
+          !isCoarsePointer &&
+          !disabled &&
+          formatSelection?.draft === editor.text && (
+            <ComposerFormattingToolbar
+              inputRef={ref}
+              selection={formatSelection}
+              onChange={updateComposerText}
+              onClose={() => setFormatSelection(null)}
+            />
+          )}
         <div className="contents spec400-composer-content">
           {mediaOrder.length > 0 && (
             <ul
@@ -2567,6 +2628,7 @@ export function ChatInput({
             <textarea
               ref={ref}
               value={editor.text}
+              onSelect={(event) => readFormatSelection(event.currentTarget)}
               onInput={(event) => {
                 // Consume the browser's input event directly. The change-event
                 // value tracker can miss the first edit during Firefox startup.
@@ -2578,7 +2640,15 @@ export function ChatInput({
                 setSlashIndex(0);
                 updateComposerText(text, caret);
               }}
-              onKeyDown={handleKey}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && formatSelection) {
+                  event.preventDefault();
+                  dismissedFormatSelection.current = formatSelection;
+                  setFormatSelection(null);
+                  return;
+                }
+                handleKey(event);
+              }}
               disabled={disabled}
               onCompositionStart={() => {
                 composingRef.current = true;

@@ -531,3 +531,39 @@ test("empty chat starts Voice inline and keeps the composer visible", async ({ p
     release();
   }
 });
+
+test("desktop draft selection opens formatting controls and applies the chosen style", async ({
+  page,
+}) => {
+  test.skip(page.viewportSize()!.width < 1024, "Formatting toolbar is desktop-only.");
+  await start(page);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT" });
+  await input.fill("Format this draft");
+  await input.evaluate((element: HTMLTextAreaElement) => element.select());
+  const toolbar = page.getByRole("group", { name: "Format selected draft text" });
+  await expect(toolbar).toBeVisible();
+  await toolbar.getByRole("button", { name: "Text", exact: true }).click();
+  await toolbar.getByRole("button", { name: "Heading 2" }).click();
+  await expect(input).toHaveValue("## Format this draft");
+  await expect(toolbar).toBeHidden();
+  await expect(input).toBeFocused();
+
+  const select = (start: number, end: number) =>
+    input.evaluate(
+      (element: HTMLTextAreaElement, [from, to]) => element.setSelectionRange(from, to),
+      [start, end],
+    );
+  await input.fill("keep this keep this");
+  await select(10, 14);
+  await toolbar.getByRole("button", { name: "Bold", exact: true }).click();
+  await expect(input).toHaveValue("keep this **keep** this");
+  await select(0, 4);
+  await toolbar.getByRole("button", { name: "Add link", exact: true }).click();
+  await toolbar.getByRole("textbox", { name: "Link URL" }).fill("https://example.com/a");
+  await toolbar.getByRole("button", { name: "Apply link", exact: true }).click();
+  await expect(input).toHaveValue("[keep](<https://example.com/a>) this **keep** this");
+  await select(0, 6);
+  await expect(toolbar).toBeVisible();
+  await input.press("Escape");
+  await expect(toolbar).toBeHidden();
+});
