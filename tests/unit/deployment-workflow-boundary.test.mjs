@@ -488,3 +488,30 @@ test("production planning documentation records the apply blockers without claim
   assert.match(documentation, /not a durable queue/u);
   assert.doesNotMatch(documentation, /queues later runs/u);
 });
+
+test("dual staging builds require the dedicated label, approved PR and isolated project", () => {
+  const workflow = read(".github/workflows/build-ghcr-staging-candidate.yml");
+  const script = workflow.split("        run: |\n")[1].split('test "$(git rev-parse HEAD)')[0];
+  for (const [label, pr, project, expected] of [
+    ["build-staging-image", "800", "oztdrjtdglkizlewnulh", "supabase"],
+    ["build-staging-dual", "800", "oztdrjtdglkizlewnulh", "dual"],
+    ["build-staging-dual", "801", "oztdrjtdglkizlewnulh", null],
+    ["build-staging-dual", "800", "fixturestaging000000", null],
+    ["build-staging-dual", "800", "mfbycmbjygcfkrsuepxf", null],
+  ]) {
+    const result = spawnSync("bash", ["-s"], {
+      input: script + 'printf "%s" "$VITE_KOVA_AUTH_MODE"\n',
+      encoding: "utf8",
+      env: {
+        BUILD_LABEL: label,
+        PR_NUMBER: pr,
+        VITE_KOVA_AUTH_MODE: "supabase",
+        VITE_SUPABASE_URL: `https://${project}.supabase.co`,
+        VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixturestaging000000",
+        PRODUCTION_PROJECT_REF: "mfbycmbjygcfkrsuepxf",
+      },
+    });
+    assert.equal(result.status, expected === null ? 1 : 0);
+    if (expected) assert.equal(result.stdout, expected);
+  }
+});
