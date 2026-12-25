@@ -659,3 +659,73 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+if (process.env.KOVA_QUIZ_ENGINE) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`five concurrent isolated chat starts (${theme})`, async ({
+      browser,
+      browserName,
+      baseURL,
+    }, info) => {
+      test.setTimeout(120000);
+      const sizes = [
+        { width: 375, height: 812, touch: true, zoom: 1 },
+        { width: 390, height: 844, touch: true, zoom: 1.25 },
+        { width: 768, height: 1024, touch: true, zoom: 1 },
+        { width: 1024, height: 768, touch: true, zoom: 1.5 },
+        { width: 1440, height: 900, touch: false, zoom: 2 },
+      ];
+      const contexts = await Promise.all(
+        sizes.map(({ width, height, touch }, i) =>
+          browser.newContext({
+            baseURL,
+            viewport: { width, height },
+            colorScheme: theme,
+            hasTouch: touch,
+            isMobile: browserName !== "firefox" && touch,
+            serviceWorkers: "block",
+            reducedMotion: i % 2 ? "reduce" : "no-preference",
+            contrast: i % 2 ? "more" : "no-preference",
+            forcedColors: i === 4 && browserName === "chromium" ? "active" : "none",
+          }),
+        ),
+      );
+      try {
+        const pages = await Promise.all(
+          contexts.map(async (ctx) => {
+            const page = await ctx.newPage();
+            await fixture(page, theme, true, true, "plus");
+            return page;
+          }),
+        );
+        const results = await Promise.all(
+          pages.map(async (page, i) => {
+            const errors = captureRuntimeErrors(page);
+            const started = Date.now();
+            await page.goto("/", { waitUntil: "domcontentloaded" });
+            await waitForKovaHydration(page);
+            const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+            await expect(input).toBeEditable({ timeout: 30000 });
+            await expect(input).toBeVisible();
+            const readyMs = Date.now() - started;
+            await page.evaluate((zoom) => {
+              document.documentElement.style.zoom = String(zoom);
+            }, sizes[i].zoom);
+            await input.fill("Local draft " + i);
+            await expect(input).toHaveValue("Local draft " + i);
+            await expect(input).toBeInViewport();
+            expect(errors).toEqual([]);
+            return { ...sizes[i], readyMs };
+          }),
+        );
+        await info.attach("chat readiness", {
+          body: JSON.stringify(results),
+          contentType: "application/json",
+        });
+        console.log(JSON.stringify(results));
+      } finally {
+        await Promise.all(contexts.map((c) => c.close()));
+      }
+    });
+  }
+}
