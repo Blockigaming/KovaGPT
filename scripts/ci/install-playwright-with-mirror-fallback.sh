@@ -31,15 +31,28 @@ if timeout --signal=TERM --kill-after=10s 360s \
 fi
 echo "::warning::Runner's signed Ubuntu mirror could not install browser dependencies" >&2
 
-# A timed-out Playwright installer can leave its privileged apt child finishing
-# a transaction. Wait for it before rewriting sources or starting another apt.
-sudo timeout 120s bash -c '
-  set -eu
-  command -v fuser >/dev/null
-  while fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock /var/cache/apt/archives/lock >/dev/null 2>&1; do
-    sleep 2
-  done
-'
+# A timed-out npx can leave its privileged apt-get child finishing a download.
+# Wait for the kernel to release its POSIX locks before changing package sources.
+# The files persist when idle. Never unlink them or terminate the lock holder.
+if ! sudo timeout --kill-after=5s 120s /usr/bin/python3 -I - <<'PY'
+import fcntl
+
+for path in (
+    "/var/lib/apt/lists/lock",
+    "/var/lib/dpkg/lock-frontend",
+    "/var/lib/dpkg/lock",
+    "/var/cache/apt/archives/lock",
+):
+    try:
+        with open(path, "rb") as handle:
+            fcntl.lockf(handle, fcntl.LOCK_SH)
+    except FileNotFoundError:
+        pass
+PY
+then
+  echo "::error::Could not confirm release of package manager locks; keeping original mirrors" >&2
+  exit 1
+fi
 
 if [[ "$original_mirrors" == *"azure.archive.ubuntu.com"* ]]; then
   fallback="https://archive.ubuntu.com/ubuntu/"

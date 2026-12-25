@@ -34,5 +34,8 @@ export function hasTrustedBrowserOrigin(request: Request): boolean {
 
 export function rejectCrossSiteRequest(request: Request): Response | null {
   if (hasTrustedBrowserOrigin(request)) return null;
-  return Response.json({ error: "Cross-site request blocked" }, { status: 403 });
+  return Response.json(
+    { error: "Cross-site request blocked" },
+    { status: 403, headers: { "Cache-Control": "no-store" } },
+  );
 }
