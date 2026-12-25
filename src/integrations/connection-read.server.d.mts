@@ -3,9 +3,20 @@ export type ConnectionReadResult = {
   results: { id: string; title: string; url: string | null; snippet: string }[];
   limited: boolean;
 };
+type OutlookMessageResult = {
+  service: string;
+  id: string;
+  title: string;
+  from: string;
+  received_at: string;
+  url: string | null;
+  text: string;
+  limited: boolean;
+};
 type ConnectionReadOptions = {
   recordType?: "accounts" | "contacts" | "opportunities";
   calendlyUser?: string;
+  outlookMessage?: boolean;
   beforeRequest?: () => Promise<void>;
 };
 export function connectionReadRequest(
@@ -20,4 +31,4 @@ export function readConnection(
   token: string,
   fetchImpl?: typeof fetch,
   options?: ConnectionReadOptions,
-): Promise<ConnectionReadResult>;
+): Promise<ConnectionReadResult | OutlookMessageResult>;
