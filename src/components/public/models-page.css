@@ -642,6 +642,7 @@
   text-align: center;
   color: #fff;
   text-shadow:
+    0 0 2px #121020,
     0 1px 3px rgba(0, 0, 0, 0.65),
     0 0 14px rgba(0, 0, 0, 0.35);
   white-space: nowrap;
