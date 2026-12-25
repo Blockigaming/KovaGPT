@@ -11,6 +11,6 @@ export function ChatAudio({ owner, id }: { owner: string; id: string }) {
     setUrl(link);
     return () => URL.revokeObjectURL(link);
   }, [clip]);
-  if (!clip || !url) return null;
-  return <EffectLoop key={url} blob={clip.blob} url={url} kind={clip.kind} />;
+  if (!clip) return null;
+  return <EffectLoop blob={clip.blob} url={url} kind={clip.kind} />;
 }

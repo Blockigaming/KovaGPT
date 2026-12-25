@@ -1,15 +1,5 @@
 import { useRef, useState, useEffect } from "react";
-import {
-  Play,
-  Pause,
-  Square,
-  RotateCcw,
-  RotateCw,
-  Download,
-  LoaderCircle,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import { Play, Pause, Square, RotateCcw, Download, LoaderCircle, Volume2 } from "lucide-react";
 
 // Blend the tail into the head before repeating a single decoded buffer.
 // Web Audio schedules repeats on the sample clock, without network or timer gaps.
@@ -173,7 +163,7 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
       <audio
         hidden
         ref={fallback}
-        src={url}
+        src={url || undefined}
         preload="metadata"
         loop={effect}
         muted={muted}
@@ -211,7 +201,7 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
           <span>Kova AI · {effect ? "Loop" : "Music"}</span>
         </div>
         <a
-          href={url}
+          href={url || undefined}
           download={"Kova-" + kind + ".mp3"}
           aria-label="Download audio"
           title="Download audio"
@@ -275,7 +265,9 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
           ) : playing ? (
             <Pause fill="currentColor" />
           ) : (
-            <Play fill="currentColor" />
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z" />
+            </svg>
           )}
         </button>
         <button
@@ -284,7 +276,7 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
           aria-label="Forward 10 seconds"
           onClick={() => seek(position + 10)}
         >
-          <RotateCw />
+          <RotateCcw style={{ transform: "scaleX(-1)" }} />
           <span>10</span>
         </button>
         <button
@@ -296,7 +288,23 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
             mute(!muted);
           }}
         >
-          {muted ? <VolumeX /> : <Volume2 />}
+          {muted ? (
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path d="M11 5 6 9H3v6h3l5 4Z M16 9l6 6m0-6-6 6" />
+            </svg>
+          ) : (
+            <Volume2 />
+          )}
         </button>
       </div>
     </div>
