@@ -542,7 +542,7 @@ function measuredFont() {
   return parseFloat(getComputedStyle(document.documentElement).fontSize);
 }
 
-const skipSelector = 'a.sr-only[href="#main-content"]';
+export const skipSelector = 'a.sr-only[href="#main-content"]';
 
 // Establish the keyboard starting point. Only the browser driver may activate
 // the link or move focus to main. A URL fragment alone does not prove focus.

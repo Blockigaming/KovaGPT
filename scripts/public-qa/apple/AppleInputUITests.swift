@@ -6,7 +6,6 @@ import XCTest
 private let endpoint = URL(string: "__KOVA_INPUT_ENDPOINT__")!
 private struct Command: Decodable {
     let operation: String
-    let x, y, width, height: Double?
 }
 
 final class AppleInputUITests: XCTestCase {
@@ -34,14 +33,18 @@ final class AppleInputUITests: XCTestCase {
             switch command.operation {
             case "image":
                 reply = web.screenshot().pngRepresentation
-            case "tap":
-                let width = try XCTUnwrap(command.width)
-                let height = try XCTUnwrap(command.height)
-                let x = try XCTUnwrap(command.x)
-                let y = try XCTUnwrap(command.y)
-                let location = web.coordinate(withNormalizedOffset: .zero)
-                    .withOffset(CGVector(dx: CGFloat(x / width) * web.frame.width,
-                                         dy: CGFloat(y / height) * web.frame.height))
+            case "skip", "compare":
+                let control: XCUIElement
+                if command.operation == "skip" {
+                    control = web.links.matching(identifier: "Skip to content").firstMatch
+                } else {
+                    // Safari may expose summary as a disclosure or a button.
+                    control = web.descendants(matching: .any)
+                        .matching(identifier: "See all plan features").firstMatch
+                }
+                XCTAssertTrue(control.waitForExistence(timeout: 10), "Missing Safari control: " + command.operation)
+                XCTAssertTrue(control.isHittable, "Obstructed Safari control: " + command.operation)
+                let location = control.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 #if os(macOS)
                 location.click()
                 #else

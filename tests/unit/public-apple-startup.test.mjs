@@ -18,17 +18,30 @@ for (const target of ["iPhone", "iPad", "Mac"]) {
       const calls = [];
       const build = new EventEmitter();
       const runner = new EventEmitter();
-      const launched = startAppleTests(target, destination, "scratch", (cmd, args, options) => {
-        calls.push({ cmd, args, options });
-        return calls.length === 1 ? build : runner;
-      });
+      let boots = 0;
+      const launched = startAppleTests(
+        target,
+        destination,
+        "scratch",
+        (cmd, args, options) => {
+          calls.push({ cmd, args, options });
+          return calls.length === 1 ? build : runner;
+        },
+        () => {
+          assert.equal(calls.length, 1);
+          boots++;
+        },
+      );
       await new Promise((resolve) => setImmediate(resolve));
       assert.equal(calls.length, 1);
       assert.equal(calls[0].args.at(-1), "build-for-testing");
       assert.equal(calls[0].options.timeout, 900000);
+      assert.equal(calls[0].args[calls[0].args.indexOf("-jobs") + 1], "1");
+      assert.equal(boots, 0);
       build.emit("close", 0, null);
       assert.equal(await launched, runner);
       assert.equal(calls.length, 2);
+      assert.equal(boots, target === "Mac" ? 0 : 1);
       assert.equal(calls[1].args.at(-1), "test-without-building");
       assert.equal(calls[1].options.timeout, undefined);
       for (const { cmd, args, options } of calls) {
@@ -69,4 +82,24 @@ test("A missing startup response stays fatal and identifies the failed stage", a
   const wire = channel();
   await assert.rejects(wire.read(10, "XCTest startup"), /acknowledgement for XCTest startup/);
   assert.throws(() => wire.reply("stop"), /XCTest startup/);
+});
+
+test("a simulator boot failure prevents the XCTest launch", async () => {
+  let launches = 0;
+  const build = new EventEmitter();
+  const run = startAppleTests(
+    "iPad",
+    appleDestination("iPad", id),
+    "scratch",
+    () => {
+      launches++;
+      return build;
+    },
+    () => {
+      throw Error("boot failed");
+    },
+  );
+  build.emit("close", 0, null);
+  await assert.rejects(run, /boot failed/);
+  assert.equal(launches, 1);
 });

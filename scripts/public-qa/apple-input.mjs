@@ -2,7 +2,7 @@
 // back over a private loopback channel and waits for one command at a time.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -79,7 +79,7 @@ export function channel() {
 
 // Do not start the XCTest acknowledgement clock while Xcode is compiling
 // a cold simulator build. Both phases use the same isolated derived data.
-export async function startAppleTests(target, destination, dir, launch = spawn) {
+export async function startAppleTests(target, destination, dir, launch, bootSimulator) {
   const args = [
     "-project",
     "AppleInput.xcodeproj",
@@ -96,12 +96,14 @@ export async function startAppleTests(target, destination, dir, launch = spawn) 
   ];
   const options = { cwd: dir, stdio: "inherit" };
   console.log("Building Safari UI tests for", target);
-  const build = launch("xcodebuild", [...args, "-quiet", "build-for-testing"], {
+  const build = launch("xcodebuild", [...args, "-jobs", "1", "-quiet", "build-for-testing"], {
     ...options,
     timeout: 15 * 60_000,
   });
   const [code, signal] = await once(build, "close");
   assert.equal(code, 0, "Safari UI test build failed (" + (signal ?? code) + ")");
+  // Leave the simulator shut down during compilation on the hosted Mac.
+  if (target !== "Mac") await bootSimulator();
   console.log("Launching compiled Safari UI tests for", target);
   return launch("xcodebuild", [...args, "test-without-building"], options);
 }
@@ -137,7 +139,12 @@ export async function appleInput(target) {
       source,
       readFileSync(source, "utf8").replace("__KOVA_INPUT_ENDPOINT__", endpoint),
     );
-    child = await startAppleTests(target, destination, dir);
+    child = await startAppleTests(target, destination, dir, spawn, () =>
+      execFileSync("bash", ["scripts/public-qa/native-run.sh", "--boot-simulator"], {
+        stdio: "inherit",
+        timeout: 5 * 60_000,
+      }),
+    );
     let stopping = false;
     const exit = new Promise((resolve) => {
       child.on("error", (error) => {
@@ -150,8 +157,8 @@ export async function appleInput(target) {
       });
     });
     assert.equal((await wire.read(300000, "XCTest startup")).toString(), "ready");
-    const perform = async (operation, data = {}) => {
-      wire.reply(JSON.stringify({ operation, ...data }));
+    const perform = async (operation) => {
+      wire.reply(JSON.stringify({ operation }));
       const result = await wire.read(60000, "Safari gesture " + operation);
       if (operation === "image") return result;
       assert.equal(result.toString(), "ok", "Missing Safari gesture acknowledgement");
@@ -160,9 +167,9 @@ export async function appleInput(target) {
       get fatalSession() {
         return wire.fault;
       },
-      async tap({ x, y, width, height }) {
-        assert.ok(x >= 0 && y >= 0 && x < width && y < height);
-        return perform("tap", { x, y, width, height });
+      async tap(operation) {
+        assert.ok(operation === "skip" || operation === "compare");
+        return perform(operation);
       },
       async shortcut(key) {
         assert.ok(target === "Mac" && ["0", "-", "="].includes(key));

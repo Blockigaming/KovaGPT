@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { appleInput, channel } from "./apple-input.mjs";
-import { verifiedTap } from "./native-browser.mjs";
+import { skipSelector, verifiedTap } from "./native-browser.mjs";
 import { routes } from "./matrix.mjs";
 import { inspectArtwork } from "./artwork.mjs";
 
@@ -94,6 +94,25 @@ export async function serveZoom(req, res, wire, fetchPage = fetch) {
   );
 }
 
+// XCTest reports the whole scrollable document as the Mac Safari WebView.
+// Use the actual control for physical input. The independent DOM hit tests
+// and trusted pointer/click checks must still pass for the requested selector.
+export async function appleControlTap(target, evaluate, ui, selector) {
+  const operation =
+    selector === skipSelector
+      ? "skip"
+      : selector === "details.pricing-detailed-comparison > summary"
+        ? "compare"
+        : null;
+  assert.ok(operation, "Unknown Safari magnification control: " + selector);
+  return verifiedTap(
+    evaluate,
+    () => ui.tap(operation),
+    selector,
+    target === "Mac" ? "mouse" : "touch",
+  );
+}
+
 export async function zoomBrowser(target, ui, open, fetchPage = fetch) {
   const wire = channel();
   const server = createServer((req, res) =>
@@ -148,15 +167,7 @@ export async function zoomBrowser(target, ui, open, fetchPage = fetch) {
     inspectImages: () => evaluate(inspectArtwork),
     async clickLink(selector) {
       await active();
-      return verifiedTap(
-        evaluate,
-        async (point) => {
-          const bounds = await evaluate(() => ({ width: innerWidth, height: innerHeight }));
-          return ui.tap({ ...point, ...bounds });
-        },
-        selector,
-        target === "Mac" ? "mouse" : "touch",
-      );
+      return appleControlTap(target, evaluate, ui, selector);
     },
     async screenshot() {
       await active();

@@ -2,6 +2,53 @@
 # Ephemeral GitHub-hosted runners only. Never attach to a developer's device.
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
+xcode_contents=/Applications/Xcode_27.0.app/Contents
+select_simulator() {
+  # SafariDriver 27.0.1 cannot discover Safari in a 27.2 simulator even
+  # when the device, MobileSafari and webinspectord are all running.
+  # Match the installed host SafariDriver to Xcode and iOS 27.0 exactly.
+  sudo xcode-select --switch "$xcode_contents/Developer"
+  xcodebuild -version
+  driver_version="$(/usr/bin/safaridriver --version)"
+  echo "$driver_version"
+  [[ "$driver_version" == "Included with Safari 27.0"* ]]
+  sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+  [[ "$sdk" == 27.0 ]]
+  SIM_UDID="$(xcrun simctl list devices available -j | python3 -c '
+import json,os,sys
+devices=json.load(sys.stdin)["devices"]
+runtime="com.apple.CoreSimulator.SimRuntime.iOS-"+sys.argv[1].replace(".", "-")
+# Do not depend on the order of iPhone Duo and iPad mini entries.
+model={"iPhone":"iPhone 17","iPad":"iPad Air 11-inch (M4)"}[os.environ["NATIVE_TARGET"]]
+for d in devices.get(runtime, []):
+    if d["name"] == model and d.get("isAvailable", True):
+        print(d["udid"])
+        sys.exit(0)
+sys.exit("No matching "+model+" simulator for "+runtime)
+' "$sdk")"
+  export SIM_UDID
+}
+
+boot_simulator() {
+  [[ "$NATIVE_TARGET" == iPhone || "$NATIVE_TARGET" == iPad ]]
+  [[ "$SIM_UDID" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]
+  echo "Booting selected $NATIVE_TARGET simulator"
+  # Xcode 27 hosts the simulator UI in Device Hub, outside Developer.
+  # Select the same booted device that SafariDriver will request.
+  xcrun simctl bootstatus "$SIM_UDID" -b
+  hub="$xcode_contents/Applications/DeviceHub.app"
+  test -d "$hub"
+  open -a "$hub" "devices://manage/select?id=$SIM_UDID"
+  xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari
+}
+
+# Child of the zoom driver. The parent owns the preview and shutdown trap.
+if [[ "${1:-}" == --boot-simulator ]]; then
+  [[ "${KOVA_NATIVE_MAGNIFY:-}" == true ]]
+  boot_simulator
+  exit 0
+fi
+
 tar -xzf preview.tgz
 test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
 preview_port=4189
@@ -74,39 +121,9 @@ wait_http "http://127.0.0.1:$preview_port/terms"
 case "$NATIVE_TARGET" in
   Mac|iPhone|iPad)
     if [[ "$NATIVE_TARGET" != Mac ]]; then
-      # SafariDriver 27.0.1 cannot discover Safari in a 27.2 simulator even
-      # when the device, MobileSafari and webinspectord are all running.
-      # Match the installed host SafariDriver to Xcode and iOS 27.0 exactly.
-      xcode_contents=/Applications/Xcode_27.0.app/Contents
-      sudo xcode-select --switch "$xcode_contents/Developer"
-      xcodebuild -version
-      driver_version="$(/usr/bin/safaridriver --version)"
-      echo "$driver_version"
-      [[ "$driver_version" == "Included with Safari 27.0"* ]]
-      sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-      [[ "$sdk" == 27.0 ]]
-      SIM_UDID="$(xcrun simctl list devices available -j | python3 -c '
-import json,os,sys
-devices=json.load(sys.stdin)["devices"]
-runtime="com.apple.CoreSimulator.SimRuntime.iOS-"+sys.argv[1].replace(".", "-")
-# Do not depend on the order of iPhone Duo and iPad mini entries.
-model={"iPhone":"iPhone 17","iPad":"iPad Air 11-inch (M4)"}[os.environ["NATIVE_TARGET"]]
-for d in devices.get(runtime, []):
-    if d["name"] == model and d.get("isAvailable", True):
-        print(d["udid"])
-        sys.exit(0)
-sys.exit("No matching "+model+" simulator for "+runtime)
-' "$sdk")"
-      export SIM_UDID
-    fi
-    if [[ "$NATIVE_TARGET" != Mac ]]; then
-      # Xcode 27 hosts the simulator UI in Device Hub, outside Developer.
-      # Select the same booted device that SafariDriver will request.
-      xcrun simctl bootstatus "$SIM_UDID" -b
-      hub="$xcode_contents/Applications/DeviceHub.app"
-      test -d "$hub"
-      open -a "$hub" "devices://manage/select?id=$SIM_UDID"
-      xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari
+      select_simulator
+      # For zoom, apple-input starts this same simulator after compilation.
+      if [[ "${KOVA_NATIVE_MAGNIFY:-}" != true ]]; then boot_simulator; fi
     fi
     # The native zoom helper drives the browser UI directly. SafariDriver
     # isolates its window from that input and is used for page actions only.
@@ -162,6 +179,7 @@ sys.exit("No matching "+model+" simulator for "+runtime)
     adb shell pm path com.android.chrome | grep -q 'package:'
     adb reverse tcp:4189 tcp:4189
     adb reverse tcp:4191 tcp:4191
+    node scripts/public-qa/android-ready.mjs | tee -a driver.log
     ;;
   *) exit 1 ;;
 esac
