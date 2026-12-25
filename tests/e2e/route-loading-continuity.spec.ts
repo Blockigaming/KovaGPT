@@ -229,6 +229,24 @@ for (const theme of ["light", "dark"] as const) {
       const runtimeErrors = captureRuntimeErrors(page);
       await page.goto("/login", { waitUntil: "domcontentloaded" });
       await waitForKovaHydration(page);
+      // Inline and release suites use different project names for the same viewports.
+      if (
+        destination.path === "/overview" &&
+        (await page.evaluate(
+          () =>
+            matchMedia(
+              "(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
+            ).matches,
+        ))
+      ) {
+        const header = page.getByRole("navigation", { name: "Public navigation" });
+        await expect(header.getByRole("link", { name: "Open KovaGPT" })).toBeVisible();
+        await expect(header.getByRole("link", { name: "Explore KovaGPT" })).toHaveCount(0);
+        // The phone header omits Explore. This article links to /overview without
+        // preloading the shared $slug route that /about would already have loaded.
+        await page.goto("/changelog/introducing-kovagpt", { waitUntil: "domcontentloaded" });
+        await waitForKovaHydration(page);
+      }
       const held = barrier();
       let requests = 0;
       const handler = async (route: Route) => {
@@ -280,6 +298,7 @@ for (const theme of ["light", "dark"] as const) {
           const toggle = group.locator(".kova-footer-group-toggle");
           if (await toggle.isVisible()) await toggle.click();
         }
+        await expect(link).toBeVisible();
         await link.click();
         await expect.poll(() => requests).toBeGreaterThan(0);
         const pending = page.locator(`[data-kova-loading-destination="${destination.path}"]`);
@@ -302,9 +321,10 @@ for (const theme of ["light", "dark"] as const) {
         if (destination.layout === "overview") expect(pendingColors.border).toBe("0px");
       } finally {
         held.release();
-        await page.unroute(destination.chunk, handler);
+        if (!page.isClosed()) await page.unroute(destination.chunk, handler);
       }
       await expect(page.locator("[data-kova-loading-destination]")).toHaveCount(0);
+      await expect(page).toHaveURL(destination.path);
       await expect(page.locator("main#main-content h1")).toBeVisible();
       const readyHeader = page.locator("[data-public-shell] .kova-public-header");
       sameBox(pendingHeader, await box(readyHeader), "public navigation");

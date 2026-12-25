@@ -1,3 +1,4 @@
+import { validAudioCue } from "./audio-tags.server.mjs";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { HOSTED_MODEL_MAP } from "../kova-foundation-models.mjs";
 
@@ -171,7 +172,7 @@ const MAX_SEGMENT_INDEX = 63;
  */
 export function issueVoiceSegmentReceipt(
   policy,
-  { ownerId, chatId, messageId, index, text, provider, modelId } = {},
+  { ownerId, chatId, messageId, index, text, provider, modelId, cue } = {},
 ) {
   if (
     !validIdentity({ ownerId, chatId, messageId, content: text }) ||
@@ -191,6 +192,7 @@ export function issueVoiceSegmentReceipt(
     c: chatId,
     i: messageId,
     n: index,
+    ...(index === 0 && validAudioCue(cue) ? { a: cue } : {}),
     h: contentDigest(text),
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
@@ -229,7 +231,8 @@ export function verifyVoiceSegmentReceipt(
       !payload ||
       typeof payload !== "object" ||
       Array.isArray(payload) ||
-      Object.keys(payload).sort().join(",") !== "c,h,i,m,n,o,p,v" ||
+      Object.keys(payload).sort().join(",") !==
+        (index === 0 && validAudioCue(payload.a) ? "a,c,h,i,m,n,o,p,v" : "c,h,i,m,n,o,p,v") ||
       payload.v !== 2 ||
       payload.o !== ownerId ||
       payload.c !== chatId ||
@@ -239,7 +242,7 @@ export function verifyVoiceSegmentReceipt(
       !eligibleVoiceModel(policy, { provider: payload.p, modelId: payload.m })
     )
       return null;
-    return { provider: payload.p, modelId: payload.m };
+    return { provider: payload.p, modelId: payload.m, ...(payload.a ? { cue: payload.a } : {}) };
   } catch {
     return null;
   }

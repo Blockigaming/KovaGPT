@@ -1,7 +1,8 @@
+import { mockDialogue } from "./dialogue-socket.fixture.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { createSpeechHandler } from "../../src/lib/speech.server.mjs";
+import { createSpeechHandler, speechConfiguration } from "../../src/lib/speech.server.mjs";
 import {
   issueVoiceModelReceipt,
   issueVoiceSegmentReceipt,
@@ -62,6 +63,7 @@ function fixture(overrides = {}) {
     },
     config: () => ({ enabled: true, apiKey: "mock-key-never-live", voiceId: "mockVoice" }),
     modelPolicy: () => policy,
+    connectDialogue: mockDialogue(calls.provider),
     fetchImpl: async (...args) => {
       calls.provider.push(args);
       return new Response(new Uint8Array([73, 68, 51]), {
@@ -204,9 +206,13 @@ test("a different reply is a new quota charge and stream model is configurable b
   const b = await f.handler(post(other));
   await b.arrayBuffer();
   assert.equal(f.calls.quota, 2);
-  assert.equal(JSON.parse(f.calls.provider[0][1].body).model_id, "eleven_v4_turbo");
+  assert.match(f.calls.provider[0][0], /model_id=eleven_v4_turbo&output_format=mp3_44100_128$/);
   assert.equal(a.headers.get("x-kova-speech-model"), "eleven_v4_turbo");
-  assert.ok(f.calls.provider.every(([url]) => url.startsWith("https://api.elevenlabs.io/")));
+  assert.ok(
+    f.calls.provider.every(([url]) =>
+      url.startsWith("wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input?"),
+    ),
+  );
 });
 
 test("signed whole-reply fallback uses the configured live ElevenLabs model", async () => {
@@ -227,7 +233,54 @@ test("signed whole-reply fallback uses the configured live ElevenLabs model", as
   assert.equal(response.headers.get("x-kova-speech-provider"), "elevenlabs");
   assert.equal(response.headers.get("x-kova-speech-model"), "eleven_v4_turbo");
   await response.arrayBuffer();
-  assert.equal(JSON.parse(f.calls.provider[0][1].body).model_id, "eleven_v4_turbo");
+  assert.match(f.calls.provider[0][0], /model_id=eleven_v4_turbo&output_format=mp3_44100_128$/);
+});
+
+test("signed Turbo recovery speaks only the continuation of the exact recorded opening", async () => {
+  const text = "So, basically, forty two. That is the result.";
+  const body = {
+    ownerId: owner,
+    chatId: identity.chatId,
+    messageId: identity.messageId,
+    mode: "live-reply",
+    text,
+    contentSha256: digest(text),
+    voiceModelReceipt: issueVoiceModelReceipt(policy, { ...identity, content: text }),
+  };
+  const recording = "starter-01:eleven_v4_turbo:" + digest("mockVoice");
+  const resume = (input, header) => {
+    const request = post(input);
+    request.headers.set("X-Kova-Voice-Resume", header);
+    return request;
+  };
+  const { handler, calls } = fixture({ streamModelId: "eleven_v4_turbo" });
+  for (const wrong of [
+    "",
+    recording.replace("01:", "02:"),
+    recording.replace("v4_turbo", "v4"),
+    "starter-01:eleven_v4_turbo:" + digest("other"),
+  ])
+    assert.equal((await handler(resume(body, wrong))).status, 400);
+  assert.equal((await handler(resume(segmentBody(0, text), recording))).status, 400);
+  const ambiguous = resume(body, recording);
+  ambiguous.headers.set("X-Kova-Voice-Starter", recording);
+  assert.equal((await handler(ambiguous)).status, 400);
+  const edited = text + " Added.";
+  assert.equal(
+    (await handler(resume({ ...body, text: edited, contentSha256: digest(edited) }, recording)))
+      .status,
+    403,
+  );
+  assert.equal(calls.provider.length, 0);
+  assert.equal(calls.quota, 0);
+  const response = await handler(resume(body, recording));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-Kova-Speech-Starter"), "starter-01");
+  assert.equal(response.headers.get("X-Kova-Speech-Model"), "eleven_v4_turbo");
+  await response.arrayBuffer();
+  assert.equal(calls.quota, 1);
+  assert.equal(calls.provider.length, 1);
+  assert.equal(calls.provider[0][1].frames[1].inputs[0].text, "forty two. That is the result.");
 });
 
 test("tampered text, replayed segments, forged receipts and an exhausted quota never reach the provider", async () => {
@@ -318,4 +371,210 @@ test("a short complete greeting starts synthesis without waiting for a longer se
   assert.deepEqual(s.push("Hi! "), ["Hi!"]);
   assert.deepEqual(s.push("How can I help?"), []);
   assert.deepEqual(s.flush(), ["How can I help?"]);
+});
+
+test("a matching cached starter requests only the signed continuation, retaining quota and replay checks", async () => {
+  const { handler, calls } = fixture();
+  const text = "So, basically, American history is complicated.";
+  const body = segmentBody(0, text);
+  const request = post(body);
+  request.headers.set(
+    "X-Kova-Voice-Starter",
+    "starter-01:eleven_flash_v2_5:" + digest("mockVoice"),
+  );
+  const response = await handler(request);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-Kova-Speech-Starter"), "starter-01");
+  assert.deepEqual(JSON.parse(calls.provider[0][1].body), {
+    text: "American history is complicated.",
+    model_id: "eleven_flash_v2_5",
+    previous_text: "So, basically,",
+  });
+  await response.arrayBuffer();
+  assert.equal(calls.quota, 1);
+  assert.equal((await handler(post(body))).status, 409);
+});
+
+test("wrong starter voice, model or phrase leaves the signed answer intact", async () => {
+  const text = "So, basically, American history is complicated.";
+  for (const header of [
+    "starter-01:eleven_flash_v2_5:" + digest("differentVoice"),
+    "starter-01:eleven_v4_turbo:" + digest("mockVoice"),
+    "starter-02:eleven_flash_v2_5:" + digest("mockVoice"),
+  ]) {
+    const { handler, calls } = fixture();
+    const request = post(segmentBody(0, text));
+    request.headers.set("X-Kova-Voice-Starter", header);
+    const response = await handler(request);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("X-Kova-Speech-Starter"), null);
+    assert.equal(JSON.parse(calls.provider[0][1].body).text, text);
+    await response.arrayBuffer();
+  }
+});
+
+test("a long cached response opening is not emitted without its continuation", () => {
+  const segmenter = createSpeechSegmenter();
+  assert.deepEqual(segmenter.push("From a practical standpoint, "), []);
+  const parts = [
+    ...segmenter.push("American history contains many different periods. "),
+    ...segmenter.flush(),
+  ];
+  assert.equal(
+    parts[0],
+    "From a practical standpoint, American history contains many different periods.",
+  );
+});
+
+test("review fix: a short rest after the browser's exact recording is synthesized alone, and live audio names its voice", async () => {
+  const { handler, calls } = fixture();
+  const request = post(segmentBody(0, "So, basically, yes."));
+  request.headers.set(
+    "X-Kova-Voice-Starter",
+    "starter-01:eleven_flash_v2_5:" + digest("mockVoice"),
+  );
+  const response = await handler(request);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-Kova-Speech-Starter"), "starter-01");
+  assert.equal(response.headers.get("X-Kova-Speech-Voice"), digest("mockVoice"));
+  assert.equal(JSON.parse(calls.provider[0][1].body).text, "yes.");
+  await response.arrayBuffer();
+  // Without the browser naming its recording, a short rest is never cut.
+  const plain = fixture();
+  const whole = await plain.handler(post(segmentBody(0, "So, basically, yes.")));
+  assert.equal(whole.headers.get("X-Kova-Speech-Starter"), null);
+  assert.equal(JSON.parse(plain.calls.provider[0][1].body).text, "So, basically, yes.");
+  await whole.arrayBuffer();
+});
+
+test("live Turbo renders signed cues only once and keeps the signed answer clean", async () => {
+  const { audioCue } = await import("../../src/lib/voice/audio-tags.server.mjs");
+  const text = "The sun is rising.";
+  for (const tag of "laughs|crying|sighs|gasps|clears throat|gulps|excited|sad|angry|nervous|sarcastic|worried|whispers|shouts|rushed|stammers|pause|French accent|pirate voice|clapping|gunshot|warm and curious".split(
+    "|",
+  )) {
+    const cue = audioCue("Use audio tag " + tag + ", tell me a story.", text);
+    assert.equal(cue, "[" + tag + "]");
+    const f = fixture({ streamModelId: "eleven_v4_turbo" });
+    const segmentReceipt = issueVoiceSegmentReceipt(policy, { ...identity, index: 0, text, cue });
+    const response = await f.handler(post(segmentBody(0, text, { segmentReceipt })));
+    await response.arrayBuffer();
+    assert.equal(f.calls.provider[0][1].frames[1].inputs[0].text, cue + " " + text);
+    assert.equal(
+      verifyVoiceSegmentReceipt(policy, segmentReceipt, {
+        ...identity,
+        index: 0,
+        text: text + "!",
+      }),
+      null,
+    );
+  }
+  assert.equal(audioCue("[slowly] [softly] Tell me a story.", text), "[slowly] [softly]");
+  assert.equal(audioCue("Speak in a pirate voice, tell me a story.", text), "[pirate voice]");
+  assert.equal(audioCue("Explain [laughs] in a script.", text), "");
+  assert.equal(audioCue("I won the match!", "Congratulations!"), "[excited]");
+  for (const [streamModelId, index] of [
+    ["eleven_flash_v2_5", 0],
+    ["eleven_v4_turbo", 1],
+  ]) {
+    const f = fixture({ streamModelId });
+    const segmentReceipt = issueVoiceSegmentReceipt(policy, {
+      ...identity,
+      index,
+      text,
+      cue: "[laughs]",
+    });
+    await (await f.handler(post(segmentBody(index, text, { segmentReceipt })))).arrayBuffer();
+    assert.equal(
+      index
+        ? f.calls.provider[0][1].frames[1].inputs[0].text
+        : JSON.parse(f.calls.provider[0][1].body).text,
+      text,
+    );
+  }
+});
+
+test("live requests keep the voice and follow the authenticated tier across upgrades and downgrades", async () => {
+  let tier = "free";
+  const env = {
+    KOVA_SPEECH_ENABLED: "true",
+    ELEVENLABS_API_KEY: "mock-key-never-live",
+    ELEVENLABS_VOICE_ID: "mockVoice",
+    KOVA_VOICE_STREAM_TTS_MODEL: "eleven_flash_v2_5",
+  };
+  const f = fixture({ config: () => speechConfiguration((k) => env[k], tier) });
+  for (const [i, level] of ["free", "plus", "pro", "free"].entries()) {
+    tier = level;
+    const expected = level === "free" ? "eleven_v4" : "eleven_v4_turbo";
+    const text = "Welcome back.";
+    const messageId = "reply-" + i;
+    const segmentReceipt = issueVoiceSegmentReceipt(policy, {
+      ...identity,
+      messageId,
+      index: 0,
+      text,
+      cue: "[excited]",
+    });
+    const response = await f.handler(post(segmentBody(0, text, { messageId, segmentReceipt })));
+    await response.arrayBuffer();
+    assert.equal(response.headers.get("x-kova-speech-model"), expected);
+    const [url, init] = f.calls.provider[i];
+    const line = { voice_id: "mockVoice", text: "[excited] Welcome back." };
+    if (level === "free") {
+      assert.ok(url.startsWith("https://api.elevenlabs.io/v1/text-to-dialogue/stream?"));
+      assert.deepEqual(JSON.parse(init.body), { model_id: expected, inputs: [line] });
+    } else {
+      assert.equal(new URL(url).searchParams.get("model_id"), expected);
+      assert.deepEqual(init.frames, [
+        { voices: ["mockVoice"], xi_api_key: env.ELEVENLABS_API_KEY },
+        { inputs: [{ ...line, new_turn: false }] },
+        { close_socket: true },
+      ]);
+    }
+  }
+});
+
+test("Turbo emits PCM before final, then cancels its socket on disconnect", async () => {
+  let closed = false;
+  const f = fixture({
+    streamModelId: "eleven_v4_turbo",
+    connectDialogue(url) {
+      assert.equal(new URL(url).searchParams.get("output_format"), "pcm_24000");
+      const socket = {
+        send(raw) {
+          if (JSON.parse(raw).close_socket)
+            socket.onmessage({ data: JSON.stringify({ audio: "AAABAA==" }) });
+        },
+        close() {
+          closed = true;
+        },
+      };
+      queueMicrotask(() => socket.onopen());
+      return socket;
+    },
+  });
+  const req = post(segmentBody(0, "Three."));
+  req.headers.set("accept", "audio/pcm");
+  const response = await f.handler(req);
+  assert.equal(response.status, 200);
+  const reader = response.body.getReader();
+  assert.deepEqual(Array.from((await reader.read()).value), [0, 0, 1, 0]);
+  assert.equal(closed, false);
+  await reader.cancel();
+  assert.equal(closed, true);
+});
+test("empty or rejected Turbo responses never pass as generated speech", async () => {
+  for (const frame of [{ is_final: true }, { error: "private detail" }, { audio: "??" }]) {
+    const f = fixture({
+      streamModelId: "eleven_v4_turbo",
+      connectDialogue() {
+        const socket = { send() {}, close() {} };
+        queueMicrotask(() => socket.onmessage({ data: JSON.stringify(frame) }));
+        return socket;
+      },
+    });
+    const response = await f.handler(post(segmentBody(0, "Three.")));
+    assert.ok(response.status >= 500);
+    assert.doesNotMatch(await response.text(), /private detail/);
+  }
 });

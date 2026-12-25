@@ -84,6 +84,19 @@ jobs:
             echo "run_database=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # GitHub evaluates the combined workflow, but the tests run on the exact
+      # PR commit. Detect a stale checkout before installing or building.
+      - name: Verify support browser inputs on the checked-out commit
+        if: steps.scope.outputs.run_ci == 'true'
+        run: |
+          for file in playwright.support{,-devices}.config.ts \
+            tests/e2e/{support-focus.spec,support-recovery.pw,image-navigation.pw,ui-finish.spec}.ts; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error file=$file::Missing browser test input on this commit. Sync the support suite from the base branch."
+              exit 1
+            fi
+          done
+
       - name: Set up Node
         if: steps.scope.outputs.run_ci == 'true' || steps.scope.outputs.run_canonical_history == 'true'
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
@@ -236,7 +249,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Set up Node
         if: needs.verify-source.outputs.run_ci == 'true'
@@ -520,8 +533,7 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
-    # Keep all four release checks and allow the largest shard to finish and upload its report.
-    # Keep 60 minutes for the entire release shard after container setup.
+    # Reserve time for setup and report upload on all eight release shards.
     timeout-minutes: 105
     env:
       HOME: /root
@@ -556,7 +568,8 @@ jobs:
         env:
           PLAYWRIGHT_PREBUILT: "1"
         run: npm run test:e2e -- --shard=${{ matrix.shard }}/8 --reporter=list,blob --workers=2
-        timeout-minutes: 60
+        # The widest desktop shard ran out at 845/860. Keep per-test deadlines unchanged.
+        timeout-minutes: 80
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:

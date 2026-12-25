@@ -110,10 +110,8 @@ test("implemented homepage, pricing tabs, FAQ, restored responsive asset, and re
         await expect(
           mobilePage.getByRole("heading", { name: "Question what’s next", exact: true }),
         ).toBeVisible();
-        await expect(mobilePage.getByRole("link", { name: "Explore KovaGPT" })).toHaveAttribute(
-          "href",
-          "/overview",
-        );
+        await expect(mobilePage.locator(".public-phone-discover")).toBeHidden();
+        await expect(mobilePage.getByRole("link", { name: "Open KovaGPT" })).toBeVisible();
         await mobilePage.evaluate(() => document.fonts.ready);
         await expect.poll(() => mobilePage.evaluate(() => window.scrollY)).toBe(0);
         await mobilePage.screenshot({ path: `${evidence}/mobile-hero.png` });

@@ -1640,7 +1640,15 @@ async function reviewHomepage(page: Page, capture: Capture, mobile: boolean) {
   await activate(brand);
   await expect.poll(() => new URL(page.url()).pathname).toBe("/");
   await capture("header-brand-activated");
-  await visit("header-explore", header.getByRole("link", { name: "Explore KovaGPT" }), "/overview");
+  if (mobile) {
+    await expect(header.locator(".public-phone-discover")).toBeHidden();
+  } else {
+    await visit(
+      "header-explore",
+      header.getByRole("link", { name: "Explore KovaGPT" }),
+      "/overview",
+    );
+  }
   const launch = header.getByRole("link", { name: "Open KovaGPT" });
   await review("header-open-kovagpt", launch);
   if (mobile) {

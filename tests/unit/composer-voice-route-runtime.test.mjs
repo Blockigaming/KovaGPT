@@ -120,6 +120,213 @@ const sendFixture = () => {
   return f;
 };
 
+test("only Live Voice starting an empty chat warms the header before the first answer", async () => {
+  const effect = find(
+    route,
+    (node) =>
+      ts.isCallExpression(node) &&
+      node.expression.getText(route) === "useEffect" &&
+      node.arguments[0]
+        ?.getText(route)
+        .includes('import("@/components/ConversationHeaderActions")'),
+  );
+  const source = effect.arguments[0]
+    .getText(route)
+    .replace('import("@/components/ConversationHeaderActions")', "loadHeader()");
+  const calls = [];
+  for (const [composerVoiceMode, chatStarted] of [
+    [null, false],
+    ["dictate", false],
+    ["voice", true],
+    ["voice", false],
+    ["voice", false],
+  ]) {
+    const warm = vm.runInNewContext(`(${source})`, {
+      composerVoiceMode,
+      chatStarted,
+      loadHeader: async () => {
+        calls.push([composerVoiceMode, chatStarted]);
+        if (calls.length === 1) throw new Error("offline");
+      },
+    });
+    assert.equal(warm(), undefined);
+  }
+  await settle();
+  assert.deepEqual(calls, [
+    ["voice", false],
+    ["voice", false],
+  ]);
+});
+
+// Exercise the actual transport with controllable module delivery, including
+// imports that finish during a first send. No auth or settings are preloaded.
+const transportSource = ts.transpileModule(
+  readFileSync("src/lib/chat-summary-snapshot.mjs", "utf8"),
+  {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  },
+).outputText;
+function transportFixture(load) {
+  const api = {};
+  vm.runInNewContext(transportSource, {
+    exports: api,
+    Request,
+    URL,
+    Headers,
+    DOMException,
+    setTimeout,
+    clearTimeout,
+    require: (path) =>
+      path === "./spec400-response-preferences.mjs"
+        ? { withResponsePresentation: (profile) => profile }
+        : (load(path) ?? {}),
+  });
+  return api;
+}
+
+test("Voice warmups share in-flight code without waiting for activity or retaining account data", async () => {
+  const activity = deferred();
+  const personality = deferred();
+  let owner = "owner-a";
+  let length = "short";
+  let sessions = 0;
+  const loads = new Map();
+  const modules = {
+    "./message-activity-list.mjs": activity.promise,
+    "../components/PersonalitySliders.tsx": personality.promise,
+    "./voice/preference.ts": {
+      applyLiveVoiceReply: (settings) => ({ ...settings, responseLength: length }),
+    },
+    "../integrations/supabase/client": {
+      getSupabaseClientConfigStatus: () => ({ configured: true }),
+      supabase: {
+        auth: {
+          getSession: async () => ({
+            data: { session: { user: { id: owner }, access_token: "test-" + ++sessions } },
+          }),
+        },
+      },
+    },
+  };
+  const api = transportFixture((path) => {
+    if (!Object.hasOwn(modules, path)) return;
+    loads.set(path, (loads.get(path) ?? 0) + 1);
+    return modules[path];
+  });
+  const warm = () => api.preloadChatRequest({ voice: true });
+  let ready = false;
+  const preload = Promise.all([warm(), warm()]).then(() => {
+    ready = true;
+  });
+  const profile = (voice = true) =>
+    api.chatRequestUser({ responseLength: "medium" }, false, true, owner, "free", voice);
+  const first = profile();
+  await settle();
+  assert.equal(sessions, 0);
+  assert.equal(ready, false);
+  personality.resolve({ loadPersonality: (id) => id, personalityToInstruction: (value) => value });
+  await settle();
+  assert.equal(ready, true, "activity cannot delay Voice readiness");
+  await preload;
+  assert.equal((await first).user.responseLength, "short");
+  const send = () =>
+    api.fetchForPrincipal(
+      "owner-a",
+      "/api/chat",
+      {},
+      {
+        fetchImpl: (_url, init) => init.headers.get("Authorization"),
+      },
+    );
+  assert.equal(await send(), "Bearer test-1");
+  length = "long";
+  assert.equal((await profile()).user.responseLength, "long");
+  assert.equal(await send(), "Bearer test-2");
+  owner = "owner-b";
+  assert.equal((await profile()).personality, "owner-b");
+  await assert.rejects(send(), { name: "AbortError" });
+  for (const path of Object.keys(modules)) assert.equal(loads.get(path), 1, path);
+  assert.equal((await profile(false)).user.responseLength, "medium");
+  activity.reject(new Error("optional activity chunk unavailable"));
+  await settle();
+  assert.equal((await profile()).user.responseLength, "long");
+});
+
+test("an import failing during Voice warmup retries on the pending send", async () => {
+  const missing = deferred();
+  let attempts = 0;
+  const api = transportFixture((path) => {
+    if (path === "../components/PersonalitySliders.tsx")
+      return { loadPersonality: () => "calm", personalityToInstruction: (value) => value };
+    if (path === "./voice/preference.ts")
+      return ++attempts === 1 ? missing.promise : { applyLiveVoiceReply: (settings) => settings };
+  });
+  const warm = api.preloadChatRequest({ voice: true });
+  const sending = api.chatRequestUser({}, false, true, "owner-a", "free", true);
+  await settle();
+  assert.equal(attempts, 1);
+  missing.reject(new Error("temporary chunk failure"));
+  await warm;
+  assert.equal((await sending).personality, "calm");
+  assert.equal(attempts, 2);
+});
+
+test("a warm spoken turn issues its authenticated request without waiting on another import", async () => {
+  const f = sendFixture();
+  const transport = await f.context.summaryModule;
+  f.context.summaryModule = deferred().promise;
+  const audio = new AbortController();
+  const pending = f.context.send(
+    "spoken turn",
+    [],
+    null,
+    0,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { signal: audio.signal, transport },
+  );
+  await settle();
+  assert.equal(f.requests.length, 1);
+  assert.equal(f.requests[0].principal, "owner-a");
+  assert.equal(f.requests[0].url, "/api/chat");
+  assert.equal(JSON.parse(f.requests[0].args.body).voice, true);
+  audio.abort();
+  f.requests[0].reject(new DOMException("cancelled", "AbortError"));
+  await pending;
+});
+
+for (const outcome of ["loaded", "failed", "aborted"]) {
+  test(`a spoken turn shares the pending transport when preload is ${outcome}`, async () => {
+    const f = sendFixture();
+    const transport = await f.context.summaryModule;
+    const ready = deferred();
+    const audio = new AbortController();
+    if (outcome !== "failed") f.context.summaryModule = deferred().promise;
+    const pending = f.context.send(
+      "first voice turn",
+      [],
+      null,
+      0,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { signal: audio.signal, transportReady: ready.promise },
+    );
+    if (outcome === "aborted") audio.abort();
+    ready.resolve(outcome === "failed" ? undefined : transport);
+    await settle();
+    assert.equal(f.requests.length, outcome === "aborted" ? 0 : 1);
+    if (outcome !== "aborted") {
+      audio.abort();
+      f.requests[0].reject(new DOMException("cancelled", "AbortError"));
+    }
+    await pending;
+  });
+}
+
 test("the first spoken turn creates the normal chat and carries its voice scope", async () => {
   const f = sendFixture();
   f.context.activeId = null;
@@ -352,17 +559,43 @@ function bridgeFixture({ active = null } = {}) {
     },
   };
   context.currentComposerSendRef = { current: context.send };
+  context.transportModule = Promise.resolve({ preloadChatRequest: async () => {} });
   context.voiceTurnModule = Promise.resolve({
     finishComposerVoiceTurn: context.finishComposerVoiceTurn,
   });
   vm.runInNewContext(
     js(
-      `globalThis.change = ${initializer("changeComposerVoiceMode").getText(route)}; globalThis.submit = ${initializer("submitComposerVoiceTurn").getText(route).replace('await import("@/lib/composer-voice-turn")', "await voiceTurnModule")}; globalThis.readEligible = () => ${initializer("composerVoiceEligible").getText(route)};`,
+      `globalThis.change = ${initializer("changeComposerVoiceMode").getText(route).replace('import("@/lib/chat-summary-snapshot.mjs")', "transportModule")}; globalThis.submit = ${initializer("submitComposerVoiceTurn").getText(route).replace('await import("@/lib/composer-voice-turn")', "await voiceTurnModule")}; globalThis.readEligible = () => ${initializer("composerVoiceEligible").getText(route)};`,
     ),
     context,
   );
   return { state, context };
 }
+
+test("a late transport preload cannot attach to a closed or replacement Voice session", async () => {
+  const f = bridgeFixture();
+  const first = deferred();
+  const next = deferred();
+  f.context.transportModule = first.promise;
+  f.context.change("voice");
+  const closed = f.context.composerVoiceSessionRef.current;
+  f.context.change(null);
+  f.context.transportModule = next.promise;
+  f.context.change("voice");
+  const current = f.context.composerVoiceSessionRef.current;
+  const calls = [];
+  const transport = { preloadChatRequest: async (options) => calls.push(options.voice) };
+  first.resolve(transport);
+  await settle();
+  assert.deepEqual(calls, []);
+  assert.equal(closed.transport, undefined);
+  assert.equal(current.transport, undefined);
+  next.resolve(transport);
+  await settle();
+  assert.equal(current.transport, transport);
+  assert.equal(await current.transportReady, transport);
+  assert.deepEqual(calls, [true]);
+});
 
 test("opening and stopping voice on Home leaves the chat list and draft untouched", () => {
   const f = bridgeFixture();
@@ -407,6 +640,7 @@ for (const boundary of ["ineligible", "busy", "queued", "signed out"]) {
 test("route submission passes the captured signal and exact turn to the existing save/ack bridge", async () => {
   const f = bridgeFixture({ active: { id: "chat-a", messages: [] } });
   f.context.change("voice");
+  const transport = await f.context.transportModule;
   f.state.turn = {
     ownerId: "owner-a",
     chatId: "chat-a",
@@ -419,6 +653,7 @@ test("route submission passes the captured signal and exact turn to the existing
   assert.equal(f.state.sends[0][0], "spoken words");
   assert.equal(f.state.sends[0][1].length, 0);
   assert.equal(f.state.sends[0][8].signal, abort.signal);
+  assert.equal(f.state.sends[0][8].transport, transport);
   assert.equal(receipt.messageId, "new-assistant");
   const options = f.state.waits[0];
   assert.equal(options.turn, f.state.turn);

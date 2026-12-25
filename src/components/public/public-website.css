@@ -802,17 +802,6 @@
   .public-website-brand {
     min-height: 44px;
   }
-  .public-phone-discover {
-    display: inline-flex;
-    min-height: 44px;
-    align-items: center;
-    padding: 8px 10px;
-    border: 1px solid #303030;
-    border-radius: 12px;
-    background: #202020;
-    color: inherit;
-    font-size: 13px;
-  }
   .public-website .public-website-hero {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
@@ -962,15 +951,6 @@
   .public-website .public-website-mark.kova-logo {
     width: clamp(24px, 7.4vw, 30px);
     height: clamp(24px, 7.4vw, 30px);
-  }
-  /* Plain text link, no box */
-  .public-website .public-phone-discover {
-    border: 0;
-    border-radius: 9999px;
-    background: transparent;
-    padding: 8px 12px;
-    font-size: clamp(13px, 3.8vw, 15px);
-    color: #d4d4d4;
   }
   .public-website .public-website-hero-left {
     text-align: center;
@@ -1601,21 +1581,14 @@ html:not(.dark) .public-website[data-kova-account-entry] .public-github-logo {
   }
 }
 
-@media (max-width: 480px) {
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
   .public-website[data-kova-account-entry] .public-website-header nav {
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0 8px;
+    gap: 8px;
   }
 
   .public-website[data-kova-account-entry] .public-phone-discover {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-self: center;
-  }
-
-  .public-website[data-kova-account-entry] .public-home-launch {
-    grid-column: 2;
-    grid-row: 1;
+    display: none;
   }
 }
 

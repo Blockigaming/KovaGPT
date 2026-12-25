@@ -111,13 +111,16 @@ test("browser CI uses the Node preview without changing the production preset", 
     /run: npm run test:e2e -- --shard=\$\{\{ matrix\.shard \}\}\/8 --reporter=list,blob --workers=2/,
   );
   // The runner's container setup can take over half an hour. Keep the
-  // original execution budgets independent of the job-level setup allowance.
+  // step execution budgets independent of the job-level setup allowance.
   assert.match(sourceJob, /^    timeout-minutes: 95$/m);
   assert.match(verifyJob, /^    timeout-minutes: 95$/m);
   assert.match(publicJob, /^    timeout-minutes: 90$/m);
   assert.match(publicJob, /--reporter=list,blob --workers=2\n        timeout-minutes: 45/);
   assert.match(releaseE2eJob, /^    timeout-minutes: 105$/m);
-  assert.match(releaseE2eJob, /--reporter=list,blob --workers=2\n        timeout-minutes: 60/);
+  assert.match(
+    releaseE2eJob,
+    /--reporter=list,blob --workers=2\n(?:        #[^\n]*\n)*        timeout-minutes: 80$/m,
+  );
   assert.match(releaseE2eJob, /shard: \[1, 2, 3, 4, 5, 6, 7, 8\]/);
   for (const job of [publicJob, browserJob, releaseE2eJob]) {
     assert.match(job, /run: npm run build\n        timeout-minutes: 10/);

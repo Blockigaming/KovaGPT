@@ -23,6 +23,10 @@ export type VoiceSegmentEvent = {
 export type VoiceTurnEvents = {
   /** Bind spoken feedback to the exact assistant message, not to signed answer content. */
   onAcknowledgmentTarget?: (record: (text: string) => void) => void;
+  /** A recorded opening the spoken answer starts with, when one fits the question. */
+  openingId?: string;
+  /** That opening's words, so a reply that only repeats them is not taken as an answer. */
+  openingText?: string;
   /** Every raw stream delta; validated and used by the lazily loaded voice module. */
   onStream?: (delta: Record<string, unknown> | undefined) => void;
 };
@@ -46,6 +50,14 @@ type SavedVoiceTurnOptions = {
   subscribeHistory?: (notify: () => void) => () => void;
   timeoutMs?: number;
 };
+
+/** Loads what the first spoken turn runs, while the microphone starts. */
+export function preloadVoiceTurn() {
+  return import("./chat-summary-snapshot.mjs").then(
+    (transport) => transport.preloadChatRequest({ voice: true }),
+    () => undefined,
+  );
+}
 
 export async function finishComposerVoiceTurn(
   realtime: boolean | undefined,

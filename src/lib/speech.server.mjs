@@ -1,10 +1,13 @@
+import { turboDialogue } from "./voice/dialogue.server.mjs";
 import { createHash } from "node:crypto";
+import { matchResponseStarter } from "./voice/response-starters.mjs";
 import { readResponseBytesBounded } from "./endpoint-reliability.mjs";
 import {
   createRequestDeadline,
   waitForPromiseWithSignal,
 } from "./ai/provider-transport.server.mjs";
 import {
+  planSpeechModel,
   readVoiceCatalog,
   selectCatalogVoice,
   STREAM_TTS_MODEL_IDS,
@@ -50,7 +53,8 @@ export function speechConfiguration(env, tier, requestedVoiceId) {
     enabled,
     apiKey,
     voiceId: selected.providerVoiceId,
-    modelId: selected.modelId,
+    modelId: planSpeechModel(tier),
+    planModel: planSpeechModel(tier),
   };
 }
 
@@ -101,6 +105,7 @@ export function createSpeechHandler({
   config,
   modelPolicy,
   fetchImpl = fetch,
+  connectDialogue = (url) => new WebSocket(url),
   admit,
   quota,
   streamModelId = "eleven_flash_v2_5",
@@ -223,16 +228,24 @@ export function createSpeechHandler({
       // Preserve the legacy handler configuration while allowing only the
       // existing server-owned catalog models for an explicit selection.
       const liveVoice = liveSegment || liveReply;
-      const modelId = liveVoice
-        ? streamModelId
-        : direct
-          ? "eleven_flash_v2_5"
-          : (settings.modelId ?? "eleven_multilingual_v2");
+      const modelId =
+        settings.planModel ??
+        (liveVoice
+          ? streamModelId
+          : direct
+            ? "eleven_flash_v2_5"
+            : (settings.modelId ?? "eleven_multilingual_v2"));
       if (
         settings.enabled !== true ||
         !settings.apiKey ||
         !/^[A-Za-z0-9_-]{1,128}$/u.test(settings.voiceId ?? "") ||
-        !(liveVoice ? STREAM_TTS_MODEL_IDS : TTS_MODEL_IDS).includes(modelId)
+        !(
+          settings.planModel
+            ? ["eleven_v4", "eleven_v4_turbo"]
+            : liveVoice
+              ? STREAM_TTS_MODEL_IDS
+              : TTS_MODEL_IDS
+        ).includes(modelId)
       )
         throw fail("speech_not_configured", 503);
       const saved = direct
@@ -244,19 +257,20 @@ export function createSpeechHandler({
       if (text.length > SPEECH_LIMITS.textChars) throw fail("speech_text_too_long", 413);
       if (direct && createHash("sha256").update(text).digest("hex") !== input.contentSha256)
         throw fail("speech_invalid_request", 400);
+      let cue = "";
       if (liveSegment) {
         const verifiedPolicy = modelPolicy?.();
         if (!verifiedPolicy?.valid) throw fail("speech_model_not_configured", 503);
-        if (
-          !verifyVoiceSegmentReceipt(verifiedPolicy, input.segmentReceipt, {
-            ownerId: auth.userId,
-            chatId: input.chatId,
-            messageId: input.messageId,
-            index: input.segmentIndex,
-            text,
-          })
-        )
-          throw fail("speech_model_not_eligible", 403);
+        const verifiedSegment = verifyVoiceSegmentReceipt(verifiedPolicy, input.segmentReceipt, {
+          ownerId: auth.userId,
+          chatId: input.chatId,
+          messageId: input.messageId,
+          index: input.segmentIndex,
+          text,
+        });
+        if (!verifiedSegment) throw fail("speech_model_not_eligible", 403);
+        if (modelId === "eleven_v4_turbo" || modelId === "eleven_v4")
+          cue = verifiedSegment.cue ?? "";
       }
       if (liveReply && (typeof saved.voiceModelReceipt !== "string" || !saved.voiceModelReceipt))
         throw fail("speech_model_not_eligible", 403);
@@ -274,6 +288,25 @@ export function createSpeechHandler({
         })
       )
         throw fail("speech_model_not_eligible", 403);
+      // Verify the entire signed text first. A normal segment can use a cached
+      // opening if it matches. Recovery after an audible opening MUST match it
+      // or stop before charging: replaying the full reply would repeat it.
+      const resume = request.headers.get("X-Kova-Voice-Resume");
+      const starter = request.headers.get("X-Kova-Voice-Starter");
+      if (resume !== null && (!liveReply || starter !== null))
+        throw fail("speech_invalid_request", 400);
+      const recording = resume ?? starter;
+      const opening =
+        (liveSegment && input.segmentIndex === 0) || resume !== null
+          ? matchResponseStarter(text, { minRemainder: recording ? 1 : 12 })
+          : null;
+      const fingerprint = createHash("sha256").update(settings.voiceId).digest("hex");
+      const selectedStarter =
+        opening && recording === [opening.entry.id, modelId, fingerprint].join(":")
+          ? opening
+          : null;
+      if (resume !== null && !selectedStarter) throw fail("speech_invalid_request", 400);
+      const providerText = selectedStarter?.remainder ?? text;
       const chargeAdmission = async () => {
         for (const bucket of [
           {
@@ -381,28 +414,53 @@ export function createSpeechHandler({
         }
       }
       // Use the configured provider endpoint and server-owned voice catalog.
-      const upstream = await wait(
-        fetchImpl(
-          `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(settings.voiceId)}/stream?output_format=${outputFormat}`,
-          {
-            method: "POST",
-            redirect: "error",
-            credentials: "omit",
-            cache: "no-store",
-            signal: deadline.signal,
-            headers: {
-              "xi-api-key": settings.apiKey,
-              "Content-Type": "application/json",
-              Accept: outputType,
-            },
-            body: JSON.stringify({
-              text,
-              model_id: modelId,
-              ...(previousText ? { previous_text: previousText } : {}),
-            }),
-          },
-        ),
-      );
+      const spokenText = cue && !selectedStarter ? cue + " " + providerText : providerText;
+      const context = selectedStarter?.entry.text ?? previousText;
+      const dialogue = modelId === "eleven_v4";
+      const upstream =
+        modelId === "eleven_v4_turbo"
+          ? turboDialogue({
+              connect: connectDialogue,
+              voiceId: settings.voiceId,
+              apiKey: settings.apiKey,
+              text: spokenText,
+              outputFormat,
+              outputType,
+              signal: deadline.signal,
+              maxBytes: SPEECH_LIMITS.audioBytes,
+            })
+          : await wait(
+              fetchImpl(
+                dialogue
+                  ? `https://api.elevenlabs.io/v1/text-to-dialogue/stream?output_format=${outputFormat}`
+                  : `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(settings.voiceId)}/stream?output_format=${outputFormat}`,
+                {
+                  method: "POST",
+                  redirect: "error",
+                  credentials: "omit",
+                  cache: "no-store",
+                  signal: deadline.signal,
+                  headers: {
+                    "xi-api-key": settings.apiKey,
+                    "Content-Type": "application/json",
+                    Accept: outputType,
+                  },
+                  body: JSON.stringify({
+                    ...(dialogue
+                      ? { inputs: [{ text: spokenText, voice_id: settings.voiceId }] }
+                      : { text: spokenText }),
+                    model_id: modelId,
+                    ...(context
+                      ? {
+                          previous_text: dialogue
+                            ? Array.from(context).slice(-100).join("")
+                            : context,
+                        }
+                      : {}),
+                  }),
+                },
+              ),
+            );
       const mediaType = upstream.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
       if (
         !upstream.ok ||
@@ -461,6 +519,10 @@ export function createSpeechHandler({
           "Content-Type": pcm ? "audio/pcm; rate=24000" : "audio/mpeg",
           "X-Kova-Speech-Provider": "elevenlabs",
           "X-Kova-Speech-Model": modelId,
+          // Lets the browser check its recorded openings match this voice before
+          // it plays one ahead of the server's answer (a hash, not the voice ID).
+          ...(liveSegment ? { "X-Kova-Speech-Voice": fingerprint } : {}),
+          ...(selectedStarter ? { "X-Kova-Speech-Starter": selectedStarter.entry.id } : {}),
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
           "X-Accel-Buffering": "no",

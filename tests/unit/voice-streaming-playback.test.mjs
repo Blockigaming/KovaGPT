@@ -5,6 +5,7 @@ import {
   createAcknowledgmentPolicy,
   ackClipUrl,
   ACK_VARIANTS,
+  ACK_RECORDING_PLAN,
   classifyVoiceDelay,
 } from "../../src/lib/voice/acknowledgments.mjs";
 import {
@@ -18,7 +19,7 @@ import {
   summarizeLatency,
 } from "../../src/lib/voice/voice-latency.mjs";
 
-function harness({ clips = true, fetchImpl } = {}) {
+function harness({ clips = true, fetchImpl, afterAcknowledgment } = {}) {
   let clock = 0;
   const timers = [];
   const writes = [];
@@ -51,6 +52,7 @@ function harness({ clips = true, fetchImpl } = {}) {
     createSink: (events) => {
       Object.assign(sinkEvents, events);
       return {
+        afterAcknowledgment,
         async write(bytes) {
           writes.push(bytes.byteLength);
         },
@@ -141,8 +143,9 @@ test("no acknowledgment when the reply arrives before the delay, and the real au
   const r = h.tracker.records();
   assert.deepEqual(
     r.map((x) => Object.keys(x)[0]),
-    ["firstFeedback", "firstSubstantive"],
+    ["firstSegment", "firstAudioBytes", "firstFeedback", "firstSubstantive"],
   );
+  assert.equal(r[0].firstSegment, 300);
 });
 
 test("search is the most specific reason; reasoning never downgrades it; no repeat per turn", () => {
@@ -440,9 +443,16 @@ test("all nine acknowledgment clips exist at the exact URLs the client requests 
         bytes.byteLength > 4000 && bytes.byteLength < 256 * 1024,
         `${file} size is bounded`,
       );
-      assert.ok(bytes.byteLength / 16000 < 4, `${file} is a short clip`);
+      const meta = manifest[voice][ACK_KINDS[kind].id];
+      assert.ok(
+        meta?.provider === "elevenlabs" ? meta.durationMs <= 5000 : bytes.byteLength / 16000 < 4,
+        `${file} is a short clip`,
+      );
     }
-  assert.deepEqual(Object.keys(manifest).sort(), voices);
+  const core = Object.keys(manifest)
+    .filter((id) => voices.includes(id))
+    .sort();
+  assert.deepEqual(core, voices);
 });
 
 test("listening resumes after a spoken reply, speaking over Kova interrupts, and the glow animates in every phase", () => {
@@ -463,7 +473,7 @@ test("listening resumes after a spoken reply, speaking over Kova interrupts, and
   // iOS: Web Audio sink when MP3 MediaSource is missing; audio unlocked inside the tap.
   assert.match(
     dialog,
-    /supportsStreamingMp3\(\) \? createBrowserSpeechSink : createWebAudioSegmentSink/u,
+    /supportsWebAudio\(\) \? createWebAudioSegmentSink : createBrowserSpeechSink/u,
   );
   assert.match(
     readBytes("src/components/ChatInput.tsx", "utf8"),
@@ -484,26 +494,24 @@ test("an acknowledgment without signed reply segments falls back instead of comp
   assert.equal(h.ended, 0);
 });
 
-test("acknowledgments rotate among variants for the same voice and cache each file", async () => {
+test("acknowledgments are picked at random and never repeat within eight clips", async () => {
   const urls = [];
+  let seed = 7;
   const cache = createAckCache({
+    random: () => (seed = (seed * 48271) % 2147483647) / 2147483647,
     fetchImpl: async (url) => {
       urls.push(url);
-      let size = 16000;
-      if (url.includes("look-more")) size = 32000;
-      if (url.includes("check-details")) size = 48000;
-      return new Response(new Uint8Array(size), { headers: { "Content-Type": "audio/mpeg" } });
+      return new Response(new Uint8Array(16000), { headers: { "Content-Type": "audio/mpeg" } });
     },
   });
-  const sizes = [];
-  for (let i = 0; i <= ACK_VARIANTS.search.length; i++)
-    sizes.push((await cache.get("jessica", "search")).bytes.byteLength);
-  assert.deepEqual(sizes.slice(0, 3), [16000, 32000, 48000]);
-  assert.equal(sizes.at(-1), sizes[0]);
-  assert.deepEqual(
-    urls,
-    ACK_VARIANTS.search.map((entry) => `/voice-acks/jessica/${entry.id}.mp3`),
-  );
+  const heard = [];
+  for (let i = 0; i < 40; i++) heard.push((await cache.get("jessica", "search")).text);
+  for (let i = 8; i < heard.length; i++)
+    assert.ok(!heard.slice(i - 8, i).includes(heard[i]), "repeated within eight: " + heard[i]);
+  assert.ok(new Set(heard).size > 20);
+  assert.ok(heard.every((text) => ACK_VARIANTS.search.some((entry) => entry.text === text)));
+  // Each file is downloaded once and then served from memory.
+  assert.equal(new Set(urls).size, urls.length);
   assert.equal(ackClipUrl("jessica", "search", 99), null);
   assert.equal(ackClipUrl("jessica", "__proto__"), null);
 });
@@ -518,10 +526,9 @@ test("missing alternatives fall back to the existing clip without switching voic
         : new Response(null, { status: 404 });
     },
   });
-  for (let i = 0; i < 3; i++) {
-    assert.equal((await cache.get("lauren", "search")).bytes.byteLength, 16000);
-  }
-  assert.equal(urls.length, 3);
+  // The original plays once; with nothing else recorded it is skipped, not repeated.
+  assert.equal((await cache.get("lauren", "search")).bytes.byteLength, 16000);
+  assert.equal(await cache.get("lauren", "search"), null);
   assert.ok(urls.every((url) => url.startsWith("/voice-acks/lauren/")));
 });
 
@@ -566,11 +573,13 @@ test("manifest-aware playback skips unrecorded and unverified alternatives", asy
   };
   const cache = createAckCache({
     useManifest: true,
+    random: () => 0,
     fetchImpl: async (url) => {
       urls.push(url);
-      if (url.endsWith("/manifest.json")) {
+      if (url === "/voice-acks/jessica/manifest.json") {
         return Response.json({
-          jessica: {
+          voiceId: "jessica",
+          clips: {
             [alternative.id]: meta,
             "check-details": { ...meta, provider: "openai" },
           },
@@ -582,14 +591,86 @@ test("manifest-aware playback skips unrecorded and unverified alternatives", asy
   await cache.warm("jessica");
   assert.equal((await cache.get("jessica", "search")).text, ACK_VARIANTS.search[0].text);
   assert.equal((await cache.get("jessica", "search")).text, alternative.text);
-  assert.equal((await cache.get("jessica", "search")).text, ACK_VARIANTS.search[0].text);
+  // Both recorded clips were just heard: skip rather than repeat one.
+  assert.equal(await cache.get("jessica", "search"), null);
   assert.deepEqual(urls, [
-    "/voice-acks/manifest.json",
+    "/voice-acks/jessica/manifest.json",
     "/voice-acks/jessica/check.mp3",
     "/voice-acks/jessica/think.mp3",
     "/voice-acks/jessica/moment.mp3",
     "/voice-acks/jessica/look-more.mp3",
   ]);
+});
+
+test("older shared manifests remain usable when a per-voice manifest is missing", async () => {
+  const alternative = ACK_VARIANTS.search[1];
+  const urls = [];
+  const cache = createAckCache({
+    useManifest: true,
+    random: () => 0,
+    fetchImpl: async (url) => {
+      urls.push(url);
+      if (url === "/voice-acks/jessica/manifest.json") return new Response(null, { status: 404 });
+      if (url === "/voice-acks/manifest.json")
+        return Response.json({
+          jessica: {
+            [alternative.id]: {
+              provider: "elevenlabs",
+              text: alternative.text,
+              bytes: 16000,
+              sha256: "a".repeat(64),
+              voiceFingerprint: "b".repeat(64),
+            },
+          },
+        });
+      return new Response(new Uint8Array(16000), { headers: { "Content-Type": "audio/mpeg" } });
+    },
+  });
+  await cache.warm("jessica");
+  await cache.get("jessica", "search");
+  assert.equal((await cache.get("jessica", "search")).text, alternative.text);
+  assert.ok(urls.includes("/voice-acks/manifest.json"));
+});
+
+test("every planned recording can play, within its selected voice and reason category", async () => {
+  const clips = Object.fromEntries(
+    ACK_RECORDING_PLAN.map((entry) => [
+      entry.id,
+      {
+        provider: "elevenlabs",
+        text: entry.text,
+        bytes: 16000,
+        durationMs: 1020,
+        sha256: "a".repeat(64),
+        voiceFingerprint: "b".repeat(64),
+      },
+    ]),
+  );
+  const urls = [];
+  let seed = 11;
+  const cache = createAckCache({
+    useManifest: true,
+    random: () => (seed = (seed * 48271) % 2147483647) / 2147483647,
+    fetchImpl: async (url) => {
+      urls.push(url);
+      if (url.endsWith("/manifest.json")) return Response.json({ voiceId: "roger", clips });
+      return new Response(new Uint8Array(16000), { headers: { "Content-Type": "audio/mpeg" } });
+    },
+  });
+  await cache.warm("roger");
+  const heard = new Set();
+  for (const kind of Object.keys(ACK_KINDS)) {
+    const expected = new Set(
+      ACK_VARIANTS[kind].filter((entry) => Object.hasOwn(clips, entry.id)).map((e) => e.text),
+    );
+    for (let i = 0; i < 400; i++) {
+      const text = (await cache.get("roger", kind)).text;
+      assert.ok(expected.has(text), kind + ": " + text);
+      heard.add(text);
+    }
+  }
+  assert.deepEqual([...heard].sort(), ACK_RECORDING_PLAN.map((entry) => entry.text).sort());
+  assert.ok(urls.every((url) => url.startsWith("/voice-acks/roger/")));
 });
 
 test("a delayed TTS response can receive one acknowledgment after signed text arrives", async () => {
@@ -773,4 +854,484 @@ test("stopping while awaiting speech never starts a whole-reply recovery", async
   await h.advance(15000);
   assert.equal(h.playback.recoverableFailure, false);
   assert.deepEqual(h.states.at(-1), ["idle", undefined]);
+});
+
+test("starter waits for the complete continuation, never duplicates the transcript, and uses one joined write", async () => {
+  const calls = [];
+  let stream;
+  const playback = createStreamingVoicePlayback({
+    ownerId: "o",
+    voiceId: "jessica",
+    ackCache: {
+      get: async () => null,
+      getStarter: async () => ({
+        bytes: new Uint8Array([1, 2]),
+        modelId: "eleven_flash_v2_5",
+        voiceFingerprint: "b".repeat(64),
+      }),
+    },
+    createSink: () => ({
+      async write() {
+        calls.push("ordinary");
+      },
+      async writeJoined(prefix, suffix) {
+        calls.push([Array.from(prefix), Array.from(suffix)]);
+      },
+      async end() {
+        calls.push("end");
+      },
+      dispose() {},
+    }),
+    onAcknowledgment: () => calls.push("duplicate transcript"),
+    fetchImpl: async (_url, init) => {
+      assert.equal(
+        init.headers["X-Kova-Voice-Starter"],
+        "starter-01:eleven_flash_v2_5:" + "b".repeat(64),
+      );
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            stream = controller;
+          },
+        }),
+        {
+          headers: {
+            "Content-Type": "audio/mpeg",
+            "X-Kova-Speech-Starter": "starter-01",
+            "X-Kova-Speech-Model": "eleven_flash_v2_5",
+          },
+        },
+      );
+    },
+  });
+  playback.begin();
+  playback.segment(seg(0, "So, basically, American history is complicated."));
+  for (let i = 0; i < 50 && !stream; i++) await new Promise((resolve) => setTimeout(resolve, 2));
+  assert.ok(stream);
+  stream.enqueue(new Uint8Array([3]));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(calls, []);
+  stream.enqueue(new Uint8Array([4]));
+  stream.close();
+  playback.finish();
+  assert.equal(await playback.waitForFirstAudio(), true);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(calls, [
+    [
+      [1, 2],
+      [3, 4],
+    ],
+    "end",
+  ]);
+  playback.stop();
+});
+
+function openingHarness({
+  commitAt = "stream",
+  clipDelay = 0,
+  modelId = "eleven_flash_v2_5",
+  now,
+} = {}) {
+  const calls = [];
+  const openings = [];
+  const prepared = [];
+  const requests = [];
+  let stream;
+  const entry = { id: "starter-01", text: "So, basically," };
+  const clip = {
+    bytes: new Uint8Array([9, 9]),
+    modelId,
+    voiceFingerprint: "c".repeat(64),
+    durationMs: 700,
+  };
+  const tracker = createVoiceLatencyTracker({ now });
+  const playback = createStreamingVoicePlayback({
+    ownerId: "o",
+    voiceId: "jessica",
+    tracker,
+    now,
+    ackCache: {
+      get: async () => ({ bytes: new Uint8Array([7]), durationMs: 300 }),
+      getStarter: async () => clip,
+    },
+    createSink: (events) => ({
+      prepareStarter(bytes) {
+        prepared.push(bytes);
+      },
+      async writeStarter(bytes) {
+        calls.push(["starter", Array.from(bytes)]);
+        events.onPlaying();
+      },
+      async writePcm(bytes) {
+        calls.push(["pcm", bytes.byteLength]);
+      },
+      async write() {
+        calls.push("mp3");
+      },
+      async segmentEnd() {
+        calls.push("segmentEnd");
+      },
+      async end() {
+        calls.push("end");
+        events.onJoin?.(12, 620);
+      },
+      dispose() {},
+    }),
+    onOpening: (result) => openings.push(result),
+    fetchImpl: async (_url, init) => {
+      requests.push(init);
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            stream = controller;
+          },
+        }),
+        {
+          headers: {
+            "Content-Type": "audio/pcm; rate=24000",
+            ...(init.headers["X-Kova-Voice-Starter"]
+              ? {
+                  "X-Kova-Speech-Starter": "starter-01",
+                  "X-Kova-Speech-Model": modelId,
+                }
+              : {}),
+          },
+        },
+      );
+    },
+  });
+  playback.begin();
+  const ready = clipDelay
+    ? new Promise((resolve) => setTimeout(() => resolve(clip), clipDelay))
+    : Promise.resolve(clip);
+  playback.plan({ kind: "starter", opening: { entry, clip: ready, commitAt } });
+  const waitFor = async (check) => {
+    for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 2));
+  };
+  return { playback, calls, openings, prepared, requests, tracker, waitFor, stream: () => stream };
+}
+
+for (const modelId of ["eleven_v4_turbo", "eleven_v4"]) {
+  for (const commitAt of ["begin", "stream", "segment"]) {
+    test(`an early ${modelId} answer speaks every signed word without a long ${commitAt} recording`, async () => {
+      let clock = 1000;
+      const h = openingHarness({ commitAt, modelId, now: () => clock });
+      await Promise.resolve();
+      clock += 125;
+      const text = "So, basically, the answer is forty two.";
+      h.playback.answerText(text);
+      h.playback.segment(seg(0, text));
+      await h.waitFor(() => h.stream());
+      assert.equal(h.requests.length, 1);
+      assert.equal(h.requests[0].headers["X-Kova-Voice-Starter"], undefined);
+      assert.equal(JSON.parse(h.requests[0].body).text, text);
+      assert.deepEqual(h.prepared, [], "no decoding work for a bypassed clip");
+      h.stream().enqueue(new Uint8Array(1920).fill(16));
+      await h.waitFor(() => h.calls.length);
+      assert.deepEqual(h.calls, [["pcm", 1920]]);
+      h.stream().close();
+      h.playback.stop();
+    });
+  }
+
+  test(`a delayed ${modelId} turn can still use a verified opening and request only its continuation`, async () => {
+    let clock = 1000;
+    const h = openingHarness({ commitAt: "begin", modelId, now: () => clock });
+    await Promise.resolve();
+    assert.deepEqual(h.calls, []);
+    clock += 510;
+    const text = "So, basically, the answer is forty two.";
+    h.playback.answerText(text);
+    h.playback.segment(seg(0, text));
+    await h.waitFor(() => h.stream());
+    assert.deepEqual(h.calls[0], ["starter", [9, 9]]);
+    assert.equal(
+      h.requests[0].headers["X-Kova-Voice-Starter"],
+      `starter-01:${modelId}:` + "c".repeat(64),
+    );
+    h.stream().enqueue(new Uint8Array(1920).fill(16));
+    await h.waitFor(() => h.calls.length > 1);
+    assert.deepEqual(h.calls[1], ["pcm", 1920]);
+    h.stream().close();
+    h.playback.stop();
+  });
+}
+
+test("a recorded opening starts as soon as the answer text confirms it, then the rest streams after it", async () => {
+  const h = openingHarness();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(h.calls, [], "nothing plays before the answer is known to start with it");
+  h.playback.answerText("So, basically, ");
+  await h.waitFor(() => h.calls.length > 0);
+  assert.deepEqual(h.calls[0], ["starter", [9, 9]], "the opening is the very first sound");
+  h.playback.segment(seg(0, "So, basically, American history is the story of the United States."));
+  await h.waitFor(() => h.stream());
+  const headers = h.requests[0].headers;
+  assert.equal(headers["X-Kova-Voice-Starter"], "starter-01:eleven_flash_v2_5:" + "c".repeat(64));
+  assert.equal(headers.Accept, "audio/pcm", "the continuation streams as raw audio");
+  h.stream().enqueue(new Uint8Array(1920));
+  await h.waitFor(() => h.calls.length > 1);
+  assert.deepEqual(h.calls[1], ["pcm", 1920]);
+  h.stream().close();
+  h.playback.finish();
+  await h.waitFor(() => h.calls.includes("end"));
+  assert.equal(
+    h.calls.filter((c) => c[0] === "starter").length,
+    1,
+    "the opening is never repeated",
+  );
+  assert.ok(!h.calls.includes("mp3"), "no waiting clip plays in front of the opening");
+  assert.equal(h.openings[0].mode, "stream");
+  assert.equal(typeof h.openings[0].leadMs, "number");
+  assert.deepEqual(h.openings[1], { mode: "stream", gapMs: 12 });
+  const record = h.tracker.records().at(-1);
+  assert.equal(record.kind, "starter");
+  assert.equal(record.openingGap, 12);
+  assert.ok(h.tracker.summary().continuationScheduled.p50 >= 620);
+  h.playback.stop();
+});
+
+test("an answer that does not start with the planned opening drops it before anything plays", async () => {
+  const h = openingHarness();
+  h.playback.answerText("It's 9 PM.");
+  h.playback.segment(seg(0, "It's 9 PM right now in Boston."));
+  await h.waitFor(() => h.stream());
+  assert.equal(h.requests[0].headers["X-Kova-Voice-Starter"], undefined);
+  assert.equal(h.requests[0].headers.Accept, "audio/pcm");
+  h.stream().enqueue(new Uint8Array(1920));
+  h.stream().close();
+  h.playback.finish();
+  await h.waitFor(() => h.calls.includes("end"));
+  assert.ok(!h.calls.some((c) => c[0] === "starter"));
+  h.playback.stop();
+});
+
+test("a direct answer never gets a waiting clip, even when it is slow", async () => {
+  const timers = [];
+  const writes = [];
+  const playback = createStreamingVoicePlayback({
+    ownerId: "o",
+    voiceId: "jessica",
+    ackCache: { get: async () => ({ bytes: new Uint8Array([7]), durationMs: 300 }) },
+    setTimer: (fn) => {
+      timers.push(fn);
+      return timers.length;
+    },
+    clearTimer() {},
+    createSink: () => ({
+      async write(b) {
+        writes.push(b.byteLength);
+      },
+      async end() {},
+      dispose() {},
+    }),
+    fetchImpl: async () => new Response(new Uint8Array([1])),
+  });
+  playback.begin();
+  playback.plan({ kind: "direct" });
+  for (const fn of timers) fn();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(writes, []);
+  playback.stop();
+});
+
+test("pass 13: a late opening check from an interrupted turn cannot cancel the next turn's opening", async () => {
+  const timers = [];
+  const requests = [];
+  const clip = {
+    bytes: new Uint8Array([9, 9]),
+    modelId: "eleven_flash_v2_5",
+    voiceFingerprint: "c".repeat(64),
+    durationMs: 700,
+  };
+  const playback = createStreamingVoicePlayback({
+    ownerId: "o",
+    voiceId: "jessica",
+    // No recorded opening can be found again by the answer's words alone.
+    ackCache: { get: async () => null },
+    setTimer: (fn, ms) => {
+      timers.push({ fn, ms });
+      return timers.length;
+    },
+    clearTimer: () => {},
+    createSink: (events) => ({
+      async writeStarter() {
+        events.onPlaying();
+      },
+      async writePcm() {},
+      async write() {},
+      async segmentEnd() {},
+      async end() {},
+      dispose() {},
+    }),
+    fetchImpl: async (_url, init) => {
+      requests.push(init);
+      return new Response(new ReadableStream({ start() {} }), {
+        headers: { "Content-Type": "audio/pcm; rate=24000" },
+      });
+    },
+  });
+  const waitFor = async (check) => {
+    for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 2));
+  };
+  // Turn one: its opening recording is still loading when the first sentence arrives.
+  playback.begin();
+  playback.plan({
+    kind: "starter",
+    opening: {
+      entry: { id: "starter-01", text: "So, basically," },
+      clip: new Promise(() => {}),
+      commitAt: "segment",
+    },
+  });
+  playback.segment(seg(0, "So, basically, it is a long story."));
+  await waitFor(() => timers.some((t) => t.ms === 180));
+  const lateCheck = timers.find((t) => t.ms === 180);
+  // The user talks over Kova and asks something new.
+  playback.interrupt();
+  playback.begin();
+  playback.plan({
+    kind: "starter",
+    opening: {
+      entry: { id: "starter-03", text: "In short," },
+      clip: Promise.resolve(clip),
+      commitAt: "segment",
+    },
+  });
+  await new Promise((r) => setTimeout(r, 5));
+  // Turn one's wait for its recording ends only now.
+  lateCheck.fn();
+  await new Promise((r) => setTimeout(r, 5));
+  playback.segment(seg(0, "In short, it was the start of the war."));
+  await waitFor(() => requests.length > 0);
+  assert.equal(
+    requests.at(-1).headers["X-Kova-Voice-Starter"],
+    "starter-03:eleven_flash_v2_5:" + "c".repeat(64),
+    "the new turn still uses its own opening",
+  );
+  playback.stop();
+});
+
+test("pass 22: a planned opening that is still loading delays the first sentence's audio request once, not twice", async () => {
+  const timers = [];
+  const requests = [];
+  let starterLookups = 0;
+  const playback = createStreamingVoicePlayback({
+    ownerId: "o",
+    voiceId: "jessica",
+    ackCache: {
+      get: async () => null,
+      getStarter: () => {
+        starterLookups++;
+        return new Promise(() => {});
+      },
+    },
+    // The 180 ms waits for a recording run at once; other timers never fire.
+    setTimer: (fn, ms) => {
+      timers.push(ms);
+      if (ms === 180) setTimeout(fn, 0);
+      return timers.length;
+    },
+    clearTimer: () => {},
+    createSink: () => ({
+      async writeStarter() {},
+      async writePcm() {},
+      async write() {},
+      async segmentEnd() {},
+      async end() {},
+      dispose() {},
+    }),
+    fetchImpl: async (_url, init) => {
+      requests.push(init);
+      return new Response(new ReadableStream({ start() {} }), {
+        headers: { "Content-Type": "audio/pcm; rate=24000" },
+      });
+    },
+  });
+  playback.begin();
+  playback.plan({
+    kind: "starter",
+    opening: {
+      entry: { id: "starter-01", text: "So, basically," },
+      // The recording is still downloading.
+      clip: new Promise(() => {}),
+      commitAt: "segment",
+    },
+  });
+  playback.segment(seg(0, "So, basically, it is a long story."));
+  for (let i = 0; i < 100 && !requests.length; i++) await new Promise((r) => setTimeout(r, 2));
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].headers["X-Kova-Voice-Starter"], undefined);
+  assert.equal(
+    timers.filter((ms) => ms === 180).length,
+    1,
+    "the first sentence waits at most once for its opening",
+  );
+  assert.equal(starterLookups, 0, "the same recording is not looked up a second time");
+  playback.stop();
+});
+
+test("the scheduled answer after a wait survives natural completion before the duration estimate", async () => {
+  let notify;
+  const h = harness({
+    afterAcknowledgment: (callback) => {
+      notify = callback;
+    },
+  });
+  h.playback.begin();
+  h.playback.delay("search");
+  await h.advance(1200);
+  h.sinkEvents.onPlaying();
+  h.playback.segment(seg(0));
+  await h.flush();
+  await h.advance(400);
+  assert.ok(!h.tracker.records().some((r) => "firstSubstantive" in r));
+  notify(30);
+  h.sinkEvents.onEnded();
+  await h.advance(2000);
+  assert.deepEqual(
+    h.tracker
+      .records()
+      .filter((r) => "firstSubstantive" in r)
+      .map((r) => r.firstSubstantive),
+    [1630],
+  );
+});
+
+test("a matching prefix cannot bypass a decision to skip a recorded starter", async () => {
+  const requests = [];
+  let lookups = 0;
+  const playback = createStreamingVoicePlayback({
+    ownerId: "o",
+    voiceId: "jessica",
+    ackCache: {
+      get: async () => null,
+      getStarter: async () => {
+        lookups++;
+        return null;
+      },
+    },
+    createSink: () => ({
+      async write() {},
+      async writeJoined() {},
+      async end() {},
+      dispose() {},
+    }),
+    fetchImpl: async (_url, init) => {
+      requests.push(init);
+      return new Response(new Uint8Array([1]), { headers: { "Content-Type": "audio/mpeg" } });
+    },
+  });
+  const text = "In short, the sky scatters more blue light.";
+  for (const kind of ["direct", "starter", "wait", "search"]) {
+    playback.begin();
+    playback.plan({ kind });
+    playback.segment(seg(0, text));
+    playback.finish();
+    assert.equal(await playback.waitForFirstAudio(), true);
+    assert.equal(lookups, 0);
+    assert.equal(requests.at(-1).headers["X-Kova-Voice-Starter"], undefined);
+    assert.equal(JSON.parse(requests.at(-1).body).text, text);
+    playback.stop();
+  }
 });

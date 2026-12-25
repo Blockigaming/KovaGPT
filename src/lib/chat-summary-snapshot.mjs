@@ -65,7 +65,10 @@ export function createHomeChatStreamReceiver({
     }
 
     if (delta?.kind === "activity" && delta?.label) {
-      const { receiveMessageActivity } = await import("./message-activity-list.mjs");
+      const { receiveMessageActivity } = await requestModule(
+        "activity",
+        () => import("./message-activity-list.mjs"),
+      );
       if (!isCurrentRequest()) return;
       const appendActivity = receiveMessageActivity(delta, userKey, nextConvId, assistantMsg.id);
       // Remember how much reply text had arrived, so the step shows between paragraphs.
@@ -225,12 +228,25 @@ export async function createMemoryWritePayload(active, descriptor = null) {
   };
 }
 
+// Only module references survive a preload. Each send must still read the
+// current account, settings, personality and voice preferences afresh.
+const voiceImports = {};
+
+// An import already in flight can finish before Firefox processes a second
+// import() queued behind the first chat render. Retry a failed speculative
+// load through the ordinary request path, including a failure during a send.
+function requestModule(name, load) {
+  return voiceImports[name]?.then((module) => module ?? load()) ?? load();
+}
+
 async function sessionFor(principal, dependencies) {
   const getSession =
     dependencies.getSession ??
     (async () => {
-      const { supabase, getSupabaseClientConfigStatus } =
-        await import("../integrations/supabase/client");
+      const { supabase, getSupabaseClientConfigStatus } = await requestModule(
+        "client",
+        () => import("../integrations/supabase/client"),
+      );
       if (!getSupabaseClientConfigStatus().configured) return { data: { session: null } };
       return supabase.auth.getSession();
     });
@@ -512,14 +528,42 @@ export function chatRequestProfile(settings) {
 
 export { withResponsePresentation } from "./spec400-response-preferences.mjs";
 
+/**
+ * Starts loading the modules a chat request needs on its first send, so a turn
+ * that must answer quickly (live voice) does not wait on them one after another.
+ */
+export function preloadChatRequest({ voice = false } = {}) {
+  const warm = (name, load) => {
+    if (!voice) return load().catch(() => undefined);
+    return (voiceImports[name] ??= load().catch(() => {
+      delete voiceImports[name];
+    }));
+  };
+  // Activity labels are only needed if the server actually sends one.
+  // Slow or missing activity code must not hold back speech or authentication.
+  const activity = warm("activity", () => import("./message-activity-list.mjs"));
+  return Promise.all([
+    warm("personality", () => import("../components/PersonalitySliders.tsx")),
+    voice ? warm("preferences", () => import("./voice/preference.ts")) : null,
+    warm("client", () => import("../integrations/supabase/client")),
+    voice ? null : activity,
+  ]).then(() => undefined);
+}
+
 export async function chatRequestUser(settings, cleanTemporaryChat, webSearch, owner, tier, voice) {
-  if (cleanTemporaryChat) return { user: webSearch === undefined ? undefined : { webSearch } };
-  const { loadPersonality, personalityToInstruction } =
-    await import("../components/PersonalitySliders.tsx");
-  if (voice) {
-    const { applyLiveVoiceReply } = await import("./voice/preference.ts");
-    settings = applyLiveVoiceReply(settings, owner);
-  }
+  if (cleanTemporaryChat)
+    return {
+      ...(voice ? { voice: true } : {}),
+      user: webSearch === undefined ? undefined : { webSearch },
+    };
+  // These modules are independent. On a cold first turn, start both imports
+  // together rather than adding a second chunk-load wait on the voice path.
+  const personality = () => import("../components/PersonalitySliders.tsx");
+  const [{ loadPersonality, personalityToInstruction }, voicePreferences] = await Promise.all([
+    voice ? requestModule("personality", personality) : personality(),
+    voice ? requestModule("preferences", () => import("./voice/preference.ts")) : null,
+  ]);
+  if (voicePreferences) settings = voicePreferences.applyLiveVoiceReply(settings, owner);
   return {
     voice: voice || undefined,
     user: withResponsePresentation(
@@ -532,10 +576,15 @@ export async function chatRequestUser(settings, cleanTemporaryChat, webSearch, o
 
 export { completedChatReply } from "./response-followups.mjs";
 
-export function chatRequestHeaders(requestId, messageId) {
+export function chatRequestHeaders(requestId, messageId, voiceRequest) {
   return {
     "Content-Type": "application/json",
     "Idempotency-Key": requestId,
     "X-Kova-Assistant-Message-Id": messageId,
+    // A recorded opening the live voice answer starts with (validated server-side).
+    ...(typeof voiceRequest?.openingId === "string" &&
+    /^starter-\d{2}$/u.test(voiceRequest.openingId)
+      ? { "X-Kova-Voice-Opening": voiceRequest.openingId }
+      : {}),
   };
 }

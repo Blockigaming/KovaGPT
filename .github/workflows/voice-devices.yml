@@ -1,0 +1,89 @@
+name: Live Voice device verification
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - .github/workflows/voice-devices.yml
+      - playwright.voice-devices.config.ts
+      - playwright.interface-fit.config.ts
+      - tests/e2e/voice-conversation.spec.ts
+      - tests/fixtures/voice/**
+      - src/lib/voice/**
+      - src/lib/speech.server.mjs
+      - src/components/ChatInput.tsx
+      - src/components/ComposerVoiceDialog.tsx
+      - src/components/VoiceConnectionStatus.tsx
+      - public/worklets/**
+      - public/voice-acks/**
+      - public/voice-openings/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voice-devices-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  devices:
+    name: Live Voice (${{ matrix.target }}, ${{ matrix.shard }}/2)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [chrome, msedge, ios-webkit]
+        shard: [1, 2]
+    env:
+      AI_GENERATION_ENABLED: "false"
+      KOVA_GENERATION_DISABLED: "true"
+      KOVA_INTERFACE_AUDIT_SCOPE: voice
+      KOVA_VOICE_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify the requested browser and its audio output
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$KOVA_VOICE_TARGET" in
+            chrome) google-chrome --version ;;
+            msedge) microsoft-edge --version ;;
+            ios-webkit)
+              bash scripts/ci/install-playwright-browsers.sh webkit
+              node scripts/ci/assert-playwright-native-runtime.mjs webkit
+              ;;
+            *) exit 1 ;;
+          esac
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends pulseaudio pulseaudio-utils gstreamer1.0-pulseaudio
+          pulseaudio -D -n --exit-idle-time=-1 \
+            --load="module-native-protocol-unix socket=$RUNNER_TEMP/voice.sock" \
+            --load="module-null-sink sink_name=voice_test" --load="module-always-sink"
+          export PULSE_SERVER="unix:$RUNNER_TEMP/voice.sock"
+          pactl info | grep -i 'default sink: voice_test'
+          echo "PULSE_SERVER=$PULSE_SERVER" >> "$GITHUB_ENV"
+      - run: npm run build:azure
+      - name: Exercise both themes, voice switching, reflow, timing, interruption and recovery
+        run: >-
+          npx --no-install playwright test --config=playwright.voice-devices.config.ts
+          --shard=${{ matrix.shard }}/2
+          --output="test-results/voice-devices/${{ matrix.target }}/runs"
+      - name: Preserve run results and failure traces
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: voice-${{ matrix.target }}-${{ matrix.shard }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: test-results/voice-devices/
+          if-no-files-found: error
+          retention-days: 7

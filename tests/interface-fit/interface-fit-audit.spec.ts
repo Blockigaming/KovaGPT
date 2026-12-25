@@ -129,6 +129,69 @@ if (scope === "public") {
     });
   }
 } else {
+  for (const theme of ["light", "dark"] as const) {
+    test(`signed-out header keeps sign-in accessible without Explore on phones in ${theme}`, async ({
+      page,
+    }) => {
+      const errors = watchErrors(page);
+      // Keep this layout test independent of external OAuth configuration.
+      await page.route("**/auth/v1/settings", (route) =>
+        route.fulfill({ json: { external: { google: false, github: false, email: true } } }),
+      );
+      await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      await waitForKovaHydration(page);
+      const header = page.locator(".public-website-header");
+      const home = header.getByRole("link", { name: "KovaGPT home" });
+      const launch = header.getByRole("link", { name: "Open KovaGPT" });
+      const explore = header.getByRole("link", { name: "Explore KovaGPT" });
+      const viewport = page.viewportSize()!;
+      await page.evaluate(() => document.fonts.ready);
+      for (const contrast of ["more", "no-preference"] as const) {
+        for (const reducedMotion of ["reduce", "no-preference"] as const) {
+          await page.emulateMedia({ contrast, reducedMotion });
+          // Simulate browser zoom through the available CSS viewport down to 320px.
+          for (const zoom of [0.8, 1.25, 1.5, 2, 4, 1]) {
+            const size = {
+              width: Math.max(320, Math.round(viewport.width / zoom)),
+              height: Math.max(256, Math.round(viewport.height / zoom)),
+            };
+            await page.setViewportSize(size);
+
+            // WebKit may reserve scrollbar width inside a 768px viewport.
+            // Check the layout breakpoint the engine actually has available.
+            const phone = await page.evaluate(
+              () =>
+                !matchMedia("(min-width: 768px)").matches ||
+                (matchMedia("(max-width: 1023px) and (max-height: 500px)").matches &&
+                  matchMedia("(pointer: coarse)").matches),
+            );
+            await expect(home).toBeVisible();
+            await expect(launch).toBeVisible();
+            if (phone) {
+              await expect(header.locator(".public-phone-discover")).toBeHidden();
+              await expect(explore).toHaveCount(0);
+            } else {
+              await expect(explore).toBeVisible();
+              await expect(explore).toHaveAttribute("href", "/overview");
+            }
+
+            const brand = (await home.boundingBox())!;
+            const action = (await launch.boundingBox())!;
+            expect(brand.x + brand.width).toBeLessThanOrEqual(action.x + 1);
+            expect(action.x + action.width).toBeLessThanOrEqual(size.width + 1);
+            expect(
+              Math.abs(brand.y + brand.height / 2 - action.y - action.height / 2),
+            ).toBeLessThan(2);
+          }
+        }
+      }
+      await launch.click();
+      await expect(page.locator("#public-sign-in-email")).toBeFocused();
+      expect(errors).toEqual([]);
+    });
+  }
+
   test("every response action fits without horizontal toolbar scrolling", async ({
     page,
   }, info) => {
@@ -176,12 +239,28 @@ if (scope === "public") {
     await page.route("**/api/chat/history**", (route) =>
       route.fulfill({ status: 401, json: { error: "Synthetic expired session" } }),
     );
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    // Firefox can show the recovery UI while Playwright is still waiting for
+    // its load notification. Check the document's own completed event instead.
+    // The migration notice can appear before the first history request. Start
+    // the visibility check only after the expired session has been delivered.
+    const [history] = await Promise.all([
+      page.waitForResponse((response) => new URL(response.url()).pathname === "/api/chat/history"),
+      page.goto("/", { waitUntil: "commit" }),
+    ]);
+    expect(history.status()).toBe(401);
+    await page.waitForFunction(() =>
+      performance
+        .getEntriesByType("navigation")
+        .some((entry) => (entry as PerformanceNavigationTiming).domContentLoadedEventEnd > 0),
+    );
     await waitForKovaHydration(page);
     const notice = page.getByLabel("Chat history synchronization", {
       exact: true,
     });
     await expect(notice).toBeVisible();
+    await expect(
+      notice.getByRole("button", { name: "Retry chat sync", exact: true }),
+    ).toBeVisible();
     // Measure recovery controls and their scroll reach in one rendered snapshot.
     await expect(async () => {
       const layout = await page.evaluate(() => {

@@ -333,10 +333,11 @@ export function ChatHistorySyncRuntime() {
       let initializing = false;
       let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
       writerSignal.addEventListener("abort", () => clearTimeout(recoveryTimer), { once: true });
-      const initializeWriter = async () => {
+      const initializeWriter = async (singleAttempt = false) => {
         if (writerSignal.aborted || initializing) return;
         clearTimeout(recoveryTimer);
         initializing = true;
+        delete view.retryInitialization;
         try {
           // Safari can transiently reject IndexedDB initialization after navigation
           // or wake. Keep ownership and retry the same guarded initialization
@@ -347,9 +348,10 @@ export function ChatHistorySyncRuntime() {
               await writer.initialize();
             } catch {
               if (writerSignal.aborted) return;
-              const delay = retryDelays[attempt];
+              const delay = singleAttempt ? undefined : retryDelays[attempt];
               if (delay === undefined) {
-                event("device_error");
+                view.retryInitialization = () => initializeWriter(true);
+                event("device_error", writer.initializationStage);
                 // Manual retry preempts this timer. Keep the lock and never
                 // enable edits until the owner's snapshot is durable.
                 recoveryTimer = setTimeout(() => void initializeWriter(), 15000);
@@ -397,6 +399,7 @@ export function ChatHistorySyncRuntime() {
       clearTimeout(timer);
       clearTimeout(handoffTimer);
       handoffTimer = undefined;
+      delete view.retryInitialization;
       releaseWriter = undefined;
       view.writable = false;
       controller = null;
@@ -546,6 +549,13 @@ export function ChatHistorySyncStatus() {
       <p role="status" aria-live="polite" className="font-medium text-foreground/80">
         {labels[labelPhase] ?? "Chat sync is pending"}
       </p>
+      {labelPhase === "device_error" &&
+        state.error &&
+        ["read", "restore", "import", "archives", "write", "publish"].includes(state.error) &&
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("voiceTiming") === "1" && (
+          <small>Chat history stopped at {state.error}</small>
+        )}
       {state.migration > 0 && (
         <div className="mt-2 space-y-2">
           <p>

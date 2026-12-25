@@ -3,6 +3,7 @@ import { encodeVoicePcm } from "../../src/lib/voice-pcm.mjs";
 import assert from "node:assert/strict";
 import { createVoiceHandler } from "../../src/lib/voice/handler.server.mjs";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import {
   voiceConfiguration,
   publicVoiceConfiguration,
@@ -44,7 +45,15 @@ test("configuration fails closed and public status never includes credential or 
     conversation: true,
     voices: [{ id: "default", label: "Default voice", available: true }],
     defaultVoiceId: "default",
+    // A one-way hash of the voice, the same one each live audio reply carries.
+    speech: {
+      modelId: "eleven_v4",
+      voices: [
+        { id: "default", fingerprint: createHash("sha256").update("fixtureVoice").digest("hex") },
+      ],
+    },
   });
+  assert.equal(JSON.stringify(publicVoiceConfiguration(config)).includes("fixtureVoice"), false);
   for (const key of ["KOVA_VOICE_ENABLED", "ELEVENLABS_API_KEY", "KOVA_VOICE_DAILY_REQUEST_LIMIT"])
     assert.equal(voiceConfiguration((k) => (k === key ? undefined : env[k])).configured, false);
   for (const limit of ["0", "-1", "NaN", "1.5", "Infinity"])
@@ -151,7 +160,7 @@ test("TTS sends only server-selected model/voice and returns uncached audio", as
       assert.equal(init.redirect, "error");
       assert.deepEqual(JSON.parse(init.body), {
         text: "hello",
-        model_id: "eleven_multilingual_v2",
+        model_id: "eleven_v4",
       });
       return new Response(new Uint8Array([1, 2, 3]), { headers: { "Content-Type": "audio/mpeg" } });
     },
@@ -427,7 +436,12 @@ test("session revocation after provider withholds response", async () => {
   assert.ok(events.includes("provider"));
 });
 test("all configured REST speech models use server-only selection; invalid model never fetches", async () => {
-  for (const modelId of ["eleven_flash_v2_5", "eleven_multilingual_v2", "eleven_v4"]) {
+  for (const modelId of [
+    "eleven_flash_v2_5",
+    "eleven_multilingual_v2",
+    "eleven_v4",
+    "eleven_v4_turbo",
+  ]) {
     await executeVoice(
       { action: "tts", text: "fixture" },
       { ...config, modelId },
@@ -457,15 +471,25 @@ test("all configured REST speech models use server-only selection; invalid model
 });
 
 test("Live Voice mints only a scoped token and reserves daily usage for Free and Plus", async () => {
-  // Plan rule: Free gets Jessica only; Plus gets Jarnathan, Jessica and Lauren; Pro gets all.
+  // Plan rule: five Free voices, fifteen Plus voices and every Pro voice.
   const catalog = [
-    "jarnathan",
     "jessica",
+    "roger",
+    "charlie",
+    "river",
+    "alice",
+    "jarnathan",
     "lauren",
+    "sarah",
+    "laura",
+    "george",
+    "callum",
+    "harry",
+    "liam",
+    "matilda",
+    "daniel",
     "voice-3",
     "voice-4",
-    "voice-5",
-    "voice-6",
   ].map((id, index) => ({
     id,
     label: `Voice ${index}`,
@@ -478,9 +502,9 @@ test("Live Voice mints only a scoped token and reserves daily usage for Free and
     KOVA_VOICE_CATALOG: JSON.stringify(catalog),
   };
   for (const [tier, count, dailyLimit] of [
-    ["free", 1, 1],
-    ["plus", 3, 3],
-    ["pro", 7, 3],
+    ["free", 5, 1],
+    ["plus", 15, 3],
+    ["pro", 17, 3],
   ]) {
     const calls = [];
     const getEnv = (key) => flags[key];
@@ -528,4 +552,47 @@ test("realtime Scribe is available with the single configured voice on every pla
     assert.equal(config.realtime, true);
     assert.equal(config.voices.filter((voice) => voice.available).length, 1);
   }
+});
+
+test("pass 19: voice settings report the live speech model and only usable voices", async () => {
+  const read = (extra = {}, tier = "free") =>
+    publicVoiceConfiguration(voiceConfiguration((key) => ({ ...env, ...extra })[key], tier));
+  const hash = (id) => createHash("sha256").update(id).digest("hex");
+  for (const tier of ["free", "plus", "pro"])
+    for (const override of ["unknown_model", "eleven_flash_v2_5", "eleven_v4_turbo"]) {
+      const expected = tier === "free" ? "eleven_v4" : "eleven_v4_turbo";
+      assert.equal(read({ KOVA_VOICE_STREAM_TTS_MODEL: override }, tier).speech.modelId, expected);
+    }
+  // No live speech, nothing to report.
+  assert.equal("speech" in read({ KOVA_SPEECH_ENABLED: "false" }), false);
+  const catalog = {
+    KOVA_VOICE_CATALOG: JSON.stringify([
+      {
+        id: "jessica",
+        label: "Fixture Open",
+        providerVoiceId: "fixtureOpenVoice",
+        allowedPlans: ["free", "plus", "pro"],
+      },
+      {
+        id: "lauren",
+        label: "Fixture Locked",
+        providerVoiceId: "fixtureLockedVoice",
+        allowedPlans: ["plus", "pro"],
+        showWhenLocked: true,
+      },
+    ]),
+  };
+  assert.deepEqual(read(catalog).speech.voices, [
+    { id: "jessica", fingerprint: hash("fixtureOpenVoice") },
+  ]);
+  assert.deepEqual(read(catalog, "plus").speech.voices, [
+    { id: "jessica", fingerprint: hash("fixtureOpenVoice") },
+    { id: "lauren", fingerprint: hash("fixtureLockedVoice") },
+  ]);
+  // The speech route uses the same model choice for live audio.
+  const route = await readFile(new URL("../../src/routes/api/speech.ts", import.meta.url), "utf8");
+  assert.match(
+    route,
+    /speechConfiguration\(runtimeEnv, await requestTier\(auth\), input.voiceId\)/,
+  );
 });

@@ -39,6 +39,7 @@ export function issueVoiceSegmentReceipt(
     chatId: string;
     messageId: string;
     index: number;
+    cue?: string;
     text: string;
     provider: string;
     modelId: string;
@@ -48,4 +49,4 @@ export function verifyVoiceSegmentReceipt(
   policy: VoiceModelPolicy,
   receipt: unknown,
   segment: { ownerId: string; chatId: string; messageId: string; index: number; text: string },
-): OpenAiVoiceModel | null;
+): (OpenAiVoiceModel & { cue?: string }) | null;

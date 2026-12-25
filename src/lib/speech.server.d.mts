@@ -13,6 +13,7 @@ export type SpeechConfiguration = {
   apiKey?: string;
   voiceId?: string;
   modelId?: string;
+  planModel?: "eleven_v4" | "eleven_v4_turbo";
 };
 export function speechConfiguration(
   env: (name: string) => string | undefined,

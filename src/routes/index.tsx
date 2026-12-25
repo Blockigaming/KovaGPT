@@ -196,6 +196,8 @@ import {
   loadArchivedConversations,
   loadPendingActive,
   markAssistantStopped,
+  recordVoiceAcknowledgment,
+  applyMessageEdit,
   newId,
   normalizeResponseSources,
   isConversationWorkflowSkill,
@@ -326,6 +328,8 @@ function KovaGPT() {
     generation: number;
     openedUrl: string;
     composerContext?: string;
+    transport?: typeof import("@/lib/chat-summary-snapshot.mjs");
+    transportReady?: Promise<typeof import("@/lib/chat-summary-snapshot.mjs") | undefined>;
   } | null>(null);
   const [voiceReveal, setVoiceReveal] = useState<{
     ownerId: string;
@@ -1504,6 +1508,13 @@ function KovaGPT() {
     if (reviewedMemoryTarget && !currentMemoryTarget) setReviewedMemoryTarget(null);
   }, [reviewedMemoryTarget, currentMemoryTarget]);
   const chatStarted = Boolean(active?.messages.length);
+  // The first spoken turn mounts the conversation header. Load its code
+  // during microphone setup so it doesn't compete with the first speech
+  // request. A failed warmup leaves React's normal lazy load available.
+  useEffect(() => {
+    if (composerVoiceMode !== "voice" || chatStarted) return;
+    void import("@/components/ConversationHeaderActions").catch(() => undefined);
+  }, [composerVoiceMode, chatStarted]);
   const activeTemporary = active ? Boolean(active.temporary) : null;
   const activeTemporaryContext = active?.temporary ? (active.temporaryContext ?? "clean") : null;
   const historyConversations = useMemo(
@@ -1547,26 +1558,7 @@ function KovaGPT() {
    */
   const replaceMessageContent = useCallback(
     (conversationId: string, messageId: string, nextContent: string) => {
-      setConversations((prev) =>
-        prev.map((conversation) =>
-          conversation.id !== conversationId
-            ? conversation
-            : {
-                ...conversation,
-                updatedAt: Date.now(),
-                messages: conversation.messages.map((message) =>
-                  message.id === messageId
-                    ? {
-                        ...message,
-                        content: nextContent,
-                        voiceModelReceipt: undefined,
-                        voiceAcknowledgment: undefined,
-                      }
-                    : message,
-                ),
-              },
-        ),
-      );
+      setConversations((prev) => applyMessageEdit(prev, conversationId, messageId, nextContent));
     },
     [setConversations],
   );
@@ -1711,6 +1703,19 @@ function KovaGPT() {
       openedUrl: window.location.href,
       composerContext: JSON.stringify([storagePrincipalRef.current, active?.id ?? null, null]),
     };
+    // Another import(), even of a loaded module, can wait behind the whole
+    // first chat render in Firefox. Retain only code on the open Voice session.
+    const session = composerVoiceSessionRef.current;
+    session.transportReady = import("@/lib/chat-summary-snapshot.mjs")
+      .then((transport) => {
+        if (composerVoiceSessionRef.current !== session) return;
+        session.transport = transport;
+        // Start the dependencies here as soon as the transport arrives.
+        // The composer's parallel warmup shares the same code-only imports.
+        void transport.preloadChatRequest({ voice: true });
+        return transport;
+      })
+      .catch(() => undefined);
     setComposerVoiceMode(next);
   };
   useEffect(() => {
@@ -1962,6 +1967,8 @@ function KovaGPT() {
       queuedSend?: NextPrompt,
       voiceRequest?: {
         signal: AbortSignal;
+        transport?: typeof import("@/lib/chat-summary-snapshot.mjs");
+        transportReady?: Promise<typeof import("@/lib/chat-summary-snapshot.mjs") | undefined>;
         onAssistant?: (chatId: string, messageId: string) => void;
       } & VoiceTurnEvents,
       quickAnswer = false,
@@ -2284,7 +2291,11 @@ function KovaGPT() {
       try {
         const activeTool = retryTool;
         controller.signal.throwIfAborted();
-        transport = await import("@/lib/chat-summary-snapshot.mjs");
+        transport =
+          voiceRequest?.transport ??
+          (voiceRequest?.transportReady && (await voiceRequest.transportReady)) ??
+          (await import("@/lib/chat-summary-snapshot.mjs"));
+        controller.signal.throwIfAborted();
         const {
           createChatHistoryPayload,
           fetchForPrincipal,
@@ -2814,6 +2825,7 @@ function KovaGPT() {
     realtime?: boolean,
     events?: VoiceTurnEvents,
   ): Promise<ComposerVoiceTurn> => {
+    const cancelled = () => new DOMException("Voice turn cancelled", "AbortError");
     const session = composerVoiceSessionRef.current;
     let requestEpoch: number | null = null;
     const isCurrent = () =>
@@ -2837,47 +2849,35 @@ function KovaGPT() {
     if (!userKey) throw new Error("voice_turn_cancelled");
     if (!canSendChatHistory(userKey)) {
       const ready = await waitForChatHistoryWriter(userKey);
-      if (!isCurrent()) throw new DOMException("Voice turn cancelled", "AbortError");
+      if (!isCurrent()) throw cancelled();
       if (!ready) throw new Error("voice_history_unavailable");
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
-      if (!isCurrent() || inFlightRef.current || nextPromptRef.current)
-        throw new DOMException("Voice turn cancelled", "AbortError");
+      if (!isCurrent() || inFlightRef.current || nextPromptRef.current) throw cancelled();
       if (!canSendChatHistory(userKey)) throw new Error("voice_history_unavailable");
       submitTurn = currentComposerSendRef.current;
     }
     const pending = submitTurn(text, [], null, 0, undefined, undefined, undefined, undefined, {
       signal,
       ...events,
+      transport: session?.transport,
+      transportReady: session?.transportReady,
       onAssistant: (chatId, messageId) => {
         if (session?.ownerId)
           setVoiceReveal({ ownerId: session.ownerId, chatId, messageId, fraction: 0 });
         events?.onAcknowledgmentTarget?.((spoken) => {
           if (!isCurrent() || !realtime) return;
           setConversations((previous) =>
-            previous.map((conversation) =>
-              conversation.id === chatId
-                ? {
-                    ...conversation,
-                    messages: conversation.messages.map((message) =>
-                      message.id === messageId &&
-                      message.role === "assistant" &&
-                      !message.voiceAcknowledgment
-                        ? { ...message, voiceAcknowledgment: spoken }
-                        : message,
-                    ),
-                  }
-                : conversation,
-            ),
+            recordVoiceAcknowledgment(previous, chatId, messageId, spoken),
           );
         });
       },
     });
     requestEpoch = retryGenerationRef.current;
     const turn = await pending;
-    if (!isCurrent()) throw new DOMException("Voice turn cancelled", "AbortError");
+    if (!isCurrent()) throw cancelled();
     if (!turn) throw new Error("voice_chat_failed");
     const { finishComposerVoiceTurn } = await import("@/lib/composer-voice-turn");
-    if (!isCurrent()) throw new DOMException("Voice turn cancelled", "AbortError");
+    if (!isCurrent()) throw cancelled();
     return finishComposerVoiceTurn(realtime, CHAT_HISTORY_CHANGED_EVENT, {
       turn,
       signal,
@@ -3307,6 +3307,14 @@ function KovaGPT() {
       requestStatusPanel={requestStatusPanel}
       isStreaming={isStreaming}
       voiceMode={composerVoiceMode}
+      voiceOpeningScope={
+        // The server never honors a recorded opening for a temporary chat, a
+        // custom Kova or a skill; the rest of what it checks (its approved
+        // models) is learned per model from whether it honored the last one.
+        tempChat || active?.temporary || active?.kova || selectedWorkflowSkill
+          ? undefined
+          : `model:${hostedModel ?? "default"}`
+      }
       voiceSessionContext={
         composerVoiceSessionRef.current &&
         sameNextPromptScope(composerVoiceSessionRef.current.scope, nextPromptScope)
