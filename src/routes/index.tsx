@@ -1,3 +1,4 @@
+import type { ComputerTurn } from "@/lib/computer-turn";
 import { observeElementWidth } from "@/lib/observe-element-width";
 import type { HomeChatAction } from "@/lib/home-chat-history-actions";
 import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
@@ -391,12 +392,7 @@ function KovaGPT() {
       register(null);
     };
   }, [userKey]);
-  const [computerTurn, setComputerTurn] = useState<{
-    id: string;
-    chat: string;
-    task: string;
-    finish: (text: string) => void;
-  } | null>(null);
+  const [computerTurn, setComputerTurn] = useState<ComputerTurn | null>(null);
   useEffect(() => {
     if (computerTurn && (computerTurn.chat !== activeId || !isSignedIn))
       computerTurn.finish("Computer Use stopped.");
@@ -2329,29 +2325,25 @@ function KovaGPT() {
           !activePluginContexts.length &&
           !existingConversation?.kova &&
           !selectedWorkflowSkill &&
-          !requestWebSearch &&
-          /^(?:(?:hey )?kova[, ]+)?(?:(?:can|could|would) you |please )?(?:use (?:my |this )?(?:computer|desktop|mac|pc)\b|computer use\s*[:,-]|(?:open|launch|start) (?:the )?(?:calculator|notepad|textedit|finder|file explorer|calendar|notes|preview|paint|system settings|control panel)\b|(?:click|press|type|write|create|open) .{0,150}\b(?:on my (?:computer|desktop|mac|pc)|in (?:notepad|textedit|calculator))\b)/i.test(
-            trimmed,
-          )
+          !requestWebSearch
         ) {
-          skipThinkingRef.current = null;
-          const result = await new Promise<string>((resolve) => {
-            let done = false;
-            const abort = () => finish("Computer Use stopped.");
-            const finish = (text: string) => {
-              if (done) return;
-              done = true;
-              controller.signal.removeEventListener("abort", abort);
-              setComputerTurn((turn) => (turn?.id === assistantMsg.id ? null : turn));
-              resolve(text);
-            };
-            controller.signal.addEventListener("abort", abort, { once: true });
-            setComputerTurn({ id: assistantMsg.id, chat: nextConvId, task: trimmed, finish });
-          });
-          if (!controller.signal.aborted && isCurrentRequest()) {
-            updateAssistantMessage((message) => ({ ...message, content: result }));
+          const desktop = await import("@/lib/computer-turn");
+          controller.signal.throwIfAborted();
+          if (!isCurrentRequest()) return;
+          if (desktop.requestsComputer(trimmed)) {
+            skipThinkingRef.current = null;
+            const result = await desktop.beginComputerTurn(
+              assistantMsg.id,
+              nextConvId,
+              trimmed,
+              controller.signal,
+              setComputerTurn,
+            );
+            if (!controller.signal.aborted && isCurrentRequest()) {
+              updateAssistantMessage((message) => ({ ...message, content: result }));
+            }
+            return;
           }
-          return;
         }
         transport = await import("@/lib/chat-summary-snapshot.mjs");
         const {
@@ -3109,15 +3101,7 @@ function KovaGPT() {
           <div
             className="kova-message-reading-column mx-auto"
             data-kova-computer-task={computerTurn.task}
-            ref={(node) => {
-              if (!node) return;
-              const receive = (event: Event) => {
-                const value = (event as CustomEvent).detail;
-                if (typeof value === "string" && value.length <= 24000) computerTurn.finish(value);
-              };
-              node.addEventListener("kova-computer-result", receive);
-              return () => node.removeEventListener("kova-computer-result", receive);
-            }}
+            ref={computerTurn.bind}
           />
         </div>
       );

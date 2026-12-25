@@ -39,6 +39,32 @@ async function verify(theme) {
       '</title><style>:root{color-scheme:light dark;font:20px system-ui}body{height:2200px;margin:0}header,footer{line-height:32px}footer{position:absolute;top:165vh}button,input{font:inherit;margin:20px}</style><header>Start of document</header><label>Project<input id="field" aria-label="Project"></label><label><input id="check" type="checkbox" aria-label="Wrap">Wrap</label><button onclick="this.textContent=\'Done\'">Preview</button><footer>Next page</footer>';
     await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
     win.focus();
+    // An Intel runner can restart its graphics process after loadURL resolves.
+    // Require a real, nonblank frame before exercising accessibility. Never
+    // repeat an action or ignore a failed final evidence capture.
+    record(theme + " waiting for visible fixture");
+    const until = Date.now() + 15000;
+    while (true) {
+      try {
+        const frame = await win.webContents.capturePage();
+        if (!frame.isEmpty()) {
+          const pixels = frame.toBitmap();
+          const first = pixels.readUInt32LE(0);
+          let painted = false;
+          for (let i = 4; i + 3 < pixels.length; i += 4) {
+            if (pixels.readUInt32LE(i) !== first) {
+              painted = true;
+              break;
+            }
+          }
+          if (painted) break;
+        }
+      } catch (error) {
+        if (!String(error.message).includes("UnknownVizError")) throw error;
+      }
+      if (Date.now() >= until) throw Error("Fixture did not paint");
+      await delay(150);
+    }
     await delay(650);
     const read = () =>
       win.webContents.executeJavaScript(
