@@ -83,6 +83,7 @@ export function useTier(): { tier: Tier; loading: boolean; status: TierDisplaySt
     };
     void load();
     window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
     window.addEventListener("kova-plan-changed", refresh);
     document.addEventListener("visibilitychange", visible);
     // Supabase holds an auth lock while dispatching. Never read auth or issue
@@ -100,6 +101,7 @@ export function useTier(): { tier: Tier; loading: boolean; status: TierDisplaySt
       clearTimeout(retry);
       subscription?.unsubscribe();
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
       window.removeEventListener("kova-plan-changed", refresh);
       document.removeEventListener("visibilitychange", visible);
     };

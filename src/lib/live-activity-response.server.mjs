@@ -1,3 +1,5 @@
+import { activityHostname } from "./activity-display.mjs";
+
 /**
  * Release the chat response when the first real operation starts. Ordinary
  * requests and preflight failures keep their original HTTP status and headers.
@@ -70,6 +72,7 @@ export function createLiveActivityResponse(sourceSignal, requestId) {
 
   const emit = (activity) => {
     if (closed || signal.aborted || events >= 128) return;
+    const hostname = activityHostname(activity.hostname);
     // The route supplies public status labels only. Never serialize tool args,
     // provider output, credentials or internal model reasoning into this feed.
     const delta = {
@@ -81,6 +84,8 @@ export function createLiveActivityResponse(sourceSignal, requestId) {
       ...(Number.isSafeInteger(activity.duration_ms) && activity.duration_ms >= 0
         ? { duration_ms: activity.duration_ms }
         : {}),
+      ...(activity.parent_id ? { parent_id: String(activity.parent_id).slice(0, 160) } : {}),
+      ...(hostname ? { hostname } : {}),
     };
     if (
       !delta.activity_id ||

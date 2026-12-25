@@ -2,6 +2,7 @@ import {
   normalizeTaskCreatedReceipt,
   normalizeTaskCreationFailureReceipt,
 } from "./task-created-receipt.mjs";
+import { activityHostname } from "./activity-display.mjs";
 import { browserActivityIsFresh, normalizeBrowserActivity } from "./browser-activity-contract.mjs";
 
 let liveBrowserActivity = null;
@@ -23,6 +24,7 @@ function publishLiveBrowserActivity(activity) {
 }
 
 export function messageActivitiesFromDelta(current, delta) {
+  const hostname = activityHostname(delta.hostname);
   const receipt =
     delta.tool === "scheduled_task" &&
     delta.status === "done" &&
@@ -40,6 +42,7 @@ export function messageActivitiesFromDelta(current, delta) {
     ...(delta.tool === "browser_interact"
       ? { browser: normalizeBrowserActivity(delta.browser) }
       : {}),
+    ...(hostname ? { hostname } : {}),
     ...(receipt ? { taskReceipt: receipt } : {}),
     ...(failure ? { taskFailure: failure } : {}),
     ...(typeof delta.detail === "string" && delta.detail.trim()

@@ -10,6 +10,8 @@ export function createLiveActivityResponse(
     status:
       "running" | "done" | "failed" | "canceled" | "paused" | "queued" | "partial" | "skipped";
     duration_ms?: number;
+    parent_id?: string;
+    hostname?: string;
   }) => void;
   run: (execute: () => Promise<Response>) => Promise<Response>;
 };

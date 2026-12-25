@@ -37,6 +37,12 @@ export function formatActivityDuration(ms: number) {
 
 // A plain render function (not a component) so the list stays a hook-free tree.
 export function renderActivityRow(activity: Activity, nested: boolean, key: string | number) {
+  if (activity.presentation === "commentary")
+    return (
+      <li key={key} className="kova-progress-commentary">
+        {activity.label}
+      </li>
+    );
   const tool = activity.tool.toLowerCase();
   const Icon =
     tool.includes("gmail") || tool.includes("email")
@@ -74,7 +80,7 @@ export function renderActivityRow(activity: Activity, nested: boolean, key: stri
     >
       <ResponseSourceIcon
         className="kova-activity-logo"
-        hostname={activity.browser?.hostname}
+        hostname={activity.hostname ?? activity.browser?.hostname}
         tool={tool}
         fallback={Icon}
       />
@@ -189,7 +195,9 @@ export function MessageActivityList({
           tool={rows[0].tool.toLowerCase()}
           fallback={Zap}
         />
-        <span className="kova-step-group-text">{summarizeActivityGroup(rows)}</span>
+        <span className="kova-step-group-text">
+          {summarizeActivityGroup(rows.filter((row) => row.presentation !== "commentary"))}
+        </span>
       </summary>
       {list}
     </details>

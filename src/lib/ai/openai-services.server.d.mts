@@ -44,7 +44,11 @@ export function createOpenAiServices(input: {
 }): {
   search(
     query: string,
-    options?: ServiceOptions & { limit?: number; wantsNews?: boolean },
+    options?: ServiceOptions & {
+      limit?: number;
+      wantsNews?: boolean;
+      onWebsite?: (activity: import("./provider-activity.mjs").WebsiteActivity) => void;
+    },
   ): Promise<{
     sources: { url: string; title: string }[];
     summary: string;

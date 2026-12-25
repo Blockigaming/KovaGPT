@@ -75,6 +75,7 @@ import {
   type ImageSheetKind,
 } from "@/lib/ai/image-prompt-policy.mjs";
 import { activityToSseDelta, createToolActivityEvent } from "@/lib/ai/activity.server";
+import { createWebsiteProgress } from "@/lib/ai/provider-activity.mjs";
 import { createLiveActivityResponse } from "@/lib/live-activity-response.server.mjs";
 import { visualizationInstructionsForRequest } from "@/lib/visualization-catalog.mjs";
 import {
@@ -1507,6 +1508,7 @@ export const Route = createFileRoute("/api/chat")({
                     "running",
                   );
                   const searchStartedAt = Date.now();
+                  const websites = createWebsiteProgress(activityStream.emit, activity.id);
                   activityStream.emit({
                     activity_id: activity.id,
                     tool: activity.type,
@@ -1520,7 +1522,9 @@ export const Route = createFileRoute("/api/chat")({
                       requestId,
                       researchMode: m.id,
                       timeoutMs: explicitWebSearch ? 20_000 : researchPlan.timeoutMs,
+                      onWebsite: websites.observe,
                     });
+                    websites.finish(result.kovaSources);
                     const count = result.kovaSources.length;
                     webActivity = {
                       activity_id: activity.id,
@@ -1536,6 +1540,7 @@ export const Route = createFileRoute("/api/chat")({
                     activityStream.emit({ ...webActivity, duration_ms: webActivity.durationMs });
                     return result;
                   } catch (error) {
+                    websites.finish();
                     webActivity = {
                       activity_id: activity.id,
                       tool: "search_web",

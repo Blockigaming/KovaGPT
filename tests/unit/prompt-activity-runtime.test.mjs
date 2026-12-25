@@ -168,3 +168,40 @@ test("edit and branch remain context menu actions and edit also has a mobile sho
     /@media \(width < 1024px\), \(pointer: coarse\) and \(hover: none\)[\s\S]*?\.kova-prompt-edit-mobile\s*\{\s*display: inline-flex/,
   );
 });
+
+test("progress sentences stay plain text and never count as a finished step", () => {
+  const tree = MessageActivityList({
+    activities: [
+      {
+        activityId: "note",
+        tool: "progress",
+        presentation: "commentary",
+        label: "I’m working through the next step.",
+        status: "done",
+      },
+      { activityId: "step", tool: "agent", label: "Agent step completed", status: "done" },
+    ],
+  });
+  const [summary] = elements(tree, (node) => node.type === "summary");
+  assert.match(text(summary), /Agent step completed/);
+  const [note, step] = rows(tree);
+  assert.equal(note.props.className, "kova-progress-commentary");
+  assert.equal(text(note).trim(), "I’m working through the next step.");
+  assert.match(text(step), /Completed\s*:.*Agent step completed/);
+});
+
+test("a website row uses the observed site for its logo", () => {
+  const tree = MessageActivityList({
+    activities: [
+      {
+        activityId: "site",
+        tool: "read_source",
+        hostname: "github.com",
+        label: "Opening github.com",
+        status: "running",
+      },
+    ],
+  });
+  const [logo] = elements(tree, (node) => node.type === "response-source-icon");
+  assert.equal(logo.props.hostname, "github.com");
+});

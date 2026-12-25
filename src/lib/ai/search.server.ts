@@ -148,6 +148,7 @@ export async function searchWeb(
     requestId?: string;
     researchMode?: string;
     timeoutMs?: number;
+    onWebsite?: (activity: import("./provider-activity.mjs").WebsiteActivity) => void;
   } = {},
 ): Promise<SearchResponse> {
   if (opts.researchMode) {
@@ -164,6 +165,7 @@ export async function searchWeb(
             signal: opts.signal,
             requestId: opts.requestId,
             timeoutMs,
+            onWebsite: opts.onWebsite,
           }),
         ),
       );
@@ -258,6 +260,7 @@ export async function searchWeb(
         signal: controller.signal,
         limit: opts.limit,
         wantsNews: opts.wantsNews || NEWS_TRIGGER.test(safeQuery),
+        onWebsite: opts.onWebsite,
       });
       if (controller.signal.aborted) throw controller.signal.reason;
       const sources = dedupeSources(result.sources, opts.limit ?? 8);

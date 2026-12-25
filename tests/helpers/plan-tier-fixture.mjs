@@ -41,6 +41,7 @@ export function planTierFixture({ configured = true } = {}) {
     h,
     render,
     requests,
+    window,
     change(next) {
       user = next;
       render();

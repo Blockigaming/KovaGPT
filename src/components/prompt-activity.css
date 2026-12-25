@@ -484,3 +484,10 @@ button.kova-response-work-time[aria-expanded="true"] .kova-response-work-chevron
     flex-wrap: wrap;
   }
 }
+.kova-progress-commentary {
+  margin: 4px 0;
+  color: var(--foreground);
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
