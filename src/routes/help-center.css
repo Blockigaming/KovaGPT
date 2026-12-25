@@ -37,9 +37,6 @@
     transition-duration: 150ms;
   }
 
-  [data-public-shell]:has(.kova-help-center)
-    .kova-public-header
-    :is(a:not(.kova-public-launch), button:not(:disabled)):hover,
   .kova-help-center :is(button:not(:disabled), summary):hover,
   .kova-help-center nav[aria-label="Breadcrumb"] a:hover {
     background-color: var(--muted);
