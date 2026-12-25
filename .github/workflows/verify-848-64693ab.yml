@@ -1,0 +1,279 @@
+name: PR 848 additional verification on 64693ab
+
+on:
+  push:
+    branches: [qa/848-widget-matrix-64693ab]
+    paths:
+      - .github/workflows/verify-848-64693ab.yml
+      - qa848/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-848-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SOURCE_SHA: 64693ab759c794d470eedc835fe7053050c2049f
+  SOURCE_TREE: 1585f59488d80abbbe697c01515d4b41fb29afb2
+  AI_GENERATION_ENABLED: "false"
+  KOVA_GENERATION_DISABLED: "true"
+
+defaults:
+  run:
+    shell: bash
+    working-directory: app
+
+jobs:
+  profiles:
+    name: Quiz controls on ${{ matrix.engine }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit, chrome, msedge]
+    env:
+      ENGINE: ${{ matrix.engine }}
+      KOVA_CATALOG_ACTIONS: "1"
+    steps:
+      - name: Check out PR 848 at the reviewed commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify the unmodified source and tree
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          git diff --exit-code HEAD
+          mkdir -p test-results
+          git rev-parse HEAD 'HEAD^{tree}' > test-results/source.txt
+      - name: Check out only the extra tests
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: review
+          ref: ${{ github.sha }}
+          sparse-checkout: qa848
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Validate widget guidance and build the application
+        run: |
+          node --test tests/unit/widget-intro.test.mjs
+          npm run build:azure
+      - name: Prepare the selected browser
+        id: ready
+        run: |
+          case "$ENGINE" in
+            chrome) command -v google-chrome || bash scripts/ci/install-playwright-browsers.sh chrome
+                    google-chrome --version ;;
+            msedge) command -v microsoft-edge || bash scripts/ci/install-playwright-browsers.sh msedge
+                    microsoft-edge --version ;;
+            chromium|firefox|webkit) bash scripts/ci/install-playwright-browsers.sh "$ENGINE" ;;
+            *) exit 64 ;;
+          esac
+          cp ../review/qa848/{extra.config.ts,channels.config.ts,check-profiles.mjs} .
+          cp ../review/qa848/widget-controls-848.pw.ts tests/e2e/
+      - name: Quiz interaction and layout checks, first half
+        env:
+          BATCH: "1"
+        run: npx --no-install playwright test -c extra.config.ts --workers=2 --shard=1/2
+      - name: Quiz interaction and layout checks, second half
+        if: "!cancelled() && steps.ready.outcome == 'success'"
+        env:
+          BATCH: "2"
+        run: npx --no-install playwright test -c extra.config.ts --workers=2 --shard=2/2
+      - name: Require both themes on all 17 profiles with no omissions
+        if: "!cancelled() && steps.ready.outcome == 'success'"
+        run: node check-profiles.mjs
+      - name: Check complete pages in installed Chrome and Edge
+        if: "!cancelled() && steps.ready.outcome == 'success' && (matrix.engine == 'chrome' || matrix.engine == 'msedge')"
+        run: npx --no-install playwright test -c channels.config.ts --workers=2
+      - name: Check all chart actions, exports, file previews and chat storage
+        if: "!cancelled() && steps.ready.outcome == 'success' && (matrix.engine == 'chrome' || matrix.engine == 'msedge')"
+        env:
+          COMPONENTS: "true"
+        run: >-
+          npx --no-install playwright test -c channels.config.ts
+          tests/browser-runtime/visualization-gallery.spec.ts
+          tests/browser-runtime/file-preview.spec.ts
+          tests/browser-runtime/chat-history-storage.spec.ts
+      - name: Check for changes to tracked application files
+        if: "!cancelled() && steps.ready.outcome == 'success'"
+        run: git diff --exit-code HEAD
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: quiz-${{ matrix.engine }}-${{ runner.os }}-${{ github.run_attempt }}
+          path: app/test-results/
+          if-no-files-found: error
+          retention-days: 7
+
+  native:
+    name: StudyCards in ${{ matrix.engine }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {engine: safari, os: macos-15}
+          - {engine: msedge, os: windows-2025}
+          - {engine: chrome, os: windows-2025}
+    env:
+      ENGINE: ${{ matrix.engine }}
+    steps:
+      - name: Check out PR 848 at the reviewed commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify the unmodified source and tree
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          git diff --exit-code HEAD
+          mkdir -p test-results
+          git rev-parse HEAD 'HEAD^{tree}' > test-results/source.txt
+      - name: Check out only the extra tests
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: review
+          ref: ${{ github.sha }}
+          sparse-checkout: qa848
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Use the operating system browser with the real quiz component and stylesheet
+        run: |
+          cp ../review/qa848/native-quiz.mjs .
+          if [[ "$ENGINE" == safari ]]; then
+            sudo /usr/bin/safaridriver --enable
+            /usr/bin/safaridriver -p 4444 > test-results/safaridriver.log 2>&1 &
+            driver=$!
+            trap 'kill "$driver" 2>/dev/null || true' EXIT
+            for attempt in {1..30}; do
+              if curl -fsS http://127.0.0.1:4444/status > test-results/status.json; then break; fi
+              sleep 1
+            done
+            test -s test-results/status.json
+          fi
+          node native-quiz.mjs
+          git diff --exit-code HEAD
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: quiz-${{ matrix.engine }}-${{ runner.os }}-${{ github.run_attempt }}
+          path: app/test-results/
+          if-no-files-found: error
+          retention-days: 7
+
+  native-contention:
+    name: Four conditional PostgreSQL 17 lifecycle cases
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out PR 848 at the reviewed commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify the unmodified source and tree
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          git diff --exit-code HEAD
+          mkdir -p test-results
+          git rev-parse HEAD 'HEAD^{tree}' > test-results/source.txt
+      - name: Read the inventory verification harness from the reviewed repository revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: pg-review
+          ref: 88a3b46f56cdc4dea76468328392117a8cb58974
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: scripts/release/monthly-lifecycle-native.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Extract PostgreSQL17 from the signed official repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(id -u)" != 0
+          tools="$RUNNER_TEMP/monthly-pg17-tools"
+          mkdir -p "$tools/lists/partial" "$tools/archives/partial" "$tools/packages" "$tools/extracted"
+          key="$tools/pgdg.asc"
+          curl --fail --silent --show-error --proto '=https' --tlsv1.2 \
+            --connect-timeout 10 --max-time 60 \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$key"
+          gpg --batch --show-keys --with-colons "$key" | python3 -c \
+            'import sys;r=[x.split(":") for x in sys.stdin.read().splitlines()];assert sum(x[0]=="pub" for x in r)==1;assert next(x[9] for x in r if x[0]=="fpr")=="B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8"'
+          printf '%s\n' \
+            "deb [arch=amd64 signed-by=$key] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" \
+            > "$tools/pgdg.list"
+          apt_options=(
+            -o "APT::Sandbox::User=$(id -un)"
+            -o "Dir::Etc::sourcelist=$tools/pgdg.list"
+            -o Dir::Etc::sourceparts=-
+            -o "Dir::State::lists=$tools/lists"
+            -o "Dir::Cache::archives=$tools/archives"
+          )
+          apt-get "${apt_options[@]}" update -qq
+          version="$(apt-cache "${apt_options[@]}" policy postgresql-17 | awk '/Candidate:/ {print $2; exit}')"
+          [[ "$version" =~ ^17\.[0-9A-Za-z.+:~_-]+$ ]]
+          (
+            cd "$tools/packages"
+            apt-get "${apt_options[@]}" download \
+              "postgresql-17=$version" "postgresql-client-17=$version" libpq5
+            for package in ./*.deb; do dpkg-deb -x "$package" "$tools/extracted"; done
+            sha256sum ./*.deb > "$RUNNER_TEMP/monthly-native-package-sha256.txt"
+          )
+          export LD_LIBRARY_PATH="$tools/extracted/usr/lib/x86_64-linux-gnu"
+          "$tools/extracted/usr/lib/postgresql/17/bin/psql" --version
+          "$tools/extracted/usr/lib/postgresql/17/bin/postgres" --version
+          if ldd "$tools/extracted/usr/lib/postgresql/17/bin/postgres" | grep 'not found'; then exit 1; fi
+
+      - name: Run the PR's frozen SQL and tests in a temporary local database
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/monthly-pg17-tools/extracted/usr/lib/x86_64-linux-gnu"
+          python3 ../pg-review/scripts/release/monthly-lifecycle-native.py \
+            --repository "$GITHUB_WORKSPACE/app" \
+            --pg17-bin "$RUNNER_TEMP/monthly-pg17-tools/extracted/usr/lib/postgresql/17/bin" \
+            --evidence-directory "$RUNNER_TEMP/monthly-native-evidence"
+
+      - name: Retain synthetic test evidence only
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: monthly-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/monthly-native-evidence/native-tap.log
+            ${{ runner.temp }}/monthly-native-evidence/receipt.json
+            ${{ runner.temp }}/monthly-native-package-sha256.txt
+          if-no-files-found: warn
+          retention-days: 7
