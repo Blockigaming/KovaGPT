@@ -1,3 +1,4 @@
+import { publishKovaNotice } from "@/components/KovaNotificationSurface";
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -54,7 +55,10 @@ export function AppearanceSettings({
   }, [values.mode, values.contrast, customColorKey]);
   const change = (patch: Partial<Settings>) => {
     setNotice("");
-    if (patch.mode) applyThemeMode(patch.mode);
+    if (patch.mode) {
+      applyThemeMode(patch.mode);
+      publishKovaNotice({ id: "theme_changed", title: "Appearance changed", confirmed: true });
+    }
     onChange({ ...settings, ...patch });
   };
   const rows = [

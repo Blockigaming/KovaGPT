@@ -55,6 +55,7 @@ function fixture() {
     },
     "lucide-react": {},
     sonner: { toast: { error() {}, success() {} } },
+    "@/components/KovaNotificationSurface": { publishKovaNotice: () => {} },
     "@/components/ui/button": { Button: "button" },
     "@/components/ui/input": { Input: "input" },
     "@/components/ui/label": { Label: "label" },

@@ -180,6 +180,7 @@ for (const theme of ["dark", "light"] as const) {
         await input.fill("Draft typed after startup");
         await expect(input).toHaveValue("Draft typed after startup");
         await input.fill("");
+        await expect(input).toHaveValue("");
       }
       expect(errors).toEqual([]);
     });

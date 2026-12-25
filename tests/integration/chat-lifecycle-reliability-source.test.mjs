@@ -90,7 +90,11 @@ test("inline chat attachments consume upload quota but not durable storage quota
     chatRoute,
     /preflight\.run\("upload_quota", \(signal\) =>\s*reserveUploads\(\s*auth,\s*uploadedAttachments,\s*DAILY_UPLOAD_LIMIT_BY_TIER\[callerTier\],\s*signal,/u,
   );
-  assert.match(chatRoute, /if \(!uploadAllowed\)[\s\S]{0,180}status: 429/u);
+  assert.match(chatRoute, /if \(!uploadAllowed\) return dailyFeatureLimit\("uploads"\);/u);
+  assert.match(
+    readFileSync("src/lib/api-auth.server.ts", "utf8"),
+    /export function dailyFeatureLimit\([\s\S]{0,900}status: 429/u,
+  );
   assert.match(
     uploadQuota,
     /rpc\("try_reserve_daily_uploads", \{\s*_user_id: caller\.userId,\s*_fingerprints: fingerprints,\s*_limit: limit,/u,

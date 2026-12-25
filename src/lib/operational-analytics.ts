@@ -1,4 +1,5 @@
 import type { PlatformEvent } from "@/platform/events";
+import { keepaliveFetch } from "./keepalive-fetch";
 import { submitOperationalEvents } from "./operational-analytics.functions";
 
 type SafeEvent = {
@@ -37,10 +38,10 @@ export function queueOperationalEvent(event: PlatformEvent) {
   queue.push({ eventName: event.name, occurredAt: event.occurredAt, metadata });
   if (queue.length > 20) queue.shift();
   if (timer) return;
-  timer = window.setTimeout(() => void flushOperationalEvents(), 1000);
+  // A reload can begin after this timer drains the queue but before its
+  // request finishes. The pagehide handler cannot resubmit an empty batch.
+  timer = window.setTimeout(() => void flushOperationalEvents({ keepalive: true }), 1000);
 }
-
-const keepaliveFetch: typeof fetch = (input, init) => fetch(input, { ...init, keepalive: true });
 
 /**
  * Sends queued events. Pass `keepalive` when the page is going away (pagehide):

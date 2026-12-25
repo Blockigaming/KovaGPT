@@ -160,6 +160,7 @@ test("free gift offer opens a popup and selected Plus redirects directly to host
 }) => {
   await coreFixture(page, "dark");
   let creates = 0;
+  let eligibilityChecks = 0;
   await page
     .context()
     .route("https://checkout.stripe.com/**", (route) =>
@@ -168,6 +169,10 @@ test("free gift offer opens a popup and selected Plus redirects directly to host
   await page.route("**/_serverFn/**", async (route) => {
     const name =
       resolveFixtureFunctionName(new URL(route.request().url()).pathname.split("/").at(-1)!) ?? "";
+    if (name.startsWith("getFreeOfferEligibility_")) {
+      eligibilityChecks++;
+      return route.fulfill({ json: { result: { eligible: true }, context: {} } });
+    }
     if (name.startsWith("createCheckoutSession_")) {
       creates++;
       return route.fulfill({
@@ -209,8 +214,10 @@ test("free gift offer opens a popup and selected Plus redirects directly to host
     exact: true,
   });
   await expect(dialog).toBeVisible();
+  const beforeClaim = eligibilityChecks;
   await dialog.getByRole("button", { name: "Get 50% off Plus", exact: true }).click();
   await expect(page).toHaveURL("https://checkout.stripe.com/c/pay/cs_test_fixture");
+  expect(eligibilityChecks).toBeGreaterThan(beforeClaim);
   expect(creates).toBe(1);
 });
 
