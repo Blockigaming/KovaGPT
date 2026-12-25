@@ -222,8 +222,23 @@ export default {
       if (Number.isFinite(contentLength) && contentLength > 16 * 1024 * 1024) {
         return hardenResponse(Response.json({ error: "Request too large" }, { status: 413 }));
       }
-      const handler = await getServerEntry();
-      const response = await withRuntimeBindings(env, () => handler.fetch(request, env, ctx));
+      const response = await withRuntimeBindings(env, async () => {
+        // The new admission boundary stays dormant until the separately
+        // qualified consent migration and UI have been activated.
+        if (
+          runtimeEnv("KOVA_NATIVE_AI_CONSENT_ENABLED") === "true" ||
+          new URL(request.url).pathname === "/api/account/native-ai-consent"
+        ) {
+          const { nativeAIConsentAdmission, withNativeAIConsentRequest } =
+            await import("./lib/native-ai-consent.server");
+          const denied = await nativeAIConsentAdmission(request);
+          if (denied) return denied;
+          const handler = await getServerEntry();
+          return withNativeAIConsentRequest(request, () => handler.fetch(request, env, ctx));
+        }
+        const handler = await getServerEntry();
+        return handler.fetch(request, env, ctx);
+      });
       return hardenResponse(await normalizeCatastrophicSsrResponse(response), request);
     } catch (error) {
       console.error("[server] request failed", {

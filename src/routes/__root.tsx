@@ -15,6 +15,7 @@ import {
 import appCss from "../styles.css?url";
 import { ClerkProvider } from "@/components/auth/ClerkSafe";
 import { NativeIOSAccount } from "@/components/NativeIOSAccount";
+import { NativeAIConsentProvider } from "@/components/NativeAIConsent";
 import { CircleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
@@ -484,7 +485,9 @@ function RootComponent() {
         <RootLocalization />
         <RootThemeManager />
         <PlatformRuntime />
-        <DestinationOutlet />
+        <NativeAIConsentProvider>
+          <DestinationOutlet />
+        </NativeAIConsentProvider>
         <Toaster />
         <MissingPageNotice />
       </ClerkProvider>

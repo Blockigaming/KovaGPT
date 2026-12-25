@@ -18,7 +18,19 @@ export function openAiServices(
     if (mode && mode !== "false") throw new OpenAiServiceError("operator_mode_active", 503);
   }
   return createOpenAiServices({
-    client: createOpenAiServiceClient(runtimeEnv("OPENAI_API_KEY")),
+    client:
+      runtimeEnv("KOVA_NATIVE_AI_CONSENT_ENABLED") === "true"
+        ? createOpenAiServiceClient(runtimeEnv("OPENAI_API_KEY"), async (input, init) => {
+            // Resource cleanup remains available after revocation; new provider
+            // operations must recheck the native request's current permission.
+            const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+            if (method.toUpperCase() !== "DELETE")
+              await (
+                await import("@/lib/native-ai-consent.server")
+              ).assertNativeAIProviderConsent();
+            return fetch(input, init);
+          })
+        : createOpenAiServiceClient(runtimeEnv("OPENAI_API_KEY")),
     model: HOSTED_MODEL_MAP[model as keyof typeof HOSTED_MODEL_MAP] ?? model,
     agentModel: (() => {
       if (Object.hasOwn(HOSTED_MODEL_MAP, model)) return HOSTED_MODEL_MAP[model];
