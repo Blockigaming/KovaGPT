@@ -8,6 +8,7 @@ on:
       - "tests/e2e/matrix-audio.pw.ts"
       - "src/components/EffectLoop.tsx"
       - "src/components/ChatAudio.tsx"
+      - "src/components/ChatAudio.css"
       - "src/lib/chat-audio*"
       - "src/routes/index.tsx"
       - "src/components/ChatMessage.tsx"
@@ -51,6 +52,14 @@ jobs:
       - run: npx playwright test -c playwright.matrix.config.ts --project="${{ matrix.browser }}-*" --reporter=list
         env:
           VITE_KOVA_AUDIO_PREVIEW: "true"
+      - name: Save full chat screenshots
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: audio-review-${{ matrix.browser }}
+          path: audio-review/*.png
+          if-no-files-found: error
+          retention-days: 7
   safari-public:
     runs-on: macos-15
     timeout-minutes: 15
