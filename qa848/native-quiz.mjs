@@ -106,7 +106,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const address = "http://127.0.0.1:" + server.address().port + "/";
-let browser, page, session, run, capture, click;
+let browser, page, session, run, painted, capture, click;
 const observations = [];
 const driver = async (path, method = "POST", body = {}) => {
   const res = await fetch("http://127.0.0.1:4444" + path, {
@@ -147,9 +147,35 @@ try {
         script: "return (" + fn.toString() + ")(arguments[0])",
         args: [arg],
       });
+    painted = async (fn, arg) => {
+      const result = await driver(session + "/execute/async", "POST", {
+        script:
+          "const done=arguments[arguments.length-1]; (" +
+          fn.toString() +
+          ")(arguments[0]).then(value=>done({value}),e=>done({failure:String(e)}))",
+        args: [arg],
+      });
+      if (result?.failure) throw Error(result.failure);
+      return result.value;
+    };
     capture = async () =>
       Buffer.from(await driver(session + "/screenshot", "GET"), "base64");
     click = async (name) => {
+      await until(() =>
+        run((text) => {
+          const target = [...document.querySelectorAll("button,label")].find(
+            (el) => el.textContent.trim() === text,
+          );
+          if (
+            !target ||
+            target.disabled ||
+            !target.getBoundingClientRect().height
+          )
+            return false;
+          target.scrollIntoView({ block: "center", behavior: "instant" });
+          return true;
+        }, name),
+      );
       const item = await until(() => run(byName, name));
       const ref = item["element-6066-11e4-a52e-4f735466cecf"];
       assert(ref);
@@ -163,6 +189,7 @@ try {
     page.on("pageerror", (err) => console.error(err.message));
     await page.goto(address);
     run = async (fn, arg = null) => page.evaluate(fn, arg);
+    painted = run;
     capture = async () => page.screenshot();
     click = async (name) => {
       await page.getByText(name, { exact: true }).click({ timeout: 10000 });
@@ -197,36 +224,62 @@ try {
         320, 360, 375, 390, 412, 430, 568, 667, 768, 820, 844, 1024, 1180, 1280,
         1366, 1440, 1728, 1920,
       ]) {
-        const results = await run((w) => {
+        // Safari can return the last painted width while style mutations are pending.
+        // Keep the requested width in place through every zoom level and sample
+        // only after the browser has painted and any layout transitions end.
+        const results = await painted(async (width) => {
           const main = document.querySelector("main");
-          main.style.width = w + "px";
-          main.style.maxWidth = "none";
-          const card = document.querySelector(
+          const card = main.querySelector(
             "section[data-interactive-type=quiz]",
           );
-          const report = [1, 1.25, 1.5, 2].map((zoom) => {
+          const paint = () =>
+            new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            );
+          main.style.maxWidth = "none";
+          main.style.width = width + "px";
+          const measurements = [];
+          for (const zoom of [1, 1.25, 1.5, 2]) {
             card.style.zoom = String(zoom);
+            await paint();
+            const deadline = performance.now() + 2000;
+            let measured, applied;
+            do {
+              measured = main.getBoundingClientRect().width;
+              const z = getComputedStyle(card).zoom;
+              applied = z.endsWith("%") ? parseFloat(z) / 100 : Number(z);
+              if (
+                Math.abs(measured - width) <= 1 &&
+                Math.abs(applied - zoom) < 0.001 &&
+                ![...main.getAnimations(), ...card.getAnimations()].some(
+                  (t) => t.playState === "running",
+                )
+              )
+                break;
+              await paint();
+            } while (performance.now() < deadline);
             const legend = card.querySelector("legend").getBoundingClientRect();
-            return {
+            measurements.push({
+              requestedWidth: width,
+              width: measured,
               zoom,
-              width: main.getBoundingClientRect().width,
+              applied,
               delta: Array.from(card.querySelectorAll("input"), (x) =>
                 Math.abs(x.getBoundingClientRect().left - legend.left),
               ),
               top:
                 card.querySelector("h3").getBoundingClientRect().top -
                 card.getBoundingClientRect().top,
-              overflow: card.scrollWidth - card.clientWidth,
               border: getComputedStyle(card).borderTopWidth,
-            };
-          });
-          card.style.removeProperty("zoom");
-          main.style.width = "min(640px, 100%)";
-          return report;
+              overflow: card.scrollWidth - card.clientWidth,
+            });
+          }
+          return measurements;
         }, width);
         for (const r of results) {
           observations.push({ engine, theme, label, ...r });
-          assert(Math.abs(r.width - width) <= 1);
+          assert(Math.abs(r.width - width) <= 1, JSON.stringify(r));
+          assert(Math.abs(r.applied - r.zoom) < 0.001, JSON.stringify(r));
           assert.equal(r.border, "0px");
           assert.equal(r.delta.length, n);
           assert(Math.max(...r.delta) <= 1);
@@ -234,6 +287,16 @@ try {
           assert(r.top <= 21 * r.zoom);
         }
       }
+      await painted(async () => {
+        document
+          .querySelector("section[data-interactive-type=quiz]")
+          .style.removeProperty("zoom");
+        document.querySelector("main").style.width = "min(640px, 100%)";
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+        return true;
+      }, null);
       if (n === 2) {
         assert(
           await run(
@@ -280,6 +343,12 @@ try {
     observations.length,
     "layout checks plus both practice flows passed",
   );
+} catch (error) {
+  if (capture)
+    await capture()
+      .then((png) => writeFile(out + "/failure.png", png))
+      .catch(() => {});
+  throw error;
 } finally {
   await writeFile(
     out + "/observations.json",
