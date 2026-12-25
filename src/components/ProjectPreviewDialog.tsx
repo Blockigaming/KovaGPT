@@ -112,6 +112,11 @@ export function ProjectPreviewDialog({
             <TypedFilePreview
               scope={scope}
               source={{ name: visible.project.name, mimeType: "text/plain", text }}
+              // The preview's own close sits in its header, so the dialog's
+              // corner close no longer covers More options on a phone.
+              onClose={() => {
+                if (isCurrent()) onClose();
+              }}
               onShare={
                 visible.project.role === "owner" && !visible.project.archived_at
                   ? onShare

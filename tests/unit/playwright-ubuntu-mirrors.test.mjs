@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -67,6 +67,56 @@ test("Playwright dependencies retain signed Ubuntu mirrors and bounded fallback"
   assert.match(helper, /timeout --signal=TERM --kill-after=10s 360s/);
   assert.match(helper, /playwright install --with-deps "\$@"/);
   assert.doesNotMatch(helper, /--allow-unauthenticated|--force-yes|trusted=yes|--no-sandbox/);
+});
+
+test("native installs bound APT lock waits and restore mirror and timeout settings", () => {
+  for (const result of ["primary", "fallback", "failure"]) {
+    const dir = mkdtempSync(join(tmpdir(), "kova-apt-test-"));
+    try {
+      const original = "http://azure.archive.ubuntu.com/ubuntu/\n";
+      const mirrors = join(dir, "apt-mirrors.txt");
+      writeFileSync(mirrors, original);
+      const helper = readFileSync(helperPath, "utf8")
+        .replaceAll("/etc/apt/apt.conf.d/", dir + "/")
+        .replaceAll("/etc/apt/apt-mirrors.txt", mirrors);
+      assert.doesNotMatch(helper, /\/etc\/apt\//);
+      writeFileSync(join(dir, "sudo"), '#!/bin/sh\nexec "$@"\n', { mode: 0o755 });
+      writeFileSync(
+        join(dir, "npx"),
+        `#!/bin/sh
+set -eu
+test "$*" = "--no-install playwright install --with-deps chromium webkit"
+grep -q 'DPkg::Lock::Timeout "120";' ./99kova-playwright-*
+if grep -q azure.archive apt-mirrors.txt; then
+  grep -q "^https://azure.archive.ubuntu.com/ubuntu/" apt-mirrors.txt
+  echo primary >> attempts
+  test "$RESULT" = primary
+else
+  grep -q 'https://archive.ubuntu.com/ubuntu/' apt-mirrors.txt
+  echo fallback >> attempts
+  test "$RESULT" = fallback
+fi
+`,
+        { mode: 0o755 },
+      );
+      const run = spawnSync("bash", ["-c", helper, "installer", "chromium", "webkit"], {
+        cwd: dir,
+        encoding: "utf8",
+        env: { PATH: dir + ":" + process.env.PATH, RESULT: result },
+        timeout: 10000,
+      });
+      assert.ifError(run.error);
+      assert.equal(run.status, result === "failure" ? 1 : 0, run.stderr);
+      assert.equal(
+        readFileSync(join(dir, "attempts"), "utf8"),
+        result === "primary" ? "primary\n" : "primary\nfallback\n",
+      );
+      assert.equal(readFileSync(mirrors, "utf8"), original);
+      assert.ok(!readdirSync(dir).some((name) => name.startsWith("99kova-playwright-")));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
 });
 
 test("browser release workflows retain version-matched containers or verified native browsers", () => {

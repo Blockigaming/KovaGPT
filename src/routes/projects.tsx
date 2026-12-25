@@ -103,8 +103,11 @@ import {
 
 export const Route = createFileRoute("/projects")({
   component: ProjectsRoute,
+  // The router reads values as JSON, so "?new=1" arrives as the number 1.
   validateSearch: (search: Record<string, unknown>): { new?: boolean } =>
-    search.new === true || search.new === "true" || search.new === "1" ? { new: true } : {},
+    search.new === true || search.new === 1 || search.new === "true" || search.new === "1"
+      ? { new: true }
+      : {},
   head: () => ({
     meta: [
       { title: "KovaGPT Projects" },

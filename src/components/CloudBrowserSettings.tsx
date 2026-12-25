@@ -97,7 +97,9 @@ export function CloudBrowserSettings({ ownerId }: { ownerId: string }) {
         </p>
         <p className="text-sm" role="status">
           {!readiness
-            ? "Checking availability…"
+            ? error
+              ? "Availability couldn't be checked."
+              : "Checking availability…"
             : readiness.chatAvailable
               ? "Cloud Browser is ready for chat"
               : readiness.available

@@ -60,7 +60,9 @@ test("empty workspace remains contained and composer focus is deliberate", async
   await expect(send).toBeHidden();
   await expect(send).toBeDisabled();
   await expect(page.getByRole("button", { name: "Voice", exact: true })).toBeVisible();
-  const coarseComposer = await page.evaluate(() => matchMedia("(width < 1024px)").matches);
+  const coarseComposer = await page.evaluate(
+    () => matchMedia("(width < 1024px), (pointer: coarse)").matches,
+  );
   await expect(composer).toHaveCSS("outline-style", "none");
 
   await focusComposerByKeyboard(page);

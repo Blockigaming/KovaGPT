@@ -103,7 +103,7 @@ const LIBRARY_TYPE_LABELS: Record<string, string> = {
 function savedChatLibraryItems(userKey: string | null): LibItem[] {
   return loadConversations(userKey).map((chat): LibItem => ({
     id: `chat:${chat.id}`,
-    title: chat.title,
+    title: conversationDisplayTitle(chat),
     item_type: "chat_artifact",
     source: "chat",
     content_text: chat.messages
@@ -160,7 +160,11 @@ type SortId = "newest" | "oldest" | "name" | "size";
 type ViewId = "grid" | "list";
 
 import { loadGuestLibrary, deleteGuestItem } from "@/lib/guest-library";
-import { chatStoragePrincipal, loadConversations } from "@/lib/chat-store";
+import {
+  chatStoragePrincipal,
+  conversationDisplayTitle,
+  loadConversations,
+} from "@/lib/chat-store";
 import { permanentlyDeleteChat } from "@/lib/permanent-chat-delete";
 import { libraryDeleteConfirmation } from "@/lib/library-delete-confirmation";
 import { loadWorkTasks, saveWorkTasks } from "@/lib/work-store";
@@ -323,7 +327,7 @@ function LibraryImageMedia({
       {image.url ? (
         <img
           src={image.url}
-          alt={item.title}
+          alt={displayLibraryTitle(item.title)}
           loading={eager ? "eager" : "lazy"}
           className={className}
           onLoad={image.markLoaded}
@@ -372,7 +376,7 @@ function LibraryTypedPreview({
     <TypedFilePreview
       scope={scope}
       source={{
-        name: item.file_name || item.title,
+        name: item.file_name || displayLibraryTitle(item.title),
         mimeType: item.file_type ?? undefined,
         size: item.file_size,
         text: item.content_text,
@@ -983,7 +987,12 @@ function LibraryPage() {
     !libraryCleared
       ? pendingDelete
       : null;
-  const deleteSummary = libraryDeleteConfirmation(visiblePendingDelete?.items ?? []);
+  const deleteSummary = libraryDeleteConfirmation(
+    (visiblePendingDelete?.items ?? []).map((item) => ({
+      ...item,
+      title: displayLibraryTitle(item.title),
+    })),
+  );
   useEffect(() => {
     setPendingDelete(null);
     setDeleteDialogOpen(false);
@@ -1316,6 +1325,15 @@ function LibraryPage() {
       if (ownerIdRef.current === owner) toast.error("The link could not be copied. Try again.");
     }
   };
+  // Whether a loaded item has something a new chat can take: a saved Library
+  // record, a guest item, or text. An empty chat has none of these, so it
+  // offers no question box rather than one that always fails.
+  const canReuseInChat = (item: LibItem) =>
+    Boolean(
+      (libraryItemDetailSearch(item) && isSignedIn && userKey) ||
+      (!isSignedIn && item.id.startsWith("guest-")) ||
+      item.content_text?.trim(),
+    );
   const reuseInChat = (item: LibItem, question?: string) => {
     if (!principalReady || libraryCleared || principalRef.current !== principal) return false;
     const detailIdentity = libraryItemDetailSearch(item);
@@ -1337,7 +1355,7 @@ function LibraryPage() {
             ? stageFreshChatContext(userKey, {
                 kind: "text",
                 item: {
-                  name: item.file_name || `${item.title}.txt`,
+                  name: item.file_name || `${displayLibraryTitle(item.title)}.txt`,
                   text: item.content_text,
                   mimeType: item.file_type || "text/plain",
                 },
@@ -1408,7 +1426,7 @@ function LibraryPage() {
       );
       const anchor = document.createElement("a");
       anchor.href = objectUrl;
-      anchor.download = item.file_name || `${item.title}.txt`;
+      anchor.download = item.file_name || `${displayLibraryTitle(item.title)}.txt`;
       anchor.rel = "noopener noreferrer";
       anchor.click();
     } catch {
@@ -1536,7 +1554,7 @@ function LibraryPage() {
             if (button) deleteActionButtonsRef.current.set(item.id, button);
             else deleteActionButtonsRef.current.delete(item.id);
           }}
-          aria-label={`Actions for ${item.title}`}
+          aria-label={`Actions for ${displayLibraryTitle(item.title)}`}
           onFocus={(event) => {
             previewReturnFocusRef.current = event.currentTarget;
           }}
@@ -1649,7 +1667,7 @@ function LibraryPage() {
     };
     const selection = !workspaceReference ? (
       <label className="kova-library-select kova-file-selection">
-        <span className="sr-only">Select {item.title}</span>
+        <span className="sr-only">Select {displayLibraryTitle(item.title)}</span>
         <input
           data-ui-reference="chatgpt.checkbox"
           type="checkbox"
@@ -1736,7 +1754,7 @@ function LibraryPage() {
             ) : (
               <FileAttachmentThumbnail
                 source={{
-                  name: item.file_name || item.title,
+                  name: item.file_name || displayLibraryTitle(item.title),
                   mimeType: item.file_type ?? undefined,
                   text: item.content_text ?? item.content_excerpt,
                   textKind: item.original_generation ? "extracted" : "original",
@@ -2096,6 +2114,11 @@ function LibraryPage() {
                   }
                   setFavorites(next);
                   writeFavorites(favoritesKey, next);
+                  toast.success(
+                    selected.length === 1
+                      ? "Added to favorites."
+                      : `Added ${selected.length} items to favorites.`,
+                  );
                 }}
               >
                 Favorite
@@ -2420,7 +2443,9 @@ function LibraryPage() {
             >
               {typedPreviewItem ? (
                 <>
-                  <DialogTitle className="sr-only">{typedPreviewItem.title}</DialogTitle>
+                  <DialogTitle className="sr-only">
+                    {displayLibraryTitle(typedPreviewItem.title)}
+                  </DialogTitle>
                   <DialogDescription className="sr-only">
                     Preview the selected Library file.
                   </DialogDescription>
@@ -2436,10 +2461,12 @@ function LibraryPage() {
                         : undefined
                     }
                   />
-                  <AttachmentPreviewAsk
-                    placeholder="Ask about this file"
-                    onAsk={(prompt) => reuseInChat(typedPreviewItem, prompt)}
-                  />
+                  {canReuseInChat(typedPreviewItem) && (
+                    <AttachmentPreviewAsk
+                      placeholder="Ask about this file"
+                      onAsk={(prompt) => reuseInChat(typedPreviewItem, prompt)}
+                    />
+                  )}
                 </>
               ) : visiblePreviewItem ? (
                 <>
@@ -2447,7 +2474,7 @@ function LibraryPage() {
                     <div className="spec400-library-inspector-title">
                       <div className="min-w-0 flex-1">
                         <DialogTitle className="truncate text-base">
-                          {visiblePreviewItem.title}
+                          {displayLibraryTitle(visiblePreviewItem.title)}
                         </DialogTitle>
                         <DialogDescription className="text-xs">
                           {visiblePreviewItem.item_type.replace(/_/g, " ")} ·{" "}
@@ -2477,14 +2504,15 @@ function LibraryPage() {
                           <LinkIcon aria-hidden="true" className="h-4 w-4" /> Copy link
                         </Button>
                       ) : null}
-                      <Button
-                        size="sm"
-                        variant="outline"
-
-                        onClick={() => reuseInChat(visiblePreviewItem)}
-                      >
-                        Use in chat
-                      </Button>
+                      {canReuseInChat(visiblePreviewItem) && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => reuseInChat(visiblePreviewItem)}
+                        >
+                          Use in chat
+                        </Button>
+                      )}
                     </div>
                   </header>
                   <div className="spec400-inspector-body">
@@ -2511,7 +2539,9 @@ function LibraryPage() {
                         Library
                       </a>
                       <span aria-hidden="true">/</span>
-                      <span aria-current="page">{visiblePreviewItem.title}</span>
+                      <span aria-current="page">
+                        {displayLibraryTitle(visiblePreviewItem.title)}
+                      </span>
                     </nav>
                     {detailKey ? (
                       <p className="spec400-supporting">
@@ -2521,7 +2551,7 @@ function LibraryPage() {
                     ) : null}
                     <dl className="spec400-file-details">
                       <dt>Saved title</dt>
-                      <dd>{visiblePreviewItem.title}</dd>
+                      <dd>{displayLibraryTitle(visiblePreviewItem.title)}</dd>
                       <dt>Original filename</dt>
                       <dd>{visiblePreviewItem.file_name?.trim() || "Not recorded"}</dd>
                       <dt>Type</dt>
@@ -2652,7 +2682,7 @@ function LibraryPage() {
             >
               <header className="shrink-0 border-b border-border p-4 pr-16 sm:pl-6">
                 <DialogTitle className="truncate text-base">
-                  {visibleSharedPreview.title}
+                  {displayLibraryTitle(visibleSharedPreview.title)}
                 </DialogTitle>
                 <DialogDescription className="text-xs">
                   Read-only snapshot · {visibleSharedPreview.snapshot.messages.length} messages ·{" "}

@@ -68,7 +68,10 @@ test("sidebar uses a stable desktop width, compact rail, mobile drawer, and focu
   assert.match(sidebar, /aria-hidden=\{collapsed \|\| navigationCovered \? true : undefined\}/);
   assert.match(sidebar, /inert=\{collapsed \|\| navigationCovered \? true : undefined\}/);
   assert.match(sidebar, />\s*Rename\s*</);
-  assert.match(sidebar, /aria-label=\{`Options for \$\{conversation\.title\}`\}/);
+  assert.match(
+    sidebar,
+    /aria-label=\{`Options for \$\{conversationDisplayTitle\(conversation\)\}`\}/,
+  );
   assert.match(sidebar, /sort\(\(a, b\) => b\.updatedAt - a\.updatedAt\)/);
   const defaultIds = DEFAULT_SIDEBAR_LAYOUT.shortcuts;
   for (const id of ["library", "projects", "scheduled-tasks", "apps"])

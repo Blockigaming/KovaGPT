@@ -82,7 +82,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useChatReplyActivity } from "@/hooks/useChatReplyActivity";
 import { useTier } from "@/hooks/useTier";
-import { archiveConversation, type Conversation } from "@/lib/chat-store";
+import { archiveConversation, conversationDisplayTitle, type Conversation } from "@/lib/chat-store";
 import { chatHistoryView } from "@/lib/chat-history-bridge";
 import { useOnline } from "@/hooks/use-online";
 import { MobileBottomSheet } from "@/components/MobileBottomSheet";
@@ -133,7 +133,7 @@ function HeldChatPreview({ conversation }: { conversation: Conversation }) {
     .find((entry) => entry.content.trim() || entry.attachments?.length);
   return (
     <div className="kova-held-chat-preview">
-      <strong>{conversation.title}</strong>
+      <strong>{conversationDisplayTitle(conversation)}</strong>
       {message?.content && <p>{message.content.slice(0, 1200)}</p>}
       {message?.attachments?.slice(0, 2).map((attachment, index) => (
         <span key={index}>
@@ -292,6 +292,8 @@ export function Sidebar({
   const [mobileChatMenuId, setMobileChatMenuId] = useState<string | null>(null);
   const chatHoldRef = useRef<{ timer: number; x: number; y: number } | null>(null);
   const heldChatRef = useRef<string | null>(null);
+  // Which chat's menu was open when a press on its options button began.
+  const chatMenuOpenAtPressRef = useRef<string | null>(null);
   const cancelChatHold = useCallback(() => {
     if (chatHoldRef.current) window.clearTimeout(chatHoldRef.current.timer);
     chatHoldRef.current = null;
@@ -975,10 +977,14 @@ export function Sidebar({
         const previous = lastFocusedRef.current;
         if (previous?.isConnected && previous.offsetParent !== null) previous.focus();
         else
-          document
-            .querySelector<HTMLElement>(
+          // The phone top bar stays in the page when wider screens hide it,
+          // so the opener that gets focus back has to be one on screen.
+          Array.from(
+            document.querySelectorAll<HTMLElement>(
               '[aria-label="Open menu"], [aria-label="Open sidebar"], [aria-label="Toggle sidebar"]',
-            )
+            ),
+          )
+            .find((opener) => opener.getClientRects().length > 0)
             ?.focus();
       });
     };
@@ -1035,7 +1041,7 @@ export function Sidebar({
   };
   const requestCloseRename = () => {
     if (renamePending) return;
-    if (renameTitle !== renameChat?.title) setRenameDiscard(true);
+    if (renameChat && renameTitle !== conversationDisplayTitle(renameChat)) setRenameDiscard(true);
     else closeRename();
   };
   const beginRename = (conversation: Conversation, trigger?: HTMLButtonElement) => {
@@ -1047,7 +1053,7 @@ export function Sidebar({
     };
     setRenameChat(conversation);
     setRenameDiscard(false);
-    setRenameTitle(conversation.title);
+    setRenameTitle(conversationDisplayTitle(conversation));
     setRenameError("");
   };
   const navRow = (active = false) => `kova-nav-row ${active ? "is-active" : ""}`;
@@ -1216,7 +1222,7 @@ export function Sidebar({
           event.preventDefault();
           beginRename(conversation, event.currentTarget);
         }}
-        aria-label={`${t("Open chat")} ${conversation.title}`}
+        aria-label={`${t("Open chat")} ${conversationDisplayTitle(conversation)}`}
         aria-current={activeId === conversation.id ? "page" : undefined}
         aria-description={
           unreadReplyIds?.has(conversation.id) && activeId !== conversation.id
@@ -1224,7 +1230,7 @@ export function Sidebar({
             : undefined
         }
       >
-        <span className="truncate">{conversation.title}</span>
+        <span className="truncate">{conversationDisplayTitle(conversation)}</span>
         {unreadReplyIds?.has(conversation.id) && activeId !== conversation.id && (
           <span className="kova-chat-unread-dot" data-testid="chat-unread-dot" aria-hidden="true" />
         )}
@@ -1238,7 +1244,7 @@ export function Sidebar({
             else chatPinRefs.current.delete(conversation.id);
           }}
           title={conversation.pinned ? "Unpin chat" : "Pin chat"}
-          aria-label={`${conversation.pinned ? "Unpin" : "Pin"} ${conversation.title}`}
+          aria-label={`${conversation.pinned ? "Unpin" : "Pin"} ${conversationDisplayTitle(conversation)}`}
           aria-pressed={Boolean(conversation.pinned)}
           data-pinned={conversation.pinned ? "true" : "false"}
           onClick={(event) => {
@@ -1284,7 +1290,23 @@ export function Sidebar({
               if (element) chatOptionsRefs.current.set(conversation.id, element);
               else chatOptionsRefs.current.delete(conversation.id);
             }}
-            aria-label={`Options for ${conversation.title}`}
+            aria-label={`Options for ${conversationDisplayTitle(conversation)}`}
+            onPointerDown={(event) => {
+              if (!mobileViewport) return;
+              // On phones the menu can open over this button. Opening on press
+              // would let the release land on whichever item is under the
+              // finger, so the menu opens on click instead.
+              chatMenuOpenAtPressRef.current = mobileChatMenuId;
+              event.preventDefault();
+            }}
+            onClick={(event) => {
+              // Keyboard opening stays with the menu's own Enter and Space handling.
+              if (!mobileViewport || event.detail === 0) return;
+              setMobileChatMenuId(
+                chatMenuOpenAtPressRef.current === conversation.id ? null : conversation.id,
+              );
+              chatMenuOpenAtPressRef.current = null;
+            }}
           >
             <Ellipsis aria-hidden="true" />
           </button>
@@ -1827,7 +1849,7 @@ export function Sidebar({
                 Discard name changes?
               </h2>
               <p id="rename-discard-description" className="mt-3 text-sm">
-                The saved name for “{renameChat.title}” will stay unchanged.
+                The saved name for “{conversationDisplayTitle(renameChat)}” will stay unchanged.
               </p>
               <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
                 <Button
@@ -2386,7 +2408,7 @@ export function Sidebar({
           title="Delete chat?"
         >
           <p className="mb-4 break-words">
-            “{confirmDelete.title}” will be removed from your chat history.
+            “{conversationDisplayTitle(confirmDelete)}” will be removed from your chat history.
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <Button
@@ -2495,7 +2517,7 @@ export function Sidebar({
                     <li key={conversation.id}>
                       <button
                         type="button"
-                        aria-label={`${t("Open chat")} ${conversation.title}`}
+                        aria-label={`${t("Open chat")} ${conversationDisplayTitle(conversation)}`}
                         onClick={() => {
                           searchReturnFocusRef.current = null;
                           closeChatSearch();
@@ -2506,7 +2528,7 @@ export function Sidebar({
                       >
                         <MessageSquare aria-hidden="true" />
                         <span>
-                          <strong>{conversation.title}</strong>
+                          <strong>{conversationDisplayTitle(conversation)}</strong>
                           {snippet ? <small>{snippet}</small> : null}
                         </span>
                       </button>

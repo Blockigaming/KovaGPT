@@ -162,3 +162,15 @@ test("moving the pointer over a menu restores pointer modality after keyboard us
   assert.equal(f.mode(), "keyboard");
   dispose();
 });
+
+test("a scroll under a resting pointer keeps keyboard focus visible", () => {
+  const f = fixture();
+  installInputModality(f.document);
+  f.fire("pointerdown");
+  f.fire("keydown", { key: "Tab" });
+  // Safari's move after Tab scrolls the page: the pointer did not move.
+  f.fire("pointermove", { movementX: 0, movementY: 0 });
+  assert.equal(f.mode(), "keyboard");
+  f.fire("pointermove", { movementX: 0, movementY: 3 });
+  assert.equal(f.mode(), "pointer");
+});
