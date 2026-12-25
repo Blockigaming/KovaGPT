@@ -211,6 +211,6 @@
     "picomatch": "$picomatch",
     "katex": "0.19.1",
     "ws": "8.23.0",
-    "domutils": "4.1.0"
+    "domutils": "4.1.2"
   }
 }
