@@ -29,6 +29,24 @@ for (const theme of ["light", "dark"] as const)
     await click("Send message");
     await expect(page.getByLabel("Instrumental", { exact: true })).toBeVisible();
     await expect(page.getByRole("dialog", { name: "Create audio" })).toHaveCount(0);
+    const track = page.locator('[data-chat-audio="music"]');
+    for (const name of [
+      "Mute",
+      "Unmute",
+      "Repeat",
+      "Play",
+      "Pause",
+      "Resume",
+      "Stop",
+      "Back 10 seconds",
+      "Forward 10 seconds",
+    ])
+      await track.getByRole("button", { name, exact: true }).click();
+    await expect(track.getByRole("button", { name: "Repeat" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await track.getByRole("slider").press("Home");
     await composer.fill("Generate a sound effect of soft rain");
     await click("Send message");
     const player = page.locator('[data-chat-audio="effect"]');

@@ -1,5 +1,16 @@
 import { useRef, useState, useEffect } from "react";
-import { Play, Pause, Square } from "lucide-react";
+import {
+  Play,
+  Pause,
+  Square,
+  RotateCcw,
+  RotateCw,
+  Repeat,
+  Download,
+  LoaderCircle,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 
 // Blend the tail into the head before repeating a single decoded buffer.
 // Web Audio schedules repeats on the sample clock, without network or timer gaps.
@@ -15,7 +26,35 @@ function blendLoop(buffer: AudioBuffer) {
   }
   return fade / buffer.sampleRate;
 }
-export function EffectLoop({ blob, url }: { blob: Blob; url: string }) {
+export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind: string }) {
+  const effect = kind === "effect";
+  const [repeat, toggle] = useState(effect);
+  const [duration, lengthChanged] = useState(0);
+  const [position, move] = useState(0);
+  const [muted, mute] = useState(false);
+  const gain = useRef<GainNode | null>(null);
+  function elapsedTime() {
+    const source = node.current;
+    if (!source?.buffer || !ctx.current) return offset.current;
+    const end = source.buffer.duration,
+      begin = source.loopStart,
+      t = ctx.current.currentTime - start.current;
+    return t < end ? t : source.loop ? begin + ((t - end) % (end - begin)) : end;
+  }
+  useEffect(() => {
+    const audio = fallback.current;
+    if (!audio) return;
+
+    function pauseOther(e: Event) {
+      if ((e as CustomEvent).detail === audio) return;
+      audio?.pause();
+      if (node.current) stop(true);
+      else if (state === "Loading") stop();
+    }
+    document.addEventListener("kova-playing", pauseOther);
+    return () => document.removeEventListener("kova-playing", pauseOther);
+  });
+
   const ctx = useRef<AudioContext | null>(null),
     node = useRef<AudioBufferSourceNode | null>(null),
     cache = useRef<AudioBuffer | null>(null),
@@ -28,12 +67,8 @@ export function EffectLoop({ blob, url }: { blob: Blob; url: string }) {
   function stop(pause = false) {
     revision.current++;
     const sound = node.current;
-    if (pause && sound && ctx.current && sound.buffer) {
-      const end = sound.buffer.duration,
-        begin = sound.loopStart;
-      const elapsed = ctx.current.currentTime - start.current;
-      offset.current = elapsed < end ? elapsed : begin + ((elapsed - end) % (end - begin));
-    } else offset.current = 0;
+    offset.current = pause ? elapsedTime() : 0;
+    move(offset.current);
     sound?.stop();
     sound?.disconnect();
     node.current = null;
@@ -48,8 +83,20 @@ export function EffectLoop({ blob, url }: { blob: Blob; url: string }) {
     },
     [],
   );
-  async function play() {
-    if (state === "Pause") {
+  useEffect(() => {
+    if (state !== "Pause" || native) return;
+    const timer = setInterval(() => move(elapsedTime()), 150);
+    return () => clearInterval(timer);
+  }, [state, native]);
+  async function play(force = false) {
+    document.dispatchEvent(new CustomEvent("kova-playing", { detail: fallback.current }));
+    if (native) {
+      const a = fallback.current!;
+      if (!a.paused) a.pause();
+      else await a.play().catch(() => set("Retry"));
+      return;
+    }
+    if (!force && state === "Pause") {
       stop(true);
       return;
     }
@@ -77,14 +124,23 @@ export function EffectLoop({ blob, url }: { blob: Blob; url: string }) {
       if (revision.current !== id) return;
       const source = context.createBufferSource();
       source.buffer = cache.current;
-      if (!node.current && !prepared.current) {
+      if (effect && !prepared.current) {
         prepared.current = true;
         loopStart.current = blendLoop(cache.current);
       }
-      source.loop = true;
+      source.loop = repeat;
       source.loopStart = loopStart.current;
       source.loopEnd = cache.current.duration;
-      source.connect(context.destination);
+      if (!gain.current) {
+        gain.current = context.createGain();
+        gain.current.connect(context.destination);
+      }
+      gain.current.gain.value = muted ? 0 : 1;
+      source.connect(gain.current);
+      source.onended = () => {
+        if (node.current === source) stop();
+      };
+      lengthChanged(cache.current.duration);
       node.current = source;
       start.current = context.currentTime - offset.current;
       source.start(0, offset.current);
@@ -98,36 +154,169 @@ export function EffectLoop({ blob, url }: { blob: Blob; url: string }) {
   }
   const prepared = useRef(false),
     loopStart = useRef(0);
-  if (native)
-    return (
-      <div>
-        <small>Audio device unavailable. Try native playback.</small>
-        <audio ref={fallback} controls loop src={url} aria-label="Looping sound effect" />
+  function seek(t: number) {
+    const target = Math.max(0, Math.min(duration - 0.001, t));
+    if (native) fallback.current!.currentTime = target;
+    const active = !!node.current;
+    if (active) stop();
+    offset.current = target;
+    move(target);
+    if (active) void play(true);
+  }
+  const busy = state === "Loading",
+    playing = state === "Pause";
+  function clock(t: number) {
+    return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+  }
+  const name = effect ? "Sound effect" : "Instrumental";
+  return (
+    <div className="kova-track" data-chat-audio={kind} role="group" aria-label={name}>
+      <audio
+        hidden
+        ref={fallback}
+        src={url}
+        preload="metadata"
+        loop={repeat}
+        muted={muted}
+        onLoadedMetadata={(e) => {
+          if (Number.isFinite(e.currentTarget.duration)) lengthChanged(e.currentTarget.duration);
+        }}
+        onTimeUpdate={(e) => {
+          if (native) move(e.currentTarget.currentTime);
+        }}
+        onPlay={() => set("Pause")}
+        onPause={(e) => set(e.currentTarget.currentTime ? "Resume" : "Play")}
+        onEnded={() => set("Play")}
+      />
+      <div className="kt-info">
+        <div className="kt-art" aria-hidden="true">
+          <svg
+            width="46"
+            height="46"
+            viewBox="0 0 48 48"
+            fill="none"
+            stroke="white"
+            strokeWidth="4"
+            strokeLinecap="round"
+          >
+            <path d="M6 21v6m7-13v20m7-26v32m7-22v12m7-8v12m7-12v5" />
+            <path
+              d="M36 2Q36 12 46 12Q36 12 36 22Q36 12 26 12Q36 12 36 2"
+              fill="white"
+              stroke="none"
+            />
+          </svg>
+        </div>
+        <div>
+          <div className="kt-name">{name}</div>
+          <span>Kova AI · {effect ? "Loop" : "Music"}</span>
+        </div>
         <button
           type="button"
+          aria-label={muted ? "Unmute" : "Mute"}
+          disabled={busy}
           onClick={() => {
-            const player = fallback.current;
-            if (player) {
-              player.pause();
-              player.currentTime = 0;
-            }
+            if (gain.current) gain.current.gain.value = muted ? 1 : 0;
+            mute(!muted);
           }}
         >
-          Stop
+          {muted ? <VolumeX /> : <Volume2 />}
         </button>
+        <a
+          href={url}
+          download={"Kova-" + kind + ".mp3"}
+          aria-label="Download audio"
+          title="Download audio"
+        >
+          <Download size={20} />
+        </a>
       </div>
-    );
-  return (
-    <div className="flex flex-wrap items-center gap-3 [&_button]:flex [&_button]:items-center [&_button]:gap-2 [&_button]:rounded-full [&_button]:px-3 [&_button]:py-2 [&_svg]:size-4">
-      <button type="button" disabled={state === "Loading"} onClick={() => void play()}>
-        {state === "Pause" ? <Pause /> : <Play />}
-        {state}
-      </button>
-      <button type="button" onClick={() => stop()}>
-        <Square />
-        Stop
-      </button>
-      <small>Loop on</small>
+      <div className="kt-time">
+        <span>{clock(position)}</span>
+        <input
+          aria-label="Playback position"
+          type="range"
+          min={0}
+          max={duration}
+          step={0.01}
+          value={position}
+          disabled={busy || !duration}
+          onChange={(e) => seek(+e.target.value)}
+          style={{
+            backgroundImage:
+              "linear-gradient(to right,currentColor " +
+              (duration ? (position / duration) * 100 : 0) +
+              "%,var(--rail) 0)",
+          }}
+        />
+        <span>{clock(duration)}</span>
+      </div>
+      <div className="kt-controls">
+        <button
+          type="button"
+          aria-label="Stop"
+          onClick={() => {
+            if (native) {
+              fallback.current!.pause();
+              fallback.current!.currentTime = 0;
+            }
+            stop();
+          }}
+        >
+          <Square size={17} fill="currentColor" />
+        </button>
+        <button
+          type="button"
+          disabled={busy || !duration}
+          aria-label="Back 10 seconds"
+          onClick={() => seek(position - 10)}
+        >
+          <RotateCcw />
+          <span>10</span>
+        </button>
+        <button
+          type="button"
+          className="kt-play"
+          disabled={busy}
+          aria-label={state}
+          onClick={() => void play()}
+        >
+          {busy ? (
+            <LoaderCircle />
+          ) : playing ? (
+            <Pause fill="currentColor" />
+          ) : (
+            <Play fill="currentColor" />
+          )}
+        </button>
+        <button
+          type="button"
+          disabled={busy || !duration}
+          aria-label="Forward 10 seconds"
+          onClick={() => seek(position + 10)}
+        >
+          <RotateCw />
+          <span>10</span>
+        </button>
+        {effect ? (
+          <span className="kt-loop" aria-label="Loop on">
+            <Repeat size={19} />
+          </span>
+        ) : (
+          <button
+            type="button"
+            disabled={busy}
+            aria-label="Repeat"
+            aria-pressed={repeat}
+            onClick={() => {
+              if (node.current) node.current.loop = !repeat;
+              toggle(!repeat);
+            }}
+          >
+            <Repeat size={19} />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
