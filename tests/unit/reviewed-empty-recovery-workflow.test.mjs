@@ -24,6 +24,11 @@ const capturePhraseBinding = captureWorkflow.jobs["capture-only"].steps.find(
 assert.equal(capturePhraseBinding, "${{ secrets.KOVA_PRODUCTION_BACKUP_PASSPHRASE_20260926 }}");
 
 function validate(w) {
+  assert.deepEqual(w.concurrency, {
+    group:
+      "${{ github.event_name == 'pull_request' && format('reviewed-private-recovery-pr-{0}', github.event.pull_request.number) || 'reviewed-private-recovery' }}",
+    "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+  });
   assert.deepEqual(w.permissions, { contents: "read", actions: "read" });
   const job = w.jobs["restore-private-recipient"];
   assert.equal(job.environment.name, "production");
@@ -74,6 +79,12 @@ test("reviewed recovery confines production URL to metadata and phrase to the gu
 
 test("credential, artifact and dispatch boundary mutations fail", () => {
   const mutations = [
+    (w) => {
+      w.concurrency.group = "reviewed-private-recovery";
+    },
+    (w) => {
+      w.concurrency["cancel-in-progress"] = true;
+    },
     (w) => {
       w.jobs["restore-private-recipient"].steps.find((s) =>
         s.run?.includes("--manifest-sha256"),
