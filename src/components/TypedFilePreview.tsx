@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   ChevronDown,
   Info,
@@ -38,9 +38,7 @@ import "@/styles/typed-file-preview.css";
 import "@/styles/reference-attachment-viewer.css";
 import { ReferenceImageViewer } from "./ReferenceImageViewer";
 import { toast } from "sonner";
-import { useUser } from "@/components/auth/ClerkSafe";
-import { resolveLibraryPreviewGeneration } from "@/lib/library-file-preview-client";
-import { libraryItemsRequest } from "@/lib/library-items-client";
+import { AttachmentViewerServices } from "./attachment-viewer-services";
 import { libraryItemDetailPath } from "@/lib/library-detail";
 import { principalScopedStorageKey, safeBrowserStorage } from "@/lib/principal-browser-storage.mjs";
 
@@ -226,14 +224,15 @@ function TypedFilePreviewContents({
   onAskDraftFile,
 }: TypedFilePreviewProps) {
   const model = useFilePreviewModel(source);
-  const { user } = useUser();
-  const currentOwner = useRef(user?.id);
-  currentOwner.current = user?.id;
+  const { owner, resolveLibraryPreviewGeneration, libraryItemsRequest } =
+    useContext(AttachmentViewerServices);
+  const currentOwner = useRef(owner);
+  currentOwner.current = owner;
   const [infoOpen, setInfoOpen] = useState(false);
   const [versions, setVersions] = useState<string[] | null>(null);
   const [favorite, setFavorite] = useState<boolean | null>(null);
   const currentReference =
-    libraryReference && user?.id === libraryReference.owner ? libraryReference : null;
+    libraryReference && owner === libraryReference.owner ? libraryReference : null;
   const referenceOwner = currentReference?.owner;
   const referenceId = currentReference?.id;
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useContext, useEffect, useRef, useState, type PointerEvent } from "react";
 import {
   ChevronDown,
   ChevronLeft,
@@ -19,16 +19,13 @@ import {
   EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useServerFn } from "@tanstack/react-start";
-import { useUser } from "@/components/auth/ClerkSafe";
-import { saveImageToLibrary } from "@/lib/library-images.functions";
+import { AttachmentViewerServices } from "./attachment-viewer-services";
 import {
   readChatImage,
   downloadChatImage,
   shareChatImage,
   copyChatImage,
 } from "@/lib/chat-image-actions";
-import { imageApiRequest } from "@/lib/image-api-client";
 import { safeImageUrl } from "@/lib/safe-image-url";
 import "@/styles/reference-attachment-viewer.css";
 import { useMobileImageGestures } from "@/hooks/use-mobile-image-gestures";
@@ -88,9 +85,7 @@ export function ReferenceImageViewer({
   onHide?: () => void;
   onCanvas?: () => void;
 }) {
-  const { user, isSignedIn } = useUser();
-  const owner = isSignedIn ? (user?.id ?? null) : null;
-  const saveImage = useServerFn(saveImageToLibrary);
+  const { owner, saveImage, requestImage } = useContext(AttachmentViewerServices);
   const [selectedIndex, setSelectedIndex] = useState(() =>
     initialIndex !== undefined && images[initialIndex]?.src === initial
       ? initialIndex
@@ -260,7 +255,7 @@ export function ReferenceImageViewer({
       ]
         .filter(Boolean)
         .join(" ");
-      const options = await imageApiRequest(owner!, "/api/generate-image", signal);
+      const options = await requestImage(owner!, "/api/generate-image", signal);
       if (!options.response.ok || options.body.editingEnabled !== true)
         throw new Error(
           typeof options.body.error === "string"
@@ -318,7 +313,7 @@ export function ReferenceImageViewer({
         maskAssetId = mask.id;
       }
       if (!allowed()) throw new DOMException("Cancelled", "AbortError");
-      const { response, body } = await imageApiRequest(owner!, "/api/generate-image", signal, {
+      const { response, body } = await requestImage(owner!, "/api/generate-image", signal, {
         operation: "edit",
         parentImageId,
         prompt: instructions.slice(0, 2000),

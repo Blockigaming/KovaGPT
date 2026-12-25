@@ -603,8 +603,34 @@ html[data-kova-keyboard] .kova-reference-image-dialog[data-attachment-preview="f
     height: 44px;
   }
   .kova-assistant .spec400-composer .spec400-attachment-chip[data-kind="image"] {
-    width: 64px;
+    width: 108px;
     min-height: 64px;
+  }
+  .kova-assistant
+    .spec400-composer
+    .spec400-attachment-chip[data-kind="image"]
+    .spec400-chip-inspect {
+    width: 64px;
+    flex: none;
+    border-radius: 14px;
+  }
+  .kova-assistant
+    .spec400-composer
+    .spec400-attachment-chip[data-kind="image"]
+    .spec400-chip-remove {
+    position: static;
+    width: 44px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    backdrop-filter: none;
+  }
+  .kova-assistant
+    .spec400-composer
+    .spec400-attachment-chip[data-kind="image"]
+    .spec400-chip-remove:hover {
+    background: var(--accent);
   }
   .kova-assistant .spec400-composer .spec400-attachment-thumb {
     height: 64px;

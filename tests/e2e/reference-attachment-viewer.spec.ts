@@ -46,7 +46,22 @@ for (const theme of ["light", "dark"] as const) {
     const tile = page.getByRole("button", { name: "Inspect First.png" });
     const viewer = page.getByRole("dialog", { name: "First.png", exact: true });
     await expect(tile.or(viewer).first()).toBeVisible();
-    if (!(await viewer.isVisible())) await tile.click();
+    if (!(await viewer.isVisible())) {
+      const remove = page.getByRole("button", { name: "Remove First.png" });
+      const viewport = page.viewportSize();
+      if (viewport && viewport.width <= 1023 && viewport.height <= 500) {
+        const [inspectBox, removeBox] = await Promise.all([
+          tile.boundingBox(),
+          remove.boundingBox(),
+        ]);
+        expect(inspectBox).not.toBeNull();
+        expect(removeBox).not.toBeNull();
+        expect(inspectBox!.x + inspectBox!.width).toBeLessThanOrEqual(removeBox!.x + 0.5);
+        expect(Math.min(removeBox!.width, removeBox!.height)).toBeGreaterThanOrEqual(44);
+        await remove.click({ trial: true });
+      }
+      await tile.click();
+    }
     await expect(viewer.getByRole("img", { name: "First.png" })).toBeVisible();
     const previous = viewer.getByRole("button", { name: "Previous image" });
     const next = viewer.getByRole("button", { name: "Next image" });
@@ -152,5 +167,9 @@ for (const theme of ["light", "dark"] as const) {
     await expect(viewer).toBeHidden();
     await expect(input).toHaveValue("Keep this draft");
     await expect(tile).toBeVisible();
+    await page.getByRole("button", { name: "Remove First.png" }).click();
+    await expect(tile).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Inspect Second.png" })).toBeVisible();
+    await expect(input).toHaveValue("Keep this draft");
   });
 }
