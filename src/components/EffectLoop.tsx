@@ -5,7 +5,6 @@ import {
   Square,
   RotateCcw,
   RotateCw,
-  Repeat,
   Download,
   LoaderCircle,
   Volume2,
@@ -28,7 +27,7 @@ function blendLoop(buffer: AudioBuffer) {
 }
 export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind: string }) {
   const effect = kind === "effect";
-  const [repeat, toggle] = useState(effect);
+
   const [duration, lengthChanged] = useState(0);
   const [position, move] = useState(0);
   const [muted, mute] = useState(false);
@@ -128,7 +127,7 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
         prepared.current = true;
         loopStart.current = blendLoop(cache.current);
       }
-      source.loop = repeat;
+      source.loop = effect;
       source.loopStart = loopStart.current;
       source.loopEnd = cache.current.duration;
       if (!gain.current) {
@@ -176,7 +175,7 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
         ref={fallback}
         src={url}
         preload="metadata"
-        loop={repeat}
+        loop={effect}
         muted={muted}
         onLoadedMetadata={(e) => {
           if (Number.isFinite(e.currentTarget.duration)) lengthChanged(e.currentTarget.duration);
@@ -211,17 +210,6 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
           <div className="kt-name">{name}</div>
           <span>Kova AI · {effect ? "Loop" : "Music"}</span>
         </div>
-        <button
-          type="button"
-          aria-label={muted ? "Unmute" : "Mute"}
-          disabled={busy}
-          onClick={() => {
-            if (gain.current) gain.current.gain.value = muted ? 1 : 0;
-            mute(!muted);
-          }}
-        >
-          {muted ? <VolumeX /> : <Volume2 />}
-        </button>
         <a
           href={url}
           download={"Kova-" + kind + ".mp3"}
@@ -255,6 +243,7 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
         <button
           type="button"
           aria-label="Stop"
+          title="Stop and rewind"
           onClick={() => {
             if (native) {
               fallback.current!.pause();
@@ -298,24 +287,17 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
           <RotateCw />
           <span>10</span>
         </button>
-        {effect ? (
-          <span className="kt-loop" aria-label="Loop on">
-            <Repeat size={19} />
-          </span>
-        ) : (
-          <button
-            type="button"
-            disabled={busy}
-            aria-label="Repeat"
-            aria-pressed={repeat}
-            onClick={() => {
-              if (node.current) node.current.loop = !repeat;
-              toggle(!repeat);
-            }}
-          >
-            <Repeat size={19} />
-          </button>
-        )}
+        <button
+          type="button"
+          aria-label={muted ? "Unmute" : "Mute"}
+          disabled={busy}
+          onClick={() => {
+            if (gain.current) gain.current.gain.value = muted ? 1 : 0;
+            mute(!muted);
+          }}
+        >
+          {muted ? <VolumeX /> : <Volume2 />}
+        </button>
       </div>
     </div>
   );

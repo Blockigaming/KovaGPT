@@ -33,7 +33,6 @@ for (const theme of ["light", "dark"] as const)
     for (const name of [
       "Mute",
       "Unmute",
-      "Repeat",
       "Play",
       "Pause",
       "Resume",
@@ -42,14 +41,13 @@ for (const theme of ["light", "dark"] as const)
       "Forward 10 seconds",
     ])
       await track.getByRole("button", { name, exact: true }).click();
-    await expect(track.getByRole("button", { name: "Repeat" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(track.getByRole("button", { name: /Repeat|Shuffle/ })).toHaveCount(0);
+    await expect(track.locator("audio")).toHaveJSProperty("loop", false);
     await track.getByRole("slider").press("Home");
     await composer.fill("Generate a sound effect of soft rain");
     await click("Send message");
     const player = page.locator('[data-chat-audio="effect"]');
+    await expect(player.locator("audio")).toHaveJSProperty("loop", true);
     for (const name of ["Play", "Pause", "Resume", "Stop", "Play", "Stop"])
       await player.getByRole("button", { name, exact: true }).click();
     expect(calls.map((c) => [c.kind, c.seconds])).toEqual([

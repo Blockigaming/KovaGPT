@@ -1,6 +1,5 @@
 .kova-track {
   --rail: #15172a33;
-  --accent: #087050;
   margin: 14px 0;
   padding: 16px;
   width: 100%;
@@ -18,7 +17,6 @@
 }
 .dark .kova-track {
   --rail: #ffffff38;
-  --accent: #6af5bf;
   color: #fff;
   background: linear-gradient(120deg, #353061, #21212b);
 }
@@ -61,7 +59,7 @@
     radial-gradient(ellipse at 80% 100%, #aaffcc, transparent 65%),
     linear-gradient(145deg, #002538, #00978f 60%, #77c5ec);
 }
-.kova-track :is(button, a, .kt-loop) {
+.kova-track :is(button, a) {
   display: grid;
   place-items: center;
   position: relative;
@@ -134,13 +132,6 @@
 }
 .kt-play:hover {
   transform: scale(1.05);
-}
-.kova-track .kt-loop,
-.kova-track button[aria-pressed="true"] {
-  color: var(--accent);
-}
-.kova-track .kt-loop {
-  cursor: default;
 }
 @media (max-width: 360px) {
   .kova-track {
