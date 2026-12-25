@@ -38,7 +38,13 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/");
     await waitForKovaHydration(page);
     const input = page.getByRole("textbox", { name: "Message KovaGPT" });
-    await input.fill("Keep this draft");
+    // Hydration and native account modality are separate gates. Real pointer
+    // focus must reach the composer before entering the first keystroke.
+    await expect(page.locator('dialog[aria-label="Checking account"][open]')).toHaveCount(0);
+    await input.click();
+    await expect(input).toBeFocused();
+    await input.pressSequentially("Keep this draft");
+    await expect(input).toHaveValue("Keep this draft");
     await page.getByLabel("Choose files", { exact: true }).setInputFiles([
       { name: "First.png", mimeType: "image/png", buffer: original },
       { name: "Second.png", mimeType: "image/png", buffer: second },
@@ -47,6 +53,7 @@ for (const theme of ["light", "dark"] as const) {
     const viewer = page.getByRole("dialog", { name: "First.png", exact: true });
     await expect(tile.or(viewer).first()).toBeVisible();
     if (!(await viewer.isVisible())) {
+      await expect(input).toHaveValue("Keep this draft");
       const remove = page.getByRole("button", { name: "Remove First.png" });
       const viewport = page.viewportSize();
       if (viewport && viewport.width <= 1023 && viewport.height <= 500) {
