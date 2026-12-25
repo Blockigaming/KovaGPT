@@ -57,6 +57,21 @@ export async function scheduleAccountPolicyDeletion(admin, userId) {
   if (state.state === "active") fail("account_policy_schedule_unverified");
   return state;
 }
+/** The caller must have verified recent Auth evidence and explicit confirmation. */
+export async function requestImmediateAccountPolicyDeletion(admin, userId, authenticatedAt) {
+  principal(userId);
+  if (typeof authenticatedAt !== "string" || !Number.isFinite(Date.parse(authenticatedAt)))
+    fail("account_policy_recent_auth_invalid");
+  const state = validateAccountPolicyState(
+    await accountPolicyRpc(admin, "kova_policy_request_user_immediate_deletion", {
+      p_user: userId,
+      p_confirmation: userId,
+      p_authenticated_at: authenticatedAt,
+    }),
+  );
+  if (state.state !== "finalizing") fail("account_policy_immediate_request_unverified");
+  return state;
+}
 export async function recoverAccountPolicy(admin, userId) {
   principal(userId);
   const state = validateAccountPolicyState(

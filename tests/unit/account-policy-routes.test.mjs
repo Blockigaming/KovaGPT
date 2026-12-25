@@ -21,6 +21,9 @@ function publicFixture({
   failure = false,
   authenticated = true,
   notificationFailure = false,
+  immediateEnabled = false,
+  claims,
+  invalidImmediateState = false,
 } = {}) {
   const calls = [];
   let state = active;
@@ -38,15 +41,18 @@ function publicFixture({
           }
           if (name === "kova_policy_schedule_deletion") state = scheduled;
           if (name === "kova_policy_recover_deletion") state = active;
+          if (name === "kova_policy_request_user_immediate_deletion" && !invalidImmediateState)
+            state = { ...scheduled, state: "finalizing" };
           return { data: state, error: null };
         },
       };
     },
   };
   const handlers = makeAccountLifecycleHandlers({
+    immediateDeletionEnabled: () => immediateEnabled,
     authenticate: async () =>
       authenticated
-        ? { userId: OWNER, authProvider: provider, supabaseAdmin: admin }
+        ? { userId: OWNER, authProvider: provider, supabaseAdmin: admin, claims }
         : Response.json({ error: "Unauthorized" }, { status: 401 }),
   });
   const request = (
@@ -342,4 +348,71 @@ test("server worker adapter uses one service-only due batch without retaining us
   assert.equal(finalizerActor.supabaseAdmin, admin);
   assert.deepEqual(finalizerActor.claims, { sub: OWNER, actor: "account-deletion-worker" });
   assert.equal("access_token" in finalizerActor, false);
+});
+
+test("immediate deletion is disabled until explicitly activated and requires signed recent owner authentication", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const fresh = { sub: OWNER, aal: "aal1", amr: [{ method: "password", timestamp: now }] };
+  const confirmation = { confirmation: "DELETE NOW" };
+  const disabled = publicFixture({ claims: fresh });
+  assert.equal((await disabled.run("POST", confirmation)).status, 404);
+  assert.deepEqual(disabled.calls, []);
+  assert.equal((await (await disabled.run("GET")).json()).immediateDeletionAvailable, undefined);
+  for (const [claims, body, options, expected] of [
+    [fresh, { confirmation: "DELETE" }, {}, 400],
+    [fresh, { ...confirmation, userId: ATTEMPT }, {}, 400],
+    [fresh, confirmation, { owner: ATTEMPT }, 409],
+    [fresh, confirmation, { origin: "https://other.example" }, 403],
+    [undefined, confirmation, {}, 403],
+    [{ ...fresh, sub: ATTEMPT }, confirmation, {}, 403],
+    [
+      { ...fresh, iat: now, amr: [{ method: "password", timestamp: now - 301 }] },
+      confirmation,
+      {},
+      403,
+    ],
+    [{ ...fresh, amr: [{ method: "password", timestamp: now + 31 }] }, confirmation, {}, 403],
+    [{ ...fresh, aal: "aal2" }, confirmation, {}, 403],
+    [
+      { ...fresh, aal: "aal2", amr: [...fresh.amr, { method: "totp", timestamp: now - 301 }] },
+      confirmation,
+      {},
+      403,
+    ],
+  ]) {
+    const f = publicFixture({ immediateEnabled: true, claims });
+    assert.equal((await f.run("POST", body, options)).status, expected);
+    assert.deepEqual(f.calls, []);
+  }
+  const f = publicFixture({
+    immediateEnabled: true,
+    claims: { ...fresh, aal: "aal2", amr: [...fresh.amr, { method: "totp", timestamp: now }] },
+  });
+  const response = await f.run("POST", confirmation);
+  assert.equal(response.status, 202);
+  assert.deepEqual(await response.json(), {
+    ...scheduled,
+    state: "finalizing",
+    accountId: OWNER,
+    billingChanged: false,
+  });
+  assert.deepEqual(f.calls, [
+    {
+      name: "kova_policy_request_user_immediate_deletion",
+      args: {
+        p_user: OWNER,
+        p_confirmation: OWNER,
+        p_authenticated_at: new Date(now * 1000).toISOString(),
+      },
+    },
+  ]);
+  assert.equal((await (await f.run("GET")).json()).immediateDeletionAvailable, true);
+  const unknown = publicFixture({
+    immediateEnabled: true,
+    claims: fresh,
+    invalidImmediateState: true,
+  });
+  const result = await unknown.run("POST", confirmation);
+  assert.equal(result.status, 503);
+  assert.equal((await result.json()).state, "unknown");
 });
