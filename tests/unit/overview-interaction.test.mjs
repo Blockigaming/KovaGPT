@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PUBLISH_TASK_INTERVALS } from "../../src/lib/public-task-intervals.mjs";
 import { createHookHarness, elements, loadUiModule, text } from "../helpers/ui-state-harness.mjs";
 
 test("overview example selection updates the response and exposes a single selected option", () => {
@@ -185,6 +186,7 @@ test("comparison keeps each tier's mode and allowance data in the correct column
   const modesByTier = Object.fromEntries(tiers.map((tier) => [tier, [{ label: `${tier}-mode` }]]));
   const { PlanComparison } = loadUiModule("src/components/public/PlanComparison.tsx", {
     react: createHookHarness().react,
+    "@/lib/public-task-intervals.mjs": { PUBLISH_TASK_INTERVALS },
     "@/lib/plan-usage-policy.mjs": {
       PLAN_USAGE_FACTOR: { free: 0.2, plus: 1, pro: 20 },
     },

@@ -72,6 +72,14 @@ test("reviewed recovery confines production URL to metadata and phrase to the gu
   validate(workflow);
 });
 
+test("only checks on the same PR can supersede each other and manual restores stay serialized", () => {
+  assert.deepEqual(workflow.concurrency, {
+    group:
+      "${{ github.event_name == 'pull_request' && format('reviewed-private-recovery-check-{0}', github.event.pull_request.number) || 'reviewed-private-recovery' }}",
+    "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+  });
+});
+
 test("credential, artifact and dispatch boundary mutations fail", () => {
   const mutations = [
     (w) => {

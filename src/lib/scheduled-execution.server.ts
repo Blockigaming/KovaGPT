@@ -1,3 +1,4 @@
+import type { TaskRepeat } from "@/lib/scheduled-task-policy.mjs";
 import { pumpScheduledTaskEvents } from "@/lib/scheduled-task-events.server";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -24,7 +25,7 @@ export type ClaimedScheduledTask = {
   title: string;
   prompt: string;
   run_at: string;
-  repeat: "none" | "daily" | "weekly" | "monthly";
+  repeat: TaskRepeat;
   status: "running";
   next_run_at: string | null;
   execution_attempts: number;

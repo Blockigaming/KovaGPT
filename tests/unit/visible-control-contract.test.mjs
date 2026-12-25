@@ -16,7 +16,7 @@ test("configured editing and scheduling cannot claim unconditional availability"
   );
   for (const [feature, limitation] of [
     ["imageEditing", "supported configured image model"],
-    ["scheduledTasks", "unavailable until an approved scheduler and fresh heartbeat"],
+    ["scheduledTasks", "Background runs require a healthy scheduler and available usage"],
   ]) {
     const advertised = capabilities.replace(
       new RegExp(`(${feature}:\\s*\\{[^}]*availability: )"provider-dependent"`, "u"),

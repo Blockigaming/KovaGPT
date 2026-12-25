@@ -89,7 +89,7 @@ export function inspectVisibleControlContract({
   const scheduledTasks = capabilities.match(/scheduledTasks:\s*\{([^}]+)\}/u)?.[1] ?? "";
   if (
     !/availability: "provider-dependent"/u.test(scheduledTasks) ||
-    !/unavailable until an approved scheduler and fresh heartbeat/u.test(scheduledTasks)
+    !/Background runs require a healthy scheduler and available usage/u.test(scheduledTasks)
   ) {
     errors.push("capability-registry:scheduled execution limitation missing");
   }

@@ -1,3 +1,4 @@
+import { TASK_REPEAT_LABEL } from "../../src/lib/scheduled-task-policy.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -41,6 +42,7 @@ const text = (node) =>
 function renderList(state = {}) {
   return compile(`return (${listExpression});`, {
     formatDisplayDateTime,
+    TASK_REPEAT_LABEL,
     timeFormat: "system",
     React: { createElement: (type, props, ...children) => ({ type, props, children }) },
     Button: "button",

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 235,
-  "latest": "20261211190000_kova_apple_store_subscriptions.sql",
+  "count": 236,
+  "latest": "20261220013000_kova_task_intervals.sql",
   "migrations": [
     {
       "order": 1,
@@ -4902,6 +4902,25 @@
       "rls": [],
       "policies": [],
       "indexes": ["apple_store_user_subscriptions"]
+    },
+    {
+      "order": 236,
+      "filename": "20261220013000_kova_task_intervals.sql",
+      "timestamp": "20261220013000",
+      "sha256": "1a036dd1a4433e9922dbb22f6c37036610764ff0c02fe87cef2b1992ad39d809",
+      "tables": [],
+      "functions": [
+        "next_task_occurrence",
+        "task_repeat_allowed",
+        "task_daily_limit",
+        "task_runs_today"
+      ],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": ["scheduled_task_deleted_usage", "scheduled_task_runs_account_day"]
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { PUBLISH_TASK_INTERVALS } from "./public-task-intervals.mjs";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
 import { HELP_EXPANSION } from "./help-center-expansion.mjs";
 
@@ -708,13 +709,15 @@ const rows: Row[] = [
   [
     "Scheduled tasks",
     "What are Scheduled Tasks?",
-    "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.",
+    PUBLISH_TASK_INTERVALS
+      ? "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks."
+      : "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.",
   ],
   ["Scheduled tasks", "Why can I not create a Scheduled Task?", features.scheduledTasks.summary],
   [
     "Scheduled tasks",
     "Can I edit, pause, or delete a saved task?",
-    "Open Scheduled Tasks from the sidebar and use the controls shown for an existing record. Managing a record does not make unavailable background execution active.",
+    "Open Scheduled tasks in the sidebar and select a task to edit, pause, or delete it. After editing, resume the task to run it again.",
   ],
   [
     "Troubleshooting",
