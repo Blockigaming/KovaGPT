@@ -10,6 +10,12 @@ const read = (path) => readFileSync(path, "utf8");
 
 test("staging candidate builds can publish only to the existing private package without Azure access", () => {
   const workflow = read(".github/workflows/build-ghcr-staging-candidate.yml");
+  assert.match(workflow, /--build-arg VITE_KOVA_AUDIO_PREVIEW=true/u);
+  assert.match(read("Dockerfile"), /^ARG VITE_KOVA_AUDIO_PREVIEW=false$/mu);
+  assert.doesNotMatch(
+    read(".github/workflows/build-azure-production-candidate.yml"),
+    /VITE_KOVA_AUDIO_PREVIEW=true/u,
+  );
   assert.match(workflow, /pull_request:\n    types: \[labeled\]/u);
   assert.match(workflow, /head\.repo\.full_name == github\.repository/u);
   assert.match(workflow, /github\.event\.label\.name == 'build-staging-image'/u);
