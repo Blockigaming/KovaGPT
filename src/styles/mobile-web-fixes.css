@@ -103,8 +103,9 @@
     margin-top: 0;
   }
   .kova-assistant .spec400-composer .spec400-composer-input {
+    /* Keep the textarea in its layout row; visual offsets overlap the action row. */
     position: relative;
-    top: 4px;
+    top: 0;
     padding: 4px 0 0 !important;
   }
   .kova-assistant .spec400-composer .spec400-composer-toolbar {
