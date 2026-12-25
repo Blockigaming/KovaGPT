@@ -70,9 +70,41 @@ function mountComputer(ipc) {
       select = make("select");
     for (const [key, text] of Object.entries(options)) select.add(new Option(text, key));
     select.value = value;
-    select.onchange = (e) => {
-      if (e.isTrusted) fn(select.value);
+    const commit = (event) => {
+      if (event.isTrusted && !select.disabled && select.isConnected) fn(select.value);
     };
+    select.onchange = commit;
+    // A closed macOS select normally opens a native menu on ArrowDown.
+    // Navigate directly like Windows, leaving Space and pointer clicks native.
+    if (process.platform === "darwin") {
+      select.onkeydown = (event) => {
+        if (
+          !event.isTrusted ||
+          event.defaultPrevented ||
+          event.isComposing ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          select.disabled ||
+          !select.matches(":focus")
+        )
+          return;
+        const index = select.selectedIndex;
+        const last = select.options.length - 1;
+        const targets = {
+          ArrowUp: Math.max(0, index - 1),
+          ArrowDown: Math.min(last, index + 1),
+          Home: 0,
+          End: last,
+        };
+        if (!Object.hasOwn(targets, event.key)) return;
+        event.preventDefault();
+        if (index === targets[event.key]) return;
+        select.selectedIndex = targets[event.key];
+        commit(event);
+      };
+    }
     label.append(select);
     return label;
   }

@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { names } from "../computer-policy.mjs";
 const run = promisify(execFile);
 const win = process.env.SystemRoot || "C:\\Windows";
@@ -43,42 +44,17 @@ switch($kind){
  $value=$match[0].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
  if($value.Current.IsReadOnly){throw 'Read only'}
  $value.SetValue($env:KOVA_TEXT)
+ # Chromium posts the change to its renderer. Re-read the UIA provider
+ # without ever sending the write twice.
+ for($attempt=0; $attempt -lt 30 -and $value.Current.Value -cne $env:KOVA_TEXT; $attempt++){
+   Start-Sleep -Milliseconds 50
+   $value=$match[0].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+ }
  if($value.Current.Value -cne $env:KOVA_TEXT){throw 'Not applied'}
  }
  'toggle' { $match[0].GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle() }
  'press' { $match[0].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
  default {throw 'Unsupported'}
-}
-`;
-const mac = String.raw`
-ObjC.import('CoreGraphics')
-ObjC.import('Foundation')
-function run(argv){
- const [id,title,label,kind]=argv
- const input=ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey('KOVA_TEXT'))
- const rows=ObjC.deepUnwrap($.CGWindowListCopyWindowInfo(1,0)).filter(w=>String(w.kCGWindowNumber)===id&&w.kCGWindowName===title)
- if(rows.length!==1)throw Error("Window changed")
- const processes=Application("System Events").applicationProcesses.whose({unixId:rows[0].kCGWindowOwnerPID})()
- if(processes.length!==1)throw Error("Process changed")
- const windows=processes[0].windows.whose({name:title})()
- if(windows.length!==1)throw Error("Window changed")
- const roles={fill:"AXTextField",press:"AXButton",toggle:"AXCheckBox",scroll:"AXScrollBar"}
- const matches=windows[0].entireContents().filter(item=>{
-   try{
-    if(item.role()!==roles[kind]||!item.enabled())return false
-    if(kind==="scroll")return item.attributes.byName("AXOrientation").value()==="AXVerticalOrientation"
-    if(kind==="fill"&&item.subrole()==="AXSecureTextField")return false
-    return item.name()===label||item.description()===label||item.attributes.byName("AXTitle").value()===label
-   }catch{return false}
- })
- if(matches.length!==1)throw Error("Ambiguous")
- const item=matches[0]
- if(kind==="fill"){
-   item.value=input
-   if(item.value()!==input)throw Error("Not applied")
- }else if(kind==="scroll"){
-   item.actions.byName(label==="down"?"AXIncrement":"AXDecrement").perform()
- }else item.actions.byName("AXPress").perform()
 }
 `;
 export async function press(source, label, signal, kind = "press", text = "") {
@@ -91,12 +67,12 @@ export async function press(source, label, signal, kind = "press", text = "") {
     windowsHide: true,
     env: { ...process.env, KOVA_TEXT: text },
   };
-  if (process.platform === "darwin")
-    return run(
-      "/usr/bin/osascript",
-      ["-l", "JavaScript", "-e", mac, "--", id, source.name, label, kind],
-      options,
-    );
+  if (process.platform === "darwin") {
+    const helper = process.defaultApp
+      ? fileURLToPath(new URL("../native-build/kova-ax", import.meta.url))
+      : join(process.resourcesPath, "kova-ax");
+    return run(helper, [id, source.name, label, kind], options);
+  }
   if (process.platform !== "win32") throw Error("Unsupported");
   return run(
     join(win, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),

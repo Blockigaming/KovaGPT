@@ -26,13 +26,13 @@ for (const engine of selected) {
                 body: '<!doctype html><html><body><main data-kova-computer-task="Open Calculator"></main><div data-kova-computer-settings></div></body></html>',
               }),
             );
-            const setup = ({ labels, prefs }) => {
+            const setup = ({ labels, prefs, host }) => {
               // Only in the test page, expose the shadow trees to the test driver.
               const attach = Element.prototype.attachShadow;
               Element.prototype.attachShadow = function () {
                 return attach.call(this, { mode: "open" });
               };
-              window.process = { isMainFrame: true };
+              window.process = { isMainFrame: true, platform: host };
               window.require = () => ({
                 contextBridge: {
                   exposeInMainWorld: (_, register) => register(async () => "test-only-session"),
@@ -82,7 +82,11 @@ for (const engine of selected) {
                 },
               });
             };
-            const fixture = { labels: rules(platform), prefs: preferences(null, platform) };
+            const fixture = {
+              labels: rules(platform),
+              prefs: preferences(null, platform),
+              host: process.platform,
+            };
             await page.addInitScript({
               content: "(" + setup.toString() + ")(" + JSON.stringify(fixture) + ");\n" + source,
             });
@@ -90,6 +94,15 @@ for (const engine of selected) {
             const click = (name) => page.getByRole("button", { name, exact: true }).click();
             const settings = page.locator("[data-kova-computer-settings]");
             const mode = settings.locator("select").first();
+            await mode.focus();
+            await mode.evaluate((el) => {
+              el.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+            });
+            assert.equal(await mode.inputValue(), "ask");
+            await mode.press("ArrowDown");
+            assert.equal(await mode.inputValue(), "custom");
+            await mode.press("ArrowUp");
+            assert.equal(await mode.inputValue(), "ask");
             await mode.press("ArrowDown");
             assert.equal(await mode.inputValue(), "custom");
             await settings.locator("select").nth(1).press("End");

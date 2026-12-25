@@ -11,7 +11,9 @@
   "type": "module",
   "main": "main.mjs",
   "scripts": {
+    "prestart": "node build-macos.mjs",
     "start": "electron .",
+    "predist": "node build-macos.mjs",
     "test": "node --test tests/*.test.mjs",
     "dist": "electron-builder --publish never"
   },
@@ -51,12 +53,17 @@
     ],
     "mac": {
       "category": "public.app-category.productivity",
+      "extraResources": [
+        {
+          "from": "native-build/kova-ax",
+          "to": "kova-ax"
+        }
+      ],
       "target": [
         "dmg",
         "zip"
       ],
       "extendInfo": {
-        "NSAppleEventsUsageDescription": "Press approved buttons in a selected window through System Events.",
         "NSMicrophoneUsageDescription": "Use your microphone when you start voice or dictation in KovaGPT.",
         "NSCameraUsageDescription": "Use your camera when you choose to attach a photo in KovaGPT."
       }

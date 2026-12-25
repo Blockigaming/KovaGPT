@@ -36,7 +36,7 @@ async function verify(theme) {
     const html =
       "<!doctype html><title>" +
       name +
-      '</title><style>:root{color-scheme:light dark;font:20px system-ui}body{height:2200px;padding:1rem}button,input{font:inherit;margin:20px}</style><label>Project<input id="field" aria-label="Project"></label><label><input id="check" type="checkbox" aria-label="Wrap">Wrap</label><button onclick="this.textContent=\'Done\'">Preview</button>';
+      '</title><style>:root{color-scheme:light dark;font:20px system-ui}body{height:2200px;margin:0}header,footer{line-height:32px}footer{position:absolute;top:165vh}button,input{font:inherit;margin:20px}</style><header>Start of document</header><label>Project<input id="field" aria-label="Project"></label><label><input id="check" type="checkbox" aria-label="Wrap">Wrap</label><button onclick="this.textContent=\'Done\'">Preview</button><footer>Next page</footer>';
     await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
     win.focus();
     await delay(650);
