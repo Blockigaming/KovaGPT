@@ -29,7 +29,7 @@ env:
   KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha }}
 jobs:
   destination-build:
-    if: github.head_ref == 'public-pages-batch-2-026-050' || github.head_ref == 'ci/public-001-050-cross-browser' || github.head_ref == 'fix/chat-images-support-focus'
+    if: github.head_ref == 'public-pages-batch-2-026-050' || github.head_ref == 'ci/public-001-050-cross-browser' || github.head_ref == 'fix/chat-images-support-focus' || github.event.pull_request.number == 842
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
@@ -67,7 +67,7 @@ jobs:
 
   browser-evidence:
     needs: destination-build
-    if: github.head_ref == 'public-pages-batch-2-026-050' || github.head_ref == 'ci/public-001-050-cross-browser' || github.head_ref == 'fix/chat-images-support-focus'
+    if: github.head_ref == 'public-pages-batch-2-026-050' || github.head_ref == 'ci/public-001-050-cross-browser' || github.head_ref == 'fix/chat-images-support-focus' || github.event.pull_request.number == 842
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
