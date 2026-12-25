@@ -205,7 +205,7 @@ export function OutlookShowcase() {
               Connection help
             </PublicAction>
           </div>
-          <div className="outlook-connection-example" aria-label="Outlook scenarios">
+          <div className="outlook-connection-example" role="group" aria-label="Outlook scenarios">
             <div className="outlook-connection-options" role="group" aria-label="Outlook examples">
               {styles.map((label) => (
                 <button

@@ -301,6 +301,7 @@ function AcademyPage() {
             <div
               ref={railRef}
               className="academy-rail"
+              role="group"
               aria-label="Academy articles"
               onFocusCapture={(event) => {
                 const rail = railRef.current;

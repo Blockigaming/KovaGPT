@@ -45,7 +45,7 @@ export function MemoryShowcase() {
               Get help
             </PublicAction>
           </div>
-          <div className="memory-example" aria-label="Illustrative Memory example">
+          <div className="memory-example" role="group" aria-label="Illustrative Memory example">
             <div className="memory-options" role="group" aria-label="Example memory mode">
               {modes.map((label) => (
                 <button

@@ -145,6 +145,7 @@
 }
 .public-auth-legal a {
   display: inline-block;
+  line-height: max(24px, 1.6em);
   max-inline-size: 100%;
 }
 .public-auth-legal a,
@@ -160,7 +161,8 @@
 .public-auth-switch {
   color: #a5a5a5;
   font-size: 12px;
-  margin: 12px 0 0;
+  /* Leave clearance for the switch button’s 13px negative block margin. */
+  margin: 18px 0 0;
 }
 /* The toggle sits inside a sentence. It stays a real 44px touch target, but
    negative block margins keep it from stretching the text line, so selecting
@@ -972,6 +974,37 @@
     font-size: clamp(13px, 3.8vw, 15px);
     color: #d4d4d4;
   }
+  /* Pad the two legal links away from each other so the text stays on
+     compact lines and each link still has at least 24px of touch height. */
+  .public-website .public-sign-in .public-auth-legal {
+    margin-block-start: 6px;
+    line-height: 1.5;
+  }
+  .public-website .public-auth-legal a {
+    line-height: max(21px, 1.6em);
+    min-height: 24px;
+  }
+  .public-website .public-auth-legal a:first-child {
+    padding-block-start: 3px;
+  }
+  .public-website .public-auth-legal a:last-child {
+    padding-block-end: 3px;
+  }
+  /* Start the full 44px switch below Privacy Policy. Keep the hover
+     background centered on the label with extra touch space below it. */
+  .public-website .public-auth-switch {
+    margin-block-start: 1px;
+  }
+  .public-website .public-auth-switch button {
+    margin-block-start: 0;
+    padding-block-end: 8px;
+  }
+  .public-website .public-auth-switch button::before {
+    inset-block: 7px 15px;
+  }
+  .public-website .public-desktop-availability {
+    margin-block-start: 19px;
+  }
   .public-website .public-website-hero-left {
     text-align: center;
   }
@@ -1023,9 +1056,6 @@
   .public-website .public-desktop-availability {
     font-size: clamp(11px, 3.3vw, 13px);
     text-align: center;
-  }
-  .public-website .public-auth-legal a {
-    display: inline;
   }
 }
 
@@ -1313,9 +1343,8 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
 
 /* Keep the normal label and icon in place during the provider probe. */
 .public-sign-in > button[data-provider-state] {
-  transition:
-    opacity 160ms ease,
-    background-color 160ms ease;
+  /* An enabled provider must be readable on its first interactive frame. */
+  transition: background-color 160ms ease;
 }
 
 .public-sign-in > button[data-provider-state="pending"] {
@@ -1356,6 +1385,24 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
 .public-business-plans .public-plan-cancel {
   min-height: 36px;
   margin-bottom: 12px;
+}
+
+/* The home page and PublicShell both load this stylesheet. The focus utility
+   otherwise returns the skip link to normal flow and moves the header during
+   a click. Keep the link clear of the navigation even at high zoom. */
+body:has([data-public-shell], .public-website[data-kova-account-entry])
+  a.sr-only[href="#main-content"]:focus {
+  position: fixed;
+  inset: auto auto 8px 8px;
+  max-inline-size: calc(100% - 16px);
+  overflow-wrap: anywhere;
+}
+
+/* Reduced motion must also apply to the root font when text is enlarged. */
+@media (prefers-reduced-motion: reduce) {
+  html:has([data-public-shell], #public-home-title) {
+    transition-property: none !important;
+  }
 }
 
 /* Page 008: use the actual selected theme and keep the account-entry layout
@@ -1763,4 +1810,50 @@ html:not(.dark)
     max-width: 520px;
     margin-inline: auto;
   }
+}
+
+/* Keep primary actions legible when the OS replaces their filled backgrounds. */
+@media (forced-colors: active) {
+  .public-website[data-kova-account-entry]
+    :is(.public-home-launch > span, .public-primary, button.public-primary) {
+    color: ButtonText;
+    background: ButtonFace;
+    border: 1px solid ButtonText;
+  }
+}
+
+/* A system palette change replaces fills immediately. Keep foreground and
+   background synchronized while entering and leaving forced colors. */
+.public-website[data-kova-account-entry] :is(a, button, summary, input, [role="button"]) {
+  transition-property:
+    transform, translate, scale, rotate, opacity, box-shadow, border-color !important;
+}
+
+/* Provider availability changes opacity immediately, including during theme changes. */
+.public-website[data-kova-account-entry] .public-sign-in > button[data-provider-state] {
+  transition-property: transform, translate, scale, rotate, box-shadow, border-color !important;
+}
+
+/* Reuse the input's existing 14px gap. The row grows with wrapped text. */
+.public-sign-in input#public-sign-in-email {
+  margin-bottom: 0;
+}
+.public-sign-in .public-email-feedback {
+  display: grid;
+  font-size: 12px;
+  line-height: 1.166666667;
+}
+.public-sign-in .public-email-feedback > :is(span, #public-email-error) {
+  grid-area: 1 / 1;
+  font: inherit;
+  margin: 0;
+}
+.public-email-feedback > span {
+  visibility: hidden;
+}
+
+/* The legal pages share this footer with the public shell. */
+.kova-public-footer .kova-footer-brand .public-website-brand:is(:hover, :focus-visible),
+.kova-public-footer .kova-footer-brand .public-website-brand:is(:hover, :focus-visible) > span {
+  color: var(--foreground);
 }

@@ -95,18 +95,21 @@ for (const theme of ["dark", "light"] as const) {
       for (const visit of ["first interactive load", "reload"]) {
         let release!: () => void;
         const account = new Promise<void>((resolve) => (release = resolve));
+        let accountRequested = false;
         const holdAccount = async (route: Route) => {
+          accountRequested = true;
           await account;
           await route.fallback();
         };
         await page.route("**/auth/v1/user", holdAccount);
         let first: HomeFrame | undefined;
         try {
-          // Account readiness is deliberately blocked; do not wait for the load event
-          // while a browser may still be waiting for the intercepted request.
-          if (visit === "reload") await page.reload({ waitUntil: "domcontentloaded" });
-          else await page.goto("/", { waitUntil: "domcontentloaded" });
+          // Firefox can defer DOMContentLoaded during a reload with a held
+          // account request. Inspect the pending shell before releasing it.
+          if (visit === "reload") await page.reload({ waitUntil: "commit" });
+          else await page.goto("/", { waitUntil: "commit" });
           await waitForKovaHydration(page);
+          await expect.poll(() => accountRequested).toBe(true);
           await expect(entryDialog).toHaveAttribute("open", "");
           await expect(input).toHaveCount(0);
           await expect(pending).toHaveCount(1);
@@ -164,6 +167,7 @@ for (const theme of ["dark", "light"] as const) {
           await page.unroute("**/auth/v1/user", holdAccount);
         }
 
+        await page.waitForLoadState("domcontentloaded");
         await expect(input).toBeEnabled();
         await expect(pending).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);

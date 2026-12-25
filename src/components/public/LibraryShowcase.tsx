@@ -67,7 +67,7 @@ export function LibraryShowcase() {
               Explore files
             </PublicAction>
           </div>
-          <div className="library-sample" aria-label="Illustrative Library example">
+          <div className="library-sample" role="group" aria-label="Illustrative Library example">
             <div className="library-sample-head">
               <div>
                 <h2>Library</h2>

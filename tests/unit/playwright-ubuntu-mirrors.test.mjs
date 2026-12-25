@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -126,12 +134,81 @@ test("native browser jobs avoid job-container pulls and verify real pinned engin
   );
 });
 
+test("hosted fallback isolates Ubuntu dependencies and restores apt on success and failure", () => {
+  for (const status of [0, 100]) {
+    const root = mkdtempSync(join(tmpdir(), "kova-mirror-"));
+    try {
+      const apt = join(root, "apt");
+      const config = join(apt, "apt.conf.d");
+      const sources = join(apt, "sources.list.d");
+      mkdirSync(config, { recursive: true });
+      mkdirSync(sources);
+      const mirrors = join(apt, "apt-mirrors.txt");
+      writeFileSync(mirrors, "https://archive.ubuntu.com/ubuntu/\n");
+      writeFileSync(
+        join(sources, "ubuntu.sources"),
+        "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n",
+      );
+      const helper = readFileSync(helperPath, "utf8")
+        .replaceAll("/etc/apt/", apt + "/")
+        .replaceAll("/var/lib/dpkg/", "./")
+        .replaceAll("/var/lib/apt/", "./")
+        .replaceAll("/var/cache/apt/", "./")
+        .replace("source /etc/os-release", "VERSION_CODENAME=noble");
+      writeFileSync(join(root, "helper.sh"), helper);
+      writeFileSync(join(root, "sudo"), '#!/bin/sh\nexec "$@"\n', { mode: 0o755 });
+      writeFileSync(
+        join(root, "npx"),
+        `#!/bin/bash
+set -eu
+echo "$*" >> calls
+if [[ ! -f tried ]]; then
+  touch tried
+  echo "E: 403 Forbidden (packages.microsoft.com)" >&2
+  exit 100
+fi
+cat apt/apt.conf.d/99-kova-* > fallback
+grep -q azure.archive.ubuntu.com apt/apt-mirrors.txt
+exit ${status}
+`,
+        { mode: 0o755 },
+      );
+      const result = spawnSync("bash", ["helper.sh", "chromium"], {
+        cwd: root,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: root + ":" + process.env.PATH,
+          RUNNER_ENVIRONMENT: "github-hosted",
+        },
+      });
+      assert.ifError(result.error);
+      assert.equal(result.status, status === 0 ? 0 : 1, result.stderr);
+      assert.equal(
+        readFileSync(join(root, "calls"), "utf8"),
+        "--no-install playwright install --with-deps chromium\n".repeat(2),
+      );
+      assert.equal(
+        readFileSync(join(root, "fallback"), "utf8"),
+        'Dir::Etc::sourcelist "' +
+          join(sources, "ubuntu.sources") +
+          '";\nDir::Etc::sourceparts "-";\n',
+      );
+      assert.deepEqual(readdirSync(config), []);
+      assert.equal(readFileSync(mirrors, "utf8"), "https://archive.ubuntu.com/ubuntu/\n");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
 test("a timed-out installer cannot switch mirrors while apt still owns the frontend lock", () => {
   const directory = mkdtempSync(join(tmpdir(), "kova-apt-lock-"));
   try {
     // Use ordinary files and an actual POSIX lock, without sudo or package installs.
     const script = readFileSync(helperPath, "utf8")
       .replaceAll("/etc/apt/apt-mirrors.txt", "./mirrors")
+      .replaceAll("/etc/apt/", "./apt/")
       .replaceAll("/var/lib/dpkg/", "./")
       .replaceAll("/var/lib/apt/", "./")
       .replaceAll("/var/cache/apt/", "./")

@@ -237,6 +237,13 @@
     0 1px 2px #17132b88,
     0 4px 18px #17132b77;
 }
+/* The bright part of the Xenon cover crosses the white lettering. */
+.editorial-cover[data-cover-treatment="xenon"] .editorial-model {
+  text-shadow:
+    0 0 2px #17132b,
+    0 0 4px #17132bd9,
+    0 4px 18px #17132b77;
+}
 .editorial-cover[data-cover-treatment="argon"]::after,
 .editorial-cover[data-cover-treatment="neon"]::after,
 .editorial-cover[data-cover-treatment="xenon"]::after {

@@ -54,6 +54,22 @@ then
   exit 1
 fi
 
+# A third-party feed (e.g. Microsoft's prod archive) can block apt update
+# even when Ubuntu is healthy. For the fallback only, keep Noble's original
+# Ubuntu source, suites and keyring. Playwright runs apt through sudo, so a
+# caller's APT_CONFIG environment variable would not reliably reach it.
+apt_override=""
+restore_sources() {
+  if [[ -n "$apt_override" ]]; then sudo rm -f -- "$apt_override"; fi
+  printf '%s\n' "$original_mirrors" | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+}
+trap restore_sources EXIT
+if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted && -s /etc/apt/sources.list.d/ubuntu.sources ]]; then
+  apt_override="$(sudo mktemp /etc/apt/apt.conf.d/99-kova-XXXXXXXX)"
+  printf '%s\n' 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources";' \
+    'Dir::Etc::sourceparts "-";' | sudo tee "$apt_override" >/dev/null
+fi
+
 if [[ "$original_mirrors" == *"azure.archive.ubuntu.com"* ]]; then
   fallback="https://archive.ubuntu.com/ubuntu/"
 else
@@ -68,7 +84,5 @@ if timeout --signal=TERM --kill-after=10s 360s \
   exit 0
 fi
 
-# Leave this ephemeral runner with its original approved signed sources.
-printf '%s\n' "$original_mirrors" | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
 echo "::error::Both runner-default and alternate signed Ubuntu mirrors failed browser installation" >&2
 exit 1

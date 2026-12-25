@@ -67,7 +67,11 @@
 [data-public-shell] .public-overview-editorial .overview-artwork {
   position: relative;
   display: block;
-  width: 100%;
+  /* Each 768 by 256 cell renders at most 510 by 170. Leave a small
+     horizontal inset to avoid sampling the neighboring illustration. */
+  width: min(100%, 508px);
+  max-height: 170px;
+  margin-inline: auto;
   aspect-ratio: 1.9;
   overflow: hidden;
   border-radius: 20px;

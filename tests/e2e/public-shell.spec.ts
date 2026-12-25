@@ -180,3 +180,31 @@ test("mobile public navigation is keyboard-operable and preserves its primary ac
     }
   }
 });
+
+test("account entry preserves skip-link focus across the loading landmark", async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // Hold only the lazy guest entry chunk. The real skip link remains operable.
+  await page.route(/\/assets\/AccountWelcome-[^/]+\.js$/, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForHydration(page);
+    const loading = page.locator("main#main-content[data-kova-home-route-loading]");
+    await expect(loading).toBeAttached();
+    const skip = page.getByRole("link", { name: "Skip to content", exact: true });
+    await skip.focus();
+    await expect(skip).toBeFocused();
+    await skip.press("Enter");
+    await expect(page).toHaveURL(/\/#main-content$/);
+    await expect(loading).toBeAttached();
+  } finally {
+    release();
+  }
+  await expect(page.locator("#public-home-title")).toBeVisible();
+  await expect(page.locator("main#main-content")).toBeFocused();
+});

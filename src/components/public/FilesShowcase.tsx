@@ -134,7 +134,7 @@ export function FilesShowcase() {
               Explore Files
             </PublicAction>
           </div>
-          <div className="files-example" aria-label="Interactive file examples">
+          <div className="files-example" role="group" aria-label="Interactive file examples">
             <div className="files-example-options" role="group" aria-label="Example file types">
               {examples.map(({ label, icon: Icon }, index) => (
                 <button
@@ -174,7 +174,11 @@ export function FilesShowcase() {
             </p>
             <p>Document text extraction supports files up to 10 MB.</p>
           </div>
-          <div className="files-format-grid" aria-label="Examples of supported file formats">
+          <div
+            className="files-format-grid"
+            role="group"
+            aria-label="Examples of supported file formats"
+          >
             {[
               ["PDF", "Documents"],
               ["DOCX", "Word files"],

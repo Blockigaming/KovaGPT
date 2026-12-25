@@ -191,17 +191,23 @@ function ContactSupportPage() {
     setTopic(null);
     setLimit(12);
   };
-  const focusSearch = () => {
-    const input = searchRef.current;
-    if (!input) return;
-    input.focus({ preventScroll: true });
-    // On short touch screens WebKit can keep focus on the input while a
-    // button below it is tapped. Reveal it after the results change height.
+  // WebKit can keep the input focused while a tap scrolls a reset button
+  // into view. Restore the field after React replaces the results list.
+  const revealSearch = () => {
     requestAnimationFrame(() => {
-      if (document.activeElement === input) {
-        input.scrollIntoView({ block: "nearest", behavior: "instant" });
-      }
+      const field = searchRef.current;
+      if (!field || document.activeElement !== field) return;
+      const rect = field.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const top = viewport?.offsetTop ?? 0;
+      const bottom = top + (viewport?.height ?? window.innerHeight);
+      if (rect.top < top + 4 || rect.bottom > bottom - 4)
+        field.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
     });
+  };
+  const focusSearch = () => {
+    if (document.activeElement === searchRef.current) revealSearch();
+    else searchRef.current?.focus({ preventScroll: true });
   };
   const reset = () => {
     updateQuery("");
@@ -240,6 +246,7 @@ function ContactSupportPage() {
             />
             <input
               ref={searchRef}
+              onFocus={revealSearch}
               type="search"
               aria-label="Search support"
               autoComplete="off"

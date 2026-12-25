@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
+import { linkSyncSignals } from "../../src/lib/sync-signals.mjs";
 
 const source = readFileSync("src/components/ChatHistorySync.tsx", "utf8");
 const ast = ts.createSourceFile(
@@ -40,6 +41,7 @@ function harness() {
     channel: null,
     AbortController,
     AbortSignal,
+    linkSyncSignals,
     setTimeout(callback, delay) {
       const id = Symbol();
       retryTimers.set(id, { callback, delay });
@@ -109,6 +111,21 @@ const flush = async () => {
   await Promise.resolve();
   await Promise.resolve();
 };
+
+test("older mobile browsers can initialize the history writer and cancel on account exit", async (t) => {
+  const original = Object.getOwnPropertyDescriptor(AbortSignal, "any");
+  Object.defineProperty(AbortSignal, "any", { value: undefined });
+  t.after(() => Object.defineProperty(AbortSignal, "any", original));
+  const h = harness();
+  const owned = h.acquire({ name: "kova-chat-history:owner-a" });
+  await flush();
+  assert.equal(h.initialized(), 1);
+  assert.equal(h.view.writable, true);
+  h.lifetime.abort();
+  await owned;
+  assert.equal(h.view.writable, false);
+  assert.equal(h.requests.length, 0);
+});
 
 test("a blocked tab waits without stealing or writing and resumes on release", async () => {
   const h = harness();

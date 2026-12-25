@@ -421,6 +421,11 @@ export function HelpSupportForm({ compact = false }: { compact?: boolean } = {})
             </p>
             <Button
               type="submit"
+              // Blur inserts validation messages above Send. Keep the target still
+              // until the click submits and focuses the first invalid field.
+              onMouseDown={(event) => {
+                if (invalid && event.button === 0) event.preventDefault();
+              }}
               className="h-12 w-full shrink-0 px-6 sm:w-auto"
               disabled={status === "sending" || status === "uncertain"}
             >

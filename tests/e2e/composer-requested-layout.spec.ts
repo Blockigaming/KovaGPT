@@ -317,6 +317,7 @@ test("selected project stays removable through resource row and keyboard changes
     }
     await removeProject.click();
     await expect(removeProject).toHaveCount(0);
+    await expect(input).toBeFocused();
     await expect(input).toHaveValue("Keep this project draft");
     await page.evaluate(({ height, offsetTop }) => {
       const visual = window.visualViewport!;

@@ -1,0 +1,1243 @@
+name: Public pages 001-050 cross-browser
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/public-50-browser.yml"
+      - ".github/workflows/public-50-interactions.yml"
+      - ".github/workflows/public-50-readers.yml"
+      - "tests/e2e/public-control-audit.mjs"
+      - "tests/e2e/public-platform-audit.mjs"
+      - "tests/e2e/public-zoom-audit.mjs"
+      - "src/components/HelpSupportForm.tsx"
+      - "src/components/public/**"
+      - "public/images/**"
+      - "public/artwork/**"
+      - "src/components/auth/AuthDialog.tsx"
+      - "src/routes/contact-support.*"
+      - "scripts/public-qa/**"
+      - "tests/unit/public-*.mjs"
+      - "src/lib/public-website-footer.mjs"
+      - "tests/fixtures/azure-local-network-guard.mjs"
+      - "playwright.public-controls.config.mjs"
+      - "scripts/azure/local-preview.mjs"
+      - "tests/e2e/public-design-capture.spec.ts"
+      - "tests/e2e/public-destination-review.spec.ts"
+      - "docs/public-destination-review.md"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: public-50-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  review:
+    needs: interaction-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        profile:
+          [
+            phone320,
+            phone375,
+            phone390,
+            phone412,
+            phone430,
+            wide320,
+            wide375,
+            wide390,
+            wide412,
+            wide430,
+            tablet768,
+            tablet820,
+            tablet1024,
+            tablet1180,
+            desktop1280,
+            desktop1440,
+            desktop1728,
+            desktop1920,
+          ]
+        motion: [standard, reduced]
+    env:
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      ENGINE: ${{ matrix.browser }}
+      MOTION: ${{ matrix.motion }}
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Verify the shared preview revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+      - name: Run all 50 routes in both themes
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          cat > public-50.config.ts <<'CONFIG'
+          import base from "./playwright.public-design.config";
+          export default {
+            ...base, testMatch: "public-50.spec.ts", workers: 2, timeout: 480000,
+            use: {...base.use, browserName: process.env.ENGINE, screenshot: "only-on-failure"},
+            webServer: {...base.webServer, command: "node scripts/azure/local-preview.mjs --duration-ms=18000000"}
+          };
+          CONFIG
+          cat > tests/e2e/public-50.spec.ts <<'SPEC'
+          import {test, expect, devices} from "@playwright/test";
+          import {readFileSync,writeFileSync} from "node:fs";
+          import {auditFrame} from "../../scripts/public-qa/render.mjs";
+          import {restoreDisplay} from "../../scripts/public-qa/display.mjs";
+          import {waitForKovaHydration} from "./hydration";
+          const source = readFileSync("tests/e2e/public-destination-review.spec.ts","utf8");
+          const routes = ["batchOne","typographyRoutes"].flatMap(name =>
+            [...source.split("const "+name+" = [")[1].split("];")[0].matchAll(/"(\/[^"]*)"/g)].map(m=>m[1]));
+          expect(routes.length).toBe(49);
+          expect(new Set(routes).size).toBe(49);
+          expect(routes).toContain("/pricing");
+          routes.push("/pricing#compare-plans");
+          expect(routes.length).toBe(50);
+          const profile = process.env.PROFILE!;
+          const [width,height] = ({
+            phone320:[320,700],phone375:[375,812],phone390:[390,844],phone412:[412,915],phone430:[430,932],
+            wide320:[700,320],wide375:[812,375],wide390:[844,390],wide412:[915,412],wide430:[932,430],
+            tablet768:[768,1024],tablet820:[820,1180],tablet1024:[1024,768],tablet1180:[1180,820],
+            desktop1280:[1280,800],desktop1440:[1440,900],desktop1728:[1728,1117],desktop1920:[1920,1080]
+          })[profile]!;
+          const motion=process.env.MOTION==="reduced" ? "reduce" : "no-preference";
+          for (const route of routes) for(const theme of ["light","dark"] as const) {
+            test(route+" "+theme, async ({browser,browserName},info)=>{
+              expect(browserName).toBe(process.env.ENGINE);
+              const receipt={title:info.title,status:"passed",sizes:[] as number[],frames:[] as object[],forced:0,reflows:0};
+              const touch = !profile.startsWith("desktop");
+              const iphone = browserName==="webkit" && /^(phone|wide)/.test(profile);
+              const context = await browser.newContext({
+                ...(iphone ? devices["iPhone 13"] : {}),
+                baseURL:"http://127.0.0.1:4189", viewport:{width,height},
+                screen:{width,height}, colorScheme:theme, hasTouch:touch,
+                ...(browserName==="firefox" ? {} : {isMobile:touch}),
+                deviceScaleFactor:iphone ? 3 : touch ? 2 : 1,
+                reducedMotion:motion
+              });
+              try {
+                const page=await context.newPage();
+                expect(page.viewportSize()).toEqual({width,height});
+                expect(await page.evaluate(()=>matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(motion==="reduce");
+                expect(await page.evaluate(()=>matchMedia("(prefers-color-scheme: dark)").matches)).toBe(theme==="dark");
+                const errors:string[]=[];
+                page.on("pageerror",error=>errors.push(error.message));
+                await page.addInitScript(t=>localStorage.setItem("kova-theme-mode",t),theme);
+                const path=route.split("#")[0];
+                const response=await page.goto(path);
+                expect(response?.ok()).toBe(true);
+                await restoreDisplay(page,browserName,{width,height},theme,motion);
+                await waitForKovaHydration(page);
+                const actual=await page.evaluate(()=>({dpr:devicePixelRatio,dark:matchMedia("(prefers-color-scheme: dark)").matches,reduce:matchMedia("(prefers-reduced-motion: reduce)").matches}));
+                expect(actual.dpr).toBeCloseTo(iphone?3:touch?2:1,2);
+                expect(actual.dark).toBe(theme==="dark");
+                expect(actual.reduce).toBe(motion==="reduce");
+                if(route==="/") await expect(page.locator("#public-home-title")).toBeVisible({timeout:60000});
+                await page.evaluate(()=>document.fonts.ready.then(()=>true));
+                await expect(page.locator("body")).not.toHaveText("");
+                await expect(page.locator("#route-error-title, #not-found-title")).toHaveCount(0);
+                await expect(page.locator("html")).toHaveCSS("color-scheme",theme);
+                expect(new URL(page.url()).pathname).toBe(path);
+                if(route.endsWith("#compare-plans")){
+                  const panel=page.locator("details.pricing-detailed-comparison");
+                  await panel.locator("summary").click();
+                  await expect(panel.locator(".pricing-detail-feature").first()).toBeVisible();
+                }
+                const check=async()=>expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+                await check();
+                await page.addScriptTag({path:process.env.RUNNER_TEMP+"/contrast/node_modules/axe-core/axe.min.js"});
+                const baseSize=await page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize));
+                const scale=await page.addStyleTag({content:"/* public text scaling */"});
+                for(const percent of [100,125,150,200]){
+                  await test.step(profile+" "+motion+" text "+percent+"%",async()=>{
+                    await scale.evaluate((el,size)=>{el.textContent=size ? "html{font-size:"+size+"px !important}" : "";},percent===100 ? 0 : baseSize*percent/100);
+                    await page.evaluate(()=>document.fonts.ready.then(()=>true));
+                    // Wait for the applied size before checking overflow or contrast.
+                    await expect.poll(()=>page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize))).toBeCloseTo(baseSize*percent/100,1);
+                    await page.evaluate(()=>document.fonts.ready.then(()=>true));
+                    await check();
+                    const {image,manual,checks,violations}=await auditFrame(page,width,height);
+                    expect.soft(violations).toEqual([]);
+                    receipt.frames.push({percent,image,manual,checks});
+                    await page.emulateMedia({contrast:"more"});
+                    expect(await page.evaluate(()=>matchMedia("(prefers-contrast: more)").matches)).toBe(true);
+                    await check();
+                    const more=await auditFrame(page,width,height);
+                    expect.soft(more.violations).toEqual([]);
+                    receipt.frames.push({percent,contrast:"more",image:more.image,manual:more.manual,checks:more.checks});
+                    await page.emulateMedia({contrast:"no-preference"});
+                    expect(await page.evaluate(()=>matchMedia("(prefers-contrast: no-preference)").matches)).toBe(true);
+                    if(browserName==="chromium"){
+                      await page.emulateMedia({forcedColors:"active"});
+                      expect(await page.evaluate(()=>matchMedia("(forced-colors: active)").matches)).toBe(true);
+                      await check();
+                      const forced=await auditFrame(page,width,height);
+                      expect.soft(forced.violations).toEqual([]);
+                      receipt.frames.push({percent,forced:true,image:forced.image,manual:forced.manual,checks:forced.checks});
+                      await page.emulateMedia({forcedColors:"none"});
+                      receipt.forced++;
+                    }
+                    receipt.sizes.push(percent);
+                  });
+                }
+                if(!touch){
+                  for(const factor of [1.25,1.5,2,3,4]){
+                    await test.step("Reflow at "+factor+"x",async()=>{
+                      await scale.evaluate((el,size)=>{el.textContent=size ? "html{font-size:"+size+"px !important}" : "";},factor===2 ? baseSize*2 : 0);
+                      await page.setViewportSize({width:Math.floor(width/factor),height:Math.floor(height/factor)});
+                      if(factor===2){await check();await scale.evaluate(el=>{el.textContent=""});}
+                      await check();
+                      const reflow=await auditFrame(page,Math.floor(width/factor),Math.floor(height/factor));
+                      expect.soft(reflow.violations).toEqual([]);
+                      receipt.frames.push({factor,image:reflow.image,manual:reflow.manual,checks:reflow.checks});
+                      receipt.reflows++;
+                    });
+                  }
+                }
+                expect(errors).toEqual([]);
+                expect(info.errors).toHaveLength(0);
+                writeFileSync("case-receipts/"+info.testId+".json",JSON.stringify(receipt));
+              } finally {await context.close();}
+            });
+          }
+          SPEC
+          mkdir case-receipts
+          PLAYWRIGHT_JSON_OUTPUT_NAME=public-results.json npx playwright test --config public-50.config.ts --reporter=list,json
+          node -e 'const s=require("./public-results.json").stats; if(s.expected!==100 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+          node <<'NODE'
+          const fs=require("node:fs");
+          const cases=fs.readdirSync("case-receipts").map(n=>JSON.parse(fs.readFileSync("case-receipts/"+n,"utf8")));
+          fs.writeFileSync("coverage.json",JSON.stringify({sha:process.env.KOVA_BUILD_SHA,key:[process.env.ENGINE,process.env.PROFILE,process.env.MOTION].join("-"),cases}));
+          NODE
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.browser }}-${{ matrix.profile }}-${{ matrix.motion }}
+          path: |
+            public-results.json
+            coverage.json
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: failure()
+        with:
+          name: public-50-${{ matrix.browser }}-${{ matrix.profile }}-${{ matrix.motion }}
+          path: test-results
+          retention-days: 7
+
+  complete-coverage:
+    needs: review
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+      RESULT: ${{ needs.review.result }}
+    steps:
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: results-*
+          path: reports
+      - name: Verify every matrix entry and reject incomplete results
+        run: |
+          test "$RESULT" = success
+          node <<'NODE'
+          const fs = require("node:fs");
+          const assert = require("node:assert/strict");
+          const routes = ["/contact-support","/help","/status","/privacy","/terms","/refund","/legal","/","/about","/overview","/features","/pricing","/download","/getting-started","/use-cases","/changelog","/resources/faq","/resources/supported-countries","/resources/supported-languages","/contact","/academy","/features/chat","/modes","/features/search","/gpts","/features/reasoning","/features/images","/features/files","/features/projects","/features/library","/features/memory","/features/personalization","/features/security","/features/mobile","/connections/github","/connections/google-drive","/connections/gmail","/connections/google-calendar","/connections/notion","/connections/linear","/connections/microsoft-teams","/connections/sharepoint","/connections/outlook","/connections/outlook-calendar","/connections/onedrive","/connections/slack","/connections/android-health-connect","/connections/apple-health","/connections/etoro","/pricing#compare-plans"];
+          const titles = routes.flatMap(r=>["light","dark"].map(t=>r+" "+t)).sort();
+          const expected = [];
+          for(const engine of ["chromium","firefox","webkit"])
+            for(const profile of ["phone320","phone375","phone390","phone412","phone430","wide320","wide375","wide390","wide412","wide430","tablet768","tablet820","tablet1024","tablet1180","desktop1280","desktop1440","desktop1728","desktop1920"])
+              for(const motion of ["standard","reduced"]) expected.push([engine,profile,motion].join("-"));
+          assert.equal(new Set(expected).size,108);
+          assert.equal(new Set(titles).size,100);
+          function validate(names){
+            assert.deepEqual([...names].sort(),expected.map(k=>"results-"+k).sort());
+          }
+          let manualFrames=0;
+          function verify(report,key){
+            assert.equal(report.key,key);
+            assert.equal(report.sha,process.env.SOURCE);
+            assert.deepEqual(report.cases.map(c=>c.title).sort(),titles);
+            for(const c of report.cases){
+              assert.equal(c.status,"passed");
+              assert.deepEqual(c.sizes,[100,125,150,200]);
+              assert.equal(c.forced,key.startsWith("chromium-")?4:0);
+              assert.equal(c.reflows,key.includes("-desktop")?5:0);
+              const expectedFrames=c.sizes.flatMap(n=>c.forced?[n,"more-"+n,"forced-"+n]:[n,"more-"+n]);
+              if(c.reflows) expectedFrames.push(...[1.25,1.5,2,3,4].map(n=>"reflow-"+n));
+              assert.deepEqual(c.frames.map(x=>x.factor?"reflow-"+x.factor:x.forced?"forced-"+x.percent:x.contrast==="more"?"more-"+x.percent:x.percent),expectedFrames);
+              for(const frame of c.frames){
+                assert.match(frame.image.sha256,/^[a-f0-9]{64}$/);
+                assert.ok(frame.image.max-frame.image.min>=20 && frame.image.width>0 && frame.image.height>0);
+                assert.ok(frame.checks.length>0 && Array.isArray(frame.manual));
+                if(frame.manual.length) manualFrames++;
+              }
+            }
+          }
+          const names=expected.map(k=>"results-"+k);
+          validate(names);
+          assert.throws(()=>validate(names.slice(1)));
+          assert.throws(()=>validate([...names.slice(1),names[1]]));
+          const frames=[100,125,150,200].flatMap(percent=>[{}, {contrast:"more"}, {forced:true}].map(mode=>({percent,...mode,image:{sha256:"a".repeat(64),min:1,max:90,width:320,height:700},checks:["contrast"],manual:[]})));
+          const sample={key:expected[0],sha:process.env.SOURCE,cases:titles.map(title=>({title,status:"passed",sizes:[100,125,150,200],frames,forced:4,reflows:0}))};
+          verify(sample,sample.key);
+          for(const change of [{title:titles[1]},{status:"skipped"},{status:"failed"},{sizes:[100]},{frames:[]},{frames:frames.slice(1)},{frames:frames.filter(f=>!f.contrast)},{forced:0},{reflows:1}]){
+            const bad=structuredClone(sample);
+            Object.assign(bad.cases[0],change);
+            assert.throws(()=>verify(bad,sample.key));
+          }
+          assert.throws(()=>verify({...sample,sha:"wrong"},sample.key));
+          assert.throws(()=>verify(sample,expected[1]));
+          if(process.env.SELF_TEST!=="1"){
+            manualFrames=0;
+            validate(fs.readdirSync("reports"));
+            for(const key of expected) verify(JSON.parse(fs.readFileSync("reports/results-"+key+"/coverage.json","utf8")),key);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"Verified 108 reports, 10,800 cases, 43,200 text-size checks, 43,200 increased contrast checks and 108,000 total viewport frames for "+process.env.SOURCE+". "+manualFrames+" frames have inconclusive accessibility checks. Review the manual targets in coverage.json before approval.\n");
+          }
+          NODE
+  interaction-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    outputs:
+      profiles: ${{ steps.plan.outputs.profiles }}
+      targets: ${{ steps.plan.outputs.targets }}
+      pinch_a: ${{ steps.plan.outputs.pinch_a }}
+      pinch_b: ${{ steps.plan.outputs.pinch_b }}
+    env:
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Trust only the preview checkout inside the job container
+        shell: bash
+        run: |
+          set -euo pipefail
+          # checkout's temporary Git config is gone when the next step starts.
+          # Use the container mount path for the tests and the build's tracked-file audit.
+          {
+            echo 'GIT_CONFIG_COUNT=1'
+            echo 'GIT_CONFIG_KEY_0=safe.directory'
+            echo "GIT_CONFIG_VALUE_0=$(pwd -P)"
+          } >> "$GITHUB_ENV"
+      - id: plan
+        name: Prove the interaction matrix before launching browsers
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$KOVA_BUILD_SHA"
+          git ls-files --error-unmatch -- 'src/routes/api/*.ts' > /dev/null
+          node --test --test-concurrency=2 tests/unit/public-*.test.mjs \
+            tests/unit/azure-local-isolation.test.mjs tests/unit/playwright-ubuntu-mirrors.test.mjs \
+            tests/integration/browser-preview-config-source.test.mjs
+          node --input-type=module -e 'import {targets,pinchGroups,profiles} from "./scripts/public-qa/matrix.mjs"; for(const [key,rows] of Object.entries({targets,...pinchGroups,profiles:Object.keys(profiles)})) console.log(key+"="+JSON.stringify(rows))' >> "$GITHUB_OUTPUT"
+      - run: npm run build
+      - name: Verify every compiled browser asset against its served bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/azure/local-preview.mjs --duration-ms=600000 &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          node scripts/public-qa/assets.mjs
+          node scripts/public-qa/image-detail.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: image-detail-${{ env.KOVA_BUILD_SHA }}
+          path: image-detail.json
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: true
+      - name: Package the built preview and compiled fixture registry once
+        run: |
+          echo "$KOVA_BUILD_SHA" > preview.sha
+          tar -chzf preview.tgz preview.sha dist .nitro/vite/services/ssr/assets
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+          path: preview.tgz
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 45
+
+  # Also run the full control suite with the OS palette override in both
+  # branded channels. The frame-only checks do not exercise those controls.
+  branded-forced:
+    needs: interaction-build
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [chrome, msedge]
+        motion: [standard, reduced]
+        group: [targets, pinch_a, pinch_b]
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: ${{ matrix.channel == 'chrome' }}
+      edge: ${{ matrix.channel == 'msedge' }}
+      mode: forced_${{ matrix.motion }}
+      targets: ${{ needs.interaction-build.outputs[matrix.group] }}
+  edge_standard:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      edge: true
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  edge_reduced:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      edge: true
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  edge_standard_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      edge: true
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  edge_standard_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      edge: true
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  edge_reduced_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      edge: true
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  edge_reduced_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      edge: true
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  chrome_standard:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: true
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  chrome_reduced:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: true
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  chrome_standard_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: true
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  chrome_standard_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: true
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  chrome_reduced_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: true
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  chrome_reduced_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      chrome: true
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  chromium_standard:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  chromium_reduced:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  firefox_standard:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: firefox_standard
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  firefox_reduced:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: firefox_reduced
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  webkit_standard:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: webkit_standard
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  webkit_reduced:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: webkit_reduced
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  forced_standard:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: forced_standard
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  forced_reduced:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: forced_reduced
+      targets: ${{ needs.interaction-build.outputs.targets }}
+  chromium_standard_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  chromium_standard_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: chromium_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  chromium_reduced_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  chromium_reduced_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: chromium_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  forced_standard_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: forced_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  forced_standard_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: forced_standard
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  forced_reduced_pinch_a:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: forced_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_a }}
+  forced_reduced_pinch_b:
+    needs: interaction-build
+    uses: ./.github/workflows/public-50-interactions.yml
+    with:
+      mode: forced_reduced
+      targets: ${{ needs.interaction-build.outputs.pinch_b }}
+  # Match each requested CSS viewport in native macOS Safari. These rows
+  # supplement the independent unframed Mac, iPhone and iPad sessions.
+  safari-profile-shards:
+    needs: interaction-build
+    runs-on: macos-15
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON(needs.interaction-build.outputs.profiles) }}
+        part: [1, 2, 3, 4, 5]
+    env:
+      KOVA_SAFARI_PROFILE: ${{ matrix.profile }}
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      NATIVE_PART: ${{ matrix.part }}
+      NATIVE_TARGET: Mac
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Exercise the exact viewport and both themes in native macOS Safari
+        run: bash scripts/public-qa/native-run.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: safari-profile-${{ matrix.profile }}-${{ matrix.part }}
+          path: |
+            native-evidence/
+            driver.log
+            preview.log
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+  safari-profiles:
+    needs: safari-profile-shards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: safari-profile-*
+          path: receipts
+      - run: node scripts/public-qa/native-safari-profiles.mjs verify
+  native-shards:
+    needs: interaction-build
+    runs-on: ${{ matrix.host.os }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        host:
+          # Match SafariDriver to a current iOS WebKit. The 26.2 simulator
+          # lost touch releases during W3C pointerUp (WebKit bug 319610).
+          - { os: xcode-27, device: iPhone }
+          - { os: xcode-27, device: iPad }
+          - { os: macos-15, device: Mac }
+          - { os: ubuntu-24.04, device: Android }
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    env:
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      NATIVE_PART: ${{ matrix.part }}
+      NATIVE_TARGET: ${{ matrix.host.device }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Exercise built pages in Safari on macOS or iOS simulators and Chrome on the Android emulator
+        run: bash scripts/public-qa/native-run.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: native-${{ matrix.host.device }}-${{ matrix.part }}
+          path: |
+            native-evidence/
+            driver.log
+            preview.log
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+  native-magnification:
+    needs: interaction-build
+    runs-on: ${{ matrix.host.os }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        host:
+          # Match SafariDriver to a current iOS WebKit. The 26.2 simulator
+          # lost touch releases during W3C pointerUp (WebKit bug 319610).
+          - { os: xcode-27, device: iPhone }
+          - { os: xcode-27, device: iPad }
+          - { os: macos-15, device: Mac }
+          - { os: ubuntu-24.04, device: Android }
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    env:
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      KOVA_NATIVE_MAGNIFY: "true"
+      NATIVE_PART: ${{ matrix.part }}
+      NATIVE_TARGET: ${{ matrix.host.device }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Measure actual Safari page zoom and two-finger mobile magnification
+        run: bash scripts/public-qa/native-run.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: magnify-${{ matrix.host.device }}-${{ matrix.part }}
+          path: |
+            native-evidence/
+            driver.log
+            preview.log
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+  native-browser:
+    needs: native-shards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: native-*
+          path: receipts
+      - run: node scripts/public-qa/native-parts.mjs
+  # Isolate the four text sizes so each call has 180 jobs, all retaining
+  # the full 200 speech cases and the original per-job timeout.
+  screen-reader:
+    needs: interaction-build
+    strategy:
+      fail-fast: false
+      matrix:
+        text: [100, 125, 150, 200]
+    uses: ./.github/workflows/public-50-readers.yml
+    with:
+      profiles: ${{ needs.interaction-build.outputs.profiles }}
+      text: ${{ matrix.text }}
+  platform-review:
+    needs: interaction-build
+    runs-on: ${{ matrix.host.os }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        host:
+          - { os: ubuntu-24.04, system: linux, engine: chromium, channel: chrome }
+          - { os: ubuntu-24.04, system: linux, engine: chromium, channel: msedge }
+          - { os: macos-15, system: darwin, engine: chromium, channel: msedge }
+          - { os: ubuntu-24.04, system: linux, engine: chromium, channel: "" }
+          - { os: ubuntu-24.04, system: linux, engine: webkit, channel: "" }
+          - { os: ubuntu-24.04, system: linux, engine: firefox, channel: "" }
+          - { os: macos-15, system: darwin, engine: chromium, channel: "" }
+          - { os: windows-2025, system: win32, engine: chromium, channel: "" }
+          - { os: windows-2025, system: win32, engine: chromium, channel: msedge }
+          - { os: windows-2025, system: win32, engine: chromium, channel: chrome }
+          - { os: windows-2025, system: win32, engine: firefox, channel: "" }
+          - { os: macos-15, system: darwin, engine: webkit, channel: "" }
+          - { os: macos-15, system: darwin, engine: chromium, channel: chrome }
+          - { os: macos-15, system: darwin, engine: firefox, channel: "" }
+        profile: ${{ fromJSON(needs.interaction-build.outputs.profiles) }}
+    env:
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      KOVA_PLATFORM: ${{ matrix.host.system }}
+      KOVA_CHANNEL: ${{ matrix.host.channel }}
+      MODE: ${{ matrix.host.engine }}_standard
+      TARGET: ${{ matrix.profile }}-100
+      TEXT_SIZE: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Install matching Playwright engine
+        if: matrix.host.channel == ''
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            bash scripts/ci/install-playwright-browsers.sh "${{ matrix.host.engine }}"
+          else
+            npx playwright install --with-deps "${{ matrix.host.engine }}"
+          fi
+      - name: Install the branded browser where the runner does not supply it
+        if: matrix.host.channel == 'msedge' && matrix.host.system != 'win32'
+        run: npx playwright install msedge
+      - name: Exercise all page states under both themes and motion settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+          PLAYWRIGHT_JSON_OUTPUT_NAME=platform.json npx playwright test --config playwright.public-controls.config.mjs --workers=2 --reporter=list,json
+          node -e 'const s=require("./platform.json").stats; if(s.expected!==200 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+          node scripts/public-qa/platform-report.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: platform-${{ matrix.host.system }}-${{ matrix.host.channel || matrix.host.engine }}-${{ matrix.profile }}
+          path: |
+            platform.json
+            test-results/**/*.png
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+  native-zoom:
+    needs: interaction-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        profile: [desktop1280, desktop1440, desktop1728, desktop1920]
+        theme: [light, dark]
+        mode:
+          - chromium_standard
+          - chromium_reduced
+          - forced_standard
+          - forced_reduced
+          - firefox_standard
+          - firefox_reduced
+        preference: [normal, more]
+        exclude:
+          - { mode: forced_standard, preference: more }
+          - { mode: forced_reduced, preference: more }
+    env:
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MODE: ${{ matrix.mode }}
+      TARGET: ${{ matrix.profile }}-100
+      TEXT_SIZE: 100
+      KOVA_NATIVE_ZOOM: ${{ matrix.theme }}
+      KOVA_ZOOM_PREFERENCE: ${{ matrix.preference }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Verify the shared preview revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+      - name: Check real tab zoom in Chromium and Firefox on every page
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          export KOVA_AXE_PATH="$RUNNER_TEMP/contrast/node_modules/axe-core/axe.min.js"
+          PLAYWRIGHT_JSON_OUTPUT_NAME=zoom.json npx playwright test --config playwright.public-controls.config.mjs --workers=2 --reporter=list,json
+          node -e 'const s=require("./zoom.json").stats; if(s.expected!==50 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+          node scripts/public-qa/zoom-report.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: zoom-${{ matrix.profile }}-${{ matrix.theme }}-${{ matrix.mode }}-${{ matrix.preference }}
+          path: |
+            zoom.json
+            test-results/**/*.png
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+  branded-zoom:
+    needs: interaction-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        channel: [chrome, msedge]
+        profile: [desktop1280, desktop1440, desktop1728, desktop1920]
+        theme: [light, dark]
+        mode:
+          - chromium_standard
+          - chromium_reduced
+          - forced_standard
+          - forced_reduced
+        preference: [normal, more]
+        exclude:
+          - { mode: forced_standard, preference: more }
+          - { mode: forced_reduced, preference: more }
+    env:
+      KOVA_ZOOM_CHANNEL: ${{ matrix.channel }}
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MODE: ${{ matrix.mode }}
+      TARGET: ${{ matrix.profile }}-100
+      TEXT_SIZE: 100
+      KOVA_NATIVE_ZOOM: ${{ matrix.theme }}
+      KOVA_ZOOM_PREFERENCE: ${{ matrix.preference }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Verify the shared preview revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+      - name: Prepare isolated browser windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xdotool xvfb
+          if [[ "$KOVA_ZOOM_CHANNEL" == chrome ]]; then
+            command -v google-chrome >/dev/null || npx playwright install chrome
+            google-chrome --version | grep '^Google Chrome '
+          else
+            command -v microsoft-edge >/dev/null || npx playwright install msedge
+            microsoft-edge --version | grep '^Microsoft Edge '
+          fi
+      - name: Check native Chrome and Edge zoom on all 50 page states
+        shell: bash
+        env:
+          KOVA_ZOOM_RUNNER: ${{ runner.environment }}
+        run: |
+          set -euo pipefail
+          # Each worker receives a separate display so shortcuts cannot cross windows.
+          pids=()
+          trap 'kill "${pids[@]}" 2>/dev/null || true' EXIT
+          for worker in 0 1; do
+            file="$RUNNER_TEMP/display-$worker"
+            Xvfb -displayfd 3 -screen 0 2300x1500x24 -nolisten tcp -noreset 3>"$file" &
+            pids+=("$!")
+            for _ in {1..100}; do
+              if [[ -s "$file" ]]; then break; fi
+              sleep 0.1
+            done
+            grep -Eq '^[0-9]+$' "$file"
+            kill -0 "${pids[$worker]}"
+          done
+          export KOVA_ZOOM_DISPLAYS=":$(cat "$RUNNER_TEMP/display-0"),:$(cat "$RUNNER_TEMP/display-1")"
+          npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          export KOVA_AXE_PATH="$RUNNER_TEMP/contrast/node_modules/axe-core/axe.min.js"
+          PLAYWRIGHT_JSON_OUTPUT_NAME=zoom.json npx playwright test --config playwright.public-controls.config.mjs --workers=2 --reporter=list,json
+          node -e 'const s=require("./zoom.json").stats; if(s.expected!==50 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+          node scripts/public-qa/zoom-report.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: zoom-${{ matrix.channel }}-${{ matrix.profile }}-${{ matrix.theme }}-${{ matrix.mode }}-${{ matrix.preference }}
+          path: |
+            zoom.json
+            test-results/**/*.png
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+  desktop-zoom:
+    needs: interaction-build
+    runs-on: ${{ matrix.host.os }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        host:
+          - { os: macos-15, system: darwin }
+          - { os: windows-2025, system: win32 }
+        profile: [desktop1280, desktop1440, desktop1728, desktop1920]
+        theme: [light, dark]
+        mode:
+          - chromium_standard
+          - chromium_reduced
+          - forced_standard
+          - forced_reduced
+          - firefox_standard
+          - firefox_reduced
+        preference: [normal, more]
+        exclude:
+          - { mode: forced_standard, preference: more }
+          - { mode: forced_reduced, preference: more }
+    env:
+      KOVA_ZOOM_SYSTEM: ${{ matrix.host.system }}
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MODE: ${{ matrix.mode }}
+      TARGET: ${{ matrix.profile }}-100
+      TEXT_SIZE: 100
+      KOVA_NATIVE_ZOOM: ${{ matrix.theme }}
+      KOVA_ZOOM_PREFERENCE: ${{ matrix.preference }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Verify the shared preview revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+      - name: Install the matching desktop engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" == firefox_* ]]; then
+            npx playwright install --with-deps firefox
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Check real tab zoom in Chromium and Firefox on Windows and macOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          export KOVA_AXE_PATH="$(node -p 'require("node:path").join(process.env.RUNNER_TEMP, "contrast", "node_modules", "axe-core", "axe.min.js")')"
+          PLAYWRIGHT_JSON_OUTPUT_NAME=zoom.json npx playwright test --config playwright.public-controls.config.mjs --workers=2 --reporter=list,json
+          node -e 'const s=require("./zoom.json").stats; if(s.expected!==50 || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+          node scripts/public-qa/zoom-report.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: zoom-${{ matrix.host.system }}-${{ matrix.profile }}-${{ matrix.theme }}-${{ matrix.mode }}-${{ matrix.preference }}
+          path: |
+            zoom.json
+            test-results/**/*.png
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+  page-behavior:
+    needs: interaction-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        suite: [design, destination]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    env:
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PART: ${{ matrix.part }}
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Verify the shared preview revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+      - name: Run the complete existing page-specific suite including delayed startup and signed-in fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_JSON_OUTPUT_NAME=behavior.json npx playwright test --config "playwright.public-$SUITE.config.ts" --fully-parallel --workers=2 --shard="$PART/12" --reporter=list,json
+          node -e 'const s=require("./behavior.json").stats; if(!s.expected || s.skipped || s.flaky || s.unexpected) process.exit(1)'
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: behavior-${{ matrix.suite }}-${{ matrix.part }}
+          path: |
+            behavior.json
+            artifacts/public-destination-review/**/*.json
+          if-no-files-found: error
+          retention-days: 7
+  interaction-coverage:
+    needs:
+      - edge_standard
+      - edge_reduced
+      - edge_standard_pinch_a
+      - edge_standard_pinch_b
+      - edge_reduced_pinch_a
+      - edge_reduced_pinch_b
+      - chrome_standard
+      - chrome_reduced
+      - chrome_standard_pinch_a
+      - chrome_standard_pinch_b
+      - chrome_reduced_pinch_a
+      - chrome_reduced_pinch_b
+      - chromium_standard
+      - chromium_reduced
+      - firefox_standard
+      - firefox_reduced
+      - webkit_standard
+      - webkit_reduced
+      - forced_standard
+      - forced_reduced
+      - chromium_standard_pinch_a
+      - chromium_standard_pinch_b
+      - chromium_reduced_pinch_a
+      - chromium_reduced_pinch_b
+      - forced_standard_pinch_a
+      - forced_standard_pinch_b
+      - forced_reduced_pinch_a
+      - forced_reduced_pinch_b
+      - branded-forced
+      - platform-review
+      - screen-reader
+      - native-browser
+      - safari-profiles
+      - native-magnification
+      - native-zoom
+      - branded-zoom
+      - desktop-zoom
+      - page-behavior
+      - complete-coverage
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      JOB_RESULTS: ${{ toJSON(needs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+          sparse-checkout: |
+            docs/public-destination-review.md
+            scripts/public-qa
+            src/lib/public-website-footer.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: controls-*
+          path: evidence
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: chrome-controls-*
+          path: chrome-evidence
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: edge-controls-*
+          path: edge-evidence
+      - name: Reconcile 467200 engine and 691200 branded reviews and list outstanding handoffs
+        if: ${{ !cancelled() }}
+        run: node scripts/public-qa/coverage.mjs reconcile
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: interaction-summary
+          path: interaction-summary.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 45

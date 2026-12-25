@@ -48,7 +48,11 @@ export function PersonalizationShowcase() {
               Get help
             </PublicAction>
           </div>
-          <div className="personalization-example" aria-label="Illustrative response preferences">
+          <div
+            className="personalization-example"
+            role="group"
+            aria-label="Illustrative response preferences"
+          >
             <div
               className="personalization-options"
               role="group"

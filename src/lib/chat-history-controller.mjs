@@ -11,6 +11,7 @@ import {
   applyChatHistoryPage,
   resolveChatHistoryConflict,
 } from "./chat-history-state.mjs";
+import { linkSyncSignals } from "./sync-signals.mjs";
 
 /** Durable I/O is injectable so crash, auth switch and late-response races are executable tests. */
 export function createChatHistoryController({
@@ -239,14 +240,16 @@ export function createChatHistoryController({
         await queue(async () => {
           if (dirty || state.epoch !== epoch || state.cursor !== cursor) return;
           cloudCommit = new AbortController();
+          const linked = linkSyncSignals(signal, cloudCommit.signal);
           try {
             await commit(
               await normalizeArchives(await applyChatHistoryPage(state, page)),
               "cloud",
-              AbortSignal.any([signal, cloudCommit.signal]),
+              linked.signal,
             );
             summary("syncing");
           } finally {
+            linked.dispose();
             cloudCommit = null;
           }
         });

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
-const guard = fileURLToPath(new URL("../fixtures/azure-local-network-guard.mjs", import.meta.url));
+const guard = new URL("../fixtures/azure-local-network-guard.mjs", import.meta.url).href;
 
 test("local browser preview blocks external fetch/TCP and other local ports before connecting", () => {
   const result = spawnSync(
@@ -48,4 +50,38 @@ test("offline container verification rejects tags before calling Docker", () => 
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /A cached local image ID is required/u);
+});
+
+test("the preview preloads its guard by file URL even with reserved characters in the checkout", () => {
+  const root = mkdtempSync(join(tmpdir(), "preview #100% "));
+  try {
+    for (const file of [
+      "scripts/azure/local-preview.mjs",
+      "tests/fixtures/azure-local-network-guard.mjs",
+      "tests/helpers/loopback-preview-headers.mjs",
+    ]) {
+      mkdirSync(join(root, file, ".."), { recursive: true });
+      copyFileSync(file, join(root, file));
+    }
+    mkdirSync(join(root, "dist/server"), { recursive: true });
+    writeFileSync(
+      join(root, "dist/server/index.mjs"),
+      `
+      import assert from "node:assert/strict";
+      assert.equal(process.execArgv[0], "--import");
+      assert.equal(process.execArgv[1], new URL("../../tests/fixtures/azure-local-network-guard.mjs",import.meta.url).href);
+      assert.throws(() => fetch("http://127.0.0.1:4190"), /azure_local_test_outbound_denied/);
+      console.log("verified network guard");
+    `,
+    );
+    const result = spawnSync(process.execPath, ["scripts/azure/local-preview.mjs"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 15000,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /verified network guard/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
