@@ -490,6 +490,57 @@ test("approved Chat showcase aligns cards and inherits both themes at every revi
   }
 });
 
+test("native iOS account entry excludes website marketing and checkout on phone and tablet", async ({
+  browser,
+  baseURL,
+}, testInfo) => {
+  const evidence = evidenceDirectory(testInfo.project.name);
+  for (const [width, height, name] of [
+    [390, 844, "iphone"],
+    [1024, 1366, "ipad"],
+  ] as const) {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width, height },
+      isMobile: true,
+      hasTouch: true,
+      userAgent: "Mozilla/5.0 KovaGPTNative/iOS KovaGPTApp/1.0",
+    });
+    try {
+      await context.addInitScript(() => {
+        Object.defineProperty(window, "webkit", {
+          value: { messageHandlers: { kovaNative: { postMessage: () => {} } } },
+        });
+      });
+      const page = await context.newPage();
+      await page.goto("/");
+      await expect(
+        page.getByRole("heading", { name: "Welcome to KovaGPT", exact: true }),
+      ).toBeVisible();
+      await expect(page.locator("#public-sign-in-email")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Continue with email" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Need help signing in?" })).toHaveAttribute(
+        "href",
+        "/contact-support",
+      );
+      await expect(
+        page.locator(".public-plans,.public-classroom,[data-kova-account-entry]"),
+      ).toHaveCount(0);
+      await expect(page.getByText("Use KovaGPT in your browser.")).toHaveCount(0);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(1);
+      await page.screenshot({
+        path: `${evidence}/native-${name}-account-entry.png`,
+        fullPage: true,
+      });
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test("guest navigation does not post to authenticated server functions", async ({ page }) => {
   const denied: string[] = [];
   page.on("response", (response) => {
