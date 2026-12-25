@@ -165,7 +165,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
           </div>
         </div>
       ) : (
-        <div className="mt-3 grid gap-2">
+        <div className="mt-1 grid gap-2">
           <p aria-live="polite" className="text-sm text-muted-foreground">
             {flashcards ? "Card" : "Question"} {index + 1} of {order.length}
           </p>
@@ -242,11 +242,12 @@ export function StudyCards({ block }: { block: StudyBlock }) {
                 question.options.map((option) => (
                   <label
                     key={option.value}
-                    className="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-accent sm:min-h-9"
+                    data-study-choice=""
+                    className="flex min-h-11 gap-2 rounded-lg pe-2 hover:bg-accent sm:min-h-9"
                   >
                     <input
                       type={question.kind === "multiple" ? "checkbox" : "radio"}
-                      className="shrink-0 accent-primary"
+                      className="m-0 shrink-0 accent-primary"
                       name={id}
                       value={option.value}
                       checked={

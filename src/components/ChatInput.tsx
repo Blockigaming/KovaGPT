@@ -969,16 +969,13 @@ export function ChatInput({
     return true;
   };
 
+  const conversationFull =
+    messageCount !== undefined && conversationLimitReached(userTier, messageCount);
   const triggerSubmit = () => {
     if (disabled || submittingRef.current || isStreaming || pasteOffer) return;
     if (!online) return;
     if (!value.trim() && !validAttachmentInstruction) return;
-    if (messageCount !== undefined && conversationLimitReached(userTier, messageCount)) {
-      const limitMessage = conversationLimitMessage(userTier);
-      setUploadAnnouncement(limitMessage);
-      toast.error(limitMessage);
-      return;
-    }
+    if (conversationFull) return;
     if (
       (fileSlotsUsed(attachments) > 0 || selectedToolRef.current === "image") &&
       !requireFileAccount()
@@ -1941,19 +1938,19 @@ export function ChatInput({
           type="button"
           aria-label="Create an image"
           className="kova-composer-action"
-          disabled={!isLoaded || (Boolean(user) && !onToolSelect) || disabled || isStreaming}
-          aria-pressed={selectedTool === "image"}
+          disabled={!isLoaded || disabled || isStreaming}
+          aria-haspopup="dialog"
           onClick={() => {
             closeActions();
             if (!requireFileAccount(trigger)) return;
-            chooseTool(COMPOSER_TOOLS.find((tool) => tool.id === "image")!);
+            setDrawingOpen(true);
           }}
         >
           <span className="kova-composer-image-glyph" aria-hidden="true">
             <ImageIcon />
           </span>
           <span>Create an image</span>
-          <small>Visualize anything</small>
+          <small>Draw or generate from text</small>
         </button>
         {(["docx", "pptx", "xlsx"] as const).map((format) => {
           const Icon = { docx: FileText, pptx: PanelsTopLeft, xlsx: Table2 }[format];
@@ -2058,6 +2055,7 @@ export function ChatInput({
     mode &&
     onModeChange;
   const canSubmit =
+    !conversationFull &&
     !pasteOffer &&
     !disabled &&
     online &&
@@ -2536,6 +2534,11 @@ export function ChatInput({
         personalize={homeSuggestions}
         onPick={onChange}
       />
+      {conversationFull && !isStreaming && !activeVoiceMode && (
+        <div className="spec400-conversation-limit" role="status">
+          {conversationLimitMessage(userTier)}
+        </div>
+      )}
       <div
         ref={composerAnchorRef}
         className="spec400-composer"
@@ -2562,6 +2565,19 @@ export function ChatInput({
                 <Fragment key={key}>{mediaTiles.get(key)}</Fragment>
               ))}
             </ul>
+          )}
+          {showAddMenu && selectedToolOption && ActiveToolIcon && onToolSelect && (
+            <button
+              type="button"
+              className="spec400-selected-tool"
+              disabled={disabled || isStreaming}
+              onClick={() => chooseTool(selectedToolOption)}
+              aria-label={`Remove ${selectedToolOption.label}`}
+            >
+              <ActiveToolIcon aria-hidden="true" />
+              {selectedToolOption.label}
+              <X aria-hidden="true" />
+            </button>
           )}
           <div className="spec400-input-region">
             <textarea
@@ -2640,19 +2656,6 @@ export function ChatInput({
                 <X aria-hidden="true" />
               </button>
             </div>
-          )}
-          {showAddMenu && selectedToolOption && ActiveToolIcon && onToolSelect && (
-            <button
-              type="button"
-              className="spec400-selected-tool"
-              disabled={disabled || isStreaming}
-              onClick={() => chooseTool(selectedToolOption)}
-              aria-label={`Remove ${selectedToolOption.label}`}
-            >
-              <ActiveToolIcon aria-hidden="true" />
-              {selectedToolOption.label}
-              <X aria-hidden="true" />
-            </button>
           )}
           <div aria-live="polite" className="sr-only">
             {uploadAnnouncement}
@@ -2885,7 +2888,11 @@ export function ChatInput({
                     disabled
                       ? "Messaging is unavailable"
                       : (blockedAttachmentMessage ??
-                        (!online ? "Reconnect to send" : "Send message"))
+                        (!online
+                          ? "Reconnect to send"
+                          : conversationFull
+                            ? conversationLimitMessage(userTier)
+                            : "Send message"))
                   }
                 >
                   <ArrowUp aria-hidden="true" />
@@ -3593,6 +3600,15 @@ export function ChatInput({
         open={drawingOpen}
         onOpenChange={setDrawingOpen}
         onAttach={addFiles}
+        onGenerate={
+          onToolSelect
+            ? () => {
+                setDrawingOpen(false);
+                if (selectedTool !== "image")
+                  chooseTool(COMPOSER_TOOLS.find((tool) => tool.id === "image")!);
+              }
+            : undefined
+        }
         onReturnFocus={() => ref.current?.focus()}
       />
       {signInRequest ? (

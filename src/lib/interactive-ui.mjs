@@ -745,7 +745,7 @@ const INTERACTIVE_TABLE_EXAMPLE = `table: {"version":1,"type":"table","id":"plan
 // Chat always includes exactly one interactive instruction block. Keep shared
 // chart/widget presentation here instead of repeating it in every schema block.
 const VISUAL_RESPONSE_PRESENTATION =
-  "Put concise, useful ordinary response text before the widget by default; place it between or after when clearer. Avoid filler and widget-only replies unless explicitly requested; never reveal quiz answers before checking.";
+  "Put concise, useful ordinary response text before the widget by default; place it between or after when clearer. Always include a useful sentence outside the fence, even for a single question. Explain the goal or what to do next in the user’s language. Avoid filler and widget-only replies; never reveal quiz answers before checking.";
 
 export const COMPACT_INTERACTIVE_UI_INSTRUCTIONS = `${INTELLIGENT_INTERFACE_NAME}: ${VISUAL_RESPONSE_PRESENTATION} Offer up to four relevant choices; prefer four for clarification. UI adds Other. Omit generic follow-ups and controls on complete simple answers. Use fields or tables only for needed input. Use specific titles. For quiz, practice or topic-question requests, default to one question in an action-only form with four answer choices. Other is automatic. Grade the next reply, then ask the next question. List questions only on request. Emit fenced \`\`\`kova-interactive JSON with exact version-1 shapes:
 ${INTERACTIVE_FORM_EXAMPLES}

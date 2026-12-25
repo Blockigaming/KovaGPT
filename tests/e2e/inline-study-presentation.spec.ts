@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { fixture } from "./actual-app-fixture";
+import { waitForCommittedChat } from "./chat-history-commit";
+import { revealSidebar, dismissMobileSidebar } from "./current-ui";
 import { waitForKovaHydration } from "./hydration";
 
 async function renderedColor(locator: Locator) {
@@ -89,10 +91,18 @@ for (const theme of ["light", "dark"] as const) {
       expect(choice.width).toBeGreaterThan(44);
     }
     await expect(quiz.getByText("Two pairs contain four items.")).toHaveCount(0);
-    await quiz.getByRole("radio", { name: "Three", exact: true }).check();
+    await expect(quiz).toHaveAccessibleName("Practice with pairs");
+    const group = quiz.getByRole("group", { name: "How many items are in two pairs?" });
+    const three = group.getByRole("radio", { name: "Three", exact: true });
+    await three.focus();
+    await three.press("Space");
+    await expect(three).toBeChecked();
     await quiz.getByRole("button", { name: "Check answer", exact: true }).click();
     const incorrect = quiz.getByText("Incorrect", { exact: true });
     await expect(incorrect).toBeVisible();
+    await expect(quiz.getByRole("status").filter({ hasText: "Incorrect" })).toContainText(
+      "Two pairs contain four items.",
+    );
     const red = await renderedColor(incorrect);
     expect(red[0]).toBeGreaterThan(red[1] + 40);
     expect(red[0]).toBeGreaterThan(red[2] + 30);
@@ -104,6 +114,9 @@ for (const theme of ["light", "dark"] as const) {
     await quiz.getByRole("button", { name: "Check answer", exact: true }).click();
     const correct = quiz.getByText("Correct", { exact: true });
     await expect(correct).toBeVisible();
+    await expect(quiz.getByRole("status").filter({ hasText: "Correct" })).toContainText(
+      "Adding two and two gives four.",
+    );
     const green = await renderedColor(correct);
     expect(green[1]).toBeGreaterThan(green[0] + 20);
     expect(green[1]).toBeGreaterThan(green[2] + 10);
@@ -115,5 +128,259 @@ for (const theme of ["light", "dark"] as const) {
     expect(
       await page.locator("html").evaluate((element) => element.scrollWidth - element.clientWidth),
     ).toBeLessThanOrEqual(1);
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`widget-only guidance and authored text order (${theme})`, async ({ page }, info) => {
+    test.setTimeout(120000);
+    const quiz = [
+      "```kova-interactive",
+      JSON.stringify({
+        version: 1,
+        type: "quiz",
+        id: "history",
+        title: "American History",
+        cards: [
+          {
+            front:
+              "Which 1803 purchase from France greatly expanded the territory of the United States?",
+            options: [
+              "The Oregon Country",
+              "The Louisiana Purchase",
+              "The Gadsden Purchase",
+              "The Florida Purchase",
+            ].map((label, i) => ({ label, value: "opt" + i })),
+            answer: "opt1",
+            back: "The Louisiana Purchase nearly doubled the size of the United States.",
+            hint: "Think of New Orleans.",
+          },
+        ],
+      }),
+      "```",
+    ].join("\n");
+    const plot = [
+      "```kova-chart",
+      JSON.stringify({
+        type: "bar",
+        title: "Survey results",
+        xKey: "name",
+        keys: ["value"],
+        data: [
+          { name: "A", value: 3 },
+          { name: "B", value: 6 },
+        ],
+      }),
+      "```",
+    ].join("\n");
+    await fixture(page, theme, true, true, "plus", {
+      savedMessages: [
+        { id: "prompt", role: "user", content: "Make a quiz and chart." },
+        { id: "bare-plot", role: "assistant", content: plot },
+        {
+          id: "mixed-reply",
+          role: "assistant",
+          content: [
+            "First compare the groups.",
+            plot,
+            "Now try the quiz.",
+            quiz,
+            "Review your answer.",
+          ].join("\n\n"),
+        },
+        { id: "bare-quiz", role: "assistant", content: quiz },
+      ],
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    const mixed = page.locator('[data-message-id="mixed-reply"]');
+    await expect(mixed.locator("[data-widget-intro]")).toHaveCount(0);
+    await expect(page.locator('[data-message-id="bare-plot"] [data-widget-intro]')).toContainText(
+      "2 rows",
+    );
+    const sequence = [
+      mixed.getByText("First compare the groups.", { exact: true }),
+      mixed.locator(".kova-chart-workbench"),
+      mixed.getByText("Now try the quiz.", { exact: true }),
+      mixed.locator('[data-interactive-type="quiz"]'),
+      mixed.getByText("Review your answer.", { exact: true }),
+    ];
+    for (const item of sequence) await expect(item).toBeVisible();
+    const ys = await Promise.all(
+      sequence.map((item) => item.evaluate((e) => e.getBoundingClientRect().top)),
+    );
+    expect(ys.every((y, i) => !i || y > ys[i - 1])).toBe(true);
+    const response = page.locator('[data-message-id="bare-quiz"]');
+    await expect(response.locator("[data-widget-intro]")).toContainText("Try this question");
+    const card = response.locator('[data-interactive-type="quiz"]');
+    await expect(card).toBeVisible();
+    await response.screenshot({ path: info.outputPath("american-history.png") });
+    for (const width of [
+      320, 360, 375, 390, 412, 430, 568, 667, 768, 820, 844, 1024, 1180, 1280, 1366, 1440, 1728,
+      1920,
+    ]) {
+      await page.setViewportSize({ width, height: 920 });
+      for (const forcedColors of ["none", "active"] as const)
+        for (const reducedMotion of ["reduce", "no-preference"] as const) {
+          await page.emulateMedia({ forcedColors, reducedMotion });
+          for (const scale of [1, 1.25, 1.5, 2]) {
+            const geometry = await card.evaluate(async (el, zoom) => {
+              el.style.zoom = String(zoom);
+              // Measure painted geometry after Gecko commits zoom and media changes.
+              await new Promise<void>((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+              );
+              const title = el.querySelector("h3")!.getBoundingClientRect();
+              const question = el.querySelector("legend")!.getBoundingClientRect();
+              return {
+                top: title.top - el.getBoundingClientRect().top,
+                firstLine: Array.from(
+                  el.querySelectorAll("input"),
+                  (input) =>
+                    input.getBoundingClientRect().top -
+                    input.closest("label")!.getBoundingClientRect().top,
+                ),
+                align: Array.from(el.querySelectorAll("input"), (input) =>
+                  Math.abs(input.getBoundingClientRect().left - question.left),
+                ),
+                overflow: el.scrollWidth - el.clientWidth,
+              };
+            }, scale);
+            expect(geometry.top).toBeLessThanOrEqual(21 * scale);
+            expect(geometry.align).toHaveLength(4);
+            expect(Math.max(...geometry.firstLine)).toBeLessThanOrEqual(13 * scale);
+            expect(Math.max(...geometry.align)).toBeLessThanOrEqual(1);
+            expect(geometry.overflow).toBeLessThanOrEqual(1);
+          }
+        }
+    }
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`full conversation notice fits above the composer in ${theme}`, async ({ page }, info) => {
+    await fixture(page, theme, true, true, "free", {
+      savedMessages: Array.from({ length: 60 }, (_, i) => ({
+        id: "limit-" + i,
+        role: i % 2 === 0 ? ("user" as const) : ("assistant" as const),
+        content: "Message " + i,
+      })),
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    const notice = page.locator(".spec400-conversation-limit");
+    const composer = page.locator(".spec400-composer:visible");
+    await expect(notice).toHaveRole("status");
+    await expect(notice).toHaveText(
+      "You've reached the maximum length for this conversation, but you can keep talking by starting a new chat.",
+    );
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: width < 500 ? 740 : 900 });
+      await expect(notice).toBeInViewport({ ratio: 1 });
+      await expect
+        .poll(async () => {
+          const box = await notice.boundingBox(),
+            input = await composer.boundingBox();
+          return (
+            !!box &&
+            !!input &&
+            Math.abs(box.width - input.width) < 2 &&
+            box.y + box.height <= input.y + 1 &&
+            box.x >= 0 &&
+            box.x + box.width <= width + 1
+          );
+        })
+        .toBe(true);
+      expect(
+        await notice.evaluate(
+          (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        path: info.outputPath("limit-" + width + ".png"),
+        animations: "disabled",
+      });
+    }
+    await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Unsent draft");
+    await expect(page.getByTestId("send-button")).toBeDisabled();
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`a saved generated image survives reload and a temporary quiz still works (${theme})`, async ({
+    page,
+  }) => {
+    const marker = "Saved picture from an earlier conversation";
+    const image =
+      "![generated image](data:image/png;base64," + "AAAA".repeat(95000) + ")\n" + marker;
+    await fixture(page, theme, true, true, "plus", {
+      accountHistory: true,
+      preserveStorageOnReload: true,
+      savedMessages: [
+        { id: "image-prompt", role: "user", content: "Draw a picture." },
+        { id: "image-answer", role: "assistant", content: image, requestedTool: "image" },
+      ],
+    });
+    const quiz = [
+      "```kova-interactive",
+      JSON.stringify({
+        version: 1,
+        type: "quiz",
+        id: "even-numbers",
+        title: "Even numbers",
+        cards: [
+          {
+            front: "Which number is even?",
+            options: [
+              { value: "two", label: "Two" },
+              { value: "three", label: "Three" },
+            ],
+            answer: "two",
+            back: "Two is divisible by two.",
+          },
+        ],
+      }),
+      "```",
+    ].join("\n");
+    const requests: string[] = [];
+    await page.route("**/api/chat", (route) => {
+      requests.push(route.request().postData() ?? "");
+      return route.fulfill({
+        contentType: "text/event-stream",
+        body: `data: ${JSON.stringify({ choices: [{ delta: { content: quiz } }] })}\n\ndata: [DONE]\n\n`,
+      });
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await waitForCommittedChat(page, marker);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await expect(page.locator('[data-message-id="image-answer"]')).toContainText(marker);
+    const sidebar = await revealSidebar(page);
+    await sidebar.getByRole("button", { name: "New chat", exact: true }).click();
+    if (await page.getByRole("dialog", { name: "Primary navigation", exact: true }).isVisible())
+      await dismissMobileSidebar(page);
+    await page
+      .getByRole("button", { name: "Start temporary chat", exact: true })
+      .filter({ visible: true })
+      .first()
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Start a temporary chat" });
+    await dialog.getByRole("button", { name: "Start temporary chat", exact: true }).click();
+    await page
+      .getByRole("textbox", { name: "Message KovaGPT" })
+      .fill("Make a quiz about even numbers.");
+    await page.getByRole("button", { name: "Send message" }).click();
+    const card = page.locator('[data-interactive-type="quiz"]');
+    await expect(card).toBeVisible();
+    expect(requests).toHaveLength(1);
+    expect(JSON.parse(requests[0]).temporary).toBe(true);
+    expect(requests[0]).not.toContain("data:image/png");
+    expect(requests[0]).not.toContain(marker);
+    await card.getByRole("radio", { name: "Two", exact: true }).check();
+    await card.getByRole("button", { name: "Check answer", exact: true }).click();
+    await expect(card.getByText("Correct", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry chat sync" })).toHaveCount(0);
+    await waitForCommittedChat(page, marker);
   });
 }

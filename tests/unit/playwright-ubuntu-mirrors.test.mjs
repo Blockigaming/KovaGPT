@@ -151,7 +151,7 @@ exit 0
       "python3",
       [
         "-c",
-        `import fcntl, pathlib, subprocess
+        `import fcntl, pathlib, subprocess, time
 mirrors = pathlib.Path("mirrors")
 original = "https://azure.archive.ubuntu.com/ubuntu/\\n"
 mirrors.write_text(original)
@@ -162,6 +162,28 @@ with open("lock-frontend", "w") as lock:
     if blocked.returncode == 0 or mirrors.read_text() != original:
         raise RuntimeError("Fallback raced the active package manager")
 subprocess.run(cmd, check=True, timeout=15)
+
+# Release the lock while the next install is waiting. The same invocation
+# must finish the fallback without breaking the lock or changing sources early.
+mirrors.write_text(original)
+attempts = pathlib.Path("attempts")
+with open("lock-frontend", "r+") as lock:
+    fcntl.lockf(lock, fcntl.LOCK_EX)
+    identity = pathlib.Path("lock-frontend").stat().st_ino
+    child = subprocess.Popen(cmd)
+    try:
+        deadline = time.monotonic() + 5
+        while len(attempts.read_text().splitlines()) < 4 and time.monotonic() < deadline:
+            time.sleep(0.02)
+        time.sleep(0.2)
+        if child.poll() is not None or mirrors.read_text() != original:
+            raise RuntimeError("Mirrors changed before the lock was released")
+    finally:
+        fcntl.lockf(lock, fcntl.LOCK_UN)
+    if child.wait(timeout=15) or mirrors.read_text() == original:
+        raise RuntimeError("Fallback failed after release")
+    if pathlib.Path("lock-frontend").stat().st_ino != identity:
+        raise RuntimeError("The installer replaced the package manager lock")
 `,
       ],
       {
@@ -176,7 +198,7 @@ subprocess.run(cmd, check=True, timeout=15)
     const attempts = readFileSync(join(directory, "attempts"), "utf8").trim().split("\n");
     assert.deepEqual(
       attempts,
-      Array(3).fill("--no-install playwright install --with-deps firefox"),
+      Array(5).fill("--no-install playwright install --with-deps firefox"),
     );
   } finally {
     rmSync(directory, { recursive: true, force: true });

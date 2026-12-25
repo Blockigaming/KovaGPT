@@ -1,3 +1,4 @@
+import { conversationMessageText } from "./conversation-limits.mjs";
 import { normalizeVoiceAcknowledgment } from "./voice/acknowledgment-transcript.mjs";
 import { normalizeResponseFollowups, STORED_FOLLOWUP_LIMIT } from "./response-followups.mjs";
 import {
@@ -171,7 +172,9 @@ export function normalizeChatHistory(value, ownerId) {
     messages: value.messages.map((message) => {
       if (
         !object(message) ||
-        !text(message.content, 300000) ||
+        (!text(message.content, 300000) &&
+          (!text(message.content, CHAT_HISTORY_LIMITS.snapshotBytes) ||
+            !text(conversationMessageText(message), 300000))) ||
         !["user", "assistant"].includes(message.role)
       )
         throw new Error("chat_history_invalid");

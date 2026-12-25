@@ -1,3 +1,4 @@
+import * as limits from "../../src/lib/conversation-limits.mjs";
 import * as webAudioSink from "../../src/lib/voice/webaudio-sink.mjs";
 import * as linkPreview from "../../src/lib/link-preview.mjs";
 import * as keyboardInset from "../../src/lib/composer-keyboard-inset.mjs";
@@ -156,7 +157,7 @@ function fixture(
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "@/lib/consumer-model-selection.mjs": { CONSUMER_MODELS: [] },
     "@/components/HelpSupportForm": { HelpSupportForm: "HelpSupportForm" },
-    "lucide-react": {},
+    "lucide-react": { ImagePlus: "ImagePlus" },
     "@/components/ui/ExpandViewIcon": { ExpandViewIcon: "ExpandViewIcon" },
     "@tanstack/react-router": {
       useNavigate: () => () => {
@@ -207,7 +208,7 @@ function fixture(
     modules[`@/components/${name}`] = { [name]: name };
   modules["@/components/HomeAutocompleteHost"] = { default: () => null };
   modules["@/components/ComposerPluginList"].useComposerPluginConnections = () => ({});
-  modules["@/lib/conversation-limits.mjs"] = {};
+  modules["@/lib/conversation-limits.mjs"] = limits;
   modules["@/lib/preload-conversation-view"] = {};
   for (const [module, names] of [
     ["dialog", ["Dialog", "DialogContent", "DialogHeader", "DialogTitle", "DialogDescription"]],
@@ -801,10 +802,15 @@ test("removing a file also blocks a stale Send callback and queued file analysis
   assert.match(text(f.nodes()), /Attach a text file/);
 });
 
-test("image selection toggles off", async () => {
+test("image creation opens the canvas before optional text generation", async () => {
   const f = fixture({}, { isLoaded: true, user: { id: "owner-a" } });
   await f.click("Create an image");
-  await f.click("Create an image");
+  assert.equal(f.drawing().open, true);
+  assert.deepEqual(f.toolChanges, []);
+  f.drawing().onGenerate();
+  await f.flush();
+  assert.equal(f.drawing().open, false);
+  await f.click("Remove Create Image");
   assert.deepEqual(f.toolChanges, ["image", null]);
   await f.click("Send message");
   assert.deepEqual(f.submittedTools, [null]);
@@ -858,4 +864,26 @@ test("stale drawing openers cannot act for a replacement account", async () => {
   assert.equal(f.drawing().open, false);
   await f.click("Drawing");
   assert.equal(f.drawing().open, true);
+});
+
+test("full conversations show one persistent notice, block sending and recover on new chat", async () => {
+  for (const [userTier, limit] of Object.entries(limits.CONVERSATION_MESSAGE_LIMITS)) {
+    const f = fixture(
+      { userTier, messageCount: limit - 1 },
+      { isLoaded: true, user: { id: "owner-a" } },
+    );
+    const notices = () =>
+      f.nodes().filter((node) => node.props?.className === "spec400-conversation-limit");
+    assert.equal(notices().length, 0);
+    await f.update({ messageCount: limit, isStreaming: true });
+    assert.equal(notices().length, 0);
+    await f.update({ isStreaming: false });
+    assert.equal(notices().length, 1);
+    assert.equal(f.button("Send message").disabled, true);
+    await f.click("Send message");
+    assert.equal(f.submissions.length, 0);
+    await f.update({ messageCount: 0 });
+    assert.equal(notices().length, 0);
+    assert.equal(f.button("Send message").disabled, false);
+  }
 });

@@ -6,6 +6,26 @@
   margin-inline: auto;
   padding: 0 0 max(12px, env(safe-area-inset-bottom));
 }
+.spec400-conversation-limit {
+  box-sizing: border-box;
+  width: 100%;
+  flex: none;
+  margin: 0 0 8px;
+  padding: 22px 24px;
+  border-radius: var(--kova-radius-composer, 26px);
+  background: var(--composer-background, var(--surface-secondary));
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+@container chat-composer (width < 34rem) {
+  .spec400-conversation-limit {
+    padding: 12px 16px;
+    border-radius: 20px;
+  }
+}
 .spec400-composer {
   --composer-action-inset: 12px;
   --composer-action-size: 36px;
@@ -332,6 +352,22 @@
 .spec400-context-count {
   min-width: 16px;
   font-variant-numeric: tabular-nums;
+}
+.spec400-chat-input
+  .spec400-composer:has(.spec400-selected-tool, .spec400-attachment-chip[data-kind="image"]) {
+  min-height: 0;
+  row-gap: 8px;
+  .spec400-composer-media {
+    margin-bottom: 0;
+  }
+  .spec400-composer-content {
+    row-gap: 8px;
+  }
+
+  .spec400-input-region {
+    min-height: 26px;
+    flex-grow: 0;
+  }
 }
 .spec400-selected-tool {
   display: inline-flex;
@@ -2357,5 +2393,41 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   }
   .kova-desktop-recent-work.spec400-recent-work time {
     white-space: nowrap;
+  }
+}
+
+/* Markdown heading/paragraph rhythm must not add padding inside native controls. */
+.prose-chat [data-interactive-type] > h3,
+.prose-chat [data-interactive-type] > header > h3,
+.prose-chat [data-interactive-type] p[aria-live="polite"] {
+  margin-block: 0;
+}
+.prose-chat [data-interactive-type] legend {
+  padding-inline: 0;
+}
+.prose-chat [data-interactive-type="quiz"] input[type="radio"]:not(:checked) {
+  border-color: var(--muted-foreground);
+}
+.prose-chat [data-interactive-type="quiz"] button {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Keep the first line aligned even under the coarse-pointer label rule. */
+.prose-chat [data-interactive-type] label[data-study-choice] {
+  align-items: flex-start;
+  line-height: 1.5rem;
+  padding-block: 0.5rem;
+}
+.prose-chat [data-study-choice] > input {
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0.25rem 0 0;
+}
+@media (min-width: 640px) {
+  .prose-chat [data-interactive-type] label[data-study-choice] {
+    padding-block: 0.25rem;
   }
 }
