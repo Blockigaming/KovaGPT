@@ -66,7 +66,7 @@ param minReplicas int = 0
 @description('Maximum web replicas for staging cost containment.')
 @minValue(1)
 @maxValue(4)
-param maxReplicas int = 2
+param maxReplicas int = 1
 
 @description('Log Analytics retention in days.')
 @minValue(30)
@@ -265,8 +265,8 @@ resource webApp 'Microsoft.App/containerApps@2025-01-01' = {
           name: 'web'
           image: imageReference
           resources: {
-            cpu: json('0.5')
-            memory: '1Gi'
+            cpu: json('0.25')
+            memory: '0.5Gi'
           }
           env: [
             {

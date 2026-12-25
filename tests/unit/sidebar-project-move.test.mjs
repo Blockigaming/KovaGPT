@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { completeProjectChatMove } from "../../src/lib/project-chat-move.mjs";
+import { completeProjectChatMove, reconcileMovedChat } from "../../src/lib/project-chat-move.mjs";
 const source = { id: "chat", updatedAt: 1, messages: [{ role: "user", content: "Project notes" }] };
 function fixture(options = {}) {
   let active = [source, { id: "other" }],
@@ -53,4 +53,29 @@ test("changed chats, archive failures and account changes retain the source", as
   changed.edit();
   assert.equal(await changed.run(), false);
   assert.equal(changed.calls.length, 0);
+});
+
+test("a completed move removes a refreshed copy only for the original principal and revision", () => {
+  const original = { ...source, title: "Original", createdAt: 1 };
+  const copy = structuredClone(original);
+  const newer = { ...copy, updatedAt: 2 };
+  const edited = { ...copy, messages: [{ role: "user", content: "Edited" }] };
+  const renamed = { ...copy, title: "Renamed" };
+  const pinned = { ...copy, pinned: true, pinnedAt: 10 };
+  const other = { ...copy, id: "unrelated" };
+  for (const [principal, item, removed] of [
+    ["owner", copy, true],
+    ["owner", original, true],
+    ["owner", newer, false],
+    ["owner", edited, false],
+    ["owner", renamed, false],
+    ["owner", pinned, false],
+    ["another owner", copy, false],
+  ]) {
+    const before = { principal, items: [item, other] };
+    const state = reconcileMovedChat(before, "owner", original);
+    assert.deepEqual(state.items, removed ? [other] : [item, other]);
+    if (!removed) assert.equal(state, before);
+    assert.equal(reconcileMovedChat(state, "owner", original), state);
+  }
 });

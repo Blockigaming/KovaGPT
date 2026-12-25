@@ -147,6 +147,7 @@ test("failed sync notices require a resolved account and never mount failed runt
     },
     "@/components/auth/ClerkSafe": { useUser: () => auth },
     "@/lib/sync-module-loader.mjs": { createSyncModuleLoader: () => loader },
+    "@/lib/after-first-paint.mjs": { afterFirstPaint: () => () => {} },
   });
   const notice = (component) => {
     const node = component();
