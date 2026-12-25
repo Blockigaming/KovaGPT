@@ -315,8 +315,12 @@ test("selected project stays removable through resource row and keyboard changes
       );
       await expect(control).toBeInViewport({ ratio: 1 });
     }
-    await removeProject.click();
+    // Hold through a layout frame so blur-driven movement cannot hide a missed click.
+    await removeProject.click({ delay: 150 });
     await expect(removeProject).toHaveCount(0);
+    await expect(input).toBeFocused();
+    await expect(page.locator(".kova-assistant")).toHaveAttribute("data-keyboard-open", "true");
+    await expect(attachment).toBeVisible();
     await expect(input).toHaveValue("Keep this project draft");
     await page.evaluate(({ height, offsetTop }) => {
       const visual = window.visualViewport!;
