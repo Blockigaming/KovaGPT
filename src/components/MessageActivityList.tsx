@@ -58,7 +58,10 @@ export function renderActivityRow(activity: Activity, nested: boolean, key: stri
       ? Math.min(1, activity.count / activity.total)
       : null;
   const meta = [
-    progress === null && typeof activity.count === "number"
+    // A label like "Searched 4 sources" already says the count, so a bare "4" beside it reads as noise.
+    progress === null &&
+    typeof activity.count === "number" &&
+    !new RegExp(`(^|\\D)${activity.count}(\\D|$)`, "u").test(activity.label)
       ? activity.count.toLocaleString()
       : null,
     typeof activity.durationMs === "number" && activity.status !== "running"

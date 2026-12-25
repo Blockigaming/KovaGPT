@@ -1182,9 +1182,9 @@ function ScheduledTasksPage() {
                           </button>
                           <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-1.5 mt-1">
                             <Clock className="w-3.5 h-3.5" />
-                            {t.next_run_at
+                            {t.next_run_at && new Date(t.next_run_at).getTime() > Date.now()
                               ? `Next ${formatDisplayDateTime(t.next_run_at, timeFormat)}`
-                              : `Originally ${formatDisplayDateTime(t.run_at, timeFormat)}`}{" "}
+                              : `Originally ${formatDisplayDateTime(t.next_run_at ?? t.run_at, timeFormat)}`}{" "}
                             ·{" "}
                             {t.trigger_mode === "event"
                               ? "Matching connected events"
