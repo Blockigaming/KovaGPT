@@ -420,6 +420,7 @@ test("unconfigured finance and health stay disabled and never fetch private data
   await expect(chooser.getByText("Requires iPhone app", { exact: true })).toBeVisible();
   await expect(chooser.getByText("Requires Android app", { exact: true })).toBeVisible();
   await expect(chooser.getByText("WHOOP", { exact: true })).toHaveCount(0);
+  await expect(chooser.getByText(/Turn on Apple Health sharing in the WHOOP app/u)).toBeVisible();
   await expect(page.getByRole("button", { name: "Connect Oura", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Connect WHOOP", exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => (window as StateWindow).operations)).toEqual([]);
