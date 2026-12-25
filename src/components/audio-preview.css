@@ -111,3 +111,27 @@
     display: none;
   }
 }
+.audio-draft output {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.audio-draft input[type="range"] {
+  flex: 1;
+  appearance: auto;
+  height: 24px;
+  cursor: pointer;
+}
+.audio-row button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.audio-studio button.audio-go:disabled {
+  opacity: 1;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.audio-draft textarea::placeholder {
+  color: currentColor;
+  opacity: 0.7;
+}

@@ -28,7 +28,22 @@ for (const theme of ["light", "dark"] as const)
     await click("Create audio");
     const slider = page.getByRole("slider", { name: "Music length" });
     await expect(slider).toHaveValue("90");
+    const duration = page.locator(".audio-draft output");
+    await expect(duration).toHaveText("1:30");
+    const checkDuration = async () => {
+      expect(
+        await duration.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth;
+        }),
+      ).toBe(true);
+      await expect(slider).toBeInViewport({ ratio: 1 });
+    };
+    await checkDuration();
     await slider.press("End");
+    await expect(duration).toHaveText("5:00");
+    await checkDuration();
     await expect(slider).toHaveValue("300");
     await page.getByLabel("Describe audio").fill("Quiet piano");
     await click("Create");
