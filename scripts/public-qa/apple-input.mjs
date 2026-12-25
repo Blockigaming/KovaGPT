@@ -16,7 +16,7 @@ export function appleDestination(target, udid) {
   return "platform=iOS Simulator,id=" + udid;
 }
 
-export function channel() {
+export function channel({ heartbeatMs = 0 } = {}) {
   const path = "/__kova_" + randomUUID();
   let receiver = Promise.withResolvers(),
     response;
@@ -37,6 +37,16 @@ export function channel() {
       chunks.push(data);
     }
     res.setHeader("Cache-Control", "no-store");
+    // XCTest waits for the next gesture while Safari loads and measures
+    // the page. JSON permits leading whitespace. Keep the HTTP read alive
+    // without issuing a gesture or fabricating an acknowledgement.
+    if (heartbeatMs) {
+      const timer = setInterval(() => {
+        if (!res.destroyed && !res.writableEnded) res.write(" ");
+      }, heartbeatMs);
+      timer.unref();
+      res.once("close", () => clearInterval(timer));
+    }
     response = res;
     receiver.resolve(Buffer.concat(chunks));
   }
@@ -113,7 +123,7 @@ export async function appleInput(target) {
   assert.equal(process.env.GITHUB_ACTIONS, "true");
   assert.equal(process.env.RUNNER_ENVIRONMENT, "github-hosted");
   const destination = appleDestination(target, process.env.SIM_UDID);
-  const wire = channel();
+  const wire = channel({ heartbeatMs: 15_000 });
   const server = createServer((req, res) => {
     // Only XCTest can use this channel. Browser requests belong on 4189.
     if (req.headers.origin || req.headers["content-type"] !== "application/octet-stream")

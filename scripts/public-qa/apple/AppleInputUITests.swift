@@ -15,6 +15,9 @@ final class AppleInputUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "com.apple.Safari")
         #else
         let app = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        // Finish launching the browser before starting the command channel.
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "Safari did not start")
         #endif
         var reply = Data("ready".utf8)
         while true {

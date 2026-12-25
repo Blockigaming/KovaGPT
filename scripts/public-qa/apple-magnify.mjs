@@ -2,13 +2,16 @@
 // Safari's own UI. Run a single XCTest process per shard, and measure each
 // resulting frame from the actual application document in the active tab.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "node:http";
 import { appleInput, channel } from "./apple-input.mjs";
 import { skipSelector, verifiedTap } from "./native-browser.mjs";
 import { routes } from "./matrix.mjs";
 import { inspectArtwork } from "./artwork.mjs";
 
+const run = promisify(execFile);
 const origin = "http://127.0.0.1:4189";
 const preview = "http://127.0.0.1:4192";
 const pages = new Set(routes.map((route) => route.split("#")[0]));
@@ -113,6 +116,25 @@ export async function appleControlTap(target, evaluate, ui, selector) {
   );
 }
 
+// A load event can precede Safari foregrounding the newly opened tab.
+// Wait only during navigation. Recheck immediately before every gesture.
+export async function requireActivePreview(evaluate, url, wait = delay) {
+  for (let attempt = 0; ; attempt++) {
+    const ready = await evaluate((expected) => {
+      if (
+        location.origin !== "http://127.0.0.1:4189" ||
+        window.top !== window ||
+        (expected && location.href !== expected)
+      )
+        throw Error("Unexpected Safari document");
+      return document.visibilityState === "visible" && document.hasFocus();
+    }, url);
+    if (ready === true) return;
+    if (!url || attempt >= 100) throw Error("The preview is not the active Safari tab");
+    await wait(100);
+  }
+}
+
 export async function zoomBrowser(target, ui, open, fetchPage = fetch) {
   const wire = channel();
   const server = createServer((req, res) =>
@@ -137,18 +159,7 @@ export async function zoomBrowser(target, ui, open, fetchPage = fetch) {
     assert.ok(!result.url, "Unexpected navigation during native zoom");
     return result.value;
   };
-  const active = async () =>
-    assert.equal(
-      await evaluate(
-        () =>
-          location.origin === "http://127.0.0.1:4189" &&
-          window.top === window &&
-          document.visibilityState === "visible" &&
-          document.hasFocus(),
-      ),
-      true,
-      "The preview is not the active Safari tab",
-    );
+  const active = () => requireActivePreview(evaluate);
   return {
     identity: { requested: { browserName: "safari", target } },
     get fatalSession() {
@@ -161,7 +172,7 @@ export async function zoomBrowser(target, ui, open, fetchPage = fetch) {
       else await open(url);
       assert.equal((await read()).url, url);
       connected = true;
-      await active();
+      await requireActivePreview(evaluate, url);
     },
     evaluate,
     inspectImages: () => evaluate(inspectArtwork),
@@ -197,8 +208,10 @@ export async function appleZoom(target) {
   const ui = await appleInput(target);
   try {
     return await zoomBrowser(target, ui, (url) => {
-      if (target === "Mac") execFileSync("/usr/bin/open", ["-b", "com.apple.Safari", url]);
-      else execFileSync("/usr/bin/xcrun", ["simctl", "openurl", process.env.SIM_UDID, url]);
+      // Keep both loopback servers responsive while the OS opens the URL.
+      const options = { timeout: 90_000, killSignal: "SIGKILL" };
+      if (target === "Mac") return run("/usr/bin/open", ["-b", "com.apple.Safari", url], options);
+      return run("/usr/bin/xcrun", ["simctl", "openurl", process.env.SIM_UDID, url], options);
     });
   } catch (error) {
     await ui.close();

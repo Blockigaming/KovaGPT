@@ -39,7 +39,11 @@ boot_simulator() {
   hub="$xcode_contents/Applications/DeviceHub.app"
   test -d "$hub"
   open -a "$hub" "devices://manage/select?id=$SIM_UDID"
-  xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari
+  # Magnification uses XCTest to activate Safari after the runner starts.
+  # Do not block the boot process on a second cold application launch.
+  if [[ "${KOVA_NATIVE_MAGNIFY:-}" != true ]]; then
+    xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari
+  fi
 }
 
 # Child of the zoom driver. The parent owns the preview and shutdown trap.

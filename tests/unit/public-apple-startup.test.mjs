@@ -103,3 +103,73 @@ test("a simulator boot failure prevents the XCTest launch", async () => {
   await assert.rejects(run, /boot failed/);
   assert.equal(launches, 1);
 });
+
+test("Safari waits for foreground only on navigation and never accepts a background gesture", async () => {
+  const { requireActivePreview } = await import("../../scripts/public-qa/apple-magnify.mjs");
+  const url = "http://127.0.0.1:4189/terms";
+  let attempts = 0;
+  const wait = async () => {};
+  await requireActivePreview(
+    async (fn, expected) => {
+      assert.equal(expected, url);
+      return ++attempts === 3;
+    },
+    url,
+    wait,
+  );
+  assert.equal(attempts, 3);
+  await assert.rejects(
+    requireActivePreview(async () => false, url, wait),
+    /active Safari tab/,
+  );
+  await assert.rejects(
+    requireActivePreview(
+      async () => false,
+      undefined,
+      () => assert.fail("gesture waited"),
+    ),
+    /active Safari tab/,
+  );
+  await assert.rejects(
+    requireActivePreview(
+      async () => {
+        throw Error("wrong tab");
+      },
+      url,
+      () => assert.fail("retried wrong tab"),
+    ),
+    /wrong tab/,
+  );
+});
+
+test("XCTest heartbeat keeps a pending request open without sending a command or an acknowledgement", async () => {
+  const { createServer } = await import("node:http");
+  const { once } = await import("node:events");
+  const wire = channel({ heartbeatMs: 10 });
+  const server = createServer((req, res) => wire.post(req, res).catch(wire.fail));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const pending = fetch("http://127.0.0.1:" + server.address().port + wire.path, {
+      method: "POST",
+      body: "ready",
+    });
+    assert.equal((await wire.read(2000)).toString(), "ready");
+    const res = await pending;
+    const reader = res.body.getReader();
+    const first = await reader.read();
+    assert.match(Buffer.from(first.value).toString(), /^ +$/);
+    wire.reply(JSON.stringify({ operation: "image" }));
+    const chunks = [first.value];
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+    }
+    assert.deepEqual(JSON.parse(Buffer.concat(chunks).toString()), { operation: "image" });
+    await assert.rejects(wire.read(20, "image"), /acknowledgement for image/);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});
