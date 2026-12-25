@@ -70,6 +70,8 @@
     "release:tanstack": "node scripts/release/tanstack-family.mjs",
     "release:candidate": "node scripts/release/release-candidate.mjs",
     "release:smoke:authenticated": "node scripts/release/authenticated-smoke.mjs --dry-run",
+    "release:integration:production:dry": "node scripts/release/production-integration-readonly.mjs --dry-run",
+    "release:integration:production": "node scripts/release/production-integration-readonly.mjs --execute",
     "test:e2e:shard": "playwright test --reporter=blob",
     "release:db:references": "node scripts/release/database-references.mjs",
     "release:launch-report": "node scripts/release/launch-report.mjs",
@@ -91,7 +93,8 @@
     "public:render": "node scripts/publication/render.mjs",
     "public:test": "node --test tests/unit/publication-contract.test.mjs tests/unit/capability-truth.test.mjs tests/unit/public-foundation.test.mjs",
     "audit:dependencies": "node scripts/security/dependency-audit.mjs",
-    "prebuild": "node scripts/security/verify-picomatch.mjs",
+    "prebuild": "node scripts/security/verify-picomatch.mjs && node scripts/prepare-segmentation-model.mjs",
+    "predev": "node scripts/prepare-segmentation-model.mjs",
     "prebuild:dev": "node scripts/security/verify-picomatch.mjs"
   },
   "dependencies": {
@@ -143,6 +146,7 @@
     "maplibre-gl": "^6.9.1",
     "mermaid": "12.3.0",
     "nitro": "3.0.260610-beta",
+    "onnxruntime-web": "1.31.1",
     "openai": "7.30.0",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.3.289",
@@ -203,6 +207,7 @@
     }
   },
   "overrides": {
+    "domutils": "4.1.0",
     "nanoid": "3.3.18",
     "undici": "8.12.2",
     "fast-uri": "3.1.9",

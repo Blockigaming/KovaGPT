@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
@@ -75,7 +75,7 @@ function worker({
         return { processed: 0 };
       },
     },
-    "node:crypto": { randomUUID },
+    "node:crypto": { createHash, randomUUID },
     "@/integrations/supabase/client.server": { supabaseAdmin: { rpc } },
     "@/lib/ai/provider.server": {
       AiProviderError: ProviderError,

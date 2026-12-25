@@ -11,7 +11,8 @@ jobs:
       github.repository == 'Blockigaming/KovaGPT' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.base.ref == 'main' &&
-      github.event.label.name == 'build-staging-image'
+      (github.event.label.name == 'build-staging-image' ||
+       (github.event.pull_request.number == 800 && github.event.label.name == 'build-staging-dual'))
     environment: staging
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -36,6 +37,8 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY }}
           VITE_KOVA_AUTH_MODE: "supabase"
+          BUILD_LABEL: ${{ github.event.label.name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           staging_url="$VITE_SUPABASE_URL"
@@ -53,11 +56,24 @@ jobs:
             exit 1
           fi
 
+          if [[ "${BUILD_LABEL:-}" == "build-staging-dual" ]]; then
+            test "${PR_NUMBER:-}" = 800
+            test "$staging_project_ref" = oztdrjtdglkizlewnulh
+            export VITE_KOVA_AUTH_MODE=dual
+          fi
+
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           source_tree="$(git rev-parse 'HEAD^{tree}')"
           context="$RUNNER_TEMP/kova-staging-source"
           scripts/azure/prepare-verified-build-context.sh "$context"
           image="$IMAGE_REPOSITORY:staging-$SOURCE_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # Public pulls must not inherit a runner's Docker Hub login.
+          umask 077
+          DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/kova-staging-public-docker.XXXXXX")"
+          export DOCKER_CONFIG
+          unset DOCKER_AUTH_CONFIG
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s\n' '{"auths":{"https://index.docker.io/v1/":{}}}' > "$DOCKER_CONFIG/config.json"
           docker build --platform linux/amd64 --tag "$image" \
             --label com.kovagpt.image.environment=staging \
             --build-arg KOVA_SOURCE_CONTEXT=git-archive \
@@ -76,6 +92,7 @@ jobs:
           docker run --rm -i --network none \
             --mount "type=bind,src=$context/scripts/post-deploy-smoke.mjs,dst=/app/staging-smoke.mjs,readonly" \
             --env KOVA_EXPECTED_SHA="$SOURCE_SHA" \
+            --env KOVA_AUTH_MODE="$VITE_KOVA_AUTH_MODE" \
             --env AZURE_ENVIRONMENT=staging \
             --env AI_GENERATION_ENABLED=false \
             --env KOVA_GENERATION_DISABLED=true \
@@ -83,6 +100,7 @@ jobs:
           export HOST=127.0.0.1 PORT=3000 KOVA_SMOKE_BASE_URL=http://127.0.0.1:3000
           export KOVA_EXPECTED_SUPABASE_URL="$(node -p "require(\"./dist/browser-config-provenance.json\").supabaseUrl")"
           export KOVA_EXPECTED_SUPABASE_PUBLISHABLE_KEY_SHA256="$(node -p "require(\"./dist/browser-config-provenance.json\").publishableKeySha256")"
+          test "$(node -p 'require("./dist/browser-config-provenance.json").authMode')" = "$KOVA_AUTH_MODE"
           node dist/server/index.mjs > /tmp/staging-container.log 2>&1 &
           server_pid=$!
           trap "kill $server_pid 2>/dev/null || true" EXIT

@@ -46,7 +46,7 @@ function load(file, modules) {
   );
   return exports;
 }
-function fixture(tier = "plus") {
+function fixture(tier = "plus", enterprise = false) {
   const calls = [];
   let entitlement = true,
     confirmed = true;
@@ -57,16 +57,20 @@ function fixture(tier = "plus") {
     runnerBuild: "a".repeat(40),
     revision: 3,
     status: "paused",
+    ...(enterprise ? { request: { organizationId: crypto.randomUUID() } } : {}),
   };
   const db = {
     rpc(name, input) {
       calls.push({ name, input });
       return {
         abortSignal: async () => ({
-          data:
-            name === "finish_work_browser_owner"
-              ? true
-              : { sessionId, runId, sequence: 2, expiresAt: Date.now() + 60000 },
+          data: [
+            "finish_work_browser_owner",
+            "finish_enterprise_work_browser_owner",
+            "check_enterprise_work_browser_owner",
+          ].includes(name)
+            ? true
+            : { sessionId, runId, sequence: 2, expiresAt: Date.now() + 60000 },
           error: null,
         }),
       };
@@ -80,6 +84,7 @@ function fixture(tier = "plus") {
   };
   const server = load("src/lib/work-browser.server.ts", {
     "@/lib/api-auth.server": { getCallerTier: async () => tier },
+    "@/lib/enterprise-feature-metering.server": { readEnterpriseExecutionScope: async () => ({}) },
     "@/lib/work-execution.server": {
       getWorkExecution: async (_, id) => {
         calls.push({ name: "getRun" });
@@ -272,11 +277,30 @@ test("Free cannot list or control Cloud browser; verified owner may still close 
     ).status,
     403,
   );
-  assert.equal(f.calls.length, 0);
+  assert.ok(f.calls.every((call) => call.name === "getRun"));
   assert.equal(
     (await f.route.handleWorkBrowser(f.request({ ...f.input, operation: "close" }))).status,
     200,
   );
+});
+
+test("Enterprise owner browser uses organization allowance and settles measured duration", async () => {
+  const f = fixture("free", true);
+  const response = await f.route.handleWorkBrowser(f.request());
+  assert.equal(response.status, 200);
+  const names = f.calls.map((call) => call.name);
+  assert.ok(names.indexOf("admit_enterprise_work_browser_owner") < names.indexOf("transport"));
+  assert.ok(names.indexOf("check_enterprise_work_browser_owner") < names.indexOf("transport"));
+  const receipt = f.calls.find((call) => call.name === "finish_enterprise_work_browser_owner");
+  assert.equal(receipt.input.p_seconds, 1);
+  assert.equal(names.at(-1), "check_enterprise_work_browser_owner");
+  f.calls.length = 0;
+  f.loseEntitlement();
+  assert.equal(
+    (await f.route.handleWorkBrowser(f.request({ ...f.input, operation: "close" }))).status,
+    200,
+  );
+  assert.ok(!f.calls.some((call) => call.name.includes("enterprise")));
 });
 
 test("saved blocks stop an old runner before admission while session close remains available", async () => {

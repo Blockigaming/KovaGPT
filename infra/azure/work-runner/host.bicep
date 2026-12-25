@@ -35,13 +35,18 @@ param runnerSigningKey string
 @minLength(16)
 param providerKey string
 
+@secure()
+@description('Optional dedicated Enterprise provider credential; never reuse the personal provider key.')
+@maxLength(4096)
+param enterpriseProviderKey string = ''
+
 var tags = {
   application: 'KovaGPT'
   purpose: 'isolated-work-browser'
   ownerScope: 'work-host-540'
 }
-var secretNames = ['runner-token', 'runner-signing-key', 'provider-key']
-var secretValues = [runnerToken, runnerSigningKey, providerKey]
+var secretNames = concat(['runner-token', 'runner-signing-key', 'provider-key'], empty(enterpriseProviderKey) ? [] : ['enterprise-provider-key'])
+var secretValues = concat([runnerToken, runnerSigningKey, providerKey], empty(enterpriseProviderKey) ? [] : [enterpriseProviderKey])
 
 resource publicIp 'Microsoft.Network/publicIPAddresses@2024-05-01' = {
   name: '${namePrefix}-ip'

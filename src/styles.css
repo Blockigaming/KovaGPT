@@ -839,6 +839,12 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* The full-height chat scrolls inside its own panes. A document scrollbar
+   during chat restoration can switch WebKit across the sidebar breakpoint. */
+html:has(.kova-assistant[data-ui="modern"]) {
+  overflow: hidden;
+}
+
 /* Consistent card shadow */
 .card,
 [data-slot="card"],

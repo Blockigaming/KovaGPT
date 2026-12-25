@@ -158,8 +158,20 @@ export function parseTaskPayload(value, partial = false) {
     "triggerMode",
     "contextRefs",
     "eventTriggers",
+    "organizationId",
   ]);
   const result = {};
+  if (value.organizationId !== undefined) {
+    if (
+      partial ||
+      typeof value.organizationId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        value.organizationId,
+      )
+    )
+      fail();
+    result.organizationId = value.organizationId;
+  }
   for (const key of ["title", "prompt"])
     if (!partial || value[key] !== undefined)
       result[key] = text(value[key], key === "title" ? 200 : 4000);

@@ -4,6 +4,8 @@ import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
 
+import { stagingCheckoutConfiguration } from "../../src/lib/staging-checkout.mjs";
+
 const source = await readFile("src/utils/payments.functions.ts", "utf8");
 const compiled = ts.transpileModule(
   source.replace(/^import[\s\S]*?;\n/gmu, "").replace(/^export /gmu, ""),
@@ -27,6 +29,7 @@ function fixture({ apple = true, error = false } = {}) {
     },
   };
   const context = {
+    stagingCheckoutConfiguration,
     process: { env: {} },
     URL,
     Date,

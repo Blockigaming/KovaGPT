@@ -270,6 +270,8 @@ test("reviewed forward extensions reject changed exception bodies despite update
     "20261020183948_account_email_notifications.sql",
     "20261020195253_account_email_all_enabled_defaults.sql",
     "20261021130544_production_owned_email_worker.sql",
+    "20261124102000_enterprise_workspace.sql",
+    "20261124103000_enterprise_usage_policy.sql",
   ];
   for (const filename of filenames) {
     const current = structuredClone(source);

@@ -15,11 +15,11 @@ test("each browser group runs on a fresh runner without reducing coverage", () =
   assert.match(browser, /fail-fast: false/);
   assert.match(
     browser,
-    /^    timeout-minutes: \$\{\{ \(startsWith\(matrix\.id, 'tablet'\) \|\| startsWith\(matrix\.id, 'phone-'\)\) && 105 \|\| 90 \}\}$/m,
+    /^    timeout-minutes: \$\{\{ \(startsWith\(matrix\.id, 'tablet'\) \|\| startsWith\(matrix\.id, 'phone'\)\) && 105 \|\| 90 \}\}$/m,
   );
   assert.match(
     browser,
-    /^        timeout-minutes: \$\{\{ \(startsWith\(matrix\.id, 'tablet'\) \|\| startsWith\(matrix\.id, 'phone-'\)\) && 60 \|\| 45 \}\}$/m,
+    /^        timeout-minutes: \$\{\{ \(startsWith\(matrix\.id, 'tablet'\) \|\| startsWith\(matrix\.id, 'phone'\)\) && 60 \|\| 45 \}\}$/m,
   );
 
   const phones = [

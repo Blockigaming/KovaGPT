@@ -12,6 +12,10 @@ export async function publishVerifiedWorkOutputs(
   run: WorkRun,
   receipt: RunnerReceipt,
 ) {
+  if (run.request.organizationId) {
+    const { publishEnterpriseWorkOutputs } = await import("@/lib/enterprise-work-output.server");
+    return publishEnterpriseWorkOutputs(caller, run, receipt);
+  }
   const adapter = configuredWorkRunnerAdapter();
   const repository = createWorkExecutionRepository(caller);
   const db = workExecutionDatabase(caller.supabaseAdmin);

@@ -143,6 +143,8 @@ test("named fences are files; unclosed ones are still being written", () => {
   assert.equal(summarizeCreatedFiles(files), "Created a file");
   assert.equal(summarizeCreatedFiles([]), null);
   assert.equal(fenceFilename('md filename="../../etc/passwd"'), "passwd");
+  assert.equal(fenceFilename('md filename=".."'), "output.txt");
+  assert.equal(fenceFilename(`ts filename="${"a".repeat(200)}.ts"`), `${"a".repeat(157)}.ts`);
   assert.equal(describeFile("notes.md", "markdown", "# Hi").category, "Document");
 });
 
@@ -176,4 +178,54 @@ test("named PDF fences are document outputs, including an empty blank page", () 
   assert.equal(file.content, "");
   assert.equal(file.complete, true);
   assert.equal(extractResponseFiles('~~~pdf filename="unfinished.pdf"\ntext')[0].complete, false);
+});
+
+test("generic named code files use the requested topic and retain their source and extension", () => {
+  const [file] = extractResponseFiles(
+    '```elixir filename="output.exs"\nIO.puts("Tax estimate")\n```',
+    "Create a tax estimator in Elixir",
+  );
+  assert.equal(file.name, "tax-estimator-in-elixir.exs");
+  assert.equal(file.language, "elixir");
+  assert.equal(file.content, 'IO.puts("Tax estimate")');
+  assert.equal(
+    describeFile("lib.exs", "elixir", file.content, true, "Create a tax estimator").name,
+    "lib.exs",
+  );
+  assert.equal(describeFile("example.html", "html", "").preview, false);
+});
+
+test("named source files infer conventional, uncommon and custom languages independently of fences", () => {
+  const samples = [
+    ["Dockerfile", "dockerfile"],
+    [".gitignore", "gitignore"],
+    [".env.example", "dotenv"],
+    ["CMakeLists.txt", "cmake"],
+    ["transform.fs", "fsharp"],
+    ["filter.unknownformat", "unknownformat"],
+  ];
+  for (const [name, language] of samples) {
+    const [file] = extractResponseFiles(`\`\`\`text filename="${name}"\nsource line\n\`\`\``);
+    assert.equal(file.name, name);
+    assert.equal(file.language, language);
+    assert.equal(file.content, "source line");
+  }
+});
+
+test("named Office sources preserve the real document type and separate from inline widget metadata", () => {
+  const files = extractResponseFiles(
+    [
+      '~~~docx filename="field-notes.docx"',
+      "# Field notes",
+      "~~~",
+      '~~~kova-ui filename="untrusted.html"',
+      "widget data",
+      "~~~",
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    files.map(({ name, language, preview }) => [name, language, preview]),
+    [["field-notes.docx", "docx", true]],
+  );
+  assert.match(files[0].mime, /wordprocessingml/);
 });

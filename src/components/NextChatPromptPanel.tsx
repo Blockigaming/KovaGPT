@@ -1,3 +1,4 @@
+import { ArrowUp, X } from "lucide-react";
 import type { MouseEventHandler } from "react";
 import { Button } from "@/components/ui/button";
 import type { NextPrompt } from "@/lib/chat-send-next";
@@ -9,6 +10,7 @@ export default function NextChatPromptPanel({
   onCancel,
   onEdit,
   onOpenOriginal,
+  onSendNow,
 }: {
   visibleNextPrompt: NextPrompt;
   nextPromptInCurrentChat: boolean;
@@ -16,7 +18,54 @@ export default function NextChatPromptPanel({
   onCancel: MouseEventHandler<HTMLButtonElement>;
   onEdit: () => void;
   onOpenOriginal: () => void;
+  onSendNow: () => void;
 }) {
+  if (nextPromptInCurrentChat && visibleNextPrompt.status === "queued") {
+    const files = visibleNextPrompt.attachments.map((file) => file.name).join(", ");
+    return (
+      <section
+        aria-label="Next message"
+        data-testid="next-prompt-panel"
+        className="mx-3 mb-2 flex min-w-0 items-center gap-1 rounded-2xl bg-muted px-2 py-1 text-sm"
+      >
+        <span role="status" className="sr-only">
+          Next message queued
+        </span>
+        <Button
+          size="icon"
+          variant="ghost"
+          type="button"
+          data-next-prompt-cancel
+          aria-label="Cancel next message"
+          onClick={onCancel}
+        >
+          <X />
+        </Button>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate">{visibleNextPrompt.text || "Attached material"}</span>
+          {files && (
+            <button
+              type="button"
+              className="truncate text-left text-xs underline"
+              title={files}
+              onClick={onSendNow}
+            >
+              {files}
+            </button>
+          )}
+        </div>
+        <Button
+          size="icon"
+          variant="ghost"
+          type="button"
+          aria-label="Interrupt and send next message"
+          onClick={onSendNow}
+        >
+          <ArrowUp />
+        </Button>
+      </section>
+    );
+  }
   return (
     <section
       aria-label="Next message"

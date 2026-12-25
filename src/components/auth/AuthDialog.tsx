@@ -54,6 +54,7 @@ export function AuthDialog({
   const [mode, setMode] = useState<Mode>(initialMode);
   const [step, setStep] = useState<Step>("identify");
   const [email, setEmail] = useState("");
+  const [emailEntryReady, setEmailEntryReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingMethod, setLoadingMethod] = useState<
     "email" | "google" | "hosted-google" | "github" | "apple" | null
@@ -87,6 +88,7 @@ export function AuthDialog({
     setEmail("");
     setEmailTouched(false);
     setCooldown(0);
+    setEmailEntryReady(true);
   }, [initialMode, open]);
 
   useEffect(() => {
@@ -111,6 +113,15 @@ export function AuthDialog({
 
   const isSignUp = mode === "sign-up";
   const emailValid = isValidEmail(email);
+  const enterpriseSignIn =
+    !isSignUp && browserKovaAuthMode() !== "kova" ? (
+      <a
+        href="/enterprise-sso"
+        className="inline-flex min-h-11 items-center rounded-md px-2 font-medium text-foreground underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        Sign in with Enterprise SSO
+      </a>
+    ) : null;
   // Preserve an explicit existing-account path during adoption. This never
   // runs as a fallback after an owned sign-in fails.
   const showHostedGoogle = browserKovaAuthMode() === "dual" && !isSignUp;
@@ -432,6 +443,7 @@ export function AuthDialog({
           </label>
           <input
             id="public-sign-in-email"
+            disabled={!emailEntryReady}
             type="email"
             autoComplete="email"
             required
@@ -448,7 +460,7 @@ export function AuthDialog({
               Enter a valid email address.
             </p>
           )}
-          <button className="public-primary" type="submit" disabled={loading}>
+          <button className="public-primary" type="submit" disabled={!emailEntryReady || loading}>
             Continue with email
           </button>
         </form>
@@ -461,6 +473,7 @@ export function AuthDialog({
           <button type="button" onClick={() => setMode(isSignUp ? "sign-in" : "sign-up")}>
             {isSignUp ? "Log in" : "Create an account"}
           </button>
+          {enterpriseSignIn}
         </p>
       </div>
     );
@@ -725,6 +738,7 @@ export function AuthDialog({
                 >
                   Create an account
                 </button>
+                {enterpriseSignIn}
               </>
             )}
           </div>

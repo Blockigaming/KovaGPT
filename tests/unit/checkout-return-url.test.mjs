@@ -60,7 +60,7 @@ test("does not expose a Checkout return URL browser input", async () => {
 
   assert.match(
     serverSource,
-    /returnUrl: billingReturnUrls\(process\.env\.KOVA_BILLING_RETURN_ORIGIN\)\.checkout/,
+    /returnUrl:\s*(?:staging\?\.returnUrl\s*\?\?\s*)?billingReturnUrls\(process\.env\.KOVA_BILLING_RETURN_ORIGIN\)\.checkout/,
   );
   assert.match(
     serverSource,

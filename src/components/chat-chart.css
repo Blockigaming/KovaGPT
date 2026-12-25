@@ -58,12 +58,43 @@
   }
 }
 
-.kova-chart .recharts-default-tooltip {
-  color: var(--popover-foreground) !important;
-  background: var(--popover) !important;
-  border: 0 !important;
-  border-radius: 8px;
-  box-shadow: var(--shadow-floating);
+/* Picture-in-picture: a pinned chart floats above the conversation until returned. */
+.kova-chart[data-pinned] {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(120px + env(safe-area-inset-bottom));
+  z-index: 40;
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(60dvh, 520px);
+  margin: 0;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.35);
+}
+/* A pinned chart is a smaller window: plots shrink instead of overflowing the footer. */
+.kova-chart[data-pinned] .kova-chart-layout > [role="img"],
+.kova-chart[data-pinned] .kova-chart-extra {
+  height: 200px;
+  max-height: 200px;
+  overflow: hidden;
+}
+.kova-chart[data-pinned] .kova-chart-extra svg {
+  max-height: 200px;
+}
+
+.kova-chart-legend button {
+  text-align: start;
+  cursor: pointer;
+}
+.kova-chart-legend button[aria-pressed="false"] {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+.kova-chart-legend button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 /* The application resets text-field appearance globally. Native plot sliders
