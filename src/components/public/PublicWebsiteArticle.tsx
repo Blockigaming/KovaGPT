@@ -26,6 +26,8 @@ import { PersonalizationShowcase } from "./PersonalizationShowcase";
 import { MemoryShowcase } from "./MemoryShowcase";
 import { PublicTryKova } from "./PublicTryKova";
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { DeveloperServiceStatus } from "@/components/DeveloperServiceStatus";
 import { PhonePageOutline } from "./PhonePageOutline";
 import { LegalDirectory } from "./LegalDirectory";
 import { FeaturesDirectory } from "./FeaturesDirectory";
@@ -36,7 +38,13 @@ import { ContactDirectory } from "./ContactDirectory";
 import { PublicShell } from "./PublicShell";
 import type { WebsitePage } from "@/lib/public-website-catalog.mjs";
 
-export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
+export function PublicWebsiteArticle({
+  item,
+  children,
+}: {
+  item: WebsitePage;
+  children?: ReactNode;
+}) {
   if (item.path === "/connections/etoro") return <EtoroShowcase />;
   if (item.path === "/connections/apple-health") return <AppleHealthShowcase />;
   if (item.path === "/connections/android-health-connect") return <AndroidHealthShowcase />;
@@ -82,6 +90,16 @@ export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
         <nav className="public-website-breadcrumb" aria-label="Breadcrumb">
           <Link to="/">KovaGPT</Link>
           <span aria-hidden="true"> / </span>
+          {category === "developers" && (
+            <>
+              <Link to="/developers">Developers</Link>
+              <span aria-hidden="true"> / </span>
+              <Link to="/developers/$docSlug" params={{ docSlug: "docs" }}>
+                Documentation
+              </Link>
+              <span aria-hidden="true"> / </span>
+            </>
+          )}
           <span aria-current="page">{item.title}</span>
         </nav>
         {item.path !== "/features/chat" && (
@@ -99,6 +117,7 @@ export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
         <p className="public-article-lede">{item.description}</p>
         {item.availability && <p className="public-availability">{item.availability}</p>}
         {item.review && <p className="public-availability">{item.review}</p>}
+        {item.path === "/developers/status" && <DeveloperServiceStatus />}
         {isSearch && <PublicTryKova search />}
         {!isSearch && <PhonePageOutline sections={item.sections} />}
         <div className="public-article-body">
@@ -128,6 +147,21 @@ export function PublicWebsiteArticle({ item }: { item: WebsitePage }) {
             </aside>
           )}
         </div>
+        {children}
+        {!!item.sources?.length && (
+          <section aria-label="Source changes">
+            <h2>Source commits</h2>
+            <ul>
+              {item.sources.map((source) => (
+                <li key={source.href}>
+                  <a className="inline-flex min-h-11 items-center underline" href={source.href}>
+                    {source.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {item.related.length > 0 && (
           <section aria-label="Continue exploring" className="public-directory-links">
             {item.related.map((related, index) => (

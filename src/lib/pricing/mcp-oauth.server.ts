@@ -346,7 +346,6 @@ export async function authenticateMcpOAuth(request: Request) {
     project_id: identity.project_id,
     capabilities: identity.capabilities,
     ownerId: identity.ownerId,
-    secret_digest: null,
     db,
   };
 }

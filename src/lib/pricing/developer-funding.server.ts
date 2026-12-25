@@ -1,3 +1,4 @@
+import { developerRateError, developerRetryHeaders } from "./developer-http-errors.mjs";
 import type Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { runtimeEnv } from "@/lib/runtime-env.server";
@@ -8,7 +9,11 @@ import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server
 import { readUtf8BodyBounded } from "@/lib/endpoint-reliability.mjs";
 import { readBoundedJsonObject } from "@/lib/bounded-json.server.mjs";
 import { developerUuid, developerRequestKey } from "./developer-platform-policy.mjs";
-import { fundingCheckoutParameters, verifiedFundingReceipt } from "./developer-funding-policy.mjs";
+import {
+  fundingCheckoutParameters,
+  verifiedFundingReceipt,
+  publicDeveloperFundingAttempt,
+} from "./developer-funding-policy.mjs";
 import { verifyConfiguredCreditOffer } from "./developer-offer-verification.server";
 
 type Attempt = {
@@ -30,7 +35,11 @@ const options = { timeout: 10000, maxNetworkRetries: 0 };
 const json = (data: unknown, status = 200) =>
   Response.json(data, {
     status,
-    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      ...developerRetryHeaders(status),
+    },
   });
 function database() {
   const url = runtimeEnv("SUPABASE_URL"),
@@ -175,13 +184,29 @@ export async function processDeveloperFunding(attemptId?: string): Promise<boole
       }
     }
     const verified = verifiedFundingReceipt(attempt, session, charge, dispute, transactions);
-    const complete = await rpc<boolean>("complete_developer_funding", {
-      p_attempt: attempt.id,
-      p_lease: attempt.lease_token,
-      p_revision: attempt.revision,
-      p_session: { id: session.id, state: verified.state, url: verified.url ?? null },
-      p_receipt: verified.receipt,
-    });
+    const creditLots = runtimeEnv("KOVA_DEVELOPER_CREDIT_LOTS_V2") === "true";
+    if (
+      creditLots &&
+      verified.receipt &&
+      (!charge || !Number.isSafeInteger(charge.created) || charge.created <= 0)
+    )
+      throw new Error("developer_credit_purchase_time_unverified");
+    const complete = await rpc<boolean>(
+      creditLots ? "complete_developer_funding_v2" : "complete_developer_funding",
+      {
+        p_attempt: attempt.id,
+        p_lease: attempt.lease_token,
+        p_revision: attempt.revision,
+        p_session: { id: session.id, state: verified.state, url: verified.url ?? null },
+        p_receipt: verified.receipt,
+        ...(creditLots
+          ? {
+              p_paid_at:
+                verified.receipt && charge ? new Date(charge.created * 1000).toISOString() : null,
+            }
+          : {}),
+      },
+    );
     if (!complete) throw new Error("developer_funding_lease_changed");
     return true;
   } catch (error) {
@@ -210,7 +235,9 @@ export async function handleDeveloperFunding(request: Request) {
     limit: 20,
     windowSeconds: 60,
   });
-  if (!rate.allowed) return json({ error: "developer_rate_limit" }, 429);
+  const error = developerRateError(rate);
+  if (error)
+    return json({ error: error.message }, error.message === "developer_rate_limit" ? 429 : 503);
   try {
     const db = database(),
       enabled = runtimeEnv("KOVA_DEVELOPER_PAYMENTS_ENABLED") === "true";
@@ -240,17 +267,35 @@ export async function handleDeveloperFunding(request: Request) {
           : Promise.resolve({ data: [], error: null }),
         db
           .from("developer_funding_attempts")
-          .select("id,state,checkout_url,created_at")
+          .select("id,state,checkout_url,created_at,offer_snapshot")
           .eq("account_id", accountId)
           .order("created_at", { ascending: false })
           .order("id")
           .range(page * 25, page * 25 + 25),
       ]);
       if (offers.error || attempts.error) throw new Error("developer_funding_unavailable");
+      const visible = attempts.data?.slice(0, 25) ?? [];
+      const receipts = visible.length
+        ? await db
+            .from("developer_funding_receipts")
+            .select("attempt_id,immutable_evidence,latest_evidence,updated_at")
+            .in(
+              "attempt_id",
+              visible.map((item) => item.id),
+            )
+            .limit(25)
+            .abortSignal(AbortSignal.timeout(10000))
+        : { data: [], error: null };
+      if (receipts.error) throw new Error("developer_funding_unavailable");
+      const byAttempt = new Map(
+        (receipts.data ?? []).map((receipt) => [receipt.attempt_id, receipt]),
+      );
       return json({
         enabled,
         offers: offers.data,
-        attempts: attempts.data?.slice(0, 25),
+        attempts: visible.map((item) =>
+          publicDeveloperFundingAttempt(item, byAttempt.get(item.id)),
+        ),
         page,
         hasMore: (attempts.data?.length ?? 0) > 25,
       });

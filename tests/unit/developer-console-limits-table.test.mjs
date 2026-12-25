@@ -10,6 +10,6 @@ const source = readFileSync(
 test("the stored spending limits table pads its cells so headers do not run together", () => {
   assert.match(
     source,
-    /<table className="w-full text-left \[&_td\]:p-2 \[&_th\]:whitespace-nowrap \[&_th\]:p-2">\s*<thead>\s*<tr>\s*<th>Account<\/th>/,
+    /<table className="w-full min-w-\[520px\] text-left text-sm \[&_td\]:p-2 \[&_th\]:whitespace-nowrap \[&_th\]:p-2">\s*<thead>\s*<tr>\s*<th>Account<\/th>/,
   );
 });
