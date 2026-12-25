@@ -11,9 +11,9 @@ function fixture() {
     "@tanstack/react-start": { useServerFn: (fn) => fn },
     "@/lib/auth-fetch": {
       authFetch() {},
-      fetchWithTimeoutAuthenticated: (url) => {
+      fetchWithTimeoutAuthenticated: (url, options) => {
         const wait = deferred();
-        pending.push({ ...wait, url });
+        pending.push({ ...wait, url, options });
         return wait.promise;
       },
     },
@@ -25,8 +25,8 @@ function fixture() {
   return {
     hooks,
     pending,
-    render(principal = "owner-a", enabled = true) {
-      return hooks.render(() => mod.useConnectedAccounts(principal, enabled));
+    render(principal = "owner-a", enabled = true, owner = principal) {
+      return hooks.render(() => mod.useConnectedAccounts(principal, enabled, owner));
     },
   };
 }
@@ -102,4 +102,13 @@ test("account status failures stay errors instead of a verified disconnected sta
   assert.equal(view.error, true);
   assert.equal(view.loading, false);
   assert.equal(view.data, null);
+});
+
+test("directory requests bind the actual account ID rather than the browser storage principal", async () => {
+  const f = fixture();
+  f.render("user:owner-a", true, "owner-a");
+  assert.equal(f.pending[0].options.headers["X-Kova-Owner"], "owner-a");
+  f.pending[0].resolve(response("account-a"));
+  await settle();
+  assert.equal(f.render("user:owner-a", true, "owner-a").data.accounts[0].id, "account-a");
 });

@@ -189,7 +189,7 @@ export function createChatHistoryController({
           await commitLocal(next);
         } catch (error) {
           if (alive() && automatic && transientDeviceError(error)) {
-            pendingLocal = { next, items, generation, previous: state };
+            pendingLocal = { next, items, generation, previous: state, since: now() };
             localRetryAt = now() + 3000;
           }
           throw error;
@@ -198,7 +198,7 @@ export function createChatHistoryController({
       });
       return true;
     } catch (error) {
-      summary("device_error", error.message);
+      summary(pendingLocal ? "recovering_device" : "device_error", error.message);
       return false;
     }
   }
@@ -219,7 +219,10 @@ export function createChatHistoryController({
         finishLocalWrite(pending.next, pending.items, pending.generation);
       } catch (error) {
         localRetryAt = now() + 15000;
-        summary("device_error", error.message);
+        summary(
+          now() - pending.since >= 30000 ? "device_recovery_delayed" : "recovering_device",
+          error.message,
+        );
       }
     });
   }

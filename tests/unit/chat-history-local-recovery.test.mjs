@@ -84,7 +84,7 @@ test("background recovery saves the failed autosave", async () => {
   const saved = await h.controller.write([chat("unsaved draft")], false, true);
   assert.equal(saved, false);
   assert.equal(h.controller.dirty, true);
-  assert.equal(h.statuses.at(-1).phase, "device_error");
+  assert.equal(h.statuses.at(-1).phase, "recovering_device");
   unavailable = false;
   h.advance();
   await h.controller.pump();
@@ -127,10 +127,22 @@ test("manual retry recovers an autosave after a native IndexedDB connection fail
   closed = true;
   h.controller.markDirty();
   assert.equal(await h.controller.write([chat("keep me")], false, true), false);
-  assert.equal(h.statuses.at(-1).phase, "device_error");
+  assert.equal(h.statuses.at(-1).phase, "recovering_device");
   closed = false;
   await h.controller.retry();
   assert.equal(h.controller.dirty, false);
   assert.equal(h.controller.getState().records.chat.local.messages[0].content, "keep me");
   assert.ok(h.statuses.some((s) => s.deviceSaved && s.phase === "pending"));
+});
+
+test("failed initialization never publishes an uncommitted cache", async () => {
+  let unavailable = true;
+  const h = harness(async () => {
+    if (unavailable) throw Error(DEVICE_ERROR);
+  });
+  await assert.rejects(h.controller.initialize(), /device_unavailable/);
+  assert.equal(h.controller.getState(), null);
+  unavailable = false;
+  await h.controller.initialize();
+  assert.ok(h.controller.getState());
 });
