@@ -23,8 +23,9 @@ export default defineConfig({
   // retry scenarios. Allow slower CI engines to finish without relaxing any
   // individual test deadline or retrying failed assertions.
   globalTimeout: 1_500_000,
-  // Keep WebKit's long workspace run below its concurrent page-creation limit.
-  workers: engine === "webkit" && scope === "workspace" ? 2 : 3,
+  // Bound concurrent page creation for Firefox and WebKit workspace audits.
+  // Keep every viewport, assertion, deadline and zero-retry policy intact.
+  workers: (engine === "webkit" || engine === "firefox") && scope === "workspace" ? 2 : 3,
   retries: 0,
   outputDir: `test-results/interface-fit/${scope}-${engine ?? "all"}/screenshots`,
   reporter: [
