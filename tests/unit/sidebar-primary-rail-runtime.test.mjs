@@ -58,11 +58,17 @@ function all(tree) {
   if (!tree || typeof tree !== "object") return [];
   return [tree, ...(tree.children ?? []).flatMap(all)];
 }
+const accountMenuFocusSource = nodes.find(
+  (node) => ts.isFunctionDeclaration(node) && node.name?.text === "preserveAccountMenuFocus",
+);
+const preserveAccountMenuFocus = compile(`return (${accountMenuFocusSource.getText(file)});`, {});
+
 function fixture(options = {}) {
   const calls = [];
   const deps = {
     t: (text) => text,
     React,
+    preserveAccountMenuFocus,
     SIDEBAR_SHORTCUTS,
     SIDEBAR_ITEMS,
     sidebarStyle: {},
@@ -176,6 +182,29 @@ function expandedFeatures(options = {}) {
   deps.navLink = compile(`return (${variable("navLink")});`, deps);
   return { ...f, tree: compile(`return (${navigation.getText(file)});`, deps) };
 }
+
+test("only primary mouse-down on an open account menu preserves menu focus", () => {
+  const trigger = fixture().find("Account menu");
+  assert.equal(trigger.props.onMouseDown, preserveAccountMenuFocus);
+  for (const [expanded, button, ctrlKey, expected] of [
+    ["true", 0, false, true],
+    ["false", 0, false, false],
+    ["true", 0, true, false],
+    ["true", 1, false, false],
+    ["true", 2, false, false],
+  ]) {
+    let prevented = false;
+    trigger.props.onMouseDown({
+      button,
+      ctrlKey,
+      currentTarget: { getAttribute: (name) => (name === "aria-expanded" ? expanded : null) },
+      preventDefault: () => {
+        prevented = true;
+      },
+    });
+    assert.equal(prevented, expected);
+  }
+});
 
 test("expanded navigation preserves saved shortcut order without displaying Work", () => {
   const f = expandedFeatures({ railShortcuts: ["library", "projects"], path: "/work" });

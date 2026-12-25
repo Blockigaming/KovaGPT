@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { waitForKovaHydration } from "./hydration";
+import { usesCompactSettings } from "./settings-layout-fixture";
 import { coreFixture } from "./core-app-fixture";
 import {
   expectsSeparateModeRow,
@@ -694,26 +695,44 @@ test("requested polish: Health and Finances own separate connection panels witho
 test("requested polish: phone sidebar leaves a chat preview and settings has touch navigation", async ({
   page,
 }, info) => {
-  test.skip(info.project.name !== "phone", "Mobile drawer geometry");
+  test.skip(!/^phone(?:-|$)/.test(info.project.name), "Mobile drawer geometry");
   await fixture(page, "dark", true);
   await page.goto("/");
   await waitForKovaHydration(page);
   const sidebar = await revealSidebar(page);
-  const box = await sidebar.boundingBox();
-  expect(box!.width).toBeLessThanOrEqual(page.viewportSize()!.width - 64);
-  expect(box!.width).toBeGreaterThan(260);
+  const { width } = page.viewportSize()!;
+  // The mobile shell sets an 86vw drawer capped at 360px. Check its actual
+  // right edge, including left offset, after the opening motion completes.
+  const drawerWidth = Math.min(width * 0.86, 360);
+  await expect.poll(async () => (await sidebar.boundingBox())?.x).toBeCloseTo(0, 0);
+  const box = (await sidebar.boundingBox())!;
+  expect(box.width).toBeCloseTo(drawerWidth, 0);
+  expect(box.width).toBeGreaterThan(260);
+  expect(width - box.x - box.width).toBeCloseTo(width - drawerWidth, 0);
+  if (width >= 424) expect(width - box.x - box.width).toBeGreaterThanOrEqual(64);
   await page.screenshot({ path: info.outputPath("polish-sidebar.png"), animations: "disabled" });
-  const settings = await openCurrentSettings(page);
+  await sidebar.getByRole("button", { name: "Account menu", exact: true }).tap();
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).tap();
+  const settings = page.locator(".kova-settings-dialog");
   await expect(settings).toBeVisible();
   await chooseSettingsSection(page, "General");
   await expect(
     settings.getByRole("switch", { name: "Live web search", exact: true }),
   ).toBeVisible();
-  await expect(
-    settings.getByRole("button", { name: "Back to settings", exact: true }),
-  ).toBeVisible();
+  const back = settings.getByRole("button", { name: "Back to settings", exact: true });
+  const navigation = settings.getByRole("complementary", { name: "Settings navigation" });
+  if (!(await usesCompactSettings(page))) {
+    // Landscape engines without coarse-pointer emulation show both panes.
+    expect(width).toBeGreaterThanOrEqual(768);
+    await expect(navigation).toBeVisible();
+    await expect(back).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+  await expect(back).toBeVisible();
   await page.screenshot({ path: info.outputPath("polish-settings.png"), animations: "disabled" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await back.tap();
+  await expect(navigation).toBeVisible();
 });
 
 test("requested polish: temporary-chat notice remains compact and its privacy details expand", async ({

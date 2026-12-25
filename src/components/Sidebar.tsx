@@ -139,6 +139,18 @@ function isMobileViewport() {
   return typeof window !== "undefined" && window.matchMedia(SIDEBAR_DRAWER_QUERY).matches;
 }
 
+// WebKit can focus the trigger again on the mouse event following a tap.
+// Radix has already opened the menu on pointerdown and moved focus into it.
+function preserveAccountMenuFocus(event: React.MouseEvent<HTMLButtonElement>) {
+  if (
+    event.button === 0 &&
+    !event.ctrlKey &&
+    event.currentTarget.getAttribute("aria-expanded") === "true"
+  ) {
+    event.preventDefault();
+  }
+}
+
 function RailTooltip({ label, children }: { label: string; children: React.ReactElement }) {
   return (
     <Tooltip>
@@ -2012,6 +2024,7 @@ export function Sidebar({
                   className="kova-rail-account"
                   aria-label="Account menu"
                   title="Account menu"
+                  onMouseDown={preserveAccountMenuFocus}
                 >
                   {avatarUrl ? (
                     <img src={avatarUrl} alt="" />
@@ -2202,7 +2215,12 @@ export function Sidebar({
               <>
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
-                    <button type="button" className="kova-account-main" aria-label="Account menu">
+                    <button
+                      type="button"
+                      className="kova-account-main"
+                      aria-label="Account menu"
+                      onMouseDown={preserveAccountMenuFocus}
+                    >
                       <span className="kova-account-avatar">
                         {avatarUrl ? (
                           <img src={avatarUrl} alt="" />
