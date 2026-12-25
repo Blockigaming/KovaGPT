@@ -139,6 +139,19 @@
     min-width: 0;
     flex-shrink: 0;
   }
+  /* Keep the plus glyph fixed while both adjacent hit areas move together. */
+  .kova-assistant
+    .spec400-composer-toolbar:has(.kova-consumer-model-trigger)
+    .spec400-composer-tools {
+    margin-inline-start: calc(-4px - var(--model-nudge, 4px));
+  }
+  .kova-assistant
+    .spec400-composer-toolbar:has(.kova-consumer-model-trigger)
+    .kova-composer-plus
+    > svg {
+    position: relative;
+    inset-inline-start: var(--model-nudge, 4px);
+  }
   .kova-assistant .spec400-composer .kova-consumer-model-pill {
     white-space: nowrap;
     overflow: hidden;
@@ -364,6 +377,7 @@
    the vertical action inset. Touch targets stay 44px. */
 @media (width < 350px) {
   .kova-assistant .spec400-composer {
+    --model-nudge: 2px;
     padding-inline: 6px;
   }
   .kova-assistant .spec400-chat-input[data-composer-surface="conversation"] .spec400-composer {
