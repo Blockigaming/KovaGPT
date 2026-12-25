@@ -454,6 +454,8 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+    await expect(page.locator('[data-sidebar-ready="true"]')).toBeVisible();
+    await expect(input).toBeEditable();
     const draft = "An unsent draft that must survive rotation.\n".repeat(8);
     await input.fill(draft);
     await expect(input).toHaveValue(draft);

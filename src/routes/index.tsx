@@ -1,3 +1,4 @@
+import type { ComputerTurn } from "@/lib/computer-turn";
 import { observeElementWidth } from "@/lib/observe-element-width";
 import type { HomeChatAction } from "@/lib/home-chat-history-actions";
 import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
@@ -371,6 +372,31 @@ function KovaGPT() {
     setAttachmentsState(attachments);
   }, []);
   const [mode, setMode] = useState<ModeId>("instant");
+  useEffect(() => {
+    const register = (
+      window as Window & {
+        kovaDesktopSession?: (provider: null | (() => Promise<string | null>)) => void;
+      }
+    ).kovaDesktopSession;
+    if (!userKey || typeof register !== "function") return;
+    let activeSession = true;
+    register(async () => {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      return activeSession && session?.user.id === userKey ? session.access_token : null;
+    });
+    return () => {
+      activeSession = false;
+      register(null);
+    };
+  }, [userKey]);
+  const [computerTurn, setComputerTurn] = useState<ComputerTurn | null>(null);
+  useEffect(() => {
+    if (computerTurn && (computerTurn.chat !== activeId || !isSignedIn))
+      computerTurn.finish("Computer Use stopped.");
+  }, [computerTurn, activeId, isSignedIn]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamAnnouncement, setStreamAnnouncement] = useState("");
   const [tempChat, setTempChat] = useState(false);
@@ -2283,6 +2309,42 @@ function KovaGPT() {
       try {
         const activeTool = retryTool;
         controller.signal.throwIfAborted();
+        // Only a fresh, plain composer turn may initiate desktop work.
+        // Reopening, regenerating and automatic retries must never replay actions.
+        if (
+          typeof document !== "undefined" &&
+          document.documentElement?.dataset?.kovaComputer === "desktop" &&
+          !activeTool &&
+          !voiceRequest &&
+          !requestId &&
+          !_retryAttempt &&
+          !retryConversationId &&
+          !retryHistory &&
+          !queuedSend &&
+          !atts.length &&
+          !activePluginContexts.length &&
+          !existingConversation?.kova &&
+          !selectedWorkflowSkill &&
+          !requestWebSearch
+        ) {
+          const desktop = await import("@/lib/computer-turn");
+          controller.signal.throwIfAborted();
+          if (!isCurrentRequest()) return;
+          if (desktop.requestsComputer(trimmed)) {
+            skipThinkingRef.current = null;
+            const result = await desktop.beginComputerTurn(
+              assistantMsg.id,
+              nextConvId,
+              trimmed,
+              controller.signal,
+              setComputerTurn,
+            );
+            if (!controller.signal.aborted && isCurrentRequest()) {
+              updateAssistantMessage((message) => ({ ...message, content: result }));
+            }
+            return;
+          }
+        }
         transport = await import("@/lib/chat-summary-snapshot.mjs");
         const {
           createChatHistoryPayload,
@@ -3033,6 +3095,17 @@ function KovaGPT() {
 
   const renderTranscriptMessage: TranscriptMessageRenderer = (m, i, ChatMessage, onBranch) => {
     if (!active) return null;
+    if (computerTurn && m.id === computerTurn.id && active.id === computerTurn.chat) {
+      return (
+        <div key={m.id} className="kova-message w-full px-4 py-3 text-base sm:px-6 lg:px-8">
+          <div
+            className="kova-message-reading-column mx-auto"
+            data-kova-computer-task={computerTurn.task}
+            ref={computerTurn.bind}
+          />
+        </div>
+      );
+    }
     const isLastAssistant = m.role === "assistant" && i === active.messages.length - 1;
     // Find the user message that prompted this assistant reply (immediately before).
     const priorUser =

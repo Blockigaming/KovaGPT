@@ -11,7 +11,9 @@
   "type": "module",
   "main": "main.mjs",
   "scripts": {
+    "prestart": "node build-macos.mjs",
     "start": "electron .",
+    "predist": "node build-macos.mjs",
     "test": "node --test tests/*.test.mjs",
     "dist": "electron-builder --publish never"
   },
@@ -28,6 +30,8 @@
     "files": [
       "main.mjs",
       "policy.mjs",
+      "computer*",
+      "computer/**/*",
       "package.json"
     ],
     "directories": {
@@ -49,6 +53,12 @@
     ],
     "mac": {
       "category": "public.app-category.productivity",
+      "extraResources": [
+        {
+          "from": "native-build/kova-ax",
+          "to": "kova-ax"
+        }
+      ],
       "target": [
         "dmg",
         "zip"

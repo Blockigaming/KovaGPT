@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, Menu, session, shell } from "electron";
 import { join } from "node:path";
 import { KOVA_URL, isKovaUrl, isOpenAppLink, externalUrl, WEB_PREFERENCES } from "./policy.mjs";
 
-// The remote page gets no preload, IPC bridge, filesystem, shell, or Node access.
+// Desktop widgets run in the isolated preload. No IPC or Node API is exported to the page.
 app.enableSandbox();
 app.setName("KovaGPT");
 let mainWindow = null;
@@ -57,7 +57,12 @@ function createWindow() {
     backgroundColor: "#202020",
     autoHideMenuBar: true,
     icon: join(process.resourcesPath, "kova-logo.png"),
-    webPreferences: { ...WEB_PREFERENCES },
+    webPreferences: {
+      ...WEB_PREFERENCES,
+      ...(["win32", "darwin"].includes(process.platform)
+        ? { preload: join(app.getAppPath(), "computer", "preload.cjs") }
+        : {}),
+    },
   });
   mainWindow = window;
   window.webContents.setUserAgent(
@@ -84,7 +89,17 @@ function createWindow() {
   window.on("closed", () => {
     if (mainWindow === window) mainWindow = null;
   });
-  void loadHome(window);
+  if (["win32", "darwin"].includes(process.platform)) {
+    void import("./computer.mjs")
+      .then(({ bindComputer }) => {
+        if (window.isDestroyed()) return;
+        bindComputer(window, window.webContents.session);
+        void loadHome(window);
+      })
+      .catch(() => {
+        if (!window.isDestroyed()) void loadHome(window);
+      });
+  } else void loadHome(window);
   return window;
 }
 
