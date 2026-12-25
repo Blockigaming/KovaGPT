@@ -993,7 +993,9 @@ export function SettingsDialog({
         "Account deletion completed, but some data in this browser could not be removed. Clear KovaGPT site data in your browser settings.",
       );
     } else {
-      toast.success("Account deletion completed. Active subscriptions were canceled.");
+      toast.success(
+        "Account deletion completed. Stripe subscriptions were canceled. If you subscribed through Apple, cancel renewal separately in Apple subscription settings.",
+      );
     }
 
     try {
@@ -2893,6 +2895,21 @@ export function SettingsDialog({
                   : "Your account and data stay recoverable for 30 days before final deletion. Scheduling does not cancel billing or change your discount; cancel separately in Subscriptions if desired. Legally required billing, security, and backup records may be retained. Type DELETE to schedule."}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {!deletionDialogView.pending && !deletionDialogView.recoverable && (
+            <p className="text-sm text-muted-foreground">
+              If you subscribed through Apple, even final account deletion does not cancel your
+              Apple subscription. Cancel renewal in{" "}
+              <a
+                href="https://apps.apple.com/account/subscriptions/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2"
+              >
+                Apple subscription settings
+              </a>{" "}
+              before deleting to avoid future charges.
+            </p>
+          )}
           {!deletionDialogView.pending && (
             <Input
               value={deleteConfirmation}

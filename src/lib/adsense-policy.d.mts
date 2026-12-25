@@ -1,3 +1,7 @@
+export function isIOSNativeAdvertisingSurface(input?: {
+  platform?: "ios" | "android" | null;
+  userAgent?: string | null;
+}): boolean;
 export function canDisplayResponseAd(input: {
   tier: string;
   status: string;
