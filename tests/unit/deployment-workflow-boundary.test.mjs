@@ -13,6 +13,10 @@ test("staging candidate builds can publish only to the existing private package 
   assert.match(workflow, /pull_request:\n    types: \[labeled\]/u);
   assert.match(workflow, /head\.repo\.full_name == github\.repository/u);
   assert.match(workflow, /github\.event\.label\.name == 'build-staging-image'/u);
+  assert.ok(
+    workflow.includes("group: ghcr-staging-candidate-pr-${{ github.event.pull_request.number }}"),
+  );
+  assert.match(workflow, /cancel-in-progress: true/u);
   assert.match(workflow, /environment: staging/u);
   assert.match(workflow, /persist-credentials: false/u);
   assert.match(workflow, /prepare-verified-build-context\.sh/u);
