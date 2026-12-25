@@ -191,6 +191,10 @@ function mountComputer(ipc) {
     function finish(text) {
       if (live !== item) return;
       live = null;
+      // A session provider can fail before the main process receives "run".
+      // Clear any selected window before the next chat turn can begin.
+      clearTimeout(expiry);
+      void invoke("stop").catch(() => {});
       host.dispatchEvent(new CustomEvent("kova-computer-result", { detail: text }));
     }
     function step(data) {
@@ -229,7 +233,6 @@ function mountComputer(ipc) {
           resume = result.resume;
           expiry = setTimeout(() => {
             if (live !== item) return;
-            void invoke("stop").catch(() => {});
             finish(result.summary + "\nWindow sharing expired. Start a new request to continue.");
           }, 120000);
           step({ title: "Share the next window?", detail: result.summary });
@@ -238,9 +241,7 @@ function mountComputer(ipc) {
           box.insertBefore(hint, share);
           row.append(
             choose,
-            button("Finish here", async () => {
-              clearTimeout(expiry);
-              await invoke("stop");
+            button("Finish here", () => {
               finish(result.summary + "\nStopped. No further actions will run.");
             }),
           );

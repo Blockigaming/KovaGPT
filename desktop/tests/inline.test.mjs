@@ -172,3 +172,42 @@ for (const platform of ["win32", "darwin"]) {
     });
   }
 }
+
+for (const platform of ["darwin", "win32"]) {
+  for (const reason of ["sign-in failure", "expired continuation"]) {
+    test(platform + " drops selected snapshots after " + reason, async () => {
+      const images = [];
+      const f = fixture(
+        platform,
+        true,
+        {},
+        {
+          desktopCapturer: {
+            getSources: async () => [
+              {
+                id: "window:7:0",
+                name: "Private document",
+                thumbnail: { isEmpty: () => false, toJPEG: () => Buffer.from("fixture") },
+              },
+            ],
+          },
+          plan: async (_fetch, _task, _platform, image) => {
+            images.push(image);
+            return [{ kind: "answer", arg: "Finished" }];
+          },
+        },
+      );
+      await f.call("list");
+      assert.match(await f.call("select", 0), /^data:image/);
+      const rejected = await f.call(
+        "run",
+        reason === "sign-in failure"
+          ? { task: "Read this" }
+          : { task: "Read this", authorization: "test-only-session", resume: "expired" },
+      );
+      assert.match(rejected, /Sign in|Could not finish/);
+      await f.call("run", "Unrelated request");
+      assert.deepEqual(images, [undefined]);
+    });
+  }
+}

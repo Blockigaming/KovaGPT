@@ -35,7 +35,8 @@ for (const engine of selected) {
               window.process = { isMainFrame: true, platform: host };
               window.require = () => ({
                 contextBridge: {
-                  exposeInMainWorld: (_, register) => register(async () => "test-only-session"),
+                  exposeInMainWorld: (_, register) =>
+                    register(async () => (window.signedOut ? null : "test-only-session")),
                 },
                 ipcRenderer: {
                   on: (_, fn) => (window.step = fn),
@@ -75,6 +76,7 @@ for (const engine of selected) {
                             : "Declined",
                       );
                     if (op === "stop") {
+                      window.selected = null;
                       window.stopped = true;
                       window.finish?.("Stopped");
                     }
@@ -209,6 +211,26 @@ for (const engine of selected) {
                 await page.waitForFunction(() => window.result?.includes("Stopped."));
               }
             }
+            const previousCalls = await page.evaluate(() => {
+              window.signedOut = true;
+              window.result = null;
+              window.stopped = false;
+              document.querySelector("main")?.remove();
+              const host = document.createElement("main");
+              host.dataset.kovaComputerTask = "Read this window";
+              host.addEventListener("kova-computer-result", (e) => (window.result = e.detail));
+              document.body.prepend(host);
+              return window.calls;
+            });
+            await click("Share a window");
+            await page.locator("main select").press("Home");
+            await page.getByAltText("Snapshot to share with Kova").waitFor();
+            await click("Continue");
+            await page.waitForFunction(
+              () =>
+                window.result?.includes("Sign in") && window.stopped && window.selected === null,
+            );
+            assert.equal(await page.evaluate(() => window.calls), previousCalls);
             console.log(engine.name(), platform, width, colorScheme, contrast, "passed");
             await page.close();
           }

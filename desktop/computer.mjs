@@ -143,14 +143,17 @@ export function bindComputer(win, session) {
         return shot.image;
       }
       if (command !== "run") throw Error("Invalid");
+      // Consume the selection once, even if identity or continuation checks fail.
+      const previous = continuation;
+      const shared = shot;
+      continuation = null;
+      shot = null;
+      choices = [];
       if (
         typeof data?.authorization !== "string" ||
         !/^[a-zA-Z0-9_.-]{16,16384}$/.test(data.authorization)
       )
         throw Error("401");
-      const previous = continuation;
-      continuation = null;
-      const shared = shot;
       const history = [];
       let round = 1;
       if (data.resume) {
@@ -166,8 +169,6 @@ export function bindComputer(win, session) {
         history.push(...previous.history);
         round = previous.round + 1;
       }
-      shot = null;
-      choices = [];
       const prefs = await read();
       signal.throwIfAborted();
       const actions = await plan(
