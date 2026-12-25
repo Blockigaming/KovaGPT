@@ -3,10 +3,21 @@
 import { app, BrowserWindow, nativeTheme, systemPreferences } from "electron";
 import { press } from "../computer/native.mjs";
 import { setTimeout as delay } from "node:timers/promises";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 const results = [];
+mkdirSync("evidence", { recursive: true });
+function record(stage) {
+  console.log(stage);
+  writeFileSync("evidence/progress.json", JSON.stringify({ stage, results }, null, 2));
+}
+record("Waiting for Electron");
+const startup = setTimeout(() => {
+  record("Electron startup timed out");
+  app.exit(1);
+}, 45000);
 async function verify(theme) {
   nativeTheme.themeSource = theme;
   const name = "Kova fixture " + randomUUID();
@@ -43,6 +54,7 @@ async function verify(theme) {
       ["scroll", "up", "", (v) => v.y === 0],
     ]) {
       try {
+        record(theme + " " + kind + " " + label);
         await press(target, label, AbortSignal.timeout(12000), kind, text);
         for (let i = 0; i < 20 && !check(await read()); i++) await delay(100);
         assert.ok(check(await read()), "No visible change");
@@ -63,18 +75,28 @@ async function verify(theme) {
   }
 }
 app.on("window-all-closed", () => {});
-await app.whenReady();
-await mkdir("evidence", { recursive: true });
-app.setAccessibilitySupportEnabled(true);
-if (process.platform === "darwin")
-  console.log("Accessibility trusted", systemPreferences.isTrustedAccessibilityClient(false));
-for (const theme of ["light", "dark"]) {
-  try {
-    await verify(theme);
-  } catch (error) {
-    results.push({ theme, ok: false, error: error.message });
-  }
-}
-console.log(results);
-await writeFile("evidence/native.json", JSON.stringify(results, null, 2));
-app.exit(results.length === 10 && results.every((r) => r.ok) ? 0 : 1);
+// Electron waits for ESM evaluation before dispatching ready.
+app
+  .whenReady()
+  .then(async () => {
+    clearTimeout(startup);
+    record("Electron ready");
+    app.setAccessibilitySupportEnabled(true);
+    if (process.platform === "darwin")
+      console.log("Accessibility trusted", systemPreferences.isTrustedAccessibilityClient(false));
+    for (const theme of ["light", "dark"]) {
+      try {
+        await verify(theme);
+      } catch (error) {
+        results.push({ theme, ok: false, error: error.message });
+      }
+    }
+    record("Finished");
+    console.log(results);
+    await writeFile("evidence/native.json", JSON.stringify(results, null, 2));
+    app.exit(results.length === 10 && results.every((r) => r.ok) ? 0 : 1);
+  })
+  .catch((error) => {
+    console.error(error);
+    app.exit(1);
+  });

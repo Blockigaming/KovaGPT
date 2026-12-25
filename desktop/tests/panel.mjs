@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import { rules, preferences } from "../computer-policy.mjs";
 import assert from "node:assert/strict";
 const source = readFileSync(new URL("../computer/preload.cjs", import.meta.url), "utf8");
-for (const engine of [chromium, firefox, webkit]) {
+const engines = [chromium, firefox, webkit];
+const selected = engines.filter((engine) => !process.argv[2] || engine.name() === process.argv[2]);
+assert.ok(selected.length);
+for (const engine of selected) {
   const browser = await engine.launch();
   try {
     for (const platform of ["win32", "darwin"])

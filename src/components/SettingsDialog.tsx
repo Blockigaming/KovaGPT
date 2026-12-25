@@ -200,7 +200,8 @@ const SETTINGS_SEARCH_TOPICS: Record<string, string> = {
     "dark light system theme color font text size layout contrast density animations reduced motion night mode",
   notifications: "alerts push reminders email desktop sound scheduled tasks",
   personalization: "profile name avatar photo picture display name",
-  security: "computer use desktop permissions apps password passkey two factor 2fa mfa recovery devices sessions sign in sign out",
+  security:
+    "computer use desktop permissions apps password passkey two factor 2fa mfa recovery devices sessions sign in sign out",
   email: "email address verification change email account",
   parental: "parental controls parent teen child restrictions family safety",
   voice: VOICE_SETTINGS_SEARCH_TERMS,
