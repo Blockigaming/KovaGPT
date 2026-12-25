@@ -31,12 +31,10 @@ struct KovaChatWebView: UIViewRepresentable {
         configuration.userContentController.addScriptMessageHandler(
             coordinator, contentWorld: .page, name: "kovaDictation"
         )
-        if !coordinator.carPlay {
-            for name in ["kovaAppleSignIn", "kovaHostedOAuth", "kovaNotifications", "kovaStoreKit"] {
-                configuration.userContentController.addScriptMessageHandler(
-                    coordinator, contentWorld: .page, name: name
-                )
-            }
+        for name in KovaNativeBridgePolicy.accountHandlers(carPlay: coordinator.carPlay) {
+            configuration.userContentController.addScriptMessageHandler(
+                coordinator, contentWorld: .page, name: name
+            )
         }
         let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: configuration)
         web.navigationDelegate = coordinator
@@ -94,10 +92,9 @@ struct KovaChatWebView: UIViewRepresentable {
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaNative")
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaReadAloud", contentWorld: .page)
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaDictation", contentWorld: .page)
-        web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaAppleSignIn", contentWorld: .page)
-        web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaHostedOAuth", contentWorld: .page)
-        web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaNotifications", contentWorld: .page)
-        web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaStoreKit", contentWorld: .page)
+        for name in KovaNativeBridgePolicy.accountHandlers(carPlay: coordinator.carPlay) {
+            web.configuration.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
+        }
         coordinator.stop()
     }
 
