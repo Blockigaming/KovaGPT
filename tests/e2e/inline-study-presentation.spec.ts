@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { fixture } from "./actual-app-fixture";
+import { waitForCommittedChat } from "./chat-history-commit";
+import { revealSidebar, dismissMobileSidebar } from "./current-ui";
 import { waitForKovaHydration } from "./hydration";
 
 async function renderedColor(locator: Locator) {
@@ -301,5 +303,84 @@ for (const theme of ["light", "dark"] as const) {
     }
     await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Unsent draft");
     await expect(page.getByTestId("send-button")).toBeDisabled();
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`a saved generated image survives reload and a temporary quiz still works (${theme})`, async ({
+    page,
+  }) => {
+    const marker = "Saved picture from an earlier conversation";
+    const image =
+      "![generated image](data:image/png;base64," + "AAAA".repeat(95000) + ")\n" + marker;
+    await fixture(page, theme, true, true, "plus", {
+      accountHistory: true,
+      preserveStorageOnReload: true,
+      savedMessages: [
+        { id: "image-prompt", role: "user", content: "Draw a picture." },
+        { id: "image-answer", role: "assistant", content: image, requestedTool: "image" },
+      ],
+    });
+    const quiz = [
+      "```kova-interactive",
+      JSON.stringify({
+        version: 1,
+        type: "quiz",
+        id: "even-numbers",
+        title: "Even numbers",
+        cards: [
+          {
+            front: "Which number is even?",
+            options: [
+              { value: "two", label: "Two" },
+              { value: "three", label: "Three" },
+            ],
+            answer: "two",
+            back: "Two is divisible by two.",
+          },
+        ],
+      }),
+      "```",
+    ].join("\n");
+    const requests: string[] = [];
+    await page.route("**/api/chat", (route) => {
+      requests.push(route.request().postData() ?? "");
+      return route.fulfill({
+        contentType: "text/event-stream",
+        body: `data: ${JSON.stringify({ choices: [{ delta: { content: quiz } }] })}\n\ndata: [DONE]\n\n`,
+      });
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await waitForCommittedChat(page, marker);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await expect(page.locator('[data-message-id="image-answer"]')).toContainText(marker);
+    const sidebar = await revealSidebar(page);
+    await sidebar.getByRole("button", { name: "New chat", exact: true }).click();
+    if (await page.getByRole("dialog", { name: "Primary navigation", exact: true }).isVisible())
+      await dismissMobileSidebar(page);
+    await page
+      .getByRole("button", { name: "Start temporary chat", exact: true })
+      .filter({ visible: true })
+      .first()
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Start a temporary chat" });
+    await dialog.getByRole("button", { name: "Start temporary chat", exact: true }).click();
+    await page
+      .getByRole("textbox", { name: "Message KovaGPT" })
+      .fill("Make a quiz about even numbers.");
+    await page.getByRole("button", { name: "Send message" }).click();
+    const card = page.locator('[data-interactive-type="quiz"]');
+    await expect(card).toBeVisible();
+    expect(requests).toHaveLength(1);
+    expect(JSON.parse(requests[0]).temporary).toBe(true);
+    expect(requests[0]).not.toContain("data:image/png");
+    expect(requests[0]).not.toContain(marker);
+    await card.getByRole("radio", { name: "Two", exact: true }).check();
+    await card.getByRole("button", { name: "Check answer", exact: true }).click();
+    await expect(card.getByText("Correct", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry chat sync" })).toHaveCount(0);
+    await waitForCommittedChat(page, marker);
   });
 }

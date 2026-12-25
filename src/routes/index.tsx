@@ -1,4 +1,5 @@
 import { observeElementWidth } from "@/lib/observe-element-width";
+import { reconcileMovedChat } from "@/lib/project-chat-move.mjs";
 import type { HomeChatAction } from "@/lib/home-chat-history-actions";
 import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
 import { useRecentChatLibrary } from "@/hooks/use-recent-chat-library";
@@ -3507,9 +3508,7 @@ function KovaGPT() {
         onMoved={(source) => {
           // Storage has already committed the move. Preserve drafts and any newer edits.
           setConversationState((previous) =>
-            previous.principal === storagePrincipal
-              ? { ...previous, items: previous.items.filter((item) => item !== source) }
-              : previous,
+            reconcileMovedChat(previous, storagePrincipal, source),
           );
         }}
         onArchived={(id) => {

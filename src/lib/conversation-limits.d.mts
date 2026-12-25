@@ -5,3 +5,4 @@ export function conversationLimitReached(
   messageCount: number,
 ): boolean;
 export function conversationLimitMessage(tier: string | null | undefined): string;
+export function conversationMessageText(message: { role?: string; content: string }): string;

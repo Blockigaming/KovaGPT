@@ -69,58 +69,6 @@ test("Playwright dependencies retain signed Ubuntu mirrors and bounded fallback"
   assert.doesNotMatch(helper, /--allow-unauthenticated|--force-yes|trusted=yes|--no-sandbox/);
 });
 
-test("a timed-out installer waits for apt before switching mirrors and never breaks a lock", () => {
-  const directory = mkdtempSync(join(tmpdir(), "kova-playwright-lock-"));
-  try {
-    const installer = readFileSync(helperPath, "utf8")
-      .replaceAll("/etc/apt/apt-mirrors.txt", "mirrors")
-      .replace("source /etc/os-release", "VERSION_CODENAME=noble");
-    // Simulate sudo and both attempts in a scratch directory without real APT or timers.
-    const harness = `
-      timeout() {
-        echo install >> events
-        grep -q 'archive.ubuntu.com' mirrors || return 124
-      }
-      sleep() { echo wait >> events; }
-      sudo() {
-        case "$1" in
-          lslocks)
-            echo /unrelated/lock
-            if [[ "$BUSY" == always || ! -e released ]]; then
-              echo /var/lib/dpkg/lock-frontend
-              touch released
-            fi ;;
-          tee) echo switch >> events; tee mirrors ;;
-          *) exit 99 ;;
-        esac
-      }
-    `;
-    for (const busy of ["once", "always"]) {
-      writeFileSync(join(directory, "mirrors"), "original\n");
-      writeFileSync(join(directory, "events"), "");
-      const result = spawnSync("/bin/bash", ["-c", harness + installer, "helper", "chromium"], {
-        cwd: directory,
-        env: { ...process.env, BUSY: busy },
-        encoding: "utf8",
-        timeout: 5000,
-      });
-      assert.ifError(result.error);
-      const events = readFileSync(join(directory, "events"), "utf8").trim().split("\n");
-      if (busy === "once") {
-        assert.equal(result.status, 0, result.stderr);
-        assert.deepEqual(events, ["install", "wait", "switch", "install"]);
-      } else {
-        assert.equal(result.status, 1, result.stderr);
-        assert.match(result.stderr, /APT is still busy/);
-        assert.deepEqual(events, ["install", ...Array(45).fill("wait")]);
-        assert.equal(readFileSync(join(directory, "mirrors"), "utf8"), "original\n");
-      }
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
 test("browser release workflows retain version-matched containers or verified native browsers", () => {
   const { devDependencies } = JSON.parse(readFileSync("package.json", "utf8"));
   const image = `mcr.microsoft.com/playwright:v${devDependencies["@playwright/test"]}-noble`;
@@ -176,4 +124,83 @@ test("native browser jobs avoid job-container pulls and verify real pinned engin
     quality,
     /project: \[desktop-1440x900, phone-390x844, tablet-1024x768, phone-320x700\]/,
   );
+});
+
+test("a timed-out installer cannot switch mirrors while apt still owns the frontend lock", () => {
+  const directory = mkdtempSync(join(tmpdir(), "kova-apt-lock-"));
+  try {
+    // Use ordinary files and an actual POSIX lock, without sudo or package installs.
+    const script = readFileSync(helperPath, "utf8")
+      .replaceAll("/etc/apt/apt-mirrors.txt", "./mirrors")
+      .replaceAll("/var/lib/dpkg/", "./")
+      .replaceAll("/var/lib/apt/", "./")
+      .replaceAll("/var/cache/apt/", "./")
+      .replace("source /etc/os-release", "VERSION_CODENAME=noble")
+      .replace("120s", "2s");
+    writeFileSync(join(directory, "install.sh"), 'sudo() { "$@"; }\n' + script);
+    writeFileSync(
+      join(directory, "npx"),
+      `#!/bin/sh
+echo "$@" >> attempts
+grep -q azure.archive mirrors && exit 124
+exit 0
+`,
+      { mode: 0o755 },
+    );
+    const result = spawnSync(
+      "python3",
+      [
+        "-c",
+        `import fcntl, pathlib, subprocess, time
+mirrors = pathlib.Path("mirrors")
+original = "https://azure.archive.ubuntu.com/ubuntu/\\n"
+mirrors.write_text(original)
+cmd = ["bash", "install.sh", "firefox"]
+with open("lock-frontend", "w") as lock:
+    fcntl.lockf(lock, fcntl.LOCK_EX)
+    blocked = subprocess.run(cmd, timeout=15)
+    if blocked.returncode == 0 or mirrors.read_text() != original:
+        raise RuntimeError("Fallback raced the active package manager")
+subprocess.run(cmd, check=True, timeout=15)
+
+# Release the lock while the next install is waiting. The same invocation
+# must finish the fallback without breaking the lock or changing sources early.
+mirrors.write_text(original)
+attempts = pathlib.Path("attempts")
+with open("lock-frontend", "r+") as lock:
+    fcntl.lockf(lock, fcntl.LOCK_EX)
+    identity = pathlib.Path("lock-frontend").stat().st_ino
+    child = subprocess.Popen(cmd)
+    try:
+        deadline = time.monotonic() + 5
+        while len(attempts.read_text().splitlines()) < 4 and time.monotonic() < deadline:
+            time.sleep(0.02)
+        time.sleep(0.2)
+        if child.poll() is not None or mirrors.read_text() != original:
+            raise RuntimeError("Mirrors changed before the lock was released")
+    finally:
+        fcntl.lockf(lock, fcntl.LOCK_UN)
+    if child.wait(timeout=15) or mirrors.read_text() == original:
+        raise RuntimeError("Fallback failed after release")
+    if pathlib.Path("lock-frontend").stat().st_ino != identity:
+        raise RuntimeError("The installer replaced the package manager lock")
+`,
+      ],
+      {
+        cwd: directory,
+        env: { ...process.env, PATH: `${directory}:${process.env.PATH}` },
+        encoding: "utf8",
+      },
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /package manager locks/);
+    const attempts = readFileSync(join(directory, "attempts"), "utf8").trim().split("\n");
+    assert.deepEqual(
+      attempts,
+      Array(5).fill("--no-install playwright install --with-deps firefox"),
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
