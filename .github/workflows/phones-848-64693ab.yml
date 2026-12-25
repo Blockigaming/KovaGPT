@@ -135,7 +135,8 @@ jobs:
         with:
           path: app
           ref: ${{ env.SOURCE_SHA }}
-          fetch-depth: 1
+          # Canonical migration tests read the pinned historical decision and schema.
+          fetch-depth: 0
           persist-credentials: false
       - name: Verify the unmodified source and tree
         run: |
@@ -148,6 +149,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node scripts/release/canonical-history-decision.mjs --check
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
