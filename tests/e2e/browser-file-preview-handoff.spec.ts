@@ -146,7 +146,14 @@ for (const theme of ["light", "dark"] as const) {
     await preview.getByRole("button", { name: "Remove from Favorites" }).click();
     await expect(preview.getByRole("button", { name: "Add to Favorites" })).toBeVisible();
     const wrap = preview.getByRole("checkbox", { name: "Wrap lines", exact: true });
+    // Expanded details and history can require scrolling inside the short menu.
+    await wrap.scrollIntoViewIfNeeded();
     await expect(wrap).toBeInViewport();
+    await wrap.uncheck();
+    await expect(preview.locator(".kova-reference-continuous-text")).not.toHaveAttribute(
+      "data-wrap",
+      "true",
+    );
     await wrap.check();
     await expect(preview.locator(".kova-reference-continuous-text")).toHaveAttribute(
       "data-wrap",

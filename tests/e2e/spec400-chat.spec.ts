@@ -433,6 +433,9 @@ for (const surface of ["empty", "conversation"] as const) {
         },
         { name, type, data },
       );
+    const compact = await page.evaluate(
+      () => matchMedia("(max-width: 1023px) and (max-height: 500px)").matches,
+    );
     const photo =
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zf1sAAAAASUVORK5CYII=";
 
@@ -452,7 +455,7 @@ for (const surface of ["empty", "conversation"] as const) {
     await expect(cards.nth(1)).toHaveAttribute("data-status", "complete");
     await expect
       .poll(() =>
-        cards.evaluateAll((items) => {
+        cards.evaluateAll((items, compact) => {
           const [first, second, website] = items.map((item) => item.getBoundingClientRect());
           return {
             aligned: first.top === second.top && first.left < second.left,
@@ -464,9 +467,28 @@ for (const surface of ["empty", "conversation"] as const) {
               (card) => Math.abs(card.width - first.width) < 0.5,
             ),
             readableFilePreviews:
-              first.height >= 144 && second.height >= 144 && website.height === 53,
+              first.height >= (compact ? 54 : 144) &&
+              second.height >= (compact ? 54 : 144) &&
+              website.height === 53 &&
+              (!compact ||
+                items.slice(0, 2).every((item) => {
+                  const inspect = item
+                    .querySelector(".spec400-chip-inspect")!
+                    .getBoundingClientRect();
+                  const remove = item
+                    .querySelector(".spec400-chip-remove")!
+                    .getBoundingClientRect();
+                  const label = item.querySelector(".spec400-chip-name")!.getBoundingClientRect();
+                  return (
+                    label.width > 0 &&
+                    label.right <= remove.left &&
+                    inspect.height >= 44 &&
+                    remove.width >= 44 &&
+                    remove.height >= 44
+                  );
+                })),
           };
-        }),
+        }, compact),
       )
       .toEqual({
         aligned: true,
@@ -623,7 +645,11 @@ for (const surface of ["empty", "conversation"] as const) {
           inset: first.left - shell.left,
           topInset: first.top - shell.top,
           photosSideBySide: second.top === first.top && second.left > first.left,
-          squarePhotos: [first, second].every((box) => Math.abs(box.width - box.height) < 0.5),
+          correctPhotoGeometry: [first, second].every((box) =>
+            matchMedia("(max-width: 1023px) and (max-height: 500px)").matches
+              ? box.width === 108 && box.height === 64
+              : Math.abs(box.width - box.height) < 0.5,
+          ),
           linksFillFreeSpace:
             links.filter((link) => link.top < first.bottom).length === 2 * linksPerSideRow,
           linksWrapByAvailableSpace: linksPerRow.join() === expectedLinksPerRow.join(),
@@ -644,7 +670,7 @@ for (const surface of ["empty", "conversation"] as const) {
       });
     await expect.poll(readLayout).toMatchObject({
       photosSideBySide: true,
-      squarePhotos: true,
+      correctPhotoGeometry: true,
       linksFillFreeSpace: true,
       linksWrapByAvailableSpace: true,
       ...(page.viewportSize()!.width >= 1280 ? { cardsPerFullRow: 3 } : {}),

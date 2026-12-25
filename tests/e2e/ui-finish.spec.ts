@@ -708,12 +708,17 @@ test("the page highlights band keeps the page background on wide screens", async
   await waitForKovaHydration(page);
   const band = page.getByRole("region", { name: "Page highlights" });
   await expect(band).toBeVisible();
-  const [bandColor, pageColor] = await band.evaluate((node) => {
-    const solid = (element: Element) => getComputedStyle(element).backgroundColor;
-    const body = solid(document.body);
-    return [solid(node), body === "rgba(0, 0, 0, 0)" ? solid(document.documentElement) : body];
-  });
-  expect(bandColor).toBe(pageColor);
+  await expect
+    .poll(() =>
+      band.evaluate((node) => {
+        const solid = (element: Element) => getComputedStyle(element).backgroundColor;
+        const body = solid(document.body);
+        const pageColor = body === "rgba(0, 0, 0, 0)" ? solid(document.documentElement) : body;
+        const bandColor = solid(node);
+        return node.isConnected && bandColor !== "" && bandColor === pageColor;
+      }),
+    )
+    .toBe(true);
 });
 
 test("Sites stops saying Loading when the list can't load", async ({ page }) => {
