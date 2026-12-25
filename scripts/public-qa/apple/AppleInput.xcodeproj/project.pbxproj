@@ -1,0 +1,83 @@
+// !$*UTF8*$!
+{
+  archiveVersion = 1;
+  classes = {};
+  objectVersion = 56;
+  objects = {
+    A00000000000000000000001 = {
+      isa = PBXProject;
+      buildConfigurationList = A00000000000000000000010;
+      compatibilityVersion = "Xcode 14.0";
+      developmentRegion = en;
+      knownRegions = (en, Base,);
+      mainGroup = A00000000000000000000002;
+      productRefGroup = A00000000000000000000003;
+      projectDirPath = "";
+      projectRoot = "";
+      attributes = { TargetAttributes = { A00000000000000000000005 = { TestTargetID = A00000000000000000000004; }; }; };
+      targets = (A00000000000000000000004, A00000000000000000000005,);
+    };
+    A00000000000000000000002 = {isa = PBXGroup; children = (A00000000000000000000006, A00000000000000000000007, A00000000000000000000003,); sourceTree = "<group>";};
+    A00000000000000000000003 = {isa = PBXGroup; children = (A00000000000000000000008, A00000000000000000000009,); name = Products; sourceTree = "<group>";};
+    A00000000000000000000004 = {
+      isa = PBXNativeTarget;
+      buildConfigurationList = A00000000000000000000011;
+      buildPhases = (A0000000000000000000000C,);
+      buildRules = ();
+      dependencies = ();
+      name = AppleInput;
+      productName = AppleInput;
+      productReference = A00000000000000000000008;
+      productType = "com.apple.product-type.application";
+    };
+    A00000000000000000000005 = {
+      isa = PBXNativeTarget;
+      buildConfigurationList = A00000000000000000000012;
+      buildPhases = (A0000000000000000000000D,);
+      buildRules = ();
+      dependencies = (A0000000000000000000000E,);
+      name = AppleInputUITests;
+      productName = AppleInputUITests;
+      productReference = A00000000000000000000009;
+      productType = "com.apple.product-type.bundle.ui-testing";
+    };
+    A00000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleInput.swift; sourceTree = "<group>";};
+    A00000000000000000000007 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleInputUITests.swift; sourceTree = "<group>";};
+    A00000000000000000000008 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = AppleInput.app; sourceTree = BUILT_PRODUCTS_DIR;};
+    A00000000000000000000009 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = AppleInputUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+    A0000000000000000000000A = {isa = PBXBuildFile; fileRef = A00000000000000000000006;};
+    A0000000000000000000000B = {isa = PBXBuildFile; fileRef = A00000000000000000000007;};
+    A0000000000000000000000C = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A0000000000000000000000A,); runOnlyForDeploymentPostprocessing = 0;};
+    A0000000000000000000000D = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A0000000000000000000000B,); runOnlyForDeploymentPostprocessing = 0;};
+    A0000000000000000000000E = {isa = PBXTargetDependency; target = A00000000000000000000004; targetProxy = A0000000000000000000000F;};
+    A0000000000000000000000F = {isa = PBXContainerItemProxy; containerPortal = A00000000000000000000001; proxyType = 1; remoteGlobalIDString = A00000000000000000000004; remoteInfo = AppleInput;};
+    A00000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000013,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug;};
+    A00000000000000000000011 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000014,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug;};
+    A00000000000000000000012 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000015,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug;};
+    A00000000000000000000013 = {
+      isa = XCBuildConfiguration;
+      name = Debug;
+      buildSettings = {
+        CODE_SIGN_IDENTITY = "-";
+        GENERATE_INFOPLIST_FILE = YES;
+        IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+        MACOSX_DEPLOYMENT_TARGET = 14.0;
+        PRODUCT_NAME = "$(TARGET_NAME)";
+        SUPPORTED_PLATFORMS = "macosx iphonesimulator";
+        SWIFT_VERSION = 5.0;
+        TARGETED_DEVICE_FAMILY = "1,2";
+        SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+      };
+    };
+    A00000000000000000000014 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+      PRODUCT_BUNDLE_IDENTIFIER = com.kovagpt.ui.AppleInput;
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+      INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+    };};
+    A00000000000000000000015 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+      PRODUCT_BUNDLE_IDENTIFIER = com.kovagpt.ui.AppleInputUITests;
+      TEST_TARGET_NAME = AppleInput;
+    };};
+  };
+  rootObject = A00000000000000000000001;
+}

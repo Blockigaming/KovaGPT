@@ -1,4 +1,5 @@
 import { readResponseBytesBounded } from "@/lib/endpoint-reliability.mjs";
+import { linkSyncSignals } from "@/lib/sync-signals.mjs";
 import { supabase, getSupabaseClientConfigStatus } from "@/integrations/supabase/client";
 import {
   loadWorkSessions,
@@ -77,68 +78,76 @@ export async function requestWorkSync(
   )
     throw new Error("work_sync_destination_invalid");
   const timeout = AbortSignal.timeout(15_000);
-  const combined = AbortSignal.any([signal, timeout]);
-  const sessionResult = await Promise.race([
-    supabase.auth.getSession(),
-    new Promise<never>((_, reject) => {
-      if (combined.aborted) reject(new Error("work_sync_request_canceled"));
-      else
-        combined.addEventListener("abort", () => reject(new Error("work_sync_request_canceled")), {
-          once: true,
-        });
-    }),
-  ]);
-  const session = sessionResult.data.session;
-  if (
-    combined.aborted ||
-    sessionResult.error ||
-    session?.user.id !== ownerId ||
-    !session.access_token
-  )
-    throw new Error("work_sync_identity_changed");
-  const response = await fetch(path, {
-    method: body ? "POST" : "GET",
-    signal: combined,
-    cache: "no-store",
-    credentials: "same-origin",
-    mode: "same-origin",
-    redirect: "error",
-    headers: {
-      Authorization: `Bearer ${session.access_token}`,
-      "X-Kova-Owner": ownerId,
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  const bytes = await readResponseBytesBounded(response, 8 * 1024 * 1024, {
-    signal: combined,
-    timeoutMs: 15000,
-  });
-  if (combined.aborted) throw new Error("work_sync_request_canceled");
-  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  let payload: unknown;
+  const { signal: combined, dispose } = linkSyncSignals(signal, timeout);
   try {
-    payload = JSON.parse(text);
-  } catch {
-    throw new Error("work_sync_unavailable");
+    const sessionResult = await Promise.race([
+      supabase.auth.getSession(),
+      new Promise<never>((_, reject) => {
+        if (combined.aborted) reject(new Error("work_sync_request_canceled"));
+        else
+          combined.addEventListener(
+            "abort",
+            () => reject(new Error("work_sync_request_canceled")),
+            {
+              once: true,
+            },
+          );
+      }),
+    ]);
+    const session = sessionResult.data.session;
+    if (
+      combined.aborted ||
+      sessionResult.error ||
+      session?.user.id !== ownerId ||
+      !session.access_token
+    )
+      throw new Error("work_sync_identity_changed");
+    const response = await fetch(path, {
+      method: body ? "POST" : "GET",
+      signal: combined,
+      cache: "no-store",
+      credentials: "same-origin",
+      mode: "same-origin",
+      redirect: "error",
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        "X-Kova-Owner": ownerId,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const bytes = await readResponseBytesBounded(response, 8 * 1024 * 1024, {
+      signal: combined,
+      timeoutMs: 15000,
+    });
+    if (combined.aborted) throw new Error("work_sync_request_canceled");
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    let payload: unknown;
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      throw new Error("work_sync_unavailable");
+    }
+    if (!response.ok) {
+      const code =
+        payload &&
+        typeof payload === "object" &&
+        "error" in payload &&
+        typeof payload.error === "string"
+          ? payload.error
+          : "work_sync_unavailable";
+      const error = new Error(code) as Error & { status: number; retryAfter: number };
+      error.status = response.status;
+      error.retryAfter = Math.min(
+        300,
+        Math.max(6, Number(response.headers.get("Retry-After")) || 60),
+      );
+      throw error;
+    }
+    return payload;
+  } finally {
+    dispose();
   }
-  if (!response.ok) {
-    const code =
-      payload &&
-      typeof payload === "object" &&
-      "error" in payload &&
-      typeof payload.error === "string"
-        ? payload.error
-        : "work_sync_unavailable";
-    const error = new Error(code) as Error & { status: number; retryAfter: number };
-    error.status = response.status;
-    error.retryAfter = Math.min(
-      300,
-      Math.max(6, Number(response.headers.get("Retry-After")) || 60),
-    );
-    throw error;
-  }
-  return payload;
 }
 
 export function startWorkSync(ownerId: string): () => void {

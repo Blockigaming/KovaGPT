@@ -1081,6 +1081,45 @@ test("WebKit compatibility clicks advance only once and genuine input still work
   assert.equal(chapter(), third);
   previous().onClick({ ...click, detail: 0 });
   assert.equal(chapter(), second);
+
+  // Android synthesizes the click after pointerup. The final step must not
+  // disable its DOM target before that click or move it as the copy reflows.
+  const first = "Intelligence that moves ideas forward.";
+  previous().onPointerDown(touch);
+  previous().onPointerUp(touch);
+  assert.equal(chapter(), first);
+  assert.equal(previous()["aria-disabled"], true);
+  assert.equal(previous().tabIndex, -1);
+  assert.equal(previous().disabled, false);
+  previous().onClick(click);
+  assert.equal(previous().disabled, true);
+  previous().onClick({ ...click, detail: 0 });
+  assert.equal(chapter(), first);
+  for (const heading of [second, third, "Bring your work together."]) {
+    next().onPointerDown(touch);
+    next().onPointerUp(touch);
+    assert.equal(next().disabled, false);
+    next().onClick(click);
+    assert.equal(chapter(), heading);
+    const stage = elements(render(), (n) => n.props.className === "feature-story-stage")[0];
+    const copies = stage.props.children;
+    assert.equal(copies.length, 4);
+    assert.equal(copies.filter((c) => c.props["aria-hidden"] === true).length, 3);
+    assert.equal(elements(stage, (n) => n.props.id === "features-statement").length, 1);
+  }
+  assert.equal(next().disabled, true);
+  assert.equal(next()["aria-disabled"], true);
+  assert.equal(next().tabIndex, -1);
+  for (const heading of [third, second, first]) {
+    // Firefox can dispatch the compatibility click before React renders
+    // the result of the preceding pointerup. Use the same handler closure.
+    const handlers = previous();
+    handlers.onPointerDown(touch);
+    handlers.onPointerUp(touch);
+    handlers.onClick(click);
+    assert.equal(chapter(), heading);
+  }
+  assert.equal(previous().disabled, true);
 });
 
 test("iOS simulator uses native touch and rejects intercepted or untrusted activation", async () => {
@@ -1125,7 +1164,7 @@ test("iOS simulator uses native touch and rejects intercepted or untrusted activ
         assert.equal(finger.parameters.pointerType, "touch");
         assert.deepEqual(
           finger.actions.map((a) => a.type),
-          ["pointerMove", "pointerDown", "pause", "pointerUp"],
+          ["pointerMove", "pointerDown", "pause", "pointerUp", "pointerMove"],
         );
         assert.deepEqual(finger.actions[0], {
           type: "pointerMove",
@@ -1134,6 +1173,12 @@ test("iOS simulator uses native touch and rejects intercepted or untrusted activ
           x: 29,
           y: 28,
         });
+        assert.deepEqual(finger.actions.at(-1), finger.actions[0]);
+        assert.deepEqual(finger.actions.slice(1, 4), [
+          { type: "pointerDown", button: 0 },
+          { type: "pause", duration: 90 },
+          { type: "pointerUp", button: 0 },
+        ]);
         for (const type of ["pointerdown", "click"]) {
           if (lostRelease && type === "click") break;
           listeners[type]({

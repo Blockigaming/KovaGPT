@@ -8,6 +8,7 @@ import {
 } from "../../src/lib/chat-summary-snapshot.mjs";
 import { requestDiscovery } from "../../src/lib/discovery/discovery-client.mjs";
 import * as reliability from "../../src/lib/endpoint-reliability.mjs";
+import * as syncSignals from "../../src/lib/sync-signals.mjs";
 
 const owner = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
@@ -22,6 +23,7 @@ test("Work and chat-history transports bind cookie requests to the captured owne
   const api = loadTs(
     "src/lib/work-sync-client.ts",
     {
+      "@/lib/sync-signals.mjs": syncSignals,
       "@/lib/endpoint-reliability.mjs": reliability,
       "@/integrations/supabase/client": {
         supabase: {

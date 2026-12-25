@@ -4,9 +4,16 @@ set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
 tar -xzf preview.tgz
 test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
-node scripts/azure/local-preview.mjs --duration-ms=18900000 > preview.log 2>&1 &
+preview_port=4189
+preview_args=(--duration-ms=18900000)
+if [[ "${KOVA_NATIVE_MAGNIFY:-}" == true && "$NATIVE_TARGET" != Android ]]; then
+  preview_port=4192
+  preview_args+=(--apple-zoom-upstream)
+fi
+node scripts/azure/local-preview.mjs "${preview_args[@]}" > preview.log 2>&1 &
 preview=$!
 cleanup() {
+  local status=$?
   if [[ -n "${driver_pid:-}" ]]; then
     kill "$driver_pid" || true
     # Allow SafariDriver to flush any discovery diagnostics before copying them.
@@ -18,11 +25,18 @@ cleanup() {
     fi
   fi
   if [[ -n "${emulator_pid:-}" ]] && kill -0 "$emulator_pid" 2>/dev/null; then
+    if [[ $status -ne 0 ]]; then
+      # Record Chrome's process exit reason before the ephemeral AVD is gone.
+      # Keep page contents and the system log out of the uploaded evidence.
+      timeout 10 adb -e shell dumpsys activity exit-info com.android.chrome \
+        | grep -E 'ApplicationExitInfo|reason=|status=|pss=|rss=' >> driver.log || true
+    fi
     kill "$emulator_pid" || true
   fi
   if [[ -n "${SIM_UDID:-}" ]]; then
-    # Preserve diagnostics only when discovery failed before the first test.
-    if [[ -n "${driver_pid:-}" && ! -e "native-evidence/$NATIVE_TARGET.jsonl" ]]; then
+    # Retain host diagnostics when a simulator stalls during a page as well
+    # as when SafariDriver fails to discover the device.
+    if [[ -n "${driver_pid:-}" && $status -ne 0 ]]; then
       # On Xcode 27 the launcher PID may not occur in any log filename.
       # Record the selected simulator even when no session log was produced.
       mkdir -p native-evidence/discovery
@@ -30,10 +44,14 @@ cleanup() {
         printf 'head=%s target=%s udid=%s driver_pid=%s\n' "$KOVA_BUILD_SHA" "$NATIVE_TARGET" "$SIM_UDID" "$driver_pid"
         xcode-select -p
         /usr/bin/safaridriver --version
+        df -h "$HOME"
+        vm_stat
         xcrun simctl list devices booted | grep -F "$SIM_UDID" || echo "Selected simulator not booted"
         xcrun simctl spawn "$SIM_UDID" launchctl list | grep -Ei 'mobilesafari|webinspectord' || echo "No matching simulator services listed"
       } > native-evidence/discovery/host.txt 2>&1 || echo "Could not capture simulator metadata" >&2
-      if [[ -d "$HOME/Library/Logs/com.apple.WebDriver" ]]; then
+      # After testing begins, verbose logs may contain screenshots and
+      # session content. Only collect the original discovery logs on startup.
+      if [[ -d "$HOME/Library/Logs/com.apple.WebDriver" && ! -e "native-evidence/$NATIVE_TARGET.jsonl" ]]; then
         find "$HOME/Library/Logs/com.apple.WebDriver" -type f -newer driver-start \
           -exec cp {} native-evidence/discovery/ \; || echo "Could not collect WebDriver logs" >&2
       fi
@@ -51,7 +69,7 @@ wait_http() {
   echo "Server did not start at $1" >&2
   return 1
 }
-wait_http http://127.0.0.1:4189/terms
+wait_http "http://127.0.0.1:$preview_port/terms"
 
 case "$NATIVE_TARGET" in
   Mac|iPhone|iPad)
@@ -81,7 +99,6 @@ sys.exit("No matching "+model+" simulator for "+runtime)
 ' "$sdk")"
       export SIM_UDID
     fi
-    sudo /usr/bin/safaridriver --enable
     if [[ "$NATIVE_TARGET" != Mac ]]; then
       # Xcode 27 hosts the simulator UI in Device Hub, outside Developer.
       # Select the same booted device that SafariDriver will request.
@@ -90,13 +107,20 @@ sys.exit("No matching "+model+" simulator for "+runtime)
       test -d "$hub"
       open -a "$hub" "devices://manage/select?id=$SIM_UDID"
       xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari
-      touch driver-start
-      /usr/bin/safaridriver --diagnose -p 4445 > driver.log 2>&1 &
-    else
-      /usr/bin/safaridriver -p 4445 > driver.log 2>&1 &
     fi
-    driver_pid=$!
-    wait_http http://127.0.0.1:4445/status
+    # The native zoom helper drives the browser UI directly. SafariDriver
+    # isolates its window from that input and is used for page actions only.
+    if [[ "${KOVA_NATIVE_MAGNIFY:-}" != true ]]; then
+      sudo /usr/bin/safaridriver --enable
+      if [[ "$NATIVE_TARGET" != Mac ]]; then
+        touch driver-start
+        /usr/bin/safaridriver --diagnose -p 4445 > driver.log 2>&1 &
+      else
+        /usr/bin/safaridriver -p 4445 > driver.log 2>&1 &
+      fi
+      driver_pid=$!
+      wait_http http://127.0.0.1:4445/status
+    fi
     ;;
   Android)
     export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
@@ -115,7 +139,8 @@ sys.exit("No matching "+model+" simulator for "+runtime)
     test -s "$ANDROID_AVD_HOME/kova-public.ini"
     emulator -list-avds | tee driver.log | grep -Fx kova-public
     adb start-server
-    emulator -avd kova-public -no-audio -no-window -no-boot-anim -no-snapshot -gpu swiftshader >> driver.log 2>&1 &
+    # Reserve space for Chrome's renderer during long tap and screenshot runs.
+    emulator -avd kova-public -memory 4096 -no-audio -no-window -no-boot-anim -no-snapshot -gpu swiftshader >> driver.log 2>&1 &
     emulator_pid=$!
     # Detect a failed launch immediately and keep the driver's error in the job log.
     for _ in {1..180}; do
@@ -132,6 +157,8 @@ sys.exit("No matching "+model+" simulator for "+runtime)
       sleep 2
     done
     test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+    adb -e shell svc power stayon true
+    adb -e shell wm dismiss-keyguard
     adb shell pm path com.android.chrome | grep -q 'package:'
     adb reverse tcp:4189 tcp:4189
     adb reverse tcp:4191 tcp:4191

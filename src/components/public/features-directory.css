@@ -232,6 +232,18 @@
 }
 
 /* Interactions inside the selected editorial layout, not a new showcase. */
+/* Reserve the tallest chapter at the current width and text size. Changing
+   chapters on touch release must not move the arrow before the click lands. */
+[data-public-shell] .public-features .feature-story-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-public-shell] .public-features .feature-story-stage > div {
+  grid-area: 1 / 1;
+}
+[data-public-shell] .public-features .feature-story-stage > [aria-hidden="true"] {
+  visibility: hidden;
+}
 [data-public-shell] .public-features .feature-story-nav {
   display: flex;
   align-items: center;
@@ -293,7 +305,7 @@
   width: 44px;
   padding: 0 !important;
 }
-[data-public-shell] .public-features .feature-story-arrow:disabled {
+[data-public-shell] .public-features .feature-story-arrow[aria-disabled="true"] {
   opacity: 0.35;
   cursor: default;
 }

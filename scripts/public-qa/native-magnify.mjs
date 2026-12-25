@@ -5,13 +5,8 @@ import { nativePages, verifyNativeSkip } from "./native-parts.mjs";
 import { themes, textSizes } from "./matrix.mjs";
 import { inspectFrame } from "./render.mjs";
 import { artworkSummary } from "./coverage.mjs";
-import {
-  safari,
-  android,
-  nativeInput,
-  nativeSkipLink,
-  renderedPageReady,
-} from "./native-browser.mjs";
+import { appleZoom } from "./apple-magnify.mjs";
+import { android, nativeInput, nativeSkipLink, renderedPageReady } from "./native-browser.mjs";
 import sharp from "sharp";
 
 const origin = "http://127.0.0.1:4189";
@@ -35,7 +30,8 @@ export function shortcut(character) {
 }
 
 // Distinct touch sources move simultaneously, away from the centre and back.
-// Both platforms use the same trajectory, in unscaled device viewport coordinates.
+// Android sends these viewport coordinates. The iOS runner uses the direction
+// to choose an opening or closing XCTest gesture on the visible Safari view.
 export function trajectory(width, height) {
   assert.ok(width >= 160 && height >= 160);
   const r = Math.min(width, height);
@@ -68,37 +64,62 @@ export function twoFinger(points) {
 }
 
 async function send(driver, actions) {
+  if (driver.shortcut) return driver.shortcut(actions[0].actions[1].value);
   try {
     await driver.performActions(actions);
   } finally {
     await driver.releaseActions();
   }
 }
-async function pinch(driver, points) {
+// A new CDP attachment per gesture can disconnect the emulator in the middle
+// of a shard. Keep this input session until the driver closes its own tab.
+const pinchChannels = new WeakMap();
+export async function pinch(driver, points, pause = sleep) {
+  if (driver.pinch) return driver.pinch(points[0][0].x > points.at(-1)[0].x);
   if (!driver.touchSession) return send(driver, twoFinger(points));
-  const session = await driver.touchSession();
-  try {
-    for (const [i, touchPoints] of points.entries()) {
-      await session.send("Input.dispatchTouchEvent", {
-        type: i ? "touchMove" : "touchStart",
-        touchPoints,
-      });
-      await sleep(45);
-    }
-    await sleep(200);
-    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  } finally {
-    await session.detach();
+  if (!pinchChannels.has(driver)) pinchChannels.set(driver, driver.touchSession());
+  const session = await pinchChannels.get(driver);
+  for (const [i, touchPoints] of points.entries()) {
+    await session.send("Input.dispatchTouchEvent", {
+      type: i ? "touchMove" : "touchStart",
+      touchPoints,
+    });
+    await pause(45);
   }
+  await pause(200);
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
-function measure() {
+export function measure() {
   const root = document.documentElement;
+  const cssZoom = getComputedStyle(root).zoom || "1";
+  // Older Android Chrome exposes device density as the default computed
+  // zoom of the root. Measure a pristine document on that same device and
+  // a known CSS length independently. Never use the page as its own baseline.
+  let reference = null;
+  if (cssZoom !== "1") {
+    const frame = document.createElement("iframe");
+    frame.style.cssText =
+      "all:initial!important;position:fixed!important;top:0!important;left:0!important;width:100px!important;height:1px!important;visibility:hidden!important;border:none!important";
+    root.appendChild(frame);
+    try {
+      const clean = frame.contentWindow;
+      reference = {
+        zoom: clean.getComputedStyle(clean.document.documentElement).zoom,
+        dpr: clean.devicePixelRatio,
+        width: frame.getBoundingClientRect().width,
+        inline: root.style.zoom || "",
+      };
+    } finally {
+      frame.remove();
+    }
+  }
   return {
     path: location.pathname,
     origin: location.origin,
     agent: navigator.userAgent,
     layout: innerWidth,
+    client: root.clientWidth,
     height: innerHeight,
     outer: outerWidth,
     dpr: devicePixelRatio,
@@ -106,7 +127,8 @@ function measure() {
     scale: visualViewport.scale,
     dark: root.classList.contains("dark"),
     font: parseFloat(getComputedStyle(root).fontSize),
-    cssZoom: getComputedStyle(root).zoom || "1",
+    cssZoom,
+    reference,
     overflow: root.scrollWidth - root.clientWidth,
     expanded: !!document.querySelector("details.pricing-detailed-comparison[open]"),
     ready:
@@ -119,7 +141,7 @@ async function until(driver, predicate, name, attempts = 35) {
   let row;
   for (let i = 0; i < attempts; i++) {
     row = await driver.evaluate(measure);
-    if (row.ready && predicate(row)) return row;
+    if (row.ready && (await predicate(row))) return row;
     await sleep(150);
   }
   throw Error(name + " did not reach the requested state: " + JSON.stringify(row));
@@ -141,7 +163,7 @@ export function verifyMagnification(row) {
   const desktop = target === "Mac";
   assert.ok(["Mac", "Android", "iPhone", "iPad"].includes(target));
   assert.ok(themes.includes(theme) && textSizes.includes(percent));
-  assert.ok(Math.abs(base.scale - 1) < 0.02 && Math.abs(base.visual - base.layout) < 3);
+  assert.ok(Math.abs(base.scale - 1) < 0.02 && Math.abs(base.visual - base.client) < 3);
   assert.ok(row.defaultFont > 0 && Math.abs(base.font - (row.defaultFont * percent) / 100) < 0.05);
   assert.ok(frames.length > 0);
   for (const m of [base, ...frames, reset]) {
@@ -152,7 +174,21 @@ export function verifyMagnification(row) {
     assert.equal(m.dark, theme === "dark");
     assert.equal(m.ready, true);
     assert.equal(m.expanded, route.endsWith("#compare-plans"));
-    assert.equal(m.cssZoom, "1");
+    if (m.cssZoom !== "1") {
+      assert.equal(target, "Android");
+      assert.equal(m.reference?.zoom, m.cssZoom);
+      assert.equal(m.reference.inline, "");
+      assert.equal(m.reference.width, 100);
+      assert.equal(m.reference.dpr, m.dpr);
+      assert.ok(Math.abs(Number(m.cssZoom) - m.dpr) < 0.005);
+    }
+    assert.equal(m.cssZoom, base.cssZoom);
+    assert.ok(
+      Number.isInteger(m.client) &&
+        m.client > 0 &&
+        m.layout >= m.client &&
+        m.layout - m.client <= 32,
+    );
     assert.ok(Math.abs(m.font - base.font) < 0.05 && m.overflow <= 1 && m.height > 0 && m.dpr > 0);
     assert.ok(m.layout > 0 && m.visual > 0 && m.scale > 0);
     if (desktop) {
@@ -160,7 +196,7 @@ export function verifyMagnification(row) {
         base.outer > 0 && Math.abs(m.outer - base.outer) < 3,
         "Safari resized instead of zooming",
       );
-      assert.ok(Math.abs(m.scale - 1) < 0.02 && Math.abs(m.visual - m.layout) < 3);
+      assert.ok(Math.abs(m.scale - 1) < 0.02 && Math.abs(m.visual - m.client) < 3);
     } else {
       assert.ok(Math.abs(m.layout - base.layout) < 3 && Math.abs(m.dpr - base.dpr) < 0.005);
       assert.ok(Math.abs(m.visual * m.scale - base.visual) < 4, "Pinch geometry mismatch");
@@ -189,8 +225,15 @@ export async function magnifyPage(driver, target, route, theme, percent) {
   const input = nativeInput(driver, target === "Android");
   const path = route.split("#")[0];
   await driver.go(origin + path);
-  await until(driver, (r) => r.path === path && r.dark === (theme === "dark"), "Hydration", 200);
-  assert.ok(await driver.evaluate(renderedPageReady, { path, theme }));
+  await until(
+    driver,
+    (r) =>
+      r.path === path &&
+      r.dark === (theme === "dark") &&
+      driver.evaluate(renderedPageReady, { path, theme }),
+    "Hydration",
+    200,
+  );
   if (target === "Mac") await send(driver, shortcut("0"));
   const defaultFont = await driver.evaluate(() =>
     parseFloat(getComputedStyle(document.documentElement).fontSize),
@@ -275,9 +318,11 @@ if (import.meta.main) {
   writeFileSync(report, "");
   const rows = [],
     failures = [];
-  const driver = target === "Android" ? await android() : await safari(target);
+  const driver = target === "Android" ? await android() : await appleZoom(target);
   try {
     await driver.go(origin + "/terms");
+    // Do not interrupt the initial route's dynamic imports with navigation.
+    await until(driver, (r) => r.path === "/terms", "Initial hydration", 200);
     for (const theme of themes) {
       await driver.evaluate((t) => localStorage.setItem("kova-theme-mode", t), theme);
       for (const [, route] of pages)
@@ -293,6 +338,7 @@ if (import.meta.main) {
             failures.push(error);
           }
           appendFileSync(report, JSON.stringify(row) + "\n");
+          if (driver.fatalSession) throw driver.fatalSession;
         }
     }
   } finally {

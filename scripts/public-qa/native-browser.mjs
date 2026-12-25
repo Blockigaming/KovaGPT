@@ -63,6 +63,13 @@ function safariPointer(evaluate, perform, selector, pointerType) {
 }
 
 function pointerActions(center, pointerType) {
+  const atTarget = {
+    type: "pointerMove",
+    duration: 0,
+    origin: "viewport",
+    x: center.x,
+    y: center.y,
+  };
   return {
     actions: [
       {
@@ -70,10 +77,14 @@ function pointerActions(center, pointerType) {
         id: pointerType === "touch" ? "finger" : "mouse",
         parameters: { pointerType },
         actions: [
-          { type: "pointerMove", duration: 0, origin: "viewport", x: center.x, y: center.y },
+          atTarget,
           { type: "pointerDown", button: 0 },
           { type: "pause", duration: 90 },
           { type: "pointerUp", button: 0 },
+          // WebKit 319610 can defer finger lift until the next unpressed
+          // coordinate. End at the measured point, before a reset can lift at
+          // the origin. Updated WebKit ignores a move to the same coordinate.
+          ...(pointerType === "touch" ? [{ ...atTarget }] : []),
         ],
       },
     ],
@@ -82,18 +93,13 @@ function pointerActions(center, pointerType) {
 
 // Android Chrome runs with its own viewport and touch capabilities. Inject
 // input through the browser without overriding the device's touch settings.
-async function chromeTap(page, point) {
-  const session = await page.context().newCDPSession(page);
-  try {
-    await session.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: [{ x: point.x, y: point.y }],
-    });
-    await sleep(90);
-    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  } finally {
-    await session.detach();
-  }
+async function chromeTap(session, point) {
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: point.x, y: point.y }],
+  });
+  await sleep(90);
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
 export async function verifiedTap(evaluate, press, selector, pointerType = "touch") {
@@ -110,9 +116,23 @@ export async function verifiedTap(evaluate, press, selector, pointerType = "touc
     const hit = document.elementFromPoint(x, y);
     return { x, y, reachable: !!hit && el.contains(hit), hit: hit?.localName ?? null };
   };
-  const first = await evaluate(point, selector);
-  await sleep(100);
-  const center = await evaluate(point, selector);
+  // A focus transition can move the email field while Android is opening
+  // the keyboard. Wait for two matching hit tests before the single press.
+  const settleBy = Date.now() + 4000;
+  let first,
+    center = await evaluate(point, selector);
+  do {
+    first = center;
+    await sleep(100);
+    center = await evaluate(point, selector);
+    if (
+      center.x === first.x &&
+      center.y === first.y &&
+      center.hit === first.hit &&
+      center.reachable === first.reachable
+    )
+      break;
+  } while (Date.now() < settleBy);
   assert.deepEqual(center, first, "Moving tap target: " + selector);
   assert.ok(center.reachable, "Obstructed tap target: " + selector + " " + JSON.stringify(center));
   await evaluate((s) => {
@@ -177,19 +197,40 @@ export async function openSafariSession(send, requested, pause = sleep) {
 
 export async function safari(target) {
   assert.equal(process.platform, "darwin");
+  return createSafariDriver(safariTarget(target, process.env.SIM_UDID), fetch);
+}
+
+export async function createSafariDriver(requested, request) {
+  const simulator = requested["safari:useSimulator"] === true;
+  let fatalSession;
   async function send(path, data) {
-    const response = await fetch("http://127.0.0.1:4445" + path, {
-      method: data === null ? "DELETE" : data === undefined ? "GET" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: data == null ? undefined : JSON.stringify(data),
-      signal: AbortSignal.timeout(120000),
-    });
-    const { value } = await response.json();
+    if (fatalSession) throw fatalSession;
+    const method = data === null ? "DELETE" : data === undefined ? "GET" : "POST";
+    let response, value;
+    try {
+      response = await request("http://127.0.0.1:4445" + path, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: data == null ? undefined : JSON.stringify(data),
+        signal: AbortSignal.timeout(120000),
+      });
+      ({ value } = await response.json());
+      if (value?.error === "invalid session id" || value?.error === "no such window")
+        throw Error(value.error);
+    } catch (cause) {
+      // A timed-out action may still execute. Never send more commands or
+      // replay it on that session, including screenshot and cleanup requests.
+      const command = path.replace(/^\/session\/[^/]+/, "/session");
+      fatalSession = Error("SafariDriver " + method + " " + command + ": " + cause.message, {
+        cause,
+      });
+      fatalSession.fatalSession = true;
+      throw fatalSession;
+    }
     if (!response.ok || value?.error)
       throw Error(value?.message || "SafariDriver error " + response.status);
     return value;
   }
-  const requested = safariTarget(target, process.env.SIM_UDID);
   const { sessionId, capabilities } = await openSafariSession(send, requested);
   assert.ok(sessionId);
   const call = (path, data) => send("/session/" + sessionId + path, data);
@@ -200,7 +241,17 @@ export async function safari(target) {
     assert.ok(el[key]);
     return "/element/" + el[key];
   };
+  const press = async (payload) => {
+    try {
+      await call("/actions", payload);
+    } finally {
+      if (simulator && !fatalSession) await call("/actions", null);
+    }
+  };
   return {
+    get fatalSession() {
+      return fatalSession;
+    },
     identity: {
       requested,
       browser: capabilities.browserName,
@@ -212,8 +263,7 @@ export async function safari(target) {
     reload: () => call("/refresh", {}),
     performActions: (actions) => call("/actions", { actions }),
     releaseActions: () => call("/actions", null),
-    pressPoint: (point) =>
-      call("/actions", pointerActions(point, target === "Mac" ? "mouse" : "touch")),
+    pressPoint: (point) => press(pointerActions(point, simulator ? "touch" : "mouse")),
     enter: () =>
       call("/actions", {
         actions: [
@@ -240,24 +290,29 @@ export async function safari(target) {
       if (result.failure) throw Error(result.failure);
       return result.images;
     },
-    clickLink: (selector) =>
-      (target === "Mac" ? macLinkClick : simulatorTap)(
-        evaluate,
-        (payload) => call("/actions", payload),
-        selector,
-      ),
+    clickLink: (selector) => (simulator ? simulatorTap : macLinkClick)(evaluate, press, selector),
     click: async (selector) =>
-      target === "Mac"
-        ? call((await element(selector)) + "/click", {})
-        : simulatorTap(evaluate, (payload) => call("/actions", payload), selector),
+      simulator
+        ? simulatorTap(evaluate, press, selector)
+        : call((await element(selector)) + "/click", {}),
     type: async (selector, text) => call((await element(selector)) + "/value", { text }),
     screenshot: async () => Buffer.from(await call("/screenshot"), "base64"),
-    close: () => call("", null),
+    close: async () => {
+      if (!fatalSession) await call("", null);
+    },
   };
 }
 
 export function playwrightDriver(page, identity) {
   const evaluate = (fn, arg) => page.evaluate(fn, arg);
+  // Keep one input channel for the tab. Opening and detaching a session
+  // on every tap churns the Android transport and can mask input failures
+  // with a later detach error. Closing the tab releases its CDP sessions.
+  let taps;
+  const touchPoint = async (point) => {
+    taps ??= page.context().newCDPSession(page);
+    return chromeTap(await taps, point);
+  };
   return {
     identity,
     go: async (url) => {
@@ -272,7 +327,7 @@ export function playwrightDriver(page, identity) {
     },
     enter: () => page.keyboard.press("Enter"),
     mousePoint: ({ x, y }) => page.mouse.click(x, y),
-    touchPoint: (point) => chromeTap(page, point),
+    touchPoint,
     // A layout pass after hydration can start additional font downloads.
     // Wait for their completion before measuring, then recheck readiness.
     async settleLayout() {
@@ -289,7 +344,7 @@ export function playwrightDriver(page, identity) {
         { timeout: 30000 },
       );
     },
-    tap: (selector) => verifiedTap(evaluate, (point) => chromeTap(page, point), selector),
+    tap: (selector) => verifiedTap(evaluate, touchPoint, selector),
     click: (selector) => page.locator(selector).first().click({ timeout: 15000 }),
     type: (selector, text) => page.locator(selector).first().pressSequentially(text),
     screenshot: () => page.screenshot({ type: "png", timeout: 15000 }),
@@ -325,10 +380,23 @@ export async function androidDriver(device, identity) {
       : r.abort("blockedbyclient"),
   );
   const page = context.pages()[0] || (await context.newPage());
+  let fatalSession;
+  let closing = false;
+  for (const event of ["crash", "close"]) {
+    page.once(event, () => {
+      if (!closing) fatalSession ??= Error("Android Chrome page " + event);
+    });
+  }
+  await page.bringToFront();
   return {
     ...playwrightDriver(page, identity),
+    get fatalSession() {
+      return fatalSession;
+    },
+    // Magnification uses a separate channel for simultaneous finger gestures.
     touchSession: () => context.newCDPSession(page),
     close: async () => {
+      closing = true;
       try {
         await context.close();
       } finally {
@@ -769,6 +837,13 @@ export async function runNative(driver, target, sha, output = "native-evidence")
             row.failure = error.message;
             failures.push(theme + " " + percent + "% " + route + " " + error.message);
             console.error(failures.at(-1));
+            // A dead driver cannot capture screenshots or serve more pages.
+            // Preserve this exact failing row instead of masking it with
+            // dozens of additional transport timeouts during diagnostics.
+            if (error.fatalSession || driver.fatalSession) {
+              appendFileSync(file, JSON.stringify(row) + "\n");
+              throw error;
+            }
             const screenshot = await driver.screenshot().catch(() => null);
             if (screenshot)
               writeFileSync(
