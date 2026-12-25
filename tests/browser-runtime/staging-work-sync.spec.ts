@@ -5,7 +5,9 @@ const staging = "https://ca-kovagpt-staging.happyocean-f22e668f.eastus.azurecont
 const owner = "11111111-1111-4111-8111-111111111111";
 let bundle: string;
 
-test.use({ serviceWorkers: "block" });
+// Firefox's offline mode also blocks fulfilled fixtures. Use a closed loopback
+// proxy and reject every request outside the page's in-memory routes instead.
+test.use({ serviceWorkers: "block", proxy: { server: "http://127.0.0.1:1" } });
 
 test.beforeAll(async () => {
   // Bundle the real coordinator, Web Locks, storage and HTTP transport. Only the
@@ -66,6 +68,7 @@ async function visibility(page: Page, state: "hidden" | "visible") {
 async function open(page: Page, origin = staging) {
   const requests: string[] = [];
   const responses = { failNext: false };
+  await page.context().route("**/*", (route) => route.abort());
   await page.route("**/*", async (route) => {
     const request = route.request();
     if (request.url() === origin + "/")
@@ -197,7 +200,7 @@ for (const action of ["return", "sign out"]) {
 }
 
 test("other origins keep polling even when hidden", async ({ page }) => {
-  const { requests } = await open(page, "https://kovagpt.com");
+  const { requests } = await open(page, "https://other-origin.invalid");
   await page.clock.fastForward(30_100);
   await expect.poll(() => requests.length).toBe(2);
 });
