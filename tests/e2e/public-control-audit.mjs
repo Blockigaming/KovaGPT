@@ -5,6 +5,7 @@ import { interactionContrast } from "../../scripts/public-qa/zoom-contrast.mjs";
 import { auditScenarios, imageChat } from "../../scripts/public-qa/interaction-states.mjs";
 import { requiredScenarios, transitions } from "../../scripts/public-qa/paths.mjs";
 import { verifyBrand, verifyPaths } from "../../scripts/public-qa/coverage.mjs";
+import { controlShards } from "../../scripts/public-qa/control-shards.mjs";
 import { restoreDisplay, reloadDocument } from "../../scripts/public-qa/display.mjs";
 import { test, expect, devices } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -1173,13 +1174,17 @@ async function supportDirectory(page, data, save, input) {
     }
     await checkFocus();
     await search.fill("billing");
+    await expect(search).toHaveValue("billing");
     await checkFocus();
     const result = page.locator(".kova-support-answer summary").first();
     await choose(result, method);
     await expect(page.locator(".kova-support-answer[open]").first()).toBeVisible();
     await choose(result, method);
     await search.fill("noresultsqzx987");
+    await expect(search).toHaveValue("noresultsqzx987");
     await checkFocus();
+    await expect(page.locator(".kova-support-results [role=status]")).toHaveText("0 answers");
+    await expect(page.locator(".kova-support-answer")).toHaveCount(0);
     await expect(page.locator(".kova-support-empty")).toBeVisible();
     await choose(page.getByRole("button", { name: "Browse all topics" }), method);
     await expect(search).toHaveValue("");
@@ -1236,10 +1241,19 @@ async function supportDirectory(page, data, save, input) {
   }
 }
 
+const pages = [];
+const fixtures = [];
+const planPage = (index, theme, input, title, run) =>
+  pages.push({ index, theme, input, title, run });
+const plan = (title, run) => fixtures.push({ title, run });
+
 for (const input of pointers)
   for (const [i, route] of routes.entries()) {
     for (const theme of themes) {
-      test(
+      planPage(
+        i,
+        theme,
+        input,
         "Controls " + (i + 1) + " " + route + " " + theme + " " + input,
         async ({ browser, browserName }) => {
           test.setTimeout(5400000);
@@ -2243,7 +2257,7 @@ for (const input of pointers)
     }
   }
 
-test("Independent destination register", async ({ browser, browserName }) => {
+plan("Independent destination register", async ({ browser, browserName }) => {
   test.setTimeout(1800000);
   expect(destinationList.length).toBeGreaterThanOrEqual(161);
   const results = [],
@@ -2317,7 +2331,7 @@ test("Independent destination register", async ({ browser, browserName }) => {
 // against a browser-local endpoint. Nothing is sent to a live mailbox.
 for (const theme of themes)
   for (const method of [...pointers, "keyboard"]) {
-    test("Support request fixture " + theme + " " + method, async ({ browser, browserName }) => {
+    plan("Support request fixture " + theme + " " + method, async ({ browser, browserName }) => {
       const ctx = await publicContext(
         browser,
         browserName,
@@ -2403,7 +2417,7 @@ for (const theme of themes)
   for (const tier of tiers)
     for (const resume of [false, true])
       for (const method of [...pointers, "keyboard"]) {
-        test(
+        plan(
           "Account fixture " + [theme, tier, resume ? "resume" : "direct", method].join(" "),
           async ({ browser, browserName }) => {
             const context = await publicContext(
@@ -2508,3 +2522,6 @@ for (const theme of themes)
           },
         );
       }
+
+for (const shard of controlShards(pages, fixtures))
+  for (const { title, run } of shard) test(title, run);

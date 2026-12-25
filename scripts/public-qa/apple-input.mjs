@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -43,8 +44,11 @@ export function channel() {
     fault ??= error;
     receiver.resolve(null);
   }
-  async function read(timeout) {
-    const timer = setTimeout(() => fail(Error("Missing native test acknowledgement")), timeout);
+  async function read(timeout, phase = "page measurement") {
+    const timer = setTimeout(
+      () => fail(Error("Missing native test acknowledgement for " + phase)),
+      timeout,
+    );
     try {
       const result = await receiver.promise;
       if (fault) throw fault;
@@ -71,6 +75,35 @@ export function channel() {
       return fault;
     },
   };
+}
+
+// Do not start the XCTest acknowledgement clock while Xcode is compiling
+// a cold simulator build. Both phases use the same isolated derived data.
+export async function startAppleTests(target, destination, dir, launch = spawn) {
+  const args = [
+    "-project",
+    "AppleInput.xcodeproj",
+    "-scheme",
+    "AppleInput",
+    "-sdk",
+    target === "Mac" ? "macosx" : "iphonesimulator",
+    "-destination",
+    destination,
+    "-derivedDataPath",
+    join(dir, "DerivedData"),
+    "-parallel-testing-enabled",
+    "NO",
+  ];
+  const options = { cwd: dir, stdio: "inherit" };
+  console.log("Building Safari UI tests for", target);
+  const build = launch("xcodebuild", [...args, "-quiet", "build-for-testing"], {
+    ...options,
+    timeout: 15 * 60_000,
+  });
+  const [code, signal] = await once(build, "close");
+  assert.equal(code, 0, "Safari UI test build failed (" + (signal ?? code) + ")");
+  console.log("Launching compiled Safari UI tests for", target);
+  return launch("xcodebuild", [...args, "test-without-building"], options);
 }
 
 export async function appleInput(target) {
@@ -104,26 +137,7 @@ export async function appleInput(target) {
       source,
       readFileSync(source, "utf8").replace("__KOVA_INPUT_ENDPOINT__", endpoint),
     );
-    child = spawn(
-      "xcodebuild",
-      [
-        "-project",
-        "AppleInput.xcodeproj",
-        "-scheme",
-        "AppleInput",
-        "-sdk",
-        target === "Mac" ? "macosx" : "iphonesimulator",
-        "-destination",
-        destination,
-        "-derivedDataPath",
-        join(dir, "DerivedData"),
-        "-parallel-testing-enabled",
-        "NO",
-        "-quiet",
-        "test",
-      ],
-      { cwd: dir, stdio: "inherit" },
-    );
+    child = await startAppleTests(target, destination, dir);
     let stopping = false;
     const exit = new Promise((resolve) => {
       child.on("error", (error) => {
@@ -135,10 +149,10 @@ export async function appleInput(target) {
         resolve(code);
       });
     });
-    assert.equal((await wire.read(300000)).toString(), "ready");
+    assert.equal((await wire.read(300000, "XCTest startup")).toString(), "ready");
     const perform = async (operation, data = {}) => {
       wire.reply(JSON.stringify({ operation, ...data }));
-      const result = await wire.read(60000);
+      const result = await wire.read(60000, "Safari gesture " + operation);
       if (operation === "image") return result;
       assert.equal(result.toString(), "ok", "Missing Safari gesture acknowledgement");
     };

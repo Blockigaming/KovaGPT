@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { join } from "node:path";
+import {
+  appleDestination,
+  channel,
+  startAppleTests,
+} from "../../scripts/public-qa/apple-input.mjs";
+
+const id = "01234567-aaaa-bbbb-cccc-0123456789ab";
+
+for (const target of ["iPhone", "iPad", "Mac"]) {
+  test(
+    target + " launches XCTest only after a successful build on the same destination",
+    async () => {
+      const destination = appleDestination(target, id);
+      const calls = [];
+      const build = new EventEmitter();
+      const runner = new EventEmitter();
+      const launched = startAppleTests(target, destination, "scratch", (cmd, args, options) => {
+        calls.push({ cmd, args, options });
+        return calls.length === 1 ? build : runner;
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].args.at(-1), "build-for-testing");
+      assert.equal(calls[0].options.timeout, 900000);
+      build.emit("close", 0, null);
+      assert.equal(await launched, runner);
+      assert.equal(calls.length, 2);
+      assert.equal(calls[1].args.at(-1), "test-without-building");
+      assert.equal(calls[1].options.timeout, undefined);
+      for (const { cmd, args, options } of calls) {
+        assert.equal(cmd, "xcodebuild");
+        assert.equal(options.cwd, "scratch");
+        assert.equal(args[args.indexOf("-scheme") + 1], "AppleInput");
+        assert.equal(args[args.indexOf("-derivedDataPath") + 1], join("scratch", "DerivedData"));
+        assert.equal(args[args.indexOf("-destination") + 1], destination);
+        assert.equal(
+          args[args.indexOf("-sdk") + 1],
+          target === "Mac" ? "macosx" : "iphonesimulator",
+        );
+        assert.equal(args[args.indexOf("-parallel-testing-enabled") + 1], "NO");
+      }
+    },
+  );
+}
+
+test("Compilation errors, interruption and spawn failures prevent all Safari gestures", async () => {
+  for (const event of [
+    ["close", 65, null],
+    ["close", null, "SIGTERM"],
+    ["error", Error("missing compiler")],
+  ]) {
+    let calls = 0;
+    const run = startAppleTests("Mac", appleDestination("Mac"), "scratch", () => {
+      calls++;
+      const build = new EventEmitter();
+      queueMicrotask(() => build.emit(...event));
+      return build;
+    });
+    await assert.rejects(run, /build failed|missing compiler/);
+    assert.equal(calls, 1);
+  }
+});
+
+test("A missing startup response stays fatal and identifies the failed stage", async () => {
+  const wire = channel();
+  await assert.rejects(wire.read(10, "XCTest startup"), /acknowledgement for XCTest startup/);
+  assert.throws(() => wire.reply("stop"), /XCTest startup/);
+});
