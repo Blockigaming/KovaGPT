@@ -143,9 +143,14 @@ export async function requestWorkSync(
 
 export function startWorkSync(ownerId: string): () => void {
   const controller = new AbortController();
+  const staging =
+    window.location?.origin ===
+    "https://ca-kovagpt-staging.happyocean-f22e668f.eastus.azurecontainerapps.io";
+  const writerLock = `kova-work-sync:${ownerId}`;
   let stopped = false,
     held = false,
     running = false,
+    deferred = false,
     timer: number | undefined,
     lastPull = 0;
   let unlock: (() => void) | undefined;
@@ -186,12 +191,53 @@ export function startWorkSync(ownerId: string): () => void {
     writeWorkSyncState(localStorage, state);
     notifyWorkStore(ownerId);
   };
-  const schedule = (ms = 6_000) => {
+  const schedule = (ms = 6_000, periodicRead = false) => {
     window.clearTimeout(timer);
-    if (!stopped) timer = window.setTimeout(() => void cycle(), ms);
+    if (stopped) return;
+    if (!staging || !periodicRead) {
+      deferred = false;
+      timer = window.setTimeout(() => void cycle(), ms);
+      return;
+    }
+    const scheduled = window.setTimeout(() => void poll(scheduled), ms);
+    timer = scheduled;
+  };
+  // Only the lock holder syncs. Another tab waiting on this account may be visible.
+  // Recheck the local lock queue on the usual tick without waking the staging server.
+  const poll = async (scheduled: number) => {
+    if (!alive() || scheduled !== timer) return;
+    if (document.visibilityState === "hidden" && navigator.onLine) {
+      deferred = true;
+      try {
+        const snapshot = await navigator.locks.query();
+        if (!alive() || scheduled !== timer) return;
+        const current = load();
+        if (
+          document.visibilityState === "hidden" &&
+          snapshot.held?.some((lock) => lock.name === writerLock) &&
+          snapshot.pending?.every((lock) => lock.name !== writerLock) &&
+          current.lastSyncedAt !== null &&
+          !Object.keys(current.pending).length
+        ) {
+          schedule(30_000, true);
+          return;
+        }
+      } catch {
+        // If we cannot prove this tab is idle, run the normal sync and recovery path.
+      }
+    }
+    if (alive() && scheduled === timer) void cycle();
+  };
+  const resume = () => {
+    if (!deferred || !alive() || document.visibilityState !== "visible") return;
+    window.clearTimeout(timer);
+    timer = undefined;
+    lastPull = 0;
+    void cycle();
   };
   const cycle = async () => {
     if (!alive() || running) return;
+    deferred = false;
     if (!navigator.onLine) {
       describe("offline", "Changes are kept on this device until you reconnect.");
       schedule(30_000);
@@ -199,6 +245,7 @@ export function startWorkSync(ownerId: string): () => void {
     }
     running = true;
     let delay = 6_000;
+    let periodicRead = false;
     try {
       describe("syncing");
       if (!readWorkSyncState(localStorage, ownerId)) {
@@ -237,7 +284,10 @@ export function startWorkSync(ownerId: string): () => void {
       if (pull) lastPull = Date.now();
       const current = load();
       describe(Object.keys(current.pending).length ? "syncing" : "saved");
-      if (!Object.keys(current.pending).length) delay = 30_000;
+      if (!Object.keys(current.pending).length) {
+        delay = 30_000;
+        periodicRead = true;
+      }
     } catch (error) {
       if (!alive()) return;
       const code = error instanceof Error ? error.message : "work_sync_unavailable";
@@ -253,11 +303,12 @@ export function startWorkSync(ownerId: string): () => void {
       );
     } finally {
       running = false;
-      if (alive()) schedule(delay);
+      if (alive()) schedule(delay, periodicRead);
     }
   };
   const wake = () => {
     if (alive() && !running) {
+      if (deferred && document.visibilityState === "visible") return resume();
       lastPull = 0;
       schedule();
     }
@@ -300,6 +351,7 @@ export function startWorkSync(ownerId: string): () => void {
   retry = wake;
   window.addEventListener("online", wake);
   window.addEventListener("focus", wake);
+  if (staging) document.addEventListener("visibilitychange", resume);
   window.addEventListener(WORK_STORE_CHANGED_EVENT, changed);
   window.addEventListener("kova:work-sync-resolve", conflict);
   window.addEventListener("storage", storageCleared);
@@ -310,7 +362,7 @@ export function startWorkSync(ownerId: string): () => void {
     );
   else
     void navigator.locks
-      .request(`kova-work-sync:${ownerId}`, { signal: controller.signal }, async () => {
+      .request(writerLock, { signal: controller.signal }, async () => {
         if (stopped) return;
         held = true;
         setWorkSyncWritableOwner(ownerId);
@@ -339,6 +391,7 @@ export function startWorkSync(ownerId: string): () => void {
     if (held) setWorkSyncWritableOwner(null, ownerId);
     window.removeEventListener("online", wake);
     window.removeEventListener("focus", wake);
+    if (staging) document.removeEventListener("visibilitychange", resume);
     window.removeEventListener(WORK_STORE_CHANGED_EVENT, changed);
     window.removeEventListener("kova:work-sync-resolve", conflict);
     window.removeEventListener("storage", storageCleared);
