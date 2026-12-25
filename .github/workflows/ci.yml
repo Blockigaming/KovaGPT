@@ -521,7 +521,7 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
     # Divide the same core suite across 12 jobs and leave time for report upload.
-    timeout-minutes: 105
+    timeout-minutes: 125
     env:
       HOME: /root
       KOVA_BROWSER_PREVIEW: "node"
