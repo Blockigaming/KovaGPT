@@ -1,3 +1,4 @@
+import { ChatAudio } from "./ChatAudio";
 import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
 import { ActivityGroup } from "./ActivityGroup";
 import { segmentReply } from "@/lib/activity-groups.mjs";
@@ -1038,6 +1039,9 @@ function ChatMessageInner({
             >
               {!isUser && message.voiceAcknowledgment && (
                 <p data-voice-acknowledgment>{message.voiceAcknowledgment}</p>
+              )}
+              {!isUser && userKey && message.content && (
+                <ChatAudio key={userKey + message.id} owner={userKey} id={message.id} />
               )}
               {message.pendingImage && !message.content ? (
                 <ChatLoadingIndicator label="Generating image" />

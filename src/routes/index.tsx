@@ -1,3 +1,4 @@
+import { audioIntent, renderChatAudio } from "@/lib/chat-audio-client";
 import { observeElementWidth } from "@/lib/observe-element-width";
 import type { HomeChatAction } from "@/lib/home-chat-history-actions";
 import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
@@ -2295,6 +2296,33 @@ function KovaGPT() {
         } = transport;
         const authFetch = (input: RequestInfo | URL, init: RequestInit) =>
           fetchForPrincipal(userKey, input, init);
+        if (
+          typeof audioIntent === "function" &&
+          userKey &&
+          !voiceRequest &&
+          !activeTool &&
+          !atts.length &&
+          !activePluginContexts.length &&
+          !requestWebSearch &&
+          !_retryAttempt &&
+          !requestId
+        ) {
+          const audio = audioIntent(trimmed);
+          if (audio) {
+            const answer = await renderChatAudio(
+              userKey,
+              assistantMsg.id,
+              audio,
+              controller.signal,
+            );
+            if (isCurrentRequest() && !controller.signal.aborted) {
+              pendingContent = answer;
+              flushAssistant();
+              requestSucceeded = true;
+            }
+            return;
+          }
+        }
         const historyPayload = await createChatHistoryPayload(
           chatRequestMessages(priorMessages, userMsg),
           Math.min(existingConversation?.memoryStartIndex ?? 0, priorMessages.length),

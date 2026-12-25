@@ -118,7 +118,7 @@ export function EffectLoop({ blob, url }: { blob: Blob; url: string }) {
       </div>
     );
   return (
-    <div className="audio-row">
+    <div className="flex flex-wrap items-center gap-3 [&_button]:flex [&_button]:items-center [&_button]:gap-2 [&_button]:rounded-full [&_button]:px-3 [&_button]:py-2 [&_svg]:size-4">
       <button type="button" disabled={state === "Loading"} onClick={() => void play()}>
         {state === "Pause" ? <Pause /> : <Play />}
         {state}

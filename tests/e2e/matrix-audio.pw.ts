@@ -24,44 +24,19 @@ for (const theme of ["light", "dark"] as const)
     await page.goto("/");
     await waitForKovaHydration(page);
     const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
-    await click("Attach");
-    await click("Create audio");
-    const slider = page.getByRole("slider", { name: "Music length" });
-    await expect(slider).toHaveValue("90");
-    const duration = page.locator(".audio-draft output");
-    await expect(duration).toHaveText("1:30");
-    const checkDuration = async () => {
-      expect(
-        await duration.evaluate((el) => {
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth;
-        }),
-      ).toBe(true);
-      await expect(slider).toBeInViewport({ ratio: 1 });
-    };
-    await checkDuration();
-    await slider.press("End");
-    await expect(duration).toHaveText("5:00");
-    await checkDuration();
-    await expect(slider).toHaveValue("300");
-    await page.getByLabel("Describe audio").fill("Quiet piano");
-    await click("Create");
-    await expect(page.getByLabel("Your audio")).toBeVisible();
-    await click("Sound effects");
-    await page.getByLabel("Describe audio").fill("Soft rain");
-    await click("New take");
-    await click("Play");
-    await click("Pause");
-    await click("Resume");
-    await click("Stop");
-    await click("Play");
-    await click("Stop");
+    const composer = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+    await composer.fill("Make a 5 minute piano instrumental");
+    await click("Send message");
+    await expect(page.getByLabel("Instrumental", { exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Create audio" })).toHaveCount(0);
+    await composer.fill("Generate a sound effect of soft rain");
+    await click("Send message");
+    const player = page.locator('[data-chat-audio="effect"]');
+    for (const name of ["Play", "Pause", "Resume", "Stop", "Play", "Stop"])
+      await player.getByRole("button", { name, exact: true }).click();
     expect(calls.map((c) => [c.kind, c.seconds])).toEqual([
       ["music", 300],
       ["effect", 30],
     ]);
-    await expect(page.getByRole("link", { name: "Download audio" })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(slider).toHaveCount(0);
+    await expect(player.getByRole("link", { name: "Download audio" })).toBeVisible();
   });
