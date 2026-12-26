@@ -275,6 +275,19 @@ test("Homepage cover crops must fit their actual decoded source on both axes", (
     dpr: 1,
   };
   assert.equal(artworkSummary([compact], "/").checked, 1);
+  const zoomed = { cssWidth: 643.333374, cssHeight: 306.34375, dpr: 1.5 };
+  assert.throws(
+    () =>
+      artworkSummary(
+        [{ ...compact, ...zoomed, scale: zoomed.cssWidth / compact.width, densityShortfall: true }],
+        "/",
+      ),
+    /Higher resolution classroom/,
+  );
+  assert.equal(
+    artworkSummary([{ ...sample, ...zoomed, scale: zoomed.cssWidth / sample.width }], "/").checked,
+    1,
+  );
   assert.throws(() => artworkSummary([{ ...compact, dpr: 2 }], "/"), /Higher resolution classroom/);
   assert.throws(
     () =>

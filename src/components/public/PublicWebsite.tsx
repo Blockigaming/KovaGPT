@@ -129,17 +129,10 @@ export function PublicWebsiteHome({
             </p>
           </div>
           <figure className="public-classroom">
-            {/* Pinch zoom can enlarge the painted image without triggering srcset
-                selection again. Keep the larger original on dense and touch screens. */}
+            {/* Safari can retain a smaller candidate across zoom changes. */}
             <picture>
-              <source
-                media="(min-width: 1024px), (min-resolution: 1.01dppx), (any-pointer: coarse)"
-                srcSet="/images/classroom-hero-restored.webp"
-              />
               <img
                 src="/images/classroom-hero-restored.webp"
-                srcSet="/images/classroom-hero-restored-768.webp 768w, /images/classroom-hero-restored.webp 1485w"
-                sizes="(max-width: 767px) calc(100vw - 32px), (max-height: 500px) and (pointer: coarse) calc(100vw - 32px), 472px"
                 width={1485}
                 height={1059}
                 fetchPriority="high"

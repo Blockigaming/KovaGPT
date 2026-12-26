@@ -380,7 +380,7 @@ export function HelpSupportForm({ compact = false }: { compact?: boolean } = {})
             </Label>
             <Textarea
               id="support-message"
-              className="mt-2 min-h-40 resize-y"
+              className="mt-2 min-h-40 resize-y placeholder:text-foreground placeholder:opacity-100"
               maxLength={4000}
               value={message}
               onBlur={() => updateDraft({ touched: true })}

@@ -147,8 +147,15 @@ export async function zoomBrowser(target, ui, open, fetchPage = fetch) {
     server.once("error", reject).listen(4189, "127.0.0.1", resolve),
   );
   let connected = false;
-  const read = async () => {
-    const result = JSON.parse((await wire.read(90000)).toString());
+  const read = async (navigation = false) => {
+    const result = JSON.parse(
+      (
+        await wire.read(
+          navigation && target !== "Mac" ? 240000 : 90000,
+          navigation ? "Safari navigation" : "page measurement",
+        )
+      ).toString(),
+    );
     if (result.failure) throw Error(result.failure);
     return result;
   };
@@ -170,7 +177,7 @@ export async function zoomBrowser(target, ui, open, fetchPage = fetch) {
       assert.ok(pages.has(path) && url === origin + path, "Unexpected native test URL");
       if (connected) wire.reply("location.replace(" + JSON.stringify(url) + ");");
       else await open(url);
-      assert.equal((await read()).url, url);
+      assert.equal((await read(true)).url, url);
       connected = true;
       await requireActivePreview(evaluate, url);
     },

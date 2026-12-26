@@ -45,6 +45,9 @@ for (const target of ["iPhone", "iPad", "Mac"]) {
       assert.equal(boots, target === "Mac" ? 0 : 1);
       assert.equal(calls[1].args.at(-1), "test-without-building");
       assert.equal(calls[1].options.timeout, undefined);
+      const discovery = calls[1].args.indexOf("-destination-timeout");
+      if (target === "Mac") assert.equal(discovery, -1);
+      else assert.equal(calls[1].args[discovery + 1], "180");
       for (const { cmd, args, options } of calls) {
         assert.equal(cmd, "xcodebuild");
         assert.equal(options.cwd, "scratch");

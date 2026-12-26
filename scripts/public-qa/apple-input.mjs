@@ -120,6 +120,7 @@ export async function startAppleTests(target, destination, dir, launch, bootSimu
   // Leave the simulator shut down during compilation on the hosted Mac.
   if (target !== "Mac") await bootSimulator();
   console.log("Launching compiled Safari UI tests for", target);
+  if (target !== "Mac") args.push("-destination-timeout", "180");
   return launch("xcodebuild", [...args, "test-without-building"], options);
 }
 
@@ -147,7 +148,7 @@ export async function appleInput(target) {
     await new Promise((resolve, reject) =>
       server.once("error", reject).listen(0, "127.0.0.1", resolve),
     );
-    const endpoint = "http://localhost:" + server.address().port + wire.path;
+    const endpoint = "http://127.0.0.1:" + server.address().port + wire.path;
     cpSync(new URL("./apple/", import.meta.url), dir, { recursive: true });
     const source = join(dir, "AppleInputUITests.swift");
     writeFileSync(
