@@ -76,6 +76,19 @@
   overflow: hidden;
   border-radius: 20px;
 }
+/* Keep all four rows of the source sheet within its native pixel budget. */
+@media (min-resolution: 1.5dppx) {
+  [data-public-shell] .public-overview-editorial .overview-artwork {
+    width: min(100%, 382px);
+    max-height: 128px;
+  }
+}
+@media (min-resolution: 2.01dppx) {
+  [data-public-shell] .public-overview-editorial .overview-artwork {
+    width: min(100%, 253px);
+    max-height: 85px;
+  }
+}
 [data-public-shell] .public-overview-editorial .overview-artwork > img {
   position: absolute;
   left: 50%;

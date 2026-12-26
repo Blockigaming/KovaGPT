@@ -8,21 +8,25 @@ async function firefoxPoint(locator, initialDpr) {
   await expect(locator).toBeVisible();
   await expect(locator).toBeEnabled();
   return locator.evaluate(async (el, baseline) => {
-    el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const scale = devicePixelRatio / baseline;
-    for (const box of el.getClientRects()) {
-      const left = Math.max(0, box.left),
-        top = Math.max(0, box.top);
-      const width = Math.min(innerWidth, box.right) - left,
-        height = Math.min(innerHeight, box.bottom) - top;
-      if (width <= 0 || height <= 0) continue;
-      for (const dy of [0.5, 0.75, 0.25, 0.9, 0.1])
-        for (const dx of [0.5, 0.25, 0.75]) {
-          const x = Math.round((left + width * dx) * scale),
-            y = Math.round((top + height * dy) * scale);
-          if (el.contains(document.elementFromPoint(x / scale, y / scale))) return { x, y };
-        }
+    // Firefox may reflow after scrolling at real tab zoom. Recheck geometry
+    // before the single trusted click and try alternate viewport alignments.
+    for (const block of ["center", "end", "start", "center"]) {
+      el.scrollIntoView({ block, inline: "center", behavior: "instant" });
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const scale = devicePixelRatio / baseline;
+      for (const box of el.getClientRects()) {
+        const left = Math.max(0, box.left),
+          top = Math.max(0, box.top);
+        const width = Math.min(innerWidth, box.right) - left,
+          height = Math.min(innerHeight, box.bottom) - top;
+        if (width <= 0 || height <= 0) continue;
+        for (const dy of [0.5, 0.75, 0.25, 0.9, 0.1])
+          for (const dx of [0.5, 0.25, 0.75]) {
+            const x = Math.round((left + width * dx) * scale),
+              y = Math.round((top + height * dy) * scale);
+            if (el.contains(document.elementFromPoint(x / scale, y / scale))) return { x, y };
+          }
+      }
     }
     throw Error("No reachable zoom target " + el.outerHTML.slice(0, 140));
   }, initialDpr);

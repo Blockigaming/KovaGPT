@@ -133,7 +133,7 @@ export function PublicWebsiteHome({
                 selection again. Keep the larger original on dense and touch screens. */}
             <picture>
               <source
-                media="(min-width: 1024px), (min-resolution: 2dppx), (any-pointer: coarse)"
+                media="(min-width: 1024px), (min-resolution: 1.01dppx), (any-pointer: coarse)"
                 srcSet="/images/classroom-hero-restored.webp"
               />
               <img

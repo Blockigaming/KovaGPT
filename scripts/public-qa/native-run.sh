@@ -39,10 +39,19 @@ boot_simulator() {
   hub="$xcode_contents/Applications/DeviceHub.app"
   test -d "$hub"
   open -a "$hub" "devices://manage/select?id=$SIM_UDID"
-  # Magnification uses XCTest to activate Safari after the runner starts.
-  # Do not block the boot process on a second cold application launch.
-  if [[ "${KOVA_NATIVE_MAGNIFY:-}" != true ]]; then
-    xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari
+  # Prewarm before starting either session clock. Bound simctl on a stalled
+  # cold boot. Recovery is only allowed before XCTest or WebDriver starts.
+  if ! python3 -c 'import subprocess,sys; subprocess.run(sys.argv[1:],timeout=90,check=True)' \
+    xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari; then
+    echo "::warning::Safari cold launch stalled. Restarting the selected simulator."
+    python3 - "$SIM_UDID" <<'PYTHON'
+import subprocess, sys
+def sim(command, *args):
+    subprocess.run(["xcrun","simctl",command,sys.argv[1],*args],timeout=90,check=True)
+sim("shutdown")
+sim("bootstatus","-b")
+sim("launch","com.apple.mobilesafari")
+PYTHON
   fi
 }
 
@@ -124,6 +133,7 @@ wait_http "http://127.0.0.1:$preview_port/terms"
 
 case "$NATIVE_TARGET" in
   Mac|iPhone|iPad)
+    if [[ "${KOVA_NATIVE_MAGNIFY:-}" != true ]]; then sudo /usr/bin/safaridriver --enable; fi
     if [[ "$NATIVE_TARGET" != Mac ]]; then
       select_simulator
       # For zoom, apple-input starts this same simulator after compilation.
@@ -132,7 +142,6 @@ case "$NATIVE_TARGET" in
     # The native zoom helper drives the browser UI directly. SafariDriver
     # isolates its window from that input and is used for page actions only.
     if [[ "${KOVA_NATIVE_MAGNIFY:-}" != true ]]; then
-      sudo /usr/bin/safaridriver --enable
       if [[ "$NATIVE_TARGET" != Mac ]]; then
         touch driver-start
         /usr/bin/safaridriver --diagnose -p 4445 > driver.log 2>&1 &
