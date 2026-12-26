@@ -8,6 +8,7 @@ export function focusReopenedSidebar(
   let attempts = 0;
   let frame: number | null = null;
   let cancelled = false;
+  let disposed = false;
   const neutral = (element: Element | null) =>
     !element || element === document.body || element === document.documentElement;
 
@@ -45,6 +46,22 @@ export function focusReopenedSidebar(
       target.focus({ preventScroll: true });
       if (document.activeElement === target) {
         cancel();
+        // WebKit can blur the newly focused button as the old rail becomes
+        // inert during the same commit. Only restore a lost, neutral focus.
+        if (attempts === 1) {
+          queueMicrotask(() => {
+            if (
+              !disposed &&
+              neutral(document.activeElement) &&
+              target.isConnected &&
+              getTarget() === target &&
+              !target.closest("[inert]") &&
+              getComputedStyle(target).visibility === "visible"
+            ) {
+              target.focus({ preventScroll: true });
+            }
+          });
+        }
         return;
       }
     }
@@ -58,5 +75,8 @@ export function focusReopenedSidebar(
   // native keyboard activation does not depend on the next WebKit paint.
   // If the control is still inert or hidden, the bounded frame loop takes over.
   focus();
-  return cancel;
+  return () => {
+    disposed = true;
+    cancel();
+  };
 }
