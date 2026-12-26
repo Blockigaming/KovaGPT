@@ -742,7 +742,13 @@ test("Voice opens immediately but waits for the durable writer before sending", 
   f.context.historyReady = false;
   f.context.composerVoiceEligible = f.context.readEligible();
   assert.equal(f.context.composerVoiceEligible, true);
+  const warmups = [];
+  f.context.waitForChatHistoryWriter = async (owner) => {
+    warmups.push(owner);
+    return false;
+  };
   f.context.change("voice");
+  assert.deepEqual(warmups, ["owner-a"]);
   assert.equal(f.state.mode, "voice");
   assert.equal(f.state.items.length, 0);
   assert.equal(f.state.sends.length, 0);
@@ -769,7 +775,7 @@ test("Voice never sends when acquiring the durable writer fails", async () => {
   f.context.change("voice");
   await assert.rejects(
     f.context.submit("spoken turn", new AbortController().signal),
-    /voice_history_unavailable/,
+    /voice_history_unavailable_before_send/,
   );
   assert.equal(f.state.sends.length, 0);
 });

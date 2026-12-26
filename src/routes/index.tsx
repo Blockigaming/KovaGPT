@@ -1695,6 +1695,8 @@ function KovaGPT() {
       toast.error("Finish the current message before starting voice chat.");
       return;
     }
+    // Start lock handoff during microphone startup. Submission still rechecks ownership.
+    if (!canSendChatHistory(userKey)) void waitForChatHistoryWriter(userKey);
     composerVoiceSessionRef.current = {
       mode: next,
       ownerId: userKey,
@@ -2850,10 +2852,10 @@ function KovaGPT() {
     if (!canSendChatHistory(userKey)) {
       const ready = await waitForChatHistoryWriter(userKey);
       if (!isCurrent()) throw cancelled();
-      if (!ready) throw new Error("voice_history_unavailable");
+      if (!ready) throw new Error("voice_history_unavailable_before_send");
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
       if (!isCurrent() || inFlightRef.current || nextPromptRef.current) throw cancelled();
-      if (!canSendChatHistory(userKey)) throw new Error("voice_history_unavailable");
+      if (!canSendChatHistory(userKey)) throw new Error("voice_history_unavailable_before_send");
       submitTurn = currentComposerSendRef.current;
     }
     const pending = submitTurn(text, [], null, 0, undefined, undefined, undefined, undefined, {

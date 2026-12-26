@@ -2384,3 +2384,31 @@ test("inline Voice releases the mic and retries a failed upload only on request"
   assert.equal(f.voiceSubmissions.length, 1);
   f.unmount();
 });
+
+for (const reason of [
+  "voice_history_unavailable_before_send",
+  "voice_history_not_saved",
+  "voice_history_not_synced",
+  "voice_history_unavailable",
+]) {
+  test("inline history failure retries only confirmed unsent speech: " + reason, async () => {
+    const f = fixture({ mode: "voice", autoStartVoice: true });
+    await f.ready();
+    await f.acquire();
+    await f.click("Finish turn");
+    f.requests.at(-1).resolve(Response.json({ text: "Keep these words" }));
+    await f.flush();
+    f.voiceSubmissions[0].reject(new Error(reason));
+    await f.flush();
+    assert.equal(f.voiceSubmissions.length, 1);
+    if (reason.endsWith("_before_send")) {
+      assert.match(f.text(), /hasn’t been sent/);
+      await f.click("Retry sending");
+      assert.equal(f.voiceSubmissions.length, 2);
+      assert.equal(f.voiceSubmissions[1].value, "Keep these words");
+      assert.equal(f.microphoneRequests.length, 1);
+      assert.equal(f.requests.length, 2);
+    } else assert.doesNotMatch(f.text(), /Retry sending/);
+    f.unmount();
+  });
+}

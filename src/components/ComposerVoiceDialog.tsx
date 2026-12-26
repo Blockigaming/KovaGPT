@@ -401,6 +401,12 @@ export function ComposerVoiceDialog({
   const voiceCatalog = useRef<VoiceChoice[]>([]);
   const selectedVoice = useRef("");
   const defaultVoice = useRef("");
+  const unsentTurn = useRef<{
+    scope: OperationScope;
+    text: string;
+    realtime: boolean;
+    nativeRecordedTurn: boolean;
+  } | null>(null);
   const voiceSessionActive = useRef(false);
   // The owned chat request and audio playback may overlap. A UI phase is not
   // a request-ownership boundary.
@@ -452,6 +458,7 @@ export function ComposerVoiceDialog({
     // Invalidate pending microphone prompts as well as requests before stopping
     // resources. A late getUserMedia result must immediately stop its own tracks.
     generation.current += 1;
+    unsentTurn.current = null;
     voiceSessionActive.current = false;
     voiceChatRequest.current = null;
     interruptionPending.current = false;
@@ -1045,11 +1052,13 @@ export function ComposerVoiceDialog({
     text: string,
     realtime = false,
     nativeRecordedTurn = false,
+    retrying = false,
   ) => {
     const submit = current.current.onVoiceSubmit;
     if (!isCurrent(scope) || !voiceSessionActive.current || !submit) return;
     updatePhase("chat");
-    setVoiceLog((log) => [...log.slice(-49), { speaker: "You", text, at: Date.now() }]);
+    if (!retrying)
+      setVoiceLog((log) => [...log.slice(-49), { speaker: "You", text, at: Date.now() }]);
     const controller = beginRequest(120_000);
     voiceChatRequest.current = controller;
     const backgroundReplyID =
@@ -1306,6 +1315,17 @@ export function ComposerVoiceDialog({
         }
       }
       const code = cause instanceof Error ? cause.message : "";
+      // Only this route error guarantees that no chat request was submitted.
+      if (!controller.signal.aborted && code === "voice_history_unavailable_before_send") {
+        failOperation("Chat history isn’t ready. Your message hasn’t been sent.");
+        unsentTurn.current = {
+          scope: { ...scope, generation: generation.current },
+          text,
+          realtime,
+          nativeRecordedTurn,
+        };
+        return;
+      }
       failOperation(
         controller.signal.aborted
           ? "This voice turn timed out. Your conversation remains in chat. Start again when you are ready."
@@ -1548,6 +1568,7 @@ export function ComposerVoiceDialog({
       return;
     }
     stopActiveSpeechPlayback();
+    unsentTurn.current = null;
     if (mode === "voice") voiceSessionActive.current = true;
     releasePlayback();
     retainedRecording.current = null;
@@ -2083,6 +2104,29 @@ export function ComposerVoiceDialog({
             onClick={stopRecording}
           >
             <Mic aria-hidden="true" />
+          </Button>
+        )}
+        {ready && phase === "idle" && !busy && error && unsentTurn.current && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              const pending = unsentTurn.current;
+              if (!pending || !isCurrent(pending.scope) || phaseRef.current !== "idle") return;
+              unsentTurn.current = null;
+              voiceSessionActive.current = true;
+              setError("");
+              void submitVoiceTurn(
+                pending.scope,
+                pending.text,
+                pending.realtime,
+                pending.nativeRecordedTurn,
+                true,
+              );
+            }}
+          >
+            Retry sending
           </Button>
         )}
         {ready && phase === "idle" && !busy && canRetryRecording && error && (
