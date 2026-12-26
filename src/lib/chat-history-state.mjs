@@ -6,10 +6,7 @@ import {
 } from "./chat-history-policy.mjs";
 
 export async function chatHistoryHash(payload, archived = false) {
-  const value = canonicalChatHistory({
-    payload,
-    archived: payload ? archived : false,
-  });
+  const value = canonicalChatHistory({ payload, archived: payload ? archived : false });
   return Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))),
     (v) => v.toString(16).padStart(2, "0"),
@@ -138,12 +135,7 @@ export async function restoreChatHistoryState(stored, ownerId, { recoverSynced =
     }
     records[id] = { ...row, local, request, conflict };
   }
-  return {
-    ...stored,
-    cursor: replay ? 0 : stored.cursor,
-    complete: false,
-    records,
-  };
+  return { ...stored, cursor: replay ? 0 : stored.cursor, complete: false, records };
 }
 export function visibleChatHistory(state, archived = false) {
   return Object.values(state.records)
@@ -320,12 +312,7 @@ export async function applyChatHistoryPage(state, page) {
           seenInEpoch: false,
           ...(changedEpoch && (r.dirty || r.request)
             ? {
-                conflict: {
-                  deleted: true,
-                  epochChanged: true,
-                  remote: null,
-                  archived: false,
-                },
+                conflict: { deleted: true, epochChanged: true, remote: null, archived: false },
                 request: null,
               }
             : {}),
@@ -468,13 +455,6 @@ export async function resolveChatHistoryConflict(state, id, choice) {
       request: null,
       conflict: null,
     };
-  } else
-    records[id] = {
-      ...r,
-      dirty: true,
-      migration: false,
-      request: null,
-      conflict: null,
-    };
+  } else records[id] = { ...r, dirty: true, migration: false, request: null, conflict: null };
   return { ...state, records };
 }

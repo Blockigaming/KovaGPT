@@ -97,9 +97,7 @@ export function ChatHistorySyncRuntime() {
     const summarized = new Map<string, number>();
     const pendingSummaries = new Set<string>();
     let memoryLifetime = new AbortController();
-    lifetime.signal.addEventListener("abort", () => memoryLifetime.abort(), {
-      once: true,
-    });
+    lifetime.signal.addEventListener("abort", () => memoryLifetime.abort(), { once: true });
     const syncConversationSummaries = () => {
       if (lifetime.signal.aborted || !controller) return;
       const settings = loadSettings(ownerId);
@@ -107,10 +105,7 @@ export function ChatHistorySyncRuntime() {
         settings.rememberAcross &&
         settings.automaticMemory === true &&
         !isMemoryWriteBlocked(ownerId);
-      configureMemoryWrites({
-        principal: ownerId,
-        enabled: settings.rememberAcross,
-      });
+      configureMemoryWrites({ principal: ownerId, enabled: settings.rememberAcross });
       if (!enabled) {
         memoryLifetime.abort();
         return;
@@ -407,9 +402,7 @@ export function ChatHistorySyncRuntime() {
             view.writable = false;
             writerLifetime.abort();
           };
-          writerSignal.addEventListener("abort", () => resolve(), {
-            once: true,
-          });
+          writerSignal.addEventListener("abort", () => resolve(), { once: true });
         }
       });
       clearTimeout(timer);
@@ -577,8 +570,8 @@ export function ChatHistorySyncStatus() {
       {state.migration > 0 && (
         <div className="mt-2 space-y-2">
           <p>
-            {state.migration} earlier device chat
-            {state.migration === 1 ? "" : "s"} remain on this device.
+            {state.migration} earlier device chat{state.migration === 1 ? "" : "s"} remain on this
+            device.
           </p>
           <Button
             data-ui-reference="chatgpt.chat-history.control"

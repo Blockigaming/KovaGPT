@@ -36,7 +36,7 @@ const page = {
     },
   ],
 };
-async function fixture() {
+async function fixture(response = page) {
   let disk = await applyChatHistoryPage(createChatHistoryState(ownerId), page);
   disk.records.a.local.title = "damaged";
   const saved = [],
@@ -53,7 +53,7 @@ async function fixture() {
     },
     transport: async (request) => {
       calls.push(request);
-      return page;
+      return response;
     },
   });
   return { writer, saved, calls, disk, read: () => disk };
@@ -112,4 +112,31 @@ test("never recover an unrelated owner's cache", async () => {
   h.disk.ownerId = crypto.randomUUID();
   await assert.rejects(h.writer.initialize());
   assert.equal(h.saved.length, 0);
+});
+test("a foreign account response cannot replace a damaged copy", async () => {
+  const h = await fixture({ ...page, ownerId: crypto.randomUUID() });
+  await h.writer.initialize();
+  await h.writer.pump();
+  assert.equal(h.writer.getState().complete, false);
+  assert.equal(h.writer.getState().records.a, undefined);
+  assert.equal(h.read().records.a.local.title, "damaged");
+  assert.deepEqual(
+    h.calls.map((c) => c.method),
+    ["GET"],
+  );
+});
+test("a discontinued field in a clean cached chat is recovered from the account", async () => {
+  const h = await fixture();
+  h.disk.records.a.local.mode = "unknown";
+  await h.writer.initialize();
+  await h.writer.pump();
+  assert.equal((await restoreChatHistoryState(h.read(), ownerId)).records.a.local.mode, "instant");
+});
+test("a healthy saved copy keeps its original cursor", async () => {
+  const h = await fixture();
+  h.disk.records.a.local.title = "a";
+  await h.writer.initialize();
+  assert.equal(h.writer.getState().cursor, 1);
+  assert.equal(h.writer.getState().records.a.local.title, "a");
+  assert.deepEqual(h.calls, []);
 });
