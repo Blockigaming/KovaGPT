@@ -995,6 +995,9 @@ function composer(f) {
     setConversations: (updater) => {
       items = typeof updater === "function" ? updater(items) : updater;
     },
+    setFreshRoot: (id) => {
+      context.freshRoot = id;
+    },
     setActiveId: (id) => {
       context.activeIdRef.current = id;
     },
@@ -1100,6 +1103,8 @@ test("actual composer callback → route → adapter → visible completion clea
     ui = composer(f);
   const sending = ui.send();
   await waitForPartialOutput(ui);
+  assert.ok(ui.context.freshRoot);
+  assert.equal(ui.context.freshRoot, ui.context.activeIdRef.current);
   assert.equal(ui.streaming, true);
   assert.equal(ui.items[0].messages[1].content, "Visible ");
   f.finish();
