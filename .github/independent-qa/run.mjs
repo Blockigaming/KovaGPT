@@ -1,3 +1,4 @@
+import { unresolved } from "./review.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -50,7 +51,7 @@ async function run(kind,args=[],extra={}){
  if(kind==="axe"){
   for(const k of expected(kind)){
    const f=k.replaceAll(" ","-")+".json";
-   try{const r=JSON.parse(readFileSync("audit-output/axe/"+f));if(r.violations.length){errors++;notes.push(f+" violations "+r.violations.length)}if(r.incomplete.length||r.follow.some(x=>x[1]!=="passes"))notes.push(f+" requires review")}
+   try{const r=JSON.parse(readFileSync("audit-output/axe/"+f));if(r.violations.length){errors++;notes.push(f+" violations "+r.violations.length)}if(unresolved(r))notes.push(f+" requires review")}
    catch{errors++}
   }
  }

@@ -9,7 +9,7 @@ concurrency:
   group: independent-public-844
   cancel-in-progress: false
 env:
-  KOVA_BUILD_SHA: 8d37043180de14c78f933f05f00e3bc52abaa621
+  KOVA_BUILD_SHA: 3b70373fc5f5d1b74f869d304530008ee320eb9b
   KOVA_BROWSER_PREVIEW: node
   HOME: /root
 jobs:
@@ -153,7 +153,7 @@ jobs:
           tar -xzf preview.tgz
           test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
           npm ci --ignore-scripts --no-audit --no-fund
-          npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3 pngjs@7.0.0
           export KOVA_AXE_PATH="$RUNNER_TEMP/contrast/node_modules/axe-core/axe.min.js"
           cp -r ../harness/.github/independent-qa .independent-qa
           mkdir -p audit-output
@@ -163,6 +163,7 @@ jobs:
           trap 'kill "$preview" 2>/dev/null || true' EXIT
           for i in {1..60};do if curl -fsS http://127.0.0.1:4189/ >/dev/null;then break;fi;sleep 1;done
           curl -fsS http://127.0.0.1:4189/ >/dev/null
+          node --test .independent-qa/review.test.mjs
           node .independent-qa/run.mjs quality
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
