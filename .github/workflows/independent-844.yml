@@ -1,0 +1,173 @@
+name: Independent public QA - PR 844
+on:
+  push:
+    branches: [qa/844-live-8d37043]
+    paths: [".github/workflows/independent-844.yml", ".github/independent-qa/**"]
+permissions:
+  contents: read
+concurrency:
+  group: independent-public-844
+  cancel-in-progress: false
+env:
+  KOVA_BUILD_SHA: 8d37043180de14c78f933f05f00e3bc52abaa621
+  KOVA_BROWSER_PREVIEW: node
+  HOME: /root
+jobs:
+  build:
+    name: Build exact PR head and check preflight/assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+      - run: |
+          git config --global --add safe.directory "$(pwd -P)"
+          test "$(git rev-parse HEAD)" = "$KOVA_BUILD_SHA"
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Preflight
+        run: |
+          node --test --test-concurrency=2 tests/unit/public-*.test.mjs tests/unit/azure-local-isolation.test.mjs tests/unit/playwright-ubuntu-mirrors.test.mjs tests/integration/browser-preview-config-source.test.mjs
+      - run: npm run build
+      - name: Verify assets and source artwork
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/azure/local-preview.mjs --duration-ms=600000 &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          node scripts/public-qa/assets.mjs
+          node scripts/public-qa/image-detail.mjs
+          echo "$KOVA_BUILD_SHA" > preview.sha
+          tar -czf preview.tgz preview.sha dist .nitro/vite/services/ssr/assets image-detail.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: independent-preview-844
+          path: preview.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  tests:
+    name: ${{ matrix.engine }} - shard ${{ matrix.shard }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        engine: [chromium, firefox, webkit]
+        shard: [0, 1, 2]
+    env:
+      ENGINE: ${{ matrix.engine }}
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: candidate/package-lock.json
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: independent-preview-844
+          path: candidate
+      - name: Run and stream each verified combination
+        working-directory: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$(pwd -P)"
+          test "$(git rev-parse HEAD)" = "$KOVA_BUILD_SHA"
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+          npm ci --ignore-scripts --no-audit --no-fund
+          cp -r ../harness/.github/independent-qa .independent-qa
+          node scripts/azure/local-preview.mjs --duration-ms=18000000 &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          for i in {1..60};do if curl -fsS http://127.0.0.1:4189/ >/dev/null;then break;fi;sleep 1;done
+          curl -fsS http://127.0.0.1:4189/ >/dev/null
+          node .independent-qa/run.mjs matrix
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: independent-${{ matrix.engine }}-${{ matrix.shard }}
+          path: candidate/audit-output/
+          if-no-files-found: warn
+          retention-days: 7
+
+  quality:
+    name: Accessibility and image-density verification
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: candidate/package-lock.json
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: independent-preview-844
+          path: candidate
+      - name: Scan every route and measure Overview artwork
+        working-directory: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$(pwd -P)"
+          test "$(git rev-parse HEAD)" = "$KOVA_BUILD_SHA"
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          export KOVA_AXE_PATH="$RUNNER_TEMP/contrast/node_modules/axe-core/axe.min.js"
+          cp -r ../harness/.github/independent-qa .independent-qa
+          mkdir -p audit-output
+          cp image-detail.json audit-output/
+          node scripts/azure/local-preview.mjs --duration-ms=7200000 &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          for i in {1..60};do if curl -fsS http://127.0.0.1:4189/ >/dev/null;then break;fi;sleep 1;done
+          curl -fsS http://127.0.0.1:4189/ >/dev/null
+          node .independent-qa/run.mjs quality
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: independent-quality
+          path: candidate/audit-output/
+          if-no-files-found: warn
+          retention-days: 7
