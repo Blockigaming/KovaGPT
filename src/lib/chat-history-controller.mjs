@@ -133,7 +133,10 @@ export function createChatHistoryController({
       )
         throw new Error("chat_history_device_unavailable");
       let next;
-      if (stored && !stored.cleared) next = await restoreChatHistoryState(stored, ownerId);
+      if (stored && !stored.cleared)
+        next = await restoreChatHistoryState(stored, ownerId, {
+          recoverSynced: true,
+        });
       else {
         const legacy = getLegacy();
         next = await seedChatHistory(
@@ -294,7 +297,11 @@ export function createChatHistoryController({
               ...next,
               records: {
                 ...next.records,
-                [record.id]: { ...record, request: null, failure: error.message },
+                [record.id]: {
+                  ...record,
+                  request: null,
+                  failure: error.message,
+                },
               },
             };
           await commit(next, "local");
