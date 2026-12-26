@@ -9,7 +9,14 @@ import {
   type EditorialCategory,
   type EditorialDraft,
 } from "@/lib/editorial-drafts";
+import { HOSTED_MODEL_MAP } from "@/lib/kova-foundation-models.mjs";
 import "./editorial-archive.css";
+
+const ARTICLE_MODELS: Partial<Record<number, string>> = {
+  26: "kova-argon-4.6",
+  27: "kova-neon-4.6",
+  28: "kova-xenon-5",
+};
 
 const MODEL_LABELS: Record<number, string> = {
   26: "ARGON",
@@ -181,6 +188,7 @@ export function EditorialArchive({
 }
 
 export function EditorialArticle({ item }: { item: EditorialDraft }) {
+  const model = ARTICLE_MODELS[item.id];
   const index = EDITORIAL_DRAFTS.findIndex((draft) => draft.slug === item.slug);
   const page = Math.floor(Math.max(0, index) / EDITORIAL_PAGE_SIZE) + 1;
   return (
@@ -195,6 +203,12 @@ export function EditorialArticle({ item }: { item: EditorialDraft }) {
             <span>Unpublished draft</span>
           </div>
           <h1>{item.title}</h1>
+          {model && (
+            <p>
+              Powered by OpenAI <code>{HOSTED_MODEL_MAP[model]}</code> ·{" "}
+              <a href={`/modes#${model}`}>Explore the model and charts ↗</a>
+            </p>
+          )}
           <p className="editorial-dek">{item.description}</p>
           <EditorialCover item={item} />
           <div className="editorial-body">

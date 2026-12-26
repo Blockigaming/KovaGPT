@@ -15,6 +15,7 @@ import {
   type ConsumerModelId,
 } from "@/lib/consumer-model-selection.mjs";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
+import { HOSTED_MODEL_MAP } from "@/lib/kova-foundation-models.mjs";
 import "./models-page.css";
 import { PublicTryKova } from "./PublicTryKova";
 
@@ -495,6 +496,172 @@ function EffortSlider({ value, onChange }: { value: number; onChange: (value: nu
     </div>
   );
 }
+const STORIES: Record<
+  ConsumerModelId,
+  {
+    title: string;
+    unit: string;
+    series: string[];
+    rows: [string, number, number][];
+    note: string;
+    question: string;
+  }
+> = {
+  "kova-xenon-6.2": {
+    title: "Where did 20 purchases go?",
+    unit: "Orders",
+    series: ["Settled", "Recorded"],
+    rows: [
+      ["Tuesday", 80, 80],
+      ["Wednesday", 80, 60],
+    ],
+    note: "Recorded purchases fell 25% while settled orders held steady. Compare order IDs before treating the gap as lost revenue.",
+    question: "Which mobile orders appear in only one list?",
+  },
+  "kova-xenon-6.1": {
+    title: "Which release fits the maintenance window?",
+    unit: "Minutes",
+    series: ["Deploy", "Rollback"],
+    rows: [
+      ["Full release", 28, 22],
+      ["Two stages", 19, 14],
+      ["Canary", 12, 8],
+    ],
+    note: "The window closes after 35 minutes. The full release fits only if everything goes right. A staged deploy leaves two minutes after a rollback.",
+    question: "What would you choose if verification takes five more minutes?",
+  },
+  "kova-xenon-5": {
+    title: "When averages hide the problem",
+    unit: "Milliseconds",
+    series: ["Median", "95th percentile"],
+    rows: [
+      ["Before", 180, 620],
+      ["After", 140, 890],
+    ],
+    note: "The typical request got faster, but the slowest users wait longer. Separate cached requests from first visits before calling the change a win.",
+    question: "Which requests explain the extra 270 milliseconds at the 95th percentile?",
+  },
+  "kova-xenon-4.6": {
+    title: "Find the bottleneck in a print run",
+    unit: "Copies per hour",
+    series: ["Required", "Capacity"],
+    rows: [
+      ["Print", 90, 120],
+      ["Fold", 90, 70],
+      ["Pack", 90, 100],
+    ],
+    note: "The printer has room to spare. Folding limits the entire line to 70 copies an hour, 20 short of the target.",
+    question: "How many extra folding hours would cover a four-hour run?",
+  },
+  "kova-neon-4.6": {
+    title: "Turn a survey into a decision",
+    unit: "Votes",
+    series: ["Students", "Staff"],
+    rows: [
+      ["Earlier start", 12, 18],
+      ["Later finish", 24, 6],
+      ["No change", 4, 6],
+    ],
+    note: "The first two options tie at 30 votes each. Separating the groups reveals why the next meeting needs to address scheduling constraints.",
+    question: "Draft a follow-up question that gives both groups a voice.",
+  },
+  "kova-neon-4.5": {
+    title: "Give the strongest section room",
+    unit: "Words",
+    series: ["Draft", "Revision"],
+    rows: [
+      ["Opening", 240, 90],
+      ["Evidence", 280, 360],
+      ["Conclusion", 160, 110],
+    ],
+    note: "Cutting 150 words from the introduction makes room for 80 more words of evidence. The revised piece still comes in 120 words shorter.",
+    question: "Which claims deserve the extra space, and what can be cut?",
+  },
+  "kova-argon-4.6": {
+    title: "Make a study plan that fits",
+    unit: "Minutes",
+    series: ["Original", "Revised"],
+    rows: [
+      ["Reading", 30, 20],
+      ["Practice", 30, 30],
+      ["Review", 20, 10],
+    ],
+    note: "There’s one hour before practice. Trimming reading and review frees up 20 minutes while protecting the full problem set.",
+    question: "Which two topics should I review in the final ten minutes?",
+  },
+  "kova-argon-4.5": {
+    title: "Scale a recipe for six",
+    unit: "Grams",
+    series: ["Four servings", "Six servings"],
+    rows: [
+      ["Flour", 200, 300],
+      ["Milk", 160, 240],
+      ["Butter", 40, 60],
+    ],
+    note: "Six servings take one and a half times the ingredients for four. Weigh the butter first if you’re close to running out.",
+    question: "How many portions can I make with 50 grams of butter?",
+  },
+};
+function Foundation({ id }: { id: ConsumerModelId }) {
+  const model = HOSTED_MODEL_MAP[id];
+  const name = model
+    .split("-")
+    .map((part, i) => (i === 0 ? "GPT" : part.charAt(0).toUpperCase() + part.slice(1)))
+    .join(" ")
+    .replace("GPT ", "GPT-");
+  return (
+    <p className="model-source">
+      Powered by OpenAI’s <strong>{name}</strong> <code>{model}</code>
+    </p>
+  );
+}
+function StoryFigure({ id }: { id: ConsumerModelId }) {
+  const story = STORIES[id];
+  const [series, setSeries] = useState(-1);
+  const max = Math.max(...story.rows.flatMap(([, a, b]) => [a, b]));
+  return (
+    <figure className="story-figure">
+      <figcaption>
+        <span>Illustrative example · {story.unit}</span>
+        <h3>{story.title}</h3>
+      </figcaption>
+      <div role="group" aria-label="Chart series" className="story-legend">
+        {["Both", ...story.series].map((label, i) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={series === i - 1}
+            onClick={() => setSeries(i - 1)}
+          >
+            {i > 0 && <i data-series={i - 1} />}
+            {label}
+          </button>
+        ))}
+      </div>
+      {story.rows.map(([label, a, b]) => (
+        <div className="story-row" key={label}>
+          <strong>{label}</strong>
+          <div>
+            {[a, b].map((n, i) =>
+              series === -1 || series === i ? (
+                <div className="story-bar" key={i}>
+                  <i data-series={i} style={{ width: (n / max) * 100 + "%" }} />
+                  <span className="story-hidden">{story.series[i]} </span>
+                  {n}
+                </div>
+              ) : null,
+            )}
+          </div>
+        </div>
+      ))}
+      <p>{story.note}</p>
+      <small>
+        Example data only. These figures illustrate the task and do not measure model performance.
+      </small>
+    </figure>
+  );
+}
+
 export function ModelsPage() {
   const [selected, setSelected] = useState<ConsumerModel | null>(null);
   const [effort, setEffort] = useState(0);
@@ -607,7 +774,13 @@ export function ModelsPage() {
             </p>
           </>
         ) : (
-          <article className="models-reader" data-active-model={selected.id}>
+          <article
+            key={selected.id}
+            className="models-reader"
+            data-active-model={selected.id}
+            style={{ "--story-color": MODEL_ART[selected.id][0][0] } as CSSProperties}
+          >
+            <div aria-hidden="true" className="story-progress" />
             <a href="/modes" className="models-back" onClick={(event) => follow(event, null)}>
               <Arrow back /> All models
             </a>
@@ -617,11 +790,20 @@ export function ModelsPage() {
                 <h1 ref={headingRef} tabIndex={-1}>
                   {selected.label}
                 </h1>
+                <Foundation id={selected.id} />
                 <p className="models-reader-summary">{article.summary}</p>
                 <button
                   className="models-jump"
                   type="button"
-                  onClick={() => document.getElementById("model-config")?.focus()}
+                  onClick={() => {
+                    const el = document.getElementById("model-config");
+                    el?.focus({ preventScroll: true });
+                    el?.scrollIntoView({
+                      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                        ? "instant"
+                        : "smooth",
+                    });
+                  }}
                 >
                   Try {selected.label.replace(/^Kova /, "")} ↓
                 </button>
@@ -631,6 +813,8 @@ export function ModelsPage() {
             <div className="models-story">
               <h2>{article.title}</h2>
               <p>{article.intro}</p>
+              <StoryFigure id={selected.id} />
+              <blockquote>{STORIES[selected.id].question}</blockquote>
               {selected.id === "kova-xenon-6.2" ? (
                 <>
                   <h2>Start with the orders</h2>
@@ -676,6 +860,26 @@ export function ModelsPage() {
                 </>
               )}
               <h2>Plan access</h2>
+              <div className="story-plans" aria-label="Effort levels included by plan" role="group">
+                {(["free", "plus", "pro"] as const).map((tier) => {
+                  const count = selected.tiers.includes(tier)
+                    ? CAPABILITY_REGISTRY.modesByTier[tier].length
+                    : 0;
+                  return (
+                    <div key={tier}>
+                      <strong>{CAPABILITY_REGISTRY.plans[tier].name}</strong>
+                      <span aria-hidden="true">
+                        {CONFIGURATIONS.map((mode, i) => (
+                          <i key={mode.id} data-on={i < count} />
+                        ))}
+                      </span>
+                      <b>
+                        {count} / {CONFIGURATIONS.length}
+                      </b>
+                    </div>
+                  );
+                })}
+              </div>
               <p>
                 {selected.id === "kova-argon-4.6" ? "Free includes Lite and Medium. " : ""}Plus
                 includes Lite through Max. Pro also includes Ultra.

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installAuthenticatedFixture } from "./authenticated-fixture";
 import { waitForKovaHydration } from "./hydration";
+import { HOSTED_MODEL_MAP } from "../../src/lib/kova-foundation-models.mjs";
 import { CONSUMER_MODELS } from "../../src/lib/consumer-model-selection.mjs";
 
 for (const [width, height] of [
@@ -17,6 +18,16 @@ for (const [width, height] of [
     for (const model of CONSUMER_MODELS) {
       await page.locator(`.models-card [data-model-article="${model.id}"]`).click();
       await expect(page.locator(".models-reader")).toHaveAttribute("data-active-model", model.id);
+      await expect(page.locator(".model-source")).toContainText("Powered by OpenAI");
+      await expect(page.locator(".model-source code")).toHaveText(HOSTED_MODEL_MAP[model.id]);
+      const legend = page.getByRole("group", { name: "Chart series" });
+      const rows = await page.locator(".story-row").count();
+      expect(rows).toBeGreaterThan(1);
+      await legend.getByRole("button").nth(1).click();
+      await expect(page.locator(".story-bar")).toHaveCount(rows);
+      await legend.getByRole("button", { name: "Both" }).click();
+      await expect(page.locator(".story-bar")).toHaveCount(rows * 2);
+      await expect(page.locator(".story-plans>div")).toHaveCount(3);
       const slider = page.getByRole("slider", { name: "Response effort" });
       await expect(slider).toBeVisible();
       for (const label of ["Lite", "Medium", "High", "Extra High", "Max", "Ultra"]) {
