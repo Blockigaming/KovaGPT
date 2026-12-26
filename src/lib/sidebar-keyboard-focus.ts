@@ -32,11 +32,18 @@ export function focusReopenedSidebar(
     if (cancelled) return;
     const active = document.activeElement;
     const expired = performance.now() >= deadline || attempts >= 60;
-    if (expired || (!neutral(active) && active !== trigger)) {
+    if (expired || (!neutral(active) && active !== trigger && active !== intended)) {
       cancel();
       return;
     }
     attempts += 1;
+    // WebKit can drop focus to the body several frames after keyup while the
+    // rail becomes inert. Watch through the existing bounded handoff window.
+    // Never refocus a stable control or interrupt subsequent user input.
+    if (intended && active === intended) {
+      frame = requestAnimationFrame(focus);
+      return;
+    }
     const target = getTarget();
     if (
       target?.isConnected &&
@@ -44,9 +51,6 @@ export function focusReopenedSidebar(
       target.getClientRects().length > 0 &&
       getComputedStyle(target).visibility === "visible"
     ) {
-      // A synchronous focusin can precede WebKit clearing focus as the rail
-      // becomes inert. Verify on the next frame. A stable target (or any
-      // other active control) exits through the active-element guard above.
       intended = target;
       target.focus({ preventScroll: true });
     }

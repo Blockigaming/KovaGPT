@@ -102,6 +102,7 @@ test("keyboard handoff focuses an already interactive control before the next pa
   assert.equal(f.frames.size, 1);
   f.tick();
   assert.equal(f.document.activeElement, f.target);
+  f.tick(501);
   assert.equal(f.frames.size, 0);
   assert.ok([...f.listeners.values()].every((entries) => entries.size === 0));
 });
@@ -118,6 +119,7 @@ test("keyboard handoff waits for visibility and accepts the document element fal
   assert.equal(f.frames.size, 1);
   f.tick();
   assert.equal(f.document.activeElement, f.target);
+  f.tick(501);
   assert.equal(f.frames.size, 0);
   assert.ok([...f.listeners.values()].every((entries) => entries.size === 0));
 });
@@ -165,10 +167,12 @@ test("cleanup prevents stale callbacks and focus attempts remain bounded", () =>
 test("keyboard handoff recovers focus lost to the body during the opening commit", () => {
   const f = fixture({ initiallyReady: true });
   assert.equal(f.document.activeElement, f.target);
+  f.tick(16);
+  f.tick(16);
   f.document.activeElement = f.document.body;
-  f.tick();
+  f.tick(7);
   assert.equal(f.document.activeElement, f.target);
-  f.tick();
+  f.tick(501);
   assert.equal(f.frames.size, 0);
   assert.ok([...f.listeners.values()].every((entries) => entries.size === 0));
 });
