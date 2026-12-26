@@ -22,6 +22,7 @@ export type AuthProviderAvailability = {
   github: boolean;
   /** Email/password + email OTP surface. */
   email: boolean;
+  phone: boolean;
   /** Passwordless WebAuthn reported by this deployment. */
   passkeys: boolean;
   /** New signups are accepted at all. */
@@ -39,6 +40,7 @@ export const UNRESOLVED_AUTH_PROVIDERS: AuthProviderAvailability = {
   azure: false,
   github: false,
   email: true,
+  phone: false,
   passkeys: false,
   signupEnabled: true,
   autoConfirmEmail: false,
@@ -73,6 +75,7 @@ export function parseAuthSettings(payload: unknown): AuthProviderAvailability {
     azure: bool(external["azure"]),
     github: bool(external["github"]),
     email: bool(external["email"]),
+    phone: bool(external["phone"]),
     passkeys: bool(data.passkeys_enabled) || bool(data.passkey_enabled),
     signupEnabled: data.disable_signup !== true,
     autoConfirmEmail: bool(data.mailer_autoconfirm),

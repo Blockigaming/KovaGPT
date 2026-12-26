@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 235,
-  "latest": "20261211190000_kova_apple_store_subscriptions.sql",
+  "count": 236,
+  "latest": "20261226233000_kova_sms_delivery_budget.sql",
   "migrations": [
     {
       "order": 1,
@@ -4902,6 +4902,20 @@
       "rls": [],
       "policies": [],
       "indexes": ["apple_store_user_subscriptions"]
+    },
+    {
+      "order": 236,
+      "filename": "20261226233000_kova_sms_delivery_budget.sql",
+      "timestamp": "20261226233000",
+      "sha256": "5a34c6f752ac2df9b2356b686b8f7190f982bb8b868c623429248b50c85b4462",
+      "tables": ["kova_sms_delivery_reservations"],
+      "functions": ["kova_reserve_sms_delivery"],
+      "destructive": true,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": ["kova_sms_delivery_reservations"],
+      "policies": [],
+      "indexes": []
     }
   ]
 }

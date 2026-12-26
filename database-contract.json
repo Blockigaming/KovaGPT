@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "marker": "20260803120000-v1",
-  "migrationCount": 235,
+  "migrationCount": 236,
   "sourceInventoryLimitations": "Literal policy and direct table SELECT/ALL statement order only; verify effective grants, conditional SQL, inherited privileges and RLS against the replayed database catalog.",
   "tables": [
     "account_audit_entries",
@@ -184,6 +184,7 @@
     "kova_site_versions",
     "kova_site_viewers",
     "kova_sites",
+    "kova_sms_delivery_reservations",
     "library_file_replacements",
     "library_file_uploads",
     "library_file_versions",
@@ -783,6 +784,7 @@
     "kova_record_message_version",
     "kova_record_message_version",
     "kova_record_message_version",
+    "kova_reserve_sms_delivery",
     "kova_set_updated_at",
     "kova_update_chat_branch_messages",
     "kova_update_chat_branch_messages",
@@ -1882,6 +1884,7 @@
     "kova_policy_intro_redemptions",
     "kova_policy_subscription_state",
     "kova_schema_contract",
+    "kova_sms_delivery_reservations",
     "library_file_replacements",
     "library_file_uploads",
     "library_file_versions",
@@ -2519,6 +2522,7 @@
     "execute on function public.kova_record_message_version(\n  text, text, text, text, uuid, text, text, integer, integer, boolean, integer) to service_role",
     "execute on function public.kova_record_message_version(text, text, text, text, uuid, text, text, boolean, integer) to authenticated",
     "execute on function public.kova_record_message_version(text, text, text, text, uuid, text, text, boolean, integer) to service_role",
+    "execute on function public.kova_reserve_sms_delivery(text, text) to service_role",
     "execute on function public.kova_update_chat_branch_messages(uuid, text[], text) to authenticated",
     "execute on function public.kova_update_chat_branch_messages(uuid, text[], text) to authenticated",
     "execute on function public.kova_update_chat_branch_messages(uuid, text[], text) to service_role",
@@ -3223,6 +3227,7 @@
     "all on function public.kova_record_message_version(\n  text, text, text, text, uuid, text, text, integer, integer, boolean, integer) from public",
     "all on function public.kova_record_message_version(text, text, text, text, uuid, text, text, boolean, integer) from anon",
     "all on function public.kova_record_message_version(text, text, text, text, uuid, text, text, boolean, integer) from public",
+    "all on function public.kova_reserve_sms_delivery(text, text) from public, anon, authenticated",
     "all on function public.kova_set_updated_at() from anon",
     "all on function public.kova_set_updated_at() from authenticated",
     "all on function public.kova_set_updated_at() from public",
@@ -3388,6 +3393,7 @@
     "all on public.knowledge_relationships from anon",
     "all on public.kova_policy_accounts,public.kova_policy_customer_bindings,\n  public.kova_policy_checkout_claims,public.kova_policy_intro_redemptions,\n  public.kova_policy_event_receipts,public.kova_policy_subscription_state from public,anon,authenticated",
     "all on public.kova_schema_contract from anon, authenticated",
+    "all on public.kova_sms_delivery_reservations from public, anon, authenticated",
     "all on public.library_folder_locks from public, anon, authenticated",
     "all on public.library_folders from public, anon, authenticated",
     "all on public.mcp_oauth_client_export_rows from public,anon,authenticated",
@@ -3690,6 +3696,9 @@
     { "table": "public.kova_site_file_export_metadata", "role": "authenticated", "granted": false },
     { "table": "public.kova_site_file_export_metadata", "role": "public", "granted": false },
     { "table": "public.kova_site_file_export_metadata", "role": "service_role", "granted": true },
+    { "table": "public.kova_sms_delivery_reservations", "role": "anon", "granted": false },
+    { "table": "public.kova_sms_delivery_reservations", "role": "authenticated", "granted": false },
+    { "table": "public.kova_sms_delivery_reservations", "role": "public", "granted": false },
     { "table": "public.library_file_uploads", "role": "anon", "granted": false },
     { "table": "public.library_file_uploads", "role": "authenticated", "granted": false },
     { "table": "public.library_file_uploads", "role": "public", "granted": false },
@@ -4007,5 +4016,5 @@
     { "table": "public.writing_documents", "role": "authenticated", "granted": true },
     { "table": "public.writing_documents", "role": "service_role", "granted": true }
   ],
-  "sha256": "1faebe318c6bb4ae115afc9e7fc279dd9816067a621fbf6b591ad0926632582e"
+  "sha256": "6e42ff6502134019a9f8e561cf47e9eb7f1d10eab04691b567cd8dfa4d2ae417"
 }

@@ -82,6 +82,7 @@ function fixture(options = {}) {
     "lucide-react": {},
     "@/components/ui/button": { Button: "button" },
     "@/components/ui/input": { Input: "input" },
+    "@/components/HostedPhonePanel": { HostedPhonePanel: "phone-panel" },
     "@/components/PasskeyPanel": { PasskeyPanel: "legacy-passkeys" },
     "@/components/KovaPasswordPanel": { KovaPasswordPanel: "owned-password" },
     "@/components/KovaPasskeyPanel": { KovaPasskeyPanel: "owned-passkeys" },

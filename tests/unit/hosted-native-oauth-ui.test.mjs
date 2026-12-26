@@ -70,6 +70,8 @@ function fixture(surface, options = {}) {
     "@/hooks/useAuthProviders": {
       useAuthProviders: () => ({ resolved: true, google: true, github: true }),
     },
+    "@/components/auth/HostedPhoneSignIn": { HostedPhoneSignIn: "phone-sign-in" },
+    "@/lib/hosted-phone-auth": { hostedPhoneEnabled: () => false },
     "@/lib/auth-providers": { GOOGLE_UNCONFIGURED_MESSAGE: "Unavailable" },
     "@/lib/kova-auth-passkey-browser": {},
     "@/lib/passkey-support": { browserSupportsPasskeys: () => false },

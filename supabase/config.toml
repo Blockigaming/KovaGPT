@@ -1,1 +1,6 @@
 project_id = "mfbycmbjygcfkrsuepxf"
+
+# Authentication hook calls are verified by Standard Webhooks HMAC in the handler.
+# The function is not an anonymous SMS relay. Do not configure the live hook before qualification.
+[functions.kova-send-sms]
+verify_jwt = false

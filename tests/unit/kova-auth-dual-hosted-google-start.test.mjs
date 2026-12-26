@@ -97,6 +97,8 @@ function fixture({
       rememberPostAuthRedirect: () => events.push({ type: "remember" }),
     },
     "@/hooks/useAuthProviders": { useAuthProviders: () => providers },
+    "@/components/auth/HostedPhoneSignIn": { HostedPhoneSignIn: "phone-sign-in" },
+    "@/lib/hosted-phone-auth": { hostedPhoneEnabled: () => false },
     "@/lib/auth-providers": {
       GOOGLE_UNCONFIGURED_MESSAGE: "Google is not configured.",
     },

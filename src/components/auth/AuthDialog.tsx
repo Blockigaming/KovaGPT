@@ -28,8 +28,11 @@ import { startGoogleOAuth } from "@/lib/google-oauth-browser";
 import { AppleSignInButton } from "@/components/auth/AppleSignInButton";
 import { startNativeHostedOAuth, usesNativeHostedOAuth } from "@/lib/hosted-native-oauth";
 
+import { HostedPhoneSignIn } from "@/components/auth/HostedPhoneSignIn";
+import { hostedPhoneEnabled } from "@/lib/hosted-phone-auth";
+
 type Mode = "sign-in" | "sign-up";
-type Step = "identify" | "magic-sent";
+type Step = "identify" | "magic-sent" | "phone";
 
 const RESEND_COOLDOWN_SECONDS = 45;
 
@@ -329,6 +332,21 @@ export function AuthDialog({
     [cooldown, email],
   );
 
+  const showPhone = !isSignUp && hostedPhoneEnabled(providers);
+  useEffect(() => {
+    if (step === "phone" && !showPhone) setStep("identify");
+  }, [showPhone, step]);
+  const openPhone = () => {
+    rememberPostAuthRedirect();
+    setStep("phone");
+  };
+  if (inline && step === "phone" && showPhone) {
+    return (
+      <div className="public-sign-in" aria-label="Phone sign-in">
+        <HostedPhoneSignIn onBack={() => setStep("identify")} />
+      </div>
+    );
+  }
   if (inline) {
     const showOwnedGoogle = !showHostedGoogle || googleAvailable;
     const googlePending = !useKovaAuth && !providers.resolved && !providers.error;
@@ -425,6 +443,11 @@ export function AuthDialog({
                 : "GitHub sign-in is unavailable on this site. You can continue with email."}
           </p>
         )}
+        {showPhone && (
+          <button type="button" disabled={loading} onClick={openPhone}>
+            Continue with phone
+          </button>
+        )}
         <div className="public-auth-divider">OR</div>
         <form onSubmit={handleContinueEmail}>
           <label htmlFor="public-sign-in-email" className="sr-only">
@@ -490,11 +513,13 @@ export function AuthDialog({
           </div>
 
           <DialogTitle className="kova-auth-dialog-title text-[32px] font-medium leading-[38px] tracking-[-0.02em]">
-            {step === "magic-sent"
-              ? "Sign-in link requested"
-              : isSignUp
-                ? "Create your Kova account"
-                : "Log in to Kova"}
+            {step === "phone"
+              ? "Sign in with phone"
+              : step === "magic-sent"
+                ? "Sign-in link requested"
+                : isSignUp
+                  ? "Create your Kova account"
+                  : "Log in to Kova"}
           </DialogTitle>
           <DialogDescription className="kova-auth-dialog-description mt-2 max-w-[320px] text-[14px]">
             {step === "magic-sent"
@@ -507,6 +532,9 @@ export function AuthDialog({
 
         {/* Body */}
         <div className="kova-auth-body kova-auth-dialog-body mt-6 space-y-3">
+          {step === "phone" && showPhone && (
+            <HostedPhoneSignIn onBack={() => setStep("identify")} />
+          )}
           {step === "identify" && (
             <>
               <AppleSignInButton
@@ -657,6 +685,17 @@ export function AuthDialog({
                 </button>
               ) : null}
 
+              {showPhone && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-12 w-full rounded-full"
+                  disabled={loading}
+                  onClick={openPhone}
+                >
+                  Continue with phone
+                </Button>
+              )}
               {!useKovaAuth ? (
                 <button
                   type="button"
@@ -696,7 +735,7 @@ export function AuthDialog({
         </div>
 
         {/* Footer toggle */}
-        {step !== "magic-sent" && (
+        {step === "identify" && (
           <div className="mt-6 text-center text-sm text-muted-foreground">
             {isSignUp ? (
               <>

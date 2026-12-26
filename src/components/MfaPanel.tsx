@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { HostedPhonePanel } from "@/components/HostedPhonePanel";
 import { PasskeyPanel } from "@/components/PasskeyPanel";
 import { KovaPasswordPanel } from "@/components/KovaPasswordPanel";
 import { KovaPasskeyPanel } from "@/components/KovaPasskeyPanel";
@@ -388,6 +389,7 @@ export function MfaPanel() {
     <div className="space-y-4">
       {!useKovaAuth ? <HostedGitHubLinkPanel /> : null}
       {!useKovaAuth ? <PasskeyPanel /> : null}
+      {!useKovaAuth ? <HostedPhonePanel /> : null}
       {useKovaAuth ? <KovaPasskeyPanel /> : null}
       {useKovaAuth ? <KovaPasswordPanel /> : null}
       <div className="rounded-2xl border border-border bg-card/60 backdrop-blur-sm p-5">

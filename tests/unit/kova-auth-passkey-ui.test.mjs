@@ -284,6 +284,8 @@ function loginSurface(dialog, options = {}) {
     "@/hooks/useAuthProviders": {
       useAuthProviders: () => ({ resolved: !owned, passkeys: !owned, google: false }),
     },
+    "@/components/auth/HostedPhoneSignIn": { HostedPhoneSignIn: "phone-sign-in" },
+    "@/lib/hosted-phone-auth": { hostedPhoneEnabled: () => false },
     "@/lib/auth-providers": { GOOGLE_UNCONFIGURED_MESSAGE: "Google sign-in unavailable" },
     "@/components/ui/dialog": {
       Dialog: "dialog",

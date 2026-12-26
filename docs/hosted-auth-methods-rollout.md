@@ -25,3 +25,31 @@ links, OAuth, password reset and authenticator verification remain available.
 - Run existing CI checks without reducing coverage and verify these changes
   on staging before requesting production release. Coordinate with other
   pending auth route changes before merging.
+
+## SMS delivery and phone sign-in
+
+Contiguity advertises a recurring 500-SMS free quota with a hard stop. Its free
+plan is marketed for side projects/testing: confirm commercial-production
+eligibility, account eligibility, and privacy/terms with the provider before
+activating it. No paid subscription or auto-recharge is authorized.
+
+- Apply the reviewed SMS reservation migration to the staging project only.
+- Use a dedicated free Contiguity account/key. Configure
+  `CONTIGUITY_API_KEY` and `SEND_SMS_HOOK_SECRET` exclusively in Edge Function
+  secrets; never commit or expose them to the browser. Deploy
+  `kova-send-sms`, then set the signed Supabase Send SMS hook. Keep automatic
+  phone confirmation disabled. Enable CAPTCHA and provider throttling.
+- The hook sends Supabase's code unchanged; it is not a new OTP authority.
+  Atomic reservations cap sends at 450 per rolling 31 days, 25 per hour
+  globally, and 3 per destination per hour, including failed sends. It rejects
+  replay and phone-only users; it stores keyed hashes, not numbers or codes.
+  Use the provider's hard free-plan stop across all environments.
+- Only after validating real SMS delivery and the verified-phone existing-user
+  login, set `VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED=true` on staging. Verify
+  phone association/confirmation, nonexistent numbers, expiry/replay, wrong
+  codes, logout, account switching and required MFA. The existing account's
+  verified email is mandatory. Do not enable phone-only account creation.
+- Supabase phone MFA is a separate paid add-on (not authorized). Phone login is
+  a primary factor, never a substitute for a verified existing MFA factor.
+  Recovery codes, device approval and free phone MFA need a reviewed owned-auth
+  implementation and migration, not a bypass of the hosted AAL2 gate.
