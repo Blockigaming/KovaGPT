@@ -8,6 +8,7 @@ export function focusReopenedSidebar(
   let attempts = 0;
   let frame: number | null = null;
   let cancelled = false;
+  let intended: HTMLElement | null = null;
   const neutral = (element: Element | null) =>
     !element || element === document.body || element === document.documentElement;
 
@@ -22,7 +23,8 @@ export function focusReopenedSidebar(
 
   function focusMoved(event: FocusEvent) {
     const target = event.target;
-    if (target instanceof Element && !neutral(target) && target !== trigger) cancel();
+    if (target instanceof Element && !neutral(target) && target !== trigger && target !== intended)
+      cancel();
   }
 
   function focus() {
@@ -42,11 +44,11 @@ export function focusReopenedSidebar(
       target.getClientRects().length > 0 &&
       getComputedStyle(target).visibility === "visible"
     ) {
+      // A synchronous focusin can precede WebKit clearing focus as the rail
+      // becomes inert. Verify on the next frame. A stable target (or any
+      // other active control) exits through the active-element guard above.
+      intended = target;
       target.focus({ preventScroll: true });
-      if (document.activeElement === target) {
-        cancel();
-        return;
-      }
     }
     if (!cancelled) frame = requestAnimationFrame(focus);
   }
