@@ -628,6 +628,13 @@
 }
 
 /* Artwork wordmarks: preserve the source palette, logo asset and layout. */
+.models-public .models-card-art[data-model-art]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse, #100d24a6 0%, #100d248c 48%, transparent 95%);
+}
 .models-public .models-card-art .models-art-label {
   position: relative;
   z-index: 1;
