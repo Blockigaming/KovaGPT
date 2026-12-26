@@ -1,6 +1,13 @@
 import { app, BrowserWindow, dialog, Menu, session, shell } from "electron";
 import { join } from "node:path";
-import { KOVA_URL, isKovaUrl, isOpenAppLink, externalUrl, WEB_PREFERENCES } from "./policy.mjs";
+import {
+  KOVA_URL,
+  isKovaUrl,
+  isOpenAppLink,
+  externalUrl,
+  isBrowserSignIn,
+  WEB_PREFERENCES,
+} from "./policy.mjs";
 
 // Desktop widgets run in the isolated preload. No IPC or Node API is exported to the page.
 app.enableSandbox();
@@ -10,6 +17,20 @@ let ready = false;
 const confirmExternal = async (value) => {
   const url = externalUrl(value);
   if (!url || !mainWindow || mainWindow.isDestroyed()) return;
+  if (isBrowserSignIn(url)) {
+    const target = mainWindow;
+    const page = target.webContents.getURL();
+    await dialog.showMessageBox(target, {
+      type: "info",
+      message: "Use email to sign in to the desktop app",
+      detail:
+        "This version cannot finish browser sign-in. The sign-in page will reload so you can continue with email.",
+      buttons: ["Reload sign-in"],
+    });
+    if (!target.isDestroyed() && target.webContents.getURL() === page && isKovaUrl(page))
+      target.webContents.reload();
+    return;
+  }
   const result = await dialog.showMessageBox(mainWindow, {
     type: "question",
     title: "Open in your browser?",
