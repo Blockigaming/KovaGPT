@@ -35,9 +35,9 @@ permissions:
   actions: read
 
 concurrency:
-  # Supersede only the same PR's synthetic checks. Manual restores share the original lock.
-  group: ${{ github.event_name == 'pull_request' && format('reviewed-private-recovery-check-{0}', github.event.pull_request.number) || 'reviewed-private-recovery' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # PRs run synthetic checks only. Keep manual recovery operations serialized.
+  group: ${{ github.event_name == 'pull_request' && format('reviewed-private-recovery-pr-{0}', github.event.pull_request.number) || 'reviewed-private-recovery' }}
+  cancel-in-progress: false
 
 jobs:
   source-tests:

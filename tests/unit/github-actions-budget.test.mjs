@@ -26,7 +26,7 @@ test("staging, Apple and recovery checks give each PR its own queue", async () =
     const rule = isBuild ? workflow.jobs.build.concurrency : workflow.concurrency;
     assert.deepEqual(rule, {
       group: prefix + "-${{ github.event.pull_request.number }}",
-      "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+      "cancel-in-progress": isBuild ? true : "${{ github.event_name == 'pull_request' }}",
     });
     for (const number of [830, 832, 853]) {
       const key = rule.group.replace("${{ github.event.pull_request.number }}", String(number));

@@ -72,8 +72,23 @@ test("home hydrates and serves its scripts and styles from the Node origin", asy
     .map((asset) => new URL(asset, origin))
     .filter((url) => url.origin === origin);
   expect(localAssets.length).toBeGreaterThan(1);
-  for (const asset of localAssets)
-    expect((await request.get(asset.href)).status(), asset.pathname).toBe(200);
+  for (const asset of localAssets) {
+    const response = await request.get(asset.href);
+    expect(response.status(), asset.pathname).toBe(200);
+    if (/^\/assets\/[^/]+-[\w-]{8,}\.(?:js|css)$/u.test(asset.pathname)) {
+      expect(response.headers()["cache-control"], asset.pathname).toMatch(/\bpublic\b/u);
+      expect(response.headers()["cache-control"], asset.pathname).toMatch(/\bimmutable\b/u);
+      expect(response.headers()["cache-control"], asset.pathname).toMatch(/max-age=31536000/u);
+    }
+  }
+  expect(
+    localAssets.some((asset) => /^\/assets\/[^/]+-[\w-]{8,}\.(?:js|css)$/u.test(asset.pathname)),
+  ).toBe(true);
+  for (const path of ["/", "/api/chat/history", "/api/version", "/assets/missing-deadbeef.js"]) {
+    const response = await request.get(path);
+    expect(response.headers()["cache-control"], path).toMatch(/\bno-store\b/u);
+    expect(response.headers()["cache-control"], path).not.toMatch(/\bpublic\b/u);
+  }
   expect(failures).toEqual([]);
 });
 

@@ -72,11 +72,11 @@ test("reviewed recovery confines production URL to metadata and phrase to the gu
   validate(workflow);
 });
 
-test("only checks on the same PR can supersede each other and manual restores stay serialized", () => {
+test("PR checks have separate queues and cannot cancel manual restores", () => {
   assert.deepEqual(workflow.concurrency, {
     group:
-      "${{ github.event_name == 'pull_request' && format('reviewed-private-recovery-check-{0}', github.event.pull_request.number) || 'reviewed-private-recovery' }}",
-    "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+      "${{ github.event_name == 'pull_request' && format('reviewed-private-recovery-pr-{0}', github.event.pull_request.number) || 'reviewed-private-recovery' }}",
+    "cancel-in-progress": false,
   });
 });
 
@@ -122,4 +122,12 @@ test("credential, artifact and dispatch boundary mutations fail", () => {
     mutate(changed);
     assert.throws(() => validate(changed));
   }
+});
+
+test("synthetic PR checks cannot displace another PR or a manual recovery", () => {
+  assert.equal(
+    workflow.concurrency.group,
+    "${{ github.event_name == 'pull_request' && format('reviewed-private-recovery-pr-{0}', github.event.pull_request.number) || 'reviewed-private-recovery' }}",
+  );
+  assert.equal(workflow.concurrency["cancel-in-progress"], false);
 });
