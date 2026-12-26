@@ -1,0 +1,102 @@
+name: Live support browser checks
+on:
+  push:
+    branches: [verify/live-support-851]
+    paths: ['.github/workflows/live-support-851.yml']
+permissions:
+  contents: read
+concurrency:
+  group: live-support-851
+  cancel-in-progress: true
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, edge, firefox, webkit, chromium]
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check public support page in both themes
+        env:
+          ENGINE: ${{ matrix.browser }}
+        run: |
+          python -m pip install playwright
+          case "$ENGINE" in
+            edge) python -m playwright install --with-deps msedge ;;
+            chrome) google-chrome --version ;;
+            *) python -m playwright install --with-deps "$ENGINE" ;;
+          esac
+          python -u - "$ENGINE" <<'PY'
+          import asyncio,sys,re,os
+          from playwright.async_api import async_playwright
+          paths={"chrome":"chrome","edge":"msedge","chromium":"chromium"}
+          qs=['What is KovaGPT?','How do I start a new chat?','How do I contact support?']
+          async def test(b,k,w,h,c):
+           tag=f'{k} {w} {c}'
+           t=await b.new_page(viewport=dict(width=w,height=h),color_scheme=c,has_touch=w<1100)
+           t.set_default_timeout(7000)
+           await t.add_init_script("localStorage.setItem('kova-theme-mode','"+c+"')")
+           step='load'
+           try:
+            await t.goto('https://kovagpt.com/contact-support',wait_until='domcontentloaded',timeout=95000)
+            await t.wait_for_selector('html[data-kova-hydration=ready]',timeout=65000)
+            async def check():
+             a=await t.evaluate('''()=>[innerWidth,document.documentElement.scrollWidth,document.querySelector('meta[name="theme-color"]').content]''')
+             assert a[0]==w and a[1]<=w and (a[2]=='#ffffff')==(c=='light'),a
+            await check()
+            print('READY',tag)
+            btn=lambda n:t.get_by_role('button',name=n,exact=True)
+            async def tap(l):
+             if w<1100:await l.tap()
+             else:await l.click()
+            step='navigation'
+            mob=await btn('Open navigation').is_visible()
+            if mob:await tap(btn('Open navigation'))
+            nav=t.locator('header a:visible')
+            assert await nav.filter(has_text='Business').count()
+            for l in await nav.all():
+             if (await l.inner_text()).strip() not in ['About','Features','Learn','Business','Pricing','Download','Review','Products','Solutions']:continue
+             await l.hover()
+             v=await l.evaluate('''e=>[e.offsetHeight,parseFloat(getComputedStyle(e).borderRadius),getComputedStyle(e,'::before').height,parseFloat(getComputedStyle(e,'::before').borderRadius)]''')
+             assert v[0]<=48 and v[1]>=14 and (mob or (v[2]=='32px' and v[3]>=16)),v
+            if mob:await tap(btn('Close navigation'))
+            step='topic'
+            await tap(t.get_by_role('button',name=re.compile('^Getting started Learn')))
+            async def answer(q):
+             l=t.get_by_text(q,exact=True)
+             await l.wait_for()
+             if not await l.evaluate("e=>e.closest('details').open"):await tap(l)
+             await l.hover()
+             await t.wait_for_timeout(220)
+             v=await l.evaluate("""e=>[e.closest('details').open,e.closest('details').innerText.length>60,...[e,e.parentElement,e.closest('summary')].map(x=>getComputedStyle(x).backgroundColor)]""")
+             assert v[:2]==[True,True] and all(x in ['rgba(0, 0, 0, 0)','transparent'] for x in v[2:]),v
+             await check()
+            await answer(qs[0]);await answer(qs[1]);await tap(btn('All topics'))
+            popular=await btn(qs[0]).is_visible()
+            for q in qs:
+             step=q
+             if popular:
+              l=btn(q);await l.hover();await t.wait_for_timeout(220)
+              v=await l.evaluate("e=>[getComputedStyle(e).textDecorationLine,getComputedStyle(e).backgroundColor,parseFloat(getComputedStyle(e).borderRadius)]")
+              assert v[0]=='none' and (not await t.evaluate("matchMedia('(hover: hover)').matches") or v[1]!='rgba(0, 0, 0, 0)') and v[2]>=16,v
+              await tap(l)
+             else:await t.get_by_role('searchbox').fill(q)
+             await answer(q)
+             await tap(btn('Clear search'))
+            print('PASS',tag,'popular',popular)
+           except Exception as e:print('FAIL',tag,step,str(e)[:200]);raise
+           finally:await t.close()
+          async def main(k):
+           async with async_playwright() as p:
+            b=await getattr(p,'chromium' if k in paths else k).launch(channel=paths.get(k))
+            print(k,b.version)
+            results=await asyncio.gather(*(test(b,k,w,h,c) for w,h in [(390,844),(820,1180),(1440,960)] for c in ['light','dark'] if len(sys.argv)==2 or str(w)+c in sys.argv[2:]),return_exceptions=True)
+            await b.close()
+            for r in results:
+             if isinstance(r,Exception): raise r
+          asyncio.run(main(sys.argv[1]))
+          PY
