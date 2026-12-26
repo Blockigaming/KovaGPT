@@ -9,6 +9,11 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
+export function startupDeadlineMs(target) {
+  assert.ok(["Mac", "iPhone", "iPad"].includes(target));
+  return (target === "Mac" ? 5 : 15) * 60_000;
+}
+
 export function appleDestination(target, udid) {
   if (target === "Mac") return "platform=macOS";
   assert.ok(["iPhone", "iPad"].includes(target));
@@ -166,7 +171,10 @@ export async function appleInput(target) {
         resolve(code);
       });
     });
-    assert.equal((await wire.read(300000, "XCTest startup")).toString(), "ready");
+    const startupMs = startupDeadlineMs(target);
+    console.log("Waiting for XCTest readiness", target, startupMs, "ms maximum");
+    assert.equal((await wire.read(startupMs, "XCTest startup")).toString(), "ready");
+    console.log("XCTest ready", target);
     const perform = async (operation) => {
       wire.reply(JSON.stringify({ operation }));
       const result = await wire.read(60000, "Safari gesture " + operation);

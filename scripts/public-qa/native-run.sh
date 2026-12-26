@@ -36,9 +36,13 @@ boot_simulator() {
   # Xcode 27 hosts the simulator UI in Device Hub, outside Developer.
   # Select the same booted device that SafariDriver will request.
   xcrun simctl bootstatus "$SIM_UDID" -b
-  hub="$xcode_contents/Applications/DeviceHub.app"
-  test -d "$hub"
-  open -a "$hub" "devices://manage/select?id=$SIM_UDID"
+  # XCTest connects directly to the selected UDID. Only SafariDriver
+  # needs Device Hub discovery. Avoid starting the extra UI during XCTest.
+  if [[ "${KOVA_NATIVE_MAGNIFY:-}" != true ]]; then
+    hub="$xcode_contents/Applications/DeviceHub.app"
+    test -d "$hub"
+    open -a "$hub" "devices://manage/select?id=$SIM_UDID"
+  fi
   # Prewarm before starting either session clock. Bound simctl on a stalled
   # cold boot. Recovery is only allowed before XCTest or WebDriver starts.
   if ! python3 -c 'import subprocess,sys; subprocess.run(sys.argv[1:],timeout=90,check=True)' \

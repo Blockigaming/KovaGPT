@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { join } from "node:path";
 import {
+  startupDeadlineMs,
   appleDestination,
   channel,
   startAppleTests,
@@ -172,4 +173,10 @@ test("XCTest heartbeat keeps a pending request open without sending a command or
     server.close();
     server.closeAllConnections();
   }
+});
+
+test("only simulator startup gets the cold launch budget", () => {
+  assert.equal(startupDeadlineMs("Mac"), 300000);
+  for (const target of ["iPhone", "iPad"]) assert.equal(startupDeadlineMs(target), 900000);
+  assert.throws(() => startupDeadlineMs("unknown"));
 });
