@@ -193,6 +193,16 @@
     margin-inline-start: auto;
   }
 
+  /* Conversation controls need the full frame inset, including the plus hit area. */
+  .kova-assistant
+    .spec400-chat-input[data-composer-surface="conversation"]
+    .spec400-composer-tools {
+    margin-inline-start: 0;
+  }
+  .kova-assistant .spec400-chat-input[data-composer-surface="conversation"] .spec400-composer {
+    --model-nudge: 0px;
+  }
+
   /* ---- Header icon buttons: highlight stays centered on the icon ---- */
   .kova-mobile-home-actions > * {
     -webkit-tap-highlight-color: transparent;
