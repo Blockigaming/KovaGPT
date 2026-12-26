@@ -11,6 +11,8 @@
   "type": "module",
   "main": "main.mjs",
   "scripts": {
+    "staging": "node local-staging.mjs",
+    "pretest": "node local-staging.mjs --check",
     "prestart": "node build-macos.mjs",
     "start": "electron .",
     "predist": "node build-macos.mjs",

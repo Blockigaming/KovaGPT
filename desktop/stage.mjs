@@ -1,8 +1,17 @@
 // Run only in a disposable packaging checkout. Never accept a host from an IPC
 // message, environment variable or deep link.
 import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, basename } from "node:path";
+import { fileURLToPath } from "node:url";
 const host = "ca-kovagpt-staging.happyocean-f22e668f.eastus.azurecontainerapps.io";
-if (process.env.GITHUB_ACTIONS !== "true" || process.env.KOVA_BUILD_TARGET !== "staging")
+const local =
+  process.env.KOVA_LOCAL_COPY === process.cwd() &&
+  basename(process.cwd()).startsWith("kova-local-") &&
+  dirname(fileURLToPath(import.meta.url)) === process.cwd();
+if (
+  (!local && process.env.GITHUB_ACTIONS !== "true") ||
+  process.env.KOVA_BUILD_TARGET !== "staging"
+)
   throw Error("Staging build only");
 for (const file of [
   "policy.mjs",
