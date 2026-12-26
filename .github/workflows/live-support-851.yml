@@ -35,9 +35,9 @@ jobs:
           from playwright.async_api import async_playwright
           paths={"chrome":"chrome","edge":"msedge","chromium":"chromium"}
           qs=['What is KovaGPT?','How do I start a new chat?','How do I contact support?']
-          async def test(b,k,w,h,c):
-           tag=f'{k} {w} {c}'
-           t=await b.new_page(viewport=dict(width=w,height=h),color_scheme=c,has_touch=w<1100)
+          async def test(b,k,w,h,c,touch):
+           tag=f'{k} {w} {c} touch={touch}'
+           t=await b.new_page(viewport=dict(width=w,height=h),color_scheme=c,has_touch=touch)
            t.set_default_timeout(7000)
            await t.add_init_script("localStorage.setItem('kova-theme-mode','"+c+"')")
            step='load'
@@ -51,7 +51,7 @@ jobs:
             print('READY',tag)
             btn=lambda n:t.get_by_role('button',name=n,exact=True)
             async def tap(l):
-             if w<1100:await l.tap()
+             if touch:await l.tap()
              else:await l.click()
             step='navigation'
             mob=await btn('Open navigation').is_visible()
@@ -94,7 +94,7 @@ jobs:
            async with async_playwright() as p:
             b=await getattr(p,'chromium' if k in paths else k).launch(channel=paths.get(k))
             print(k,b.version)
-            results=await asyncio.gather(*(test(b,k,w,h,c) for w,h in [(390,844),(820,1180),(1440,960)] for c in ['light','dark'] if len(sys.argv)==2 or str(w)+c in sys.argv[2:]),return_exceptions=True)
+            results=await asyncio.gather(*(test(b,k,w,h,c,touch) for w,h,touch in [(390,844,True),(820,1180,True),(820,1180,False),(1440,960,False)] for c in ['light','dark'] if len(sys.argv)==2 or str(w)+c in sys.argv[2:]),return_exceptions=True)
             await b.close()
             for r in results:
              if isinstance(r,Exception): raise r
