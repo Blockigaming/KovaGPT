@@ -44,3 +44,17 @@ export const WEB_PREFERENCES = Object.freeze({
   navigateOnDragDrop: false,
   partition: "persist:kovagpt",
 });
+
+export function isBrowserSignIn(value) {
+  const safe = externalUrl(value);
+  if (!safe) return false;
+  const url = new URL(safe);
+  const callback = url.searchParams.get("redirect_to");
+  return (
+    url.hostname.endsWith(".supabase.co") &&
+    url.pathname === "/auth/v1/authorize" &&
+    ["google", "github"].includes(url.searchParams.get("provider")) &&
+    isKovaUrl(callback) &&
+    new URL(callback).pathname === "/~oauth/callback"
+  );
+}

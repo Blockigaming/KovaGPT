@@ -11,6 +11,7 @@ assert.ok(start > 0 && end > start);
 // precede it; quota, model routing, provider calls and files are never real here.
 const gate = new Function(
   "clientTool",
+  "computerUse",
   "capture",
   "connectionIntent",
   "inferHostedAnalysisTool",
@@ -24,12 +25,23 @@ const gate = new Function(
   }).outputText,
 );
 const enabled = (name) => (name === "KOVA_OPENAI_SERVICES_ENABLED" ? "true" : undefined);
-const run = (tool, { auth = {}, attachments = [], env = enabled, provider = "openai" } = {}) =>
+const run = (
+  tool,
+  {
+    auth = {},
+    attachments = [],
+    env = enabled,
+    provider = "openai",
+    computerUse = false,
+    infer = () => null,
+  } = {},
+) =>
   gate(
     tool,
+    computerUse,
     false,
     { explicitIds: [], connectorIds: [] },
-    () => null,
+    infer,
     "",
     auth,
     attachments,
@@ -91,6 +103,19 @@ test("ordinary chat and existing tools preserve their prior admission paths", ()
       undefined,
     );
   }
+});
+
+test("computer use snapshots bypass automatic analysis, while ordinary uploads still use it", () => {
+  const attachments = [{ kind: "image", dataUrl: "data:image/png;base64,AAAA" }];
+  let calls = 0;
+  const infer = () => {
+    calls++;
+    return "data_analysis";
+  };
+  assert.equal(run(undefined, { auth: null, attachments, computerUse: true, infer }), undefined);
+  assert.equal(calls, 0);
+  assert.equal(run(undefined, { auth: null, attachments, infer }).status, 401);
+  assert.equal(calls, 1);
 });
 
 test("analysis input errors precede quota reservations and selected hosted tools cannot become plain chat", () => {

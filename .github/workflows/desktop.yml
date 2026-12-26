@@ -20,7 +20,7 @@ jobs:
           - { os: windows-latest, arch: x64 }
           - { os: ubuntu-latest, arch: x64 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: desktop
@@ -29,19 +29,115 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run dist -- --${{ matrix.arch }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: runner.os != 'macOS'
         with:
           name: KovaGPT-desktop-preview-${{ matrix.os }}-${{ matrix.arch }}
           path: |
-            desktop/release/*.dmg
-            desktop/release/*.zip
             desktop/release/*.exe
             desktop/release/*.AppImage
             desktop/release/*.deb
           if-no-files-found: error
           retention-days: 14
+
+      - name: Package isolated staging app
+        if: runner.os != 'Linux'
+        run: |
+          node stage.mjs
+          npm run dist -- --${{ matrix.arch }}
+        env:
+          KOVA_BUILD_TARGET: staging
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: runner.os == 'Windows'
+        with:
+          name: KovaGPT-staging-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            desktop/release/KovaGPT-Staging-*.exe
+          if-no-files-found: error
+          retention-days: 14
+      - name: Resolve Electron binary
+        if: runner.os != 'Linux'
+        timeout-minutes: 5
+        run: npx --no-install electron --version
+      - name: Real OS controls in light and dark
+        if: runner.os != 'Linux'
+        timeout-minutes: 5
+        run: npx --no-install electron tests/native-window.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always() && runner.os != 'Linux'
+        with:
+          name: Native-evidence-${{ matrix.os }}-${{ matrix.arch }}
+          path: desktop/evidence
+          if-no-files-found: error
+          retention-days: 14
+
+  panel:
+    name: Inline chat and Settings permissions
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+        engine: [chromium, firefox, webkit]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node desktop/tests/panel.mjs ${{ matrix.engine }}
+
+  signed-staging:
+    # Set the repository variable to the reviewed commit only. Restrict the
+    # macos-signing environment to approved branches and required reviewers.
+    if: github.event_name == 'workflow_dispatch' && github.sha == vars.REVIEWED_MAC_STAGING_SHA
+    needs: [package, panel]
+    environment: macos-signing
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, arch: arm64 }
+          - { os: macos-15-intel, arch: x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: node stage.mjs
+        env:
+          KOVA_BUILD_TARGET: staging
+      - name: Sign and notarize the isolated staging app and verify its disk image
+        run: bash signed-staging.sh ${{ matrix.arch }}
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: KovaGPT-verified-staging-mac-${{ matrix.arch }}
+          path: desktop/release/KovaGPT-Staging-*.dmg
+          if-no-files-found: error
+          retention-days: 7

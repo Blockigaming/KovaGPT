@@ -58,7 +58,7 @@ async function fixture() {
     .replace(/^import .* from "node:path";$/m, "const join = (...parts) => parts.join('/');")
     .replace(
       /^import [\s\S]*?from "\.\/policy\.mjs";$/m,
-      "const { KOVA_URL, isKovaUrl, isOpenAppLink, externalUrl, WEB_PREFERENCES } = policy;",
+      "const { KOVA_URL, isKovaUrl, isOpenAppLink, externalUrl, isBrowserSignIn, WEB_PREFERENCES } = policy;",
     );
   vm.runInNewContext(source, {
     policy,

@@ -742,6 +742,28 @@ export const Route = createFileRoute("/api/chat")({
               connectorId: legacyConnectorId,
               connectorIds,
             } = ingress;
+            const computerUse = request.headers.get("x-kova-computer-use") === "v1";
+            if (
+              computerUse &&
+              (capture ||
+                !temporary ||
+                temporaryContext !== "clean" ||
+                mode !== "instant" ||
+                messages.length !== 1 ||
+                messages[0]?.role !== "user" ||
+                (messages[0].attachments?.length ?? 0) > 1 ||
+                messages[0].attachments?.some((a) => a.kind !== "image") ||
+                clientTool ||
+                legacyConnectorId ||
+                connectorIds?.length ||
+                ingress.kova ||
+                ingress.skill ||
+                ingress.voice ||
+                projectId ||
+                chatId)
+            ) {
+              return Response.json({ error: "Invalid desktop turn." }, { status: 400 });
+            }
             const selectedConnectorIds = [
               ...new Set(
                 connectorIds?.length ? connectorIds : legacyConnectorId ? [legacyConnectorId] : [],
@@ -820,10 +842,12 @@ export const Route = createFileRoute("/api/chat")({
 
             const lastUser = [...messages].reverse().find((m) => m.role === "user");
             const currentAttachments = lastUser?.attachments ?? [];
-            const lastText = lastUser?.content?.trim() ?? "";
+            // Keep desktop instructions in the model input only. They must never
+            // trigger chat browser, image generation, search or connected tools.
+            const lastText = computerUse ? "" : (lastUser?.content?.trim() ?? "");
             const connectionIntent = chatConnectionIntent({
               text: lastText,
-              messages,
+              messages: computerUse ? [] : messages,
               connectorIds: selectedConnectorIds,
             });
             // Pasted cards are message text within the typed-message limit (validated at
@@ -835,6 +859,7 @@ export const Route = createFileRoute("/api/chat")({
               clientTool === "data_analysis" || clientTool === "file_analysis"
                 ? clientTool
                 : !clientTool &&
+                    !computerUse &&
                     !capture &&
                     !connectionIntent.explicitIds.length &&
                     (currentAttachments.length > 0 || !connectionIntent.connectorIds.length)
@@ -919,7 +944,7 @@ export const Route = createFileRoute("/api/chat")({
                   { required: false },
                 );
                 const email = ownerLookup?.email?.toLowerCase();
-                if (email === OWNER_EMAIL) isOwner = true;
+                if (!computerUse && email === OWNER_EMAIL) isOwner = true;
               } catch (error) {
                 if (error instanceof ChatPreflightError) throw error;
                 // ignore; treat as non-owner
@@ -936,6 +961,15 @@ export const Route = createFileRoute("/api/chat")({
                 : await preflight.run("plan_entitlement", () => getCallerTier(auth));
             }
 
+            if (computerUse && callerTier !== "plus" && callerTier !== "pro") {
+              return Response.json(
+                {
+                  error: "Computer Use requires Plus, Pro or an eligible paid seat.",
+                  code: "computer_use_plan_required",
+                },
+                { status: 403 },
+              );
+            }
             const selectedHostedModel = consumerModel(ingress.hostedModel);
             if (selectedHostedModel) {
               if (!selectedHostedModel.tiers.includes(callerTier))
@@ -1901,6 +1935,9 @@ export const Route = createFileRoute("/api/chat")({
                     `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
                     buildCurrentDateInstruction(timezone, locale) +
                     modelIdentityInstructions +
+                    (computerUse
+                      ? "\nFor this desktop planning turn, return only the requested JSON array. Use only the listed actions. Never claim execution. Return [] for unsafe, ambiguous or unsupported requests."
+                      : "") +
                     browserEvidenceReservation +
                     followupInstruction,
                 },
@@ -2039,7 +2076,7 @@ export const Route = createFileRoute("/api/chat")({
               ? [chatScheduledTaskTool]
               : scopedConnections.tools;
             const googleBinding = googleContext?.binding ?? undefined;
-            let enableTools = availableTools.length > 0;
+            let enableTools = !computerUse && availableTools.length > 0;
 
             const freeConnectorRequest = enableTools && callerTier === "free";
             let finalMessages = body.messages as unknown as ChatMsg[];
@@ -3576,6 +3613,7 @@ export const Route = createFileRoute("/api/chat")({
                 "Content-Type": "text/event-stream",
                 "Cache-Control": "no-cache",
                 "X-Kova-Stream-Limit-Bytes": String(MAX_CHAT_STREAM_BYTES),
+                ...(computerUse ? { "X-Kova-Computer-Use": "v1" } : {}),
               },
             });
           } catch (e) {

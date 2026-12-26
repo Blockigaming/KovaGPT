@@ -149,6 +149,7 @@ test("the first spoken turn creates the normal chat and carries its voice scope"
   assert.equal(f.requests.length, 1);
   const payload = JSON.parse(f.requests[0].args.body);
   assert.ok(payload.chatId);
+  assert.equal(f.context.freshRoot, payload.chatId);
   assert.equal(session.scope.conversationId, payload.chatId);
   assert.match(f.context.lastLoadedDraftRef.current, new RegExp(payload.chatId + "$"));
   audio.abort();

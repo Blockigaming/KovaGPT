@@ -19,12 +19,13 @@ export default defineConfig({
         ]
       : "**/interface-fit/interface-fit-audit.spec.ts",
   timeout: 60_000,
-  // The full nine-size audit has 666 checks, including controlled loading and
+  // The full nine-size audit includes controlled loading and
   // retry scenarios. Allow slower CI engines to finish without relaxing any
   // individual test deadline or retrying failed assertions.
   globalTimeout: 1_500_000,
-  // Keep WebKit's long workspace run below its concurrent page-creation limit.
-  workers: engine === "webkit" && scope === "workspace" ? 2 : 3,
+  // Long Firefox and WebKit runs can stall during page creation or navigation
+  // when three contexts compete for resources on the same CI runner.
+  workers: scope === "workspace" && (engine === "webkit" || engine === "firefox") ? 2 : 3,
   retries: 0,
   outputDir: `test-results/interface-fit/${scope}-${engine ?? "all"}/screenshots`,
   reporter: [

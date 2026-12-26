@@ -34,6 +34,7 @@ type ActiveChatTranscriptProps = {
   setActiveId: (id: string | null) => void;
   setConversations: (next: SetStateAction<Conversation[]>) => void;
   isSignedIn: boolean;
+  freshRoot?: boolean;
   isStreaming: boolean;
   chatRulesActive: boolean;
   openChatWorkspace: (trigger: HTMLElement) => void;
@@ -53,6 +54,7 @@ export function ActiveChatTranscript({
   setActiveId,
   setConversations,
   isSignedIn,
+  freshRoot,
   isStreaming,
   chatRulesActive,
   openChatWorkspace,
@@ -67,7 +69,15 @@ export function ActiveChatTranscript({
   // Branch rows are keyed by the family's root conversation, so a branched chat
   // and its original share one durable branch tree.
   const branchRootId = active.branchRootId ?? active.id;
-  const branchState = useChatBranches(branchRootId, Boolean(active?.temporary));
+  const branchState = useChatBranches(
+    branchRootId,
+    Boolean(active?.temporary),
+    Boolean(
+      freshRoot &&
+      !active.branchRootId &&
+      !conversations.some((c) => c.branchRootId === branchRootId),
+    ),
+  );
 
   /**
    * Switching a branch must switch what the person is actually reading. If the
