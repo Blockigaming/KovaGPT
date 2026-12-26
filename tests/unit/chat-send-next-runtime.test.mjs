@@ -236,6 +236,9 @@ function fixture() {
     setConversations(next) {
       context.conversations = typeof next === "function" ? next(context.conversations) : next;
     },
+    setFreshRoot(value) {
+      context.freshRoot = value;
+    },
     setActiveId(value) {
       context.activeId = value;
       context.activeIdRef.current = value;
@@ -666,6 +669,8 @@ test("new-chat creation is an authorized retry scope transition", async () => {
     }),
   );
   await pending;
+  assert.ok(f.context.freshRoot);
+  assert.equal(f.context.freshRoot, f.context.activeId);
   assert.equal(f.renderNotice(), "");
   assert.equal(f.timers.length, 0);
   const retry = f.errors.at(-1)[1].action;
