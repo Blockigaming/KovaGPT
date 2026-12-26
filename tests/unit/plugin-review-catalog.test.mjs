@@ -166,16 +166,12 @@ test("source-backed capabilities name existing local code and never imply grante
   assert.equal(review.getPluginPreviewProvider("unknown"), undefined);
 });
 
-test("all 37 connector marks use verified local assets with recorded provenance", () => {
+test("all 38 connector marks use verified local assets with recorded provenance", () => {
   assert.deepEqual(
     Object.keys(review.PLUGIN_BRAND_ASSET_URLS).sort(),
-    [...master.MASTER_CONNECTOR_IDS].sort(),
+    [...master.MASTER_CONNECTOR_IDS, "google-docs"].sort(),
   );
   for (const item of review.MASTER_PLUGIN_REVIEW_CATALOG) {
-    if (item.connector.id === "google-docs") {
-      assert.equal(item.brandAsset.status, "generic_placeholder");
-      continue;
-    }
     const asset = provenance.assets.find(
       (asset) =>
         asset.id === item.connector.id ||

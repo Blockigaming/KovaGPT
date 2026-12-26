@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { MASTER_CONNECTOR_IDS } from "../../src/lib/connector-master-list.mjs";
 import { getConnectionColors } from "../../src/lib/connection-colors";
 import { driveStatus } from "../helpers/connection-accounts.mjs";
-import { fixture } from "./actual-app-fixture";
+import { fixture, owner } from "./actual-app-fixture";
 import { usesSidebarDrawer } from "./current-ui";
 import { waitForKovaHydration } from "./hydration";
 
@@ -23,7 +23,21 @@ async function openConnections(
   );
   await page.route("**/api/google/status", (route) => route.fulfill({ json: driveStatus }));
   await page.route("**/api/integrations/accounts**", (route) =>
-    route.fulfill({ json: { configuredProviders: [], accounts: [] } }),
+    route.fulfill({
+      json: {
+        configuredProviders: [{ id: "oura" }],
+        accounts: [
+          {
+            id: "health-account",
+            provider_id: "oura",
+            account_label: "Health account",
+            status: "connected",
+            granted_scopes: [],
+            token_expires_at: null,
+          },
+        ],
+      },
+    }),
   );
   const unexpected: string[] = [];
   page.on("request", (request) => {
@@ -52,7 +66,7 @@ async function checkDetails(page: Page, id: string) {
     .poll(() =>
       logo.evaluate((el) => {
         const image = el.querySelector("img");
-        return image ? image.complete && image.naturalWidth > 0 : !!el.querySelector("svg");
+        return !!image && image.complete && image.naturalWidth > 0;
       }),
     )
     .toBe(true);
@@ -147,6 +161,7 @@ async function checkDraft(
   await expect(input).toBeEditable();
   await expect(chip).toBeVisible();
   await expect(chip).toContainText(label);
+  await expect(chip.locator("img")).toBeVisible();
   await expect(composer).toHaveAttribute("data-connection-model", "kova-argon-4.6");
   await expect(composer).toHaveAttribute("data-connection-mode", "instant");
   if (tier === "free") {
@@ -162,7 +177,6 @@ async function checkDraft(
   if (id === "google-drive") {
     await expect(send).toBeEnabled();
     await expect(chip).toHaveAttribute("data-preview-only", "false");
-    await expect(chip.locator("img")).toBeVisible();
   }
   if (id !== "google-drive") {
     await expect(chip).toHaveAttribute("data-preview-only", "true");
@@ -243,7 +257,7 @@ for (const theme of ["light", "dark"] as const) {
     for (const [index, id] of assigned.entries()) {
       if (index) await page.goto("/apps?plugin=" + id);
       const { detail, label, prompts, cards } = await checkDetails(page, id);
-      if (id === "google-drive")
+      if (id === "google-drive" || id === "oura")
         await expect(
           detail.locator('.kova-connection-hero [data-state="connected"]'),
         ).toBeVisible();
@@ -252,6 +266,38 @@ for (const theme of ["light", "dark"] as const) {
     }
     expect(unexpected).toEqual([]);
   });
+
+  test(
+    "Connection catalog preserves a previous draft across a Health preview reload in " + theme,
+    async ({ page }) => {
+      const unexpected = await openConnections(page, theme, "plus", "oura");
+      const { detail, prompts } = await checkDetails(page, "oura");
+      await expect(detail.locator('.kova-connection-hero [data-state="connected"]')).toBeVisible();
+      const key = `kova-draft-v2:user:${owner}:__new__`;
+      const previous = "My unfinished draft";
+      await page.evaluate(({ key, previous }) => localStorage.setItem(key, previous), {
+        key,
+        previous,
+      });
+      await detail.getByRole("button", { name: "Try in chat", exact: true }).click();
+      await expect(page).toHaveURL((url) => url.pathname === "/");
+      await waitForKovaHydration(page);
+      const input = page.locator("textarea.spec400-composer-input");
+      await expect(input).toHaveValue(prompts[0]);
+      await expect(page.locator('[data-connection-chip="oura"]')).toHaveAttribute(
+        "data-preview-only",
+        "true",
+      );
+      await expect(page.getByTestId("send-button")).toBeDisabled();
+      await input.fill(prompts[0] + " Keep it concise.");
+      await expect(page.getByTestId("send-button")).toBeDisabled();
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await waitForKovaHydration(page);
+      await expect(input).toHaveValue(previous);
+      await expect(page.locator("[data-connection-chip]")).toHaveCount(0);
+      expect(unexpected).toEqual([]);
+    },
+  );
 
   test(
     "Connection catalog shows unique examples and settings for every listing in " + theme,

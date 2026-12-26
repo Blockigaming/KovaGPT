@@ -423,6 +423,11 @@ function KovaGPT() {
     pluginSelection?.owner === userKey && pluginSelection.chat === activeId
       ? pluginSelection
       : null;
+  const connectionExample = currentSelection?.example;
+  // A one-shot example must not reappear when returning to the new-chat slot.
+  useLayoutEffect(() => {
+    if (pluginSelection?.example && !currentSelection) setPluginSelection(null);
+  }, [pluginSelection, currentSelection]);
   const pluginContexts = currentSelection?.value ?? EMPTY_PLUGIN_CONTEXTS;
   const pluginContext = pluginContexts[0] ?? null;
   const [pendingWorkflowSkill, setPendingWorkflowSkill] =
@@ -521,7 +526,9 @@ function KovaGPT() {
       setAttachments([]);
       return;
     }
-    if (!principalReady) return;
+    // The attached example occupies only the visible composer. Keep the
+    // ordinary draft on disk untouched until the user detaches the example.
+    if (!principalReady || connectionExample) return;
     const key = draftStorageKey(userKey, activeId);
     if (lastLoadedDraftRef.current === key) return;
     lastLoadedDraftRef.current = key;
@@ -535,10 +542,20 @@ function KovaGPT() {
     pendingDraftLoadRef.current = { key, text, attachments: files };
     setInput(text);
     setAttachments(files);
-  }, [activeId, principalReady, tempChat, userKey, storagePrincipal, setInput, setAttachments]);
+  }, [
+    activeId,
+    principalReady,
+    tempChat,
+    userKey,
+    storagePrincipal,
+    setInput,
+    setAttachments,
+    connectionExample,
+  ]);
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (tempChat || !principalReady) return;
+    if (connectionExample) return;
     const key = draftStorageKey(userKey, activeId);
     if (lastLoadedDraftRef.current !== key) return;
     // Do not save the outgoing render into the destination before its load commits.
@@ -571,6 +588,7 @@ function KovaGPT() {
     userKey,
     editingMessage,
     storagePrincipal,
+    connectionExample,
   ]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<string | undefined>(undefined);
@@ -1284,9 +1302,9 @@ function KovaGPT() {
           : undefined;
       return () => {
         if (example) {
-          // Open a new, editable draft. An older pending conversation must not
-          // restore its input, attachments, or model choice over this example.
-          lastLoadedDraftRef.current = draftStorageKey(userKey, null);
+          // No persistence key belongs to a transient example. In particular,
+          // a reload must never restore preview text without its send guard.
+          lastLoadedDraftRef.current = null;
           pendingDraftLoadRef.current = null;
           setAttachments([]);
           setEditingMessage(null);
@@ -1802,15 +1820,17 @@ function KovaGPT() {
   const startTemporaryChat = useCallback(
     (context: TemporaryChatContext) => {
       if (chatStarted) return;
-      temporaryDraftTransitionRef.current = {
-        principal: storagePrincipal,
-        text: input,
-        attachments,
-      };
-      try {
-        clearDraft(userKey, activeId);
-      } catch {
-        /* Storage may be unavailable; temporary input still stays in memory only. */
+      if (!connectionExample) {
+        temporaryDraftTransitionRef.current = {
+          principal: storagePrincipal,
+          text: input,
+          attachments,
+        };
+        try {
+          clearDraft(userKey, activeId);
+        } catch {
+          /* Storage may be unavailable; temporary input still stays in memory only. */
+        }
       }
       // Persisted and temporary turns must never share one conversation.
       newChat();
@@ -1826,7 +1846,16 @@ function KovaGPT() {
             : "No history or memory. Profile, instructions, personality and connected apps stay off.",
       });
     },
-    [activeId, attachments, chatStarted, input, newChat, storagePrincipal, userKey],
+    [
+      activeId,
+      attachments,
+      chatStarted,
+      connectionExample,
+      input,
+      newChat,
+      storagePrincipal,
+      userKey,
+    ],
   );
 
   const setTemporaryChatEnabled = useCallback(
@@ -1838,11 +1867,13 @@ function KovaGPT() {
       }
 
       // Privacy can change only before the first message, without discarding its draft.
-      temporaryDraftTransitionRef.current = {
-        principal: storagePrincipal,
-        text: input,
-        attachments,
-      };
+      if (input || attachments.length) {
+        temporaryDraftTransitionRef.current = {
+          principal: storagePrincipal,
+          text: input,
+          attachments,
+        };
+      }
       newChat();
       setTempChat(enabled);
       setTempChatContext("clean");
@@ -2100,7 +2131,11 @@ function KovaGPT() {
       if (projectContext && projectSelection)
         setProjectSelection({ ...projectSelection, chat: nextConvId });
       if (activePluginContexts.length && pluginSelection)
-        setPluginSelection({ ...pluginSelection, chat: nextConvId });
+        // This request already captured the chosen connection. Only normal
+        // conversation-level selections carry over to the following turn.
+        setPluginSelection(
+          pluginSelection.example ? null : { ...pluginSelection, chat: nextConvId },
+        );
       const existingConversation = nextConvId
         ? conversations.find((conversation) => conversation.id === nextConvId)
         : undefined;
@@ -3384,9 +3419,13 @@ function KovaGPT() {
         activeId,
         editingMessage?.messageId ?? null,
       ])}
-      connectionDraft={principalReady && !tempChat ? currentSelection?.example : undefined}
+      connectionDraft={principalReady && !tempChat ? connectionExample : undefined}
       onRemoveConnection={() => {
         composerRevisionRef.current += 1;
+        // Explicit removal adopts the current, possibly edited text as a
+        // regular draft instead of loading the previous value over it.
+        lastLoadedDraftRef.current = draftStorageKey(userKey, activeId);
+        pendingDraftLoadRef.current = null;
         setPluginSelection(null);
       }}
       hostedModel={active?.kova ? undefined : hostedModel}
@@ -3866,6 +3905,7 @@ function KovaGPT() {
               setInput("");
               setAttachments([]);
               setSelectedTool(null);
+              setPluginSelection(null);
               setCommandOpen(false);
               setCommandQuery("");
               setEditingMessage(null);

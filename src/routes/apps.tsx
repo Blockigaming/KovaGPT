@@ -19,7 +19,6 @@ import {
   Check,
   Loader2,
   ShieldAlert,
-  FileText,
   PanelsTopLeft,
   AlertCircle,
   LogIn,
@@ -252,7 +251,7 @@ function AppLogo({ id }: { id: string }) {
   const asset = getPluginReview(id)?.brandAsset.src;
   return (
     <span className="spec400-plugin-logo" data-logo={id} aria-hidden="true">
-      {asset ? <img src={asset} alt="" /> : id === "google-docs" ? <FileText /> : <PanelsTopLeft />}
+      {asset ? <img src={asset} alt="" /> : <PanelsTopLeft />}
     </span>
   );
 }
@@ -1729,6 +1728,8 @@ function AppsPage() {
 
   const isPreview = (id: string) =>
     !isSignedIn ||
+    // Health and Finances can be linked without granting a general chat tool.
+    !(isGoogleId(id) || id === "github" || Object.hasOwn(CONNECTION_FLOWS, id)) ||
     !configuredOf(id) ||
     stateOf(id) !== "connected" ||
     (id === "gmail" && (tierStatus !== "ready" || tier === "free"));

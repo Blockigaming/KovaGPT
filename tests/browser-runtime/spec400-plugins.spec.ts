@@ -81,6 +81,40 @@ async function boot(
   }
 }
 
+for (const id of ["oura", "google-drive"] as const) {
+  test(`a linked ${id} example respects the provider's chat access`, async ({ page }) => {
+    await boot(page, healthyGoogle, "https://kova-plugins.test/apps?plugin=" + id, {
+      configuredProviders: [{ id: "oura" }],
+      accounts: [
+        {
+          id: "health-account",
+          provider_id: "oura",
+          account_label: "Health account",
+          status: "connected",
+          token_expires_at: null,
+          granted_scopes: [],
+        },
+      ],
+    });
+    await expect(page.locator('.kova-connection-hero [data-state="connected"]')).toBeVisible();
+    const prompt = await page.locator(".kova-connection-prompt").first().innerText();
+    await page.getByRole("button", { name: "Try in chat", exact: true }).click();
+    await expect(page).toHaveURL("https://kova-plugins.test/");
+    const handoff = await page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find((key) =>
+        key.startsWith("kova-app-chat-context:"),
+      );
+      return key ? JSON.parse(sessionStorage.getItem(key)!).payload : null;
+    });
+    expect(handoff).toMatchObject({
+      connector: { id },
+      prompt,
+      connectionExample: true,
+      previewOnly: id === "oura",
+    });
+  });
+}
+
 test("approved directory keeps all providers and offers Health examples and search", async ({
   page,
 }) => {
