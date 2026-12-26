@@ -1,0 +1,101 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { audioPreview } from "../../src/lib/audio-preview.server.mjs";
+const env = {
+  AZURE_ENVIRONMENT: "staging",
+  KOVA_PUBLIC_URL: "https://preview.invalid",
+  ELEVENLABS_API_KEY: "test",
+  KOVA_AUDIO_PREVIEW: "true",
+  KOVA_AUDIO_REVIEWER_ID: "review",
+};
+function run(data, overrides = {}) {
+  return audioPreview(
+    new Request("https://preview.invalid/api/audio-preview", {
+      method: "POST",
+      headers: { origin: env.KOVA_PUBLIC_URL, "content-type": "application/json" },
+      body: JSON.stringify(data),
+    }),
+    {
+      env: (k) => env[k],
+      verify: async () => ({ userId: "review" }),
+      banned: async () => null,
+      limit: async () => ({ allowed: true }),
+      send: async () => {
+        throw Error("unplanned");
+      },
+      subscription: async () =>
+        Response.json({ max_credit_limit_extension: 0, character_count: 0, character_limit: 1000 }),
+      ...overrides,
+    },
+  );
+}
+const input = { kind: "music", seconds: 90, prompt: "piano" };
+for (const [label, options, status] of [
+  ["production", { env: (k) => (k === "AZURE_ENVIRONMENT" ? "production" : env[k]) }, 404],
+  ["other account", { verify: async () => ({ userId: "other" }) }, 403],
+  ["rate limited", { limit: async () => ({ allowed: false }) }, 429],
+  ["banned", { banned: async () => new Response(null, { status: 403 }) }, 403],
+  ["upstream error", {}, 502],
+])
+  test(label, async () => assert.equal((await run(input, options)).status, status));
+test("reject bad duration and blank descriptions", async () => {
+  for (const change of [
+    { seconds: 89 },
+    { seconds: 301 },
+    { seconds: 90.5 },
+    { prompt: " " },
+    { kind: "unknown" },
+  ])
+    assert.equal((await run({ ...input, ...change })).status, 400);
+});
+for (const kind of ["music", "effect"])
+  test(kind, async () => {
+    const r = await run(
+      { ...input, kind, seconds: kind === "music" ? 180 : 30 },
+      {
+        send: async (url, options) => {
+          assert.equal(
+            new URL(url).pathname,
+            kind === "music" ? "/v1/music" : "/v1/sound-generation",
+          );
+          const body = JSON.parse(options.body);
+          if (kind === "effect") assert.equal(body.loop, true);
+          assert.equal(
+            kind === "music" ? body.music_length_ms : body.duration_seconds,
+            kind === "music" ? 180000 : 30,
+          );
+          return new Response("test", { headers: { "content-type": "audio/mpeg" } });
+        },
+      },
+    );
+    assert.equal(r.status, 200);
+    assert.equal(await r.text(), "test");
+  });
+
+test("no provider generation with overages enabled or unknown", async () => {
+  for (const cap of [undefined, 1, "unlimited"])
+    assert.equal(
+      (
+        await run(input, {
+          subscription: async () =>
+            Response.json({
+              max_credit_limit_extension: cap,
+              character_count: 0,
+              character_limit: 50,
+            }),
+        })
+      ).status,
+      402,
+    );
+});
+
+test("five minutes of music fits the bounded MP3 response", async () => {
+  const r = await run(
+    { ...input, seconds: 300 },
+    {
+      send: async () =>
+        new Response(new Uint8Array(4800000), { headers: { "content-type": "audio/mpeg" } }),
+    },
+  );
+  assert.equal(r.status, 200);
+});

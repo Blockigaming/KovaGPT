@@ -1,0 +1,150 @@
+.kova-track {
+  --rail: #15172a33;
+  margin: 14px 0;
+  padding: 16px;
+  width: 100%;
+  max-width: 430px;
+  box-sizing: border-box;
+  border-radius: 22px;
+  background: linear-gradient(120deg, #e2e3ff, #f3f3f8);
+  color: #171727;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+.kova-track[data-chat-audio="effect"] {
+  background: linear-gradient(120deg, #cceee9, #f1f6f4);
+}
+.dark .kova-track {
+  --rail: #ffffff38;
+  color: #fff;
+  background: linear-gradient(120deg, #353061, #21212b);
+}
+.dark .kova-track[data-chat-audio="effect"] {
+  background: linear-gradient(120deg, #134e4b, #1a2627);
+}
+.kova-track :is(.kt-info, .kt-time, .kt-controls) {
+  display: flex;
+  align-items: center;
+}
+.kova-track .kt-info > div:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kt-name {
+  font-size: clamp(15px, 4.3vw, 18px);
+  font-weight: 650;
+  letter-spacing: -0.45px;
+}
+.kt-info span,
+.kt-time {
+  opacity: 0.8;
+  font-size: 13px;
+}
+.kt-art {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 14px;
+  margin-right: 13px;
+  background:
+    radial-gradient(ellipse at 80% 95%, #ff91b9, transparent 60%),
+    linear-gradient(145deg, #23164d, #7346f4 60%, #a392ff);
+}
+[data-chat-audio="effect"] .kt-art {
+  background:
+    radial-gradient(ellipse at 80% 100%, #aaffcc, transparent 65%),
+    linear-gradient(145deg, #002538, #00978f 60%, #77c5ec);
+}
+.kova-track :is(button, a) {
+  display: grid;
+  place-items: center;
+  position: relative;
+  color: inherit;
+  background: transparent;
+  border: none;
+  padding: 0;
+  min-width: 0;
+  width: 40px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: pointer;
+  text-decoration: none;
+}
+.kova-track :is(button, a):hover {
+  background: #8882;
+}
+.kova-track .kt-time {
+  gap: 10px;
+  margin: 10px 0 6px;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.kova-track input[type="range"] {
+  appearance: none;
+  min-width: 0;
+  flex: 1;
+  height: 28px;
+  background: transparent center/100% 4px no-repeat;
+  color: inherit;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.kova-track input::-webkit-slider-thumb {
+  appearance: none;
+  background: currentColor;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+.kova-track input::-moz-range-thumb {
+  background: currentColor;
+  width: 11px;
+  height: 11px;
+  border: none;
+  border-radius: 50%;
+}
+.kt-controls {
+  justify-content: space-between;
+  max-width: 316px;
+  margin: auto;
+}
+.kt-controls button span {
+  position: absolute;
+  font-size: 9px;
+  font-weight: 700;
+  top: 17px;
+}
+.kova-track button.kt-play {
+  width: 52px;
+  height: 52px;
+  background: #171727;
+  color: white;
+}
+.dark .kova-track button.kt-play {
+  background: #fff;
+  color: #111;
+}
+.kt-play:hover {
+  transform: scale(1.05);
+}
+@media (max-width: 360px) {
+  .kova-track {
+    padding: 10px;
+  }
+  .kt-art {
+    width: 46px;
+    margin-right: 6px;
+  }
+  .kt-info :is(button, a) {
+    width: 32px;
+  }
+  .kt-art svg {
+    width: 36px;
+  }
+}

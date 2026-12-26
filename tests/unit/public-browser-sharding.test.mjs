@@ -190,11 +190,14 @@ test("public shards cover phone and tablet orientations and desktop, and feed re
     ],
     { encoding: "utf8" },
   );
+  const release = section("release-e2e", "e2e-report");
+  assert.ok(release.includes("shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]"));
+  assert.ok(release.includes("--shard=${{ matrix.shard }}/12 "));
   assert.equal(expectedReports.status, 0, expectedReports.stderr);
   assert.deepEqual(
     expectedReports.stdout.trim().split("\n"),
     [
-      ...Array.from({ length: 8 }, (_, i) => `e2e-blob-${i + 1}`),
+      ...Array.from({ length: 12 }, (_, i) => `e2e-blob-${i + 1}`),
       ...verificationProjects.flatMap((name) =>
         [1, 2, 3].map((shard) => `e2e-blob-public-${name}-${shard}`),
       ),

@@ -520,9 +520,8 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
-    # Keep all four release checks and allow the largest shard to finish and upload its report.
-    # Keep 60 minutes for the entire release shard after container setup.
-    timeout-minutes: 105
+    # Divide the same core suite across 12 jobs and leave time for report upload.
+    timeout-minutes: 125
     env:
       HOME: /root
       KOVA_BROWSER_PREVIEW: "node"
@@ -530,7 +529,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       # Keep the existing required check names red if any public shard fails or is skipped.
       - name: Require complete public coverage
@@ -555,8 +554,8 @@ jobs:
       - name: Release browser tests
         env:
           PLAYWRIGHT_PREBUILT: "1"
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/8 --reporter=list,blob --workers=2
-        timeout-minutes: 60
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/12 --reporter=list,blob --workers=2
+        timeout-minutes: 80
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
