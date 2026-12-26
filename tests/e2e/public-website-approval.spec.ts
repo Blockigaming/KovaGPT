@@ -249,38 +249,51 @@ test("hosted checkout starts automatically and fails safely without configured p
 
 // These are raw browser captures used to review and update the intentional
 // signed-out design change. The normal visual suite still compares committed baselines.
-test("collect exact guest visual baselines for review", async ({ browser }, testInfo) => {
-  const evidence = evidenceDirectory(testInfo.project.name);
-  for (const [project, width, height] of [
-    ["phone-390x844", 390, 844],
-    ["desktop-1440x900", 1440, 900],
-  ] as const) {
-    for (const theme of ["light", "dark"] as const) {
+for (const [project, width, height] of [
+  ["phone-390x844", 390, 844],
+  ["desktop-1440x900", 1440, 900],
+] as const) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`collect exact guest visual baseline for review (${project}, ${theme})`, async ({
+      browser,
+      baseURL,
+    }, testInfo) => {
+      const evidence = evidenceDirectory(testInfo.project.name);
       const context = await browser.newContext({
-        baseURL: "http://127.0.0.1:4189",
+        baseURL,
         viewport: { width, height },
         isMobile: project.startsWith("phone"),
         hasTouch: project.startsWith("phone"),
         colorScheme: theme,
         reducedMotion: "reduce",
       });
-      const page = await context.newPage();
-      await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
-      await page.goto("/");
-      await expect(page.locator("html")).toHaveAttribute("data-kova-hydration", "ready");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Question what’s next");
-      await page.evaluate(() => document.fonts.ready);
-      await expect(page.locator(".public-classroom img")).toHaveJSProperty("complete", true);
-      await page.screenshot({
-        path: `${evidence}/account-entry-${theme}-${project}-linux.png`,
-        animations: "disabled",
-        caret: "hide",
-        scale: "css",
-      });
-      await context.close();
-    }
+      try {
+        const page = await context.newPage();
+        await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
+        await page.goto("/");
+        await expect(page.locator("html")).toHaveAttribute("data-kova-hydration", "ready");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Question what’s next");
+        await page.evaluate(() => document.fonts.ready);
+        await expect(page.locator(".public-classroom img")).toHaveJSProperty("complete", true);
+        await expect
+          .poll(() =>
+            page
+              .locator(".public-classroom img")
+              .evaluate((img) => (img as HTMLImageElement).naturalWidth),
+          )
+          .toBeGreaterThan(0);
+        await page.screenshot({
+          path: `${evidence}/account-entry-${theme}-${project}-linux.png`,
+          animations: "disabled",
+          caret: "hide",
+          scale: "css",
+        });
+      } finally {
+        await context.close();
+      }
+    });
   }
-});
+}
 
 test("refund policy preserves working section navigation and billing support links", async ({
   browser,
