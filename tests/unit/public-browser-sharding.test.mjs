@@ -194,7 +194,7 @@ test("public shards cover phone and tablet orientations and desktop, and feed re
   assert.deepEqual(
     expectedReports.stdout.trim().split("\n"),
     [
-      ...Array.from({ length: 8 }, (_, i) => `e2e-blob-${i + 1}`),
+      ...Array.from({ length: 12 }, (_, i) => `e2e-blob-${i + 1}`),
       ...verificationProjects.flatMap((name) =>
         [1, 2, 3].map((shard) => `e2e-blob-public-${name}-${shard}`),
       ),

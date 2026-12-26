@@ -746,6 +746,22 @@
   }
 }
 
+/* These pages give the brand and mobile controls a filled hover state.
+   Desktop links draw their highlight only on the inset pseudo-element. */
+@media (hover: hover) and (pointer: fine) {
+  [data-public-shell]:has(
+      [data-ui-reference="chatgpt-support-collections"],
+      .kova-help-center,
+      .kova-service-status,
+      .kova-privacy-page
+    )
+    .kova-public-header
+    :is(a:not(.kova-public-launch, .kova-public-desktop-links > a), button:not(:disabled)):hover {
+    background-color: var(--muted);
+    color: var(--foreground);
+  }
+}
+
 /* Shared public navigation: real edge alignment and a shorter visible
    selection pill, without reducing its existing width or 44px hit target. */
 @media (min-width: 1024px) {
