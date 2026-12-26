@@ -1350,6 +1350,10 @@ test("hands-free Voice sends only after sustained speech and a genuine pause", a
   await f.ready();
   const stream = await f.acquire();
   assert.equal(f.audioContexts.length, 1);
+  assert.equal(
+    f.nodes().some((n) => n.props?.["aria-label"] === "Finish turn"),
+    false,
+  );
   await f.speechLevelAt(0.03, 100);
   await f.speechLevelAt(0.03, 350);
   await f.speechLevelAt(0.001, 900);
@@ -1424,7 +1428,10 @@ test("the waveform starts recorded ElevenLabs Voice when realtime cannot connect
   await f.acquire();
   assert.match(f.text(), /Listening…/);
   assert.doesNotMatch(f.text(), /Starting Voice…/);
-  await f.click("Finish turn");
+  await f.speechLevelAt(0.03, 100);
+  await f.speechLevelAt(0.03, 350);
+  await f.speechLevelAt(0.001, 900);
+  await f.speechLevelAt(0.001, 1510);
   const stt = await waitForRequest(f, 3);
   assert.equal(stt.url, "/api/voice");
   assert.equal(stt.init.body.get("action"), "stt");
@@ -2358,3 +2365,22 @@ for (const failureAfterReply of [false, true]) {
     }
   });
 }
+
+test("inline Voice releases the mic and retries a failed upload only on request", async () => {
+  const f = fixture({ mode: "voice", autoStartVoice: true });
+  await f.ready();
+  const stream = await f.acquire();
+  await f.click("Finish turn");
+  f.requests.at(-1).resolve(Response.json({ error: "voice_stt_connection" }, { status: 502 }));
+  await f.flush();
+  assert.match(f.text(), /Retry your recording/);
+  assert.ok(stream.tracks.every((track) => track.stopped > 0));
+  assert.equal(f.requests.length, 2);
+  await f.click("Retry transcription");
+  assert.equal(f.requests.length, 3);
+  assert.equal(f.microphoneRequests.length, 1);
+  f.requests.at(-1).resolve(Response.json({ text: "Recovered speech" }));
+  await f.flush();
+  assert.equal(f.voiceSubmissions.length, 1);
+  f.unmount();
+});

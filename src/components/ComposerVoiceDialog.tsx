@@ -209,6 +209,9 @@ async function voiceError(response: Response, fallback: string): Promise<string>
     email_verification_required: "Verify your email address before using voice.",
     voice_not_configured: "Voice is not available yet. Keep typing in the meantime.",
     voice_provider_rate_limited: "Voice is busy right now. Please try again later.",
+    voice_stt_access: "Voice transcription needs a service access fix. You can still type.",
+    voice_stt_audio: "The transcription service rejected this recording. Try recording again.",
+    voice_stt_connection: "Couldn’t reach the transcription service. Retry your recording.",
     voice_provider_unavailable:
       "The voice service is unavailable right now. Please try again later.",
     voice_invalid_response: "The voice service returned an unreadable result. Please try again.",
@@ -2070,7 +2073,7 @@ export function ComposerVoiceDialog({
         <span role="status" aria-live="polite" className={error ? undefined : "sr-only"}>
           {liveStatus}
         </span>
-        {ready && phase === "recording" && !realtimeListening && (
+        {ready && phase === "recording" && !realtimeListening && !handsFreeListening && (
           <Button
             type="button"
             size="icon"
@@ -2079,7 +2082,12 @@ export function ComposerVoiceDialog({
             title="Finish turn"
             onClick={stopRecording}
           >
-            <ArrowUp aria-hidden="true" />
+            <Mic aria-hidden="true" />
+          </Button>
+        )}
+        {ready && phase === "idle" && !busy && canRetryRecording && error && (
+          <Button type="button" size="sm" variant="ghost" onClick={retryTranscription}>
+            Retry transcription
           </Button>
         )}
         {/* Discreet recovery only when Voice is paused; no visible text label. */}

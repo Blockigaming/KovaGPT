@@ -244,6 +244,10 @@ export async function executeVoice(
     });
     if (!upstream.ok) {
       void upstream.body?.cancel().catch(() => {});
+      if (input.action === "stt") {
+        if ([401, 403].includes(upstream.status)) throw new VoiceError("voice_stt_access", 502);
+        if ([400, 415, 422].includes(upstream.status)) throw new VoiceError("voice_stt_audio", 502);
+      }
       throw new VoiceError(
         upstream.status === 429 ? "voice_provider_rate_limited" : "voice_provider_unavailable",
         upstream.status === 429 ? 429 : 502,
@@ -290,6 +294,7 @@ export async function executeVoice(
     if (timedOut) throw new VoiceError("voice_timeout", 504);
     if (signal?.aborted) throw new VoiceError("voice_cancelled", 499);
     if (error instanceof VoiceError) throw error;
+    if (input.action === "stt") throw new VoiceError("voice_stt_connection", 502);
     throw new VoiceError("voice_provider_unavailable", 502);
   } finally {
     clearTimeout(timer);

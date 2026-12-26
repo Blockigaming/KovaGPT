@@ -596,3 +596,23 @@ test("pass 19: voice settings report the live speech model and only usable voice
     /speechConfiguration\(runtimeEnv, await requestTier\(auth\), input.voiceId\)/,
   );
 });
+
+test("transcription separates access, input and connection failures without leaking provider data", async () => {
+  for (const [status, code] of [
+    [401, "voice_stt_access"],
+    [403, "voice_stt_access"],
+    [422, "voice_stt_audio"],
+    [0, "voice_stt_connection"],
+    [429, "voice_provider_rate_limited"],
+  ]) {
+    await assert.rejects(
+      executeVoice({ action: "stt", audio: new Blob(["test"]) }, config, {
+        fetchImpl: async () => {
+          if (!status) throw new Error("private");
+          return new Response("private", { status });
+        },
+      }),
+      (err) => err.message === code,
+    );
+  }
+});
