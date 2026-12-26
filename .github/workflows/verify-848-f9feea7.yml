@@ -1,4 +1,4 @@
-name: PR 848 additional verification on c38fa49
+name: PR 848 additional verification on 27ea3e2
 
 on:
   push:
@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SOURCE_SHA: c38fa49318b8ffd7a667bf234f27fea432409e60
-  SOURCE_TREE: f4e3c09e25e5f8f2c48ef1e68d35ae0fcfa6570b
+  SOURCE_SHA: 27ea3e29466909068307729891e0355b69f4cf78
+  SOURCE_TREE: 3aafd6bcda5ecc784ab1ca29f8bc4600c06115d2
   AI_GENERATION_ENABLED: "false"
   KOVA_GENERATION_DISABLED: "true"
 
@@ -348,8 +348,8 @@ jobs:
       matrix:
         include:
           - source: PR 848 pointer navigation
-            sha: c38fa49318b8ffd7a667bf234f27fea432409e60
-            tree: f4e3c09e25e5f8f2c48ef1e68d35ae0fcfa6570b
+            sha: 27ea3e29466909068307729891e0355b69f4cf78
+            tree: 3aafd6bcda5ecc784ab1ca29f8bc4600c06115d2
             flow: pointer
 
     env:
