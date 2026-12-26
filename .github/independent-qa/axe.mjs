@@ -46,6 +46,8 @@ while(stillPending.size){
 const issues=rs=>rs.map(rule=>[rule.id,rule.nodes.map(x=>{let e=x.element,s=getComputedStyle(e);return {target:x.target,text:e.innerText?.slice(0,55),reason:x.failureSummary?.slice(0,300),color:s.color,size:s.fontSize,bg:s.backgroundColor,tag:e.tagName,hidden:e.closest('[aria-hidden=true]')?.className?.toString().slice(0,50)}})])
 return {follow,version:a.testEngine.version,passes:a.passes.map(r=>[r.id,r.nodes.length]),incomplete:issues(a.incomplete),violations:issues(a.violations)}
 })
+// Freeze moving decorations during multi-frame comparison only.
+await p.evaluate(()=>document.getAnimations().forEach(a=>a.pause()))
 for(const entry of result.follow){
  const [target,status,id]=entry
  if(!["incomplete","obscured-or-changed"].includes(status)||target.length!==1)continue
@@ -77,7 +79,8 @@ for(const entry of result.follow){
   const prior=result.incomplete.find(([rule])=>rule===id)[1].find(x=>JSON.stringify(x.target)===JSON.stringify(target))
   if(!await item.evaluate(async(e,text)=>{e.scrollIntoView({block:"center",inline:"center",behavior:"instant"});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const b=e.getBoundingClientRect();return e.innerText.slice(0,55)===text&&b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight&&e.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))},prior.text))continue
  }
- const proof=await measure(p,target[0])??await layered(p,target[0])
+ const direct=await measure(p,target[0])
+ const proof=direct?.samples?direct:await layered(p,target[0])
  if(!proof?.pass)console.log("UNRESOLVED",width,n,theme,target,proof)
  entry.push(proof)
  if(proof?.pass)entry[1]="passes"

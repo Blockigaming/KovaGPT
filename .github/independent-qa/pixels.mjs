@@ -4,6 +4,27 @@ function luminance(rgb){
  const [r,g,b]=rgb.map(c=>c/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
  return r*.2126+g*.7152+b*.0722
 }
+async function fixedCapture(page,el){
+ await el.evaluate(async e=>{
+   e.scrollIntoView({block:"center",inline:"center",behavior:"instant"})
+   await document.fonts.ready
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+ })
+ const b=await el.boundingBox()
+ if(!b)throw Error("Missing visible text box")
+ const x=Math.max(0,Math.floor(b.x)),y=Math.max(0,Math.floor(b.y))
+ const clip={x,y,width:Math.ceil(b.x+b.width)-x,height:Math.ceil(b.y+b.height)-y}
+ return async()=>{
+   const image=async()=>PNG.sync.read(await page.screenshot({clip,scale:'css',timeout:5000}))
+   let last=await image()
+   for(let i=0;i<4;i++){
+     const next=await image()
+     if(next.data.equals(last.data))return next
+     last=next
+   }
+   throw Error("No stable contrast frame for "+await el.evaluate(e=>e.tagName))
+ }
+}
 export async function measure(page, selector){
  const el=page.locator(selector)
  if(await el.count()!==1)return null
@@ -18,7 +39,7 @@ export async function measure(page, selector){
  })
  if(!meta||!/^rgb\(\d+, \d+, \d+\)$/.test(meta.color))return null
  const fg=meta.color.match(/\d+/g).map(Number)
- const capture=async()=>PNG.sync.read(await el.screenshot({scale:'css',timeout:5000}))
+ const capture=await fixedCapture(page,el)
  const original=await capture()
  let bg
  try{
@@ -60,7 +81,7 @@ export async function layered(page,selector){
    return {threshold:large?3:4.5,text,placeholder}
  })
  if(!meta)return null
- const capture=async()=>PNG.sync.read(await el.screenshot({scale:'css',timeout:5000}))
+ const capture=await fixedCapture(page,el)
  const base=await capture()
  let sheet
  const images=[]
@@ -77,13 +98,17 @@ export async function layered(page,selector){
    if(sheet)await sheet.evaluate(e=>e.remove())
    await el.evaluate(e=>e.removeAttribute('data-qa-mask'))
  }
- if(!(await capture()).data.equals(base.data)||images.some(i=>i.width!==base.width||i.height!==base.height))return null
+ const restored=await capture()
+ if([restored,...images].some(i=>i.width!==base.width||i.height!==base.height))return {pass:false,reason:"unstable screenshot"}
  const [bg,black,white]=images
  let samples=0,min=Infinity
  for(let i=0;i<base.data.length;i+=4){
    const delta=[0,1,2].map(c=>white.data[i+c]-black.data[i+c])
    if(Math.min(...delta)<190)continue
+   // Compare restored paint at every measured glyph, excluding unrelated
+   // pixels in the bounding rectangle of rotated text.
    const painted=[...base.data.subarray(i,i+3)]
+   if(painted.some((v,c)=>restored.data[i+c]!==v))return {pass:false,reason:"unstable glyph"}
    const back=[...bg.data.subarray(i,i+3)]
    const a=luminance(painted)+.05,b=luminance(back)+.05
    min=Math.min(min,Math.max(a/b,b/a))
