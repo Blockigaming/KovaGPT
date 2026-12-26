@@ -162,3 +162,14 @@ test("association needs fresh auth and existing MFA; verify uses phone_change an
   await assert.rejects(mfa.api.beginHostedPhoneAssociation(number, signal()));
   assert.equal(mfa.events.length, 0);
 });
+
+test("staging image accepts the explicit phone capability flag but defaults remain disabled", () => {
+  const docker = readFileSync("Dockerfile", "utf8");
+  const staging = readFileSync(".github/workflows/build-ghcr-staging-candidate.yml", "utf8");
+  const production = readFileSync(".github/workflows/build-azure-production-candidate.yml", "utf8");
+  assert.match(docker, /^ARG VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED=false$/mu);
+  assert.match(docker, /case "\$VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED" in/);
+  assert.match(staging, /vars\.KOVA_STAGING_PHONE_AUTH_ENABLED/);
+  assert.match(staging, /--build-arg VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED/);
+  assert.doesNotMatch(production, /KOVA_STAGING_PHONE_AUTH_ENABLED/);
+});

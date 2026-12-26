@@ -45,7 +45,7 @@ activating it. No paid subscription or auto-recharge is authorized.
   replay and phone-only users; it stores keyed hashes, not numbers or codes.
   Use the provider's hard free-plan stop across all environments.
 - Only after validating real SMS delivery and the verified-phone existing-user
-  login, set `VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED=true` on staging. Verify
+  login, set the staging environment variable `KOVA_STAGING_PHONE_AUTH_ENABLED=true` for the GitHub staging image build (the Docker build flag defaults to false). Verify
   phone association/confirmation, nonexistent numbers, expiry/replay, wrong
   codes, logout, account switching and required MFA. The existing account's
   verified email is mandatory. Do not enable phone-only account creation.

@@ -24,6 +24,7 @@ ARG VITE_SUPABASE_URL=
 ARG VITE_SUPABASE_PUBLISHABLE_KEY=
 ARG VITE_KOVA_AUTH_MODE=supabase
 ARG VITE_KOVA_GOOGLE_AUTH_ENABLED=false
+ARG VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED=false
 ARG VITE_KOVA_AUTH_ORIGIN=
 ARG VITE_PAYMENTS_CLIENT_TOKEN=
 WORKDIR /app
@@ -40,6 +41,10 @@ RUN case "$VITE_KOVA_AUTH_MODE" in \
     && case "$VITE_KOVA_GOOGLE_AUTH_ENABLED" in \
       true|false) ;; \
       *) echo 'VITE_KOVA_GOOGLE_AUTH_ENABLED must be true or false' >&2; exit 1 ;; \
+    esac \
+    && case "$VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED" in \
+      true|false) ;; \
+      *) echo 'VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED must be true or false' >&2; exit 1 ;; \
     esac
 
 RUN SHA="$KOVA_SOURCE_SHA" TREE="$KOVA_SOURCE_TREE" SOURCE_CONTEXT="$KOVA_SOURCE_CONTEXT" node -e "require('fs').writeFileSync('/app/.kova-source-attestation.json', JSON.stringify({schemaVersion:1,context:process.env.SOURCE_CONTEXT,sourceSha:process.env.SHA,sourceTree:process.env.TREE}))"
