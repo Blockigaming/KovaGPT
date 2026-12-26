@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: independent-public-844
-  cancel-in-progress: false
+  cancel-in-progress: true
 env:
   KOVA_BUILD_SHA: 3b70373fc5f5d1b74f869d304530008ee320eb9b
   KOVA_BROWSER_PREVIEW: node
