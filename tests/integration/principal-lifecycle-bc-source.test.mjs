@@ -154,7 +154,11 @@ test("live handoff producers and consumers use the tested principal envelope hel
   );
   assert.match(
     sources.home,
-    /\}, \[principalReady, userKey, storagePrincipal, setInput, setAttachments, setSelectedTool\]\);/,
+    /createConsumerModelChoice\(\s*DEFAULT_CONSUMER_MODEL,\s*tier,\s*principalReady,\s*storagePrincipal,\s*null,?\s*\)/,
+  );
+  assert.match(
+    sources.home,
+    /\}, \[principalReady, userKey, storagePrincipal, tier, setInput, setAttachments, setSelectedTool\]\);/,
   );
 });
 
