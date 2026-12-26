@@ -30,6 +30,16 @@ for (const theme of ["light", "dark"] as const) {
       await page.screenshot({ path: info.outputPath("drawer.png"), animations: "disabled" });
       const settings = await openCurrentSettings(page);
       await expect(settings).toBeVisible();
+      // A visible dialog may still be transferring focus from the account menu.
+      // Wait for the opening transition, then focus search through the actual control.
+      await expect(settings).toHaveAttribute("data-settings-open", "true");
+      await settings.evaluate(async (dialog) => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+      });
+      const search = settings.getByPlaceholder("Search settings", { exact: true });
+      await search.click();
+      await expect(search).toBeFocused();
       await chooseSettingsSection(page, "General");
       await expect(
         settings.getByRole("switch", { name: "Live web search", exact: true }),
