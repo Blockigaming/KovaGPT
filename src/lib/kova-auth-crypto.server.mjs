@@ -1,3 +1,4 @@
+import { meetsPasswordRules } from "./new-password.mjs";
 import {
   createCipheriv,
   createDecipheriv,
@@ -195,7 +196,9 @@ function validatePasswordBytes(password) {
     password.length > PASSWORD_MAX_BYTES ||
     Buffer.byteLength(password, "utf8") > PASSWORD_MAX_BYTES
   ) {
-    throw new RangeError("Password must be 12 or more characters and at most 1024 UTF-8 bytes");
+    throw new RangeError(
+      "Password must be 12 or more characters with an uppercase letter and a number or symbol, at most 1024 UTF-8 bytes",
+    );
   }
 }
 
@@ -295,7 +298,7 @@ async function currentPasswordHash(password) {
 
 export async function hashKovaPassword(password, env = process.env) {
   validatePasswordBytes(password);
-  if (password.length < 12) {
+  if (!meetsPasswordRules(password, 12)) {
     throw new RangeError("Password must be 12 or more characters and at most 1024 UTF-8 bytes");
   }
   return kovaPasswordHashWriteAlgorithm(env) === "argon2id"

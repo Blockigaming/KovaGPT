@@ -434,7 +434,7 @@ export async function handleKovaSignup(request: Request): Promise<Response> {
   } catch (error) {
     return passwordHashFailure(
       error,
-      "Use a password with at least 12 characters and at most 1,024 bytes.",
+      "Use at least 12 characters, an uppercase letter and a number or symbol, within 1,024 bytes.",
     );
   }
 
@@ -1220,7 +1220,7 @@ export async function handleKovaPasswordChange(request: Request): Promise<Respon
     } catch (error) {
       return passwordHashFailure(
         error,
-        "Use a password with at least 12 characters and at most 1,024 bytes.",
+        "Use at least 12 characters, an uppercase letter and a number or symbol, within 1,024 bytes.",
       );
     }
     const nextToken = generateKovaToken();

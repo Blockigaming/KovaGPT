@@ -1,3 +1,5 @@
+import { PasswordRequirements } from "@/components/PasswordRequirements";
+import { meetsPasswordRules } from "@/lib/new-password.mjs";
 import { useEffect, useRef, useState } from "react";
 import { KeyRound, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,13 +52,13 @@ export function KovaPasswordPanel() {
     if (inFlight.current || status !== "ready" || !editing) return;
     if (
       !currentPassword ||
-      newPassword.length < 12 ||
+      !meetsPasswordRules(newPassword, 12) ||
       newPassword !== confirmation ||
       newPassword === currentPassword ||
       new TextEncoder().encode(newPassword).length > 1024
     ) {
       toast.error(
-        "Use a different password with at least 12 characters and matching confirmation.",
+        "Choose a different password that meets all requirements and matches the confirmation.",
       );
       return;
     }
@@ -128,6 +130,7 @@ export function KovaPasswordPanel() {
             <Label htmlFor="kova-new-password">New password</Label>
             <Input
               id="kova-new-password"
+              aria-describedby="change-password-rules"
               type="password"
               autoComplete="new-password"
               value={newPassword}
@@ -137,6 +140,7 @@ export function KovaPasswordPanel() {
               disabled={busy}
               required
             />
+            <PasswordRequirements id="change-password-rules" value={newPassword} min={12} />
           </div>
           <div className="space-y-1">
             <Label htmlFor="kova-confirm-password">Confirm new password</Label>
@@ -157,7 +161,10 @@ export function KovaPasswordPanel() {
               type="submit"
               size="sm"
               disabled={
-                busy || !currentPassword || newPassword.length < 12 || newPassword !== confirmation
+                busy ||
+                !currentPassword ||
+                !meetsPasswordRules(newPassword, 12) ||
+                newPassword !== confirmation
               }
             >
               {busy ? (
