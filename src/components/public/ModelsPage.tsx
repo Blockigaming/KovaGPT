@@ -42,6 +42,20 @@ const ARTICLES: Record<
   ConsumerModelId,
   { title: string; summary: string; intro: string; examples: readonly string[] }
 > = {
+  "kova-xenon-6.2": {
+    title: "Introducing Xenon 6.2",
+    summary: "Follow a problem from the first clue to a fix you can check.",
+    intro:
+      "A chart dips the morning after a release. Did customers leave, or did the new checkout stop counting purchases? Xenon 6.2 brings OpenAI’s GPT-6.3 Astra to KovaGPT for questions that cross the boundaries between code, design and research.",
+    examples: [
+      "Which checkout event should I verify first?",
+      "List three explanations for a drop in recorded purchases.",
+      "Compare these two event handlers. Find a path where payment succeeds but tracking fails.",
+      "Review this mobile checkout screenshot and the event log. Where do the two disagree?",
+      "Design a test that separates a real drop in orders from a tracking failure. Include a control.",
+      "Audit this checkout change from the interface through payment and analytics. Give me a minimal fix, regression tests and the evidence I still need before shipping.",
+    ],
+  },
   "kova-xenon-6.1": {
     title: "Reason through your most complex work",
     summary: "Explore demanding questions, complex projects and careful analysis.",
@@ -143,6 +157,14 @@ const ARTICLES: Record<
 };
 // Suggested task categories for every distinct model and response configuration.
 const MODEL_USES: Record<ConsumerModelId, readonly (readonly string[])[]> = {
+  "kova-xenon-6.2": [
+    ["First checks", "Focused questions"],
+    ["Hypotheses", "Event timelines"],
+    ["Code review", "Failure paths"],
+    ["Interface reviews", "Evidence comparison"],
+    ["Controlled tests", "Regression plans"],
+    ["Release reviews", "Cross-system debugging"],
+  ],
   "kova-xenon-6.1": [
     ["Technical summaries", "Key takeaways", "Focused questions"],
     ["Project milestones", "Dependency mapping", "Structured explanations"],
@@ -236,6 +258,15 @@ const MODEL_ART: Record<
   ConsumerModelId,
   [string[], [number, number, number, number, number, number][]]
 > = {
+  "kova-xenon-6.2": [
+    ["#0A4764", "#FFB58B", "#7ACED2"],
+    [
+      [20, 80, 68, 26, -35, 0],
+      [84, 20, 56, 35, -28, 1],
+      [75, 92, 49, 22, -38, 0],
+      [13, 4, 40, 18, -36, 1],
+    ],
+  ],
   "kova-xenon-6.1": [
     ["#8D78C8", "#75A4D6", "#B7B5E7"],
     [
@@ -525,7 +556,7 @@ export function ModelsPage() {
                 Models
               </h1>
               <p>
-                Seven models. <strong>Choose how you think.</strong>
+                Eight models. <strong>Choose how you think.</strong>
               </p>
               <div className="models-intro">
                 Explore each model and discover what it can do at different response effort levels.
@@ -582,16 +613,80 @@ export function ModelsPage() {
             </a>
             <header className="models-reader-head">
               <div>
-                <p className="models-eyebrow">{selected.label}</p>
+                <p className="models-eyebrow">KovaGPT · Models</p>
                 <h1 ref={headingRef} tabIndex={-1}>
-                  {article.title}
+                  {selected.label}
                 </h1>
                 <p className="models-reader-summary">{article.summary}</p>
+                <button
+                  className="models-jump"
+                  type="button"
+                  onClick={() => document.getElementById("model-config")?.focus()}
+                >
+                  Try {selected.label.replace(/^Kova /, "")} ↓
+                </button>
               </div>
               <ModelArtwork model={selected} reader />
             </header>
-            <p className="models-reader-intro">{article.intro}</p>
-            <section className="models-config-panel" aria-label="Explore response configurations">
+            <div className="models-story">
+              <h2>{article.title}</h2>
+              <p>{article.intro}</p>
+              {selected.id === "kova-xenon-6.2" ? (
+                <>
+                  <h2>Start with the orders</h2>
+                  <p>
+                    Imagine the dashboard shows 80 purchases on Tuesday and 60 on Wednesday. The
+                    payment processor shows 80 settled orders on both days. Before changing the
+                    checkout, ask Xenon to match the two lists by order ID and set aside refunds,
+                    retries and test transactions.
+                  </p>
+                  <p>
+                    If all 20 missing events came from phones, you have a smaller question to
+                    investigate. What happens between a successful payment and the confirmation
+                    screen on mobile?
+                  </p>
+                  <h2>Trace one purchase</h2>
+                  <p>
+                    Give Xenon the checkout code and a redacted event log. Ask it to follow one
+                    order through the redirect. A tracking call that runs only after the
+                    confirmation page loads could miss a customer who closes the tab early.
+                  </p>
+                  <blockquote>
+                    Write a test that closes the tab immediately after payment. Then repeat it with
+                    a refresh. In both cases, count the order exactly once.
+                  </blockquote>
+                  <h2>What would change the conclusion?</h2>
+                  <p>
+                    If the processor also shows fewer orders, fixing analytics alone won’t explain
+                    the drop. Ask Xenon to list the observations that would rule out each
+                    explanation and mark any test it hasn’t run. That gives the next person
+                    reviewing the release a concrete place to start.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2>Working with {selected.label.replace(/^Kova /, "")}</h2>
+                  <p>Start with a focused question. Here’s an example at Lite effort.</p>
+                  <blockquote>{article.examples[0]}</blockquote>
+                  <p>
+                    For a more involved task, give the model the relevant material and describe the
+                    decision you need to make. Here’s an example at Max effort.
+                  </p>
+                  <blockquote>{article.examples[4]}</blockquote>
+                </>
+              )}
+              <h2>Plan access</h2>
+              <p>
+                {selected.id === "kova-argon-4.6" ? "Free includes Lite and Medium. " : ""}Plus
+                includes Lite through Max. Pro also includes Ultra.
+              </p>
+            </div>
+            <section
+              id="model-config"
+              tabIndex={-1}
+              className="models-config-panel"
+              aria-label="Explore response configurations"
+            >
               <div className="models-config-header">
                 <h2>Choose a configuration</h2>
                 <p>Change the effort, not the model.</p>

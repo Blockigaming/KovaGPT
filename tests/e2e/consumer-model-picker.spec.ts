@@ -4,6 +4,7 @@ import { waitForKovaHydration } from "./hydration";
 import { revealContinueWorking } from "./current-ui";
 
 const products = [
+  "kova-xenon-6.2",
   "kova-xenon-6.1",
   "kova-xenon-5",
   "kova-xenon-4.6",
@@ -14,8 +15,8 @@ const products = [
 ];
 for (const [tier, selected, label, permitted] of [
   ["free", "kova-argon-4.6", "Kova Argon 4.6", 1],
-  ["plus", "kova-neon-4.6", "Kova Neon 4.6", 7],
-  ["pro", "kova-xenon-5", "Kova Xenon 5", 7],
+  ["plus", "kova-neon-4.6", "Kova Neon 4.6", 8],
+  ["pro", "kova-xenon-5", "Kova Xenon 5", 8],
 ] as const) {
   test(`${tier} selects its exact product without sending, then submits and restores that choice`, async ({
     page,
@@ -169,8 +170,8 @@ test("keyboard model selection keeps the composer draft and makes no model reque
 });
 
 for (const [tier, count] of [
-  ["plus", 35],
-  ["pro", 42],
+  ["plus", 40],
+  ["pro", 48],
 ] as const)
   test(`${tier} slider sends all ${count} exact foundation and effort configurations`, async ({
     page,

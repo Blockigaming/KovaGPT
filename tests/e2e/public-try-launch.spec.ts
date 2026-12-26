@@ -13,7 +13,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto("/modes");
     await waitForKovaHydration(page);
-    await expect(page.locator(".models-card")).toHaveCount(7);
+    await expect(page.locator(".models-card")).toHaveCount(8);
     for (const model of CONSUMER_MODELS) {
       await page.locator(`.models-card [data-model-article="${model.id}"]`).click();
       await expect(page.locator(".models-reader")).toHaveAttribute("data-active-model", model.id);
@@ -35,12 +35,13 @@ for (const [width, height] of [
       await slider.press("Home");
       await expect(slider).toHaveAttribute("aria-valuetext", "Lite");
       await page.getByRole("link", { name: "All models" }).click();
-      await expect(page.locator(".models-card")).toHaveCount(7);
+      await expect(page.locator(".models-card")).toHaveCount(8);
     }
   });
 }
 
 for (const scenario of [
+  { path: "/modes#kova-xenon-6.2", model: "kova-xenon-6.2", mode: "ultra", search: false },
   { path: "/modes#kova-xenon-6.1", model: "kova-xenon-6.1", mode: "ultra", search: false },
   { path: "/features/search", model: "kova-argon-4.6", mode: "instant", search: true },
 ]) {
@@ -83,3 +84,18 @@ for (const scenario of [
     expect(requests).toHaveLength(1);
   });
 }
+
+test("featured Xenon article opens from the archive and jumps to configuration", async ({
+  page,
+}) => {
+  await page.goto("/changelog");
+  await waitForKovaHydration(page);
+  await page.getByRole("link", { name: /Introducing Xenon 6.2/ }).click();
+  await expect(page.locator(".models-reader")).toHaveAttribute(
+    "data-active-model",
+    "kova-xenon-6.2",
+  );
+  await expect(page.getByRole("heading", { name: "Trace one purchase" })).toBeVisible();
+  await page.getByRole("button", { name: "Try Xenon 6.2 ↓" }).click();
+  await expect(page.locator("#model-config")).toBeFocused();
+});

@@ -30,12 +30,12 @@ const app = (changes = {}) => ({
   ...changes,
 });
 
-test("exact seven OpenAI aliases, 2/35/42 entitlements and protected env are ready", () => {
+test("exact eight OpenAI aliases, 2/40/48 entitlements and protected env are ready", () => {
   const result = auditKovaModelConfiguration(app());
   assert.equal(result.configurationReady, true);
   assert.equal(result.productionVerified, false);
-  assert.equal(result.models, 7);
-  assert.deepEqual(result.entitlementCombinations, { free: 2, plus: 35, pro: 42 });
+  assert.equal(result.models, 8);
+  assert.deepEqual(result.entitlementCombinations, { free: 2, plus: 40, pro: 48 });
   assert.deepEqual(result.blockers, []);
 });
 

@@ -14,7 +14,7 @@ const code = stripTypeScriptTypes(
 const catalog = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
 
 test("standard text prices retain the reviewed native-model rates in routing and accounting", () => {
-  assert.equal(catalog.MODEL_CATALOG_VERSION, "2026-11-08");
+  assert.equal(catalog.MODEL_CATALOG_VERSION, "2026-12-26");
   for (const [id, input, cachedInput, output] of [
     ["gpt-5.6-luna", 0.2, 0.02, 1.2],
     ["gpt-5.6-terra", 2, 0.2, 12],
@@ -42,6 +42,7 @@ test("Kova OpenAI input ceilings cover cache writes and agree across routing and
     ["kova-argon-4.5", 0.25, 0.02, 1.2],
     ["kova-neon-4.5", 2.5, 0.2, 12],
     ["kova-xenon-4.6", 2.5, 0.2, 10],
+    ["kova-xenon-6.2", 8, 0.4, 40],
     ["kova-xenon-6.1", 12.5, 1, 50],
   ]) {
     assert.deepEqual(catalog.KOVA_HOSTED_TEXT_MODELS.find((m) => m.id === id).pricePerMillion, {

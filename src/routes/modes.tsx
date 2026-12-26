@@ -7,7 +7,7 @@ export const Route = createFileRoute("/modes")({
       { title: "KovaGPT Models and Modes" },
       {
         name: "description",
-        content: "Explore all seven KovaGPT models and their response configurations.",
+        content: "Explore all eight KovaGPT models and their response configurations.",
       },
       { property: "og:title", content: "KovaGPT Models and Modes" },
       {

@@ -146,7 +146,7 @@ test("Pro picker combines all models, Ultra and the recommended default", async 
   await trigger.click();
   await picker.getByRole("button", { name: "Select model", exact: true }).click();
   await expect(recommended).toHaveAttribute("aria-pressed", "true");
-  await expect(picker.locator('[data-testid^="consumer-model-kova-"]')).toHaveCount(7);
+  await expect(picker.locator('[data-testid^="consumer-model-kova-"]')).toHaveCount(8);
   await picker.getByRole("button", { name: "Back to response effort" }).click();
   await slider.press("ArrowRight");
   await slider.press("ArrowRight");

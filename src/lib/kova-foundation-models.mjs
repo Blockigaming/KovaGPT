@@ -6,6 +6,7 @@ export const HOSTED_MODEL_MAP = Object.freeze({
   "kova-argon-4.5": "gpt-5.6-luna",
   "kova-neon-4.5": "gpt-5.6-terra",
   "kova-xenon-4.6": "gpt-6-sol",
+  "kova-xenon-6.2": "gpt-6.3-astra",
   "kova-xenon-6.1": "gpt-6-astra",
 });
 
@@ -16,11 +17,12 @@ export const KOVA_MODEL_LABELS = Object.freeze({
   "kova-argon-4.5": "Kova Argon 4.5",
   "kova-neon-4.5": "Kova Neon 4.5",
   "kova-xenon-4.6": "Kova Xenon 4.6",
+  "kova-xenon-6.2": "Kova Xenon 6.2",
   "kova-xenon-6.1": "Kova Xenon 6.1",
 });
 export function supportedKovaReasoningEfforts(model) {
   if (!Object.hasOwn(HOSTED_MODEL_MAP, model)) throw new Error("unknown_kova_model");
-  return ["gpt-6.1-sol", "gpt-6-astra"].includes(HOSTED_MODEL_MAP[model])
+  return ["gpt-6.1-sol", "gpt-6-astra", "gpt-6.3-astra"].includes(HOSTED_MODEL_MAP[model])
     ? ["low", "medium", "high", "xhigh", "max"]
     : ["none", "low", "medium", "high", "xhigh", "max"];
 }

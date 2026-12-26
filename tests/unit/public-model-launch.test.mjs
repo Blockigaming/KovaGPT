@@ -24,8 +24,8 @@ const makeStorage = () => {
   };
 };
 const request = { prompt: "Plan an example.", modelId: "kova-xenon-6.1", modeId: "ultra" };
-test("all seven product IDs and six configurations follow the existing plan contract", () => {
-  assert.equal(CONSUMER_MODELS.length, 7);
+test("all eight product IDs and six configurations follow the existing plan contract", () => {
+  assert.equal(CONSUMER_MODELS.length, 8);
   const counts = { free: 0, plus: 0, pro: 0 };
   for (const model of CONSUMER_MODELS)
     for (const modeId of MODE_IDS_BY_TIER.pro)
@@ -34,7 +34,7 @@ test("all seven product IDs and six configurations follow the existing plan cont
         assert.deepEqual(parsePublicModelLaunch(launch), launch);
         counts[tier] += Number(publicModelLaunchAllowed(launch, tier));
       }
-  assert.deepEqual(counts, { free: 2, plus: 35, pro: 42 });
+  assert.deepEqual(counts, { free: 2, plus: 40, pro: 48 });
 });
 test("passes exact text and selection once, only to the same signed-in account", () => {
   const storage = makeStorage();

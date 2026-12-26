@@ -76,6 +76,34 @@ export function EditorialArchive({
     <PublicShell>
       <main id="main-content" tabIndex={-1} className="editorial-archive">
         <h1>What’s new</h1>
+        {current === 1 && (category === "All" || category === "Models") && (
+          <a
+            href="/modes#kova-xenon-6.2"
+            style={{
+              display: "block",
+              marginBlock: "2rem",
+              padding: "clamp(24px,6vw,72px)",
+              borderRadius: 24,
+              background: "linear-gradient(125deg,#082938,#135466 55%,#683c37)",
+              color: "white",
+              textDecoration: "none",
+            }}
+          >
+            <span>Featured · Models</span>
+            <strong
+              style={{
+                display: "block",
+                fontSize: "clamp(28px,5vw,60px)",
+                lineHeight: 1.1,
+                letterSpacing: "-.045em",
+                marginBlock: "1rem",
+              }}
+            >
+              Introducing Xenon 6.2
+            </strong>
+            <span>Read the article →</span>
+          </a>
+        )}
         <div className="editorial-toolbar">
           <div className="editorial-filters" role="group" aria-label="Article categories">
             {EDITORIAL_CATEGORIES.map((entry) => (
