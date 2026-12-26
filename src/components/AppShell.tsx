@@ -55,11 +55,13 @@ export function AppShell({
   utilitiesInHeader = false,
   hideUtilities = false,
   hideMobileTopBar = false,
+  openDesktopSidebar = false,
 }: {
   children: ReactNode;
   utilitiesInHeader?: boolean;
   hideUtilities?: boolean;
   hideMobileTopBar?: boolean;
+  openDesktopSidebar?: boolean;
 }) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -109,6 +111,11 @@ export function AppShell({
   const deleteReady = principalReady && canSendChatHistory(userKey);
   const conversations = principalReady ? conversationState.items : [];
   const [sidebarOpen, setSidebarOpen, sidebarReady, sidebarIsDrawer] = useSidebarPreference();
+  // Expand only when entering a full-page settings view. Respect subsequent
+  // manual toggles and keep the drawer off the content on small screens.
+  useEffect(() => {
+    if (openDesktopSidebar && sidebarReady && !sidebarIsDrawer) setSidebarOpen(true);
+  }, [openDesktopSidebar, sidebarReady, sidebarIsDrawer, setSidebarOpen]);
   const [sidebarLayoutSettled, setSidebarLayoutSettled] = useState(false);
   useEffect(() => {
     if (!sidebarReady) return;

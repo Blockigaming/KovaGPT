@@ -321,6 +321,7 @@ export async function selectGoogleAccount(
 export type GoogleConnectionHealth = GoogleAccountHealth;
 type AccountMetadata = {
   id: string;
+  created_at?: string;
   credential_revision: number;
   email: string | null;
   google_sub: string | null;
@@ -347,7 +348,10 @@ export async function getGoogleAccountsHealth(userId: string) {
   const selected = result.accounts.find((row) => row.id === result.selectedConnectionId) ?? null;
   return {
     ...googleConnectionHealth(selected),
-    accounts: result.accounts.map((row) => googleConnectionHealth(row)),
+    accounts: result.accounts.map((row) => ({
+      ...googleConnectionHealth(row),
+      connectedAt: row.created_at,
+    })),
     selectedConnectionId: result.selectedConnectionId,
     selectionRevision: result.selectionRevision,
   };

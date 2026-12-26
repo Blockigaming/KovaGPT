@@ -110,6 +110,122 @@
   color: var(--muted-foreground);
   opacity: 1;
 }
+.spec400-input-region:has(.kova-connection-prefix) {
+  align-items: flex-start;
+}
+.spec400-input-region .kova-connection-prefix {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  padding: 2px 0 0;
+  padding-inline: inherit;
+  overflow: clip;
+  pointer-events: none;
+}
+.kova-connection-prefix [data-connection-chip] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: min(78%, 24rem);
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.5;
+  background: transparent;
+  color: var(--connection-light, var(--foreground));
+  pointer-events: auto;
+}
+.dark .kova-connection-prefix [data-connection-chip] {
+  color: var(--connection-dark, var(--foreground));
+}
+.kova-connection-prefix [data-connection-chip]:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.kova-connection-prefix [data-connection-chip]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.kova-connection-prefix :is(img, svg) {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  object-fit: contain;
+  border-radius: 3px;
+}
+.dark
+  .kova-connection-prefix
+  :is(
+    [data-connection-chip="github"],
+    [data-connection-chip="notion"],
+    [data-connection-chip="vercel"],
+    [data-connection-chip="wix"],
+    [data-connection-chip="oura"],
+    [data-connection-chip="plaid"],
+    [data-connection-chip="custom-mcp"]
+  )
+  img {
+  background: white;
+}
+.kova-connection-prefix svg:last-child {
+  width: 0.8em;
+  height: 0.8em;
+}
+.kova-connection-prefix small {
+  font-size: 0.75em;
+  font-weight: 600;
+}
+.kova-connection-draft-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding-inline: var(--composer-text-inset);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+.kova-connection-draft-note button {
+  color: var(--foreground);
+  min-height: 24px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (width < 1024px) {
+  .spec400-input-region .kova-connection-prefix {
+    padding-top: 4px;
+  }
+}
+/* At high zoom, leave the full line available for the editable message. */
+@container chat-composer (max-width: 16rem) {
+  .spec400-input-region:has(.kova-connection-prefix) {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .spec400-input-region .kova-connection-prefix {
+    order: -1;
+    position: static;
+    max-width: 100%;
+    padding: 0;
+    overflow: visible;
+  }
+  .kova-connection-prefix [data-connection-chip] {
+    flex-wrap: wrap;
+    max-width: 100%;
+    translate: none !important;
+  }
+  .kova-connection-prefix span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+  .spec400-input-region:has(.kova-connection-prefix) .spec400-composer-input {
+    text-indent: 0 !important;
+  }
+}
 .spec400-composer-toolbar,
 .spec400-composer-tools,
 .spec400-composer-trailing,

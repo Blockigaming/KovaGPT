@@ -3,7 +3,8 @@ import test from "node:test";
 import * as preferences from "../../src/lib/management-list-preferences.mjs";
 import { principalScopedStorageKey } from "../../src/lib/principal-browser-storage.mjs";
 import { normalizeAppAccessPathname } from "../../src/lib/app-access-policy.mjs";
-import { elements, loadUiModule } from "../helpers/ui-state-harness.mjs";
+import * as colors from "../../src/lib/connection-colors.ts";
+import { elements, loadUiModule, text } from "../helpers/ui-state-harness.mjs";
 
 // Executes the real loading components with inert presentation bindings. These
 // are state/route-contract checks; actual browser geometry has its own spec.
@@ -52,6 +53,7 @@ function fixture() {
       MASTER_PLUGIN_REVIEW_CATALOG: [review],
       getPluginReview: (id) => (id === "gmail" ? review : undefined),
     },
+    "@/lib/connection-colors": colors,
     "@/lib/connector-page-profiles": {
       getConnectorPageProfile: () => ({
         publisher: "Google",
@@ -106,6 +108,38 @@ test("Connections query destinations resolve before authentication without invok
   }
   const unknown = ui.ConnectionsLoading({ search: "?plugin=unknown" });
   assert.ok(elements(unknown, (node) => node.type === ui.ConnectionsLoadingDirectory).length);
+  assert.deepEqual(state.reads, []);
+});
+
+test("pending details and settings preserve the requested layout without live actions or private data", () => {
+  const { ui, state } = fixture();
+  for (const settings of [false, true]) {
+    const page = ui.ConnectionsLoading({
+      search: settings ? "?plugin=gmail&panel=settings" : "?plugin=gmail",
+    });
+    const loading = elements(page, (node) => node.type?.name === "ConnectionDetailLoading")[0];
+    const detail = loading.type(loading.props);
+    assert.equal(detail.props["data-panel"], settings ? "settings" : "details");
+    assert.equal(
+      detail.props.style["--connection-example-bg"],
+      colors.getConnectionColors("gmail").background,
+    );
+    assert.equal(text(elements(detail, (node) => node.type === "h1")[0]), "Gmail");
+    assert.equal(
+      elements(detail, (node) => node.props.className === "kova-example-card").length,
+      settings ? 0 : 3,
+    );
+    assert.ok(
+      elements(detail, (node) => node.type === "button").every((node) => node.props.disabled),
+    );
+    assert.match(
+      text(detail),
+      settings
+        ? /Connection settings.*View details.*Connected accounts.*Skills/u
+        : /Connections.*Try in chat/u,
+    );
+    assert.doesNotMatch(text(detail), /Owner's saved query|owner-a/u);
+  }
   assert.deepEqual(state.reads, []);
 });
 

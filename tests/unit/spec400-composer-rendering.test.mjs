@@ -13,6 +13,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import * as localAttachments from "../../src/lib/composer-local-attachments.mjs";
+import * as consumerModels from "../../src/lib/consumer-model-selection.mjs";
 import { shouldSubmitComposerOnEnter } from "../../src/lib/composer-keyboard.mjs";
 
 const nativeRequire = createRequire(import.meta.url);
@@ -105,7 +106,7 @@ vm.runInNewContext(output, {
     }
   },
   require(id) {
-    if (id === "@/lib/consumer-model-selection.mjs") return { CONSUMER_MODELS: [] };
+    if (id === "@/lib/consumer-model-selection.mjs") return consumerModels;
     if (id === "@/components/HelpSupportForm") return { HelpSupportForm: empty };
     if (id === "@/lib/document-extraction/pdf-metadata.mjs") return pdfMetadata;
     if (id === "@/components/ComposerPdfPages") return { ComposerPdfPages: empty };
@@ -139,7 +140,11 @@ vm.runInNewContext(output, {
     if (id === "@/hooks/use-mobile") return { useLayout: () => layout };
     if (id === "@/lib/composer-keyboard.mjs") return { shouldSubmitComposerOnEnter };
     if (id === "@/lib/composer-preferences") return { useSharedSendOnEnter: () => true };
-    if (id === "@/lib/modes") return { DAILY_UPLOAD_LIMIT_BY_TIER: { free: 3, plus: 20 } };
+    if (id === "@/lib/modes")
+      return {
+        DAILY_UPLOAD_LIMIT_BY_TIER: { free: 3, plus: 20 },
+        modesForTier: () => [{ id: "instant", label: "Lite" }],
+      };
     if (id === "@/components/ui/select") {
       const select = nativeRequire("@radix-ui/react-select");
       return {
@@ -373,4 +378,48 @@ test("the composer has no manual plugin picker or tokens and leaves draft deleti
     });
   }
   assert.equal(prevented, 0);
+});
+
+test("connection examples keep the editable text separate from a removable account or preview chip", () => {
+  const value = "Find the latest project notes.";
+  for (const currentLayout of [desktopLayout, phoneLayout]) {
+    for (const previewOnly of [true, false]) {
+      let removals = 0;
+      let submissions = 0;
+      const html = render(
+        {
+          value,
+          hostedModel: "kova-argon-4.6",
+          mode: "instant",
+          connectionDraft: { id: "google-drive", label: "Google Drive", previewOnly },
+          onRemoveConnection: () => removals++,
+          onSubmit: () => submissions++,
+        },
+        signedInAccount,
+        currentLayout,
+      );
+      assert.match(html, /data-connection-chip="google-drive"/);
+      assert.match(html, /data-connection-model="kova-argon-4.6" data-connection-mode="instant"/);
+      assert.equal(html.includes("<small>Preview</small>"), previewOnly);
+      assert.match(html, /Kova Argon 4\.6 Lite/);
+      assert.equal(html.includes("Remove preview"), previewOnly);
+      const send = controlProps.get("Send message");
+      assert.equal(send.disabled, previewOnly);
+      assert.equal(submissions, 0);
+      if (previewOnly) {
+        send.onClick({ detail: 0 });
+        assert.equal(submissions, 0);
+      }
+      assert.equal(textareaProps.value, value);
+      assert.equal(textareaProps.disabled, false);
+      const remove = controlProps.get("Remove Google Drive connection");
+      assert.equal(remove["data-preview-only"], previewOnly);
+      assert.equal(remove.type, "button");
+      remove.onClick();
+      assert.equal(removals, 1);
+      assert.equal(textareaProps.value, value);
+      assert.doesNotMatch(render({ value }), /data-connection-chip|data-connection-model/);
+      assert.equal(controlProps.get("Send message").disabled, false);
+    }
+  }
 });

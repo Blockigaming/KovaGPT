@@ -12,6 +12,7 @@ import type { ComponentType, CSSProperties } from "react";
 import { ActiveChatTranscript } from "@/lib/preload-conversation-view";
 import { announceBackgroundChatReply } from "@/lib/chat-reply-activity";
 import {
+  DEFAULT_CONSUMER_MODEL,
   resolveConsumerModelChoice,
   latestSavedModelReply,
   createConsumerModelChoice,
@@ -227,7 +228,12 @@ type ChatRequestNotice = {
 type AppChatContextHandoff =
   | string
   | { prompt: string; tool: "web_search" }
-  | { prompt: string; connector: { id: string; label: string } };
+  | {
+      prompt: string;
+      connector: { id: string; label: string };
+      connectionExample?: boolean;
+      previewOnly?: boolean;
+    };
 
 export const Route = createFileRoute("/")({
   component: KovaGPT,
@@ -407,15 +413,17 @@ function KovaGPT() {
     owner: string | null;
     chat: string | null;
     value: { id: string; label: string }[];
+    example?: { id: string; label: string; previewOnly: boolean };
   } | null>(null);
   const projectContext =
     projectSelection?.owner === userKey && projectSelection.chat === activeId
       ? projectSelection.value
       : null;
-  const pluginContexts =
+  const currentSelection =
     pluginSelection?.owner === userKey && pluginSelection.chat === activeId
-      ? pluginSelection.value
-      : EMPTY_PLUGIN_CONTEXTS;
+      ? pluginSelection
+      : null;
+  const pluginContexts = currentSelection?.value ?? EMPTY_PLUGIN_CONTEXTS;
   const pluginContext = pluginContexts[0] ?? null;
   const [pendingWorkflowSkill, setPendingWorkflowSkill] =
     useState<ConversationWorkflowSkill | null>(null);
@@ -990,6 +998,7 @@ function KovaGPT() {
     setInput("");
     setAttachments([]);
     setSelectedTool(null);
+    setPluginSelection(null);
     setPendingWorkflowSkill(null);
     setCommandOpen(false);
     setCommandQuery("");
@@ -1144,6 +1153,7 @@ function KovaGPT() {
       setInput("");
       setAttachments([]);
       setSelectedTool(null);
+      setPluginSelection(null);
       setPendingWorkflowSkill(null);
       setEditingMessage(null);
       setShareChatId(null);
@@ -1262,13 +1272,45 @@ function KovaGPT() {
         !("connector" in appContext) ||
         typeof appContext.connector?.id !== "string" ||
         !/^[a-z][a-z0-9-]{0,63}$/.test(appContext.connector.id) ||
-        typeof appContext.connector?.label !== "string"
+        typeof appContext.connector?.label !== "string" ||
+        !appContext.connector.label.trim() ||
+        appContext.connector.label.length > 128
       )
         throw new Error();
+      const { id, label } = appContext.connector;
+      const example =
+        appContext.connectionExample === true
+          ? { id, label, previewOnly: !userKey || appContext.previewOnly !== false }
+          : undefined;
       return () => {
+        if (example) {
+          // Open a new, editable draft. An older pending conversation must not
+          // restore its input, attachments, or model choice over this example.
+          lastLoadedDraftRef.current = draftStorageKey(userKey, null);
+          pendingDraftLoadRef.current = null;
+          setAttachments([]);
+          setEditingMessage(null);
+          setPendingWorkflowSkill(null);
+          setProjectSelection(null);
+          setTempChat(false);
+          const choice = createConsumerModelChoice(
+            DEFAULT_CONSUMER_MODEL,
+            tier,
+            principalReady,
+            storagePrincipal,
+            null,
+          );
+          setModelChoice(choice && { ...choice, recommended: false });
+          setMode("instant");
+        }
         setActiveId(null);
         setSelectedTool(null);
-        setPluginSelection({ owner: userKey, chat: null, value: [appContext.connector] });
+        setPluginSelection({
+          owner: userKey,
+          chat: null,
+          value: example?.previewOnly ? [] : [{ id, label }],
+          example,
+        });
         setInput(appContext.prompt);
       };
     });
@@ -1319,7 +1361,7 @@ function KovaGPT() {
     const newest = candidates.sort((left, right) => right.createdAt - left.createdAt)[0];
     if (newest) newest.apply();
     if (rejectedHandoff) toast.error("Saved workspace context could not be attached");
-  }, [principalReady, userKey, storagePrincipal, setInput, setAttachments, setSelectedTool]);
+  }, [principalReady, userKey, storagePrincipal, tier, setInput, setAttachments, setSelectedTool]);
 
   useEffect(() => {
     if (
@@ -3342,6 +3384,11 @@ function KovaGPT() {
         activeId,
         editingMessage?.messageId ?? null,
       ])}
+      connectionDraft={principalReady && !tempChat ? currentSelection?.example : undefined}
+      onRemoveConnection={() => {
+        composerRevisionRef.current += 1;
+        setPluginSelection(null);
+      }}
       hostedModel={active?.kova ? undefined : hostedModel}
       onHostedModelChange={active?.kova ? undefined : chooseHostedModel}
       recommendedModelSelection={recommendedModelSelection}

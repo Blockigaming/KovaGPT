@@ -1039,767 +1039,526 @@
   }
 }
 
+/* The account and detail routes share the same inline sidebar shell. */
 .kova-connection-page {
-  --connection-accent: var(--foreground);
-  --connection-accent-text: color-mix(in srgb, var(--foreground) 86%, var(--connection-accent));
   display: grid;
-  gap: 24px;
-  min-width: 0;
-  font-family: var(--font-ui);
-}
-.kova-connection-back {
-  justify-self: start;
-  margin-inline-start: -12px;
-}
-.kova-connection-hero {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 4px 16px;
-  padding: 14px 0 20px;
-  border-bottom: 1px solid var(--border);
-  overflow: clip;
-}
-.kova-connection-hero-motion {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  display: none;
-  overflow: clip;
-  opacity: 0.24;
-  mask-image: linear-gradient(to bottom, transparent, black 30%, transparent);
-  pointer-events: none;
-}
-.kova-connection-hero-motion::after {
-  position: absolute;
-  inset: 0;
-  background-image: url("/images/connector-tint-dither.png");
-  mix-blend-mode: overlay;
-  opacity: 0.025;
-  content: "";
-}
-.kova-connection-wisp {
-  position: absolute;
-  top: -40%;
-  left: 8%;
-  width: max(36%, 155px);
-  height: 68%;
-  border-radius: 39% 61% 68% 32% / 26% 30% 70% 74%;
-  background: var(--connection-accent);
-  filter: blur(clamp(32px, 5cqi, 60px));
-  animation: kova-connection-wisp 9s linear -2s infinite;
-}
-.kova-connection-wisp:nth-child(2) {
-  top: -45%;
-  left: 35%;
-  width: max(32%, 140px);
-  animation-duration: 11s;
-  animation-delay: -6s;
-}
-.kova-connection-wisp:nth-child(3) {
-  top: -48%;
-  left: 60%;
-  width: max(29%, 130px);
-  animation-duration: 10s;
-  animation-delay: -8s;
-}
-.kova-connection-spark {
-  position: absolute;
-  top: 3%;
-  left: 31%;
-  width: 7px;
-  height: 11px;
-  border-radius: 50%;
-  background: var(--connection-accent);
-  filter: blur(4px);
-  animation: kova-connection-spark 6s linear -1.4s infinite;
-}
-.kova-connection-spark:nth-child(5) {
-  top: 9%;
-  left: 50%;
-  width: 5px;
-  height: 8px;
-  animation-duration: 7s;
-  animation-delay: -4s;
-}
-.kova-connection-spark:nth-child(6) {
-  top: 5%;
-  left: 75%;
-  width: 6px;
-  height: 9px;
-  animation-duration: 5.5s;
-  animation-delay: -0.6s;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .kova-connection-hero-motion {
-    display: block;
-  }
-}
-@keyframes kova-connection-wisp {
-  0% {
-    opacity: 0;
-    transform: translate3d(-10%, -12%, 0) rotate(-13deg) scale(0.72, 0.85);
-  }
-  24% {
-    opacity: 0.2;
-    transform: translate3d(-2%, 26%, 0) rotate(-7deg) scale(0.85, 0.96);
-  }
-  46% {
-    opacity: 0.21;
-    transform: translate3d(7%, 60%, 0) rotate(-1deg) scale(0.96, 1.04);
-  }
-  76% {
-    opacity: 0.08;
-    transform: translate3d(20%, 107%, 0) rotate(7deg) scale(1.1, 1.14);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(29%, 145%, 0) rotate(12deg) scale(1.22, 1.2);
-  }
-}
-@keyframes kova-connection-spark {
-  0% {
-    opacity: 0;
-    transform: translate3d(-4px, -18px, 0) scale(0.5);
-  }
-  28% {
-    opacity: 0.33;
-    transform: translate3d(7px, 28px, 0) scale(1);
-  }
-  58% {
-    opacity: 0.21;
-    transform: translate3d(24px, 76px, 0) scale(0.9);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(51px, 155px, 0) scale(0.5);
-  }
-}
-.kova-connection-hero-top {
-  display: contents;
-}
-.kova-connection-hero .spec400-plugin-logo {
-  grid-area: 1 / 1 / 3 / 2;
-  width: 56px;
-  height: 56px;
-  border-radius: 17px;
-}
-.kova-connection-hero .spec400-plugin-logo img,
-.kova-connection-hero .spec400-plugin-logo svg {
-  width: 68%;
-  height: 68%;
-}
-.kova-connection-hero h1 {
-  font-family: var(--font-display, var(--font-ui));
-  grid-area: 1 / 2;
-  align-self: end;
-  margin: 0;
-  color: var(--connection-accent-text);
-  overflow-wrap: anywhere;
-  font-size: clamp(27px, 3.5cqi, 36px);
-  letter-spacing: -0.035em;
-  line-height: 1.1;
-  font-weight: 600;
-}
-.kova-connection-hero p {
-  grid-area: 2 / 2;
-  align-self: start;
-  margin: 0;
-  max-width: 62ch;
-  color: var(--muted-foreground);
-  font-size: 15px;
-  line-height: 1.55;
-}
-.kova-connection-header-actions {
-  grid-area: 3 / 2;
-  margin-top: 8px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.kova-connection-header-actions .spec400-plugin-status {
-  padding: 7px 12px;
-  border-radius: 999px;
-  background: var(--surface-app);
-}
-.kova-connection-header-actions .spec400-plugin-status svg {
-  width: 15px;
-  height: 15px;
-}
-.kova-connection-header-actions button {
-  border-radius: 999px;
-}
-.kova-connection-tablist[role="tablist"] {
-  display: flex;
-  width: fit-content;
-  height: auto;
-  padding: 3px;
-  gap: 3px;
-  border: 0;
-  border-radius: 999px;
-}
-.kova-connection-tablist [role="tab"] {
-  min-height: 34px;
-  padding-inline: 16px;
-  border-radius: 999px;
-}
-@container (min-width: 640px) {
-  .kova-connection-hero {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .kova-connection-header-actions {
-    grid-area: 1 / 3 / 3 / 4;
-    margin-top: 0;
-  }
-}
-.kova-connection-layout {
-  display: grid;
-  gap: clamp(20px, 3cqi, 32px);
-  align-items: start;
-  margin-top: 24px;
-}
-.kova-connection-content,
-.kova-connection-sidebar,
-.kova-connection-tab[data-state="active"] {
-  display: grid;
-  min-width: 0;
-  gap: 20px;
-}
-.kova-connection-tab[data-state="inactive"] {
-  display: none;
-}
-.kova-connection-tab {
-  margin: 0;
-}
-.kova-connection-overview {
-  max-width: 68ch;
-  font-size: 16px;
-  line-height: 1.65;
-  overflow-wrap: anywhere;
-}
-.kova-connection-example {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 18px 20px;
-  border-radius: var(--kova-radius-panel);
-  background: color-mix(in srgb, var(--connection-accent) 10%, var(--card));
-}
-.kova-connection-example > svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
-  color: var(--connection-accent-text);
-}
-.kova-connection-example p {
-  margin-top: 4px;
-  line-height: 1.55;
-}
-.kova-connection-account,
-.kova-connection-permissions,
-.kova-connection-sidebar {
-  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 16px;
-  min-width: 0;
-  padding: clamp(16px, 3cqi, 24px);
-  border: 1px solid var(--border);
-  border-radius: var(--kova-radius-panel);
-  background: var(--card);
+  gap: clamp(24px, 4cqi, 40px);
+  width: min(100%, 920px);
+  margin-inline: auto;
+  font-family: var(--font-ui);
   overflow-wrap: anywhere;
 }
-.kova-connection-sidebar {
-  border: 0;
-  background: color-mix(in srgb, var(--card) 55%, transparent);
+.kova-connection-page :is(h1, h2, h3, dl, dd, p, ul) {
+  margin: 0;
 }
-.kova-connection-account > h2 {
+.kova-connection-crumbs,
+.kova-connection-hero .kova-connection-header-actions,
+.kova-connection-state {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
-.kova-connection-account > h2 svg {
-  width: 19px;
-  height: 19px;
+.kova-connection-crumbs {
+  color: var(--foreground);
+  font-size: 15px;
+}
+.kova-connection-crumbs > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
   color: var(--muted-foreground);
+}
+.kova-connection-crumbs .kova-connection-back {
+  margin-inline-start: -10px;
+  padding-inline: 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font: inherit;
+  min-height: 40px;
+  max-width: 60%;
+  height: auto;
+  white-space: normal;
+}
+.kova-connection-crumbs .kova-connection-back:is(:hover, :focus-visible) {
+  background-color: var(--muted);
+  color: var(--foreground);
+}
+.kova-connection-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px clamp(12px, 2cqi, 18px);
+}
+.kova-connection-hero > .spec400-plugin-logo {
+  grid-area: 1 / 1 / 3 / 2;
+  width: clamp(52px, 8cqi, 74px);
+  height: clamp(52px, 8cqi, 74px);
+  border-radius: 25%;
+}
+.kova-connection-hero > .spec400-plugin-logo[data-logo="google-drive"] {
+  background: transparent;
+}
+.kova-connection-hero .spec400-plugin-logo :is(img, svg) {
+  width: 70%;
+  height: 70%;
+}
+.spec400-plugin-logo[data-logo="google-docs"] {
+  background: #1a73e8;
+}
+.spec400-plugin-logo[data-logo="google-docs"] svg {
+  color: white;
+}
+.kova-connection-hero h1 {
+  grid-area: 1 / 2;
+  align-self: end;
+  outline: 0;
+  color: var(--foreground);
+  font-weight: 500;
+  font-size: clamp(23px, 3.4cqi, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.kova-connection-hero .kova-connection-meta {
+  grid-area: 2 / 2;
+  align-self: start;
+  color: var(--muted-foreground);
+  font-size: clamp(14px, 1.85cqi, 17px);
+  line-height: 1.45;
+}
+.kova-connection-state,
+.kova-connection-header-actions {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.kova-connection-state {
+  grid-row: 3;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.kova-connection-state > :is(.spec400-plugin-status, .kova-connection-coming-soon) {
+  padding: 0;
+  background: transparent;
+}
+.kova-connection-header-actions {
+  grid-row: 4;
+}
+.kova-connection-page
+  :is(.kova-connection-account, .kova-connection-header-actions, .kova-connection-state)
+  button[data-slot="button"],
+.spec400-connection-group button[data-slot="button"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 40px;
+  padding: 9px 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 500;
+  box-shadow: none;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease;
+}
+.kova-connection-page button[data-slot="button"] svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.kova-connection-page .kova-connection-header-actions button[data-size="icon"] {
+  background-color: transparent;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+}
+.kova-connection-page .kova-connection-header-actions button[data-slot="button"] {
+  min-height: 44px;
+  font-size: 16px;
+}
+.kova-connection-page
+  .kova-connection-header-actions
+  button.kova-connection-try[data-slot="button"] {
+  background-color: var(--foreground);
+  color: var(--background);
+}
+.kova-connection-page
+  :is(.kova-connection-header-actions, .kova-connection-account)
+  button:is(
+    [data-connection-danger],
+    [aria-label^="Disconnect "],
+    [data-variant="destructive"]
+  )[data-slot="button"] {
+  color: var(--destructive, #c32b39);
+  border-color: color-mix(in srgb, currentColor 55%, transparent);
+  background-color: color-mix(in srgb, currentColor 4%, var(--background));
+}
+.kova-connection-page .kova-connection-account button.spec400-plugin-use-account:disabled {
+  background-color: var(--muted);
+  color: var(--muted-foreground);
+  border-color: var(--border);
+  opacity: 1;
+}
+.kova-connection-page button[data-slot="button"]:disabled {
+  cursor: default;
+}
+.kova-connection-page
+  :is(.kova-connection-account, .kova-connection-header-actions, .kova-connection-state)
+  button[data-slot="button"]:enabled:is(:hover, :focus-visible, :active),
+.spec400-connection-group button[data-slot="button"]:enabled:is(:hover, :focus-visible, :active) {
+  background-color: color-mix(in srgb, var(--foreground) 15%, var(--background));
+}
+.kova-connection-page
+  .kova-connection-header-actions
+  button.kova-connection-try[data-slot="button"]:enabled:is(:hover, :focus-visible, :active) {
+  background-color: color-mix(in srgb, var(--foreground) 84%, var(--background));
+}
+.kova-connection-page
+  :is(.kova-connection-header-actions, .kova-connection-account)
+  button:is(
+    [data-connection-danger],
+    [aria-label^="Disconnect "],
+    [data-variant="destructive"]
+  )[data-slot="button"]:enabled:is(:hover, :focus-visible, :active) {
+  background-color: color-mix(in srgb, currentColor 14%, var(--background));
+  border-color: currentColor;
+}
+.kova-connection-page :is(button, a):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.kova-connection-intro {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.kova-connection-examples {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  padding: clamp(16px, 5cqi, 44px) clamp(12px, 4cqi, 36px);
+  background-color: #0c1531;
+  background-image: var(--connection-example-bg);
+  border-radius: clamp(18px, 3cqi, 24px);
+  gap: clamp(12px, 2.2cqi, 20px);
+}
+.kova-connection-examples .kova-example-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(8px, 1.5cqi, 16px);
+  width: min(100%, 640px);
+  min-width: 0;
+  min-height: 84px;
+  padding: clamp(12px, 2cqi, 18px);
+  background-color: rgb(4 5 12 / 88%);
+  border: 1px solid rgb(255 255 255 / 5%);
+  border-radius: clamp(16px, 2.5cqi, 24px);
+  color: #f5f5f6;
+  text-align: start;
+  font-size: clamp(15px, 2.25cqi, 20px);
+  line-height: 1.5;
+  font-weight: 400;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  transition: background-color 0.16s ease;
+}
+.kova-example-card .kova-example-name {
+  display: inline;
+  color: var(--connection-mention);
+  font-weight: 500;
+}
+.kova-example-name .spec400-plugin-logo {
+  display: inline-flex;
+  margin-inline-end: 0.32em;
+  vertical-align: -0.12em;
+  height: 0.98em;
+  width: 0.98em;
+  border: 0;
+  border-radius: 0.22em;
+  background-color: transparent;
+}
+.kova-example-name .spec400-plugin-logo :is(img, svg) {
+  width: 100%;
+  height: 100%;
+}
+.kova-example-name
+  .spec400-plugin-logo:is(
+    [data-logo="notion"],
+    [data-logo="github"],
+    [data-logo="vercel"],
+    [data-logo="custom-mcp"],
+    [data-logo="oura"],
+    [data-logo="wix"],
+    [data-logo="granola"]
+  ) {
+  background: white;
+  padding: 1px;
+}
+.kova-example-name .spec400-plugin-logo[data-logo="google-docs"] {
+  background: #1a73e8;
+}
+.kova-example-arrow {
+  display: grid;
+  place-items: center;
+  width: clamp(28px, 4cqi, 36px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background-color: rgb(255 255 255 / 10%);
+  transition: background-color 0.16s ease;
+}
+.kova-example-arrow svg {
+  width: 58%;
+  height: auto;
+}
+.kova-connection-examples button.kova-example-card:is(:hover, :focus-visible, :active) {
+  background-color: rgb(4 5 12 / 98%);
+}
+.kova-connection-examples button.kova-example-card:focus-visible {
+  outline-color: white;
+}
+.kova-example-card:is(:hover, :focus-visible, :active) .kova-example-arrow {
+  background-color: rgb(255 255 255 / 22%);
+}
+.kova-example-note {
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.kova-connection-overview {
+  color: var(--foreground);
+  font-size: 17px;
+  line-height: 1.65;
+}
+.kova-connection-account,
+.kova-connection-permissions,
+.kova-connection-skills,
+.kova-connection-layout,
+.kova-connection-info,
+.kova-connection-related {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 18px;
+  align-content: start;
+}
+.kova-connection-page h2 {
+  font-weight: 500;
+  font-size: clamp(19px, 2.6cqi, 23px);
+  line-height: 1.35;
+  letter-spacing: -0.015em;
 }
 .kova-connection-account .spec400-plugin-detail-section:first-of-type {
   padding-top: 0;
-  border-top: 0;
-}
-.kova-connection-field > :is(input, select) {
-  margin-block-start: 2px;
+  border: 0;
 }
 .kova-connection-account > button {
   justify-self: start;
 }
-.kova-connection-account button,
-.kova-connection-related button {
-  border-radius: 999px;
+.kova-connection-field > :is(input, select) {
+  margin-block-start: 2px;
 }
-.kova-connection-info {
-  display: grid;
-  gap: 17px;
-  overflow-wrap: anywhere;
+.kova-connection-account :is(input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
 }
-.kova-connection-info > div + div {
-  padding-top: 12px;
+.kova-connection-account .spec400-plugin-account-list {
+  padding: 0;
+  gap: 0;
+}
+.kova-connection-account .spec400-plugin-account-list > li,
+.kova-connection-skills dl > div {
+  border: 0;
   border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: 16px 0;
+  min-width: 0;
 }
+.kova-connection-account .spec400-plugin-account-list > li:last-child {
+  border-bottom: 1px solid var(--border);
+}
+.kova-connection-account .spec400-plugin-account-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+  align-items: center;
+}
+.kova-connection-account .spec400-plugin-account-heading > strong {
+  font-size: 16px;
+}
+.kova-connection-account .spec400-plugin-account-heading .kova-account-initial {
+  display: grid;
+  place-items: center;
+  grid-row: 1/3;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--connection-example-bg);
+  color: white;
+  font-size: 17px;
+  font-weight: 500;
+}
+.kova-connection-account .spec400-plugin-account-list details {
+  margin-bottom: 12px;
+}
+.kova-connection-account .spec400-plugin-account-list summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.kova-connection-account .spec400-plugin-account-list summary::-webkit-details-marker {
+  display: none;
+}
+.kova-connection-account .spec400-plugin-account-list summary > svg {
+  padding: 9px;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.kova-connection-account .spec400-plugin-account-list summary:is(:hover, :focus-visible) > svg {
+  background-color: var(--muted);
+}
+.kova-connection-account .spec400-plugin-scope-list {
+  color: var(--muted-foreground);
+}
+.kova-connection-account .spec400-plugin-scope-list ul {
+  padding-inline-start: 20px;
+}
+.kova-connection-skills dd,
 .kova-connection-info dt,
 .kova-connection-permissions p {
   color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.55;
 }
-.kova-connection-info dd {
-  margin: 3px 0 0;
-}
-.kova-connection-info dd span {
-  display: inline-flex;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--muted);
-  font-size: 13px;
-}
-.kova-connection-info a {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  gap: 4px;
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.kova-connection-info a svg {
-  width: 14px;
+.kova-connection-skills dt,
+.kova-connection-permissions h3 {
+  font-size: 16px;
+  font-weight: 500;
+  margin-bottom: 5px;
 }
 .kova-connection-permissions ul {
-  margin-top: 6px;
-  padding-inline-start: 20px;
   list-style: disc;
-  color: var(--muted-foreground);
-  line-height: 1.6;
+  padding-inline-start: 20px;
 }
-.kova-connection-permissions h3 {
-  font-size: 14px;
-  font-weight: 600;
+.kova-connection-info dd {
+  font-size: 16px;
 }
-.kova-connection-related {
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
+.kova-connection-info a {
+  color: var(--link, var(--foreground));
+  text-decoration: none;
 }
-.kova-connection-related > h2 {
-  margin-bottom: 8px;
+.kova-connection-info a:hover {
+  text-decoration: underline;
 }
-.kova-connection-layout h2,
-.kova-connection-related h2 {
-  font-size: 17px;
-  font-weight: 600;
-}
-.kova-connection-example > div > h2 {
-  color: var(--connection-accent-text);
-  font-size: 14px;
-}
-@container (min-width: 750px) {
-  .kova-connection-layout {
-    grid-template-columns: minmax(0, 7fr) minmax(210px, 3fr);
-    align-items: stretch;
-  }
-  .kova-connection-tab[data-state="active"] {
-    display: flex;
-    flex-direction: column;
-  }
-  .kova-connection-account,
-  .kova-connection-permissions {
-    flex: 1;
-  }
-}
-
-.spec400-plugin-logo[data-logo="google-docs"] {
-  background: #1a73e8;
-  color: white;
-}
-
-.kova-connection-example > div {
-  flex: 1;
-  min-width: 0;
-}
-.kova-connection-example-result {
-  margin-top: 14px;
-  padding: 14px 16px;
-  border-radius: var(--kova-radius-panel);
-  background: var(--surface-app);
-}
-.kova-connection-example-result > span {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-.kova-connection-publisher {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.kova-connection-info .kova-connection-connected {
-  align-items: center;
-  gap: 4px;
-  color: #175dad;
-  background: #dcecff;
-}
-.dark .kova-connection-info .kova-connection-connected {
-  color: #9ecbff;
-  background: #19334e;
-}
-.kova-connection-connected svg {
-  width: 14px;
-  height: 14px;
-}
-
-/* Connector page: Kova-rounded actions, meta line and "See it in action" gallery. */
-.kova-connection-hero .kova-connection-meta {
-  grid-area: 3 / 2;
-  font-size: 14px;
-  color: var(--muted-foreground);
-}
-.kova-connection-hero .kova-connection-header-actions {
-  grid-area: 4 / 2;
-}
-.kova-connection-header-actions button,
-.kova-connection-header-actions .kova-connection-primary,
-.kova-connection-back,
-.spec400-plugin-card-action,
-.spec400-plugin-card-action[data-connection-action] {
-  border-radius: 999px;
-}
-.kova-connection-header-actions .kova-connection-primary {
-  min-height: 44px;
-  padding-inline: 24px;
-  font-family: var(--font-ui);
-  font-weight: 600;
+.kova-connection-info a svg {
+  display: inline;
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
 }
 .kova-connection-gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 14px;
-  font-family: var(--font-ui);
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
 }
 .kova-connection-gallery figure {
+  flex: 0 0 min(90%, 380px);
   margin: 0;
-  display: flex;
-  min-height: 190px;
-  flex-direction: column;
-  gap: 10px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  background: var(--card, var(--background));
-  padding: 18px;
-}
-.kova-connection-gallery figure > :first-child {
-  flex: 1;
-  margin: 0;
+  scroll-snap-align: start;
 }
 .kova-connection-gallery img {
   width: 100%;
-  height: auto;
-  border-radius: 14px;
+  aspect-ratio: 1.5;
   object-fit: cover;
-}
-.kova-connection-gallery ul {
-  display: grid;
-  gap: 8px;
-  padding: 0;
-  list-style: none;
-  font-size: 14px;
-}
-.kova-connection-gallery li,
-.kova-connection-panel-ask {
-  border-radius: 14px;
-  background: var(--muted);
-  padding: 10px 12px;
-  font-size: 14px;
-  line-height: 1.5;
-}
-.kova-connection-gallery p {
-  font-size: 15px;
-  line-height: 1.6;
+  border-radius: 18px;
 }
 .kova-connection-gallery figcaption {
-  color: var(--muted-foreground);
-  font-size: 12px;
+  margin-top: 8px;
 }
-
-/* Connector page: flat, borderless layout that mirrors Claude's single-connector page, in Kova fonts and pill radii. */
-.kova-connection-page {
-  gap: 28px;
-  font-family: var(--font-ui);
-}
-.kova-connection-back,
-.kova-connection-back:hover {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
+.kova-connection-related .spec400-plugin-card-heading a {
   color: var(--foreground);
-  font-size: 15px;
-  font-weight: 400;
-  padding-inline: 12px;
+  text-decoration: none;
 }
-.kova-connection-hero {
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px 16px;
-  padding: 8px 0 24px;
-  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+.spec400-plugin-card-action[data-connection-action] {
+  border-radius: 999px;
 }
-.kova-connection-hero .spec400-plugin-logo {
-  grid-area: 1 / 1 / 3 / 2;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-}
-.kova-connection-hero h1 {
-  grid-area: 1 / 2;
-  font-family: var(--font-display, var(--font-ui));
-  font-size: clamp(26px, 3.2cqi, 34px);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--foreground);
-}
-.kova-connection-hero .kova-connection-meta {
-  grid-area: 2 / 2;
-  align-self: start;
-  max-width: none;
-  font-size: 15px;
-  color: var(--muted-foreground);
-}
-.kova-connection-hero .kova-connection-header-actions {
-  grid-area: 3 / 1 / 4 / 3;
-  margin-top: 14px;
-  gap: 10px;
-}
-@container (min-width: 640px) {
+@container (min-width: 740px) {
   .kova-connection-hero {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
   .kova-connection-hero .kova-connection-header-actions {
     grid-area: 1 / 3 / 3 / 4;
-    margin-top: 0;
     justify-self: end;
-    align-self: center;
+    margin: 0;
+  }
+  .kova-connection-hero .kova-connection-state {
+    grid-column: 2 / -1;
+  }
+  .kova-connection-layout {
+    grid-template-columns: minmax(0, 1.45fr) minmax(220px, 1fr);
+    gap: 48px;
   }
 }
-.kova-connection-header-actions {
-  flex-direction: row-reverse;
-}
-.kova-connection-header-actions .spec400-plugin-status {
-  padding: 0;
-  background: transparent;
-  color: var(--muted-foreground);
-  font-size: 14px;
-}
-.kova-connection-header-actions .kova-connection-primary {
-  min-height: 44px;
-  padding-inline: 22px;
-  border: 0;
-  background: var(--foreground);
-  color: var(--background);
-  font-weight: 500;
-}
-.kova-connection-header-actions .kova-connection-primary:hover {
-  background: color-mix(in srgb, var(--foreground) 88%, var(--background));
-}
-.kova-connection-header-actions button[aria-label="Copy connection link"] {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--muted-foreground);
-}
-.kova-connection-header-actions button[aria-label="Copy connection link"]:hover {
-  background: var(--muted);
-  color: var(--foreground);
-}
-.kova-connection-gallery {
-  order: 0;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
-}
-.kova-connection-gallery figure {
-  min-height: 220px;
-  border: 0;
-  border-radius: 28px;
-  background: color-mix(in srgb, var(--background) 78%, #000);
-  padding: 20px;
-}
-.kova-connection-gallery img {
-  border-radius: 18px;
-}
-.kova-connection-gallery li {
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--foreground) 8%, transparent);
-}
-.kova-connection-tablist[role="tablist"] {
-  padding: 0;
-  gap: 6px;
-  background: transparent;
-}
-.kova-connection-tablist [role="tab"] {
-  color: var(--muted-foreground);
-  background: transparent;
-  box-shadow: none;
-}
-.kova-connection-tablist [role="tab"][data-state="active"] {
-  color: var(--foreground);
-  background: var(--muted);
-}
-.kova-connection-example {
-  border-radius: 24px;
-  background: var(--card);
-}
-.kova-connection-account,
-.kova-connection-permissions {
-  border: 0;
-  border-radius: 24px;
-  background: var(--card);
-}
-.kova-connection-sidebar {
-  padding: 0;
-  background: transparent;
-}
-.kova-connection-info > div + div {
-  padding-top: 0;
-  border-top: 0;
-}
-.kova-connection-info dt {
-  font-size: 15px;
-}
-.kova-connection-info dd {
-  font-size: 17px;
-}
-.kova-connection-related {
-  border-top: 0;
-}
-.kova-connection-account button,
-.kova-connection-related button {
-  border: 0;
-  background: var(--muted);
-  color: var(--foreground);
-}
-.kova-connection-tablist[role="tablist"],
-.kova-connection-tablist [role="tab"] {
-  border: 0;
-  outline: 0;
-}
-
-/* Mirror Claude's single-column-plus-sidebar structure: no tab bar, every section visible. */
-.kova-connection-tablist[role="tablist"] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-.kova-connection-tab[data-state="inactive"] {
-  display: grid;
-  gap: 20px;
-}
-.kova-connection-layout {
-  margin-top: 0;
-}
-.kova-connection-overview {
-  max-width: none;
-  font-size: 17px;
-  line-height: 1.6;
-}
-.kova-connection-gallery figure {
-  gap: 14px;
-}
-.kova-connection-gallery figcaption {
-  order: -1;
-  align-self: center;
-  max-width: 92%;
-  padding: 14px 18px;
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--foreground) 9%, transparent);
-  color: var(--foreground);
-  font-size: 15px;
-  line-height: 1.45;
-}
-.kova-connection-example {
-  background: color-mix(in srgb, var(--background) 78%, #000);
-  border-radius: 28px;
-}
-.kova-connection-sidebar {
-  gap: 26px;
-}
-.kova-connection-info {
-  gap: 26px;
-}
-.kova-connection-info dd span {
-  padding: 6px 14px;
-  font-size: 15px;
-}
-.kova-connection-gallery {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-columns: none;
-  grid-auto-columns: calc(50% - 8px);
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-.kova-connection-gallery figure {
-  scroll-snap-align: start;
-}
-@media (max-width: 640px) {
-  .kova-connection-gallery {
-    grid-auto-columns: 86%;
+@container (max-width: 390px) {
+  .kova-connection-hero .kova-connection-header-actions {
+    gap: 6px;
+  }
+  .kova-connection-page
+    .kova-connection-header-actions
+    button[data-slot="button"]:not([data-size="icon"]) {
+    flex: 1 1 auto;
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  .kova-connection-page .kova-connection-header-actions button[data-size="icon"] {
+    width: 36px;
+  }
+  .kova-connection-examples .kova-example-card {
+    min-height: 0;
   }
 }
-.kova-connection-info .kova-connection-verified {
-  align-items: center;
-  gap: 5px;
-  padding: 5px 12px;
-  color: #6aa9ff;
-  background: color-mix(in srgb, #3b82f6 16%, transparent);
-  font-size: 14px;
+@media (pointer: coarse) {
+  .kova-connection-page .kova-connection-account button[data-slot="button"] {
+    min-height: 44px;
+  }
 }
-.kova-connection-verified svg {
-  width: 16px;
-  height: 16px;
+@media (prefers-reduced-motion: reduce) {
+  .kova-connection-page button,
+  .kova-connection-page .kova-example-arrow {
+    transition: none !important;
+  }
 }
-
-/* Connector page: blue accent for links; chat-style prompt bubble aligned right like a message you send. */
-.kova-connection-related .spec400-plugin-card-heading a {
-  color: var(--foreground);
-  text-decoration: none;
-}
-.kova-connection-info a,
-.kova-connection-info a:visited {
-  color: var(--link);
-}
-.kova-connection-gallery figcaption {
-  align-self: flex-end;
-  max-width: 82%;
-  border-radius: 22px 22px 6px 22px;
-  background: color-mix(in srgb, var(--link) 22%, transparent);
-  color: var(--foreground);
-  text-align: left;
-}
-.kova-connection-gallery figure > p {
-  align-self: stretch;
-  text-align: left;
-}
-.kova-connection-gallery figure > img {
-  flex: 1 1 auto;
-  min-height: 260px;
-  height: 100%;
-  object-fit: cover;
+@media (forced-colors: active) {
+  .kova-connection-page button,
+  .kova-connection-page .kova-example-card {
+    border: 1px solid ButtonText;
+  }
+  .kova-connection-page button:enabled:is(:hover, :focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .kova-example-name .spec400-plugin-logo {
+    forced-color-adjust: none;
+  }
 }

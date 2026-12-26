@@ -97,7 +97,11 @@ export type GoogleAccountStatus = {
   };
 };
 
-export type GoogleConnection = GoogleAccountStatus & { id: string; connectionRevision: number };
+export type GoogleConnection = GoogleAccountStatus & {
+  id: string;
+  connectionRevision: number;
+  connectedAt?: string;
+};
 export type GoogleStatus = GoogleAccountStatus & {
   accounts?: GoogleConnection[];
   writeAccess?: { gmail: boolean; calendar: boolean };

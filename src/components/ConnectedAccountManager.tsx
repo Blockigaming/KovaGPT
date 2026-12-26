@@ -496,6 +496,18 @@ export function ConnectedAccountManager({
             {accounts.map((account) => (
               <li key={account.id} className="rounded-xl border p-3">
                 <p>{account.account_label ?? flow.label}</p>
+                {account.created_at &&
+                  account.status === "connected" &&
+                  Number.isFinite(Date.parse(account.created_at)) && (
+                    <p>
+                      Connected on{" "}
+                      <time dateTime={account.created_at}>
+                        {new Date(account.created_at).toLocaleDateString(undefined, {
+                          dateStyle: "medium",
+                        })}
+                      </time>
+                    </p>
+                  )}
                 <p className="text-sm text-muted-foreground">
                   {canReadConnection(account, operationId)
                     ? "Account authorized. Search to verify access."
@@ -580,6 +592,7 @@ export function ConnectedAccountManager({
                   <Button
                     variant="ghost"
                     disabled={busy || loading || error}
+                    data-connection-danger="true"
                     onClick={() => setDisconnect(account)}
                   >
                     Disconnect

@@ -14,6 +14,7 @@ export type ConnectedAccount = {
   granted_scopes: string[];
   token_expires_at: string | null;
   deleted_at?: string | null;
+  created_at?: string;
   updated_at?: string;
 };
 export const GRANOLA_NOTE_READ: string;
