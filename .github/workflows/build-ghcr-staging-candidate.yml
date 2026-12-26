@@ -16,8 +16,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
-      group: ghcr-staging-candidate
-      cancel-in-progress: false
+      # Images are tagged by SHA and run ID. Only supersede builds of the same PR.
+      group: ghcr-staging-candidate-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     permissions:
       contents: read
       packages: write

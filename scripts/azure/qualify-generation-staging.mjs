@@ -80,8 +80,8 @@ export function qualifyGenerationStaging(evidence, { sourceSha, sourceTree, now 
   )
     fail("container");
   if (
-    containers[0].resources?.cpu !== 0.5 ||
-    containers[0].resources?.memory !== "1Gi" ||
+    containers[0].resources?.cpu !== 0.25 ||
+    containers[0].resources?.memory !== "0.5Gi" ||
     properties.template.scale?.minReplicas !== 0 ||
     properties.template.scale?.maxReplicas !== 1
   )

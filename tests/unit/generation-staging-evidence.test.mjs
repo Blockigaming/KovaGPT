@@ -76,7 +76,7 @@ function fixture() {
           secrets: names.map((name) => ({ name: name.toLowerCase() })),
         },
         template: {
-          containers: [{ image, env, resources: { cpu: 0.5, memory: "1Gi" } }],
+          containers: [{ image, env, resources: { cpu: 0.25, memory: "0.5Gi" } }],
           scale: { minReplicas: 0, maxReplicas: 1 },
         },
       },
