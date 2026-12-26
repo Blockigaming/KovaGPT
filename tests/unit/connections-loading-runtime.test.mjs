@@ -12,6 +12,7 @@ function fixture() {
   const connector = { id: "gmail", label: "Gmail", description: "Read mail.", category: "Email" };
   const review = { connector, brandAsset: { src: "/gmail.svg", accent: "#ff0000" } };
   const dependencies = {
+    "@/components/PagePlaceholder": { PagePlaceholder: "PagePlaceholder" },
     "lucide-react": new Proxy({}, { get: (_, key) => String(key) }),
     "@/components/auth/ClerkSafe": {
       useUser: () => ({ isLoaded: state.loaded, user: state.user }),

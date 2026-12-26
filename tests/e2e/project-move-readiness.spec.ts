@@ -53,3 +53,42 @@ test("moving a chat waits for writable device history", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Chat moved", exact: true })).toBeVisible();
   expect(copies).toHaveLength(1);
 });
+
+test("opening chat options with reduced motion does not select an action", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light", contrast: "more", reducedMotion: "reduce" });
+  await coreFixture(page, "light");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await waitForKovaHydration(page);
+  await revealSidebar(page);
+  const chat = page.getByRole("button", { name: "Open chat Composer review chat", exact: true });
+  const options = page.getByRole("button", {
+    name: "Options for Composer review chat",
+    exact: true,
+  });
+  const move = page.getByRole("menuitem", { name: "Move to project", exact: true });
+  if (page.viewportSize()!.width < 1024) {
+    await options.hover();
+    await page.mouse.down();
+    try {
+      await expect(options).toHaveAttribute("aria-expanded", "false");
+      await expect(move).toHaveCount(0);
+    } finally {
+      await page.mouse.up();
+    }
+  } else {
+    await chat.hover();
+    await options.click();
+  }
+  await expect(move).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Open chat Composer review chat (copy)", exact: true }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(move).toHaveCount(0);
+  await options.focus();
+  await page.keyboard.press("Enter");
+  await expect(move).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(move).toHaveCount(0);
+  await expect(chat).toBeVisible();
+});

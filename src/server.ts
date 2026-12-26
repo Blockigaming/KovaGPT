@@ -75,8 +75,17 @@ function hardenResponse(response: Response, request?: Request): Response {
       headers.set(name, value);
     }
   }
-  if (!headers.has("Cache-Control") && response.status >= 400) {
-    headers.set("Cache-Control", "no-store");
+  // All responses reaching this application handler are dynamic, including
+  // HTML, server functions, auth, chat streams, customer files, and errors.
+  // Built /assets files are served separately by Nitro's static asset layer.
+  // Preserve already-strict directives, but never permit shared or browser
+  // storage of dynamic application content even when a handler omits headers.
+  const cacheControl = (headers.get("Cache-Control") ?? "")
+    .toLowerCase()
+    .split(",")
+    .map((directive) => directive.trim());
+  if (!cacheControl.includes("no-store") || cacheControl.includes("public")) {
+    headers.set("Cache-Control", "private, no-store");
   }
   return new Response(response.body, {
     status: response.status,

@@ -72,7 +72,12 @@ export default defineConfig(({ mode }) => {
         // Keep build intermediates local even when isolated worktrees share dependencies.
         buildDir: path.resolve(configDir, ".nitro"),
         preset: useNodeBrowserPreview ? "node-server" : "cloudflare-module",
+        // Only the build's public, fingerprinted assets (and versioned Mermaid
+        // bundle) are reusable across visits. No application or API response
+        // is eligible for Nitro's shared response cache.
         routeRules: {
+          "/assets/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },
+          "/kova-sw.js": { headers: { "cache-control": "no-cache" } },
           "/segmentation/u2netp-worker.mjs": {
             headers: {
               "Content-Security-Policy":
