@@ -21,6 +21,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   testIgnore: [
     "**/auth-visual-regression.spec.ts",
+    "**/auth-methods-visual.spec.ts",
     "**/deployed-baseline-audit.spec.ts",
     "**/azure-node-runtime.spec.ts",
     // Public design captures own their viewport/theme matrix and run in the

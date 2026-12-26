@@ -512,6 +512,7 @@ const kovaAuth = {
   signUp: unsupportedKovaAuth,
   signInWithPassword: unsupportedKovaAuth,
   signInWithOtp: unsupportedKovaAuth,
+  verifyOtp: unsupportedKovaAuth,
   signInWithOAuth: unsupportedKovaAuth,
   signInWithPasskey: unsupportedKovaAuth,
   resend: async (input: { type?: string; email?: string }) => {

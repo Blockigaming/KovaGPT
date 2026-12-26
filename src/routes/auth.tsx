@@ -135,6 +135,8 @@ function AuthPage() {
   const [passkeySupported, setPasskeySupported] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
+  const [magicEmail, setMagicEmail] = useState("");
+  const [emailCode, setEmailCode] = useState("");
   const [cooldown, setCooldown] = useState(0);
   const [mfaChallengeToken, setMfaChallengeToken] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
@@ -245,6 +247,10 @@ function AuthPage() {
     setMfaChallengeToken(null);
     setMfaCode("");
     setMfaMethod("totp");
+    setMagicSent(false);
+    setMagicEmail("");
+    setEmailCode("");
+    setCooldown(0);
   }, [search.email]);
 
   useEffect(() => {
@@ -253,7 +259,8 @@ function AuthPage() {
     return () => clearTimeout(timer);
   }, [cooldown]);
 
-  const showPasskey = useKovaAuth && !isSignUp && passkeySupported;
+  const showPasskey =
+    !isSignUp && passkeySupported && (useKovaAuth || (providers.resolved && providers.passkeys));
   const hasAlternativeSignIn =
     googleAvailable || existingGoogleAvailable || githubAvailable || showPasskey;
   const emailValid = isValidEmail(email);
@@ -531,10 +538,18 @@ function AuthPage() {
   };
 
   const submitPasskey = async () => {
-    if (!useKovaAuth || !browserSupportsPasskeys() || !guard()) return;
+    if (!showPasskey || !browserSupportsPasskeys() || !guard()) return;
     const feedbackRevision = authFeedbackRef.current.revision;
     try {
-      await signInWithKovaPasskey();
+      if (useKovaAuth) {
+        await signInWithKovaPasskey();
+      } else {
+        const context = await resolveLegacyAuthContext();
+        context.assertCurrent();
+        const { data, error } = await context.auth.signInWithPasskey();
+        context.assertCurrent();
+        if (error || !data.session) throw new Error("hosted_passkey_not_verified");
+      }
       setPassword("");
       setMfaCode("");
       setMfaChallengeToken(null);
@@ -548,7 +563,7 @@ function AuthPage() {
   };
 
   const sendMagicLink = async (resend = false) => {
-    if (!emailValid) {
+    if (useKovaAuth || !emailValid) {
       showAuthError("Enter a valid email first.");
       return;
     }
@@ -556,19 +571,64 @@ function AuthPage() {
     if (!guard()) return;
     const feedbackRevision = authFeedbackRef.current.revision;
     try {
+      const address = resend ? magicEmail : email.trim().toLowerCase();
       const { error } = await supabase.auth.signInWithOtp({
-        email: email.trim().toLowerCase(),
-        options: { emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn) },
+        email: address,
+        options: {
+          emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn),
+          shouldCreateUser: isSignUp,
+        },
       });
       if (error) throw error;
+      if (!authFeedbackRef.current.active || authFeedbackRef.current.revision !== feedbackRevision)
+        return;
+      setMagicEmail(address);
+      setEmailCode("");
+      setPassword("");
+      setShowPassword(false);
       setMagicSent(true);
       setCooldown(RESEND_COOLDOWN_SECONDS);
-      if (resend) toast.success("Another link was requested.");
+      if (resend) toast.success("Another email was requested.");
     } catch (err) {
       console.error("[KovaAuth] Magic-link request failed", {
         error: err instanceof Error ? err.name : "unknown_error",
       });
-      showAuthError("The sign-in link could not be requested. Please try again.", feedbackRevision);
+      showAuthError(
+        "The sign-in email could not be requested. Please try again.",
+        feedbackRevision,
+      );
+    } finally {
+      release();
+    }
+  };
+
+  // Email links and numeric codes share the hosted provider's single-use OTP
+  // challenge. The provider, not this browser, verifies the code and establishes
+  // the session; the existing MFA gate still controls access after verification.
+  const submitEmailCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (useKovaAuth || !magicSent || !magicEmail || !/^\d{6,10}$/u.test(emailCode) || !guard())
+      return;
+    const feedbackRevision = authFeedbackRef.current.revision;
+    try {
+      const context = await resolveLegacyAuthContext();
+      context.assertCurrent();
+      const { data, error } = await context.auth.verifyOtp({
+        email: magicEmail,
+        token: emailCode,
+        type: "email",
+      });
+      context.assertCurrent();
+      if (error || !data.session) throw new Error("email_code_not_verified");
+      if (!authFeedbackRef.current.active || authFeedbackRef.current.revision !== feedbackRevision)
+        return;
+      setEmailCode("");
+      finishSignIn();
+    } catch {
+      showAuthError(
+        "That code could not be verified. Check the email or request a new one.",
+        feedbackRevision,
+      );
     } finally {
       release();
     }
@@ -615,7 +675,7 @@ function AuthPage() {
             {hasMfaChallenge
               ? "Two-factor verification"
               : magicSent
-                ? "Sign-in link requested"
+                ? "Check your email"
                 : isSignUp
                   ? "Create your Kova account"
                   : "Log in to Kova"}
@@ -629,8 +689,8 @@ function AuthPage() {
           ) : null}
           {magicSent ? (
             <p className="mt-3 text-base text-muted-foreground">
-              We asked our email provider to send a sign-in link to {email}. Delivery can take a few
-              minutes — check your spam folder too, then open the link on this device.
+              We asked our email provider to send sign-in instructions to {magicEmail}. Open the
+              link on this device, or enter the one-time code if your email includes one.
             </p>
           ) : null}
         </div>
@@ -771,19 +831,45 @@ function AuthPage() {
           </form>
         ) : magicSent ? (
           <div className="space-y-3">
+            <form onSubmit={submitEmailCode} className="space-y-3">
+              <Label htmlFor="kova-auth-email-code">Email verification code</Label>
+              <Input
+                id="kova-auth-email-code"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                value={emailCode}
+                onChange={(event) =>
+                  setEmailCode(event.target.value.replace(/\D/g, "").slice(0, 10))
+                }
+                disabled={loading}
+                spellCheck={false}
+                className="h-12 rounded-full text-center font-mono text-lg"
+                placeholder="Enter code"
+              />
+              <Button
+                type="submit"
+                disabled={loading || !/^\d{6,10}$/u.test(emailCode)}
+                className="h-12 w-full rounded-full text-base"
+              >
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verify email code"}
+              </Button>
+            </form>
             <Button
               variant="outline"
               disabled={loading || cooldown > 0}
               className="h-12 w-full rounded-full text-base"
               onClick={() => void sendMagicLink(true)}
             >
-              {cooldown > 0 ? `Retry in ${cooldown}s (local delay)` : "Resend the link"}
+              {cooldown > 0 ? `Retry in ${cooldown}s (local delay)` : "Resend email"}
             </Button>
             <Button
               variant="ghost"
               className="h-12 w-full rounded-full text-sm text-muted-foreground"
+              disabled={loading}
               onClick={() => {
                 setMagicSent(false);
+                setMagicEmail("");
+                setEmailCode("");
                 setCooldown(0);
                 setEditingEmail(true);
                 setEmailTouched(false);
@@ -952,7 +1038,7 @@ function AuthPage() {
                 disabled={loading || !emailValid}
                 className="h-12 w-full rounded-full text-sm text-muted-foreground transition hover:text-foreground"
               >
-                Email me a link instead
+                Email me a code or link
               </button>
             ) : null}
           </form>

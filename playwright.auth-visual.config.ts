@@ -6,7 +6,7 @@ const baseURL = `http://${host}:${port}`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: "auth-visual-regression.spec.ts",
+  testMatch: ["auth-visual-regression.spec.ts", "auth-methods-visual.spec.ts"],
   timeout: 45_000,
   expect: { timeout: 15_000 },
   fullyParallel: true,
@@ -42,5 +42,21 @@ export default defineConfig({
       name: "desktop-1440x900",
       use: { viewport: { width: 1440, height: 900 } },
     },
+    ...(["chromium", "firefox", "webkit"] as const).flatMap((browserName) =>
+      [
+        { width: 320, height: 700 },
+        { width: 768, height: 1024 },
+        { width: 1440, height: 900 },
+      ].map((viewport) => ({
+        name: `auth-methods-${browserName}-${viewport.width}`,
+        testMatch: "auth-methods-visual.spec.ts",
+        use: {
+          browserName,
+          viewport,
+          hasTouch: viewport.width <= 768,
+          isMobile: browserName !== "firefox" && viewport.width === 320,
+        },
+      })),
+    ),
   ],
 });
