@@ -19,8 +19,12 @@ function fixture(platform, approved = true, initial = {}, overrides = {}) {
   wc.getURL = () => wc.mainFrame.url;
   let handler,
     launches = 0;
+  const steps = [];
   const step = new Promise((resolve) => {
-    wc.send = (_, data) => resolve(data);
+    wc.send = (_, data) => {
+      steps.push(data);
+      resolve(data);
+    };
   });
   vm.runInNewContext(
     source
@@ -31,7 +35,14 @@ function fixture(platform, approved = true, initial = {}, overrides = {}) {
       win,
       session,
       process: { platform },
-      app: { getPath: () => "" },
+      appPath: (key) => key,
+      app: {
+        getPath: () => "",
+        getFileIcon: async (key) => ({
+          isEmpty: () => false,
+          toDataURL: () => "data:image/png;base64," + key,
+        }),
+      },
       ipcMain: { handle: (_, fn) => (handler = fn), removeHandler: () => {} },
       join: () => "",
       isKovaUrl,
@@ -61,9 +72,27 @@ function fixture(platform, approved = true, initial = {}, overrides = {}) {
         ? { task: arg, authorization: "test-only-session" }
         : arg,
     );
-  return { step, call, win, wc, launches: () => launches };
+  return { steps, step, call, win, wc, launches: () => launches };
 }
 for (const platform of ["win32", "darwin"]) {
+  test(
+    platform + " shows the selected app while opening it and never prints an executable name",
+    async () => {
+      const f = fixture(
+        platform,
+        true,
+        { mode: "always" },
+        { plan: async () => [{ kind: "open", arg: "editor" }] },
+      );
+      const label = platform === "darwin" ? "TextEdit" : "Notepad";
+      const result = await f.call("run", "Open " + label);
+      assert.equal(f.steps.length, 1);
+      assert.equal(f.steps[0].busy, true);
+      assert.equal(f.steps[0].title, "Opening " + label + "…");
+      assert.equal(f.steps[0].icon, "data:image/png;base64,editor");
+      assert.equal(result, (platform === "darwin" ? "Opened " : "Started ") + label + ".");
+    },
+  );
   test(platform + " remembers only the approved app and keeps prior blocks", async () => {
     const f = fixture(platform, true, { mode: "custom", choices: { "open:files": "block" } });
     const result = f.call("run", "Open Calculator");
@@ -94,6 +123,7 @@ for (const platform of ["win32", "darwin"]) {
       const result = f.call("run", "Open Calculator");
       const step = await f.step;
       assert.equal(step.title, "Open Calculator?");
+      assert.equal(step.icon, "data:image/png;base64,calculator");
       await f.call("reply", { id: "stale", allow: true });
       assert.equal(f.launches(), 0);
       if (choice === "navigate") f.wc.emit("did-start-navigation", {}, "", false, true);
@@ -162,7 +192,8 @@ for (const platform of ["win32", "darwin"]) {
         request.resume = result.resume;
         result = await f.call("run", request);
       }
-      if (scenario === "continue") assert.match(result, /Requested launch.*\nFinished/);
+      if (scenario === "continue")
+        assert.match(result, /(?:Opened|Started) Calculator\.\nFinished/);
       else if (scenario === "limit") assert.match(result, /task limit/);
       else assert.match(result, /Could not finish/);
       await f.call("list");

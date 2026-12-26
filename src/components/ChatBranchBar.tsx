@@ -69,8 +69,8 @@ export function ChatBranchBar({
     if (!error) return null;
     return (
       <div className="mx-auto flex w-full max-w-[48rem] items-center gap-2 px-3 pt-2 lg:px-0">
-        <span role="alert" className="text-xs text-destructive">
-          {error}
+        <span role="alert" className="text-xs text-muted-foreground">
+          Couldn’t load chat branches.
         </span>
         {onRetry && (
           <Button
@@ -79,7 +79,7 @@ export function ChatBranchBar({
             onClick={onRetry}
             className="text-xs font-medium underline hover:text-foreground"
           >
-            Retry
+            Retry branches
           </Button>
         )}
       </div>
@@ -291,8 +291,8 @@ export function ChatBranchBar({
       )}
       {error && (
         <div className="flex items-center gap-2">
-          <span role="alert" className="text-xs text-destructive">
-            {error}
+          <span role="alert" className="text-xs text-muted-foreground">
+            Couldn’t load chat branches.
           </span>
           {onRetry && (
             <Button
@@ -302,7 +302,7 @@ export function ChatBranchBar({
               onClick={onRetry}
               className="text-xs font-medium underline hover:text-foreground"
             >
-              Retry
+              Retry branches
             </Button>
           )}
         </div>

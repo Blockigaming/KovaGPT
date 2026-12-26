@@ -392,6 +392,10 @@ function KovaGPT() {
       register(null);
     };
   }, [userKey]);
+  const [freshRoot, setFreshRoot] = useState<string | null>(null);
+  useEffect(() => {
+    if (freshRoot && freshRoot !== activeId) setFreshRoot(null);
+  }, [activeId, freshRoot]);
   const [computerTurn, setComputerTurn] = useState<ComputerTurn | null>(null);
   useEffect(() => {
     if (computerTurn && (computerTurn.chat !== activeId || !isSignedIn))
@@ -2139,6 +2143,7 @@ function KovaGPT() {
             : existingConversation.messages.slice()
           : []);
 
+      if (isNewConversation) setFreshRoot(nextConvId);
       setConversations((prev) => {
         if (isNewConversation) {
           const c: Conversation = {
@@ -3745,6 +3750,7 @@ function KovaGPT() {
               <Suspense fallback={<ChatLoadingIndicator transcript />}>
                 <ActiveChatTranscript
                   key={transcriptScope}
+                  freshRoot={active.id === freshRoot}
                   active={active}
                   conversations={conversations}
                   setActiveId={setActiveId}

@@ -3,10 +3,26 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { isKovaUrl } from "./policy.mjs";
-import { decision, preferences, rules, names, plan, execute } from "./computer-policy.mjs";
-import { launch, press } from "./computer/native.mjs";
+import { decision, preferences, rules, plan, execute } from "./computer-policy.mjs";
+import { appPath, launch, press } from "./computer/native.mjs";
 export function bindComputer(win, session) {
   const platform = process.platform;
+  const icons = new Map();
+  async function activity(action, shared) {
+    const key = action.kind === "draft" ? "editor" : action.kind === "open" ? action.arg : null;
+    if (!key) return action.kind === "answer" ? {} : { icon: shared?.icon };
+    const label = rules(platform)["open:" + key].slice(5);
+    if (!icons.has(key)) {
+      icons.set(
+        key,
+        app
+          .getFileIcon(appPath(key), { size: "normal" })
+          .then((icon) => (icon.isEmpty() ? undefined : icon.toDataURL()))
+          .catch(() => undefined),
+      );
+    }
+    return { label, icon: await icons.get(key) };
+  }
   const settings = join(app.getPath("userData"), "computer-use.json");
   const wc = win.webContents;
   let pending;
@@ -75,6 +91,7 @@ export function bindComputer(win, session) {
     (
       await desktopCapturer.getSources({
         types: ["window"],
+        fetchWindowIcons: size > 0,
         thumbnailSize: { width: size, height: size },
       })
     ).filter((s) => s.id !== win.getMediaSourceId() && s.name);
@@ -137,6 +154,10 @@ export function bindComputer(win, session) {
         signal.throwIfAborted();
         shot = {
           id: source.id,
+          icon:
+            source.appIcon?.isEmpty() === false
+              ? source.appIcon.resize({ width: 44 }).toDataURL()
+              : undefined,
           name: source.name,
           image: "data:image/jpeg;base64," + source.thumbnail.toJPEG(82).toString("base64"),
         };
@@ -205,8 +226,11 @@ export function bindComputer(win, session) {
             toggle: "Toggle “" + action.arg + "”?",
             scroll: "Scroll " + action.arg + " one page?",
           }[action.kind];
+          const meta = await activity(action, shared);
+          signal.throwIfAborted();
           const answer = await confirmStep(
             {
+              ...meta,
               canRemember,
               title:
                 target ??
@@ -246,18 +270,20 @@ export function bindComputer(win, session) {
         },
         async (action) => {
           const { kind, arg } = action;
+          const meta = await activity(action, shared);
+          signal.throwIfAborted();
           wc.send("computer:step", {
+            ...meta,
+            busy: true,
             title:
-              { fill: "Entering text…", toggle: "Changing checkbox…", scroll: "Scrolling…" }[
-                kind
-              ] ??
-              (kind === "open"
-                ? rules(platform)["open:" + arg]
-                : kind === "draft"
-                  ? "Creating a text draft…"
-                  : kind === "press"
-                    ? "Pressing “" + arg + "”…"
-                    : "Finishing…"),
+              {
+                fill: "Entering text in “" + arg + "”…",
+                toggle: "Toggling “" + arg + "”…",
+                scroll: "Scrolling " + arg + "…",
+                open: "Opening " + meta.label + "…",
+                draft: "Creating a draft in " + meta.label + "…",
+                press: "Pressing “" + arg + "”…",
+              }[kind] ?? "Finishing…",
           });
           if (kind === "answer") {
             log.push(arg);
@@ -265,7 +291,7 @@ export function bindComputer(win, session) {
           }
           if (kind === "open") {
             await launch(arg, signal);
-            log.push("Requested launch of " + names(platform)[arg] + ".");
+            log.push((platform === "darwin" ? "Opened " : "Started ") + meta.label + ".");
             return;
           }
           if (kind === "draft") {

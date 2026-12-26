@@ -5,13 +5,28 @@ import { fileURLToPath } from "node:url";
 import { names } from "../computer-policy.mjs";
 const run = promisify(execFile);
 const win = process.env.SystemRoot || "C:\\Windows";
+// Resolve icons only for the same fixed targets as launch, never from model paths.
+export function appPath(key, platform = process.platform) {
+  const name = names(platform)[key];
+  if (typeof name !== "string") throw Error("Unavailable");
+  if (platform === "darwin")
+    return key === "files"
+      ? "/System/Library/CoreServices/Finder.app"
+      : "/System/Applications/" + name + ".app";
+  return join(win, key === "files" ? "" : "System32", name);
+}
 export async function launch(key, signal, draft) {
   const name = names(process.platform)[key];
   if (!name) throw Error("Unavailable");
   const mac = process.platform === "darwin";
-  const program = mac ? "/usr/bin/open" : join(win, key === "files" ? "" : "System32", name);
+  const program = mac ? "/usr/bin/open" : appPath(key);
   const args = [...(mac ? ["-a", name] : []), ...(draft ? [draft] : [])];
   signal.throwIfAborted();
+  if (mac) {
+    // Wait for Launch Services to accept the request, including nonzero exit errors.
+    await run(program, args, { signal, timeout: 15000 });
+    return;
+  }
   await new Promise((resolve, reject) => {
     const child = execFile(program, args, { windowsHide: false }, () => {});
     child.once("error", reject);

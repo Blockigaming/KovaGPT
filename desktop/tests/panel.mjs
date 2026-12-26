@@ -67,6 +67,12 @@ for (const engine of selected) {
                         });
                       });
                     }
+                    if (op === "reply" && data.allow)
+                      window.step(null, {
+                        busy: true,
+                        title: "Opening Calculator…",
+                        icon: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+                      });
                     if (op === "reply")
                       window.finish(
                         data.remember && data.allow
@@ -153,6 +159,11 @@ for (const engine of selected) {
             } else {
               await click("Allow once");
               await page.waitForFunction(() => window.result === "Opened");
+              const activity = page.locator("main section.activity");
+              await activity.getByText("Opening Calculator…", { exact: true }).waitFor();
+              assert.equal(await activity.locator("button").count(), 0);
+              await activity.locator("img").waitFor();
+              assert.ok(await activity.evaluate((el) => el.scrollWidth <= el.clientWidth));
             }
             assert.equal(await page.evaluate(() => window.calls), 1);
             for (const choice of ["Declined", "Opened", "Remembered", "Removed"]) {

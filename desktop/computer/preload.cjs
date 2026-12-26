@@ -40,6 +40,15 @@ function mountComputer(ipc) {
  :focus-visible{outline:3px solid #488af0;outline-offset:3px}
  output{display:block;white-space:pre-wrap;max-height:15rem;overflow:auto;margin:6px 0 12px}
  img{display:block;max-width:100%;max-height:220px;border-radius:12px;margin-block:10px}
+ .heading{flex-wrap:nowrap;gap:10px;min-width:0}
+ .heading img{width:22px;height:22px;margin:0;border-radius:5px;object-fit:contain;flex:none}
+ .heading img[hidden]{display:none}
+ .activity{background:none;padding:6px 0;border-radius:0}
+ .activity strong{font-size:.94rem;font-weight:500;opacity:.82}
+ .activity .heading:after{content:"";width:12px;height:12px;flex:none;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .85s linear infinite;opacity:.65}
+ @keyframes spin{to{transform:rotate(1turn)}}
+ @media(prefers-reduced-motion:reduce){.activity .heading:after{animation:none}}
+ output:empty{display:none}
  @media(forced-colors:active){button,select{border:1px solid ButtonText}}
  @media(prefers-contrast:more){small{opacity:1}}
  `,
@@ -185,7 +194,16 @@ function mountComputer(ipc) {
         "small",
         "Uses standard chat usage. Only this request and any snapshot you choose are sent for planning.",
       );
-    box.append(title, detail, hint, share, row);
+    const heading = make("div", "", "heading");
+    const icon = make("img");
+    icon.alt = "";
+    icon.hidden = true;
+    icon.onerror = () => {
+      icon.hidden = true;
+    };
+    heading.append(icon, title);
+    heading.setAttribute("role", "status");
+    box.append(heading, detail, hint, share, row);
     const item = { host, step };
     live = item;
     function finish(text) {
@@ -199,6 +217,10 @@ function mountComputer(ipc) {
     }
     function step(data) {
       if (live !== item) return;
+      box.classList.toggle("activity", data.busy === true && !data.id);
+      icon.hidden = !data.icon?.startsWith("data:image/png;base64,");
+      if (icon.hidden) icon.removeAttribute("src");
+      else icon.src = data.icon;
       title.textContent = data.title;
       detail.textContent = data.detail || "";
       row.replaceChildren();
@@ -222,7 +244,7 @@ function mountComputer(ipc) {
         clearTimeout(expiry);
         share.replaceChildren();
         hint.remove();
-        step({ title: "Planning on this computer…" });
+        step({ title: "Planning your request…", busy: true });
         try {
           const authorization = await sessionProvider?.();
           if (live !== item || !host.isConnected) return;
