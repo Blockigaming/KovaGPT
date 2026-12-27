@@ -40,6 +40,15 @@ export async function measure(page, selector){
  if(!meta||!/^rgb\(\d+, \d+, \d+\)$/.test(meta.color))return null
  const fg=meta.color.match(/\d+/g).map(Number)
  const capture=await fixedCapture(page,el)
+ // Warm up the compositor before taking the reference. The first fill
+ // change can move a large gradient-backed glyph to a new raster layer.
+ const originalStyle=meta.style
+ try{
+   await el.evaluate((e,color)=>e.style.setProperty('-webkit-text-fill-color',color,'important'),meta.color)
+   await capture()
+ }finally{
+   await el.evaluate((e,v)=>v===null?e.removeAttribute('style'):e.setAttribute('style',v),originalStyle)
+ }
  const original=await capture()
  let bg
  try{
@@ -82,6 +91,13 @@ export async function layered(page,selector){
  })
  if(!meta)return null
  const capture=await fixedCapture(page,el)
+ // Prime the same mask/restore cycle before the measured frames.
+ await el.evaluate(e=>e.setAttribute('data-qa-mask',''))
+ const primer=await page.addStyleTag({content:'[data-qa-mask]{-webkit-text-fill-color:transparent!important}'})
+ try{await capture()}finally{
+   await primer.evaluate(e=>e.remove())
+   await el.evaluate(e=>e.removeAttribute('data-qa-mask'))
+ }
  const base=await capture()
  let sheet
  const images=[]
