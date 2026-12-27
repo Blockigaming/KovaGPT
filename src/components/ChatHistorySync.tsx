@@ -296,12 +296,22 @@ export function ChatHistorySyncRuntime() {
       event("connecting");
       const writerLifetime = new AbortController();
       const writerSignal = AbortSignal.any([lifetime.signal, writerLifetime.signal]);
+      let saveStep = "prepare";
       controller = createChatHistoryController({
         ownerId,
         retireArchives: true,
         signal: writerSignal,
-        loadDevice: loadChatHistoryDevice,
-        commitDevice: commitChatHistoryDevice,
+        loadDevice: async (id) => {
+          saveStep = "open";
+          const stored = await loadChatHistoryDevice(id);
+          saveStep = stored && !stored.cleared ? "restore" : "import";
+          return stored;
+        },
+        commitDevice: async (previous, next, options) => {
+          saveStep = "write";
+          await commitChatHistoryDevice(previous, next, options);
+          saveStep = "publish";
+        },
         getLegacy: () => legacy,
         transport: ({ method, epoch, cursor, body, signal }) =>
           requestWorkSync(
@@ -344,12 +354,13 @@ export function ChatHistorySyncRuntime() {
           const retryDelays = [250, 750, 1500];
           for (let attempt = 0; !writerSignal.aborted; attempt++) {
             try {
+              saveStep = "prepare";
               await writer.initialize();
             } catch {
               if (writerSignal.aborted) return;
               const delay = retryDelays[attempt];
               if (delay === undefined) {
-                event("device_error");
+                event("device_error", saveStep);
                 // Manual retry preempts this timer. Keep the lock and never
                 // enable edits until the owner's snapshot is durable.
                 recoveryTimer = setTimeout(() => void initializeWriter(), 15000);
@@ -466,7 +477,17 @@ export function ChatHistorySyncStatus() {
     rate_limited: "Sync is busy. Your chats are saved here and will retry shortly.",
     offline: "Chats are saved on this device. Reconnecting to your account…",
     device_error:
-      "Chat history could not be saved on this device. Keep this page open and export important drafts.",
+      ((
+        {
+          open: "Could not open chat storage on this device.",
+          restore: "Could not verify a saved chat on this device.",
+          import: "Could not import earlier chats from this device.",
+          write: "Could not write chat history to this device.",
+          publish: "Chat history was saved but could not be displayed.",
+          prepare: "Could not start chat history on this device.",
+        } as Record<string, string>
+      )[state.error ?? ""] ?? "Chat history could not be saved on this device.") +
+      " Keep this page open and export important drafts.",
     unavailable: "Account chat sync is unavailable in this browser.",
     cleared: "Device history was cleared. Reload to resume account sync.",
   };
