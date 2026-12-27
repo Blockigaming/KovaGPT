@@ -170,9 +170,9 @@ const providers: Readonly<
     read: "Google Drive",
     policies: google,
     prompts: [
-      "Find my latest Q4 board deck and write a 10-bullet executive recap with the three biggest risks and next steps.",
-      "Use the brand guidelines in my Drive to rewrite this product brief. Keep the facts intact.",
-      "Find the launch plan and turn its deliverables, deadlines and open questions into a client update.",
+      "I lost a file with “itinerary” in the title. Find the matches and give me links to open them.",
+      "Look for files named “proposal” and group the results by file type so I can spot the slides.",
+      "Help me set up a folder for a new film project. Suggest a name and ask before creating it in My Drive.",
     ],
   },
   "hyperframes-heygen": {

@@ -105,3 +105,10 @@ test("settings use HTTPS provider links and only show supported capabilities", (
     assert.throws(() => getConnectionPresentation(id), /Unknown connection/u);
   }
 });
+
+test("Drive examples cover file discovery and a confirmation-first folder request", () => {
+  const { prompts } = getConnectionPresentation("google-drive");
+  assert.match(prompts[0], /title.*links/u);
+  assert.match(prompts[1], /file type/u);
+  assert.match(prompts[2], /ask before creating.*My Drive/u);
+});

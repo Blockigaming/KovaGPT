@@ -20,7 +20,7 @@ const palettes: Readonly<Record<string, Palette>> = {
   "google-bigquery": ["#264ea4", "#9dc9ff", "#142152", "#4784df", "#b4beff"],
   "google-calendar": ["#2853a2", "#a4ceff", "#051e52", "#3e80e7", "#89d9a8"],
   "google-docs": ["#2053b4", "#9ecaff", "#07245a", "#316fcb", "#87cffe"],
-  "google-drive": ["#11643c", "#9bdbb7", "#06123b", "#3c327d", "#629ab9"],
+  "google-drive": ["#006455", "#78ecd0", "#072f33", "#14725e", "#82ecc0"],
   granola: ["#386229", "#bce08f", "#18230d", "#5c6c35", "#ecd889"],
   "hyperframes-heygen": ["#006149", "#8deac9", "#053c3d", "#12ada1", "#a5ecbe"],
   "interactive-brokers": ["#9d222d", "#ffa5ab", "#370f18", "#b51932", "#a499ab"],
@@ -52,6 +52,18 @@ export function getConnectionColors(id: string) {
   const [accentLight, accentDark, shadow, glow, highlight] = Object.hasOwn(palettes, id)
     ? palettes[id]
     : palettes["custom-mcp"];
+  // Drive uses overlapping paper folds. Keep the center dark behind the example text.
+  if (id === "google-drive") {
+    const background = [
+      "linear-gradient(132deg, #ffe19b, #ec9b4f 9%, transparent 9.2%)",
+      "linear-gradient(48deg, #4575cc 3%, #75cafa 15%, transparent 15.2%)",
+      "linear-gradient(228deg, #55dba7 5%, #179c85 19%, transparent 19.2%)",
+      "linear-gradient(312deg, #f98269 2%, #e35649 8%, transparent 8.2%)",
+      `linear-gradient(132deg, ${highlight} 3%, ${glow} 22%, ${shadow} 22.2%, #10252c 70%, ${glow})`,
+    ].join(", ");
+    return { accentLight, accentDark, background };
+  }
+
   const background = [
     `radial-gradient(ellipse 42% 65% at 28% 28%, ${highlight}70, transparent 85%)`,
     `radial-gradient(ellipse 40% 100% at 96% 80%, ${highlight}55, transparent 86%)`,
