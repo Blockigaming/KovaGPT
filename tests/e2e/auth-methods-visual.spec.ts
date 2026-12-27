@@ -11,6 +11,39 @@ test.beforeEach(({ baseURL }) => {
   expect(baseURL).toBe(fixtureOrigin);
 });
 
+async function navigateToAuth(page: Page, path: string) {
+  if (page.context().browser()?.browserType().name() !== "webkit") {
+    await page.goto(path);
+    return;
+  }
+  // WebKit cannot fulfill redirects. Resolve only local document hops first,
+  // then navigate to the canonical URL so the browser and SSR agree.
+  let url = new URL(path, fixtureOrigin);
+  for (let hop = 0; hop < 8; hop++) {
+    expect(url.origin).toBe(fixtureOrigin);
+    expect(["/auth", "/"]).toContain(url.pathname);
+    const response = await page.request.get(url.href, { maxRedirects: 0 });
+    const location = response.headers().location;
+    if (response.status() >= 300 && response.status() < 400 && location) {
+      url = new URL(location, url);
+      continue;
+    }
+    expect(response.status()).toBe(200);
+    await page.route(
+      url.href,
+      (route) =>
+        route.fulfill({
+          response,
+          headers: loopbackPreviewHeaders(url.href, response.headers()),
+        }),
+      { times: 1 },
+    );
+    await page.goto(url.href);
+    return;
+  }
+  throw new Error("Too many local auth redirects");
+}
+
 async function installHostedFixture(page: Page, theme: "light" | "dark", phone: boolean) {
   const requests: AuthRequest[] = [];
   const unexpected: string[] = [];
@@ -64,19 +97,6 @@ async function installHostedFixture(page: Page, theme: "light" | "dark", phone: 
           json: { code: "otp_expired", msg: "Synthetic expired code" },
         });
       }
-      if (
-        method === "GET" &&
-        path === "/auth" &&
-        request.isNavigationRequest() &&
-        page.context().browser()?.browserType().name() === "webkit"
-      ) {
-        // WebKit upgrades even loopback assets to HTTPS on this HTTP-only preview.
-        const response = await route.fetch({ maxRedirects: 0 });
-        return route.fulfill({
-          response,
-          headers: loopbackPreviewHeaders(request.url(), response.headers()),
-        });
-      }
       if (!path.startsWith("/auth/v1/") && ["GET", "HEAD"].includes(method))
         return route.continue();
     }
@@ -102,7 +122,7 @@ async function completeChallenge(page: Page, requests: AuthRequest[]) {
 for (const theme of ["light", "dark"] as const) {
   test(`email code rejection and safe return to password (${theme})`, async ({ page }, info) => {
     const { requests, unexpected } = await installHostedFixture(page, theme, false);
-    await page.goto("/auth?email=review%40example.invalid&mode=sign-in");
+    await navigateToAuth(page, "/auth?email=review%40example.invalid&mode=sign-in");
     await waitForKovaHydration(page);
     await page.getByRole("button", { name: "Email me a code or link", exact: true }).click();
     await completeChallenge(page, requests);
@@ -151,7 +171,7 @@ for (const theme of ["light", "dark"] as const) {
 for (const theme of ["light", "dark"] as const) {
   test(`phone sign-in rejects invalid and expired OTPs (${theme})`, async ({ page }, info) => {
     const { requests, unexpected } = await installHostedFixture(page, theme, true);
-    await page.goto("/auth");
+    await navigateToAuth(page, "/auth");
     await waitForKovaHydration(page);
     const dialog = page.getByRole("dialog", { name: "Log in to Kova", exact: true });
     await dialog.getByRole("button", { name: "Continue with phone", exact: true }).click();
@@ -202,7 +222,7 @@ for (const theme of ["light", "dark"] as const) {
     ];
     test(`${name} with a hosted session (${theme})`, async ({ page }) => {
       const { requests, unexpected } = await installHostedFixture(page, theme, false);
-      await page.goto("/auth?email=review%40example.invalid&mode=sign-in");
+      await navigateToAuth(page, "/auth?email=review%40example.invalid&mode=sign-in");
       await waitForKovaHydration(page);
       const { calls, blocked } = await openAdditionalCheck(page, theme, method);
       const choose = {
