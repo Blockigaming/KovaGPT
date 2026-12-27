@@ -1254,3 +1254,9 @@
     background: linear-gradient(#0005, #0004 38%, transparent 62%);
   }
 }
+
+/* Keep the viewport as the scroll timeline for the landscape. */
+.models-public .models-reader .models-reader-head,
+.models-public .models-reader .models-reader-art {
+  overflow: clip;
+}
