@@ -2672,7 +2672,11 @@ export function ChatInput({
                 disabled={isStreaming}
                 // Keep the keyboard layout stable until the click removes the chip.
                 onPointerDown={(event) => {
-                  if (event.button === 0 && ref.current && document.activeElement === ref.current) {
+                  if (
+                    event.button === 0 &&
+                    ((ref.current && document.activeElement === ref.current) ||
+                      document.documentElement.hasAttribute("data-kova-keyboard"))
+                  ) {
                     event.preventDefault();
                   }
                 }}

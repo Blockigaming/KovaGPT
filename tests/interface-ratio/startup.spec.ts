@@ -155,10 +155,10 @@ for (const theme of ["dark", "light"] as const) {
         await page.route("**/auth/v1/user", holdAccount);
         let first: HomeFrame | undefined;
         try {
-          // Observe the pending shell while the account request is held.
-          // Firefox can defer the load event until that request is released.
-          if (visit === "reload") await page.reload({ waitUntil: "domcontentloaded" });
-          else await page.goto("/", { waitUntil: "domcontentloaded" });
+          // On Firefox a reload can defer DOMContentLoaded until the intercepted
+          // account lookup finishes. Check the new document's hydrated shell first.
+          if (visit === "reload") await page.reload({ waitUntil: "commit" });
+          else await page.goto("/", { waitUntil: "commit" });
           await waitForKovaHydration(page);
           await expect(entryDialog).toHaveAttribute("open", "");
           await expect(input).toHaveCount(0);
@@ -217,6 +217,7 @@ for (const theme of ["dark", "light"] as const) {
           if (!page.isClosed()) await page.unroute("**/auth/v1/user", holdAccount);
         }
 
+        await page.waitForLoadState("domcontentloaded");
         await expect(input).toBeEnabled();
         await expect(pending).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);

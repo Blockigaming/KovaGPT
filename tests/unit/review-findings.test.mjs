@@ -255,12 +255,12 @@ test("scheduled task surfaces stay truthful while the runner is disabled", () =>
   assert.match(capabilities, /label: "Scheduled Tasks status"/);
   assert.match(
     capabilityRegistry,
-    /Background scheduled execution is unavailable until an approved scheduler and fresh heartbeat are connected/,
+    /Background runs require a healthy scheduler and available usage/,
   );
-  assert.match(capabilityRegistry, /Previously saved task records can still be managed/);
+  assert.match(capabilityRegistry, /you can still manage saved tasks/);
   assert.doesNotMatch(help, /image generation, scheduled tasks/);
   assert.doesNotMatch(study, /scheduled reminders/i);
-  assert.match(product, /title: "Scheduled execution unavailable"/);
+  assert.match(product, /title: "Scheduled tasks"/);
   assert.match(notifications, /historical task notifications/);
   assert.match(parity, /\| Tasks\s+\| CRUD, recurrence, pause\/resume/);
   assert.match(parity, /live scheduler\/OAuth callbacks/);
