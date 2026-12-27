@@ -34,6 +34,7 @@ export function* responseFences(content, includeUnclosed = false) {
       start: open.start,
       body: content.slice(open.bodyStart),
       end: content.length,
+      unclosed: true,
     };
   }
 }

@@ -176,6 +176,12 @@ for (const theme of ["light", "dark"] as const) {
     await fixture(page, theme, true, true, "plus", {
       savedMessages: [
         { id: "prompt", role: "user", content: "Make a quiz and chart." },
+        {
+          id: "cut-quiz",
+          role: "assistant",
+          content:
+            quiz.slice(0, quiz.indexOf("nearly doubled")) + "\n\n_Interrupted (ref: req_123-ab)_",
+        },
         { id: "bare-plot", role: "assistant", content: plot },
         {
           id: "mixed-reply",
@@ -193,6 +199,11 @@ for (const theme of ["light", "dark"] as const) {
     });
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
+    const interrupted = page.locator('[data-message-id="cut-quiz"]');
+    await expect(interrupted).toContainText("The quiz didn’t finish.");
+    await expect(interrupted).toContainText("req_123-ab");
+    await expect(interrupted).not.toContainText("Louisiana Purchase");
+    await expect(interrupted.locator("pre, code, [data-interactive-type]")).toHaveCount(0);
     const mixed = page.locator('[data-message-id="mixed-reply"]');
     await expect(mixed.locator("[data-widget-intro]")).toHaveCount(0);
     await expect(page.locator('[data-message-id="bare-plot"] [data-widget-intro]')).toContainText(
