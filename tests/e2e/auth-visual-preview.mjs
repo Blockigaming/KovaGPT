@@ -167,6 +167,9 @@ try {
   });
   await run(npmCommand, ["run", "build"], { cwd: fixtureRoot });
 
+  // Docker passes the public widget site key only to the build stage. The
+  // runtime environment deliberately rejects unrecognized VITE_*KEY names.
+  delete childEnvironment.VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY;
   const fingerprintAfterBuild = await fingerprintDist(candidateDist);
   if (candidateFingerprint !== fingerprintAfterBuild) {
     throw new Error("The isolated auth fixture modified the candidate dist directory.");

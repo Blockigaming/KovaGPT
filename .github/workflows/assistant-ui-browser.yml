@@ -43,6 +43,11 @@ on:
       - tests/e2e/ui-quality.spec.ts-snapshots/**
       - tests/e2e/auth-visual-regression.spec.ts
       - tests/e2e/auth-methods-visual.spec.ts
+      - tests/e2e/hosted-verification-fixture.ts
+      - src/components/auth/HostedVerification.tsx
+      - src/components/auth/HostedPhoneSignIn.tsx
+      - src/components/HostedPhonePanel.tsx
+      - src/lib/hosted-verification.ts
       - src/lib/hosted-phone-auth.ts
       - src/lib/hosted-auth-captcha.ts
       - tests/e2e/auth-visual-regression.spec.ts-snapshots/**

@@ -217,6 +217,10 @@ test("auth visual preview uses tracked candidate edits without copying local sec
     source,
     /childEnvironment\.VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY = "kova-local-auth-visual-only"/u,
   );
+  assert.match(
+    source,
+    /\["run", "build"\][\s\S]*delete childEnvironment\.VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY;[\s\S]*\["run", "preview"/u,
+  );
   assert.match(source, /childEnvironment\.VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED = "true"/u);
   assert.doesNotMatch(source, /env: process\.env/u);
   assert.doesNotMatch(source, /git", \["archive"/u);

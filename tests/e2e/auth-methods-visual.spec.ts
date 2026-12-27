@@ -1,3 +1,4 @@
+import { openAdditionalCheck } from "./hosted-verification-fixture";
 import { expect, test, type Page } from "@playwright/test";
 import { waitForKovaHydration } from "./hydration";
 
@@ -178,4 +179,52 @@ for (const theme of ["light", "dark"] as const) {
     expect(JSON.stringify(requests[1].body)).not.toContain(fixtureToken);
     expect(unexpected).toEqual([]);
   });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const method of ["check", "verify", "recover"] as const) {
+    const name = { check: "Trusted device", verify: "SMS challenge", recover: "Recovery code" }[
+      method
+    ];
+    test(`${name} with a hosted session (${theme})`, async ({ page }) => {
+      const { requests, unexpected } = await installHostedFixture(page, theme, false);
+      await page.goto("/auth?email=review%40example.invalid&mode=sign-in");
+      await waitForKovaHydration(page);
+      const { calls, blocked } = await openAdditionalCheck(page, theme, method);
+      const choose = {
+        check: /Use a trusted device/u,
+        verify: /Text me a code/u,
+        recover: /Use a recovery code/u,
+      }[method];
+      await page.getByRole("button", { name: choose }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      await expect
+        .poll(() => dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+        .toBe(true);
+      await page.emulateMedia({ forcedColors: "active" });
+      if (method === "check") {
+        await expect(dialog.getByText("436981", { exact: true })).toBeVisible();
+        await dialog.getByRole("button", { name: "Check approval" }).click();
+      } else {
+        const input = dialog.getByLabel(
+          method === "recover" ? /Single-use recovery code/u : /SMS code sent to/u,
+        );
+        const submit = dialog.getByRole("button", { name: "Verify and sign in" });
+        await expect(submit).toBeDisabled();
+        await input.fill(method === "recover" ? "a".repeat(32) : "111111");
+        await submit.click();
+        await expect(dialog.getByRole("alert")).toBeVisible();
+        await expect(page.locator("html")).not.toHaveAttribute("data-verified", "true");
+        await input.fill(method === "recover" ? "b".repeat(32) : "234567");
+        await submit.click();
+      }
+      await expect(page.locator("html")).toHaveAttribute("data-verified", "true");
+      expect(calls.at(-1)).toEqual("status");
+      expect(calls.filter((call) => call === "send")).toHaveLength(method === "verify" ? 1 : 0);
+      expect(requests).toEqual([]);
+      expect(unexpected).toEqual([]);
+      expect(blocked).toEqual([]);
+    });
+  }
 }
