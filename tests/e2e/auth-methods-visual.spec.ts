@@ -1,3 +1,4 @@
+import { loopbackPreviewHeaders } from "../helpers/loopback-preview-headers.mjs";
 import { openAdditionalCheck } from "./hosted-verification-fixture";
 import { expect, test, type Page } from "@playwright/test";
 import { waitForKovaHydration } from "./hydration";
@@ -61,6 +62,19 @@ async function installHostedFixture(page: Page, theme: "light" | "dark", phone: 
         return route.fulfill({
           status: 403,
           json: { code: "otp_expired", msg: "Synthetic expired code" },
+        });
+      }
+      if (
+        method === "GET" &&
+        path === "/auth" &&
+        request.isNavigationRequest() &&
+        page.context().browser()?.browserType().name() === "webkit"
+      ) {
+        // WebKit upgrades even loopback assets to HTTPS on this HTTP-only preview.
+        const response = await route.fetch({ maxRedirects: 0 });
+        return route.fulfill({
+          response,
+          headers: loopbackPreviewHeaders(request.url(), response.headers()),
         });
       }
       if (!path.startsWith("/auth/v1/") && ["GET", "HEAD"].includes(method))
