@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,7 @@ import { AppleSignInButton } from "@/components/auth/AppleSignInButton";
 import { startNativeHostedOAuth, usesNativeHostedOAuth } from "@/lib/hosted-native-oauth";
 
 import { HostedPhoneSignIn } from "@/components/auth/HostedPhoneSignIn";
+import { useHostedAuthCaptcha } from "@/components/auth/useHostedAuthCaptcha";
 import { hostedPhoneEnabled } from "@/lib/hosted-phone-auth";
 
 type Mode = "sign-in" | "sign-up";
@@ -57,6 +58,10 @@ export function AuthDialog({
   const [mode, setMode] = useState<Mode>(initialMode);
   const [step, setStep] = useState<Step>("identify");
   const [email, setEmail] = useState("");
+  const [magicEmail, setMagicEmail] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+  const emailOperation = useRef(0);
+  const captcha = useHostedAuthCaptcha();
   const [loading, setLoading] = useState(false);
   const [loadingMethod, setLoadingMethod] = useState<
     "email" | "google" | "hosted-google" | "github" | "apple" | null
@@ -84,13 +89,17 @@ export function AuthDialog({
   );
 
   useEffect(() => {
+    emailOperation.current += 1;
+    captcha.cancel();
     if (!open) return;
     setMode(initialMode);
     setStep("identify");
     setEmail("");
+    setMagicEmail("");
+    setEmailCode("");
     setEmailTouched(false);
     setCooldown(0);
-  }, [initialMode, open]);
+  }, [initialMode, open, captcha.cancel]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -301,36 +310,78 @@ export function AuthDialog({
     }
   };
 
-  const requestMagicLink = useCallback(
-    async (resend: boolean) => {
-      if (!isValidEmail(email)) {
-        setEmailTouched(true);
-        toast.error("Enter a valid email first.");
-        return;
-      }
-      if (cooldown > 0) return;
-      if (!guard("email")) return;
-      try {
-        rememberPostAuthRedirect();
-        const { error } = await supabase.auth.signInWithOtp({
-          email: email.trim().toLowerCase(),
-          options: { emailRedirectTo: getEmailAuthRedirectUri() },
-        });
-        if (error) throw error;
-        setStep("magic-sent");
-        setCooldown(RESEND_COOLDOWN_SECONDS);
-        if (resend) toast.success("Another link was requested.");
-      } catch (err) {
-        console.error("[KovaAuth] Magic-link request failed", {
-          error: err instanceof Error ? err.name : "unknown_error",
-        });
-        toast.error("The sign-in link could not be requested. Please try again.");
-      } finally {
-        release();
-      }
-    },
-    [cooldown, email],
-  );
+  async function requestMagicLink(resend: boolean) {
+    const address = resend ? magicEmail : email.trim().toLowerCase();
+    if (useKovaAuth || !isValidEmail(address)) {
+      setEmailTouched(true);
+      toast.error("Enter a valid email first.");
+      return;
+    }
+    if (cooldown > 0 || !guard("email")) return;
+    const operation = ++emailOperation.current;
+    try {
+      rememberPostAuthRedirect();
+      const captchaToken = captcha.required ? await captcha.request() : undefined;
+      if (emailOperation.current !== operation) return;
+      const { error } = await supabase.auth.signInWithOtp({
+        email: address,
+        options: {
+          emailRedirectTo: getEmailAuthRedirectUri(),
+          shouldCreateUser: isSignUp,
+          captchaToken,
+        },
+      });
+      if (error) throw error;
+      if (emailOperation.current !== operation) return;
+      setMagicEmail(address);
+      setEmailCode("");
+      setStep("magic-sent");
+      setCooldown(RESEND_COOLDOWN_SECONDS);
+      if (resend) toast.success("Another email was requested.");
+    } catch (err) {
+      if (emailOperation.current !== operation) return;
+      console.error("[KovaAuth] Magic-link request failed", {
+        error: err instanceof Error ? err.name : "unknown_error",
+      });
+      toast.error("The sign-in email could not be requested. Please try again.");
+    } finally {
+      release();
+    }
+  }
+
+  async function verifyEmailCode(event: React.FormEvent) {
+    event.preventDefault();
+    if (
+      useKovaAuth ||
+      step !== "magic-sent" ||
+      !magicEmail ||
+      !/^\d{6,10}$/u.test(emailCode) ||
+      !guard("email")
+    )
+      return;
+    const operation = ++emailOperation.current;
+    try {
+      const context = await resolveLegacyAuthContext();
+      context.assertCurrent();
+      if (emailOperation.current !== operation) return;
+      const { data, error } = await context.auth.verifyOtp({
+        email: magicEmail,
+        token: emailCode,
+        type: "email",
+      });
+      context.assertCurrent();
+      if (emailOperation.current !== operation) return;
+      if (error || !data.session) throw new Error("email_code_not_verified");
+      setEmailCode("");
+      window.location.replace(getSafePostAuthRedirect());
+      onOpenChange(false);
+    } catch {
+      if (emailOperation.current === operation)
+        toast.error("That code could not be verified. Check the email and try again.");
+    } finally {
+      release();
+    }
+  }
 
   const showPhone = !isSignUp && hostedPhoneEnabled(providers);
   useEffect(() => {
@@ -523,7 +574,7 @@ export function AuthDialog({
           </DialogTitle>
           <DialogDescription className="kova-auth-dialog-description mt-2 max-w-[320px] text-[14px]">
             {step === "magic-sent"
-              ? `We asked our email provider to send a sign-in link to ${email}. Delivery can take a few minutes — check your spam folder too.`
+              ? `We asked our email provider to send sign-in instructions to ${magicEmail}. Open the link on this device, or enter the one-time code if your email includes one.`
               : isSignUp
                 ? "Create an account to save your chats and pick up where you left off."
                 : "Welcome back. Log in to continue."}
@@ -703,7 +754,7 @@ export function AuthDialog({
                   disabled={loading || !emailValid}
                   className="w-full h-12 rounded-full border border-border bg-background hover:bg-accent transition flex items-center justify-center gap-2 px-4 text-base font-medium disabled:opacity-60"
                 >
-                  Email me a sign-in link
+                  Email me a code or link
                 </button>
               ) : null}
             </>
@@ -711,6 +762,29 @@ export function AuthDialog({
 
           {step === "magic-sent" && (
             <div className="animate-in fade-in-0 duration-100 space-y-3">
+              <form onSubmit={verifyEmailCode} className="space-y-3">
+                <label htmlFor="kova-dialog-email-code" className="block text-sm">
+                  Email verification code
+                </label>
+                <Input
+                  id="kova-dialog-email-code"
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  value={emailCode}
+                  onChange={(event) =>
+                    setEmailCode(event.target.value.replace(/\D/gu, "").slice(0, 10))
+                  }
+                  disabled={loading}
+                  className="h-12 rounded-full text-center text-base"
+                />
+                <Button
+                  type="submit"
+                  disabled={loading || !/^\d{6,10}$/u.test(emailCode)}
+                  className="h-12 w-full rounded-full"
+                >
+                  Verify and sign in
+                </Button>
+              </form>
               <Button
                 type="button"
                 variant="outline"
@@ -718,11 +792,16 @@ export function AuthDialog({
                 onClick={() => void requestMagicLink(true)}
                 className="w-full h-12 rounded-full px-4 text-sm"
               >
-                {cooldown > 0 ? `Retry in ${cooldown}s (local delay)` : "Resend the link"}
+                {cooldown > 0 ? `Retry in ${cooldown}s (local delay)` : "Resend email"}
               </Button>
               <button
                 type="button"
+                disabled={loading}
                 onClick={() => {
+                  emailOperation.current += 1;
+                  captcha.cancel();
+                  setEmailCode("");
+                  setMagicEmail("");
                   setStep("identify");
                   setCooldown(0);
                 }}
@@ -732,6 +811,7 @@ export function AuthDialog({
               </button>
             </div>
           )}
+          {captcha.challenge}
         </div>
 
         {/* Footer toggle */}

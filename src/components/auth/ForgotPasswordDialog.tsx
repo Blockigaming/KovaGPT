@@ -13,6 +13,7 @@ import { NovaLogo } from "@/components/NovaLogo";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2, Mail } from "lucide-react";
+import { useHostedAuthCaptcha } from "@/components/auth/useHostedAuthCaptcha";
 
 export function ForgotPasswordDialog({
   open,
@@ -24,6 +25,7 @@ export function ForgotPasswordDialog({
   onOpenChange: (v: boolean) => void;
 }) {
   const [email, setEmail] = useState("");
+  const captcha = useHostedAuthCaptcha();
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const operationRef = useRef(0);
@@ -33,11 +35,12 @@ export function ForgotPasswordDialog({
 
   const reset = useCallback(() => {
     operationRef.current += 1;
+    captcha.cancel();
     submittingRef.current = false;
     setEmail(initialEmail);
     setSent(false);
     setLoading(false);
-  }, [initialEmail]);
+  }, [initialEmail, captcha.cancel]);
 
   useEffect(() => {
     reset();
@@ -63,8 +66,11 @@ export function ForgotPasswordDialog({
     submittingRef.current = true;
     setLoading(true);
     try {
+      const captchaToken = captcha.required ? await captcha.request() : undefined;
+      if (operationRef.current !== operation) return;
       const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
         redirectTo: `${window.location.origin}/reset-password`,
+        captchaToken,
       });
       if (error) throw error;
       if (operationRef.current !== operation) return;
@@ -168,6 +174,7 @@ export function ForgotPasswordDialog({
                 required
               />
             </div>
+            {captcha.challenge}
             <Button
               data-ui-reference="chatgpt.auth.recovery.action"
               type="submit"

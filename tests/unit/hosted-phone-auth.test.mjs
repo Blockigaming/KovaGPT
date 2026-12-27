@@ -29,6 +29,7 @@ const session = {
 function fixture({
   mode = "supabase",
   enabled = true,
+  captchaConfigured = true,
   resultUser = user,
   current = session,
   fresh = true,
@@ -87,6 +88,8 @@ function fixture({
           },
         };
       if (name === "@/lib/kova-auth-browser") return { browserKovaAuthMode: () => mode };
+      if (name === "@/lib/hosted-auth-captcha")
+        return { hostedCaptchaConfigured: () => captchaConfigured };
       if (name === "@/integrations/supabase/config")
         return {
           SUPABASE_BROWSER_CONFIG: { url: "https://example.invalid", publishableKey: "fake-key" },
@@ -117,6 +120,10 @@ test("phone login is hidden unless the deployment and provider both explicitly p
     fixture({ mode: "dual" }).api.hostedPhoneEnabled({ resolved: true, phone: true }),
     false,
   );
+  assert.equal(
+    fixture({ captchaConfigured: false }).api.hostedPhoneEnabled({ resolved: true, phone: true }),
+    false,
+  );
   const { api } = fixture();
   assert.equal(api.hostedPhoneEnabled({ resolved: false, phone: true }), false);
   assert.equal(api.hostedPhoneEnabled({ resolved: true, phone: false }), false);
@@ -127,7 +134,10 @@ test("phone login is hidden unless the deployment and provider both explicitly p
 
 test("phone sign-in uses provider verification and adopts only an email-verified user into signed-out context", async () => {
   const f = fixture({ current: null });
-  await f.api.requestHostedPhoneCode(number, signal());
+  await assert.rejects(f.api.requestHostedPhoneCode(number, signal()), /captcha_required/);
+  assert.equal(f.events.length, 0);
+  await f.api.requestHostedPhoneCode(number, signal(), "synthetic-challenge-token");
+  assert.equal(f.events[0][1].options.captchaToken, "synthetic-challenge-token");
   assert.equal(f.events[0][1].options.shouldCreateUser, false);
   assert.equal(f.events[0][1].options.channel, "sms");
   await f.api.verifyHostedPhoneCode(number, "123456", signal());
@@ -171,5 +181,7 @@ test("staging image accepts the explicit phone capability flag but defaults rema
   assert.match(docker, /case "\$VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED" in/);
   assert.match(staging, /vars\.KOVA_STAGING_PHONE_AUTH_ENABLED/);
   assert.match(staging, /--build-arg VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED/);
+  assert.match(staging, /vars\.KOVA_STAGING_CAPTCHA_SITE_KEY/);
+  assert.match(docker, /Phone auth requires a configured CAPTCHA sitekey/);
   assert.doesNotMatch(production, /KOVA_STAGING_PHONE_AUTH_ENABLED/);
 });

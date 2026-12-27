@@ -25,6 +25,7 @@ ARG VITE_SUPABASE_PUBLISHABLE_KEY=
 ARG VITE_KOVA_AUTH_MODE=supabase
 ARG VITE_KOVA_GOOGLE_AUTH_ENABLED=false
 ARG VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED=false
+ARG VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY=
 ARG VITE_KOVA_AUTH_ORIGIN=
 ARG VITE_PAYMENTS_CLIENT_TOKEN=
 WORKDIR /app
@@ -45,7 +46,10 @@ RUN case "$VITE_KOVA_AUTH_MODE" in \
     && case "$VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED" in \
       true|false) ;; \
       *) echo 'VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED must be true or false' >&2; exit 1 ;; \
-    esac
+    esac \
+    && if [ "$VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED" = true ] && [ -z "$VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY" ]; then \
+      echo 'Phone auth requires a configured CAPTCHA sitekey' >&2; exit 1; \
+    fi
 
 RUN SHA="$KOVA_SOURCE_SHA" TREE="$KOVA_SOURCE_TREE" SOURCE_CONTEXT="$KOVA_SOURCE_CONTEXT" node -e "require('fs').writeFileSync('/app/.kova-source-attestation.json', JSON.stringify({schemaVersion:1,context:process.env.SOURCE_CONTEXT,sourceSha:process.env.SHA,sourceTree:process.env.TREE}))"
 RUN VITE_PAYMENTS_CLIENT_TOKEN="$VITE_PAYMENTS_CLIENT_TOKEN" NODE_OPTIONS=--max-old-space-size=5120 KOVA_BUILD_SHA="$KOVA_SOURCE_SHA" npm run build \

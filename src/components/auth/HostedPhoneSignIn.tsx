@@ -7,6 +7,7 @@ import {
   verifyHostedPhoneCode,
 } from "@/lib/hosted-phone-auth";
 import { getSafePostAuthRedirect } from "@/lib/oauth-session";
+import { useHostedAuthCaptcha } from "@/components/auth/useHostedAuthCaptcha";
 
 export function HostedPhoneSignIn({ onBack }: { onBack: () => void }) {
   const [phone, setPhone] = useState("");
@@ -16,6 +17,7 @@ export function HostedPhoneSignIn({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState("");
   const [cooldown, setCooldown] = useState(0);
   const pending = useRef<AbortController | null>(null);
+  const captcha = useHostedAuthCaptcha();
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
     if (!cooldown) return;
@@ -31,7 +33,8 @@ export function HostedPhoneSignIn({ onBack }: { onBack: () => void }) {
     pending.current = controller;
     setBusy(true);
     try {
-      await requestHostedPhoneCode(number, controller.signal);
+      const token = await captcha.request(controller.signal);
+      await requestHostedPhoneCode(number, controller.signal, token);
       if (controller.signal.aborted) return;
       setDestination(number);
       setCode("");
@@ -115,6 +118,7 @@ export function HostedPhoneSignIn({ onBack }: { onBack: () => void }) {
             />
           </>
         )}
+        {captcha.challenge}
         {error ? (
           <p role="alert" className="text-sm text-destructive">
             {error}

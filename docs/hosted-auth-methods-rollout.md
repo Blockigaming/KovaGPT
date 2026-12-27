@@ -1,7 +1,7 @@
 # Hosted authentication methods: release gates
 
 This change does not switch authentication authority, change account security
-settings, or introduce phone-number authentication. Existing password, email
+settings, or automatically enable phone-number authentication. Existing password, email
 links, OAuth, password reset and authenticator verification remain available.
 
 - Hosted email verification calls the provider's `verifyOtp` API. The supplied
@@ -38,7 +38,7 @@ activating it. No paid subscription or auto-recharge is authorized.
   `CONTIGUITY_API_KEY` and `SEND_SMS_HOOK_SECRET` exclusively in Edge Function
   secrets; never commit or expose them to the browser. Deploy
   `kova-send-sms`, then set the signed Supabase Send SMS hook. Keep automatic
-  phone confirmation disabled. Enable CAPTCHA and provider throttling.
+  phone confirmation disabled. Configure an isolated Cloudflare Turnstile widget and provider throttling. The public widget sitekey is `KOVA_STAGING_CAPTCHA_SITE_KEY` in the GitHub staging environment, passed as `VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY`; store the matching private secret only in Supabase Attack Protection. Verify password sign-in, signup, password reset, and email/SMS code requests against the same challenge before enabling the provider. No test key is acceptable for real staging.
 - The hook sends Supabase's code unchanged; it is not a new OTP authority.
   Atomic reservations cap sends at 450 per rolling 31 days, 25 per hour
   globally, and 3 per destination per hour, including failed sends. It rejects

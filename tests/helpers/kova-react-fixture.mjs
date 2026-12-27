@@ -81,8 +81,16 @@ export function reactFixture(path, select, options = {}) {
       }
     },
   };
+  const captchaNotConfigured = {
+    required: false,
+    request: async () => undefined,
+    cancel: () => {},
+    challenge: null,
+  };
   const modules = {
     react,
+    // Authentication fixtures without a configured widget retain the existing provider contract.
+    "@/components/auth/useHostedAuthCaptcha": { useHostedAuthCaptcha: () => captchaNotConfigured },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "@/lib/public-model-launch.mjs": publicModelLaunch,
     "lucide-react": {},

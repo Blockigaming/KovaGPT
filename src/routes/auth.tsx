@@ -9,6 +9,7 @@ import { GoogleIcon } from "@/components/auth/GoogleIcon";
 import { AppleSignInButton } from "@/components/auth/AppleSignInButton";
 import { NovaLogo } from "@/components/NovaLogo";
 import { ForgotPasswordDialog } from "@/components/auth/ForgotPasswordDialog";
+import { useHostedAuthCaptcha } from "@/components/auth/useHostedAuthCaptcha";
 import { resolveLegacyAuthContext, supabase } from "@/integrations/supabase/client";
 import {
   getEmailAuthRedirectUri,
@@ -111,6 +112,7 @@ function AuthPage() {
   };
   const useKovaAuth = browserKovaAuthEnabled();
   const providers = useAuthProviders();
+  const captcha = useHostedAuthCaptcha();
   const { isLoaded } = useUser();
   const authMode = browserKovaAuthMode();
   const githubAvailable =
@@ -193,6 +195,7 @@ function AuthPage() {
       // A pending request must not restore account feedback after leaving its context.
       feedback.active = false;
       feedback.revision += 1;
+      captcha.cancel();
       if (feedback.toastId !== undefined) toast.dismiss(feedback.toastId);
       feedback.toastId = undefined;
       feedback.field = undefined;
@@ -206,6 +209,7 @@ function AuthPage() {
     mfaChallengeToken,
     magicSent,
     forgotOpen,
+    captcha.cancel,
   ]);
 
   const clearAuthError = () => {
@@ -361,13 +365,20 @@ function AuthPage() {
         finishSignIn();
         return;
       }
+      const captchaToken = captcha.required ? await captcha.request() : undefined;
+      if (!authFeedbackRef.current.active || authFeedbackRef.current.revision !== feedbackRevision)
+        return;
       if (isSignUp) {
         const metadata: Record<string, string> = {};
         if (fullName.trim()) metadata.full_name = fullName.trim();
         const { data, error } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn), data: metadata },
+          options: {
+            emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn),
+            data: metadata,
+            captchaToken,
+          },
         });
         if (error) throw error;
         if (data.session) {
@@ -382,6 +393,7 @@ function AuthPage() {
       const { error } = await supabase.auth.signInWithPassword({
         email: normalizedEmail,
         password,
+        ...(captchaToken ? { options: { captchaToken } } : {}),
       });
       if (error) {
         console.error("[KovaAuth] Password authentication was rejected", {
@@ -572,11 +584,15 @@ function AuthPage() {
     const feedbackRevision = authFeedbackRef.current.revision;
     try {
       const address = resend ? magicEmail : email.trim().toLowerCase();
+      const captchaToken = captcha.required ? await captcha.request() : undefined;
+      if (!authFeedbackRef.current.active || authFeedbackRef.current.revision !== feedbackRevision)
+        return;
       const { error } = await supabase.auth.signInWithOtp({
         email: address,
         options: {
           emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn),
           shouldCreateUser: isSignUp,
+          captchaToken,
         },
       });
       if (error) throw error;
@@ -1043,6 +1059,7 @@ function AuthPage() {
             ) : null}
           </form>
         )}
+        {captcha.challenge}
         <nav
           aria-label="Account policies"
           className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground"

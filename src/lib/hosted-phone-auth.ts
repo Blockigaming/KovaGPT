@@ -2,12 +2,14 @@ import { createClient } from "@supabase/supabase-js";
 import { adoptLegacyAuthSession, resolveLegacyAuthContext } from "@/integrations/supabase/client";
 import { SUPABASE_BROWSER_CONFIG } from "@/integrations/supabase/config";
 import { browserKovaAuthMode } from "@/lib/kova-auth-browser";
+import { hostedCaptchaConfigured } from "@/lib/hosted-auth-captcha";
 
 /** Login is available only in the hosted authority after explicit deployment qualification. */
 export function hostedPhoneEnabled(provider: { resolved: boolean; phone?: boolean }) {
   return (
     browserKovaAuthMode() === "supabase" &&
     import.meta.env.VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED === "true" &&
+    hostedCaptchaConfigured() &&
     provider.resolved &&
     provider.phone === true
   );
@@ -45,12 +47,17 @@ async function ephemeralHostedAuth(signal: AbortSignal) {
   return { context, auth: client.auth };
 }
 
-export async function requestHostedPhoneCode(phone: string, signal: AbortSignal) {
+export async function requestHostedPhoneCode(
+  phone: string,
+  signal: AbortSignal,
+  captchaToken?: string,
+) {
   if (normalizeHostedPhone(phone) !== phone) throw new Error("invalid_phone");
+  if (!hostedCaptchaConfigured() || !captchaToken) throw new Error("captcha_required");
   const { context, auth } = await ephemeralHostedAuth(signal);
   const { error } = await auth.signInWithOtp({
     phone,
-    options: { shouldCreateUser: false, channel: "sms" },
+    options: { shouldCreateUser: false, channel: "sms", captchaToken },
   });
   context.assertCurrent();
   signal.throwIfAborted();
