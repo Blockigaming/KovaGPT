@@ -1,3 +1,4 @@
+import { azureStagingMutationOrigin } from "../../src/lib/azure-direct-origin.server.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -48,6 +49,10 @@ export function memoryHandlerFixture(options = {}) {
     },
     "@/lib/reviewed-memory-policy.mjs": reviewedPolicy,
     "@/lib/auth-security.mjs": security,
+    "@/lib/azure-direct-origin.server.mjs": {
+      azureStagingMutationOrigin: (request) =>
+        azureStagingMutationOrigin(request, options.azure ?? {}),
+    },
     "@/lib/chat-summary-policy.server.mjs": policy,
     "@/lib/chat-summary.server": {
       beginChatMemoryWrite: async (...args) => {

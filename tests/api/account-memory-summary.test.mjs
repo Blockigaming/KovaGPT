@@ -58,3 +58,61 @@ test("different principals, unverified writes and invalid summary lengths fail c
   assert.equal((await unverified.handlers.POST({ request: save("No", null) })).status, 403);
   assert.equal(fixture.getSummary().text, "");
 });
+
+test("memory saves and deletion honor only the pinned Azure staging origin after TLS termination", async () => {
+  const host = "ca-kovagpt-staging.cluster.eastus.azurecontainerapps.io";
+  const origin = "https://" + host;
+  const azure = {
+    AZURE_ENVIRONMENT: "staging",
+    CONTAINER_APP_NAME: "ca-kovagpt-staging",
+    KOVA_AZURE_PUBLIC_ORIGIN: origin,
+  };
+  const request = (method, overrides = {}) =>
+    new Request("http://" + host + "/api/memory?chatId=example", {
+      method,
+      headers: {
+        host,
+        origin,
+        "x-forwarded-proto": "https",
+        "x-forwarded-host": host,
+        "sec-fetch-site": "same-origin",
+        "X-Kova-Owner": "owner",
+        "Content-Type": "application/json",
+        ...overrides,
+      },
+      body:
+        method === "POST"
+          ? JSON.stringify({
+              operation: "save_account_summary",
+              text: "Use concise answers.",
+              expectedVersion: null,
+            })
+          : undefined,
+    });
+  for (const method of ["POST", "DELETE"]) {
+    const { handlers, calls, getSummary } = memoryHandlerFixture({ azure });
+    for (const overrides of [
+      { origin: "https://other.invalid" },
+      { origin: "null" },
+      { "sec-fetch-site": "cross-site" },
+      { "sec-fetch-site": "same-site" },
+      { "x-forwarded-proto": "http" },
+      { "x-forwarded-host": "other.invalid" },
+      { host: "other.invalid" },
+    ]) {
+      assert.equal((await handlers[method]({ request: request(method, overrides) })).status, 403);
+    }
+    assert.equal(calls.length, 0);
+    assert.equal(getSummary().text, "");
+    for (const env of [{}, { ...azure, AZURE_ENVIRONMENT: "production" }]) {
+      const other = memoryHandlerFixture({ azure: env });
+      assert.equal((await other.handlers[method]({ request: request(method) })).status, 403);
+    }
+    assert.equal((await handlers[method]({ request: request(method) })).status, 200);
+    if (method === "POST") assert.equal(getSummary().text, "Use concise answers.");
+    else
+      assert.ok(
+        calls.some(([op, , user, id]) => op === "delete" && user === "owner" && id === "example"),
+      );
+  }
+});
