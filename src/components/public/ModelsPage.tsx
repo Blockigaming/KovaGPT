@@ -45,9 +45,9 @@ const ARTICLES: Record<
 > = {
   "kova-xenon-6.2": {
     title: "Introducing Xenon 6.2",
-    summary: "Follow a problem from the first clue to a fix you can check.",
+    summary: "A sudden drop. Two conflicting reports. One way to test what happened.",
     intro:
-      "A chart dips the morning after a release. Did customers leave, or did the new checkout stop counting purchases? Xenon 6.2 brings OpenAI’s GPT-6.3 Astra to KovaGPT for questions that cross the boundaries between code, design and research.",
+      "On Wednesday morning, twenty orders disappear from the dashboard. The payments are still there. Give Xenon 6.2 the two reports and ask it to find the first point where their stories diverge.",
     examples: [
       "Which checkout event should I verify first?",
       "List three explanations for a drop in recorded purchases.",
@@ -58,10 +58,10 @@ const ARTICLES: Record<
     ],
   },
   "kova-xenon-6.1": {
-    title: "Reason through your most complex work",
-    summary: "Explore demanding questions, complex projects and careful analysis.",
+    title: "Thirty-five minutes to ship",
+    summary: "Plan the way back before the release begins.",
     intro:
-      "Choose Xenon 6.1 for work with multiple constraints, competing options or a need for careful evaluation. Adjust response effort to suit the scope of the question, rather than changing models for every step.",
+      "The team has booked a 35-minute window. A full release takes 28 minutes. It sounds safe until someone asks what happens if the new version fails. Ask Xenon 6.1 to work backward from the deadline and allow time for a rollback.",
     examples: [
       "Summarize a complicated issue in three sentences.",
       "Break a challenging project into milestones and dependencies.",
@@ -72,10 +72,10 @@ const ARTICLES: Record<
     ],
   },
   "kova-xenon-5": {
-    title: "Advanced reasoning for demanding tasks",
-    summary: "Work through demanding reasoning and multi-step decisions.",
+    title: "The users left waiting",
+    summary: "Look past the average to see who slowed down.",
     intro:
-      "Xenon 5 is an advanced-reasoning product choice. Use it for structured analysis, problems that require several steps, and work where explaining trade-offs is more useful than giving an immediate answer.",
+      "The new build feels faster on your laptop. Support is hearing the opposite. Give Xenon 5 the response times from both releases and ask it to compare the middle of the distribution with its slow end.",
     examples: [
       "Give the key takeaway from a technical question.",
       "Outline a solution to a multi-step problem.",
@@ -86,10 +86,10 @@ const ARTICLES: Record<
     ],
   },
   "kova-xenon-4.6": {
-    title: "Solve problems with structured thinking",
-    summary: "A previous-generation Xenon option for structured problem solving.",
+    title: "The last eighty copies",
+    summary: "Find the step that sets the pace for everyone.",
     intro:
-      "Xenon 4.6 remains a separate product selection in the Xenon family. Explore it for established workflows such as technical explanations, planning and comparisons. Choose the effort that fits the task.",
+      "The school paper needs 360 copies before the buses leave in four hours. The press can print them in three. Ask Xenon 4.6 to follow the paper through folding and packing before promising a delivery time.",
     examples: [
       "Condense a technical explanation into its main point.",
       "Organize requirements into a practical checklist.",
@@ -100,10 +100,10 @@ const ARTICLES: Record<
     ],
   },
   "kova-neon-4.6": {
-    title: "Balanced intelligence for everyday work",
-    summary: "Combine everyday productivity with more structured thinking.",
+    title: "Two groups. One tie.",
+    summary: "Read the votes behind a split decision.",
     intro:
-      "Neon 4.6 is the balanced-intelligence option. It is a useful choice to explore when your request benefits from both concise communication and a considered, organized response.",
+      "A school wants to change its hours. Two proposals have exactly the same support overall. Ask Neon 4.6 to separate the votes by group, then draft a question that would help both groups explain their choices.",
     examples: [
       "Rewrite a short message with clearer wording.",
       "Turn meeting notes into decisions and next steps.",
@@ -114,10 +114,10 @@ const ARTICLES: Record<
     ],
   },
   "kova-neon-4.5": {
-    title: "Organize, write and analyze",
-    summary: "A previous-generation Neon option for writing and practical analysis.",
+    title: "An edit that makes room",
+    summary: "Cut the opening. Keep the evidence.",
     intro:
-      "Neon 4.5 is a separate model choice in the balanced family. Try it for familiar writing, organization and analysis workflows, selecting a deeper configuration when the request becomes more involved.",
+      "The story needs to lose 120 words, but the editor wants more reporting. Ask Neon 4.5 to set a budget for each section before rewriting a single sentence. Which cuts would let a reader reach the evidence sooner?",
     examples: [
       "Improve the clarity of a short paragraph.",
       "Create an organized outline for a presentation.",
@@ -128,10 +128,10 @@ const ARTICLES: Record<
     ],
   },
   "kova-argon-4.6": {
-    title: "Fast answers for everyday questions",
-    summary: "Start with quick answers, explanations and everyday tasks.",
+    title: "An hour before practice",
+    summary: "Fit the study session to the time you actually have.",
     intro:
-      "Argon 4.6 is the default everyday model choice. Use it for quick questions, straightforward writing and explanations. Increase response effort for tasks that need more organization or detail.",
+      "You have sixty minutes, a chapter to read and a problem set due tomorrow. Your first plan takes eighty minutes. Ask Argon 4.6 to protect the full practice block and find the time elsewhere.",
     examples: [
       "Explain a term in a sentence or two.",
       "Explain a new concept with a short worked example.",
@@ -142,10 +142,10 @@ const ARTICLES: Record<
     ],
   },
   "kova-argon-4.5": {
-    title: "Keep everyday tasks simple",
-    summary: "A previous-generation Argon option for familiar everyday tasks.",
+    title: "Two more seats at dinner",
+    summary: "Take a recipe from four servings to six.",
     intro:
-      "Argon 4.5 is another distinct selection in the Argon family. Explore it for short questions, simple writing tasks and practical organization, with more effort when you want a fuller explanation.",
+      "Two friends arrive just as you start cooking. The recipe serves four. Ask Argon 4.5 for the new ingredient weights, then check which ingredient you are most likely to run out of.",
     examples: [
       "Write a concise reply to a routine message.",
       "Summarize a short set of notes into a useful list.",
@@ -352,6 +352,145 @@ const MODEL_BACKGROUNDS = new Map(
   }),
 );
 
+// A seeded landscape keeps each edition stable across theme changes and reloads.
+const horizons: Record<ConsumerModelId, [string, string, string, string, number, number]> = {
+  "kova-xenon-6.2": ["#02091b", "#135576", "#ffb078", "#041324", 165, 452],
+  "kova-xenon-6.1": ["#100d29", "#654bb1", "#ffbeae", "#130f29", 97, 877],
+  "kova-xenon-5": ["#160b1b", "#a03b35", "#ffd093", "#230b14", 135, 830],
+  "kova-xenon-4.6": ["#031821", "#067882", "#b9ffe1", "#051822", 72, 563],
+  "kova-neon-4.6": ["#190934", "#924a9b", "#ffc9d8", "#1d0f2a", 134, 533],
+  "kova-neon-4.5": ["#1d1330", "#b6603a", "#ffda79", "#251520", 78, 925],
+  "kova-argon-4.6": ["#05162e", "#2965aa", "#acebff", "#07192e", 117, 890],
+  "kova-argon-4.5": ["#081c24", "#428276", "#f5e39d", "#091c20", 95, 474],
+};
+function Horizon({ id }: { id: ConsumerModelId }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current?.getContext("2d");
+    if (!c) return;
+    const [top, sky, sun, ink, r, x] = horizons[id];
+    let seed = x;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const y = 611 - r * 0.54;
+    c.setTransform(1.5, 0, 0, 1.5, 0, 0);
+    const g = c.createLinearGradient(0, 0, 0, 660);
+    g.addColorStop(0, top);
+    g.addColorStop(0.45, top);
+    g.addColorStop(0.83, sky);
+    g.addColorStop(1, sun);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 1440, 900);
+    for (let i = 0; i < 1800; i++) {
+      const size = rand() ** 9 * 1.9 + 0.3;
+      c.fillStyle = "rgba(255,255,255," + rand() * 0.84 + ")";
+      c.fillRect(rand() * 1440, rand() * 580, size, size);
+    }
+    const glow = c.createRadialGradient(x, y, r * 0.7, x, y, r * 3.8);
+    glow.addColorStop(0, sun);
+    glow.addColorStop(0.16, sun + "99");
+    glow.addColorStop(1, sun + "00");
+    c.fillStyle = glow;
+    c.fillRect(0, 0, 1440, 690);
+    const sphere = c.createRadialGradient(x - r * 0.18, y - r * 0.27, 1, x, y, r);
+    sphere.addColorStop(0, top);
+    sphere.addColorStop(0.75, ink);
+    sphere.addColorStop(0.975, sky);
+    sphere.addColorStop(1, "#fff0ca");
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fillStyle = x % 2 === 0 ? sphere : sun;
+    c.fill();
+    if (id.startsWith("kova-neon")) {
+      for (let k = 0; k < 650; k++) {
+        const j = k * 2.3,
+          h = 370 + Math.sin(j * 0.006) * 75 + Math.sin(j * 0.01) * 40;
+        const band = c.createLinearGradient(j, h - 280, j, h);
+        band.addColorStop(0, sky + "00");
+        band.addColorStop(1, sun + "36");
+        c.fillStyle = band;
+        c.fillRect(j, h - 280, 2.4, 280);
+      }
+    }
+    if (x === 877 || x === 890 || x === 474) {
+      c.beginPath();
+      c.arc(x - 125, y - 80, 24, 0, Math.PI * 2);
+      c.fillStyle = sun;
+      c.fill();
+    }
+    if (x === 452 || x === 830 || x === 533)
+      for (let i = 0; i < 3; i++) {
+        c.beginPath();
+        c.ellipse(
+          x,
+          y,
+          r * (2.2 + i * 0.06),
+          r * (0.32 + i * 0.025),
+          x % 3 === 0 ? 0.24 : -0.24,
+          0,
+          Math.PI * 2,
+        );
+        c.strokeStyle = sun + (i === 0 ? "ad" : "54");
+        c.lineWidth = i === 0 ? 1.5 : 0.65;
+        c.stroke();
+      }
+    for (let layer = 0; layer < 8; layer++) {
+      const phase = rand() * 10;
+      const noise = Array.from({ length: 11 }, () => rand() * 9);
+      c.beginPath();
+      c.moveTo(0, 740);
+      for (let j = 0; j <= 1440; j++) {
+        let h = 0;
+        for (let k = 0; k < noise.length; k++)
+          h += Math.sin(j * 0.006 * 1.92 ** k + noise[k] + phase) * 48 * 0.6 ** k;
+        const d = Math.min(1, Math.abs(j - x) / 600);
+        c.lineTo(
+          j,
+          Math.min(650, 570 + layer * 19 - (110 + 45 * Math.sin(phase)) * d + h * (0.27 + d)),
+        );
+      }
+      c.lineTo(1440, 740);
+      c.closePath();
+      c.fillStyle = ink;
+      c.globalAlpha = 0.14 + layer * 0.12;
+      c.fill();
+      c.globalAlpha = 1;
+    }
+    const lake = c.createLinearGradient(0, 650, 0, 888);
+    lake.addColorStop(0, sky);
+    lake.addColorStop(1, ink);
+    c.fillStyle = lake;
+    c.fillRect(0, 650, 1440, 250);
+    for (let i = 0; i < 9200; i++) {
+      const t = rand(),
+        lit = i % 4 === 0;
+      const j = lit ? x + (rand() + rand() - 1) * (85 + t * 340) : rand() * 1440;
+      c.globalAlpha = rand() * (1 - t * 0.95) * (lit ? 0.8 : 0.55);
+      c.fillStyle = lit ? sun : ink;
+      c.fillRect(j, 650 + t * t * 250, rand() * (6 + 50 * t), 0.4 + rand() * 1.6);
+    }
+    c.globalAlpha = 1;
+    const frame = c.getImageData(0, 0, 2160, 1350);
+    for (let i = 0; i < frame.data.length; i += 4) {
+      const n = (rand() - 0.5) * 11;
+      for (let j = 0; j < 3; j++) frame.data[i + j] += n;
+    }
+    c.putImageData(frame, 0, 0);
+  }, [id]);
+  return (
+    <canvas
+      ref={ref}
+      width={2160}
+      height={1350}
+      className="edition-horizon"
+      style={{ "--orbit": horizons[id][5] / 14.4 + "%" } as CSSProperties}
+      aria-hidden="true"
+    />
+  );
+}
+
 function ModelArtwork({ model, reader = false }: { model: ConsumerModel; reader?: boolean }) {
   return (
     <div
@@ -360,7 +499,11 @@ function ModelArtwork({ model, reader = false }: { model: ConsumerModel; reader?
       aria-hidden="true"
       style={{ backgroundImage: MODEL_BACKGROUNDS.get(model.id) }}
     >
-      <span className="models-art-label">{model.label.replace(/^Kova /, "")}</span>
+      {reader ? (
+        <Horizon id={model.id} />
+      ) : (
+        <span className="models-art-label">{model.label.replace(/^Kova /, "")}</span>
+      )}
     </div>
   );
 }
@@ -811,10 +954,10 @@ export function ModelsPage() {
               <ModelArtwork model={selected} reader />
             </header>
             <div className="models-story">
-              <h2>{article.title}</h2>
+              <h2 className="edition-start">{article.title}</h2>
               <p>{article.intro}</p>
               <StoryFigure id={selected.id} />
-              <blockquote>{STORIES[selected.id].question}</blockquote>
+              <blockquote className="edition-question">{STORIES[selected.id].question}</blockquote>
               {selected.id === "kova-xenon-6.2" ? (
                 <>
                   <h2>Start with the orders</h2>
@@ -859,7 +1002,7 @@ export function ModelsPage() {
                   <blockquote>{article.examples[4]}</blockquote>
                 </>
               )}
-              <h2>Plan access</h2>
+              <h2 className="edition-access">Plan access</h2>
               <div className="story-plans" aria-label="Effort levels included by plan" role="group">
                 {(["free", "plus", "pro"] as const).map((tier) => {
                   const count = selected.tiers.includes(tier)
