@@ -2134,6 +2134,18 @@ function KovaGPT() {
       setActiveId(nextConvId);
       setPendingWorkflowSkill(null);
       if (clearComposer) {
+        // The persistence effect now targets nextConvId. Retire only the submitted
+        // new-chat draft, leaving edits made in another tab intact.
+        if (!activeId && !tempChat && !editingMessage) {
+          try {
+            if (loadDraft(userKey, null).trim() === trimmed) {
+              clearDraft(userKey, null);
+              attachmentDraftsRef.current.delete(draftStorageKey(userKey, null));
+            }
+          } catch {
+            // Unavailable browser storage must not interrupt a send.
+          }
+        }
         setInput("");
         setAttachments([]);
         setEditingMessage(null);

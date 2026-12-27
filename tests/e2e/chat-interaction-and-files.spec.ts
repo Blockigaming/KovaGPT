@@ -165,10 +165,21 @@ for (const theme of ["light", "dark"] as const) {
     const autoPreview = await workspace.evaluate((element) => element.clientWidth >= 1000);
     if (viewport.width >= 1440) expect(autoPreview).toBe(true);
     await input.fill("Create a tax estimator in Elixir");
+    const savedNewChatPrompt = () =>
+      page.evaluate(() =>
+        Object.keys(localStorage).some(
+          (key) =>
+            key.startsWith("kova-draft-v2:") &&
+            key.endsWith(":__new__") &&
+            localStorage.getItem(key) === "Create a tax estimator in Elixir",
+        ),
+      );
+    await expect.poll(savedNewChatPrompt).toBe(true);
     await page.getByRole("button", { name: "Send message", exact: true }).click();
     const pane = page.locator("#result-pane");
     const file = page.getByRole("button", { name: /Open tax-estimator-in-elixir\.exs in preview/ });
     await expect(file).toBeVisible();
+    await expect.poll(savedNewChatPrompt).toBe(false);
     if (autoPreview) {
       await expect(pane).toBeVisible();
       await expect
