@@ -280,6 +280,7 @@ export function ComposerVoiceDialog({
   const [realtimeFailed, setRealtimeFailed] = useState(false);
   const [capabilities, setCapabilities] = useState<VoiceCapabilities | null>(null);
   const [checking, setChecking] = useState(false);
+  const [waitingForHistory, setWaitingForHistory] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   useLayoutEffect(() => {
     if (
@@ -1056,6 +1057,7 @@ export function ComposerVoiceDialog({
   ) => {
     const submit = current.current.onVoiceSubmit;
     if (!isCurrent(scope) || !voiceSessionActive.current || !submit) return;
+    setWaitingForHistory(false);
     updatePhase("chat");
     if (!retrying)
       setVoiceLog((log) => [...log.slice(-49), { speaker: "You", text, at: Date.now() }]);
@@ -1080,7 +1082,17 @@ export function ComposerVoiceDialog({
       if (realtime && scope.userId && !nativeKovaPlatform())
         streaming = startStreamingSpeech(scope, text);
       const reply = await Promise.race([
-        submit(text, controller.signal, realtime, streaming?.events),
+        submit(text, controller.signal, realtime, {
+          ...streaming?.events,
+          onHistoryWait(waiting) {
+            if (
+              isCurrent(scope) &&
+              !controller.signal.aborted &&
+              voiceChatRequest.current === controller
+            )
+              setWaitingForHistory(waiting);
+          },
+        }),
         aborted,
       ]);
       if (!isCurrent(scope) || controller.signal.aborted || !voiceSessionActive.current) return;
@@ -2064,19 +2076,22 @@ export function ComposerVoiceDialog({
 
   if (mode === "voice" && autoStartVoice) {
     if (!open) return null;
+    const historyPending = phase === "chat" && waitingForHistory;
     const liveStatus =
       error ||
-      (startingVoice
-        ? "Starting Voice…"
-        : phase === "recording"
-          ? "Listening…"
-          : phase === "speaking"
-            ? "Kova is speaking…"
-            : busy
-              ? "Kova is responding…"
-              : ready
-                ? "Voice paused"
-                : "Voice is unavailable right now.");
+      (historyPending
+        ? "Waiting for chat history before sending…"
+        : startingVoice
+          ? "Starting Voice…"
+          : phase === "recording"
+            ? "Listening…"
+            : phase === "speaking"
+              ? "Kova is speaking…"
+              : busy
+                ? "Kova is responding…"
+                : ready
+                  ? "Voice paused"
+                  : "Voice is unavailable right now.");
     return (
       <div id="kova-inline-voice" className="kova-inline-voice" data-phase={phase}>
         <VoiceTiming />
@@ -2090,8 +2105,11 @@ export function ComposerVoiceDialog({
             aria-hidden="true"
           />
         )}
-        {/* Status stays announced to assistive technology; only errors are visible. */}
-        <span role="status" aria-live="polite" className={error ? undefined : "sr-only"}>
+        <span
+          role="status"
+          aria-live="polite"
+          className={error || historyPending ? undefined : "sr-only"}
+        >
           {liveStatus}
         </span>
         {ready && phase === "recording" && !realtimeListening && !handsFreeListening && (

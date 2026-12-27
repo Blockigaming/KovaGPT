@@ -2398,6 +2398,11 @@ for (const reason of [
     await f.click("Finish turn");
     f.requests.at(-1).resolve(Response.json({ text: "Keep these words" }));
     await f.flush();
+    f.voiceSubmissions[0].events.onHistoryWait(true);
+    await f.flush();
+    const status = f.nodes().find((node) => node.props?.role === "status");
+    assert.match(text(status), /Waiting for chat history before sending/);
+    assert.equal(status.props.className, undefined);
     f.voiceSubmissions[0].reject(new Error(reason));
     await f.flush();
     assert.equal(f.voiceSubmissions.length, 1);

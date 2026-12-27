@@ -269,10 +269,10 @@ export function ChatHistorySyncRuntime() {
       void tick();
     };
     window.addEventListener("online", online);
-    const visibility = () => {
+    const visibility = async () => {
       if (document.visibilityState !== "hidden") {
-        void readOnlyRefresh();
         online();
+        await readOnlyRefresh();
       }
     };
     document.addEventListener("visibilitychange", visibility);
@@ -281,8 +281,8 @@ export function ChatHistorySyncRuntime() {
       if (!ownerId || lifetime.signal.aborted) return;
       if (!lock) {
         event("other_tab");
-        await readOnlyRefresh();
-        if (lifetime.signal.aborted) return;
+        // Queue ownership before reading the cache. A slow read must never
+        // let the releasing writer requeue ahead of the requesting tab.
         // Wait for the current writer to release ownership. Never steal its
         // lock or make this tab writable before initialization completes.
         const waiting = navigator.locks.request(
@@ -291,6 +291,7 @@ export function ChatHistorySyncRuntime() {
           acquire,
         );
         if (document.hasFocus()) requestWriter();
+        void readOnlyRefresh();
         return waiting;
       }
       event("connecting");

@@ -2850,8 +2850,10 @@ function KovaGPT() {
     // same durable history boundary as typed Send before submitting the turn.
     if (!userKey) throw new Error("voice_turn_cancelled");
     if (!canSendChatHistory(userKey)) {
-      const ready = await waitForChatHistoryWriter(userKey);
+      events?.onHistoryWait?.(true);
+      const ready = await waitForChatHistoryWriter(userKey, 3000);
       if (!isCurrent()) throw cancelled();
+      events?.onHistoryWait?.(false);
       if (!ready) throw new Error("voice_history_unavailable_before_send");
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
       if (!isCurrent() || inFlightRef.current || nextPromptRef.current) throw cancelled();

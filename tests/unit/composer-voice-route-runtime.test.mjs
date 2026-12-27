@@ -753,18 +753,26 @@ test("Voice opens immediately but waits for the durable writer before sending", 
   assert.equal(f.state.items.length, 0);
   assert.equal(f.state.sends.length, 0);
   const writer = deferred();
-  f.context.waitForChatHistoryWriter = () => writer.promise;
+  f.context.waitForChatHistoryWriter = (_owner, timeout) => {
+    assert.equal(timeout, 3000);
+    return writer.promise;
+  };
   f.state.turn = {
     ownerId: "owner-a",
     chatId: "chat-a",
     messageId: "reply-a",
     content: "Completed answer",
   };
-  const pending = f.context.submit("spoken turn", new AbortController().signal);
+  const waits = [];
+  const pending = f.context.submit("spoken turn", new AbortController().signal, true, {
+    onHistoryWait: (value) => waits.push(value),
+  });
+  assert.deepEqual(waits, [true]);
   assert.equal(f.state.sends.length, 0);
   f.context.historyReady = true;
   writer.resolve(true);
   const reply = await pending;
+  assert.deepEqual(waits, [true, false]);
   assert.equal(reply.messageId, "reply-a");
   assert.equal(f.state.sends.length, 1);
 });

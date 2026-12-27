@@ -27,7 +27,7 @@ export function chatHistoryIsBusy(ownerId: string) {
   return activity.get(ownerId)?.() ?? false;
 }
 
-export function waitForChatHistoryWriter(ownerId: string) {
+export function waitForChatHistoryWriter(ownerId: string, timeoutMs = 8000) {
   if (canSendChatHistory(ownerId)) return Promise.resolve(true);
   return new Promise<boolean>((resolve) => {
     const finish = (ready: boolean) => {
@@ -59,7 +59,7 @@ export function waitForChatHistoryWriter(ownerId: string) {
           new CustomEvent(CHAT_HISTORY_WRITER_REQUEST_EVENT, { detail: ownerId }),
         );
     };
-    const timeout = window.setTimeout(() => finish(false), 8000);
+    const timeout = window.setTimeout(() => finish(false), timeoutMs);
     const retry = window.setInterval(request, 500);
     window.addEventListener(CHAT_HISTORY_CHANGED_EVENT, changed);
     request();

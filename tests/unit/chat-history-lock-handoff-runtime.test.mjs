@@ -332,3 +332,15 @@ test("a failed writer can reopen on send without another retry ladder", async ()
   h.lifetime.abort();
   await owned;
 });
+
+test("a stalled cache read cannot delay a focused tab's writer request", async () => {
+  const h = harness();
+  h.context.readOnlyRefresh = () => new Promise(() => {});
+  const waiting = h.acquire(null);
+  await flush();
+  assert.equal(h.requests.length, 1);
+  assert.deepEqual(h.events, ["other_tab", "requested"]);
+  assert.equal(h.view.writable, false);
+  h.lifetime.abort();
+  await assert.rejects(waiting, { name: "AbortError" });
+});

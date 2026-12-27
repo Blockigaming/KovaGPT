@@ -21,6 +21,7 @@ export type VoiceSegmentEvent = {
 
 /** Live signals from the chat stream used to start speech early and cover real delays. */
 export type VoiceTurnEvents = {
+  onHistoryWait?: (waiting: boolean) => void;
   /** Bind spoken feedback to the exact assistant message, not to signed answer content. */
   onAcknowledgmentTarget?: (record: (text: string) => void) => void;
   /** A recorded opening the spoken answer starts with, when one fits the question. */

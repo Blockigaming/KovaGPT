@@ -331,10 +331,10 @@ test("inline Voice keeps the glow for the whole session and shows no Starting/sp
   const inline = dialog.slice(dialog.indexOf('mode === "voice" && autoStartVoice'));
   // Glow is gated only on error/idle, not on listening or speaking.
   assert.match(inline, /!error && \(startingVoice \|\| phase !== "idle"\)/u);
-  // Status remains announced but is visually hidden unless it is an error.
+  // Status remains announced but is visually hidden except for errors and a blocked send.
   assert.match(
     inline,
-    /role="status" aria-live="polite" className=\{error \? undefined : "sr-only"\}/u,
+    /role="status"\s+aria-live="polite"\s+className=\{error \|\| historyPending \? undefined : "sr-only"\}/u,
   );
   assert.doesNotMatch(inline, />\s*Resume\s*</u);
   assert.match(inline, /aria-label="Resume Voice"/u);
