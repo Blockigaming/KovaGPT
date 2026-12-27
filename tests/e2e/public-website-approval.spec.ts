@@ -251,6 +251,8 @@ test("hosted checkout starts automatically and fails safely without configured p
 // These are raw browser captures used to review and update the intentional
 // signed-out design change. The normal visual suite still compares committed baselines.
 test("collect exact guest visual baselines for review", async ({ browser }, testInfo) => {
+  // Four isolated page loads and captures share this budget. Keep assertion deadlines unchanged.
+  test.setTimeout(120_000);
   const evidence = evidenceDirectory(testInfo.project.name);
   for (const [project, width, height] of [
     ["phone-390x844", 390, 844],
