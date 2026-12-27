@@ -238,18 +238,24 @@ for (const theme of ["light", "dark"] as const) {
             const geometry = await card.evaluate(async (el, zoom) => {
               if (!(el instanceof HTMLElement)) throw new Error("Missing quiz element");
               el.style.zoom = String(zoom);
-              // Edge can still report the previous 2x layout after a media switch.
-              // Verify the applied scale independently of all spacing assertions.
-              const frame = () =>
-                new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-              await frame();
-              await frame();
-              const deadline = performance.now() + 2000;
-              while (Math.abs(el.getBoundingClientRect().width - el.offsetWidth * zoom) > 1.1) {
-                if (performance.now() > deadline)
-                  throw new Error("Quiz zoom did not settle at " + zoom);
-                await frame();
+              // offsetWidth is rounded and may already reflect zoom in WebKit.
+              // Measure a known CSS length without changing the card's flow.
+              const probe = document.createElement("span");
+              probe.style.cssText =
+                "position:absolute;visibility:hidden;width:40px;height:0;padding:0;border:0";
+              el.append(probe);
+              try {
+                const deadline = performance.now() + 2000;
+                do {
+                  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+                  if (Math.abs(probe.getBoundingClientRect().width - 40 * zoom) < 0.5) break;
+                  if (performance.now() > deadline)
+                    throw new Error("Quiz zoom did not settle at " + zoom);
+                } while (true);
+              } finally {
+                probe.remove();
               }
+              await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
               const title = el.querySelector("h3")!.getBoundingClientRect();
               const question = el.querySelector("legend")!.getBoundingClientRect();
               return {
