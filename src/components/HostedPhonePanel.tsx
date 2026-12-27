@@ -5,7 +5,7 @@ import { useAuthProviders } from "@/hooks/useAuthProviders";
 import {
   beginHostedPhoneAssociation,
   finishHostedPhoneAssociation,
-  hostedPhoneEnabled,
+  hostedPhoneAssociationEnabled,
   normalizeHostedPhone,
 } from "@/lib/hosted-phone-auth";
 
@@ -21,7 +21,7 @@ export function HostedPhonePanel() {
   const [success, setSuccess] = useState(false);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
-  if (!hostedPhoneEnabled(providers)) return null;
+  if (!hostedPhoneAssociationEnabled(providers)) return null;
 
   async function submit() {
     if (pending.current) return;

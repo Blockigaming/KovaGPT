@@ -29,6 +29,7 @@ const session = {
 function fixture({
   mode = "supabase",
   enabled = true,
+  association = false,
   captchaConfigured = true,
   resultUser = user,
   current = session,
@@ -74,7 +75,10 @@ function fixture({
   };
   vm.runInNewContext(compiled, {
     exports,
-    TEST_ENV: { VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED: String(enabled) },
+    TEST_ENV: {
+      VITE_KOVA_STAGING_PHONE_ASSOCIATION: String(association),
+      VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED: String(enabled),
+    },
     Date,
     AbortSignal,
     Error,
@@ -184,4 +188,28 @@ test("staging image accepts the explicit phone capability flag but defaults rema
   assert.match(staging, /vars\.KOVA_STAGING_CAPTCHA_SITE_KEY/);
   assert.match(docker, /Phone auth requires a configured CAPTCHA sitekey/);
   assert.doesNotMatch(production, /KOVA_STAGING_PHONE_AUTH_ENABLED/);
+});
+
+test("rehearsal permits verified phone linking without enabling phone login", () => {
+  const provider = { resolved: true, phone: true };
+  const options = { enabled: false, association: true };
+  const { api } = fixture(options);
+  assert.equal(api.hostedPhoneAssociationEnabled(provider), true);
+  assert.equal(api.hostedPhoneEnabled(provider), false);
+  assert.equal(api.hostedPhoneAssociationEnabled({ ...provider, resolved: false }), false);
+  assert.equal(api.hostedPhoneAssociationEnabled({ ...provider, phone: false }), false);
+  for (const override of [{ association: false }, { captchaConfigured: false }, { mode: "dual" }]) {
+    assert.equal(
+      fixture({ ...options, ...override }).api.hostedPhoneAssociationEnabled(provider),
+      false,
+    );
+  }
+  assert.match(
+    readFileSync("Dockerfile", "utf8"),
+    /^ARG VITE_KOVA_STAGING_PHONE_ASSOCIATION=false$/mu,
+  );
+  assert.doesNotMatch(
+    readFileSync(".github/workflows/build-azure-production-candidate.yml", "utf8"),
+    /VITE_KOVA_STAGING_PHONE_ASSOCIATION/,
+  );
 });

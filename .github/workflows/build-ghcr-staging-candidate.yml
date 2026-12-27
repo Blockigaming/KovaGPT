@@ -66,6 +66,10 @@ jobs:
             exit 1
           fi
 
+          association=false
+          if [[ "$staging_project_ref" == oztdrjtdglkizlewnulh && -n "$VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY" ]]; then
+            association=true
+          fi
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           source_tree="$(git rev-parse 'HEAD^{tree}')"
           context="$RUNNER_TEMP/kova-staging-source"
@@ -82,6 +86,7 @@ jobs:
             --build-arg VITE_SUPABASE_URL="https://$staging_project_ref.supabase.co" \
             --build-arg VITE_SUPABASE_PUBLISHABLE_KEY \
             --build-arg VITE_KOVA_AUTH_MODE \
+            --build-arg VITE_KOVA_STAGING_PHONE_ASSOCIATION="$association" \
             --build-arg VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED \
             --build-arg VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY \
             --build-arg VITE_KOVA_AUTH_ORIGIN="" "$context"

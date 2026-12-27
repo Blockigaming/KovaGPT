@@ -15,6 +15,18 @@ export function hostedPhoneEnabled(provider: { resolved: boolean; phone?: boolea
   );
 }
 
+/** Permit enrollment rehearsal independently of the public sign-in option. */
+export function hostedPhoneAssociationEnabled(provider: { resolved: boolean; phone?: boolean }) {
+  return (
+    hostedPhoneEnabled(provider) ||
+    (import.meta.env.VITE_KOVA_STAGING_PHONE_ASSOCIATION === "true" &&
+      browserKovaAuthMode() === "supabase" &&
+      hostedCaptchaConfigured() &&
+      provider.resolved &&
+      provider.phone === true)
+  );
+}
+
 export function normalizeHostedPhone(value: string) {
   const normalized = value.trim().replace(/[\s().-]/gu, "");
   return /^\+[1-9]\d{7,14}$/u.test(normalized) ? normalized : "";
