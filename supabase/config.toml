@@ -4,3 +4,7 @@ project_id = "mfbycmbjygcfkrsuepxf"
 # The function is not an anonymous SMS relay. Do not configure the live hook before qualification.
 [functions.kova-send-sms]
 verify_jwt = false
+
+# Service-only relay after the server validates the hosted Supabase user and JWT.
+[functions.kova-hosted-verification]
+verify_jwt = true

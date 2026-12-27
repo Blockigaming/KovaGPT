@@ -5,6 +5,27 @@ const MAX_BODY = 16_384;
 const PHONE = /^\+?[1-9]\d{7,14}$/u;
 const CODE = /^\d{6,10}$/u;
 
+function normalizeDestination(value) {
+  return typeof value === "string" && PHONE.test(value) ? "+" + value.replace(/^\+/u, "") : "";
+}
+
+// Supabase Auth sends the intended recipient in sms.phone. While changing a
+// number, user.phone is the OLD number and user.new_phone is the pending one.
+// A pending change can coexist with an OTP login on the current number.
+function signedDestination(user, sms) {
+  const current = normalizeDestination(user?.phone);
+  const pending = normalizeDestination(user?.new_phone);
+  if ((user?.phone && !current) || (user?.new_phone && !pending)) return "";
+  const confirmed = current && user?.phone_confirmed_at ? current : "";
+  if (sms && Object.hasOwn(sms, "phone")) {
+    const recipient = normalizeDestination(sms.phone);
+    return recipient && (recipient === confirmed || recipient === pending) ? recipient : "";
+  }
+  // Older hook versions omit sms.phone. Never guess between two numbers.
+  if (pending && current && current !== pending) return "";
+  return pending || confirmed;
+}
+
 function json(status, message) {
   return new Response(message ? JSON.stringify({ error: { http_code: status, message } }) : "{}", {
     status,
@@ -92,7 +113,7 @@ export async function handleSmsHook(
     if (!valid) return json(401, "Invalid webhook.");
     const payload = JSON.parse(raw);
     const user = payload?.user;
-    const phone = user?.phone;
+    const to = signedDestination(user, payload?.sms);
     const otp = payload?.sms?.otp;
     // Do not turn the hosted phone provider into a path to unauthenticated,
     // phone-only accounts. Only previously email-verified accounts qualify.
@@ -100,13 +121,12 @@ export async function handleSmsHook(
       typeof user?.email !== "string" ||
       !user.email ||
       !user.email_confirmed_at ||
-      typeof phone !== "string" ||
-      !PHONE.test(phone) ||
+      user.is_anonymous === true ||
+      !to ||
       typeof otp !== "string" ||
       !CODE.test(otp)
     )
       return json(400, "SMS unavailable for this account.");
-    const to = phone.startsWith("+") ? phone : `+${phone}`;
     const admitted = await reserve(
       await hash(key, `request:${id}`),
       await hash(key, `destination:${to}`),
@@ -132,6 +152,7 @@ export async function handleSmsHook(
     if (
       receipt?.object !== "response" ||
       typeof receipt?.data?.message_id !== "string" ||
+      !receipt.data.message_id.trim() ||
       receipt?.data?.delivery?.status !== "queued"
     )
       return json(503, "SMS delivery could not be requested.");

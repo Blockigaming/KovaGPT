@@ -7,6 +7,9 @@ import { fingerprintDist } from "./candidate-dist-fingerprint.mjs";
 const sourceRoot = process.cwd();
 const host = process.env.KOVA_AUTH_VISUAL_HOST || "127.0.0.1";
 const port = process.env.KOVA_AUTH_VISUAL_PORT || "8081";
+if (host !== "127.0.0.1" || port !== "8081") {
+  throw new Error("The isolated authentication fixture must use http://127.0.0.1:8081.");
+}
 const fixtureRoot = await mkdtemp(join(tmpdir(), "kova-auth-visual-"));
 const candidateDist = join(sourceRoot, "dist");
 const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
@@ -54,6 +57,8 @@ const childEnvironment = Object.fromEntries(
 childEnvironment.KOVA_BROWSER_PREVIEW = "node";
 childEnvironment.VITE_SUPABASE_URL = `http://${host}:${port}`;
 childEnvironment.VITE_SUPABASE_PUBLISHABLE_KEY = "auth-visual-public-key";
+childEnvironment.VITE_KOVA_AUTH_MODE = "supabase";
+childEnvironment.VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY = "kova-local-auth-visual-only";
 childEnvironment.VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED = "true";
 
 let activeChild;

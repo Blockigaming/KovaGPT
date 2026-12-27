@@ -64,3 +64,29 @@ export function safeRelativeRedirect(candidate, baseOrigin, blockedPrefix = "/~o
     return "/";
   }
 }
+
+// This staged opt-in cannot be activated by a request header, user metadata or browser flags.
+// Use the same project boundary for the server, MCP and the Supabase browser client.
+export function hostedVerificationProject(url) {
+  return typeof url === "string" && /^https:\/\/oztdrjtdglkizlewnulh\.supabase\.co\/?$/u.test(url);
+}
+
+export async function hostedSessionAllowed(admin, userId, claims) {
+  if (
+    !claims ||
+    claims.sub !== userId ||
+    typeof claims.session_id !== "string" ||
+    !claims.session_id ||
+    Object.hasOwn(claims, "kova_auth")
+  )
+    return false;
+  const { data, error } = await admin.rpc("kova_hosted_verification", {
+    p_user: userId,
+    p_session: claims.session_id,
+    p_action: "allowed",
+    p_input: {},
+  });
+  if (error || data?.ok !== true || typeof data.allowed !== "boolean")
+    throw new Error("verification_unavailable");
+  return data.allowed;
+}

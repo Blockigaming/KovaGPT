@@ -89,7 +89,14 @@ export function reactFixture(path, select, options = {}) {
   };
   const modules = {
     react,
+    "@/components/auth/HostedVerification": {
+      HostedVerificationDialog: "hosted-challenge",
+      HostedVerificationPanel: "hosted-panel",
+    },
+    "@/lib/hosted-verification": { hostedVerificationAvailable: () => false },
     // Authentication fixtures without a configured widget retain the existing provider contract.
+    "@/components/auth/HostedPhoneSignIn": { HostedPhoneSignIn: "phone-sign-in" },
+    "@/lib/hosted-phone-auth": { hostedPhoneEnabled: () => false },
     "@/components/auth/useHostedAuthCaptcha": { useHostedAuthCaptcha: () => captchaNotConfigured },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "@/lib/public-model-launch.mjs": publicModelLaunch,

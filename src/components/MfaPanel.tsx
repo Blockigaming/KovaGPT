@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { HostedVerificationPanel } from "@/components/auth/HostedVerification";
+import { hostedVerificationAvailable } from "@/lib/hosted-verification";
 import { HostedPhonePanel } from "@/components/HostedPhonePanel";
 import { PasskeyPanel } from "@/components/PasskeyPanel";
 import { KovaPasswordPanel } from "@/components/KovaPasswordPanel";
@@ -390,6 +392,9 @@ export function MfaPanel() {
       {!useKovaAuth ? <HostedGitHubLinkPanel /> : null}
       {!useKovaAuth ? <PasskeyPanel /> : null}
       {!useKovaAuth ? <HostedPhonePanel /> : null}
+      {!useKovaAuth && legacyOwnerId && hostedVerificationAvailable() ? (
+        <HostedVerificationPanel key={legacyOwnerId} ownerId={legacyOwnerId} />
+      ) : null}
       {useKovaAuth ? <KovaPasskeyPanel /> : null}
       {useKovaAuth ? <KovaPasswordPanel /> : null}
       <div className="rounded-2xl border border-border bg-card/60 backdrop-blur-sm p-5">

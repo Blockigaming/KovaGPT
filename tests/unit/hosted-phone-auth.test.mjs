@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
+import { reactFixture } from "../helpers/kova-react-fixture.mjs";
 
 const compiled = ts.transpileModule(
   readFileSync("src/lib/hosted-phone-auth.ts", "utf8").replaceAll("import.meta.env", "TEST_ENV"),
@@ -35,22 +36,27 @@ function fixture({
   current = session,
   fresh = true,
   aal = "aal2",
-  verifiedUser = user,
+  verifiedUser = { ...user, phone: "", phone_confirmed_at: null },
+  method = "password",
+  sub = user.id,
+  switchOnVerify = false,
+  pendingNumber = number.slice(1),
 } = {}) {
   const events = [];
   const exports = {};
-  const state = { current };
+  const state = { current, verifiedUser };
   const context = {
     assertCurrent: () => {
       if (mode !== "supabase") throw new Error("invalid_mode");
     },
     auth: {
       getSession: async () => ({ data: { session: state.current }, error: null }),
-      getUser: async () => ({ data: { user: verifiedUser }, error: null }),
+      getUser: async () => ({ data: { user: state.verifiedUser }, error: null }),
       getClaims: async () => ({
         data: {
           claims: {
-            amr: [{ method: "password", timestamp: Date.now() / 1000 - (fresh ? 10 : 700) }],
+            sub,
+            amr: [{ method, timestamp: Date.now() / 1000 - (fresh ? 10 : 700) }],
             aal,
           },
         },
@@ -65,12 +71,14 @@ function fixture({
     },
     verifyOtp: async (params) => {
       events.push(["verify", params]);
+      if (switchOnVerify) state.current = session;
       return { data: { user: resultUser, session: { ...session, user: resultUser } }, error: null };
     },
     setSession: async () => ({ data: { session }, error: null }),
     updateUser: async (params) => {
       events.push(["update", params]);
-      return { error: null };
+      state.verifiedUser = { ...state.verifiedUser, new_phone: pendingNumber };
+      return { data: { user: state.verifiedUser }, error: null };
     },
   };
   vm.runInNewContext(compiled, {
@@ -153,7 +161,46 @@ test("phone sign-in uses provider verification and adopts only an email-verified
   assert.equal(unverified.events.length, 1);
   const signedIn = fixture();
   await assert.rejects(signedIn.api.verifyHostedPhoneCode(number, "123456", signal()));
-  assert.equal(signedIn.events.length, 1);
+  await assert.rejects(
+    signedIn.api.requestHostedPhoneCode(number, signal(), "captcha"),
+    /active_session/,
+  );
+  assert.equal(signedIn.events.length, 0);
+  const switched = fixture({ current: null, switchOnVerify: true });
+  await assert.rejects(
+    switched.api.verifyHostedPhoneCode(number, "123456", signal()),
+    /active_session/,
+  );
+  assert.equal(switched.events.length, 1);
+});
+
+test("sign-in requires a matching confirmed phone on an existing non-anonymous account", async () => {
+  for (const rejected of [
+    { phone_confirmed_at: null },
+    { phone: "15550109999" },
+    { is_anonymous: true },
+  ]) {
+    const f = fixture({ current: null, resultUser: { ...user, ...rejected } });
+    await assert.rejects(
+      f.api.verifyHostedPhoneCode(number, "123456", signal()),
+      /phone_verification_failed/,
+    );
+    assert.deepEqual(
+      f.events.map(([name]) => name),
+      ["verify"],
+    );
+  }
+  const f = fixture({ current: null, enabled: false, association: true });
+  await assert.rejects(
+    f.api.requestHostedPhoneCode(number, signal(), "captcha"),
+    /phone_unavailable/,
+  );
+  await assert.rejects(
+    f.api.verifyHostedPhoneCode(number, "123456", signal()),
+    /phone_unavailable/,
+  );
+  await assert.rejects(f.api.requestHostedPhoneCode("", signal(), "captcha"), /invalid_phone/);
+  assert.equal(f.events.length, 0);
 });
 
 test("association needs fresh auth and existing MFA; verify uses phone_change and is bound to the original owner and token", async () => {
@@ -163,9 +210,15 @@ test("association needs fresh auth and existing MFA; verify uses phone_change an
   assert.equal(f.events[0][1].phone, number);
   await f.api.finishHostedPhoneAssociation(association, "123456", signal());
   assert.equal(f.events[1][1].type, "phone_change");
-  f.state.current = { ...session, access_token: "changed" };
+  assert.deepEqual(Object.keys(association).sort(), ["ownerId", "phone"]);
+  assert.equal(Object.isFrozen(association), true);
   await assert.rejects(f.api.finishHostedPhoneAssociation(association, "123456", signal()));
   assert.equal(f.events.length, 2);
+  const switched = fixture();
+  const request = await switched.api.beginHostedPhoneAssociation(number, signal());
+  switched.state.current = { ...session, access_token: "changed" };
+  await assert.rejects(switched.api.finishHostedPhoneAssociation(request, "123456", signal()));
+  assert.equal(switched.events.length, 1);
   const stale = fixture({ fresh: false });
   await assert.rejects(stale.api.beginHostedPhoneAssociation(number, signal()));
   assert.equal(stale.events.length, 0);
@@ -212,4 +265,118 @@ test("rehearsal permits verified phone linking without enabling phone login", ()
     readFileSync(".github/workflows/build-azure-production-candidate.yml", "utf8"),
     /VITE_KOVA_STAGING_PHONE_ASSOCIATION/,
   );
+});
+
+test("association rejects an existing link, stale phone_change targets and invalid sign-in proof", async () => {
+  const linked = fixture({ verifiedUser: user });
+  await assert.rejects(
+    linked.api.beginHostedPhoneAssociation(number, signal()),
+    /phone_already_linked/,
+  );
+  assert.equal(linked.events.length, 0);
+  for (const params of [{ method: "anonymous" }, { method: "recovery" }, { sub: "other" }]) {
+    const f = fixture(params);
+    await assert.rejects(
+      f.api.beginHostedPhoneAssociation(number, signal()),
+      /fresh_sign_in_required/,
+    );
+    assert.equal(f.events.length, 0);
+  }
+  for (const pendingNumber of [null, "15550109999"]) {
+    const f = fixture({ pendingNumber });
+    await assert.rejects(
+      f.api.beginHostedPhoneAssociation(number, signal()),
+      /phone_association_failed/,
+    );
+  }
+  const f = fixture();
+  const request = await f.api.beginHostedPhoneAssociation(number, signal());
+  f.state.verifiedUser.new_phone = "15550109999";
+  await assert.rejects(
+    f.api.finishHostedPhoneAssociation(request, "123456", signal()),
+    /fresh_sign_in_required/,
+  );
+  assert.equal(f.events.length, 1);
+});
+
+test("settings link the verified number without promising disabled phone login", async () => {
+  const f = fixture({ enabled: false, association: true });
+  const ui = reactFixture("src/components/HostedPhonePanel.tsx", (m) => m.HostedPhonePanel, {
+    globals: { AbortController },
+    modules: {
+      "@/hooks/useAuthProviders": { useAuthProviders: () => ({ resolved: true, phone: true }) },
+      "@/lib/hosted-phone-auth": f.api,
+    },
+  });
+  await ui.flush();
+  await ui.input("kova-link-phone-number", number);
+  ui.submit();
+  await ui.flush();
+  assert.match(ui.text(), /SMS verification code/);
+  await ui.input("kova-link-phone-code", "123456");
+  ui.submit();
+  await ui.flush();
+  assert.match(ui.text(), /Phone number verified/);
+  assert.doesNotMatch(ui.text(), /You can now sign in/);
+  assert.equal(f.events[1][1].type, "phone_change");
+  ui.unmount();
+});
+
+test("the sign-in screen requests CAPTCHA and adopts an SMS session only after entering a valid code", async () => {
+  const f = fixture({ current: null });
+  const redirects = [];
+  let requests = 0;
+  const ui = reactFixture(
+    "src/components/auth/HostedPhoneSignIn.tsx",
+    (m) => () => m.HostedPhoneSignIn({ onBack() {} }),
+    {
+      globals: {
+        AbortController,
+        setTimeout,
+        clearTimeout,
+        window: { location: { replace: (path) => redirects.push(path) } },
+      },
+      modules: {
+        "@/lib/hosted-phone-auth": f.api,
+        "@/lib/oauth-session": { getSafePostAuthRedirect: () => "/chat" },
+        "@/components/auth/useHostedAuthCaptcha": {
+          useHostedAuthCaptcha: () => ({
+            request: async () => {
+              requests++;
+              return "captcha";
+            },
+            challenge: null,
+          }),
+        },
+      },
+    },
+  );
+  try {
+    await ui.flush();
+    await ui.input("kova-phone-number", "+1 (555) 010-1234");
+    ui.submit();
+    await ui.flush();
+    assert.equal(requests, 1);
+    assert.equal(f.events[0][1].options.captchaToken, "captcha");
+    assert.equal(f.events[0][1].phone, number);
+    assert.match(ui.text(), /Resend in \d+s/);
+    await ui.input("kova-phone-code", "123");
+    ui.submit();
+    await ui.flush();
+    assert.equal(f.events.length, 1);
+    assert.deepEqual(redirects, []);
+    await ui.input("kova-phone-code", "123 456");
+    ui.submit();
+    await ui.flush();
+    assert.equal(requests, 1);
+    assert.deepEqual(
+      f.events.map(([name]) => name),
+      ["otp", "verify", "adopt"],
+    );
+    assert.equal(f.events[1][1].type, "sms");
+    assert.equal(f.events[1][1].token, "123456");
+    assert.deepEqual(redirects, ["/chat"]);
+  } finally {
+    ui.unmount();
+  }
 });

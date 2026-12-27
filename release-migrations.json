@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 236,
-  "latest": "20261226233000_kova_sms_delivery_budget.sql",
+  "count": 237,
+  "latest": "20261227005900_hosted_verification.sql",
   "migrations": [
     {
       "order": 1,
@@ -4916,6 +4916,31 @@
       "rls": ["kova_sms_delivery_reservations"],
       "policies": [],
       "indexes": []
+    },
+    {
+      "order": 237,
+      "filename": "20261227005900_hosted_verification.sql",
+      "timestamp": "20261227005900",
+      "sha256": "a1ad568d57106ade9eca56778b01eae5f7a76e1ba52f7f64e547bbf3a53e737b",
+      "tables": [
+        "kova_hosted_guard",
+        "kova_hosted_guard",
+        "kova_hosted_guard",
+        "kova_hosted_guard",
+        "kova_hosted_guard"
+      ],
+      "functions": [
+        "live_sessions",
+        "hosted_session_verified",
+        "kova_hosted_verification",
+        "hosted_check_request"
+      ],
+      "destructive": true,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": ["kova_hosted_session_guard"],
+      "indexes": ["hosted_challenge_approver", "hosted_action_window"]
     }
   ]
 }

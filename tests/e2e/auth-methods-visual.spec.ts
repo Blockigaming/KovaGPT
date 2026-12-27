@@ -1,28 +1,96 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { waitForKovaHydration } from "./hydration";
+
+const fixtureOrigin = "http://127.0.0.1:8081";
+const fixtureToken = "kova-local-challenge-token";
+type AuthRequest = { path: string; body: Record<string, unknown> };
+
+test.beforeEach(({ baseURL }) => {
+  expect(baseURL).toBe(fixtureOrigin);
+});
+
+async function installHostedFixture(page: Page, theme: "light" | "dark", phone: boolean) {
+  const requests: AuthRequest[] = [];
+  const unexpected: string[] = [];
+  await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+  await page.addInitScript(
+    ({ origin, mode, token }) => {
+      if (window.location.origin !== origin || window.top !== window) return;
+      localStorage.setItem("kova-theme-mode", mode);
+      // A manual button keeps the challenge pending until the test explicitly completes it.
+      let button: HTMLButtonElement | undefined;
+      Object.defineProperty(window, "turnstile", {
+        value: {
+          render(
+            element: HTMLElement,
+            options: { sitekey: string; callback: (token: string) => void },
+          ) {
+            if (options.sitekey !== "kova-local-auth-visual-only")
+              throw new Error("Unexpected CAPTCHA site key");
+            button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Complete local verification";
+            button.addEventListener("click", () => options.callback(token), { once: true });
+            element.replaceChildren(button);
+            return "local-widget";
+          },
+          remove() {
+            button?.remove();
+          },
+        },
+      });
+    },
+    { origin: fixtureOrigin, mode: theme, token: fixtureToken },
+  );
+
+  // Only the isolated preview's read-only assets reach the network. No OTP is sent.
+  await page.context().routeWebSocket("**/*", (socket) => socket.close());
+  await page.context().route("**/*", async (route) => {
+    const request = route.request();
+    const { origin, pathname: path } = new URL(request.url());
+    const method = request.method();
+    if (origin === fixtureOrigin) {
+      if (method === "GET" && path === "/auth/v1/settings")
+        return route.fulfill({
+          json: { external: { email: true, phone }, passkeys_enabled: false },
+        });
+      if (method === "POST" && (path === "/auth/v1/otp" || path === "/auth/v1/verify")) {
+        requests.push({ path, body: request.postDataJSON() });
+        if (path === "/auth/v1/otp") return route.fulfill({ json: {} });
+        return route.fulfill({
+          status: 403,
+          json: { code: "otp_expired", msg: "Synthetic expired code" },
+        });
+      }
+      if (!path.startsWith("/auth/v1/") && ["GET", "HEAD"].includes(method))
+        return route.continue();
+    }
+    if (path.startsWith("/auth/v1/") || !["GET", "HEAD"].includes(method))
+      unexpected.push(`${method} ${path}`);
+    return route.abort("blockedbyclient");
+  });
+  return { requests, unexpected };
+}
+
+async function completeChallenge(page: Page, requests: AuthRequest[]) {
+  const check = page.getByRole("region", { name: "Security check" });
+  await expect(check).toBeVisible();
+  await expect(check.getByRole("button", { name: "Cancel security check" })).toBeEnabled();
+  expect(requests).toHaveLength(0);
+  await check.getByRole("button", { name: "Complete local verification" }).click();
+  await expect(check).toHaveCount(0);
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests[0].path).toBe("/auth/v1/otp");
+  expect(requests[0].body).toMatchObject({ gotrue_meta_security: { captcha_token: fixtureToken } });
+}
 
 for (const theme of ["light", "dark"] as const) {
   test(`email code rejection and safe return to password (${theme})`, async ({ page }, info) => {
-    const requests: { path: string; body: Record<string, unknown> }[] = [];
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-    await page.addInitScript((mode) => localStorage.setItem("kova-theme-mode", mode), theme);
-    await page.route("**/auth/v1/**", async (route) => {
-      const path = new URL(route.request().url()).pathname;
-      if (path === "/auth/v1/settings")
-        return route.fulfill({ json: { external: { email: true }, passkeys_enabled: false } });
-      if (route.request().method() !== "POST") return route.abort("blockedbyclient");
-      if (path !== "/auth/v1/otp" && path !== "/auth/v1/verify")
-        return route.abort("blockedbyclient");
-      requests.push({ path, body: route.request().postDataJSON() });
-      if (path === "/auth/v1/otp") return route.fulfill({ json: {} });
-      return route.fulfill({
-        status: 403,
-        json: { code: "otp_expired", msg: "Synthetic expired code" },
-      });
-    });
+    const { requests, unexpected } = await installHostedFixture(page, theme, false);
     await page.goto("/auth?email=review%40example.invalid&mode=sign-in");
     await waitForKovaHydration(page);
     await page.getByRole("button", { name: "Email me a code or link", exact: true }).click();
+    await completeChallenge(page, requests);
     await expect(
       page.getByRole("heading", { name: "Check your email", exact: true }),
     ).toBeVisible();
@@ -59,32 +127,15 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "Use a different email", exact: true }).click();
     await expect(page.getByLabel("Email address", { exact: true })).toBeFocused();
     await expect(code).toHaveCount(0);
+    expect(requests).toHaveLength(2);
+    expect(JSON.stringify(requests[1].body)).not.toContain(fixtureToken);
+    expect(unexpected).toEqual([]);
   });
 }
 
 for (const theme of ["light", "dark"] as const) {
   test(`phone sign-in rejects invalid and expired OTPs (${theme})`, async ({ page }, info) => {
-    const requests: { path: string; body: Record<string, unknown> }[] = [];
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-    await page.addInitScript((mode) => localStorage.setItem("kova-theme-mode", mode), theme);
-    await page.route("**/auth/v1/**", async (route) => {
-      const path = new URL(route.request().url()).pathname;
-      if (path === "/auth/v1/settings")
-        return route.fulfill({
-          json: { external: { email: true, phone: true }, passkeys_enabled: false },
-        });
-      if (
-        route.request().method() !== "POST" ||
-        !["/auth/v1/otp", "/auth/v1/verify"].includes(path)
-      )
-        return route.abort("blockedbyclient");
-      requests.push({ path, body: route.request().postDataJSON() });
-      if (path === "/auth/v1/otp") return route.fulfill({ json: {} });
-      return route.fulfill({
-        status: 403,
-        json: { code: "otp_expired", msg: "Synthetic expired code" },
-      });
-    });
+    const { requests, unexpected } = await installHostedFixture(page, theme, true);
     await page.goto("/auth");
     await waitForKovaHydration(page);
     const dialog = page.getByRole("dialog", { name: "Log in to Kova", exact: true });
@@ -94,6 +145,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(send).toBeDisabled();
     await phone.fill("+1 555 010 1234");
     await send.click();
+    await completeChallenge(page, requests);
     const code = page.getByLabel("SMS verification code", { exact: true });
     const verify = page.getByRole("button", { name: "Verify and sign in", exact: true });
     await expect(code).toBeVisible();
@@ -101,7 +153,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(verify).toBeDisabled();
     await code.fill("123456");
     await verify.click();
-    await expect(page.getByRole("alert")).toContainText("That code could not be verified");
+    await expect(dialog.getByRole("alert")).toContainText("That code could not be verified");
     expect(requests.map(({ path }) => path)).toEqual(["/auth/v1/otp", "/auth/v1/verify"]);
     expect(requests[0].body).toMatchObject({
       phone: "+15550101234",
@@ -121,5 +173,8 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "Other sign-in methods", exact: true }).click();
     await expect(page.getByLabel("Email address", { exact: true })).toBeVisible();
     await expect(code).toHaveCount(0);
+    expect(requests).toHaveLength(2);
+    expect(JSON.stringify(requests[1].body)).not.toContain(fixtureToken);
+    expect(unexpected).toEqual([]);
   });
 }

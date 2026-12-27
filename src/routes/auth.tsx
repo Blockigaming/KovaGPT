@@ -9,6 +9,8 @@ import { GoogleIcon } from "@/components/auth/GoogleIcon";
 import { AppleSignInButton } from "@/components/auth/AppleSignInButton";
 import { NovaLogo } from "@/components/NovaLogo";
 import { ForgotPasswordDialog } from "@/components/auth/ForgotPasswordDialog";
+import { HostedPhoneSignIn } from "@/components/auth/HostedPhoneSignIn";
+import { hostedPhoneEnabled } from "@/lib/hosted-phone-auth";
 import { useHostedAuthCaptcha } from "@/components/auth/useHostedAuthCaptcha";
 import { resolveLegacyAuthContext, supabase } from "@/integrations/supabase/client";
 import {
@@ -135,6 +137,7 @@ function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [githubLoading, setGithubLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState<"google" | "existing" | null>(null);
+  const [phoneOpen, setPhoneOpen] = useState(false);
   const [passkeySupported, setPasskeySupported] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
@@ -266,8 +269,9 @@ function AuthPage() {
 
   const showPasskey =
     !isSignUp && passkeySupported && (useKovaAuth || (providers.resolved && providers.passkeys));
+  const showPhone = !isSignUp && providers.phone === true && hostedPhoneEnabled(providers);
   const hasAlternativeSignIn =
-    googleAvailable || existingGoogleAvailable || githubAvailable || showPasskey;
+    googleAvailable || existingGoogleAvailable || githubAvailable || showPasskey || showPhone;
   const emailValid = isValidEmail(email);
   const hasMfaChallenge = Boolean(mfaChallengeToken) || search.googleMfa === true;
   const showEmailError = editingEmail && emailTouched && !emailValid;
@@ -559,7 +563,11 @@ function AuthPage() {
       } else {
         const context = await resolveLegacyAuthContext();
         context.assertCurrent();
-        const { data, error } = await context.auth.signInWithPasskey();
+        const captchaToken = captcha.required ? await captcha.request() : undefined;
+        context.assertCurrent();
+        const { data, error } = captchaToken
+          ? await context.auth.signInWithPasskey({ options: { captchaToken } })
+          : await context.auth.signInWithPasskey();
         context.assertCurrent();
         if (error || !data.session) throw new Error("hosted_passkey_not_verified");
       }
@@ -670,6 +678,16 @@ function AuthPage() {
     }
   };
 
+  if (phoneOpen && showPhone && !hasMfaChallenge && !magicSent)
+    return (
+      <main
+        id="main-content"
+        className="mx-auto flex min-h-screen max-w-[400px] flex-col justify-center gap-5 px-4"
+      >
+        <h1 className="text-center text-3xl font-medium">Log in with your phone</h1>
+        <HostedPhoneSignIn onBack={() => setPhoneOpen(false)} />
+      </main>
+    );
   return (
     <div
       data-ui-reference="chatgpt-auth-form"
@@ -761,6 +779,20 @@ function AuthPage() {
               >
                 <img src={githubLogo} alt="" aria-hidden="true" className="h-5 w-5 dark:invert" />
                 {githubLoading ? "Connecting to GitHub…" : "Continue with GitHub"}
+              </Button>
+            )}
+            {showPhone && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loading || githubLoading}
+                onClick={() => {
+                  setPassword("");
+                  setPhoneOpen(true);
+                }}
+                className="h-12 w-full rounded-full text-base"
+              >
+                Continue with phone
               </Button>
             )}
             {showPasskey && (

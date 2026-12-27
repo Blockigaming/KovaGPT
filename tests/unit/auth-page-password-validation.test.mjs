@@ -31,6 +31,8 @@ function fixture() {
     challenge: null,
   };
   const modules = {
+    "@/components/auth/HostedPhoneSignIn": { HostedPhoneSignIn: "phone-sign-in" },
+    "@/lib/hosted-phone-auth": { hostedPhoneEnabled: () => false },
     "@/components/auth/useHostedAuthCaptcha": { useHostedAuthCaptcha: () => captchaNotConfigured },
     "@/lib/breached-password.mjs": { BREACHED_PASSWORD_MESSAGE: "breached" },
     "@/lib/breached-password-client": {

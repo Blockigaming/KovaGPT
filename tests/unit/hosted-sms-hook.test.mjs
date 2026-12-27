@@ -8,7 +8,12 @@ const key = Buffer.alloc(32, 7);
 const secret = "v1,whsec_" + key.toString("base64");
 const now = 1800000000000;
 const payload = {
-  user: { email: "review@example.invalid", email_confirmed_at: "2026-01-01", phone: "15550101234" },
+  user: {
+    email: "review@example.invalid",
+    email_confirmed_at: "2026-01-01",
+    phone: "15550101234",
+    phone_confirmed_at: "2026-01-01",
+  },
   sms: { otp: "123456" },
 };
 function request({
@@ -133,4 +138,59 @@ test("phone sign-in remains deployment-gated and does not create users or replac
   assert.match(browser, /persistSession: false/);
   assert.match(browser, /adoptLegacyAuthSession/);
   assert.match(browser, /email_confirmed_at/);
+});
+
+test("signed SMS targets the requested linked or pending number, including first association", async () => {
+  const old = "15550101234";
+  const next = "15550109876";
+  for (const [current, target, expected] of [
+    [null, next, next],
+    ["", undefined, next],
+    [old, "+" + next, next],
+    [old, old, old],
+  ]) {
+    const f = fixture();
+    const data = {
+      user: {
+        ...payload.user,
+        phone: current,
+        phone_confirmed_at: current ? "2026-01-01" : null,
+        new_phone: next,
+      },
+      sms: { ...payload.sms, phone: target },
+    };
+    assert.equal((await handleSmsHook(request({ data }), f.config)).status, 200);
+    assert.equal(f.outbound.length, 1);
+    assert.equal(JSON.parse(f.outbound[0].options.body).to, "+" + expected);
+    assert.equal(
+      f.reservations[0][1],
+      createHmac("sha256", key)
+        .update("destination:+" + expected)
+        .digest("hex"),
+    );
+  }
+});
+
+test("ambiguous, unverified, malformed or metadata-only destinations never send or reserve quota", async () => {
+  const f = fixture();
+  const changing = { ...payload.user, new_phone: "15550109876" };
+  for (const data of [
+    { ...payload, user: changing },
+    { ...payload, user: changing, sms: { ...payload.sms, phone: "15550101111" } },
+    { ...payload, user: changing, sms: { ...payload.sms, phone: "invalid" } },
+    { ...payload, user: { ...payload.user, phone_confirmed_at: null } },
+    { ...payload, user: { ...payload.user, is_anonymous: true } },
+    {
+      ...payload,
+      user: { ...payload.user, phone: null, user_metadata: { new_phone: "15550109876" } },
+    },
+    { ...payload, user: { ...payload.user, new_phone: "invalid" } },
+    {
+      ...payload,
+      user: { ...payload.user, phone: null, new_phone: "15550109876", email_confirmed_at: null },
+    },
+  ])
+    assert.equal((await handleSmsHook(request({ data }), f.config)).status, 400);
+  assert.equal(f.outbound.length, 0);
+  assert.equal(f.reservations.length, 0);
 });

@@ -6,6 +6,7 @@ import {
   beginHostedPhoneAssociation,
   finishHostedPhoneAssociation,
   hostedPhoneAssociationEnabled,
+  hostedPhoneEnabled,
   normalizeHostedPhone,
 } from "@/lib/hosted-phone-auth";
 
@@ -22,6 +23,7 @@ export function HostedPhonePanel() {
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
   if (!hostedPhoneAssociationEnabled(providers)) return null;
+  const signInAvailable = hostedPhoneEnabled(providers);
 
   async function submit() {
     if (pending.current) return;
@@ -46,10 +48,12 @@ export function HostedPhonePanel() {
         setAssociation(next);
         setCode("");
       }
-    } catch {
+    } catch (error) {
       if (!controller.signal.aborted)
         setMessage(
-          "Could not link the number. Sign in again, check the code or try another method.",
+          error instanceof Error && error.message === "phone_already_linked"
+            ? "That phone number is already verified on this account."
+            : "Could not link the number. Sign in again, check the code or try another method.",
         );
     } finally {
       if (!controller.signal.aborted) setBusy(false);
@@ -59,10 +63,12 @@ export function HostedPhonePanel() {
 
   return (
     <section className="rounded-2xl border border-border bg-card/60 p-5 space-y-3">
-      <h3 className="text-sm font-semibold">Phone sign-in</h3>
+      <h3 className="text-sm font-semibold">
+        {signInAvailable ? "Phone sign-in" : "Verify phone number"}
+      </h3>
       <p className="text-xs text-muted-foreground">
-        Link or change the phone number used to sign in to this account. A recent sign-in and SMS
-        verification are required.
+        Link or change the phone number on this account. A recent sign-in and SMS verification are
+        required.
       </p>
       <form
         className="space-y-3"
@@ -137,7 +143,7 @@ export function HostedPhonePanel() {
       )}
       {success && (
         <p role="status" className="text-sm">
-          Phone number verified. You can now sign in with it.
+          Phone number verified.{signInAvailable && " You can now sign in with it."}
         </p>
       )}
     </section>

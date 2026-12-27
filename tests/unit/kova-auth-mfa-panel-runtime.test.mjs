@@ -78,6 +78,11 @@ function fixture(options = {}) {
   };
   const modules = {
     react,
+    "@/components/auth/HostedVerification": {
+      HostedVerificationDialog: "hosted-challenge",
+      HostedVerificationPanel: "hosted-panel",
+    },
+    "@/lib/hosted-verification": { hostedVerificationAvailable: () => false },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "lucide-react": {},
     "@/components/ui/button": { Button: "button" },

@@ -14,14 +14,11 @@ links, OAuth, password reset and authenticator verification remain available.
   reports support and the browser supports WebAuthn. Verify registration and
   sign-in using real authenticators across supported platforms on staging,
   including cancellation, incorrect credentials and MFA policy.
-- Hosted recovery codes and trusted-device approval are not implemented by
-  this change. Do not expose fake method choices or treat notification
-  delivery as authentication. The existing owned-auth recovery implementation
-  is separate and cannot safely be enabled through an authentication-authority
-  cutover without the gates in `docs/kova-owned-auth.md`. Device approval
-  requires a short-lived single-use server challenge, a previously trusted
-  authenticated device, explicit user approval, binding to the requesting
-  login, revocation, replay prevention, rate limits and audit events.
+- Supabase remains the only identity provider. The opt-in KovaGPT check runs
+  after Supabase sign-in and any native MFA. Its eight one-use recovery codes,
+  trusted sessions and optional SMS challenges grant access to this app only.
+  None of these can recover a lost native Supabase authenticator or raise the
+  provider assurance level. Enroll a backup authenticator for native recovery.
 - Run existing CI checks without reducing coverage and verify these changes
   on staging before requesting production release. Coordinate with other
   pending auth route changes before merging.
@@ -51,5 +48,32 @@ activating it. No paid subscription or auto-recharge is authorized.
   verified email is mandatory. Do not enable phone-only account creation.
 - Supabase phone MFA is a separate paid add-on (not authorized). Phone login is
   a primary factor, never a substitute for a verified existing MFA factor.
-  Recovery codes, device approval and free phone MFA need a reviewed owned-auth
-  implementation and migration, not a bypass of the hosted AAL2 gate.
+
+## Staging sign-in verification
+
+The additional check is scoped to the Supabase staging project in
+`hostedVerificationProject`. Deploy the migration and service-only
+`kova-hosted-verification` Edge Function together before the web candidate.
+The existing signed hook and the function share one Contiguity quota.
+No self-hosted auth service or new login authority is involved.
+
+- With a recently authenticated session, link and verify a phone before
+  opting into the check if SMS should be available. Enabling it trusts that
+  Supabase session. Save the eight recovery codes before closing settings.
+  Only their digests persist. Regeneration invalidates the previous set.
+- Test sign-in in a separate browser. For device approval, open Security
+  on the trusted device, refresh requests, and match the six digits displayed
+  by the requesting browser. Then check approval on that browser. Requests
+  expire after two minutes. Signing out removes trust for that session.
+- SMS verification only works with an unchanged, previously confirmed number
+  and an independent first sign-in method. Generic OTP sign-ins never get
+  another SMS as proof. A provider queue response is insufficient for login.
+- Test recovery, reuse, expiry, changing account, denial and revocation.
+  Recovered sessions cannot trust new devices or change this protection.
+  Keep another trusted session or a verified phone available for management.
+- Verify API and MCP checks, restrictive RLS, and the chained PostgREST
+  guard with the exact deployed candidate. An app approval only authorizes
+  the verified Supabase user and session. Supabase itself continues to
+  control native Auth endpoints and account management.
+- Staging only. A production rollout requires its own review and explicit
+  approval, including delivery eligibility, old clients and live channels.

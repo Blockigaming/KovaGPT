@@ -14,7 +14,7 @@ const session = (id) => ({ access_token: `${id}-token`, user: { id } });
 
 function fixture(
   initialSession = session("first-owner"),
-  { returningOAuth = false, mfa = false } = {},
+  { returningOAuth = false, mfa = false, verification } = {},
 ) {
   const calls = [],
     timers = new Map();
@@ -100,6 +100,10 @@ function fixture(
     },
     "@/components/auth/AuthDialog": {},
     "@/components/auth/MfaChallengeDialog": { MfaChallengeDialog: "mfa-dialog" },
+    "@/lib/hosted-verification": {
+      hostedVerificationAvailable: () => Boolean(verification),
+      hostedVerification: verification,
+    },
     "@/components/StreamingStatus": {},
     "@/components/LogoutConfirmDialog": {},
     "@/components/ui/dropdown-menu": {},
@@ -573,4 +577,33 @@ test("the native verification gate fences portal interaction, cannot be dismisse
   await f.flush();
   f.unmount();
   assert.equal(modal.open, false, "unmount never leaves an orphaned top-layer modal");
+});
+
+test("hosted additional verification gates the Supabase session until a fresh status read", async () => {
+  let required = true;
+  const checks = [];
+  const f = fixture(undefined, {
+    verification: async (candidate, action) => {
+      checks.push([candidate.user.id, action]);
+      return { required };
+    },
+  });
+  f.render();
+  await f.flush();
+  assert.equal(f.tree.props.value.user, null);
+  assert.equal(f.tree.props.value.isLoaded, false);
+  const dialog = f.find("hosted-challenge");
+  assert.equal(dialog.props.open, true);
+  dialog.props.onVerified(dialog.props.session);
+  await f.flush();
+  assert.equal(f.tree.props.value.user, null);
+  required = false;
+  f.find("hosted-challenge").props.onVerified(dialog.props.session);
+  await f.flush();
+  assert.equal(f.tree.props.value.user.id, "first-owner");
+  assert.deepEqual(
+    checks,
+    Array.from({ length: 3 }, () => ["first-owner", "status"]),
+  );
+  f.unmount();
 });
