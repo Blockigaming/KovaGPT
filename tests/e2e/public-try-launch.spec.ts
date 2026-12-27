@@ -18,14 +18,15 @@ for (const [width, height] of [
   [1440, 900],
   [390, 844],
 ]) {
-  test(`public model directory and all configurations remain interactive at ${width}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height });
-    await page.goto("/modes");
-    await waitForKovaHydration(page);
-    await expect(page.locator(".models-card")).toHaveCount(8);
-    for (const model of CONSUMER_MODELS) {
+  // Isolate the eight long interactions so a failure keeps the other articles testable.
+  for (const model of CONSUMER_MODELS) {
+    test(`public model directory and all configurations remain interactive for ${model.label} at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/modes");
+      await waitForKovaHydration(page);
+      await expect(page.locator(".models-card")).toHaveCount(8);
       await page.locator(`.models-card [data-model-article="${model.id}"]`).click();
       await expect(page.locator(".models-reader")).toHaveAttribute("data-active-model", model.id);
       await expect(page.locator(".model-source")).toContainText("Powered by OpenAI");
@@ -149,8 +150,8 @@ for (const [width, height] of [
       await expect(stops.first()).toHaveAttribute("aria-pressed", "true");
       await page.getByRole("link", { name: "All models" }).click();
       await expect(page.locator(".models-card")).toHaveCount(8);
-    }
-  });
+    });
+  }
 }
 
 for (const scenario of [
