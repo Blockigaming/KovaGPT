@@ -81,10 +81,17 @@ function pointerActions(center, pointerType) {
           { type: "pointerDown", button: 0 },
           { type: "pause", duration: 90 },
           { type: "pointerUp", button: 0 },
-          // WebKit 319610 can defer finger lift until the next unpressed
-          // coordinate. End at the measured point, before a reset can lift at
-          // the origin. Updated WebKit ignores a move to the same coordinate.
-          ...(pointerType === "touch" ? [{ ...atTarget }] : []),
+          // WebKit 319610 can defer lift until the next unpressed move.
+          // A duplicate coordinate can be coalesced. Send a distinct point
+          // one pixel toward the origin, then settle back at the measured
+          // center before releasing the input source. Never press twice.
+          ...(pointerType === "touch"
+            ? [
+                { ...atTarget, x: center.x > 0 ? center.x - 1 : 1, duration: 50 },
+                { type: "pause", duration: 100 },
+                { ...atTarget },
+              ]
+            : []),
         ],
       },
     ],

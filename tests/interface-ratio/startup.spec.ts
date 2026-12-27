@@ -104,8 +104,8 @@ for (const theme of ["dark", "light"] as const) {
         await page.route("**/auth/v1/user", holdAccount);
         let first: HomeFrame | undefined;
         try {
-          // Firefox can defer DOMContentLoaded during a reload with a held
-          // account request. Inspect the pending shell before releasing it.
+          // On Firefox a reload can defer DOMContentLoaded until the intercepted
+          // account lookup finishes. Check the new document's hydrated shell first.
           if (visit === "reload") await page.reload({ waitUntil: "commit" });
           else await page.goto("/", { waitUntil: "commit" });
           await waitForKovaHydration(page);
@@ -164,7 +164,7 @@ for (const theme of ["dark", "light"] as const) {
             await page.screenshot({ path: info.outputPath("before-interactive.png") });
         } finally {
           release();
-          await page.unroute("**/auth/v1/user", holdAccount);
+          if (!page.isClosed()) await page.unroute("**/auth/v1/user", holdAccount);
         }
 
         await page.waitForLoadState("domcontentloaded");

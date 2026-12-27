@@ -40,6 +40,8 @@ for (const target of ["iPhone", "iPad"]) {
           { type: "pointerDown", button: 0 },
           { type: "pause", duration: 90 },
           { type: "pointerUp", button: 0 },
+          { ...move, x: 314, duration: 50 },
+          { type: "pause", duration: 100 },
           move,
         ],
       },

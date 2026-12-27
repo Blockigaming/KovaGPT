@@ -2633,11 +2633,11 @@ export function ChatInput({
                 className="spec400-selected-tool min-w-0"
                 disabled={isStreaming}
                 onPointerDown={(event) => {
-                  // Keep focus in the editor until click. A blur can replace this
-                  // inline control with its tray counterpart before pointer-up.
+                  // Blurring the draft can move this button before the click lands.
                   if (
                     event.button === 0 &&
-                    event.currentTarget.closest('[data-keyboard-open="true"]')
+                    (document.documentElement.hasAttribute("data-kova-keyboard") ||
+                      event.currentTarget.closest('[data-keyboard-open="true"]'))
                   )
                     event.preventDefault();
                 }}
