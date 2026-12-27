@@ -25,7 +25,13 @@ fi
 # an alternate official mirror is attempted only when that real install fails.
 # Avoid curl HEAD probes: they can reject valid APT endpoints on cloud runners.
 original_mirrors="$(cat /etc/apt/apt-mirrors.txt)"
-if timeout --signal=TERM --kill-after=10s 360s \
+# Installing all engines in one job downloads a larger native dependency set.
+# Let apt finish normally before invoking the lock-safe mirror fallback.
+first_attempt=360s
+if (( $# > 1 )); then
+  first_attempt=720s
+fi
+if timeout --signal=TERM --kill-after=10s "$first_attempt" \
     npx --no-install playwright install --with-deps "$@"; then
   exit 0
 fi

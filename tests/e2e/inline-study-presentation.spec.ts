@@ -236,11 +236,20 @@ for (const theme of ["light", "dark"] as const) {
           await page.emulateMedia({ forcedColors, reducedMotion });
           for (const scale of [1, 1.25, 1.5, 2]) {
             const geometry = await card.evaluate(async (el, zoom) => {
+              if (!(el instanceof HTMLElement)) throw new Error("Missing quiz element");
               el.style.zoom = String(zoom);
-              // Measure painted geometry after Gecko commits zoom and media changes.
-              await new Promise<void>((resolve) =>
-                requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-              );
+              // Edge can still report the previous 2x layout after a media switch.
+              // Verify the applied scale independently of all spacing assertions.
+              const frame = () =>
+                new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+              await frame();
+              await frame();
+              const deadline = performance.now() + 2000;
+              while (Math.abs(el.getBoundingClientRect().width - el.offsetWidth * zoom) > 1.1) {
+                if (performance.now() > deadline)
+                  throw new Error("Quiz zoom did not settle at " + zoom);
+                await frame();
+              }
               const title = el.querySelector("h3")!.getBoundingClientRect();
               const question = el.querySelector("legend")!.getBoundingClientRect();
               return {
