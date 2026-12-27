@@ -270,7 +270,7 @@ function ContactSupportPage() {
                     updateQuery(question);
                     focusSearch();
                   }}
-                  className="inline-flex items-center rounded-full px-2 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  className="inline-flex items-center rounded-full px-2 text-xs text-muted-foreground hover:text-foreground"
                 >
                   {question}
                 </button>
