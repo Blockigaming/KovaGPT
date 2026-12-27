@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { CONSUMER_MODELS } from "../../src/lib/consumer-model-selection.mjs";
+import { HOSTED_MODEL_MAP } from "../../src/lib/kova-foundation-models.mjs";
 import { waitForKovaHydration } from "./hydration";
 import { loopbackPreviewHeaders } from "../helpers/loopback-preview-headers.mjs";
 
@@ -75,7 +77,12 @@ async function checkHeader(page: Page, hover: boolean, forced: boolean) {
   }
 }
 
-async function openSupport(page: Page, theme: "light" | "dark", baseURL: string | undefined) {
+async function openPublicPage(
+  page: Page,
+  theme: "light" | "dark",
+  baseURL: string | undefined,
+  firstPath: string,
+) {
   await page.addInitScript((mode) => localStorage.setItem("kova-theme-mode", mode), theme);
   await page.route("**/*", async (route) => {
     const request = route.request();
@@ -96,13 +103,13 @@ async function openSupport(page: Page, theme: "light" | "dark", baseURL: string 
       .poll(() => page.evaluate(() => document.documentElement.classList.contains("dark")))
       .toBe(theme === "dark");
   };
-  await open("/contact-support");
+  await open(firstPath);
   return open;
 }
 
 for (const theme of ["light", "dark"] as const) {
   test("public hover and support interactions in " + theme, async ({ page }, info) => {
-    const open = await openSupport(page, theme, info.project.use.baseURL);
+    const open = await openPublicPage(page, theme, info.project.use.baseURL, "/contact-support");
     const hover = await page.evaluate(
       () => matchMedia("(hover: hover) and (pointer: fine)").matches,
     );
@@ -182,7 +189,7 @@ test.describe("entire catalog", () => {
   for (const theme of ["light", "dark"] as const) {
     test("public hover on every answer in " + theme, async ({ page }, info) => {
       test.setTimeout(900_000);
-      await openSupport(page, theme, info.project.use.baseURL);
+      await openPublicPage(page, theme, info.project.use.baseURL, "/contact-support");
       const topics = page.locator(".kova-support-topic");
       await expect(topics).toHaveCount(9);
       let total = 0;
@@ -231,3 +238,47 @@ test.describe("entire catalog", () => {
     });
   }
 });
+
+// This project runs the public pages across zoom, touch, landscape and forced-color profiles.
+for (const theme of ["light", "dark"] as const) {
+  test(
+    "public hover and support for interactive model articles in " + theme,
+    async ({ page }, info) => {
+      await openPublicPage(page, theme, info.project.use.baseURL, "/modes");
+      const reader = page.locator(".models-reader");
+      const viewport = page.viewportSize()!;
+      const mouse = await page.evaluate(
+        () => matchMedia("(hover: hover) and (pointer: fine)").matches,
+      );
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      for (const model of CONSUMER_MODELS) {
+        await page.evaluate((id) => {
+          window.location.hash = id;
+        }, model.id);
+        await expect(reader).toHaveAttribute("data-active-model", model.id);
+        await expect(reader.locator(".model-source code")).toHaveText(HOSTED_MODEL_MAP[model.id]);
+        await expect(reader.locator(".film-beat")).toHaveCount(3);
+        await expect(reader.locator(".film-final .film-signature")).toBeVisible();
+        const chart = reader.locator(".story-legend button").nth(1);
+        await chart.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
+        if (viewport.height < 480 || viewport.width < 300) {
+          // At extreme zoom, the sticky navigation can occupy the viewport center.
+          await chart.press("Enter");
+        } else if (info.project.use.hasTouch) {
+          await chart.tap();
+        } else {
+          if (mouse) await chart.hover();
+          await chart.click();
+        }
+        await expect(chart).toHaveAttribute("aria-pressed", "true");
+        await expect(reader.locator(".story-bar")).toHaveCount(
+          await reader.locator(".story-row").count(),
+        );
+        const overflow = await reader.evaluate((el) => el.scrollWidth - el.clientWidth);
+        expect(overflow, model.id + " horizontal overflow").toBeLessThanOrEqual(1);
+      }
+      expect(errors).toEqual([]);
+    },
+  );
+}

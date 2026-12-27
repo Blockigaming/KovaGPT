@@ -20,6 +20,10 @@ for (const [width, height] of [
       await expect(page.locator(".models-reader")).toHaveAttribute("data-active-model", model.id);
       await expect(page.locator(".model-source")).toContainText("Powered by OpenAI");
       await expect(page.locator(".model-source code")).toHaveText(HOSTED_MODEL_MAP[model.id]);
+      await expect(page.locator("[data-film-chapter]")).toHaveCount(6);
+      await expect(page.locator(".film-beat")).toHaveCount(3);
+      await expect(page.locator(".film-visual")).toBeVisible();
+      await expect(page.locator(".film-final .film-signature")).toBeVisible();
       const legend = page.getByRole("group", { name: "Chart series" });
       const rows = await page.locator(".story-row").count();
       expect(rows).toBeGreaterThan(1);
@@ -110,3 +114,47 @@ test("featured Xenon article opens from the archive and jumps to configuration",
   await page.getByRole("button", { name: "Try Xenon 6.2 ↓" }).click();
   await expect(page.locator("#model-config")).toBeFocused();
 });
+
+for (const [width, height] of [
+  [1440, 900],
+  [768, 1024],
+  [390, 844],
+]) {
+  for (const colorScheme of ["dark", "light"] as const) {
+    test(`model playback, manual scenes and ending at ${width}px in ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await page.goto("/modes#kova-xenon-6.2");
+      await waitForKovaHydration(page);
+      const rail = page.getByRole("navigation", { name: "Story controls" });
+      const player = rail.locator(".film-toggle");
+      await expect(player).toHaveText("Play story");
+      const origin = await page.evaluate(() => window.scrollY);
+      await player.click();
+      await expect(player).toHaveText("Pause");
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(origin + 5);
+      await page.keyboard.press("Escape");
+      await expect(player).toHaveText("Play story");
+      const scenes = page.getByRole("group", { name: "Story scenes" }).getByRole("button");
+      await expect(scenes).toHaveCount(3);
+      for (const index of [1, 2, 0]) {
+        await scenes.nth(index).click();
+        await expect(scenes.nth(index)).toHaveAttribute("aria-pressed", "true");
+        await expect(page.locator(".film-beat").nth(index)).toHaveAttribute("data-focus", "true");
+        await expect(page.locator(".film-stage")).toBeInViewport();
+      }
+      await page.locator(".models-jump").click();
+      await page
+        .locator(".models-effort-labels")
+        .getByRole("button", { name: "Ultra", exact: true })
+        .click();
+      await expect(
+        page.locator(".models-config-header .film-signature>g[data-active=true]"),
+      ).toHaveCount(6);
+      await page.locator(".film-final button").click();
+      await expect(page.locator(".models-reader-head")).toBeInViewport();
+    });
+  }
+}
