@@ -113,6 +113,7 @@ function AuthPage() {
   const useKovaAuth = browserKovaAuthEnabled();
   const providers = useAuthProviders();
   const captcha = useHostedAuthCaptcha();
+  const { cancel: cancelCaptcha } = captcha;
   const { isLoaded } = useUser();
   const authMode = browserKovaAuthMode();
   const githubAvailable =
@@ -195,7 +196,7 @@ function AuthPage() {
       // A pending request must not restore account feedback after leaving its context.
       feedback.active = false;
       feedback.revision += 1;
-      captcha.cancel();
+      cancelCaptcha();
       if (feedback.toastId !== undefined) toast.dismiss(feedback.toastId);
       feedback.toastId = undefined;
       feedback.field = undefined;
@@ -209,7 +210,7 @@ function AuthPage() {
     mfaChallengeToken,
     magicSent,
     forgotOpen,
-    captcha.cancel,
+    cancelCaptcha,
   ]);
 
   const clearAuthError = () => {

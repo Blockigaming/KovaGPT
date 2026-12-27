@@ -50,7 +50,8 @@ function currentTurnstile() {
 /** Load only on an explicitly requested hosted challenge, and never accept an unverified token. */
 export function loadHostedTurnstile(): Promise<Turnstile> {
   const current = currentTurnstile();
-  if (typeof current?.render === "function" && typeof current?.remove === "function") return Promise.resolve(current);
+  if (typeof current?.render === "function" && typeof current?.remove === "function")
+    return Promise.resolve(current);
   if (loading) return loading;
   loading = new Promise<Turnstile>((resolve, reject) => {
     const script = document.createElement("script");

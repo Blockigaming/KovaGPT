@@ -26,6 +26,7 @@ export function ForgotPasswordDialog({
 }) {
   const [email, setEmail] = useState("");
   const captcha = useHostedAuthCaptcha();
+  const { cancel: cancelCaptcha } = captcha;
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const operationRef = useRef(0);
@@ -35,12 +36,12 @@ export function ForgotPasswordDialog({
 
   const reset = useCallback(() => {
     operationRef.current += 1;
-    captcha.cancel();
+    cancelCaptcha();
     submittingRef.current = false;
     setEmail(initialEmail);
     setSent(false);
     setLoading(false);
-  }, [initialEmail, captcha.cancel]);
+  }, [initialEmail, cancelCaptcha]);
 
   useEffect(() => {
     reset();

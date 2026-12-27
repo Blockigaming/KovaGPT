@@ -62,6 +62,7 @@ export function AuthDialog({
   const [emailCode, setEmailCode] = useState("");
   const emailOperation = useRef(0);
   const captcha = useHostedAuthCaptcha();
+  const { cancel: cancelCaptcha } = captcha;
   const [loading, setLoading] = useState(false);
   const [loadingMethod, setLoadingMethod] = useState<
     "email" | "google" | "hosted-google" | "github" | "apple" | null
@@ -90,7 +91,7 @@ export function AuthDialog({
 
   useEffect(() => {
     emailOperation.current += 1;
-    captcha.cancel();
+    cancelCaptcha();
     if (!open) return;
     setMode(initialMode);
     setStep("identify");
@@ -99,7 +100,7 @@ export function AuthDialog({
     setEmailCode("");
     setEmailTouched(false);
     setCooldown(0);
-  }, [initialMode, open, captcha.cancel]);
+  }, [initialMode, open, cancelCaptcha]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -799,7 +800,7 @@ export function AuthDialog({
                 disabled={loading}
                 onClick={() => {
                   emailOperation.current += 1;
-                  captcha.cancel();
+                  cancelCaptcha();
                   setEmailCode("");
                   setMagicEmail("");
                   setStep("identify");
