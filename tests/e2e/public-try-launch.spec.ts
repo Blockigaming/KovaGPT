@@ -23,6 +23,18 @@ for (const [width, height] of [
       await expect(page.locator("[data-film-chapter]")).toHaveCount(6);
       await expect(page.locator(".film-beat")).toHaveCount(3);
       await expect(page.locator(".film-visual")).toBeVisible();
+      await expect(page.locator(".cinema-plate img")).toHaveCount(3);
+      const experiment = page.getByRole("group", { name: "Interactive example" });
+      const outcome = experiment.locator("output");
+      const initial = await outcome.textContent();
+      const adjust = experiment.locator('input[type="range"]');
+      if (await adjust.count()) {
+        await adjust.press("ArrowRight");
+      } else {
+        await experiment.getByRole("button").last().click();
+      }
+      await expect(outcome).not.toHaveText(initial!);
+
       await expect(page.locator(".film-final .film-signature")).toBeVisible();
       const legend = page.getByRole("group", { name: "Chart series" });
       const rows = await page.locator(".story-row").count();
@@ -110,7 +122,7 @@ test("featured Xenon article opens from the archive and jumps to configuration",
     "data-active-model",
     "kova-xenon-6.2",
   );
-  await expect(page.getByRole("heading", { name: "Trace one purchase" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Trace a single packet" })).toBeVisible();
   await page.getByRole("button", { name: "Try Xenon 6.2 ↓" }).click();
   await expect(page.locator("#model-config")).toBeFocused();
 });

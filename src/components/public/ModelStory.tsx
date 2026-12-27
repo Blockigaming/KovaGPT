@@ -1,646 +1,236 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ConsumerModelId } from "@/lib/consumer-model-selection.mjs";
 import { SceneArt } from "./ModelScenes";
+import { shots } from "./Photographs";
+import { Experiment } from "./StoryExperiments";
 
-type Beat = [title: string, detail: string, caption: string];
-type Storyboard = {
-  chapter: string;
-  scenes: [Beat, Beat, Beat];
-  figure: string;
-  unit: string;
-  answer: string;
-  close: string;
-};
-
-const films: Record<ConsumerModelId, Storyboard> = {
+type Beat = [title: string, detail: string, value: string, unit: string];
+const films: Record<
+  ConsumerModelId,
+  { chapter: string; scenes: [Beat, Beat, Beat]; answer: string; close: string }
+> = {
   "kova-xenon-6.2": {
-    chapter: "The missing signal",
+    chapter: "Orbital telemetry",
     scenes: [
       [
-        "Start with the orders",
-        "Match the two exports by order ID. Exclude test transactions, retries and refunds. On Tuesday every payment has a matching event. Use that day as the control.",
-        "Tuesday · 80 payments · 80 events",
+        "Two passes over Earth",
+        "The spacecraft reports sending 80 packets on each pass. The ground archive has 80 for the first and 60 for the second. A gap in the archive could mean a radio dropout, a decoding error, or a perfectly good packet discarded later.",
+        "80 → 60",
+        "Second pass",
       ],
       [
-        "Trace one purchase",
-        "On Wednesday, 20 payments have no matching event. Suppose all 20 came from phones. Give Xenon a redacted log and ask where a customer could close the tab after paying, before the confirmation page loads.",
-        "Wednesday · 60 matches · 20 gaps",
+        "Trace a single packet",
+        "Ask Xenon to line up sequence numbers across the transmitter, receiver and archive. Suppose packet 041 is absent from the archive. If the raw receiver log contains 041, you can stop looking for that packet in space.",
+        "041",
+        "Sequence ID",
       ],
       [
-        "Try to break the theory",
-        "Run a test purchase with an early exit, then another with a page refresh. Each settled order should appear exactly once. If the payment count falls too, reopen the investigation.",
-        "Test target · 80 unique events",
+        "Replay the downlink",
+        "Feed a copy of the same raw log through the old decoder and the new one. Keep the inputs identical. List the missing IDs from each run before drawing a conclusion about the update.",
+        "20",
+        "IDs to check",
       ],
     ],
-    figure: "25%",
-    unit: "drop in recorded purchases",
     answer:
-      "Start with the 20 IDs present only in the settlement report. Compare their devices and redirect logs with matched orders. A pattern in those records gives you a testable lead.",
-    close: "Follow the gap back to a single order.",
+      "Find all 20 missing IDs in the raw receiver log. Then check which ones the decoder passed downstream. A replay can isolate a software fault without waiting for another orbit.",
+    close: "A signal leaves a trail.",
   },
   "kova-xenon-6.1": {
-    chapter: "The release clock",
+    chapter: "Remote operations",
     scenes: [
       [
-        "The seven-minute illusion",
-        "A 28-minute deployment leaves seven minutes on the clock. Reversing it takes 22. Ask Xenon to write down the latest safe point to turn back before anyone starts the release.",
-        "Full release · 28 + 22 minutes",
+        "The optimistic plan",
+        "Installing the update takes 28 minutes. That leaves seven. The old software takes 22 minutes to restore, even before the five minutes needed to verify fresh readings.",
+        "−20",
+        "Minutes short · full update",
       ],
       [
-        "Split the release",
-        "Two stages bring deployment down to 19 minutes and recovery to 14. That leaves just two minutes to check for errors. The team needs five to see whether the change worked.",
-        "Two stages · 19 + 14 minutes",
+        "A narrower route",
+        "Two stages reduce installation to 19 minutes and recovery to 14. Ask Xenon to reserve both before it allocates time for testing. With only two minutes left, the team would have to skip three minutes of observations.",
+        "−3",
+        "Minutes short · two stages",
       ],
       [
-        "Start with a small group",
-        "Send the change to a small share of traffic first. Budget 12 minutes to deploy, five to observe and eight to reverse. Name the person who can call the rollback.",
-        "Canary · 12 + 5 + 8 minutes",
+        "One instrument first",
+        "Try a limited release on a single sensor. Twelve minutes to install, five to observe, eight to reverse. Agree on the readings that would trigger a rollback while everyone is still connected.",
+        "+10",
+        "Minutes spare · one sensor",
       ],
     ],
-    figure: "10",
-    unit: "minutes in reserve",
     answer:
-      "Only the canary fits all three steps. Set a stop condition before launch and agree on what evidence would justify a wider release in a later window.",
-    close: "Leave enough time to change your mind.",
+      "For the single sensor, the latest possible rollback begins at minute 27. A check at minute 17 preserves ten minutes for a second look. The remaining sensors can wait for the next connection.",
+    close: "Leave room for the return.",
   },
   "kova-xenon-5": {
-    chapter: "The long tail",
+    chapter: "Performance analysis",
     scenes: [
       [
-        "Two clocks start",
-        "Line up the old and new builds under the same load. Ask Xenon to mark the time by which half the requests finish. The midpoint moves from 180 to 140 milliseconds.",
-        "Median · 180 ms to 140 ms",
+        "A quicker split",
+        "Half the requests used to finish within 180 milliseconds. Now half finish within 140. The median improved by 40 milliseconds, a real gain that says very little about the longest waits.",
+        "−40",
+        "ms · median",
       ],
       [
-        "Wait for the last few",
-        "Now follow the 95th percentile. In the new build, it takes 890 milliseconds for 95 out of 100 requests to finish. The old build got there in 620.",
-        "95th percentile · 620 ms to 890 ms",
+        "The last five percent",
+        "Ask for the time it takes 95 out of every 100 requests to finish. That threshold jumped from 620 to 890 milliseconds. Both the dashboard team and the pit crew have a point.",
+        "+270",
+        "ms · 95th percentile",
       ],
       [
-        "Change one condition",
-        "Split first visits from repeat visits and compare each group under the same load. If only first visits slow down, trace the work that happens before the cache fills.",
-        "Change · median −40 ms · p95 +270 ms",
+        "Run the same lap",
+        "Replay one lap against both builds with the same traffic. Separate the first load of a session from later refreshes. If only the first load slows down, start the investigation before the cache fills.",
+        "890",
+        "ms · new p95",
       ],
     ],
-    figure: "+270",
-    unit: "milliseconds at the 95th percentile",
     answer:
-      "The two percentiles can’t identify a cause. Start by requesting the underlying traces, grouped by cache status, region and route. Change one condition per test.",
-    close: "Stay for the last request.",
+      "The summary can’t identify individual requests. Give Xenon trace samples from both runs and ask for matched comparisons by route, load and cache state. Test one suspected cause at a time.",
+    close: "Stay for the last lap.",
   },
   "kova-xenon-4.6": {
-    chapter: "The afternoon edition",
+    chapter: "Manufacturing",
     scenes: [
       [
-        "Ink on paper",
-        "Divide the order by the time left. The line must finish 90 copies every hour. At 120 an hour, the press can get all 360 sheets out with an hour to spare.",
-        "Press · 120 copies per hour",
+        "Cut",
+        "At 120 housings an hour, the first station has capacity for 480 in one shift. The order only needs 90 per hour. That looks comfortable from this end of the line.",
+        "120",
+        "Cut per hour",
       ],
       [
-        "A pile starts to grow",
-        "Follow a single sheet to the folding table. At 70 copies an hour, the team can fold at most 280 in four hours. Ask Xenon to count the copies still lying flat when the buses leave.",
-        "Folding · 70 copies per hour",
+        "Fit",
+        "A gripper seats a bearing in each housing. This station handles 70 units an hour. Even if parts are waiting at the start, it can complete only 280 by the deadline.",
+        "70",
+        "Fitted per hour",
       ],
       [
-        "Move a pair of hands",
-        "Packing can handle 100 an hour. Test whether a second folder can add 20 an hour without slowing packing. Time a small batch before committing to the deadline.",
-        "Packing · 100 copies per hour",
+        "Pack",
+        "The packing station handles 100 an hour. More boxes won’t help. Ask Xenon what would happen if the team moved a second operator to fitting and measured the result over a short run.",
+        "100",
+        "Packed per hour",
       ],
     ],
-    figure: "80",
-    unit: "copies still waiting for a fold",
     answer:
-      "At 70 copies an hour, the extra 80 take about 69 minutes of folding. That assumes a steady supply of sheets. Leave a buffer for setup and the final packing run.",
-    close: "Count the copies ready to leave.",
+      "Time a representative batch. Fitting must reach at least 90 parts an hour while packing stays above that rate. Allow extra time for the first part to cross the line and the last box to close.",
+    close: "Count what leaves the factory.",
   },
   "kova-neon-4.6": {
-    chapter: "A divided vote",
+    chapter: "Audience research",
     scenes: [
       [
-        "A perfect tie",
-        "Thirty people vote for an earlier start. Thirty prefer a later finish. Ten want school hours to stay the same. Ask Neon to keep the third option in sight as it separates the responses.",
-        "All 70 votes · 30 / 30 / 10",
+        "The room",
+        "Seventy people voted after rehearsal. Thirty chose electric, thirty chose acoustic and ten preferred no encore. Keep those ten in the count. They joined a different conversation than the one the band expected.",
+        "30 : 30",
+        "Electric vs acoustic",
       ],
       [
-        "Listen to students",
-        "Among the 40 students, 24 favor a later finish. Twelve would start earlier and four want no change. Put those counts next to the group size so a reader can see the split.",
-        "40 students · 12 / 24 / 4",
+        "From the floor",
+        "Of the 40 audience members, 24 chose acoustic, 12 electric and four no encore. Ask Neon to include the group size whenever it quotes a percentage.",
+        "60%",
+        "Audience · acoustic",
       ],
       [
-        "Give staff their turn",
-        "Of the 30 staff members, 18 favor an earlier start. Six would finish later and six would keep current hours. Both groups have a clear preference. The survey never asked why.",
-        "30 staff · 18 / 6 / 6",
+        "From the stage",
+        "Eighteen of the 30 musicians chose electric. Six chose acoustic and six chose to end on the last song. The vote shows a difference in taste. The reasons are still missing.",
+        "60%",
+        "Musicians · electric",
       ],
     ],
-    figure: "60%",
-    unit: "of each group backs a different option",
     answer:
-      "Ask everyone the same question. “Which part of your day would become harder if school started earlier or ended later?” Let people describe constraints in their own words.",
-    close: "A tie can hold two majorities.",
+      "“Which moment would you want to carry home from this show?” Ask listeners and musicians separately, before mentioning either arrangement. Give them room to pick a moment already in the set.",
+    close: "Leave the last song open.",
   },
   "kova-neon-4.5": {
-    chapter: "In the margins",
+    chapter: "Documentary editing",
     scenes: [
       [
-        "Enter the story later",
-        "The first 240 words explain how the interview was arranged. Start at the moment the subject opens the door. Keep one detail that makes the room feel real. The new opening takes 90 words.",
-        "Opening · 240 words to 90",
+        "Open on a breath",
+        "The script spends 240 words explaining the trip to the dive site. Let the whale surface before anyone speaks. Keep 90 words of context, including the location and date.",
+        "−150",
+        "Opening words",
       ],
       [
-        "Spend the space",
-        "Use 80 of those freed words to show how the main claim was checked. Give Neon the source notes and ask which detail a skeptical reader would want to see first.",
-        "Evidence · 280 words to 360",
+        "Keep the observation",
+        "The diver saw a calf surface beside the adult. The footage cannot establish their relationship. Give the field notes 80 more words to explain what the team could actually see.",
+        "+80",
+        "Words for evidence",
       ],
       [
-        "Find the last line",
-        "Cut the paragraph that repeats the opening. End on a consequence the reader can picture. The close now takes 110 words, bringing the piece to 560.",
-        "Ending · 160 words to 110",
+        "Fade to water",
+        "The final paragraph repeats the opening. Cut 50 words and end on the sound of the next breath. The revised script comes to 560 words. Now read it against the footage.",
+        "560",
+        "Words in the cut",
       ],
     ],
-    figure: "120",
-    unit: "fewer words in the final draft",
     answer:
-      "Keep the sentence that tells the reader how you know. Remove repeated context and any conclusion the reported detail already makes clear.",
-    close: "Give the evidence room to breathe.",
+      "“The smaller whale surfaced beside the adult three times.” Keep that line only if the dive log supports the count. Let the camera show the distance between them.",
+    close: "Leave the last breath unspoken.",
   },
   "kova-argon-4.6": {
-    chapter: "One hour to practice",
+    chapter: "Everyday planning",
     scenes: [
       [
-        "Run the clock forward",
-        "Thirty minutes to read, thirty for problems, twenty to review. Put them on a timeline. At the hour mark you would still have the entire review ahead of you.",
-        "Original · 30 + 30 + 20 minutes",
+        "Start the clock",
+        "Thirty minutes to read, thirty for problems, twenty to check the work. You’d still have twenty minutes left when the bus pulls away.",
+        "80:00",
+        "First plan",
       ],
       [
-        "Protect the middle",
-        "Keep all 30 minutes for the problem set. Ask Argon to narrow the reading to the definitions and examples the problems actually use. Twenty minutes now gets you to the first question.",
-        "Reading trimmed · 20 + 30 + 20 minutes",
+        "Hold the middle",
+        "Keep the whole half hour for solving problems. Read just the definitions and worked examples those questions depend on. Ten minutes saved, ten still to find.",
+        "70:00",
+        "After trimming the reading",
       ],
       [
-        "Close the loop",
-        "Use the last ten minutes to retry the two questions that caused the most trouble. Write down anything still unclear for tomorrow, then leave on time.",
-        "Final · 20 + 30 + 10 minutes",
+        "Finish on time",
+        "Save the last ten minutes for the two mistakes that were hardest to explain. Flag everything else for tomorrow. The practice block stays at thirty minutes.",
+        "60:00",
+        "Ready for the bus",
       ],
     ],
-    figure: "30",
-    unit: "minutes of practice kept intact",
     answer:
-      "Choose the two mistakes you had the hardest time explaining. Spend five minutes on each, first without notes, then checking your reasoning against the worked example.",
-    close: "Finish the last problem before you go.",
+      "Pick two mistakes. Give each five minutes. Try the problem again without looking, then write down exactly where your reasoning changed. Take the unanswered question to class.",
+    close: "Close the book. Hit the track.",
   },
   "kova-argon-4.5": {
-    chapter: "Around the table",
+    chapter: "Everyday calculations",
     scenes: [
       [
-        "A recipe for four",
-        "Set out 200 grams of flour, 160 of milk and 40 of butter. Give Argon the original amounts and ask it to work out what each guest needs.",
-        "Four plates · 40 g butter",
+        "The original",
+        "For the four-serving cake, focus on three ingredients. The recipe calls for 200 grams of flour, 160 of orange juice and 40 of butter. Each full portion uses ten grams of butter.",
+        "4",
+        "Original servings",
       ],
       [
-        "Pull up two chairs",
-        "Six divided by four gives a multiplier of 1.5. Weigh out 300 grams of flour and 240 of milk. You’ll also need 60 grams of butter. The wrapper on the counter holds only 50.",
-        "Six plates · 60 g butter",
+        "Six at the table",
+        "Multiply each amount by one and a half. That makes 300 grams of flour, 240 of juice and 60 of butter. The scale stops at 50.",
+        "6",
+        "Guests",
       ],
       [
-        "Check the fridge",
-        "At ten grams of butter a portion, there’s enough for five full servings. Ask for a five-serving recipe or decide how to share the smaller batch between six guests.",
-        "Five full portions · 50 g butter",
+        "A smaller slice",
+        "Fifty grams of butter buys five full portions. Multiply the original amounts by 1.25 instead. Weigh out 250 grams of flour and 200 of juice, then divide the finished cake six ways.",
+        "5",
+        "Full portions available",
       ],
     ],
-    figure: "10 g",
-    unit: "more butter needed for six",
     answer:
-      "Fifty grams makes five full portions with 250 grams of flour and 200 grams of milk. Divide the same batch into six smaller portions if everyone is already at the table.",
-    close: "There’s room for one more.",
+      "Each guest gets five sixths of the original serving. Scale the remaining ingredients for five portions too, and check the recipe’s guidance for the pan you’re using.",
+    close: "Save a slice for everyone.",
   },
 };
 
-const indexes = (length: number) => Array.from({ length }, (_, i) => i);
-const { cos, sin, PI } = Math;
-function Picture({ id, step }: { id: ConsumerModelId; step: number }) {
-  const ink = "currentColor",
-    accent = "var(--film-pop)",
-    muted = "var(--film-dim)";
-  const count = [4, 6, 5][step];
-  switch (id) {
-    case "kova-xenon-6.2":
-      return (
-        <g>
-          {indexes(80).map((i) => {
-            const lost = i % 4 === 1;
-            const gap = step === 1 && lost;
-            const target = step === 2 && lost;
-            const x = 68 + (i % 10) * 46,
-              y = 60 + Math.floor(i / 10) * 40;
-            return (
-              <g
-                key={i}
-                className="film-light"
-                style={{
-                  transform: "translate(" + x + "px," + (y + (gap ? 7 : 0)) + "px)",
-                  transitionDelay: (i % 10) * 24 + "ms",
-                }}
-              >
-                <circle
-                  r={gap || target ? 11 : 6.8}
-                  fill={gap || target ? "none" : accent}
-                  stroke={gap ? "#f5774a" : accent}
-                  strokeWidth={1.5}
-                />
-                {gap ? (
-                  <path d="M-4 -4L4 4M-4 4L4 -4" stroke="#f5774a" strokeWidth={1.7} />
-                ) : target ? (
-                  <path
-                    d="M-5 0L-1 4L5 -4"
-                    fill="none"
-                    stroke={accent}
-                    strokeWidth="2.7"
-                    strokeLinecap="round"
-                  />
-                ) : (
-                  <circle r="2.25" fill="white" />
-                )}
-              </g>
-            );
-          })}
-        </g>
-      );
-    case "kova-xenon-6.1": {
-      const mins = [50, 33, 25][step];
-      return (
-        <g transform="translate(275,204)">
-          {indexes(60).map((i) => (
-            <path
-              key={i}
-              transform={"rotate(" + i * 6 + ")"}
-              d={i % 5 ? "M0 -187v8" : "M0 -187v17"}
-              stroke={i < 35 ? ink : muted}
-              strokeWidth={i % 5 ? 1 : 3}
-            />
-          ))}
-          <circle r="148" fill="none" stroke={muted} strokeWidth={15} />
-          <circle
-            r="148"
-            fill="none"
-            transform="rotate(-90)"
-            stroke={accent}
-            strokeWidth="15"
-            pathLength="60"
-            strokeDasharray={mins + " 60"}
-          />
-          <path d="M0 -133V-169" stroke={ink} strokeWidth={4} transform="rotate(210)" />
-          <text y="18" fontSize="104">
-            {mins}
-          </text>
-          <text y="59">MINUTES</text>
-        </g>
-      );
-    }
-    case "kova-xenon-5": {
-      const pair = [
-        [180, 140],
-        [620, 890],
-        [-40, 270],
-      ][step];
-      return (
-        <g transform="skewY(-8) translate(0,60)">
-          {indexes(10).map((i) => (
-            <path
-              key={i}
-              d={"M" + (55 + i * 48) + " 60v286"}
-              stroke={muted}
-              strokeDasharray="4 8"
-            />
-          ))}
-          {pair.map((n, i) => (
-            <g key={i} transform={"translate(46," + (104 + i * 154) + ")"}>
-              <text textAnchor="start" fontSize="22">
-                {(step === 2 ? ["Median", "p95"] : ["Before", "After"])[i]}
-              </text>
-              <text x="450" textAnchor="end" fontSize="27">
-                {step === 2 && n > 0 ? "+" : ""}
-                {n} ms
-              </text>
-              <rect
-                y={15}
-                x={step === 2 && i === 1 ? 56 : 0}
-                width={Math.abs(n) * (step === 2 ? 1.4 : 0.5)}
-                height={47}
-                fill={i ? accent : ink}
-              />
-              <path
-                d="M0 15L-25 62 M18 15L-7 62 M36 15L11 62"
-                stroke="var(--film-base)"
-                strokeWidth="6"
-              />
-            </g>
-          ))}
-        </g>
-      );
-    }
-    case "kova-xenon-4.6":
-      return (
-        <g transform="translate(270 305) skewY(-12)">
-          {indexes(12).map((i) => (
-            <g
-              key={i}
-              style={{
-                opacity: i < [12, 7, 10][step] ? 1 : 0,
-                transform: "translateY(" + -i * 17 + "px)",
-                transitionDelay: i * 28 + "ms",
-              }}
-            >
-              <path
-                d="M-204 -47L-33 -115L210 -36L46 62Z"
-                fill={accent}
-                stroke="var(--film-base)"
-                strokeWidth="2"
-              />
-              <path d="M-204 -47v14L46 76V62Z" fill="var(--film-base)" stroke={ink} />
-              <path d="M46 62L210 -36v13L46 76Z" fill={ink} stroke="var(--film-base)" />
-            </g>
-          ))}
-          <text
-            fill="var(--film-base)"
-            transform={"translate(0 " + (-[11, 6, 9][step] * 17 - 6) + ") skewY(20)"}
-            fontSize="76"
-          >
-            {[120, 70, 100][step]}
-          </text>
-        </g>
-      );
-    case "kova-neon-4.6":
-      return (
-        <g>
-          {["Earlier", "Later", "Same"].map((name, k) => (
-            <text key={name} x={93 + k * 182} y="368" fontSize={23}>
-              {name}
-            </text>
-          ))}
-          {indexes(70).map((i) => {
-            const j = i < 30 ? 0 : i < 60 ? 1 : 2;
-            const index = i - j * 30;
-            const student = index < [12, 24, 4][j];
-            const active = step === 0 || student === (step === 1);
-            const n = step === 2 ? (index + [18, 6, 6][j]) % [30, 30, 10][j] : index;
-            return (
-              <circle
-                key={i}
-                style={{
-                  transform:
-                    "translate(" +
-                    (35 + j * 182 + (n % 5) * 29) +
-                    "px," +
-                    (301 - Math.floor(n / 5) * 43) +
-                    "px)",
-                  transitionDelay: (index % 5) * 42 + "ms",
-                }}
-                r={active ? 12 : 5}
-                fill={student ? accent : ink}
-                opacity={active ? 1 : 0.16}
-              />
-            );
-          })}
-        </g>
-      );
-    case "kova-neon-4.5":
-      return (
-        <g>
-          {indexes(3).map((k) => (
-            <g
-              key={k}
-              transform={"translate(40," + (35 + k * 123) + ")"}
-              opacity={k === step ? 1 : 0.38}
-            >
-              <text fontSize="25" textAnchor="start">
-                {["Opening", "Evidence", "Conclusion"][k]}
-              </text>
-              <text fontSize="25" textAnchor="end" x="462">
-                {(k <= step ? [90, 360, 110] : [240, 280, 160])[k]}
-              </text>
-              {indexes(6).map((i) => (
-                <rect
-                  key={i}
-                  y={19 + i * 12}
-                  width={
-                    (k <= step ? [110, 446, 138] : [301, 351, 200])[k] *
-                    (i === 5 ? 0.6 : 1 - (i % 3) * 0.08)
-                  }
-                  height="4"
-                  fill={k === step ? accent : ink}
-                  style={{ transitionDelay: i * 54 + "ms" }}
-                />
-              ))}
-              {k === step && k !== 1 && (
-                <path
-                  d="M153 15Q251 59 377 30L180 74"
-                  fill="none"
-                  stroke={accent}
-                  strokeWidth={2.5}
-                />
-              )}
-            </g>
-          ))}
-        </g>
-      );
-    case "kova-argon-4.6":
-      return (
-        <g transform="translate(21 32)">
-          {["Read", "Practice", "Review"].map((label, i) => {
-            const n = [
-              [30, 30, 20],
-              [20, 30, 20],
-              [20, 30, 10],
-            ][step][i];
-            const base = i === 0 ? 0 : (step ? 20 : 30) + (i === 2 ? 30 : 0);
-            return (
-              <g key={i} transform={"translate(0 " + i * 100 + ")"}>
-                <text y={22} fontSize={21} textAnchor="start">
-                  {label} · {n} min
-                </text>
-                <rect y={38} width="505" height={48} rx={24} fill={muted} />
-                <rect
-                  y={38}
-                  x={base * 6.3}
-                  width={n * 6.3}
-                  height={48}
-                  rx={24}
-                  fill={i === 1 ? accent : ink}
-                />
-              </g>
-            );
-          })}
-          <path d="M378 0v310" stroke={accent} strokeDasharray="4 5" strokeWidth={2} />
-          <text x="378" y="340">
-            60 MIN
-          </text>
-        </g>
-      );
-    case "kova-argon-4.5":
-      return (
-        <g transform="translate(275 205)">
-          <ellipse rx="222" ry="186" fill="var(--film-dim)" stroke={accent} strokeWidth="2" />
-          {indexes(6).map((i) => {
-            const a = (2 * PI * i) / count;
-            return (
-              <g
-                key={i}
-                style={{
-                  transform:
-                    "translate(" +
-                    sin(a) * 155 +
-                    "px," +
-                    cos(a) * 129 +
-                    "px) rotate(" +
-                    -a +
-                    "rad) scale(" +
-                    (i < count ? 1 : 0) +
-                    ")",
-                }}
-              >
-                <circle r="47" fill="#fff8e8" stroke="#c67a44" strokeWidth="2" />
-                <circle r="40" fill="none" stroke="#366a50" strokeWidth="2" />
-                <circle r="33" fill="none" stroke="#e4cfaa" />
-                <path
-                  d="M-60 -25v50 M-64 -24v15h8v-15 M59 -25V25 M59 -25q-11 18 0 29"
-                  fill="none"
-                  stroke={ink}
-                  strokeWidth="2"
-                />
-              </g>
-            );
-          })}
-          <text fontSize="66" y="4">
-            {count}
-          </text>
-          <text y="33">SERVINGS</text>
-        </g>
-      );
-  }
-}
-
-// Each motif has six layers, one for each effort. Reuse the same geometry in the end title.
 export function StorySignature({ id, effort = 5 }: { id: ConsumerModelId; effort?: number }) {
-  const motif = (i: number) => {
-    const x = 70 + i * 100;
-    switch (id) {
-      case "kova-xenon-6.2":
-        return (
-          <g>
-            {Array.from({ length: 10 }, (_, j) => (
-              <path
-                key={j}
-                d={`M-12 ${29 + i * 31 + j * 2} C190 ${330 - i * 52} 236 ${-133 + i * 61 + j * 10} 330 112 S478 ${348 - i * 70 - j * 6} 656 ${26 + 30 * i + j * 1.4}`}
-                strokeWidth={j === 0 ? 2.4 : 0.7}
-              />
-            ))}
-            <circle cx={320} cy={100 + i * 2} r={5 + i * 4} strokeWidth={1.6} />
-          </g>
-        );
-      case "kova-xenon-6.1":
-        return (
-          <g transform={`rotate(${i * 60} 320 112)`}>
-            <path d="M320 11 A101 101 0 0 1 403 54" strokeWidth="9" strokeDasharray="2 3" />
-            <path d="M320 29 A83 83 0 0 1 386 62" strokeWidth="1.2" />
-            <path d="M320 21 V51 M320 74V112" strokeWidth="3" />
-            <circle cx="320" cy="112" r={16 + i * 5} />
-          </g>
-        );
-      case "kova-xenon-5":
-        return (
-          <g transform={`translate(${x - 67} 0) skewX(-29)`}>
-            {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
-              <path
-                key={n}
-                d={`M${86 + n * 8} ${58 - n * 4}V${188 - n * 7}`}
-                strokeWidth={n * 0.96 + 0.5}
-              />
-            ))}
-          </g>
-        );
-      case "kova-xenon-4.6":
-        return (
-          <g transform={`translate(${x} 110) rotate(${i * 11 - 28}) skewY(-16)`}>
-            {Array.from({ length: 7 }, (_, n) => (
-              <rect
-                key={n}
-                x="-53"
-                y={-71 + n * 6}
-                width="106"
-                height="110"
-                fill="var(--film-base)"
-                strokeWidth="1.7"
-              />
-            ))}
-            <path d="M-36 -15H34M-36 6H34M-36 23H34M-36 40H18" strokeWidth="5" />
-          </g>
-        );
-      case "kova-neon-4.6":
-        return (
-          <g transform={`rotate(${i * 30} 320 110)`}>
-            {Array.from({ length: 8 }, (_, n) => (
-              <ellipse
-                key={n}
-                cx="320"
-                cy="110"
-                ry={94 - n * 3.5}
-                rx={17 + n * 2.8}
-                strokeWidth={1.3}
-              />
-            ))}
-          </g>
-        );
-      case "kova-neon-4.5":
-        return (
-          <g transform={`translate(${x - 51} 0)`} strokeLinecap="round">
-            <path
-              d="M-12 134 C46 102 111 -7 62 49 C23 90 -35 188 32 149 S107 48 65 135 Q48 169 104 132"
-              strokeWidth="5"
-            />
-            <path d="M-20 184Q54 172 92 180" strokeWidth="1.8" />
-          </g>
-        );
-      case "kova-argon-4.6":
-        return (
-          <g transform={`translate(${x} 110) rotate(32)`}>
-            {Array.from({ length: 6 }, (_, n) => (
-              <rect
-                key={n}
-                x={-46 + n * 7}
-                y={-88 + n * 7}
-                rx={46 - n * 7}
-                width={92 - 14 * n}
-                height={176 - n * 14}
-                strokeWidth="3.5"
-              />
-            ))}
-          </g>
-        );
-      case "kova-argon-4.5":
-        return (
-          <g transform={`translate(${x} ${i % 2 ? 149 : 71})`}>
-            <circle r="54" fill="var(--film-base)" strokeWidth="3" />
-            <circle r="47" strokeDasharray="1 4" strokeWidth="4" />
-            <circle r="37" />
-            <path
-              d="M-17 12 Q-30 -17 8 -18 Q23 20 -17 12Z M-22 19L3 -12 M-9 3Q9 -2 19 16Q4 27 -9 3Z"
-              strokeWidth="2"
-            />
-          </g>
-        );
-    }
-  };
   return (
-    <svg
-      className="film-signature"
-      viewBox="0 0 640 220"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-    >
+    <svg className="film-signature" aria-hidden="true" viewBox="0 0 176 48" fill="currentColor">
       {Array.from({ length: 6 }, (_, i) => (
         <g key={i} data-active={i <= effort}>
-          {motif(i)}
+          {id.includes("neon") ? (
+            <ellipse cx={14 + i * 29} cy="24" rx="12" ry={6 + i * 3.4} />
+          ) : id.includes("argon") ? (
+            <path d={`M${i * 26} 44l16 -40h18l-16 40Z`} />
+          ) : (
+            <rect x={3 + i * 29} y={36 - i * 6} width="24" height={9 + i * 6} rx="2" />
+          )}
         </g>
       ))}
     </svg>
@@ -760,7 +350,7 @@ export function StoryRail({ id, children }: { id: ConsumerModelId; children: Rea
     <nav className="film-rail" aria-label="Story controls" ref={nav}>
       {children}
       <div className="film-chapters">
-        {["Opening", "Story", "Chart", "Verdict", "Try", "Credits"].map((label, i) => (
+        {["Overview", "In practice", "Data", "Takeaway", "Try", "More"].map((label, i) => (
           <button
             key={label}
             type="button"
@@ -817,7 +407,7 @@ export function StorySequence({
       const h = window.innerHeight;
       const box = root.getBoundingClientRect();
       if (box.top > h || box.bottom < 0) return;
-      const pinned = window.matchMedia("(max-width: 760px)").matches && art.offsetHeight < h * 0.55;
+      const pinned = window.matchMedia("(max-width: 760px)").matches;
       const mid = pinned ? h * 0.73 : h * 0.52;
       let i = 0;
       for (const [index, page] of pages.entries()) {
@@ -845,340 +435,55 @@ export function StorySequence({
   return (
     <section className="film-sequence" data-film-chapter="">
       <header className="film-intro" data-reveal="">
-        <StorySignature id={id} />
-        <p className="film-kicker">A worked example</p>
+        <p className="film-kicker">{film.chapter}</p>
         <h2>{title}</h2>
         <p>{intro}</p>
       </header>
       <div className="film-reel" ref={reel} data-scene={step}>
         <figure className="film-stage">
-          <div className="film-frame">
-            <svg
-              className="film-visual"
-              viewBox="0 0 550 408"
-              aria-hidden="true"
-              textAnchor="middle"
-              fill="currentColor"
-            >
-              <Picture id={id} step={step} />
-            </svg>
-            <figcaption key={step}>{film.scenes[step][2]}</figcaption>
-            <div className="film-scrub" role="group" aria-label="Story scenes">
-              {film.scenes.map(([name], i) => (
-                <button
-                  type="button"
-                  aria-label={name}
-                  title={name}
-                  key={name}
-                  aria-pressed={i === step}
-                  onClick={() => {
-                    const page = reel.current!.querySelectorAll(".film-beat")[i];
-                    const mobile = window.matchMedia("(max-width:760px)").matches;
-                    const rect = page.getBoundingClientRect();
-                    window.scrollTo({
-                      top:
-                        scrollY +
-                        rect.top +
-                        Math.min(rect.height * 0.5, innerHeight * 0.24) -
-                        innerHeight * (mobile ? 0.67 : 0.49),
-                      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                        ? "instant"
-                        : "smooth",
-                    });
-                  }}
-                />
-              ))}
-            </div>
+          <SceneArt id={id} shot={1} />
+          <div className="film-visual" key={step} aria-hidden="true">
+            <b>{film.scenes[step][2]}</b>
+            <span>{film.scenes[step][3]}</span>
+          </div>
+          <div className="film-scrub" role="group" aria-label="Story scenes">
+            {film.scenes.map(([name], i) => (
+              <button
+                type="button"
+                aria-label={name}
+                title={name}
+                key={name}
+                aria-pressed={i === step}
+                onClick={() => {
+                  const page = reel.current!.querySelectorAll(".film-beat")[i];
+                  const mobile = window.matchMedia("(max-width:760px)").matches;
+                  const rect = page.getBoundingClientRect();
+                  window.scrollTo({
+                    top:
+                      scrollY +
+                      rect.top +
+                      Math.min(rect.height * 0.5, innerHeight * 0.24) -
+                      innerHeight * (mobile ? 0.67 : 0.49),
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                      ? "instant"
+                      : "smooth",
+                  });
+                }}
+              />
+            ))}
           </div>
         </figure>
         <div className="film-script">
-          {film.scenes.map(([name, description], i) => (
-            <section className="film-beat" key={name} data-focus={i === step}>
+          {film.scenes.map(([name, detail], i) => (
+            <section className="film-beat" data-focus={step === i} key={name}>
               <span className="film-kicker">0{i + 1} &nbsp; / &nbsp; 03</span>
               <h2>{name}</h2>
-              <p>{description}</p>
+              <p>{detail}</p>
             </section>
           ))}
         </div>
       </div>
     </section>
-  );
-}
-
-// A visual resolution, tied to the evidence in each article.
-function Resolution({ id }: { id: ConsumerModelId }) {
-  const art = () => {
-    switch (id) {
-      case "kova-xenon-6.2":
-        return (
-          <g>
-            {indexes(8).map((i) => (
-              <rect
-                key={i}
-                x={122 - i * 6}
-                y={63 - i * 5}
-                rx="30"
-                width="240"
-                height="310"
-                stroke="currentColor"
-                strokeOpacity={0.53 - 0.06 * i}
-              />
-            ))}
-            <rect
-              x="122"
-              y="63"
-              width="240"
-              height="310"
-              rx="30"
-              fill="var(--cover)"
-              stroke="currentColor"
-            />
-            <text x="242" y="105" className="shot-note">
-              ORDER TRACE
-            </text>
-            <path d="M122 127H362M122 289H362" stroke="currentColor" strokeDasharray="5 5" />
-            <text x="242" y="203" fontSize="73">
-              01
-              <tspan fontSize="32" opacity=".64">
-                {" "}
-                / 20
-              </tspan>
-            </text>
-            <text x="242" y="249" className="shot-note">
-              EVENT MISSING
-            </text>
-            {indexes(39).map((i) => (
-              <path
-                key={i}
-                stroke="currentColor"
-                strokeWidth={1 + (i % 4)}
-                d={`M${164 + i * 4.1} 313v34`}
-              />
-            ))}
-            <path className="shot-scan" stroke="#49ffe5" strokeWidth="3" d="M102 194H382" />
-          </g>
-        );
-      case "kova-xenon-6.1":
-        return (
-          <g transform="translate(240 200)">
-            {indexes(35).map((i) => (
-              <path
-                key={i}
-                transform={`rotate(${(360 * i) / 35})`}
-                d="M0 -173V-134"
-                strokeWidth="15"
-                stroke={i < 25 ? "currentColor" : "var(--film-pop)"}
-                opacity={i < 25 ? 0.26 : 1}
-              />
-            ))}
-            <g className="shot-hand">
-              <path d="M0 -107V-182" stroke="currentColor" strokeWidth="3" />
-              <circle r="6" cy="-102" />
-            </g>
-            <text y="17" fontSize="84">
-              25<tspan fontSize="29"> / 35</tspan>
-            </text>
-            <text y="59" className="shot-note">
-              MINUTES
-            </text>
-          </g>
-        );
-      case "kova-xenon-5":
-        return (
-          <g transform="translate(9 25)">
-            <path d="M32 60V315M420 60V315" stroke="currentColor" strokeDasharray="3 9" />
-            {[
-              [620, 104],
-              [890, 232],
-            ].map(([time, y]) => (
-              <g key={y}>
-                <text
-                  x="30"
-                  y={y}
-                  fontSize="54"
-                  textAnchor="start"
-                  fontWeight="bold"
-                  fontStyle="italic"
-                >
-                  {time} ms
-                </text>
-                {indexes(6).map((n) => (
-                  <path
-                    key={n}
-                    d={`M32 ${y + 20 + n * 9}h${time * 0.435}`}
-                    pathLength="1"
-                    strokeDasharray="1"
-                    strokeWidth={n + 1}
-                    className="shot-streak"
-                    stroke={time === 890 ? "#ff8959" : "currentColor"}
-                  />
-                ))}
-              </g>
-            ))}
-            <text x="226" y="337" className="shot-note">
-              95TH PERCENTILE
-            </text>
-          </g>
-        );
-      case "kova-xenon-4.6":
-        return (
-          <g transform="rotate(-7 240 200)">
-            {indexes(6).map((i) => (
-              <rect
-                key={i}
-                x={43 - 3 * i}
-                y={27 + 4 * i}
-                width="404"
-                height="316"
-                fill="var(--cover)"
-                stroke="currentColor"
-                strokeWidth="2"
-              />
-            ))}
-            <path d="M48 119H410M48 274H410M48 281H410" stroke="currentColor" strokeWidth="4" />
-            <text x="230" y="94" className="shot-note">
-              THE AFTERNOON EDITION
-            </text>
-            <g className="shot-stamp">
-              <text x="228" y="241" fontWeight="900" fontSize="138">
-                +69
-              </text>
-            </g>
-            <text x="230" y="326" className="shot-note">
-              MORE MINUTES TO FOLD
-            </text>
-          </g>
-        );
-      case "kova-neon-4.6":
-        return (
-          <g>
-            {["STUDENTS", "STAFF"].map((label, i) => (
-              <g key={i} transform={`translate(${i ? 312 : 168} ${i ? 258 : 141})`}>
-                {indexes(9).map((n) => (
-                  <ellipse
-                    key={n}
-                    className="shot-halo"
-                    rx={121 - n * 3}
-                    ry={123 - n * 3}
-                    fill="none"
-                    stroke={i ? "var(--film-pop)" : "currentColor"}
-                    strokeWidth={n === 0 ? 3 : 1}
-                    opacity={1 - n * 0.085}
-                  />
-                ))}
-                <text y="-21" className="shot-note">
-                  {label}
-                </text>
-                <text y="35" fontSize="44" fontStyle="italic">
-                  {i ? "Earlier" : "Later"}
-                </text>
-              </g>
-            ))}
-          </g>
-        );
-      case "kova-neon-4.5":
-        return (
-          <g transform="rotate(-4 240 200)">
-            {indexes(10).map((n) => (
-              <path key={n} d={`M14 ${44 + n * 34}H459`} stroke="currentColor" opacity=".2" />
-            ))}
-            <text x="230" y="140" fontSize="47" opacity=".66">
-              As you can see,
-            </text>
-            <path
-              d="M52 126Q244 140 398 114"
-              stroke="var(--film-pop)"
-              strokeWidth="6"
-              pathLength="1"
-              strokeDasharray="1"
-              className="shot-streak"
-              fill="none"
-            />
-            <text x="229" y="237" fontStyle="italic" fontSize="64">
-              Show me.
-            </text>
-            <path
-              d="M81 254Q260 265 382 246 Q108 267 117 276"
-              pathLength="1"
-              strokeDasharray="1"
-              className="shot-streak"
-              stroke="var(--film-pop)"
-              strokeWidth="4"
-              fill="none"
-            />
-          </g>
-        );
-      case "kova-argon-4.6":
-        return (
-          <g transform="rotate(-13 240 200)">
-            {[0, 1].map((i) => (
-              <g key={i} transform={`translate(45 ${i * 140 + 67})`}>
-                <rect
-                  width="390"
-                  height="120"
-                  rx="60"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                />
-                <rect
-                  width="370"
-                  x="10"
-                  y="10"
-                  height="100"
-                  rx="50"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                />
-                <circle r="36" cx="62" cy="60" className="shot-lane" />
-                <text x="189" y="81" fontSize="63" fontStyle="italic" fontWeight="800">
-                  5 min
-                </text>
-              </g>
-            ))}
-          </g>
-        );
-      case "kova-argon-4.5":
-        return (
-          <g transform="translate(240 200)">
-            <circle r="176" fill="var(--cover)" stroke="currentColor" strokeWidth="2" />
-            <circle
-              r="162"
-              stroke="currentColor"
-              fill="none"
-              strokeDasharray="2 5"
-              strokeWidth="8"
-            />
-            {indexes(6).map((n) => (
-              <g key={n} transform={`rotate(${n * 60})`}>
-                <path
-                  d="M-26 -45L-70 -122Q0 -160 70 -122L26 -45Z"
-                  className={n === 5 ? "shot-cut" : undefined}
-                  stroke="currentColor"
-                  fill={n === 5 ? "none" : "#efbd45"}
-                  strokeWidth="2"
-                  strokeDasharray={n === 5 ? "4 6" : undefined}
-                />
-              </g>
-            ))}
-            <text y="18" fontSize="58" fontStyle="italic">
-              5
-            </text>
-          </g>
-        );
-    }
-  };
-  return (
-    <svg
-      className="film-answer"
-      fill="currentColor"
-      textAnchor="middle"
-      viewBox="0 0 480 400"
-      aria-hidden="true"
-    >
-      {art()}
-    </svg>
   );
 }
 
@@ -1195,20 +500,14 @@ export function StoryResult({
   return (
     <>
       <section className="film-evidence" data-film-chapter="">
-        <div className="film-stat" data-reveal="">
-          <StorySignature id={id} />
-          <strong>{film.figure}</strong>
-          <p>{film.unit}</p>
-        </div>
         {children}
       </section>
       <section className="film-verdict" data-film-chapter="">
-        <SceneArt id={id} offset={10} />
-        <Resolution id={id} />
-        <div data-reveal="">
-          <p className="film-kicker">One last question</p>
+        <SceneArt id={id} shot={2} />
+        <div className="film-endcopy" data-reveal="">
           <h2>{question}</h2>
           <p>{film.answer}</p>
+          <Experiment id={id} />
         </div>
       </section>
     </>
@@ -1219,7 +518,7 @@ export function StoryClose({ id, children }: { id: ConsumerModelId; children: Re
   return (
     <footer className="film-close" data-film-chapter="">
       <div className="film-final">
-        <StorySignature id={id} />
+        <img alt="" className="film-signature" loading="lazy" src={shots[id][0]} />
         <div data-reveal="">
           <p className="film-kicker">{films[id].chapter}</p>
           <h2>{films[id].close}</h2>
