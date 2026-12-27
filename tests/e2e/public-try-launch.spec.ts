@@ -4,6 +4,16 @@ import { waitForKovaHydration } from "./hydration";
 import { HOSTED_MODEL_MAP } from "../../src/lib/kova-foundation-models.mjs";
 import { CONSUMER_MODELS } from "../../src/lib/consumer-model-selection.mjs";
 
+// Keep these expectations independent of the policy used to render the page.
+const levels = [
+  { label: "Lite", effort: "low", reviews: 0 },
+  { label: "Medium", effort: "medium", reviews: 0 },
+  { label: "High", effort: "high", reviews: 1 },
+  { label: "Extra High", effort: "xhigh", reviews: 2 },
+  { label: "Max", effort: "max", reviews: 3 },
+  { label: "Ultra", effort: "max", reviews: 4 },
+] as const;
+
 for (const [width, height] of [
   [1440, 900],
   [390, 844],
@@ -20,6 +30,11 @@ for (const [width, height] of [
       await expect(page.locator(".models-reader")).toHaveAttribute("data-active-model", model.id);
       await expect(page.locator(".model-source")).toContainText("Powered by OpenAI");
       await expect(page.locator(".model-source code")).toHaveText(HOSTED_MODEL_MAP[model.id]);
+      const action = page.locator(".models-jump");
+      const tryLabel = `Try ${model.label.replace(/^Kova /, "")}`;
+      await expect(action).toHaveAccessibleName(tryLabel);
+      await expect(action).toHaveText(tryLabel);
+      await expect(action.locator("svg, img")).toHaveCount(0);
       await expect(page.locator("[data-film-chapter]")).toHaveCount(6);
       await expect(page.locator(".film-beat")).toHaveCount(3);
       await expect(page.locator(".film-visual")).toBeVisible();
@@ -43,15 +58,85 @@ for (const [width, height] of [
       await expect(page.locator(".story-bar")).toHaveCount(rows);
       await legend.getByRole("button", { name: "Both" }).click();
       await expect(page.locator(".story-bar")).toHaveCount(rows * 2);
+      const chartRows = page.locator(".cc-plot button.story-row");
+      const insight = page.locator('.cc-insight[aria-live="polite"]');
+      await expect(chartRows).toHaveCount(rows);
+      await chartRows.first().click();
+      for (let i = 0; i < rows; i++) {
+        if (i > 0) await chartRows.nth(i - 1).press("ArrowDown");
+        const row = chartRows.nth(i);
+        await expect(row).toHaveAttribute("aria-pressed", "true");
+        const rowLabel = await row.locator("strong").textContent();
+        await expect(insight.locator("strong")).toHaveText(rowLabel!);
+        await expect(insight).toContainText(/\d/);
+      }
+
+      const config = page.locator(".kova-config");
+      const stops = config.locator("button.config-stop");
+      const disclosure = config.locator(".config-detail");
+      const settings = disclosure.locator("tbody tr");
+      await expect(stops).toHaveText(levels.map(({ label }) => label));
+      await disclosure.locator("summary").click();
+      await expect(disclosure.locator(".config-model")).toBeVisible();
+      await expect(disclosure.locator(".config-model")).toHaveText(HOSTED_MODEL_MAP[model.id]);
+      await expect(settings.locator("th button")).toHaveText(levels.map(({ label }) => label));
+      await expect(settings.locator("td:first-of-type")).toHaveText(
+        levels.map(({ effort }) => effort),
+      );
+      await expect(settings.locator("td:nth-of-type(2)")).toHaveText(
+        levels.map(({ reviews }) => String(reviews)),
+      );
+      await settings.last().getByRole("button").click();
+      await expect(stops.last()).toHaveAttribute("aria-pressed", "true");
+      await disclosure.locator("summary").click();
+      await expect(disclosure.locator("table")).toBeHidden();
+
       await expect(page.locator(".story-plans>div")).toHaveCount(3);
       const slider = page.getByRole("slider", { name: "Response effort" });
       await expect(slider).toBeVisible();
-      for (const label of ["Lite", "Medium", "High", "Extra High", "Max", "Ultra"]) {
+      const example = page.locator(".models-example p");
+      const prompts: string[] = [];
+      for (const [i, { label, effort, reviews }] of levels.entries()) {
+        await stops.nth(i).click();
+        await expect(slider).toHaveAttribute("aria-valuetext", label);
+        await expect(config.locator(".config-reason, .config-reviews")).toHaveText([
+          effort,
+          String(reviews),
+        ]);
+        await expect(config.locator(".config-nodes button")).toHaveCount(reviews);
+        await expect(page.locator("[data-try-selection]")).toContainText(label);
+        prompts.push(await example.innerText());
+      }
+      expect(new Set(prompts).size).toBe(levels.length);
+      const run = config.locator(".measured-run");
+      const bars = run.locator(".run-bars button");
+      await expect(bars).toHaveCount(6);
+      await expect(bars.last()).toHaveAttribute("aria-pressed", "true");
+      await expect(run.locator(".run-result")).toContainText(
+        /Ultra · [0-9]+ output tokens · 5 calls/,
+      );
+      await run.getByRole("button", { name: "Input", exact: true }).click();
+      await bars.first().click();
+      await expect(slider).toHaveAttribute("aria-valuetext", "Lite");
+      await expect(run.locator(".run-result")).toContainText(/Lite · [0-9]+ input tokens · 1 call/);
+      await run.getByRole("button", { name: "Output", exact: true }).click();
+      await bars.last().click();
+      await expect(stops.last()).toHaveAttribute("aria-pressed", "true");
+      const steps = config.locator(".config-nodes button");
+      const explanation = config.locator(".config-explain p");
+      const firstCheck = await explanation.innerText();
+      await steps.last().click();
+      await expect(steps.last()).toHaveAttribute("aria-pressed", "true");
+      await expect(explanation).not.toHaveText(firstCheck);
+
+      for (const [i, { label }] of levels.entries()) {
         await page
           .locator(".models-effort-labels")
           .getByRole("button", { name: label, exact: true })
           .click();
         await expect(slider).toHaveAttribute("aria-valuetext", label);
+        await expect(stops.nth(i)).toHaveAttribute("aria-pressed", "true");
+        await expect(example).toHaveText(prompts[i]);
         await expect(page.locator(".models-config-content")).toHaveAttribute(
           "data-configuration",
           label,
@@ -61,6 +146,7 @@ for (const [width, height] of [
       await slider.focus();
       await slider.press("Home");
       await expect(slider).toHaveAttribute("aria-valuetext", "Lite");
+      await expect(stops.first()).toHaveAttribute("aria-pressed", "true");
       await page.getByRole("link", { name: "All models" }).click();
       await expect(page.locator(".models-card")).toHaveCount(8);
     }
@@ -123,7 +209,7 @@ test("featured Xenon article opens from the archive and jumps to configuration",
     "kova-xenon-6.2",
   );
   await expect(page.getByRole("heading", { name: "Trace a single packet" })).toBeVisible();
-  await page.getByRole("button", { name: "Try Xenon 6.2 ↓" }).click();
+  await page.getByRole("button", { name: "Try Xenon 6.2", exact: true }).click();
   await expect(page.locator("#model-config")).toBeFocused();
 });
 
@@ -157,6 +243,8 @@ for (const [width, height] of [
         await expect(page.locator(".film-beat").nth(index)).toHaveAttribute("data-focus", "true");
         await expect(page.locator(".film-stage")).toBeInViewport();
       }
+      await page.getByRole("button", { name: "What Kova adds", exact: true }).click();
+      await expect(page.locator("#kova-setup")).toBeFocused();
       await page.locator(".models-jump").click();
       await page
         .locator(".models-effort-labels")

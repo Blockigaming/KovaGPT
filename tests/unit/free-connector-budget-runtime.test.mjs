@@ -1040,7 +1040,7 @@ for (const mode of ["instant", "default", "thinking"]) {
       assert.ok(f.acquisitions[0].reservedTokens <= 4_201);
       const normalized = f.normalizedProviders[0];
       assert.equal(normalized.model, "gpt-6-luna");
-      const effort = mode === "thinking" ? "low" : "none";
+      const effort = mode === "thinking" ? "medium" : "low";
       assert.equal(JSON.stringify(normalized.reasoning), JSON.stringify({ effort }));
       assert.ok(normalized.instructions.includes("You are Kova Argon 4.6,"));
       const output = normalized.max_output_tokens;

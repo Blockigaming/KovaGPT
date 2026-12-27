@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 import type { ConsumerModelId } from "@/lib/consumer-model-selection.mjs";
 import "./cinema-charts.css";
 
@@ -21,6 +21,64 @@ const charts: Record<ConsumerModelId, [string, string]> = {
   "kova-argon-4.6": ["track", "A complete lap represents 30 minutes."],
   "kova-argon-4.5": ["citrus", "The area of each slice represents its weight."],
 };
+
+const invitations: Record<ConsumerModelId, string> = {
+  "kova-xenon-6.2": "Select a pass to check how many packets reached the archive.",
+  "kova-xenon-6.1": "Select a plan to see if there’s time for a five-minute check.",
+  "kova-xenon-5": "Select a build to compare the typical wait with a slow one.",
+  "kova-xenon-4.6": "Select a station to check its capacity over four hours.",
+  "kova-neon-4.6": "Select an option to compare its share of each group’s votes.",
+  "kova-neon-4.5": "Select a section to see how much space it gained or lost.",
+  "kova-argon-4.6": "Select a task to see how much of the hour it takes.",
+  "kova-argon-4.5": "Select an ingredient to see how much to weigh for each guest.",
+};
+
+function compare(id: ConsumerModelId, story: Story, index: number): string {
+  const [, a, b] = story.rows[index];
+  const total = (col: 1 | 2) => story.rows.reduce((sum, row) => sum + row[col], 0);
+  const percent = (part: number, whole: number) => Math.round((100 * part) / whole) + "%";
+  switch (id) {
+    case "kova-xenon-6.2":
+      return a === b
+        ? `Both counts are ${a}. Check the packet IDs to rule out duplicates.`
+        : `The archive holds ${b} packets, ${percent(b, a)} of the ${a} sent. That leaves ${a - b} to trace.`;
+    case "kova-xenon-6.1": {
+      const required = a + 5 + b;
+      return `Installation, five minutes of checks and recovery take ${required} minutes. ${required > 35 ? `That’s ${required - 35} minutes too long.` : `You have ${35 - required} minutes to spare.`}`;
+    }
+    case "kova-xenon-5":
+      return `The 95th percentile is about ${(b / a).toFixed(1)} times the median. The gap is ${b - a} ms.`;
+    case "kova-xenon-4.6":
+      return `At ${b} parts per hour, this station can handle ${4 * b} parts in four hours. That’s ${4 * Math.abs(b - a)} ${b < a ? "below" : "above"} the target of ${4 * a}.`;
+    case "kova-neon-4.6":
+      return `${percent(a, total(1))} of the audience and ${percent(b, total(2))} of the musicians chose this option. That’s ${a + b} votes in all.`;
+    case "kova-neon-4.5":
+      return `The editor ${b > a ? "added" : "cut"} ${Math.abs(b - a)} words. This section went from ${percent(a, total(1))} of the draft to ${percent(b, total(2))} of the revision.`;
+    case "kova-argon-4.6":
+      return a === b
+        ? `Both plans reserve ${b} minutes for problems. That’s half of the new ${total(2)}-minute plan.`
+        : `Trimming ${a - b} minutes leaves ${b} for this task, about ${percent(b, total(2))} of the hour.`;
+    case "kova-argon-4.5":
+      return `Each serving takes ${a / 4} grams. Two extra guests need another ${b - a} grams, bringing the total to ${b}.`;
+  }
+}
+
+function moveSelection(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+  const rows = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(".story-row");
+  if (!rows?.length) return;
+  const next: Record<string, number> = {
+    ArrowLeft: index - 1,
+    ArrowUp: index - 1,
+    ArrowRight: index + 1,
+    ArrowDown: index + 1,
+    Home: 0,
+    End: rows.length - 1,
+  };
+  const target = next[event.key];
+  if (typeof target !== "number") return;
+  event.preventDefault();
+  rows[(target + rows.length) % rows.length].focus();
+}
 
 const sequence = (n: number) => Array.from({ length: n }, (_, i) => i);
 const ink = ["var(--film-ink)", "var(--film-pop)"];
@@ -57,6 +115,16 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
               ))}
             </g>
           ))}
+          <circle
+            className="cc-delta"
+            r={64}
+            fill="none"
+            stroke={ink[1]}
+            strokeWidth="3"
+            transform="rotate(-90)"
+            pathLength="1"
+            strokeDasharray={`${b / a} 1`}
+          />
           <g className="cc-radar" fill={ink[1]}>
             <circle cx="100" r="3.2" />
             <circle cx="100" r="9" opacity=".18" />
@@ -92,6 +160,12 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
               </g>
             ))}
           </g>
+          <path
+            className="cc-delta"
+            d={`M${(a + b) * 10} 51H350`}
+            stroke={ink[1]}
+            strokeWidth="3"
+          />
           <path d="M350 1v53" stroke="var(--film-base)" strokeWidth="5" />
           <path d="M350 1v53" stroke="currentColor" strokeDasharray="4 3" strokeWidth="2" />
         </svg>
@@ -99,6 +173,13 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
     case "race":
       return (
         <svg viewBox="0 0 900 134" aria-hidden="true">
+          <path
+            className="cc-delta"
+            d={`M${a} 60v7H${b}v7`}
+            stroke={ink[1]}
+            fill="none"
+            strokeWidth="2.5"
+          />
           {sequence(10).map((k) => (
             <path
               key={k}
@@ -140,6 +221,13 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
     case "stack":
       return (
         <svg viewBox="0 0 300 270" aria-hidden="true">
+          <path
+            className="cc-delta"
+            d={`M144 ${228 - (a - 1) * 17}h6v${(a - b) * 17}h6`}
+            fill="none"
+            stroke={ink[1]}
+            strokeWidth="2"
+          />
           {values.map((v, i) => (
             <g key={i} className="cc-layer" fill={ink[i]} opacity={shown(i) ? 1 : 0}>
               {sequence(v / 10).map((k) => (
@@ -186,6 +274,13 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
               ))}
             </g>
           ))}
+          <path
+            className="cc-delta"
+            d={`M${-a * 13 - 5} 41H-5M5 41H${b * 13 + 5}`}
+            fill="none"
+            stroke={ink[1]}
+            strokeWidth="2.5"
+          />
           <path d="M0 -44V44" stroke="currentColor" strokeWidth="1.6" opacity=".45" />
         </svg>
       );
@@ -225,6 +320,14 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
                 );
               })}
             </g>
+            <path
+              className="cc-delta"
+              d={`M5 ${left}L295 ${right}`}
+              stroke={ink[0]}
+              strokeWidth="2"
+              fill="none"
+              strokeDasharray="4 4"
+            />
             {[left, right].map((y, i) => (
               <rect
                 key={i}
@@ -266,12 +369,31 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
               </g>
             );
           })}
+          <path
+            className="cc-delta"
+            d="M160 36h52a75 75 0 0 1 0 150H108a75 75 0 0 1 0 -150Z"
+            stroke={ink[1]}
+            pathLength="1"
+            strokeDasharray={`${b / 30} 1`}
+            fill="none"
+            strokeWidth="3"
+          />
           <path d="M160 2V69" stroke="var(--film-base)" strokeWidth="4" />
         </svg>
       );
     case "citrus":
       return (
         <svg viewBox="0 0 300 156" aria-hidden="true">
+          <circle
+            className="cc-delta"
+            cx="75"
+            cy="78"
+            r={71 * Math.sqrt(b / 300)}
+            stroke={ink[1]}
+            strokeDasharray="3 3"
+            fill="none"
+            strokeWidth="1.8"
+          />
           {values.map((v, i) => (
             <g
               key={i}
@@ -310,10 +432,13 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
 export function StoryFigure({ id, story }: { id: ConsumerModelId; story: Story }) {
   const [series, setSeries] = useState(-1);
   const [kind, key] = charts[id];
+  const [active, setActive] = useState<number | null>(null);
+  const insightId = useId();
+  const selected = active !== null && story.rows[active] ? active : null;
   return (
     <figure className="story-figure cc-chart" data-chart={kind}>
       <figcaption>
-        <span>Example data &nbsp; / &nbsp; {story.unit}</span>
+        <span>Example data in {story.unit.toLowerCase()}</span>
         <h3>{story.title}</h3>
         <div className="story-legend" role="group" aria-label="Chart series">
           {["Both", ...story.series].map((label, i) => (
@@ -329,29 +454,50 @@ export function StoryFigure({ id, story }: { id: ConsumerModelId; story: Story }
           ))}
         </div>
       </figcaption>
-      <div className="cc-plot">
-        {story.rows.map(([label, a, b]) => (
-          <div key={label} className="story-row">
+      <div className="cc-plot" role="group" aria-label="Compare values" data-pair={series === -1}>
+        {story.rows.map(([label, a, b], i) => (
+          <button
+            key={label}
+            type="button"
+            className="story-row"
+            aria-pressed={selected === i}
+            aria-controls={insightId}
+            onPointerEnter={(event) => {
+              if (event.pointerType !== "touch") setActive(i);
+            }}
+            onFocus={() => setActive(i)}
+            onClick={() => setActive(i)}
+            onKeyDown={(event) => moveSelection(event, i)}
+          >
             <strong>{label}</strong>
-            <div className="cc-visual">
+            <span className="cc-visual">
               <Plot kind={kind} values={[a, b]} series={series} />
-            </div>
-            <div className="cc-values">
+            </span>
+            <span className="cc-values">
               {[a, b].map((v, i) => (
-                <div key={i} className="cc-reading">
+                <span key={i} className="cc-reading">
                   {(series === -1 || series === i) && (
-                    <div className="story-bar" style={{ color: ink[i] }}>
+                    <span className="story-bar" style={{ color: ink[i] }}>
                       <span className="story-hidden">{story.series[i]} </span>
                       {v}
-                    </div>
+                    </span>
                   )}
-                </div>
+                </span>
               ))}
-            </div>
-          </div>
+            </span>
+          </button>
         ))}
       </div>
       <div className="cc-summary">
+        <output id={insightId} className="cc-insight" aria-live="polite" aria-atomic="true">
+          {selected === null ? (
+            invitations[id]
+          ) : (
+            <span key={selected}>
+              <strong>{story.rows[selected][0]}</strong> {compare(id, story, selected)}
+            </span>
+          )}
+        </output>
         <p>{story.note}</p>
         <small>
           {key} Example data only. These figures illustrate the task and do not measure model

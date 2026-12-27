@@ -81,7 +81,7 @@ function Timing() {
         })}
       </div>
       <button type="button" className="lap-switch" onClick={() => setTail(!tail)}>
-        Compare {tail ? "medians" : "the slow end"} ↗
+        Compare {tail ? "medians" : "the slow end"}
       </button>
       <output>{tail ? "95th percentile · 270 ms slower" : "Median · 40 ms faster"}</output>
     </>

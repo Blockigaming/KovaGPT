@@ -15,8 +15,8 @@ const films: Record<
       [
         "Two passes over Earth",
         "The spacecraft reports sending 80 packets on each pass. The ground archive has 80 for the first and 60 for the second. A gap in the archive could mean a radio dropout, a decoding error, or a perfectly good packet discarded later.",
-        "80 → 60",
-        "Second pass",
+        "60 of 80",
+        "Archived on pass two",
       ],
       [
         "Trace a single packet",
@@ -523,7 +523,7 @@ export function StoryClose({ id, children }: { id: ConsumerModelId; children: Re
           <p className="film-kicker">{films[id].chapter}</p>
           <h2>{films[id].close}</h2>
           <button type="button" onClick={(e) => jump(e.currentTarget.closest("article"))}>
-            Back to the beginning ↑
+            Back to the beginning
           </button>
         </div>
       </div>

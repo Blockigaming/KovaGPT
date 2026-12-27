@@ -1,0 +1,568 @@
+.models-reader .film-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(13px, 2vw, 32px);
+  flex-wrap: wrap;
+  margin-top: 26px;
+}
+.models-reader .film-actions .models-jump {
+  margin: 0;
+}
+.models-reader .film-config-link {
+  color: inherit;
+  font: 500 15px/1.3 var(--film-font);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 10px 0;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 42%, transparent);
+  text-underline-offset: 5px;
+  transition: text-decoration-color 0.24s;
+}
+.models-reader .film-config-link:hover {
+  text-decoration-color: currentColor;
+}
+.models-reader[data-active-model$="neon-4.6"] .film-actions {
+  justify-content: center;
+}
+.models-reader .kova-config {
+  --tint: color-mix(in srgb, var(--film-pop) 7%, var(--film-base));
+  --thin: color-mix(in srgb, var(--film-ink) 14%, transparent);
+  scroll-margin-top: calc(var(--film-offset) + 20px);
+  padding: 5svh 0 9svh;
+  border-bottom: 1px solid var(--thin);
+}
+.kova-config:focus:not(:focus-visible) {
+  outline: none;
+}
+.kova-config header {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  align-items: end;
+  gap: 5vw;
+}
+.models-reader .kova-config h2 {
+  font-size: clamp(38px, 4.35vw, 74px);
+  text-wrap: balance;
+}
+.kova-config header > p {
+  font-size: clamp(17px, 1.35vw, 23px);
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+  margin: 0;
+  text-wrap: pretty;
+}
+.kova-config .film-kicker {
+  color: var(--film-pop);
+}
+.kova-config button,
+.kova-config summary {
+  color: inherit;
+  border: none;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  border-radius: 0;
+}
+.kova-config :is(button, summary):focus-visible {
+  outline-offset: 3px;
+  outline: 2px solid var(--film-pop);
+}
+.config-meter {
+  margin: clamp(38px, 7svh, 88px) 0 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0;
+}
+.config-meter .config-stop {
+  position: relative;
+  font-size: clamp(14px, 1.15vw, 18px);
+  padding: 0 4px 15px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.config-stop:after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--thin);
+  transition:
+    background-color 0.3s,
+    transform 0.3s;
+}
+.config-meter .config-stop:is(:hover, [aria-pressed="true"]) {
+  color: var(--film-pop);
+}
+.config-stop:hover:after {
+  background: currentColor;
+}
+.config-meter .config-stop[aria-pressed="true"]:after {
+  background: var(--film-pop);
+  transform: scaleY(2);
+}
+.config-readout {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: clamp(30px, 6svh, 70px) 0;
+  text-align: center;
+}
+.config-readout div + div {
+  border-left: 1px solid var(--thin);
+}
+.config-readout span {
+  display: block;
+  font: var(--letter) var(--weight) clamp(40px, 5vw, 83px)/1.07 var(--display);
+  letter-spacing: var(--space);
+  font-variant-numeric: tabular-nums;
+}
+.config-readout small {
+  display: block;
+  font-size: clamp(14px, 1.17vw, 18px);
+  margin-top: 12px;
+  letter-spacing: -0.02em;
+}
+.config-example {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 6%;
+  min-height: 184px;
+  background: var(--tint);
+  padding: 30px 5%;
+  border-radius: 16px;
+}
+.config-explain p,
+.config-detail p {
+  font-size: clamp(15px, 1.16vw, 19px);
+  line-height: 1.46;
+  margin: 7px 0 0;
+  text-wrap: pretty;
+}
+.config-explain strong {
+  font-size: clamp(19px, 1.51vw, 25px);
+  font-weight: 530;
+  letter-spacing: -0.04em;
+}
+.config-route {
+  color: var(--film-pop);
+  position: relative;
+}
+.config-path-title {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.config-nodes,
+.config-direct-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  height: 56px;
+  margin-top: 7px;
+}
+.config-nodes:before,
+.config-direct-line:before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.48;
+}
+.config-nodes button {
+  background: var(--tint);
+  min-width: 42px;
+  min-height: 42px;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.config-nodes button span {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  transition:
+    background-color 0.28s,
+    color 0.28s;
+}
+.config-nodes button:hover span,
+.config-nodes button[aria-pressed="true"] span {
+  background: var(--film-pop);
+  color: var(--film-base);
+  border-color: var(--film-pop);
+}
+.config-route[data-layout="parallel"] .config-nodes:before {
+  box-shadow:
+    0 -5px 0 currentColor,
+    0 5px 0 currentColor,
+    0 10px 0 currentColor;
+  top: calc(50% - 2.5px);
+}
+.config-direct-line i {
+  width: 10px;
+  height: 10px;
+  border-radius: 100%;
+  background: currentColor;
+  position: absolute;
+  left: calc(100% - 10px);
+  box-shadow: 0 0 14px currentColor;
+}
+.config-detail {
+  border-bottom: 1px solid var(--thin);
+  margin-top: 12px;
+}
+.config-detail summary {
+  min-height: 58px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: clamp(16px, 1.25vw, 21px);
+  letter-spacing: -0.025em;
+  list-style: none;
+}
+.config-detail summary::-webkit-details-marker {
+  display: none;
+}
+.config-detail summary:after {
+  content: "+";
+  font: 400 28px/1 var(--film-font);
+}
+.config-detail[open] summary:after {
+  content: "−";
+}
+.config-detail summary:hover,
+.config-detail tbody button:hover {
+  color: var(--film-pop);
+}
+.config-detail[open] {
+  padding-bottom: 28px;
+}
+.config-table-wrap {
+  max-width: 100%;
+  overflow: auto;
+}
+.config-table-wrap table {
+  width: 100%;
+  min-width: 280px;
+  font-size: clamp(14px, 1.2vw, 18px);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  border-collapse: collapse;
+}
+.config-table-wrap :is(th, td) {
+  padding: 0.72em 0.45em;
+  border-bottom: 1px solid var(--thin);
+  vertical-align: middle;
+}
+.config-table-wrap th {
+  font-weight: 540;
+}
+.config-table-wrap th:first-child,
+.config-table-wrap caption {
+  text-align: left;
+}
+.config-table-wrap caption {
+  padding: 16px 0 24px;
+  line-height: 1.5;
+}
+.config-table-wrap code {
+  color: var(--film-pop);
+  font-size: 0.92em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.config-table-wrap tr[data-current="true"] {
+  color: var(--film-pop);
+  background: var(--tint);
+}
+.config-table-wrap tbody button {
+  text-decoration: underline;
+  text-decoration-color: var(--thin);
+  text-underline-offset: 4px;
+}
+.config-detail p {
+  max-width: 80ch;
+  margin-top: 20px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes kova-trace {
+    from {
+      left: 0;
+    }
+    to {
+      left: calc(100% - 10px);
+    }
+  }
+  .config-direct-line i {
+    animation: kova-trace 3s cubic-bezier(0.55, 0.06, 0.28, 0.96) infinite alternate;
+  }
+  .config-nodes button span {
+    animation: film-cut 0.6s ease-out backwards;
+  }
+  .config-route[data-layout="serial"] .config-nodes button:nth-child(2) span {
+    animation-delay: 0.14s;
+  }
+  .config-route[data-layout="serial"] .config-nodes button:nth-child(3) span {
+    animation-delay: 0.28s;
+  }
+  .config-explain,
+  .config-detail[open] .config-table-wrap {
+    animation: film-appear 0.35s ease-out backwards;
+  }
+}
+@media (max-width: 760px) {
+  .models-reader .kova-config {
+    padding-top: 0;
+  }
+  .models-reader .film-actions {
+    gap: 16px;
+    margin-top: 22px;
+  }
+  .models-reader .film-config-link {
+    font-size: 14px;
+  }
+  .kova-config header,
+  .config-example {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+  .models-reader .kova-config h2 {
+    font-size: clamp(28px, 9vw, 53px);
+  }
+  .config-meter .config-stop {
+    font-size: clamp(12px, 3.14vw, 16px);
+    padding: 0 2px 10px;
+    line-height: 1.15;
+  }
+  .config-readout span {
+    font-size: clamp(21px, 7.3vw, 42px);
+  }
+  .config-readout small {
+    font-size: clamp(12px, 3.25vw, 16px);
+    margin: 8px auto 0;
+    max-width: 10ch;
+    line-height: 1.25;
+  }
+  .config-example {
+    padding: 24px 6%;
+    gap: 8px;
+    min-height: 240px;
+    align-content: center;
+  }
+  .config-table-wrap table {
+    font-size: clamp(12px, 3.4vw, 16px);
+  }
+  .config-table-wrap :is(th, td) {
+    padding: 0.85em 0.34em;
+  }
+}
+@media (max-width: 359px) {
+  .models-reader .film-actions {
+    gap: 9px;
+  }
+  .models-reader .film-config-link {
+    font-size: 13px;
+  }
+  .models-reader .film-actions .models-jump {
+    padding: 13px 15px;
+  }
+  .config-meter {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 0;
+  }
+  .config-readout span {
+    font-size: 6.75vw;
+  }
+  .config-nodes {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 48px;
+  }
+  .config-readout small {
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+  .kova-config {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 245px) {
+  .config-readout {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .config-readout div + div {
+    border: 0;
+  }
+  .config-readout span {
+    font-size: 23px;
+  }
+  .config-nodes:before {
+    display: none;
+  }
+  .config-meter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (forced-colors: active) {
+  .kova-config button[aria-pressed="true"],
+  .config-detail tr[data-current="true"] {
+    outline: 2px solid Highlight;
+  }
+}
+/* Keep the composer label clear at the smallest mobile width. */
+.models-public .public-try-composer-tools .public-try-send svg {
+  display: none;
+}
+.models-public .public-try-composer-tools .public-try-send::after {
+  content: "Send";
+  font: 550 13px/1 var(--film-font, Arial, sans-serif);
+  letter-spacing: -0.025em;
+}
+.models-public .public-try-composer-tools .public-try-send {
+  padding: 0;
+}
+
+.measured-run {
+  display: grid;
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+  column-gap: clamp(34px, 7vw, 108px);
+  row-gap: 28px;
+  margin: clamp(72px, 12svh, 142px) 0 0;
+  align-items: center;
+}
+.models-reader .measured-run h3 {
+  color: inherit;
+  font: var(--film-weight) clamp(35px, 4vw, 74px)/1.01 var(--display);
+  letter-spacing: var(--space);
+  margin: 18px 0 24px;
+  text-wrap: balance;
+}
+.measured-run figcaption > p:not(.film-kicker) {
+  font-size: clamp(16px, 1.23vw, 21px);
+  margin: 0 0 1em;
+  line-height: 1.55;
+  max-width: 48ch;
+  text-wrap: pretty;
+}
+.run-chart {
+  min-width: 0;
+}
+.measured-run .run-choice {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+  font-size: 15px;
+  gap: 15px;
+}
+.run-choice span {
+  margin-right: auto;
+}
+.run-choice button {
+  min-height: 42px;
+  border-block-end: 2px solid transparent;
+}
+.run-choice button:is(:hover, [aria-pressed="true"]) {
+  color: var(--film-pop);
+  border-color: currentColor;
+}
+.run-bars button {
+  display: grid;
+  grid-template-columns: 5.9em 1fr 2.1em;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font-size: clamp(14px, 1.1vw, 18px);
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+  min-height: 44px;
+}
+.run-bars button > span:last-child {
+  text-align: right;
+}
+.run-bars button > i {
+  display: block;
+  height: 9px;
+  background: var(--tint);
+}
+.run-bars i i {
+  display: block;
+  height: 100%;
+  background: var(--film-ink);
+  opacity: 0.42;
+  transform-origin: left;
+}
+.run-bars button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--film-pop);
+}
+.run-bars button:is(:hover, :focus-visible, [aria-pressed="true"]) i i {
+  background: currentColor;
+  opacity: 1;
+}
+.measured-run .run-result {
+  font-size: clamp(13px, 1.13vw, 17px);
+  line-height: 1.5;
+  margin: 19px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--thin);
+  font-variant-numeric: tabular-nums;
+}
+.measured-run .run-note {
+  grid-column: 1/-1;
+  line-height: 1.55;
+  font-size: clamp(13px, 1vw, 16px);
+  margin: 0;
+  color: color-mix(in srgb, var(--film-ink) 78%, var(--film-base));
+  text-wrap: pretty;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .run-bars i i {
+    transition:
+      width 0.4s ease,
+      opacity 0.27s,
+      background-color 0.27s;
+  }
+}
+@media (max-width: 800px) {
+  .measured-run {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .measured-run .run-note {
+    margin-top: 14px;
+  }
+}
+@media (max-width: 335px) {
+  .run-bars button {
+    grid-template-columns: 4.1em 1fr 2em;
+    gap: 6px;
+  }
+  .run-choice {
+    flex-wrap: wrap;
+  }
+}
+@media (forced-colors: active) {
+  .run-bars i i {
+    background: CanvasText;
+    opacity: 1;
+    forced-color-adjust: none;
+  }
+  .run-bars button[aria-pressed="true"] i i {
+    background: Highlight;
+  }
+  .run-bars button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}

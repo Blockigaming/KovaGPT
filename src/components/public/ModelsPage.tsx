@@ -16,6 +16,7 @@ import {
 } from "@/lib/consumer-model-selection.mjs";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
 import { HOSTED_MODEL_MAP } from "@/lib/kova-foundation-models.mjs";
+import { KovaConfiguration } from "./KovaConfiguration";
 import { SceneArt } from "./ModelScenes";
 import { shots } from "./Photographs";
 import { StoryFigure } from "./CinemaCharts";
@@ -272,24 +273,6 @@ function ModelArtwork({ model }: { model: ConsumerModel }) {
     >
       <span className="models-art-label">{model.label.replace(/^Kova /, "")}</span>
     </div>
-  );
-}
-function Arrow({ back = false }: { back?: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={back ? { transform: "rotate(180deg)" } : undefined}
-    >
-      <path d="M5 12h14m-6-6 6 6-6 6" />
-    </svg>
   );
 }
 function modelFromHash() {
@@ -591,10 +574,11 @@ export function ModelsPage() {
                 Models
               </h1>
               <p>
-                Eight models. <strong>Choose how you think.</strong>
+                Eight models. <strong>Choose how much to check.</strong>
               </p>
               <div className="models-intro">
-                Explore each model and discover what it can do at different response effort levels.
+                Each uses an OpenAI foundation. KovaGPT lets you choose a quick reply or add checks
+                for missed constraints, calculation errors and gaps in the answer.
               </div>
             </header>
             {FAMILIES.map((family) => (
@@ -623,7 +607,6 @@ export function ModelsPage() {
                           <p>{ARTICLES[model.id]?.summary ?? model.description}</p>
                           <div className="models-card-bottom">
                             <span>Read article</span>
-                            <Arrow />
                           </div>
                         </div>
                       </a>
@@ -635,17 +618,14 @@ export function ModelsPage() {
             <PublicTryKova />
             <p className="models-footnote">
               Model selection and response effort are separate. Plan access and service availability
-              apply.{" "}
-              <Link to="/pricing">
-                Compare plans <Arrow />
-              </Link>
+              apply. <Link to="/pricing">Compare plans</Link>
             </p>
           </>
         ) : (
           <article key={selected.id} className="models-reader" data-active-model={selected.id}>
             <StoryRail id={selected.id}>
               <a href="/modes" className="models-back" onClick={(event) => follow(event, null)}>
-                <Arrow back /> All models
+                All models
               </a>
             </StoryRail>
             <header className="models-reader-head" data-film-chapter="">
@@ -673,21 +653,38 @@ export function ModelsPage() {
                 </h1>
                 <p className="models-reader-summary">{article.summary}</p>
                 <Foundation id={selected.id} />
-                <button
-                  className="models-jump"
-                  type="button"
-                  onClick={() => {
-                    const el = document.getElementById("model-config");
-                    el?.focus({ preventScroll: true });
-                    el?.scrollIntoView({
-                      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                        ? "instant"
-                        : "smooth",
-                    });
-                  }}
-                >
-                  Try {selected.label.replace(/^Kova /, "")} ↓
-                </button>
+                <div className="film-actions">
+                  <button
+                    className="models-jump"
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById("model-config");
+                      el?.focus({ preventScroll: true });
+                      el?.scrollIntoView({
+                        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                          ? "instant"
+                          : "smooth",
+                      });
+                    }}
+                  >
+                    Try {selected.label.replace(/^Kova /, "")}
+                  </button>
+                  <button
+                    className="film-config-link"
+                    type="button"
+                    onClick={() => {
+                      const panel = document.getElementById("kova-setup");
+                      panel?.focus({ preventScroll: true });
+                      panel?.scrollIntoView({
+                        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                          ? "instant"
+                          : "smooth",
+                      });
+                    }}
+                  >
+                    What Kova adds
+                  </button>
+                </div>
               </div>
             </header>
             <StorySequence id={selected.id} title={article.title} intro={article.intro} />
@@ -695,6 +692,7 @@ export function ModelsPage() {
               <StoryFigure id={selected.id} story={STORIES[selected.id]} />
             </StoryResult>
             <section className="film-workshop" data-film-chapter="">
+              <KovaConfiguration model={selected} effort={effort} onChange={setEffort} />
               <div className="film-access" data-reveal="">
                 <div>
                   <p className="film-kicker">{selected.label}</p>
@@ -740,7 +738,10 @@ export function ModelsPage() {
                 <div className="models-config-header">
                   <StorySignature id={selected.id} effort={effort} />
                   <h2>Choose response effort</h2>
-                  <p>Choose a level to try a prompt from this story.</p>
+                  <p>
+                    Pick a level to change the example. Use the plus button below to put it in the
+                    message box.
+                  </p>
                 </div>
                 <EffortSlider value={effort} onChange={setEffort} />
                 <div
@@ -792,10 +793,7 @@ export function ModelsPage() {
                       onClick={(event) => follow(event, model)}
                     >
                       <img alt="" loading="lazy" src={shots[model.id][0]} />{" "}
-                      <span>
-                        {model.label}
-                        <Arrow />
-                      </span>
+                      <span>{model.label}</span>
                     </a>
                   ))}
                 </div>
@@ -803,10 +801,7 @@ export function ModelsPage() {
               <p className="models-footnote">
                 The scenario and figures are illustrative. Images were generated for this article.
                 All six effort levels are shown for exploration. Access depends on your plan and
-                service availability.{" "}
-                <Link to="/pricing">
-                  Compare plans <Arrow />
-                </Link>
+                service availability. <Link to="/pricing">Compare plans</Link>
               </p>
             </StoryClose>
           </article>

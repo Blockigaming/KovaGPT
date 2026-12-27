@@ -203,11 +203,11 @@
 .models-reader .film-kicker,
 .models-reader .film-visual span {
   font:
-    500 clamp(11px, 0.9vw, 15px)/1.4 ui-monospace,
+    500 clamp(13px, 1vw, 16px)/1.4 var(--film-font),
     Menlo,
     monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.095em;
+  text-transform: none;
+  letter-spacing: 0.015em;
   margin: 0 0 25px;
 }
 .models-reader :is(.film-beat, .film-intro) p:last-child {
@@ -439,7 +439,7 @@
   background: linear-gradient(25deg, #090208 0%, #0c030cb5 32%, transparent 62%);
 }
 [data-active-model$="xenon-5"] .film-title h1 {
-  text-transform: uppercase;
+  text-transform: none;
   font-size: min(10vw, 190px);
   line-height: 0.87;
   transform: skewX(-5deg);
@@ -525,7 +525,7 @@
 }
 [data-active-model$="argon-4.6"] .film-title h1 {
   font-size: min(11vw, 20svh, 206px);
-  text-transform: uppercase;
+  text-transform: none;
   transform: skewX(-11deg);
   line-height: 0.83;
   padding-left: 0.05em;
@@ -597,7 +597,7 @@
 }
 [data-active-model$="argon-4.6"] .film-intro h2,
 [data-active-model$="xenon-5"] .film-intro h2 {
-  text-transform: uppercase;
+  text-transform: none;
   line-height: 0.96;
 }
 .film-reel {
@@ -730,7 +730,7 @@
   color: var(--beam);
 }
 [data-active-model$="xenon-5"] .film-beat h2 {
-  text-transform: uppercase;
+  text-transform: none;
 }
 [data-active-model$="neon-4.6"] .film-stage .cinema-plate:after {
   background: linear-gradient(90deg, #3d082968, #26031599 40%, #190212ed 77%);
@@ -1376,7 +1376,7 @@
       clip-path: inset(0);
     }
   }
-  .models-reader .film-title > * {
+  .models-reader .film-title > :not(.film-actions) {
     animation: film-appear 0.8s cubic-bezier(0.2, 0.65, 0.16, 1) backwards;
   }
   .models-reader .film-title > :nth-child(2) {
@@ -1388,9 +1388,7 @@
   .models-reader .film-title > :nth-child(4) {
     animation-delay: 0.21s;
   }
-  .models-reader .film-title > :nth-child(5) {
-    animation-delay: 0.26s;
-  }
+
   .models-reader .film-title {
     transform: translateY(calc((0.48 - var(--film-pass, 0.48)) * 9svh));
   }
@@ -1754,7 +1752,7 @@
   margin: 0;
 }
 .splits span {
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.08em;
   font-size: 0.86em;
 }
@@ -1869,4 +1867,9 @@
   .models-reader .film-verdict .cinema-plate canvas {
     height: 80%;
   }
+}
+
+/* Keep scroll-linked title movement from becoming a browser scroll anchor. */
+.models-reader .models-reader-head {
+  overflow-anchor: none;
 }

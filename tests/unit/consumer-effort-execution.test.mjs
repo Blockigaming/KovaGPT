@@ -11,6 +11,26 @@ import { HOSTED_MODEL_MAP } from "../../src/lib/ai/kova-hosted-inference.server.
 import { requestHostedEffort } from "../../src/lib/ai/hosted-effort.server.mjs";
 import { routeModel } from "../../src/lib/ai/model-router.mjs";
 
+// Keep expected wire values independent of the production policy and router.
+const foundations = {
+  "kova-argon-4.5": "gpt-5.6-luna",
+  "kova-argon-4.6": "gpt-6-luna",
+  "kova-neon-4.5": "gpt-5.6-terra",
+  "kova-neon-4.6": "gpt-6.1-terra",
+  "kova-xenon-4.6": "gpt-6-sol",
+  "kova-xenon-5": "gpt-6.1-sol",
+  "kova-xenon-6.1": "gpt-6-astra",
+  "kova-xenon-6.2": "gpt-6.3-astra",
+};
+const efforts = {
+  instant: ["low", 0],
+  thinking: ["medium", 0],
+  high: ["high", 1],
+  extra_high: ["xhigh", 2],
+  max: ["max", 3],
+  ultra: ["max", 4],
+};
+
 function fixture({ failReview = false, emptyReviewFinish = null, signal } = {}) {
   const calls = [],
     usages = [];
@@ -102,8 +122,8 @@ function fixture({ failReview = false, emptyReviewFinish = null, signal } = {}) 
 
 test("Free Lite and Medium keep the canonical Argon identity and native effort", async () => {
   for (const [mode, effort, model, label] of [
-    ["instant", "none", "gpt-6-luna", "Kova Argon 4.6"],
-    ["thinking", "low", "gpt-6-luna", "Kova Argon 4.6"],
+    ["instant", "low", "gpt-6-luna", "Kova Argon 4.6"],
+    ["thinking", "medium", "gpt-6-luna", "Kova Argon 4.6"],
   ]) {
     const f = fixture();
     assert.match(await (await f.run("kova-argon-4.6", mode, mode)).text(), /437/);
@@ -176,7 +196,17 @@ test("all 144 plan/model/effort decisions enforce the matrix before selecting a 
             env,
             text: "Debug a distributed-system race condition and prove correctness",
           });
-        if (model.tiers.includes(tier) && MODE_IDS_BY_TIER[tier].includes(mode.id)) {
+        const allowed =
+          tier === "pro" ||
+          (tier === "plus" && mode.id !== "ultra") ||
+          (tier === "free" &&
+            model.id === "kova-argon-4.6" &&
+            ["instant", "thinking"].includes(mode.id));
+        assert.equal(
+          model.tiers.includes(tier) && MODE_IDS_BY_TIER[tier].includes(mode.id),
+          allowed,
+        );
+        if (allowed) {
           assert.equal(call().modelId, model.id);
           assert.equal(call().maxOutputTokens, mode.outputTokens);
         } else assert.throws(call, /(?:mode|kova_model)_not_entitled/);
@@ -197,6 +227,13 @@ for (const model of CONSUMER_MODELS) {
       const response = await f.run(model.id, mode.id);
       assert.match(await response.text(), /437/);
       const p = hostedEffortProfile(model.id, mode.id);
+      const [effort, reviews] = efforts[mode.id];
+      assert.equal(p.reviews, reviews);
+      assert.equal(mode.effort, effort);
+      assert.equal(p.effort, effort);
+      assert.ok(f.calls.every((c) => c.model === foundations[model.id]));
+      assert.ok(f.calls.slice(0, -1).every((c) => !c.stream && c.reasoning.effort === "low"));
+      assert.equal(f.calls.at(-1).reasoning.effort, effort);
       assert.equal(f.calls.length, p.reviews + 1);
       assert.equal(f.fences(), p.reviews + 1);
       assert.equal(f.usages.length, p.reviews);

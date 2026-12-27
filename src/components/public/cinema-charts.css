@@ -35,8 +35,8 @@
     Menlo,
     monospace;
   color: var(--cc-data);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-transform: none;
+  letter-spacing: 0.015em;
   opacity: 1;
 }
 .models-reader .cc-chart[data-chart] h3 {
@@ -118,7 +118,40 @@
   text-align: center;
   background: transparent;
   min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 0;
+  font: inherit;
+  color: inherit;
+  appearance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  scroll-margin-block: 82px;
 }
+.models-reader .cc-chart .story-row:focus-visible {
+  outline: 2px solid var(--film-pop);
+  outline-offset: 6px;
+}
+.models-reader .cc-chart .story-row[aria-pressed="true"] strong {
+  color: var(--film-pop);
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+  text-decoration-thickness: 0.1em;
+}
+.cc-chart .cc-delta {
+  opacity: 0;
+}
+.cc-chart .cc-plot[data-pair="true"] .story-row[aria-pressed="true"] .cc-delta {
+  opacity: 1;
+}
+.cc-chart .story-row[aria-pressed="false"] .cc-visual {
+  opacity: 0.84;
+}
+.cc-chart .story-row[aria-pressed="true"] .cc-visual {
+  opacity: 1;
+}
+
 .models-reader .cc-chart .story-row strong {
   font-family: inherit;
   font-size: var(--cc-label);
@@ -159,10 +192,34 @@
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   align-items: baseline;
-  gap: 4vw;
-  border-top: 1px solid var(--film-dim);
-  padding-top: 26px;
+  gap: 22px 4vw;
 }
+.models-reader .cc-chart .cc-insight {
+  grid-column: 1/-1;
+  display: grid;
+  align-items: center;
+  margin: 0;
+  min-block-size: calc(2.7em + 40px);
+  border-block: 1px solid var(--film-dim);
+  padding-block: 18px;
+  font: inherit;
+  font-size: clamp(18px, 1.86vw, 30px);
+  line-height: 1.35;
+  letter-spacing: -0.035em;
+  text-wrap: pretty;
+  color: var(--film-ink);
+}
+.models-reader .cc-chart .cc-insight strong {
+  font-weight: 560;
+  color: var(--film-pop);
+  margin-inline-end: 0.65em;
+}
+@media (max-width: 740px) {
+  .models-reader .cc-chart .cc-insight {
+    min-block-size: calc(4.05em + 40px);
+  }
+}
+
 .models-reader .cc-chart .cc-summary p {
   font: inherit;
   font-size: var(--cc-font);
@@ -232,7 +289,7 @@
   justify-items: end;
 }
 .models-reader .cc-chart[data-chart="race"] :is(h3, .story-bar) {
-  text-transform: uppercase;
+  text-transform: none;
   font-weight: 760;
   font-style: italic;
 }
@@ -305,7 +362,7 @@
 }
 .models-reader .cc-chart[data-chart="track"] .story-row strong {
   font-weight: 720;
-  text-transform: uppercase;
+  text-transform: none;
   font-style: italic;
 }
 .models-reader .cc-chart[data-chart="citrus"] figcaption {
@@ -492,14 +549,25 @@
     transform: rotate(calc((1 - var(--cc-draw)) * 80deg)) scale(var(--cc-draw));
     transition: rotate 0.7s;
   }
-  .cc-chart .story-row:hover .cc-slice {
+  .cc-chart .story-row[aria-pressed="true"] .cc-slice {
     rotate: 19deg;
   }
-  .cc-chart .cc-visual {
-    transition: scale 0.48s ease;
+  .cc-chart .cc-visual,
+  .cc-chart .cc-delta {
+    transition: opacity 0.25s;
   }
-  .cc-chart .story-row:hover .cc-visual {
-    scale: 1.025;
+  .cc-chart .cc-insight > span {
+    animation: cc-select 0.28s ease-out both;
+  }
+  @keyframes cc-select {
+    from {
+      opacity: 0.55;
+      translate: 0 0.18em;
+    }
+    to {
+      opacity: 1;
+      translate: none;
+    }
   }
 }
 @keyframes cc-scan {
@@ -528,6 +596,7 @@
     forced-color-adjust: none;
     color: CanvasText;
   }
+  .cc-chart .story-row[aria-pressed="true"],
   .cc-chart .story-legend button[aria-pressed="true"] {
     outline: 2px solid Highlight;
   }

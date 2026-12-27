@@ -1,3 +1,4 @@
+import * as effortPolicy from "../../src/lib/consumer-effort-policy.mjs";
 import * as planUsage from "../../src/lib/plan-usage-policy.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -27,6 +28,7 @@ function fixture({ signedIn = true, loaded = true, desktop = true, menuOpen = fa
   function load(id) {
     if (id === "./plan-usage-policy.mjs" || id === "@/lib/plan-usage-policy.mjs") return planUsage;
     if (id === "@/lib/mode-entitlements.mjs") return entitlements;
+    if (id === "./consumer-effort-policy.mjs") return effortPolicy;
     if (id === "@/lib/kova-model-identity.mjs") return modelIdentity;
     if (id === "@/hooks/use-mobile")
       return {
@@ -79,6 +81,15 @@ function fixture({ signedIn = true, loaded = true, desktop = true, menuOpen = fa
       ),
   };
 }
+
+test("the picker and chat agree on all six reasoning levels and the Medium alias", () => {
+  const { modes } = fixture();
+  assert.deepEqual(
+    Array.from(modes.MODES, (mode) => mode.reasoning),
+    ["low", "medium", "high", "xhigh", "max", "max"],
+  );
+  assert.equal(modes.getMode("medium").reasoning, "medium");
+});
 
 for (const desktop of [true, false]) {
   test(`Effort display agrees between Pricing, collapsed trigger and options (${desktop ? "desktop" : "touch"})`, () => {
