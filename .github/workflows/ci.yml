@@ -11,7 +11,7 @@ on:
 concurrency:
   # Supersede stale PR builds only. Each post-merge or manual run must finish independently.
   group: kova-ci-v2-${{ github.workflow }}-${{ github.event.pull_request.number || format('run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
