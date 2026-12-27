@@ -2370,3 +2370,8 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
     white-space: nowrap;
   }
 }
+
+/* Keep the optional device import in existing chats, without hiding sync errors. */
+.kova-assistant:has(.kova-empty-chat) [data-chat-notice-region] [data-chat-history-migration] {
+  display: none;
+}
