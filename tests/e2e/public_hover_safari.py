@@ -1,5 +1,6 @@
 """Exercise the built candidate in desktop Safari on a GitHub-hosted Mac."""
 
+import os
 import subprocess
 import time
 
@@ -15,8 +16,12 @@ CLEAR = "rgba(0, 0, 0, 0)"
 
 def start_safari():
     # Launch Services can return before Safari registers with Web Inspector.
-    subprocess.run(["/usr/bin/open", "-g", "-a", "Safari", "about:blank"], check=True, timeout=30)
     for attempt in range(3):
+        if attempt and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+            # A stuck Web Inspector survives reconnects to the same process.
+            subprocess.run(["/usr/bin/killall", "Safari"], check=False, timeout=15)
+            time.sleep(2)
+        subprocess.run(["/usr/bin/open", "-a", "Safari", "about:blank"], check=True, timeout=30)
         try:
             return webdriver.Safari()
         except SessionNotCreatedException as exc:

@@ -123,7 +123,7 @@ export async function verifiedTap(evaluate, press, selector, pointerType = "touc
     center = await evaluate(point, selector);
   do {
     first = center;
-    await sleep(100);
+    await sleep(pointerType === "touch" ? 350 : 100);
     center = await evaluate(point, selector);
     if (
       center.x === first.x &&
@@ -212,7 +212,7 @@ export async function createSafariDriver(requested, request) {
         method,
         headers: { "Content-Type": "application/json" },
         body: data == null ? undefined : JSON.stringify(data),
-        signal: AbortSignal.timeout(120000),
+        signal: AbortSignal.timeout(simulator ? 300000 : 120000),
       });
       ({ value } = await response.json());
       if (value?.error === "invalid session id" || value?.error === "no such window")
@@ -332,6 +332,8 @@ export function playwrightDriver(page, identity) {
     // Wait for their completion before measuring, then recheck readiness.
     async settleLayout() {
       await page.waitForLoadState("load", { timeout: 30000 });
+      // Allow deferred Android layout and font requests to begin before sampling.
+      await sleep(350);
       await page.waitForFunction(
         async () => {
           const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));

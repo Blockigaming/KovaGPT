@@ -180,6 +180,6 @@ test("XCTest heartbeat keeps a pending request open without sending a command or
 
 test("only simulator startup gets the cold launch budget", () => {
   assert.equal(startupDeadlineMs("Mac"), 300000);
-  for (const target of ["iPhone", "iPad"]) assert.equal(startupDeadlineMs(target), 900000);
+  for (const target of ["iPhone", "iPad"]) assert.equal(startupDeadlineMs(target), 1200000);
   assert.throws(() => startupDeadlineMs("unknown"));
 });

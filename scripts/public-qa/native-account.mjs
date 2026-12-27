@@ -99,6 +99,7 @@ async function runCase(driver, state, profile, tier, resume, { theme, percent })
     },
     { composer, theme, resume, tier, origin: fixtureOrigin },
   );
+  state.fresh = false;
   if (percent !== 100)
     await driver.evaluate(
       (size) => document.documentElement.style.setProperty("font-size", size + "px", "important"),

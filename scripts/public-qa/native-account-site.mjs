@@ -196,7 +196,7 @@ export async function serveAccount(req, res, state, fetchPage = fetch) {
       send,
       responses: authenticated ? profile.responses : {},
     };
-    state.fresh = false;
+    // The driver ends initialization only after the fixture has hydrated.
     res.setHeader("Content-Type", "application/javascript");
     return res.end(`if(location.origin!==${JSON.stringify(fixtureOrigin)}) throw Error("Unexpected origin");
       (${prepareAccount.toString()})(${JSON.stringify(settings)});

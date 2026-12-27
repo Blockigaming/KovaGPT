@@ -130,7 +130,7 @@ export async function requireActivePreview(evaluate, url, wait = delay) {
       return document.visibilityState === "visible" && document.hasFocus();
     }, url);
     if (ready === true) return;
-    if (!url || attempt >= 100) throw Error("The preview is not the active Safari tab");
+    if (!url || attempt >= 300) throw Error("The preview is not the active Safari tab");
     await wait(100);
   }
 }
@@ -151,7 +151,7 @@ export async function zoomBrowser(target, ui, open, fetchPage = fetch) {
     const result = JSON.parse(
       (
         await wire.read(
-          navigation && target !== "Mac" ? 240000 : 90000,
+          target === "Mac" ? 90000 : 240000,
           navigation ? "Safari navigation" : "page measurement",
         )
       ).toString(),

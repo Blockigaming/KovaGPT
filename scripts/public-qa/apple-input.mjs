@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 
 export function startupDeadlineMs(target) {
   assert.ok(["Mac", "iPhone", "iPad"].includes(target));
-  return (target === "Mac" ? 5 : 15) * 60_000;
+  return (target === "Mac" ? 5 : 20) * 60_000;
 }
 
 export function appleDestination(target, udid) {

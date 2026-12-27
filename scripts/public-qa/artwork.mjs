@@ -16,7 +16,9 @@ export async function inspectArtwork() {
     if (!img.naturalWidth || !img.naturalHeight) throw Error("Undecodable image: " + src);
     const url = new URL(src);
     let probe = img;
-    if (img.srcset || img.closest("picture")) {
+    // Safari can report the rendered dimensions for a CSS-sized image.
+    // Decode the selected resource independently, including plain img tags.
+    if (typeof Image !== "undefined") {
       probe = new Image();
       await new Promise((resolve, reject) => {
         probe.onload = resolve;
