@@ -61,7 +61,8 @@ for (const [tier, choices] of [
       const menu = page.getByRole("dialog", { name: "Select model", exact: true });
       await expect(menu).toBeVisible();
       await menu.getByRole("button", { name: "Select model", exact: true }).click();
-      await expect(menu.locator('[data-testid^="consumer-model-kova-"]')).toHaveCount(7);
+      await expect(menu.locator('[data-testid^="consumer-model-kova-"]')).toHaveCount(8);
+      await expect(menu.getByTestId("consumer-model-kova-xenon-6.2")).toBeVisible();
       await menu.getByRole("button", { name: "Back to response effort" }).click();
       const slider = menu.getByRole("slider", { name: "Response effort", exact: true });
       await expect(slider).toHaveAttribute("max", String(choices.length - 1));
