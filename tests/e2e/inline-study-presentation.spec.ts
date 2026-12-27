@@ -246,12 +246,14 @@ for (const theme of ["light", "dark"] as const) {
               el.append(probe);
               try {
                 const deadline = performance.now() + 2000;
-                do {
-                  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-                  if (Math.abs(probe.getBoundingClientRect().width - 40 * zoom) < 0.5) break;
+                const nextFrame = () =>
+                  new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+                await nextFrame();
+                while (Math.abs(probe.getBoundingClientRect().width - 40 * zoom) >= 0.5) {
                   if (performance.now() > deadline)
                     throw new Error("Quiz zoom did not settle at " + zoom);
-                } while (true);
+                  await nextFrame();
+                }
               } finally {
                 probe.remove();
               }
