@@ -153,7 +153,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(verify).toBeDisabled();
     await code.fill("123456");
     await verify.click();
-    await expect(dialog.getByRole("alert")).toContainText("That code could not be verified");
+    const phoneDialog = page.getByRole("dialog", { name: "Sign in with phone", exact: true });
+    await expect(phoneDialog.getByRole("alert")).toContainText("That code could not be verified");
     expect(requests.map(({ path }) => path)).toEqual(["/auth/v1/otp", "/auth/v1/verify"]);
     expect(requests[0].body).toMatchObject({
       phone: "+15550101234",
@@ -171,7 +172,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ forcedColors: "active" });
     await expect(code).toBeVisible();
     await page.getByRole("button", { name: "Other sign-in methods", exact: true }).click();
-    await expect(page.getByLabel("Email address", { exact: true })).toBeVisible();
+    await expect(dialog.getByLabel("Email address", { exact: true })).toBeVisible();
     await expect(code).toHaveCount(0);
     expect(requests).toHaveLength(2);
     expect(JSON.stringify(requests[1].body)).not.toContain(fixtureToken);
