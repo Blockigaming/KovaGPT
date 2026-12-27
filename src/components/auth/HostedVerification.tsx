@@ -18,7 +18,7 @@ type Attempt = {
   controller: AbortController;
   busy: boolean;
   token?: string;
-  sent?: boolean;
+  texts: number[];
   unsubscribe?: () => void;
 };
 type View = {
@@ -28,13 +28,40 @@ type View = {
   status?: VerificationStatus;
   codes?: string[];
   request?: { id: string; code: string };
-  sent?: boolean;
+  resendAt?: number;
   closed?: boolean;
 };
 const normalized = (code: string) => code.replace(/[\s-]/gu, "").toLowerCase();
 const recoveryFormat = /^[a-f0-9]{32}$/u;
 const sixDigits = /^\d{6}$/u;
 const changed = "Your sign-in changed. Reopen this screen to continue.";
+
+// The server enforces the account-wide limits. Mirror them for requests in
+// this dialog, even when delivery confirmation is lost after reservation.
+function nextTextAt(texts: number[]) {
+  if (!texts.length) return 0;
+  return Math.max(texts[texts.length - 1] + 60_000, texts.length === 3 ? texts[0] + 3_600_000 : 0);
+}
+
+function verificationError(action: string) {
+  switch (action) {
+    case "status":
+      return "Could not refresh your verification status. Try again.";
+    case "check":
+      return "Approval was not confirmed. Check the other device or request a new code.";
+    case "request":
+      return "We couldn’t request approval. Check that another trusted device is signed in or choose another method.";
+    case "verify":
+      return "That code could not be verified. Use the newest text or request another code.";
+    case "recover":
+    case "approve":
+      return "That code could not be verified. Check the code and try again.";
+    case "send":
+      return "We couldn’t confirm the text was sent. If it arrives, enter the code here. Otherwise, wait to retry or choose another method.";
+    default:
+      return "This change could not be confirmed. Sign in again and retry.";
+  }
+}
 
 function recoveryCodes(codes?: string[]) {
   if (
@@ -68,7 +95,7 @@ function useVerification(
         attempt.scope !== scope ||
         attempt.busy ||
         latest.current.scope !== scope ||
-        (action === "send" && attempt.sent)
+        (action === "send" && Date.now() < nextTextAt(attempt.texts))
       )
         return;
       const { signal } = attempt.controller;
@@ -115,7 +142,16 @@ function useVerification(
         }
         if (!current()) return;
         if (action !== "status") {
-          const result = await hostedVerification(session, action, input, signal);
+          let result: VerificationStatus;
+          try {
+            result = await hostedVerification(session, action, input, signal);
+          } finally {
+            if (action === "send" && current()) {
+              attempt.texts = [...attempt.texts.slice(-2), Date.now()];
+              const resendAt = nextTextAt(attempt.texts);
+              setView((old) => ({ ...old, resendAt }));
+            }
+          }
           session = await readSession();
           if (!current() || result.ok !== true) throw new Error("verification_failed");
           if (action === "enable" || action === "rotate") {
@@ -126,9 +162,6 @@ function useVerification(
             if (!id || typeof code !== "string" || !sixDigits.test(code))
               throw new Error("invalid_request");
             setView((old) => ({ ...old, request: { id, code } }));
-          } else if (action === "send") {
-            attempt.sent = true;
-            setView((old) => ({ ...old, sent: true }));
           }
           refreshing = true;
         }
@@ -152,16 +185,7 @@ function useVerification(
         }));
       } catch {
         if (current()) {
-          const error =
-            refreshing || action === "status"
-              ? "Could not refresh your verification status. Try again."
-              : action === "check"
-                ? "Approval was not confirmed. Check the other device or request a new code."
-                : ["verify", "recover", "approve"].includes(action)
-                  ? "That code could not be verified. Check the code and try again."
-                  : action === "send"
-                    ? "We couldn’t send the text. Try another sign-in method."
-                    : "This change could not be confirmed. Sign in again and retry.";
+          const error = verificationError(refreshing ? "status" : action);
           setView((old) => ({ ...old, error, status: refreshing ? undefined : old.status }));
         }
       } finally {
@@ -180,6 +204,7 @@ function useVerification(
       controller: new AbortController(),
       busy: false,
       token: scope.accessToken,
+      texts: [],
     };
     active.current = attempt;
     void run("status");
@@ -213,7 +238,7 @@ const confirmations = {
   enable: {
     label: "Turn on additional check",
     prompt:
-      "This device will be trusted. Save the recovery codes after you turn this on. You’ll need a code or a trusted device for future sign-ins.",
+      "This device will be trusted. To use SMS, verify your phone number before turning this on. Save the recovery codes somewhere private.",
     confirm: "Confirm and turn on",
   },
   rotate: {
@@ -239,6 +264,8 @@ export function HostedVerificationPanel({ ownerId }: { ownerId: string }) {
     setAnswer({ id: "", code: "" });
   }, [ownerId]);
   const canChange = status?.enabled ? status.canManage === true : status?.fresh === true;
+  const hasTrust = status?.trusted || Boolean(status?.devices?.length);
+  const lastDevice = !status?.sms && status?.devices?.length === 1;
   const actions = status?.enabled ? (["rotate", "disable"] as const) : (["enable"] as const);
   return (
     <section className="min-w-0 space-y-3 rounded-2xl border border-border bg-card/60 p-5 text-sm">
@@ -249,10 +276,27 @@ export function HostedVerificationPanel({ ownerId }: { ownerId: string }) {
         required.
       </p>
       {status && !status.required && !canChange && !codes && (
-        <p>
-          To change these settings, sign in again with a password, a connected provider or a
-          passkey. Use a trusted device or an eligible text message instead of a recovery code.
-        </p>
+        <div className="space-y-2">
+          {status.enabled && (
+            <p>Recovery codes let you sign in. They can’t authorize changes to these settings.</p>
+          )}
+          {status.enabled && !hasTrust && !status.sms ? (
+            <p>
+              Keep this session open. No trusted device or eligible text message is available here.
+              In another browser, sign in with a password, a connected provider or a passkey. If
+              text verification isn’t offered, contact support before signing out.
+            </p>
+          ) : (
+            <p>
+              To change these settings, sign in with a password, a connected provider or a passkey
+              in another browser. Keep this session open.
+              {status.enabled &&
+                (status.sms
+                  ? " Then verify by text and trust the new browser if you control it."
+                  : " Then approve the sign-in on a trusted device.")}
+            </p>
+          )}
+        </div>
       )}
       {busy && <p role="status">Checking…</p>}
       {error && (
@@ -320,6 +364,12 @@ export function HostedVerificationPanel({ ownerId }: { ownerId: string }) {
                     Trust this device
                   </Button>
                 )}
+                {lastDevice && (
+                  <p className="text-muted-foreground">
+                    Keep this last trusted device until another device is trusted or text
+                    verification is available.
+                  </p>
+                )}
                 {status.devices?.map(({ id, current }) => (
                   <div key={id} className="flex flex-wrap items-center justify-between gap-2">
                     <span>
@@ -328,7 +378,7 @@ export function HostedVerificationPanel({ ownerId }: { ownerId: string }) {
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={busy || !canChange}
+                      disabled={busy || !canChange || lastDevice}
                       aria-label={`Revoke device ${id.slice(0, 8)}`}
                       onClick={() => void run("revoke", { id })}
                     >
@@ -438,13 +488,25 @@ export function HostedVerificationDialog({
   const token = open ? session?.access_token : undefined;
   const ownerId = token ? session?.user.id : undefined;
   const { view, run, cancel, clearError } = useVerification(ownerId, token, onVerified);
-  const { status, request, busy, sent, error } = view;
+  const { status, request, busy, resendAt, error } = view;
+  const [readyAt, setReadyAt] = useState(0);
   const [method, setMethod] = useState<"recover" | "verify" | "check" | null>(null);
   const [code, setCode] = useState("");
   useEffect(() => {
     setCode("");
     setMethod(null);
+    setReadyAt(0);
   }, [ownerId, token]);
+  useEffect(() => {
+    if (method !== "verify" || !resendAt || !status?.sms || view.closed) return;
+    const delay = resendAt - Date.now();
+    if (delay <= 0) {
+      setReadyAt(resendAt);
+      return;
+    }
+    const timer = window.setTimeout(() => setReadyAt(resendAt), delay);
+    return () => window.clearTimeout(timer);
+  }, [method, resendAt, status?.sms, view.closed]);
   const close = () => {
     if (!cancel()) return;
     setCode("");
@@ -507,10 +569,12 @@ export function HostedVerificationDialog({
                     disabled={busy}
                     onClick={() => {
                       setMethod("verify");
-                      if (!sent) void run("send");
+                      if (!resendAt) void run("send");
                     }}
                   >
-                    {sent ? "Enter SMS code" : `Text me a code ${status.maskedPhone ?? ""}`.trim()}
+                    {resendAt
+                      ? "Enter SMS code"
+                      : `Text me a code ${status.maskedPhone ?? ""}`.trim()}
                   </Button>
                 )}
                 <Button
@@ -557,7 +621,7 @@ export function HostedVerificationDialog({
                   Request a new code
                 </Button>
               </>
-            ) : recovery || (sent && status.sms) ? (
+            ) : recovery || (resendAt && status.sms) ? (
               <form
                 className="space-y-3"
                 onSubmit={(event) => {
@@ -570,10 +634,11 @@ export function HostedVerificationDialog({
                 <label htmlFor="hosted-verification-code" className="text-sm">
                   {recovery
                     ? "Single-use recovery code"
-                    : `SMS code sent to ${status.maskedPhone ?? "your linked phone"}`}
+                    : `6-digit SMS code for ${status.maskedPhone ?? "your linked phone"}`}
                 </label>
                 <Input
                   id="hosted-verification-code"
+                  aria-describedby={recovery ? undefined : "hosted-sms-help"}
                   value={code}
                   type={recovery ? "password" : "text"}
                   autoComplete={recovery ? "off" : "one-time-code"}
@@ -590,9 +655,41 @@ export function HostedVerificationDialog({
                     )
                   }
                 />
+                {!recovery && (
+                  <p id="hosted-sms-help" className="text-sm text-muted-foreground">
+                    Use the newest code. It expires after 2 minutes. You can request up to 3 texts
+                    per hour.
+                  </p>
+                )}
                 <Button type="submit" className="w-full" disabled={busy || !valid}>
                   Verify and sign in
                 </Button>
+                {!recovery && resendAt && (
+                  <>
+                    <p
+                      role="status"
+                      className="text-sm text-muted-foreground"
+                      id="hosted-sms-retry"
+                    >
+                      {readyAt === resendAt
+                        ? "Didn’t receive your code? You can request another text now."
+                        : `You can request another text at ${new Date(resendAt).toLocaleTimeString()}.`}
+                    </p>
+                    <Button
+                      type="button"
+                      className="w-full"
+                      variant="outline"
+                      aria-describedby="hosted-sms-retry"
+                      disabled={busy || readyAt !== resendAt}
+                      onClick={() => {
+                        setCode("");
+                        void run("send");
+                      }}
+                    >
+                      Resend text
+                    </Button>
+                  </>
+                )}
               </form>
             ) : (
               !busy &&

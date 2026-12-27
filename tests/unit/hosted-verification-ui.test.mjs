@@ -10,6 +10,8 @@ function fixture({ panel = false, state = {}, respond, session = original } = {}
   let ownerId = original.user.id;
   let current = session;
   let listener;
+  let now = Date.parse("2030-01-01T12:00:00Z");
+  const timers = new Map();
   const calls = [],
     verified = [],
     canceled = [];
@@ -37,7 +39,23 @@ function fixture({ panel = false, state = {}, respond, session = original } = {}
             onCancel: () => canceled.push(true),
           }),
     {
-      globals: { AbortController },
+      globals: {
+        AbortController,
+        Date: class extends Date {
+          static now() {
+            return now;
+          }
+        },
+        window: {
+          setTimeout(callback, delay) {
+            timers.set(callback, now + delay);
+            return callback;
+          },
+          clearTimeout(callback) {
+            timers.delete(callback);
+          },
+        },
+      },
       modules: {
         "@/components/ui/dialog": {
           Dialog: "dialog",
@@ -92,6 +110,17 @@ function fixture({ panel = false, state = {}, respond, session = original } = {}
     verified,
     canceled,
     actions: () => calls.map(({ action }) => action),
+    timers,
+    async advance(ms) {
+      now += ms;
+      for (const [callback, deadline] of timers) {
+        if (deadline <= now) {
+          timers.delete(callback);
+          callback();
+        }
+      }
+      await f.flush();
+    },
     button: (label) => f.find("button", (node) => text(node) === label).props,
     async submit(value) {
       await f.input("hosted-verification-code", value);
@@ -113,6 +142,7 @@ test("setup, replacement and removal need confirmation and never redisplay recov
   const { f, actions } = fixture({ panel: true, state: { enabled: false } });
   await f.flush();
   await f.click("Turn on additional check");
+  assert.match(f.text(), /verify your phone number before turning this on/);
   await f.click("Cancel");
   assert.deepEqual(actions(), ["status"]);
   await f.click("Turn on additional check");
@@ -330,3 +360,98 @@ for (const change of ["switch", "unmount", "cancel"]) {
     assert.ok(!f.text().includes(codes[0]));
   });
 }
+
+test("expired texts allow explicit retries, with one minute between requests and three per rolling hour", async () => {
+  const { f, actions, button, advance, timers } = fixture();
+  const sends = () => actions().filter((action) => action === "send").length;
+  await f.flush();
+  await f.click("Text me a code ••••0101");
+  assert.equal(button("Resend text").disabled, true);
+  assert.match(f.text(), /expires after 2 minutes/);
+  assert.equal(f.find("input").props["aria-describedby"], "hosted-sms-help");
+  assert.equal(button("Resend text")["aria-describedby"], "hosted-sms-retry");
+  await f.input("hosted-verification-code", "123");
+  await advance(59_999);
+  assert.equal(button("Resend text").disabled, true);
+  await advance(1);
+  assert.equal(button("Resend text").disabled, false);
+  await advance(61_000);
+  assert.equal(sends(), 1);
+  const resend = button("Resend text").onClick;
+  resend();
+  resend();
+  await f.flush();
+  assert.equal(sends(), 2);
+  assert.equal(f.find("input").props.value, "");
+  assert.equal(button("Resend text").disabled, true);
+  resend();
+  await f.flush();
+  assert.equal(sends(), 2);
+  await advance(60_000);
+  await f.click("Resend text");
+  assert.equal(sends(), 3);
+  await advance(3_600_000 - 181_000 - 1);
+  assert.equal(button("Resend text").disabled, true);
+  await advance(1);
+  assert.equal(button("Resend text").disabled, false);
+  assert.equal(sends(), 3);
+  await f.click("Resend text");
+  assert.equal(sends(), 4);
+  assert.equal(timers.size, 1);
+  await f.click("Cancel sign in");
+  assert.equal(timers.size, 0);
+});
+
+test("a failed SMS confirmation does not automatically resend on method changes", async () => {
+  let sent = 0;
+  const { f, advance, button, timers } = fixture({
+    respond: ({ action }) => {
+      if (action === "send" && ++sent === 1) throw new Error("provider detail");
+    },
+  });
+  await f.flush();
+  await f.click("Text me a code ••••0101");
+  assert.match(f.text(), /couldn’t confirm the text was sent/);
+  assert.ok(!f.text().includes("provider detail"));
+  assert.equal(button("Resend text").disabled, true);
+  await f.click("Other verification methods");
+  assert.equal(timers.size, 0);
+  await advance(60_001);
+  await f.click("Enter SMS code");
+  assert.equal(sent, 1);
+  assert.equal(button("Resend text").disabled, false);
+  await f.click("Resend text");
+  assert.equal(sent, 2);
+  assert.equal(button("Resend text").disabled, true);
+  f.unmount();
+  assert.equal(timers.size, 0);
+});
+
+test("recovery access with no trust or eligible text advises keeping the session open", async () => {
+  const { f, status, actions } = fixture({
+    panel: true,
+    state: { trusted: false, devices: [], sms: false, canManage: false },
+  });
+  await f.flush();
+  assert.match(f.text(), /Keep this session open/);
+  assert.match(f.text(), /contact support before signing out/);
+  assert.ok(!f.text().includes("approve the sign-in on a trusted device"));
+  status.sms = true;
+  await f.click("Refresh status");
+  assert.match(f.text(), /verify by text/);
+  assert.deepEqual(actions(), ["status", "status"]);
+});
+
+test("the sole trusted device cannot be removed without an independent SMS alternative", async () => {
+  const { f, status, button, actions } = fixture({
+    panel: true,
+    state: { devices: [{ id: "this-device", current: true }], sms: false },
+  });
+  await f.flush();
+  assert.equal(button("Revoke device").disabled, true);
+  assert.match(f.text(), /Keep this last trusted device/);
+  status.devices.push({ id: "other-device", current: false });
+  await f.click("Refresh requests");
+  assert.equal(button("Revoke device").disabled, false);
+  assert.deepEqual(actions(), ["status", "status"]);
+});

@@ -208,8 +208,12 @@ for (const theme of ["light", "dark"] as const) {
         await dialog.getByRole("button", { name: "Check approval" }).click();
       } else {
         const input = dialog.getByLabel(
-          method === "recover" ? /Single-use recovery code/u : /SMS code sent to/u,
+          method === "recover" ? /Single-use recovery code/u : /6-digit SMS code for ••••0123/u,
         );
+        if (method === "verify") {
+          await expect(dialog.getByRole("button", { name: "Resend text" })).toBeDisabled();
+          await expect(dialog.getByText(/It expires after 2 minutes/u)).toBeVisible();
+        }
         const submit = dialog.getByRole("button", { name: "Verify and sign in" });
         await expect(submit).toBeDisabled();
         await input.fill(method === "recover" ? "a".repeat(32) : "111111");

@@ -57,6 +57,12 @@ The additional check is scoped to the Supabase staging project in
 The existing signed hook and the function share one Contiguity quota.
 No self-hosted auth service or new login authority is involved.
 
+- On the Azure staging app, verify that `AZURE_ENVIRONMENT=staging` and
+  `KOVA_STAGING_PUBLIC_ORIGIN` matches the public HTTPS origin exactly, with
+  no trailing slash. The app and Edge Function must use the same staging
+  Supabase project and its server-side service role key. Never include that
+  key in the browser build. Before enrollment, check that a signed-in browser
+  receives a successful status response through the Azure proxy.
 - With a recently authenticated session, link and verify a phone before
   opting into the check if SMS should be available. Enabling it trusts that
   Supabase session. Save the eight recovery codes before closing settings.

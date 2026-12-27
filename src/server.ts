@@ -156,18 +156,22 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   return brandedErrorResponse();
 }
 
-function normalizeStagingIntegrationRequest(request: Request): Request {
+function normalizeStagingProxyRequest(request: Request): Request {
   const configuredOrigin = process.env.KOVA_STAGING_PUBLIC_ORIGIN;
   if (process.env.AZURE_ENVIRONMENT !== "staging" || !configuredOrigin) return request;
 
   const publicOrigin = new URL(configuredOrigin);
   const target = new URL(request.url);
+  // Azure terminates TLS before forwarding to Nitro. Restore HTTPS only on
+  // routes that compare the browser's exact origin against the request URL.
+  const hostedVerification =
+    request.method === "POST" && target.pathname === "/api/auth/mfa/factors";
   if (
     publicOrigin.protocol !== "https:" ||
     publicOrigin.origin !== configuredOrigin ||
     target.protocol !== "http:" ||
     target.host !== publicOrigin.host ||
-    !target.pathname.startsWith("/api/integrations/") ||
+    (!target.pathname.startsWith("/api/integrations/") && !hostedVerification) ||
     request.headers.get("x-forwarded-proto") !== "https" ||
     (request.headers.has("host") && request.headers.get("host") !== publicOrigin.host) ||
     (request.headers.has("x-forwarded-host") &&
@@ -192,7 +196,7 @@ export default {
     try {
       const rejectedOrigin = enforceAzureProductionOriginBoundary(request);
       if (rejectedOrigin) return hardenResponse(rejectedOrigin);
-      request = normalizeStagingIntegrationRequest(normalizeAzureProductionRequest(request));
+      request = normalizeStagingProxyRequest(normalizeAzureProductionRequest(request));
       // Never trust a caller-supplied nonce. Both CSP layers and SSR receive
       // this fresh, request-local value only when advertising is activated.
       const nonce = withRuntimeBindings(env, () =>
