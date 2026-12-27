@@ -1037,6 +1037,12 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   width: 100%;
   padding: 8px 10px;
 }
+@media (width >= 1024px) {
+  .spec400-attachment-chip.spec400-file-preview-card,
+  .spec400-file-preview-card .spec400-chip-labels {
+    background: var(--background);
+  }
+}
 .spec400-file-preview-card .spec400-chip-remove {
   position: absolute;
   inset: 5px 5px auto auto;
