@@ -1,7 +1,10 @@
 """Exercise the built candidate in desktop Safari on a GitHub-hosted Mac."""
 
+import subprocess
+import time
+
 from selenium import webdriver
-from selenium.common.exceptions import StaleElementReferenceException, TimeoutException
+from selenium.common.exceptions import SessionNotCreatedException, StaleElementReferenceException, TimeoutException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.actions.action_builder import ActionBuilder
 from selenium.webdriver.support.ui import WebDriverWait
@@ -9,7 +12,21 @@ from selenium.webdriver.support.ui import WebDriverWait
 ORIGIN = "http://127.0.0.1:4197"
 CLEAR = "rgba(0, 0, 0, 0)"
 
-with webdriver.Safari() as browser:
+
+def start_safari():
+    # Launch Services can return before Safari registers with Web Inspector.
+    subprocess.run(["/usr/bin/open", "-g", "-a", "Safari", "about:blank"], check=True, timeout=30)
+    for attempt in range(3):
+        try:
+            return webdriver.Safari()
+        except SessionNotCreatedException as exc:
+            if attempt == 2 or "timed out while connecting to a Safari instance" not in str(exc):
+                raise
+            print(f"Safari startup attempt {attempt + 1} timed out waiting for Web Inspector", flush=True)
+            time.sleep(5 * (attempt + 1))
+
+
+with start_safari() as browser:
     print("Safari", browser.capabilities["browserVersion"], flush=True)
     browser.maximize_window()
     wait = WebDriverWait(browser, 30, ignored_exceptions=(StaleElementReferenceException,))
