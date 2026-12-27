@@ -69,7 +69,13 @@ for (const [width, height] of [
         if (i > 0) {
           await expect(row).toBeFocused();
           // Scrolling can place the previous row under a stationary pointer.
-          await chartRows.nth(i - 1).dispatchEvent("pointerover", { pointerType: "mouse" });
+          const previous = chartRows.nth(i - 1);
+          await previous.dispatchEvent("pointerover", { pointerType: "mouse" });
+          await previous.dispatchEvent("pointermove", {
+            pointerType: "mouse",
+            movementX: 0,
+            movementY: 0,
+          });
         }
         await expect(row).toHaveAttribute("aria-pressed", "true");
         const rowLabel = await row.locator("strong").textContent();

@@ -465,7 +465,10 @@ export function StoryFigure({ id, story }: { id: ConsumerModelId; story: Story }
             // Keyboard focus can scroll another row beneath a stationary pointer.
             // Only a deliberate move should take the selection back from the keyboard.
             onPointerMove={(event) => {
-              if (event.pointerType !== "touch" && active !== i) setActive(i);
+              if (event.pointerType === "touch" || active === i) return;
+              // WebKit can also emit zero-distance moves after a focus scroll.
+              if (active !== null && event.movementX === 0 && event.movementY === 0) return;
+              setActive(i);
             }}
             onFocus={() => setActive(i)}
             onClick={() => setActive(i)}
