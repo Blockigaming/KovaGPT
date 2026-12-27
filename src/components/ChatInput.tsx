@@ -463,7 +463,12 @@ export function ChatInput({
   const ref = useRef<HTMLTextAreaElement>(null);
   const keepComposerFocusOnProjectRemoval = (event: PointerEvent<HTMLButtonElement>) => {
     // Keep a focused input (and its mobile keyboard) in place through the click.
-    if (event.button === 0 && document.activeElement === ref.current) event.preventDefault();
+    if (
+      event.button === 0 &&
+      (document.activeElement === ref.current ||
+        document.documentElement.hasAttribute("data-kova-keyboard"))
+    )
+      event.preventDefault();
   };
   const removeProjectContext = (event: MouseEvent<HTMLButtonElement>) => {
     if (document.activeElement === event.currentTarget) {
