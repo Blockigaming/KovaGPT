@@ -1495,14 +1495,19 @@
   .film-rail .film-toggle svg {
     width: 11px;
   }
-  .models-reader .film-frame {
+  .models-reader .film-frame,
+  .models-reader .film-intro > *,
+  .models-reader .film-beat > * {
     min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
   .models-reader .film-stage {
     padding-inline: 0;
   }
-  .film-scrub button {
-    min-width: 40px;
+  .models-reader .film-scrub button {
+    width: clamp(38px, 26vw, 52px);
+    min-width: 38px;
   }
   .film-scrub button::before {
     width: 32px;
@@ -1541,6 +1546,12 @@
   }
 }
 @media (max-width: 200px) {
+  .models-reader .film-intro h2,
+  .models-reader .film-beat h2,
+  .models-reader .film-verdict h2,
+  .models-reader .film-access h2 {
+    font-size: clamp(18px, 12vw, 24px);
+  }
   .models-reader .models-effort-labels {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
