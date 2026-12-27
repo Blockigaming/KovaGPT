@@ -66,6 +66,11 @@ for (const [width, height] of [
       for (let i = 0; i < rows; i++) {
         if (i > 0) await chartRows.nth(i - 1).press("ArrowDown");
         const row = chartRows.nth(i);
+        if (i > 0) {
+          await expect(row).toBeFocused();
+          // Scrolling can place the previous row under a stationary pointer.
+          await chartRows.nth(i - 1).dispatchEvent("pointerover", { pointerType: "mouse" });
+        }
         await expect(row).toHaveAttribute("aria-pressed", "true");
         const rowLabel = await row.locator("strong").textContent();
         await expect(insight.locator("strong")).toHaveText(rowLabel!);

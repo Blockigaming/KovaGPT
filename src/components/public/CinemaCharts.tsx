@@ -462,8 +462,10 @@ export function StoryFigure({ id, story }: { id: ConsumerModelId; story: Story }
             className="story-row"
             aria-pressed={selected === i}
             aria-controls={insightId}
-            onPointerEnter={(event) => {
-              if (event.pointerType !== "touch") setActive(i);
+            // Keyboard focus can scroll another row beneath a stationary pointer.
+            // Only a deliberate move should take the selection back from the keyboard.
+            onPointerMove={(event) => {
+              if (event.pointerType !== "touch" && active !== i) setActive(i);
             }}
             onFocus={() => setActive(i)}
             onClick={() => setActive(i)}
