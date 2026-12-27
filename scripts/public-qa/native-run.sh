@@ -42,18 +42,15 @@ boot_simulator() {
   hub="$xcode_contents/Applications/DeviceHub.app"
   test -d "$hub"
   open -a "$hub" "devices://manage/select?id=$SIM_UDID"
-  # Prewarm before starting either session clock. Bound simctl on a stalled
-  # cold boot. Recovery is only allowed before XCTest or WebDriver starts.
-  if ! python3 -c 'import subprocess,sys; subprocess.run(sys.argv[1:],timeout=90,check=True)' \
+  # Keep the booted destination warm. Rebooting repeats runtime migration
+  # and can strand Device Hub on an unavailable simulator.
+  if ! python3 -c 'import subprocess,sys; subprocess.run(sys.argv[1:],timeout=300,check=True)' \
     xcrun simctl launch "$SIM_UDID" com.apple.mobilesafari; then
-    echo "::warning::Safari cold launch stalled. Restarting the selected simulator."
+    echo "::warning::Retrying only MobileSafari on the existing simulator"
     python3 - "$SIM_UDID" <<'PYTHON'
 import subprocess, sys
-def sim(command, *args):
-    subprocess.run(["xcrun","simctl",command,sys.argv[1],*args],timeout=90,check=True)
-sim("shutdown")
-sim("bootstatus","-b")
-sim("launch","com.apple.mobilesafari")
+subprocess.run(["xcrun", "simctl", "launch", "--terminate-running-process",
+                sys.argv[1], "com.apple.mobilesafari"], timeout=300, check=True)
 PYTHON
   fi
 }
