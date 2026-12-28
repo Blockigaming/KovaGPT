@@ -1,4 +1,4 @@
-name: KovaGPT Add files on Android Firefox, Brave and Opera
+name: Native Android attachment and Library review on phones and tablets
 on:
   push:
     branches: [qa/native-picker-captures-20261228]
@@ -15,6 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {os: ubuntu-24.04, device: Phone}
+          - {os: ubuntu-24.04, device: Tablet}
           - {os: ubuntu-24.04, device: Android-browsers}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -27,13 +29,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: 3bc9da886b8df25b439b645627550b5ca5b3f9b4
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
           cache: npm
-      - name: Compile unmodified KovaGPT web source for loopback QA
+      - name: Compile KovaGPT composer fix for loopback QA
         shell: bash
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
@@ -176,7 +179,11 @@ jobs:
               raise RuntimeError('No visible '+label)
           installed=shell('pm','list','packages').splitlines()
           failed=False
-          for package,name in [('org.mozilla.firefox','Firefox'),('com.brave.browser','Brave'),('com.opera.browser','Opera')]:
+          import os
+          device=os.environ['DEVICE']
+          targets=[('com.android.chrome','Chrome')] if device=='Phone' else [('org.mozilla.firefox','Firefox'),('com.brave.browser','Brave'),('com.opera.browser','Opera')]
+          if device=='Tablet': targets.insert(0, ('com.android.chrome','Chrome'))
+          for package,name in targets:
               if 'package:'+package not in installed:
                   print(name,'not installed',flush=True)
                   failed=True
@@ -190,9 +197,23 @@ jobs:
                       print(shell('cmd','uimode','night'))
                       shell('am','start','-W','-a','android.intent.action.VIEW','-d','http://127.0.0.1:4197/?theme='+theme,'-p',package)
                       time.sleep(3)
-                      tap('Attach')
+                      try: tap('Attach')
+                      except RuntimeError:
+                          shell('am','start','-W','-a','android.intent.action.VIEW','-d','http://127.0.0.1:4197/?theme='+theme,'-p',package)
+                          time.sleep(2)
+                          tap('Attach')
                       time.sleep(1)
                       capture(prefix+'-menu')
+                      tap('Add from Library')
+                      time.sleep(2)
+                      texts=[txt for txt,e in nodes()]
+                      capture(prefix+'-library')
+                      if not any('No saved files' in t or 'Search Library' in t for t in texts):
+                          print('Review Library screenshot manually',flush=True)
+                          failed=True
+                      tap('Close')
+                      time.sleep(1)
+                      tap('Attach')
                       tap('Add photos & files')
                       time.sleep(2)
                       capture(prefix+'-after-tap')
@@ -210,10 +231,14 @@ jobs:
           set -euo pipefail
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           if [[ -e /dev/kvm && ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(whoami):rw" /dev/kvm; fi
+          img="system-images;android-35;google_apis_playstore;x86_64"
+          profile=pixel_6
+          if [[ "$DEVICE" == Android-browsers ]]; then img="system-images;android-33;google_apis;x86_64"; fi
+          if [[ "$DEVICE" == Tablet ]]; then profile=pixel_tablet; fi
+          sdkmanager "$img" "platform-tools" "emulator" > "$RUNNER_TEMP/sdk.log" || { tail -20 "$RUNNER_TEMP/sdk.log";exit 1; }
           emulator -accel-check
-          sdkmanager "system-images;android-33;google_apis;x86_64" "platform-tools" "emulator" >/dev/null
-          echo no | avdmanager create avd --name native-test --package "system-images;android-33;google_apis;x86_64" --device pixel_6
-          emulator -avd native-test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -cores 2 -memory 3072 >"$RUNNER_TEMP/avd.log" 2>&1 &
+          echo no | avdmanager create avd --name native-test --package "$img" --device "$profile"
+          emulator -avd native-test -no-window -no-audio -no-boot-anim -gpu swiftshader -no-snapshot -cores 2 -memory 3072 >"$RUNNER_TEMP/avd.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           timeout 240 adb wait-for-device || { tail -40 "$RUNNER_TEMP/avd.log";exit 1; }
@@ -224,6 +249,7 @@ jobs:
           adb shell input keyevent 82
           adb reverse tcp:4197 tcp:4197
           adb shell pm list packages | grep -Ei "chrome|firefox|samsung|opera|brave|edge|browser|emmx" || true
+          if [[ "$DEVICE" == Phone ]]; then python3 -u android.py; exit; fi
           fetch_pkg() {
             curl --proto '=https' --proto-redir '=https' -fsSL --max-time 160 --retry 2 "$1" -o "$2"
           }
@@ -252,7 +278,7 @@ jobs:
           for v in 162.0.2 161.0.1 159.0.1; do
             if install_vendor firefox '' org.mozilla.firefox "https://archive.mozilla.org/pub/fenix/releases/$v/android/fenix-$v-android-x86_64/fenix-$v.multi.android-x86_64.apk"; then break; fi
           done
-          python3 android.py
+          python3 -u android.py
       - name: Check for real file input activation in both themes
         if: always()
         shell: bash
@@ -265,7 +291,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: local-native-picker-${{ matrix.device }}-${{ github.run_attempt }}
+          name: android-dual-review-${{ matrix.device }}-${{ github.run_attempt }}
           path: shots/*.png
           if-no-files-found: warn
-          retention-days: 1
+          retention-days: 3
