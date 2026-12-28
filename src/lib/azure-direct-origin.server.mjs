@@ -31,3 +31,20 @@ export function parseAzureDirectPublicOrigin(environment) {
     return null;
   }
 }
+
+/** Trust only the configured staging authority after HTTPS termination by ACA. */
+export function azureStagingMutationOrigin(request, environment = process.env) {
+  if (environment.AZURE_ENVIRONMENT?.trim().toLowerCase() !== "staging") return undefined;
+  const origin = parseAzureDirectPublicOrigin(environment);
+  if (!origin || request.headers.get("x-forwarded-proto") !== "https") return undefined;
+  const target = new URL(request.url);
+  const host = new URL(origin).host;
+  if (
+    target.protocol !== "http:" ||
+    target.host !== host ||
+    (request.headers.has("host") && request.headers.get("host") !== host) ||
+    (request.headers.has("x-forwarded-host") && request.headers.get("x-forwarded-host") !== host)
+  )
+    return undefined;
+  return origin;
+}
