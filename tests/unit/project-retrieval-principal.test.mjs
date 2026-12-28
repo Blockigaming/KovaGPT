@@ -28,6 +28,7 @@ const runContext = new AsyncFunction(
   "ChatPreflightError",
   "logSafeFailure",
   "logContext",
+  "preset",
   `${contextCode}\nreturn projectBlock;`,
 );
 
@@ -104,6 +105,7 @@ function fixture({ member = true, rpcError = null } = {}) {
     auth = true,
     context = true,
     id = PROJECT,
+    preset = undefined,
   } = {}) {
     return runContext(
       auth ? { authProvider, userId: OWNER, supabaseUser: user, supabaseAdmin: admin } : null,
@@ -116,6 +118,7 @@ function fixture({ member = true, rpcError = null } = {}) {
       class ChatPreflightError extends Error {},
       () => {},
       {},
+      preset,
     );
   }
   return { run, calls };
@@ -156,4 +159,10 @@ test("guests, disabled existing context and malformed project IDs perform no pro
     assert.equal(await run(options), "");
     assert.deepEqual(calls, []);
   }
+});
+
+test("an agent denied file access never starts project retrieval", async () => {
+  const { run, calls } = fixture();
+  assert.equal(await run({ preset: { files: false } }), "");
+  assert.deepEqual(calls, []);
 });

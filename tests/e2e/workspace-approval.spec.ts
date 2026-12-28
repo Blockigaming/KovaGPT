@@ -127,13 +127,11 @@ for (const theme of ["light", "dark"] as const)
     await page.getByLabel("Web search", { exact: true }).check();
     await snap("18-permissions");
     await page.getByLabel("Code execution").check();
-    await page
-      .getByLabel("Reference file", { exact: true })
-      .setInputFiles({
-        name: "guide.txt",
-        mimeType: "text/plain",
-        buffer: Buffer.from("Use short sentences and concrete examples."),
-      });
+    await page.getByLabel("Reference file", { exact: true }).setInputFiles({
+      name: "guide.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Use short sentences and concrete examples."),
+    });
     await expect(page.getByLabel("Reference knowledge")).toHaveValue(/concrete examples/);
     await snap("18b-knowledge");
     await btn("Save agent").click();
