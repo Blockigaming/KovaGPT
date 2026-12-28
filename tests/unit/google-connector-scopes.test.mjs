@@ -164,6 +164,7 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
     .join("\n");
   const enabled = (input) =>
     vm.runInNewContext(`${greeting} Boolean(${expression})`, {
+      isolated: false,
       selectedHostedTool: null,
       scheduleRequest: null,
       explicitBrowser: false,
@@ -198,6 +199,7 @@ test("actual chat Google-tool gate permits signed-in Default while retaining con
     { selectedHostedTool: "web_search" },
     { scheduleRequest: "Remind me tomorrow" },
     { explicitBrowser: true },
+    { isolated: true },
     { customKova: { config: { apps: [] } } },
   ])
     assert.equal(enabled(input), false);

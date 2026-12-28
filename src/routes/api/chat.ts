@@ -1507,9 +1507,9 @@ export const Route = createFileRoute("/api/chat")({
             if (
               !scheduleRequest &&
               !explicitHostedTool &&
-              (!isolated || preset?.web) &&
               !lockdownBlocksNetwork &&
               (!customKova || customKova.allows("web")) &&
+              (!isolated || preset?.web) &&
               lastText &&
               !hasImages &&
               !explicitBrowser &&

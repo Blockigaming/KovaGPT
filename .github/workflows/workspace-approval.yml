@@ -31,11 +31,11 @@ jobs:
       KOVA_GENERATION_DISABLED: "true"
       AI_GENERATION_ENABLED: "false"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 24
           cache: npm
@@ -44,7 +44,7 @@ jobs:
       - run: npm run build:azure
       - run: node_modules/.bin/playwright test --config playwright.workspace.config.ts --workers=2
       - if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: workspace-${{ matrix.browser }}-${{ github.event.pull_request.head.sha }}
           path: test-results/workspace/**/*.png

@@ -4,7 +4,7 @@ import test from "node:test";
 import ts from "typescript";
 
 const source = readFileSync("src/routes/api/chat.ts", "utf8");
-const start = source.indexOf("            const selectedHostedTool =");
+const start = source.indexOf("            const requestedAnalysis =");
 const end = source.indexOf("            // Detect image-generation intent", start);
 assert.ok(start > 0 && end > start);
 // Execute the exact production early-return block. Parsing and authentication
@@ -19,6 +19,8 @@ const gate = new Function(
   "currentAttachments",
   "runtimeEnv",
   "getAiProviderConfig",
+  "isolated = false",
+  "preset = undefined",
   ts.transpileModule(source.slice(start, end), {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText,
@@ -117,6 +119,7 @@ test("explicit analysis keeps image-intent heuristics and automatic web search f
     "clientTool",
     "detectImageIntent",
     "scheduleRequest",
+    "isolated = false",
     `${source.slice(imageStart, imageEnd)} return isImageRequest;`,
   );
   let imageDetections = 0;
@@ -128,6 +131,10 @@ test("explicit analysis keeps image-intent heuristics and automatic web search f
     false,
   );
   assert.equal(imageDetections, 0);
+  assert.equal(
+    imageSelection(false, false, "Create an image", {}, undefined, () => true, null, true),
+    false,
+  );
   assert.equal(
     imageSelection(false, false, "Create an image", {}, undefined, () => true),
     true,
