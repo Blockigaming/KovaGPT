@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
   "count": 237,
-  "latest": "20261228010000_custom_task_minutes.sql",
+  "latest": "20261228010000_kova_custom_task_minutes.sql",
   "migrations": [
     {
       "order": 1,
@@ -4924,7 +4924,7 @@
     },
     {
       "order": 237,
-      "filename": "20261228010000_custom_task_minutes.sql",
+      "filename": "20261228010000_kova_custom_task_minutes.sql",
       "timestamp": "20261228010000",
       "sha256": "32c1461bdfe2288f31c6c51b81ea8ad964540fcc0e1f6156a01bb345bcd1ac55",
       "tables": [],

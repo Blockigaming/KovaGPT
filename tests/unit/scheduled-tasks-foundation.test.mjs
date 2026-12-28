@@ -829,7 +829,7 @@ async function intervalFixture() {
     "20261104223100_kova_scheduled_task_active_plan_caps.sql",
     "20261206014500_kova_scheduled_task_retry_cap.sql",
     "20261220013000_kova_task_intervals.sql",
-    "20261228010000_custom_task_minutes.sql",
+    "20261228010000_kova_custom_task_minutes.sql",
   ])
     await db.exec(sql(name));
   await db.exec("set role service_role");
