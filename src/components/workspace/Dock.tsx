@@ -1,9 +1,9 @@
 import { useEffect, useState, useRef, useImperativeHandle, type Ref } from "react";
-import { Bot, BookOpen, Columns2, X, ChevronRight, ChevronLeft, Check } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Bot, BookOpen, Columns2, X } from "lucide-react";
+import { ConsumerModelSelector } from "../ConsumerModelSelector";
 import { toast } from "sonner";
-import { CONSUMER_MODELS } from "@/lib/consumer-model-selection.mjs";
-import { modesForTier, type Tier } from "@/lib/modes";
+import { CONSUMER_MODELS, type ConsumerModelId } from "@/lib/consumer-model-selection.mjs";
+import { modesForTier, type ModeId, type Tier } from "@/lib/modes";
 import type { Conversation } from "@/lib/chat-store";
 import type { PendingAttachment } from "../ChatInput";
 import { Studio } from "./Studio";
@@ -14,6 +14,7 @@ import { sideRequest } from "./request";
 import diff from "fast-diff";
 import "./workspace.css";
 export type Workspace = { owner: string; active?: Conversation; temporary: boolean };
+type Choice = { model: ConsumerModelId; mode: ModeId; recommended: boolean };
 export type DockActions = {
   template: (t: Template) => void;
   intercept: (tool?: string | null) => boolean;
@@ -57,6 +58,7 @@ export function Dock({
   workspace: { owner, active },
   tier,
   model,
+  recommended,
   mode,
   value,
   change,
@@ -68,6 +70,7 @@ export function Dock({
   workspace: Workspace;
   tier: Tier;
   model?: string;
+  recommended: boolean;
   mode?: string;
   value: string;
   change: (s: string) => void;
@@ -80,13 +83,12 @@ export function Dock({
   const [panel, show] = useState<"agents" | "templates" | "results" | null>(null);
   const [template, choose] = useState<Template>(),
     [fields, setFields] = useState<Record<string, string>>({});
-  const [alternate, setAlternate] = useState(""),
+  const [alternate, setAlternate] = useState<Choice>(),
     [results, write] = useState(["", ""]),
     [errors, fail] = useState(["", ""]),
     [running, run] = useState(false),
     [highlight, light] = useState(true);
   const [menu, setMenu] = useState(false);
-  const [candidate, chooseModel] = useState("");
   const [resultsFor, setResultsFor] = useState<string[]>([]);
   const controller = useRef<AbortController | null>(null);
 
@@ -103,26 +105,50 @@ export function Dock({
     models.find((m) => m.id === model) ??
     models.find((m) => m.id === "kova-argon-4.6") ??
     models[0];
-  const current = primary.id + ":" + (efforts.find((e) => e.id === mode)?.id ?? "instant");
+  const primaryMode = efforts.find((e) => e.id === mode)?.id ?? "instant";
+  const current = primary.id + ":" + primaryMode;
   const options = models.flatMap((m) =>
     efforts.map((e) => ({
       id: m.id + ":" + e.id,
       label: m.label.replace(/^Kova /u, "") + " " + e.label,
     })),
   );
-  const compare = options.find((o) => o.id === alternate && o.id !== current);
-  const target = models.find((m) => m.id === candidate) ?? primary;
-  const [modelList, setModelList] = useState(false);
+  const selected =
+    alternate && options.find((o) => o.id === alternate.model + ":" + alternate.mode);
+  const compare = selected?.id === current ? undefined : selected;
+  const baseline: Choice = { model: primary.id, mode: primaryMode, recommended };
+  // A manual model can match the primary while the user is still adjusting effort.
+  // Keep that choice in the open picker, but never submit two identical requests.
+  const candidate = (selected && alternate) || baseline;
   useEffect(() => {
-    if (alternate && !compare) setAlternate("");
-  }, [compare, alternate]);
-  function openMenu(next: boolean) {
-    if (next) {
-      chooseModel(compare?.id.split(":")[0] ?? primary.id);
-      setModelList(false);
-    }
-    setMenu(next);
-  }
+    if (alternate && (!selected || (!menu && !compare))) setAlternate(undefined);
+  }, [alternate, selected, menu, compare]);
+  const compareTrigger = (
+    <button
+      type="button"
+      aria-label="Compare"
+      data-testid="comparison-selector-trigger"
+      aria-pressed={!!compare}
+      title={compare ? "Compare with " + compare.label : "Compare responses"}
+      onClick={
+        tier === "free"
+          ? () =>
+              setAlternate(
+                compare
+                  ? undefined
+                  : {
+                      model: primary.id,
+                      mode: primaryMode === "instant" ? "thinking" : "instant",
+                      recommended: false,
+                    },
+              )
+          : undefined
+      }
+    >
+      <Columns2 />
+      <span>{compare ? "vs. " + compare.label : "Compare"}</span>
+    </button>
+  );
   function useTemplate(t: Template | string) {
     show(null);
     setFields({});
@@ -239,7 +265,7 @@ export function Dock({
                     type="button"
                     onClick={() => {
                       change(results[i]);
-                      setAlternate("");
+                      setAlternate(undefined);
                       close();
                     }}
                   >
@@ -290,99 +316,27 @@ export function Dock({
           <Bot />
           <span>Agents</span>
         </button>
-        <Popover open={menu} onOpenChange={openMenu}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              aria-label="Compare"
-              aria-pressed={!!compare}
-              title={compare ? "Compare with " + compare.label : "Compare responses"}
-            >
-              <Columns2 />
-              <span>{compare ? "vs. " + compare.label : "Compare"}</span>
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            onCloseAutoFocus={(event) => {
-              // The exit animation can finish after focus has moved into a different menu.
-              if (document.activeElement && document.activeElement !== document.body)
-                event.preventDefault();
-            }}
-            align="end"
-            side="top"
-            sideOffset={6}
-            className="kw kw-compare-menu"
-            aria-label="Compare with"
-          >
-            {modelList ? (
-              <>
-                <button type="button" onClick={() => setModelList(false)}>
-                  <ChevronLeft />
-                  Models
-                </button>
-                {models.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    aria-pressed={m.id === target.id}
-                    onClick={() => {
-                      chooseModel(m.id);
-                      setModelList(false);
-                    }}
-                  >
-                    {m.label.replace(/^Kova /u, "")}
-                    {m.id === target.id && <Check />}
-                  </button>
-                ))}
-              </>
-            ) : (
-              <>
-                <div className="kw-compare-title">Compare with</div>
-                {models.length > 1 && (
-                  <button
-                    type="button"
-                    aria-label="Change comparison model"
-                    onClick={() => setModelList(true)}
-                  >
-                    {target.label.replace(/^Kova /u, "")} <ChevronRight />
-                  </button>
-                )}
-                <div className="kw-efforts">
-                  {efforts.map((e) => {
-                    const id = target.id + ":" + e.id;
-                    return (
-                      <button
-                        type="button"
-                        key={id}
-                        disabled={id === current}
-                        aria-label={e.label}
-                        aria-pressed={id === compare?.id}
-                        onClick={() => {
-                          setAlternate(id);
-                          setMenu(false);
-                        }}
-                      >
-                        {e.label}
-                        {id === current ? (
-                          <small>In use</small>
-                        ) : id === compare?.id ? (
-                          <Check />
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-                <small>Comparing uses two text requests.</small>
-              </>
-            )}
-          </PopoverContent>
-        </Popover>
+        {tier === "free" ? (
+          compareTrigger
+        ) : (
+          <ConsumerModelSelector
+            tier={tier}
+            comparison={{ trigger: compareTrigger, onOpenChange: setMenu }}
+            value={candidate.model}
+            recommendedSelection={candidate.recommended}
+            mode={candidate.mode}
+            onChange={(model, recommended = false) =>
+              setAlternate((prev) => ({ ...(prev ?? baseline), model, recommended }))
+            }
+            onModeChange={(mode) => setAlternate((prev) => ({ ...(prev ?? baseline), mode }))}
+          />
+        )}
         {compare && (
           <button
             className="kw-dismiss"
             type="button"
             aria-label="Stop comparing"
-            onClick={() => setAlternate("")}
+            onClick={() => setAlternate(undefined)}
           >
             <X />
           </button>

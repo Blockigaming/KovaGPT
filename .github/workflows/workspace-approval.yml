@@ -7,6 +7,7 @@ on:
       - "src/routes/index.tsx"
       - "src/routes/api/chat.ts"
       - "tests/e2e/workspace-approval.spec.ts"
+      - "tests/e2e/workspace-picker-plans.ts"
       - "tests/e2e/actual-app-fixture.ts"
       - "playwright.workspace.config.ts"
       - ".github/workflows/workspace-approval.yml"

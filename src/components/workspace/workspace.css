@@ -399,38 +399,8 @@
   width: 17px;
   height: 17px;
 }
-.kw-compare-menu[data-slot] {
-  padding: 7px;
-  width: min(294px, calc(100vw - 24px));
-  border-radius: 20px;
-}
-.kw-compare-menu button {
-  width: 100%;
-  justify-content: space-between;
-  padding: 8px 12px;
-  min-height: 40px;
-}
-.kw-compare-menu button:first-child:not([aria-pressed]) {
-  justify-content: flex-start;
-}
-.kw-compare-title {
-  color: var(--muted-foreground);
-  padding: 8px 12px 5px;
-  font-size: 12px;
-  font-weight: 500;
-}
-.kw-compare-menu > small {
-  display: block;
-  color: var(--muted-foreground);
-  padding: 10px 12px;
-}
-.kw-compare-menu .kw-efforts {
-  padding-block: 4px;
-  border-block: 1px solid var(--border);
-}
-.kw-compare-menu button:disabled {
-  opacity: 1;
-  color: var(--muted-foreground);
+.kw-dock .kw-actions [aria-expanded="true"] + button.kw-dismiss {
+  display: none;
 }
 .kw-fields {
   display: flex;
@@ -525,6 +495,13 @@
     height: 19px;
   }
 }
+/* The phone picker covers this row. Keep its space so the composer stays still. */
+@media (width < 768px) {
+  body:has(.kova-consumer-model-menu[data-state="open"]) .kw-dock > .kw-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
 @media (max-width: 700px), (pointer: coarse) {
   .kw-panel > div {
     padding: 16px;
@@ -534,8 +511,7 @@
   .kw-fields label input:not([type="checkbox"]) {
     font-size: 16px;
   }
-  .kw-panel header button,
-  .kw-compare-menu button {
+  .kw-panel header button {
     min-height: 44px;
   }
   .kw-panel header button {

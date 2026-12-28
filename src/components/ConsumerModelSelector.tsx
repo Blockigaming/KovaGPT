@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactElement,
+} from "react";
 import { Check, ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
 import {
   CONSUMER_MODELS,
@@ -34,6 +42,7 @@ export function ConsumerModelSelector({
   disabled = false,
   intelligenceOpen = false,
   onIntelligenceOpenChange,
+  comparison,
 }: {
   value: ConsumerModelId;
   onChange: (value: ConsumerModelId, recommended?: boolean) => void;
@@ -44,6 +53,7 @@ export function ConsumerModelSelector({
   disabled?: boolean;
   intelligenceOpen?: boolean;
   onIntelligenceOpenChange?: (open: boolean) => void;
+  comparison?: { trigger: ReactElement; onOpenChange: (open: boolean) => void };
 }) {
   const { isLoaded, isSignedIn } = useUser();
   const [open, setOpen] = useState(false);
@@ -74,9 +84,12 @@ export function ConsumerModelSelector({
   const validEffort = isModeAllowedForTier(tier, mode);
 
   useEffect(() => {
-    if (locked || !validEffort) setOpen(false);
+    if (locked || !validEffort) {
+      setOpen(false);
+      comparison?.onOpenChange(false);
+    }
     if (!locked && !validEffort) onModeChange("instant");
-  }, [locked, onModeChange, validEffort]);
+  }, [locked, onModeChange, validEffort, comparison]);
 
   if (tier === "free") return null;
 
@@ -131,20 +144,22 @@ export function ConsumerModelSelector({
 
   return (
     <>
-      <MobileIntelligence
-        open={intelligenceOpen && !locked}
-        onOpenChange={onIntelligenceOpenChange}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          modelTrigger.current?.focus({ preventScroll: true });
-        }}
-        models={availableModels}
-        value={value}
-        onChange={chooseModel}
-        mode={mode}
-        onModeChange={chooseEffort}
-        efforts={efforts}
-      />
+      {!comparison && (
+        <MobileIntelligence
+          open={intelligenceOpen && !locked}
+          onOpenChange={onIntelligenceOpenChange}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            modelTrigger.current?.focus({ preventScroll: true });
+          }}
+          models={availableModels}
+          value={value}
+          onChange={chooseModel}
+          mode={mode}
+          onModeChange={chooseEffort}
+          efforts={efforts}
+        />
+      )}
       <Popover
         open={open && !locked}
         onOpenChange={(next) => {
@@ -153,35 +168,41 @@ export function ConsumerModelSelector({
             setShowModels(false);
           }
           setOpen(next);
+          comparison?.onOpenChange(next);
         }}
       >
         <PopoverTrigger asChild>
-          <button
-            type="button"
-            disabled={locked}
-            ref={modelTrigger}
-            aria-label={`Choose model and effort, ${selectionLabel}`}
-            title={selectionLabel}
-            data-testid="model-selector-trigger"
-            data-slot="model-selector-trigger"
-            data-ui-reference="chatgpt-model-selector"
-            className="kova-model-trigger kova-consumer-model-trigger"
-          >
-            <span className="kova-consumer-model-pill">
-              <span className="kova-consumer-model-text">
-                {modelLabel.startsWith("Kova ") ? (
-                  <>
-                    <span className="kova-consumer-model-brand">Kova </span>
-                    {modelLabel.slice(5)}
-                  </>
-                ) : (
-                  modelLabel
-                )}{" "}
-                <span className="text-muted-foreground">{effort.label}</span>
+          {comparison?.trigger ?? (
+            <button
+              type="button"
+              disabled={locked}
+              ref={modelTrigger}
+              aria-label={`Choose model and effort, ${selectionLabel}`}
+              title={selectionLabel}
+              data-testid="model-selector-trigger"
+              data-slot="model-selector-trigger"
+              data-ui-reference="chatgpt-model-selector"
+              className="kova-model-trigger kova-consumer-model-trigger"
+            >
+              <span className="kova-consumer-model-pill">
+                <span className="kova-consumer-model-text">
+                  {modelLabel.startsWith("Kova ") ? (
+                    <>
+                      <span className="kova-consumer-model-brand">Kova </span>
+                      {modelLabel.slice(5)}
+                    </>
+                  ) : (
+                    modelLabel
+                  )}{" "}
+                  <span className="text-muted-foreground">{effort.label}</span>
+                </span>
+                <ChevronDown
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
               </span>
-              <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            </span>
-          </button>
+            </button>
+          )}
         </PopoverTrigger>
         <PopoverContent
           onCloseAutoFocus={(event) => {
@@ -190,6 +211,7 @@ export function ConsumerModelSelector({
               event.preventDefault();
           }}
           aria-labelledby={titleId}
+          data-picker={comparison ? "compare" : "primary"}
           side="bottom"
           align="end"
           sideOffset={6}
@@ -197,7 +219,7 @@ export function ConsumerModelSelector({
           className="kova-consumer-model-menu border-0 p-1.5"
         >
           <h2 id={titleId} className="sr-only">
-            Select model
+            {comparison ? "Compare models" : "Select model"}
           </h2>
           <div className="flex items-center gap-0.5 pb-1">
             <button

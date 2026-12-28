@@ -1,3 +1,4 @@
+import { registerPickerPlans } from "./workspace-picker-plans";
 import { test, expect } from "@playwright/test";
 import { fixture } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
@@ -187,34 +188,97 @@ for (const theme of ["light", "dark"] as const)
     const primary = page.getByTestId("model-selector-trigger");
     await expect(primary).toHaveCount(1);
     const label = await primary.getAttribute("aria-label");
+    const trigger = btn("Compare");
+    const picker = (variant: string) =>
+      page.locator('.kova-consumer-model-menu[data-picker="' + variant + '"]');
+    const first = picker("primary");
+    const second = picker("compare");
+    const style = (target: typeof first) =>
+      target.evaluate((node) => {
+        const css = getComputedStyle(node);
+        return [
+          css.width,
+          css.borderRadius,
+          css.backgroundColor,
+          css.padding,
+          css.fontFamily,
+          css.fontSize,
+          css.boxShadow,
+        ];
+      });
+    await snap("21a-closed");
+    await primary.hover();
+    await snap("21a-hover");
     await primary.click();
     await expect(primary).toHaveAttribute("aria-expanded", "true");
+    await expect(first.getByRole("slider")).toHaveAttribute("aria-valuetext", "Lite");
     await snap("21b-model");
+    const originalStyle = await style(first);
+    await first.getByRole("button", { name: "Select model", exact: true }).hover();
+    await snap("21b-select");
     await btn("Select model").click();
     await expect(page.getByRole("group", { name: "Available models" })).toBeVisible();
     await snap("21c-models");
+    const buttons = await first.getByTestId(/^consumer-model-kova-/).allTextContents();
+    expect(buttons).toHaveLength(7);
+    await first.getByTestId("consumer-model-kova-xenon-5").hover();
+    await snap("21d-hover");
     await page.keyboard.press("Escape");
     await expect(primary).toHaveAttribute("aria-expanded", "false");
-    await btn("Compare").click();
-    await expect(page.locator(".kova-consumer-model-menu")).toHaveCount(0);
-    await expect(page.locator(".kw-compare-menu[data-state=open]")).toBeVisible();
-    await expect(btn("Lite")).toBeDisabled();
-    await expect(page.locator(".kw-dock select")).toHaveCount(0);
+    await trigger.click();
+    await expect(first).toHaveCount(0);
+    await expect(second).toHaveAttribute("data-state", "open");
+    const slider = second.getByRole("slider", { name: "Response effort" });
+    await expect(slider).toHaveAttribute("aria-valuetext", "Lite");
+    await expect(slider).toHaveAttribute("max", "4");
+    await expect(trigger).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator(".kw-dock select, .kw-compare-menu, .kw-efforts")).toHaveCount(0);
     await snap("22-compare");
-    await expect(btn("Compare")).toHaveAttribute("aria-expanded", "true");
-    await btn("Change comparison model").click();
+    expect(await style(second)).toEqual(originalStyle);
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const modelsButton = second.getByRole("button", { name: "Select model", exact: true });
+    await modelsButton.hover();
+    await snap("22a-select");
+    await modelsButton.click();
+    await expect(second.getByTestId(/^consumer-model-kova-/)).toHaveText(buttons);
     await snap("22b-alternates");
-    await btn("Models").click();
-    await btn("Medium").click();
+    const xenon = second.getByTestId("consumer-model-kova-xenon-5");
+    await xenon.hover();
+    await snap("22b-hover");
+    await xenon.click();
+    await expect(trigger).toHaveAttribute("title", "Compare with Xenon 5 Lite");
+    await snap("22b-manual");
+    await modelsButton.click();
+    await expect(xenon).toHaveAttribute("aria-pressed", "true");
+    await snap("22b-selected");
+    await btn("Back to response effort").click();
+    await slider.press("End");
+    await expect(trigger).toHaveAttribute("title", "Compare with Xenon 5 Max");
+    await snap("22b-max");
+    const reset = second.getByRole("button", {
+      name: "Reset to recommended model and Lite effort",
+    });
+    await reset.hover();
+    await snap("22b-reset");
+    await reset.click();
+    await expect(trigger).toHaveAttribute("aria-pressed", "false");
+    await expect(slider).toHaveValue("0");
+    await snap("22b-matched");
+    await slider.press("ArrowRight");
+    await expect(slider).toHaveAttribute("aria-valuetext", "Medium");
+    await expect(trigger).toHaveAttribute("title", "Compare with Neon 4.6 Medium");
     await expect(primary).toHaveAttribute("aria-label", label!);
-    await expect(btn("Compare")).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".kw-compare-menu")).toHaveCount(0);
+    await expect(trigger).toHaveAttribute("aria-pressed", "true");
+    await expect(input).toHaveValue("What checks should I run before publishing?");
+    await page.keyboard.press("Escape");
+    await expect(second).toHaveCount(0);
     await snap("22c-active");
-    await btn("Compare").click();
-    await expect(btn("Medium")).toHaveAttribute("aria-pressed", "true");
+    await trigger.click();
+    await expect(slider).toHaveAttribute("aria-valuetext", "Medium");
     await snap("22d-current");
     await page.keyboard.press("Escape");
-    await expect(page.locator(".kw-compare-menu")).toHaveCount(0);
+    await expect(second).toHaveCount(0);
+    expect(requests).toHaveLength(2);
     await btn("Send message").click();
     await expect(page.locator(".kw-split mark").first()).toBeVisible({ timeout: 10000 });
     await snap("23-diff");
@@ -228,7 +292,17 @@ for (const theme of ["light", "dark"] as const)
         .map((x) => x.mode)
         .sort(),
     ).toEqual(["instant", "thinking"]);
+    expect(
+      requests
+        .slice(-2)
+        .map((x) => x.hostedModel)
+        .sort(),
+    ).toEqual(["kova-argon-4.6", "kova-neon-4.6"]);
+    await btn("Stop comparing").hover();
+    await snap("24a-stop");
     await btn("Stop comparing").click();
+    await trigger.hover();
+    await snap("24a-hover");
     await expect(btn("Compare")).toHaveAttribute("aria-pressed", "false");
     await input.fill("");
     await revealSidebar(page);
@@ -317,3 +391,5 @@ for (const theme of ["light", "dark"] as const)
     await btn("Done organizing chats").click();
     await snap("33-filed");
   });
+
+registerPickerPlans();

@@ -2506,6 +2506,7 @@ export function ChatInput({
           key={workspace.owner + ":" + workspace.active?.id}
           workspace={workspace}
           model={hostedModel}
+          recommended={recommendedModelSelection}
           mode={mode}
           value={value}
           change={onChange}
