@@ -25,6 +25,10 @@ export default defineConfig({
     ...project,
     use: {
       ...project.use,
+      // Gecko can reset the emulated pixel ratio on navigation to the authenticated app.
+      ...(project.name === "zoom-200" && process.env.KOVA_WORKSPACE_BROWSER === "firefox"
+        ? { launchOptions: { firefoxUserPrefs: { "layout.css.devPixelsPerPx": "2.0" } } }
+        : {}),
       browserName: (process.env.KOVA_WORKSPACE_BROWSER ?? "chromium") as
         "chromium" | "webkit" | "firefox",
     },

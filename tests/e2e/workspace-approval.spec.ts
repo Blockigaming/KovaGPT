@@ -30,6 +30,9 @@ for (const theme of ["light", "dark"] as const)
     });
     await page.goto("/");
     await waitForKovaHydration(page);
+    if (info.project.name === "zoom-200") {
+      expect(await page.evaluate(() => window.devicePixelRatio)).toBe(2);
+    }
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
     await expect(btn("Conversation canvas")).toBeVisible({ timeout: 20000 });
     const close = () => btn("Close panel").click();
