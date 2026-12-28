@@ -478,27 +478,38 @@ export function ChatInput({
   };
   useEffect(() => {
     if (focusOnHomeStartup === undefined || handledHomeStartupFocus) return;
-    handledHomeStartupFocus = true;
-    const input = ref.current;
-    const navigation = performance.getEntriesByType("navigation")[0] as
-      PerformanceNavigationTiming | undefined;
-    if (
-      !focusOnHomeStartup ||
-      !input ||
-      input.disabled ||
-      !navigation ||
-      navigation.type === "back_forward" ||
-      new URL(navigation.name).pathname !== "/" ||
-      window.location.pathname !== "/" ||
-      !window.matchMedia(
-        "(width < 768px) and (pointer: coarse), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
-      ).matches ||
-      document.visibilityState !== "visible" ||
-      document.activeElement !== document.body ||
-      document.querySelector('dialog[open], [aria-modal="true"]')
-    )
-      return;
-    input.focus({ preventScroll: true });
+    const focus = () => {
+      if (handledHomeStartupFocus) return;
+      // The auth gate can still own native top-layer focus when the home
+      // composer mounts. Do not consume its one startup focus opportunity
+      // until the gate has closed and returned control to the page.
+      if (focusOnHomeStartup && document.querySelector("dialog.kova-auth-authority-loading[open]"))
+        return;
+      handledHomeStartupFocus = true;
+      const input = ref.current;
+      const navigation = performance.getEntriesByType("navigation")[0] as
+        PerformanceNavigationTiming | undefined;
+      if (
+        !focusOnHomeStartup ||
+        !input ||
+        input.disabled ||
+        !navigation ||
+        navigation.type === "back_forward" ||
+        new URL(navigation.name).pathname !== "/" ||
+        window.location.pathname !== "/" ||
+        !window.matchMedia(
+          "(width < 768px) and (pointer: coarse), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
+        ).matches ||
+        document.visibilityState !== "visible" ||
+        document.activeElement !== document.body ||
+        document.querySelector('dialog[open], [aria-modal="true"]')
+      )
+        return;
+      input.focus({ preventScroll: true });
+    };
+    window.addEventListener("kova-auth-surface-ready", focus);
+    focus();
+    return () => window.removeEventListener("kova-auth-surface-ready", focus);
   }, [focusOnHomeStartup]);
   const fileRef = useRef<HTMLInputElement>(null);
   const plusTriggerRef = useRef<HTMLButtonElement>(null);
