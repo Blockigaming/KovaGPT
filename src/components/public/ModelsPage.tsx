@@ -267,9 +267,7 @@ function ModelArtwork({ model }: { model: ConsumerModel }) {
       className="models-card-art"
       data-model-art={model.id}
       aria-hidden="true"
-      style={{
-        backgroundImage: `linear-gradient(0deg, #000b, transparent 75%), url("${shots[model.id][0]}")`,
-      }}
+      style={{ "--model-photo": `url("${shots[model.id][0]}")` } as CSSProperties}
     >
       <span className="models-art-label">{model.label.replace(/^Kova /, "")}</span>
     </div>
