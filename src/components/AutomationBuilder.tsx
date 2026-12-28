@@ -1,3 +1,9 @@
+import {
+  TASK_REPEAT_LABEL,
+  TASK_REPEATS,
+  taskRepeatAllowed,
+} from "@/lib/scheduled-task-policy.mjs";
+import type { BillingTier } from "@/lib/billing-plans";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -23,17 +29,19 @@ export type AutomationDraft = {
   title: string;
   prompt: string;
   runAt: string;
-  repeat: "none" | "daily" | "weekly" | "monthly";
+  repeat: import("@/lib/scheduled-task-policy.mjs").TaskRepeat;
 };
 export function AutomationBuilder({
   open,
   onOpenChange,
   onCreate,
+  tier = "free",
   timeFormat = "system",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreate: (draft: AutomationDraft) => Promise<void>;
+  tier?: BillingTier;
   timeFormat?: TimeFormatPreference;
 }) {
   const [step, setStep] = useState(0);
@@ -50,8 +58,10 @@ export function AutomationBuilder({
     [conditions, instruction],
   );
   const valid =
-    step === 0 ? Boolean(title.trim() && instruction.trim()) : step === 1 ? Boolean(runAt) : true;
-  const summary = `${repeat === "none" ? "Once" : repeat[0].toUpperCase() + repeat.slice(1)}, starting ${runAt ? formatDisplayDateTime(runAt, timeFormat) : "when selected"}. KovaGPT will ${instruction.trim() || "perform the task"} and save the truthful result or failure in Task history.`;
+    step === 0
+      ? Boolean(title.trim() && instruction.trim())
+      : Boolean(runAt) && taskRepeatAllowed(tier, repeat);
+  const summary = `${TASK_REPEAT_LABEL[repeat]}, starting ${runAt ? formatDisplayDateTime(runAt, timeFormat) : "when selected"}. KovaGPT will ${instruction.trim() || "perform the task"} and save the truthful result or failure in Task history.`;
   const reset = () => {
     setStep(0);
     setTitle("");
@@ -154,10 +164,17 @@ export function AutomationBuilder({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Run once</SelectItem>
-                  <SelectItem value="daily">Daily</SelectItem>
-                  <SelectItem value="weekly">Weekly</SelectItem>
-                  <SelectItem value="monthly">Monthly</SelectItem>
+                  {TASK_REPEATS.filter(
+                    (value) => taskRepeatAllowed(tier, value) || value === repeat,
+                  ).map((value) => (
+                    <SelectItem
+                      key={value}
+                      value={value}
+                      disabled={!taskRepeatAllowed(tier, value)}
+                    >
+                      {TASK_REPEAT_LABEL[value]}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </label>
@@ -208,7 +225,7 @@ export function AutomationBuilder({
               Continue <ArrowRight className="h-4 w-4" />
             </Button>
           ) : (
-            <Button variant="default" type="button" disabled={creating} onClick={submit}>
+            <Button variant="default" type="button" disabled={creating || !valid} onClick={submit}>
               <Check className="h-4 w-4" />
               {creating ? "Creating…" : "Create automation"}
             </Button>

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 237,
+  "count": 238,
   "latest": "20261227005900_hosted_verification.sql",
   "migrations": [
     {
@@ -4905,6 +4905,25 @@
     },
     {
       "order": 236,
+      "filename": "20261220013000_kova_task_intervals.sql",
+      "timestamp": "20261220013000",
+      "sha256": "1a036dd1a4433e9922dbb22f6c37036610764ff0c02fe87cef2b1992ad39d809",
+      "tables": [],
+      "functions": [
+        "next_task_occurrence",
+        "task_repeat_allowed",
+        "task_daily_limit",
+        "task_runs_today"
+      ],
+      "destructive": false,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": [],
+      "indexes": ["scheduled_task_deleted_usage", "scheduled_task_runs_account_day"]
+    },
+    {
+      "order": 237,
       "filename": "20261226233000_kova_sms_delivery_budget.sql",
       "timestamp": "20261226233000",
       "sha256": "5a34c6f752ac2df9b2356b686b8f7190f982bb8b868c623429248b50c85b4462",
@@ -4918,7 +4937,7 @@
       "indexes": []
     },
     {
-      "order": 237,
+      "order": 238,
       "filename": "20261227005900_hosted_verification.sql",
       "timestamp": "20261227005900",
       "sha256": "a1ad568d57106ade9eca56778b01eae5f7a76e1ba52f7f64e547bbf3a53e737b",
