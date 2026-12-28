@@ -535,10 +535,22 @@ export function ChatInput({
 
   const [longDraft, setLongDraft] = useState(false);
   const composerAnchorRef = useRef<HTMLDivElement>(null);
+  // A touch-based file picker can start at the last tap. Keep the first
+  // action outside the resource row, even when it wraps or moves above the bar.
+  const resourceRowRef = useRef<HTMLDivElement>(null);
+  const attachMenuAnchor = useRef({
+    getBoundingClientRect() {
+      const bar = composerAnchorRef.current?.getBoundingClientRect();
+      if (!bar) return new DOMRect();
+      const row = resourceRowRef.current?.getBoundingClientRect();
+      if (!row?.height) return bar;
+      const top = Math.min(row.top, bar.top);
+      return new DOMRect(bar.left, top, bar.width, Math.max(row.bottom, bar.bottom) - top);
+    },
+  });
   const mobileMenuAnchor = useRef({
     getBoundingClientRect() {
-      const anchor = composerAnchorRef.current?.getBoundingClientRect();
-      if (!anchor) return new DOMRect();
+      const anchor = attachMenuAnchor.current.getBoundingClientRect();
       const viewportWidth = document.documentElement.clientWidth;
       const width = Math.min(anchor.width, Math.max(0, viewportWidth - 16));
       return new DOMRect((viewportWidth - width) / 2, anchor.y, width, anchor.height);
@@ -2527,6 +2539,20 @@ export function ChatInput({
           );
         }}
       />
+      {/* Keep a layout box for system pickers that use the file input's bounds.
+          The visible menu button remains the sole interactive target. */}
+      <input
+        ref={fileRef}
+        aria-label="Choose files"
+        disabled={disabled || isStreaming || !isLoaded || !user}
+        type="file"
+        accept="image/*,text/*,.pdf,.docx,.xlsx,.pptx,.excalidraw,.md,.markdown,.csv,.tsv,.json,.jsonl,.yml,.yaml,.toml,.xml,.html,.htm,.css,.scss,.less,.js,.jsx,.ts,.tsx,.mjs,.cjs,.py,.rb,.go,.rs,.java,.kt,.swift,.c,.h,.cc,.cpp,.hpp,.cs,.php,.sql,.sh,.bash,.env,.log,.srt,.vtt"
+        multiple
+        className="kova-file-picker-anchor"
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={onFileChange}
+      />
       <HomeAutocompleteHost
         anchor={composerAnchorRef}
         enabled={surface === "empty"}
@@ -2668,16 +2694,6 @@ export function ChatInput({
         </div>
         <div className="spec400-composer-toolbar" role="group" aria-label="Message tools">
           <div className="spec400-composer-tools">
-            <input
-              ref={fileRef}
-              aria-label="Choose files"
-              disabled={disabled || isStreaming || !isLoaded || !user}
-              type="file"
-              accept="image/*,text/*,.pdf,.docx,.xlsx,.pptx,.excalidraw,.md,.markdown,.csv,.tsv,.json,.jsonl,.yml,.yaml,.toml,.xml,.html,.htm,.css,.scss,.less,.js,.jsx,.ts,.tsx,.mjs,.cjs,.py,.rb,.go,.rs,.java,.kt,.swift,.c,.h,.cc,.cpp,.hpp,.cs,.php,.sql,.sh,.bash,.env,.log,.srt,.vtt"
-              multiple
-              hidden
-              onChange={onFileChange}
-            />
             {showAddMenu && (
               <Popover
                 open={plusOpen}
@@ -2688,7 +2704,7 @@ export function ChatInput({
                   }
                 }}
               >
-                <PopoverAnchor virtualRef={isMobileLayout ? mobileMenuAnchor : composerAnchorRef} />
+                <PopoverAnchor virtualRef={isMobileLayout ? mobileMenuAnchor : attachMenuAnchor} />
                 <PopoverTrigger asChild>
                   <button
                     ref={plusTriggerRef}
@@ -2987,6 +3003,7 @@ export function ChatInput({
         </PopoverContent>
       </Popover>
       <div
+        ref={resourceRowRef}
         className="kova-composer-tray"
         hidden={!showResources || activeVoiceMode === "dictate"}
         data-has-add-menu={showAddMenu || undefined}

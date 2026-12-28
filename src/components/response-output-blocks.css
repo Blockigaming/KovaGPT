@@ -46,6 +46,10 @@
   user-select: text;
   font-family: inherit;
 }
+/* The title row already reserves a 44px copy target. */
+.kova-response-output[data-output-kind="text"] .kova-response-output-content {
+  padding-block-start: 0;
+}
 .kova-response-output-inner > :first-child {
   margin-top: 0;
 }

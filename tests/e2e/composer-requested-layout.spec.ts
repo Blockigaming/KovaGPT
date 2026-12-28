@@ -538,3 +538,87 @@ test("empty chat starts Voice inline and keeps the composer visible", async ({ p
     release();
   }
 });
+
+test("Add photos & files opens the real file input beyond the resource controls", async ({
+  page,
+}) => {
+  await fixture(page, "light", true, false, "free");
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  const attach = await openComposerAddMenu(page);
+  const button = attach.getByRole("button", { name: "Add photos & files", exact: true });
+  await expect(button).toBeVisible();
+  await expect
+    .poll(async () => {
+      const boxes = await Promise.all(
+        [
+          button,
+          page.locator(".spec400-composer"),
+          page.locator(".kova-composer-tray"),
+          attach,
+        ].map((x) => x.boundingBox()),
+      );
+      const [item, bar, tray, menu] = boxes;
+      if (!item || !bar || !menu) return false;
+      const top = Math.min(bar.y, tray?.y ?? Infinity);
+      const bottom = Math.max(bar.y + bar.height, tray ? tray.y + tray.height : 0);
+      const clear = item.y + item.height <= top || item.y >= bottom;
+      const gap = Math.max(top - menu.y - menu.height, menu.y - bottom);
+      return clear && Math.abs(gap - 5) <= 1;
+    })
+    .toBe(true);
+  const [picker] = await Promise.all([page.waitForEvent("filechooser"), button.click()]);
+  expect(picker.isMultiple()).toBe(true);
+  const input = picker.element();
+  expect(await input.getAttribute("accept")).toContain("image/*");
+  expect(await input.getAttribute("capture")).toBeNull();
+  expect(
+    await input.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const bar = el.parentElement!.querySelector(".spec400-composer")!.getBoundingClientRect();
+      return (
+        r.width > 0 &&
+        r.top <= bar.top + 1 &&
+        r.bottom >= bar.bottom - 1 &&
+        getComputedStyle(el).pointerEvents === "none" &&
+        el.tabIndex === -1
+      );
+    }),
+  ).toBe(true);
+  await picker.setFiles([]);
+  await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeEnabled();
+});
+
+test("Apple standalone display signal keeps Library and native file selection without an install prompt", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "standalone", { configurable: true, value: true }),
+  );
+  await fixture(page, "dark", true, false, "free");
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+    "href",
+    "/manifest.webmanifest",
+  );
+  await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute(
+    "content",
+    "yes",
+  );
+  const menu = await openComposerAddMenu(page);
+  await expect(page.getByRole("button", { name: "Open desktop app", exact: true })).toHaveCount(0);
+  await menu.getByRole("button", { name: "Add from Library", exact: true }).click();
+  const library = page.getByRole("dialog", { name: "Add from Library", exact: true });
+  await expect(library.getByText("No saved files yet.", { exact: true })).toBeVisible();
+  await library.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(library).toBeHidden();
+  const actions = await openComposerAddMenu(page);
+  const [picker] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    actions.getByRole("button", { name: "Add photos & files", exact: true }).click(),
+  ]);
+  expect(await picker.element().getAttribute("accept")).toContain("image/*");
+  expect(picker.isMultiple()).toBe(true);
+  await picker.setFiles([]);
+});

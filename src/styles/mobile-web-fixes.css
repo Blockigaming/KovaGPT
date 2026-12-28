@@ -198,7 +198,7 @@
     min-height: 44px;
   }
 
-  /* Keep row actions attached to their triggers. A held chat retains its centered preview. */
+  /* Keep Attach and row actions anchored. A held chat retains its centered preview. */
   [data-radix-popper-content-wrapper]:has(
     > :is(
         [data-slot="popover-content"],
@@ -210,6 +210,7 @@
         :where(
           .kova-profile-menu,
           .kova-pages-options,
+          .spec400-attach-menu,
           .kova-sidebar-chat-menu:not([data-held-chat])
         )
       )

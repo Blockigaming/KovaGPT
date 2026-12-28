@@ -137,7 +137,12 @@ test("205,207,397: mobile header and clipboard failure keep selectable text", as
   const buttonBounds = await copy.boundingBox(),
     contentBounds = await box.locator(".kova-response-output-content").boundingBox(),
     boxBounds = await box.boundingBox();
+  const body = await box.locator(".kova-response-output-inner").boundingBox();
   assert.ok(buttonBounds.y < contentBounds.y);
+  assert.ok(
+    Math.abs(body.y - (buttonBounds.y + buttonBounds.height)) <= 1,
+    "A text draft starts immediately after the 44px header without a second inset",
+  );
   assert.ok(buttonBounds.x + buttonBounds.width <= boxBounds.x + boxBounds.width + 1);
   assert.equal(buttonBounds.height, 44);
   assert.equal(await copy.getAttribute("aria-label"), "Copy text");

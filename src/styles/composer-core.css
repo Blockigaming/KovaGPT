@@ -324,6 +324,24 @@
   background: var(--popover);
 }
 
+/* Give WebKit a centered native picker anchor spanning the composer and
+   its controls without consuming a flex row or intercepting a tap. */
+.spec400-chat-input:has(> .kova-file-picker-anchor) {
+  position: relative;
+}
+.spec400-chat-input > input.kova-file-picker-anchor {
+  position: absolute;
+  inset: 0 auto auto 50%;
+  width: 1px;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 [data-slot="popover-content"].kova-composer-full-menu {
   width: var(--radix-popover-trigger-width);
   max-width: calc(100vw - 16px);
