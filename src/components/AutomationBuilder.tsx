@@ -173,7 +173,10 @@ export function AutomationBuilder({
                 <SelectTrigger aria-label="Recurrence" className="mt-1.5 w-full">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent
+                  nativeScroll
+                  style={{ maxHeight: "var(--radix-select-content-available-height)" }}
+                >
                   {TASK_REPEATS.filter(
                     (value) => taskRepeatAllowed(tier, value) || value === repeat,
                   ).map((value) => (

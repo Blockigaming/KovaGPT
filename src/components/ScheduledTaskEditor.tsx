@@ -658,7 +658,10 @@ function ScheduledTaskEditorBody({
                     <SelectTrigger aria-label="Frequency" className={control}>
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent
+                      nativeScroll
+                      style={{ maxHeight: "var(--radix-select-content-available-height)" }}
+                    >
                       {TASK_REPEATS.filter(
                         (value) => taskRepeatAllowed(tier, value) || value === repeat,
                       ).map((value) => (
