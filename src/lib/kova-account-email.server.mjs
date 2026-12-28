@@ -1,3 +1,4 @@
+import { styleApprovedAccountDeletionEmail } from "./kova-approved-customer-email-style.mjs";
 import { presentKovaEmailHtml } from "./kova-email-presentation.server.mjs";
 
 // Pure server-side account notification rendering. This module never sends mail.
@@ -247,5 +248,13 @@ ${content.billing ? `<p class="kova-muted" style="font-size:13px;margin:0 0 22px
 <p class="kova-muted" style="font-size:12px;margin:0 0 12px;">KovaGPT will never ask you to reply with your password, verification code, or recovery code.</p>
 <p class="kova-muted" style="font-size:12px;margin:0;"><a class="kova-link" href="mailto:support@kovagpt.com" style="color:#2563eb;">Support</a> &nbsp;·&nbsp; <a class="kova-link" href="${escapeHtml(privacyUrl)}" style="color:#2563eb;">Privacy</a></p>
 </div></td></tr></table></td></tr></table></body></html>`;
-  return { subject: content.subject, html: presentKovaEmailHtml(html), text };
+  const presented = presentKovaEmailHtml(html);
+  const approved = ["account_deletion_scheduled", "account_recovered", "account_deleted"].includes(
+    event,
+  );
+  return {
+    subject: content.subject,
+    html: approved ? styleApprovedAccountDeletionEmail(presented) : presented,
+    text,
+  };
 }
