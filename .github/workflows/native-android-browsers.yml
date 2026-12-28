@@ -1,0 +1,271 @@
+name: KovaGPT Add files on Android Firefox, Brave and Opera
+on:
+  push:
+    branches: [qa/native-picker-captures-20261228]
+    paths: ['.github/workflows/native-android-browsers.yml']
+permissions:
+  contents: read
+concurrency:
+  group: extra-android-picker-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    if: github.repository == 'Blockigaming/KovaGPT' && github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, device: Android-browsers}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      DEVICE: ${{ matrix.device }}
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_GENERATION_DISABLED: 'true'
+      VITE_SUPABASE_URL: https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_local_only_QA_placeholder_1234567890
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+      - name: Compile unmodified KovaGPT web source for loopback QA
+        shell: bash
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --max-old-space-size=5120 node_modules/vite/bin/vite.js build > "$RUNNER_TEMP/build.log" 2>&1 || { tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Start local application with the repository's Free test fixture
+        shell: bash
+        run: |
+          mkdir -p shots
+          node --experimental-strip-types --input-type=module <<'JS'
+          import ts from 'typescript';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          for(const [name,out] of [['actual-app-fixture','fixture'],['authenticated-fixture','authenticated-fixture'],['server-function-fixture','server-function-fixture']]){
+            const code=ts.transpileModule(readFileSync('tests/e2e/'+name+'.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+            writeFileSync(out+'.mjs',code.replaceAll('../../src/','./src/').replaceAll('../helpers/','./tests/helpers/').replaceAll('./authenticated-fixture"','./authenticated-fixture.mjs"').replaceAll('./server-function-fixture"','./server-function-fixture.mjs"'))
+          }
+          JS
+          cat > native-preview.mjs <<'APP'
+          import { createServer } from 'node:http';
+          import { readFileSync } from 'node:fs';
+          import { fixture } from './fixture.mjs';
+          import { loopbackPreviewHeaders } from './tests/helpers/loopback-preview-headers.mjs';
+
+          // Use the project's existing local browser-test account on loopback only.
+          // The app, composer, event handlers, markup, styles and native chooser remain unchanged.
+          const origin = 'http://127.0.0.1:4189';
+          const base = 'http://127.0.0.1:4197';
+          const routes = [], scripts = [];
+          const page = {
+            context:()=>({route(){},routeWebSocket(){}}),
+            locator:()=>({filter:()=>({})}), addLocatorHandler(){},
+            addInitScript(fn,arg){scripts.push('('+fn.toString()+')('+JSON.stringify(arg)+');')},
+            route(pattern,fn){routes.unshift([pattern,fn])}
+          };
+          await fixture(page,'light',true,false,'free');
+          const expected = readFileSync('src/components/ChatInput.tsx','utf8').match(/aria-label="Choose files"[^]*?accept="([^"]+)"/)[1];
+          const prefix = scripts.join('\n') + '\nlocalStorage.setItem("kova-theme-mode", location.search.includes("dark") ? "dark" : "light");';
+          function boot(){
+            const request = window.fetch.bind(window);
+            window.fetch = (resource, init)=>{
+              const url=new URL(resource instanceof Request?resource.url:resource,location.href);
+              if(url.origin===location.origin) return request(resource,init);
+              if(url.hostname.endsWith('.supabase.co')) return request('/__fixture'+url.pathname+url.search);
+              return Promise.reject(new Error('Only local QA services are allowed'));
+            };
+            const ready=setInterval(()=>{
+              const input=document.querySelector('input[aria-label="Choose files"]');
+              if(!input||input.disabled||!input.multiple||input.getAttribute('accept')!==window.expectedPickerTypes) return;
+              const dark=document.documentElement.classList.contains('dark');
+              const attach=document.querySelector('button[aria-label="Attach"]');
+              if(!attach||!attach.getBoundingClientRect().width) return;
+              clearInterval(ready);
+              request('/__ready?theme='+(dark?'dark':'light'));
+              input.addEventListener('click',()=>request('/__file-click?theme='+(dark?'dark':'light')));
+            },300);
+          }
+          const init = prefix+'\nwindow.expectedPickerTypes='+JSON.stringify(expected)+';('+boot.toString()+')();';
+          createServer(async(req,res)=>{
+            try{
+              if(req.headers.host!=='127.0.0.1:4197') return res.writeHead(403).end();
+              const url=new URL(req.url,base);
+              const path=url.pathname;
+              if(url.origin!==base) return res.writeHead(403).end();
+              if(path==='/__health') return res.end('local');
+              if(path==='/__ready'||path==='/__file-click'){
+                console.log(path,url.searchParams.get('theme')); return res.end('ok');
+              }
+              if(path==='/__setup.js')return res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store'}).end(init);
+              if(path.startsWith('/__fixture/')||path.startsWith('/api/')||path.startsWith('/_serverFn/')){
+                const dest=path.startsWith('/__fixture/')?'https://aaaaaaaaaaaaaaaaaaaa.supabase.co'+path.slice(10)+url.search:base+req.url;
+                for(const [pattern,fn] of routes){
+                  const match=typeof pattern==='string'?dest.includes(pattern.replaceAll('**','')):pattern.test(dest);
+                  if(!match) continue;
+                  await fn({request:()=>({url:()=>dest}),fallback:()=>{},abort:()=>res.writeHead(403).end(),
+                    fulfill:({json,body,status=200,contentType='application/json'})=>res.writeHead(status,{'content-type':contentType,'cache-control':'no-store'}).end(body??JSON.stringify(json))});
+                  if(res.writableEnded)return;
+                }
+                return res.writeHead(404).end();
+              }
+              if(req.method!=='GET'&&req.method!=='HEAD') return res.writeHead(405).end();
+              const upstream=await fetch(origin+(path==='/'?'/':req.url),{redirect:'manual'});
+              const headers=loopbackPreviewHeaders(origin,Object.fromEntries(upstream.headers));
+              for(const key of ['content-encoding','content-length','transfer-encoding','connection','set-cookie'])delete headers[key];
+              if(upstream.status>=300&&upstream.status<400) return res.writeHead(502).end('Unexpected redirect');
+              let bytes=Buffer.from(await upstream.arrayBuffer());
+              if(path==='/'){
+                const html=bytes.toString();
+                if(!html.includes('<head>'))throw Error('No head');
+                bytes=Buffer.from(html.replace('<head>','<head><script src="/__setup.js"></script>'));
+                headers['cache-control']='no-store';
+                headers['content-security-policy']="default-src 'self' data: blob:; connect-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; form-action 'none'; frame-src 'none'; base-uri 'self'";
+              }
+              res.writeHead(upstream.status,headers).end(bytes);
+            }catch(err){console.error(err.message);res.writeHead(500).end()}
+          }).listen(4197,'127.0.0.1');
+          APP
+          npm run preview -- --host 127.0.0.1 --port 4189 > "$RUNNER_TEMP/preview.log" 2>&1 &
+          node native-preview.mjs > "$RUNNER_TEMP/qa.log" 2>&1 &
+          for n in {1..45}; do
+            if curl -fs http://127.0.0.1:4189/ >/dev/null && curl -fs http://127.0.0.1:4197/ | grep '__setup.js' >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          tail -20 "$RUNNER_TEMP/preview.log"
+          cat "$RUNNER_TEMP/qa.log"
+          exit 1
+      - name: Android emulator via UI Automator and ADB
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cat > android.py <<'PYTHON'
+          import re, time, subprocess, sys, xml.etree.ElementTree as ET, pathlib
+          def run(*args):
+              return subprocess.check_output(['adb',*map(str,args)],timeout=22)
+          def shell(*args):
+              return run('shell',*args).decode(errors='replace').strip()
+          def capture(name):
+              image=run('exec-out','screencap','-p')
+              assert image.startswith(b'\x89PNG')
+              pathlib.Path('shots',name+'.png').write_bytes(image)
+          def nodes():
+              shell('uiautomator','dump','/sdcard/tree.xml')
+              tree=ET.fromstring(run('exec-out','cat','/sdcard/tree.xml'))
+              return [(e.get('text','') or e.get('content-desc',''), e) for e in tree.iter('node')]
+          def touch(e):
+              x,y,X,Y=map(int,re.findall(r'\d+',e.get('bounds')))
+              shell('input','tap',(x+X)//2,(y+Y)//2)
+          def tap(label):
+              for n in range(16):
+                  try: screen=nodes()
+                  except (ET.ParseError,subprocess.SubprocessError):
+                      time.sleep(1);continue
+                  hit=next((e for txt,e in screen if txt.strip()==label or txt.startswith(label+' ')),None)
+                  if hit is not None:
+                      touch(hit)
+                      return
+                  for txt,e in screen:
+                      if txt in ['Use without an account','Continue without an account','No thanks','Not now','Skip for now','Skip','Accept & continue','Got it','More','Continue without signing in','Continue as guest','Maybe later','Close','Start browsing','Set up later','Not now, thanks','Skip intro','Start browsing','No, thanks','Continue','Skip this step','Maybe Later','Skip personalization','Skip setup','Start','No, thank you','Start using Firefox','Continue without account']:
+                          touch(e)
+                          break
+                  time.sleep(1)
+              raise RuntimeError('No visible '+label)
+          installed=shell('pm','list','packages').splitlines()
+          failed=False
+          for package,name in [('org.mozilla.firefox','Firefox'),('com.brave.browser','Brave'),('com.opera.browser','Opera')]:
+              if 'package:'+package not in installed:
+                  print(name,'not installed',flush=True)
+                  failed=True
+                  continue
+              print(name, re.findall('versionName=[^\\s]+',shell('dumpsys','package',package))[:1],flush=True)
+              for theme in ['light','dark']:
+                  prefix=name+'-'+theme
+                  try:
+                      shell('am','force-stop',package)
+                      shell('cmd','uimode','night','yes' if theme=='dark' else 'no')
+                      print(shell('cmd','uimode','night'))
+                      shell('am','start','-W','-a','android.intent.action.VIEW','-d','http://127.0.0.1:4197/?theme='+theme,'-p',package)
+                      time.sleep(3)
+                      tap('Attach')
+                      time.sleep(1)
+                      capture(prefix+'-menu')
+                      tap('Add photos & files')
+                      time.sleep(2)
+                      capture(prefix+'-after-tap')
+                      chooser=nodes()
+                      if not any(re.search('(?i)camera|photos|files|choose an action|documentsui|recent|file manager|photopicker',t+' '+e.get('package','')) and t!='Add photos & files' for t,e in chooser):
+                          raise RuntimeError('No picker evidence')
+                      print(prefix, 'observed picker packages',sorted(set(e.get('package','') for t,e in chooser)))
+                      shell('input','keyevent','4')
+                  except Exception as err:
+                      print(prefix,'stopped:',type(err).__name__,str(err)[:100])
+                      capture(prefix+'-diagnostic')
+                      failed=True
+          sys.exit(int(failed))
+          PYTHON
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          if [[ -e /dev/kvm && ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(whoami):rw" /dev/kvm; fi
+          emulator -accel-check
+          sdkmanager "system-images;android-33;google_apis;x86_64" "platform-tools" "emulator" >/dev/null
+          echo no | avdmanager create avd --name native-test --package "system-images;android-33;google_apis;x86_64" --device pixel_6
+          emulator -avd native-test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -cores 2 -memory 3072 >"$RUNNER_TEMP/avd.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          timeout 240 adb wait-for-device || { tail -40 "$RUNNER_TEMP/avd.log";exit 1; }
+          for n in {1..130}; do
+            [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break
+            sleep 2
+          done
+          adb shell input keyevent 82
+          adb reverse tcp:4197 tcp:4197
+          adb shell pm list packages | grep -Ei "chrome|firefox|samsung|opera|brave|edge|browser|emmx" || true
+          fetch_pkg() {
+            curl --proto '=https' --proto-redir '=https' -fsSL --max-time 160 --retry 2 "$1" -o "$2"
+          }
+          install_vendor() {
+            local dest="$RUNNER_TEMP/$1.apk" expected="$2" package="$3" url="$4"
+            fetch_pkg "$url" "$dest" || return 1
+            if [[ -n "$expected" ]]; then
+              echo "$expected  $dest" | sha256sum --check || return 1
+            fi
+            local buildtools
+            buildtools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+            "$buildtools/apksigner" verify "$dest" || return 1
+            local actual
+            actual=$("$buildtools/aapt" dump badging "$dest" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
+            [[ "$actual" == "$package" ]] || return 1
+            adb install -r "$dest"
+          }
+          opera=https://get.opera.com/pub/opera/android/10500/Opera_105_1_5290_92006_Generic_Opera_x86_LZMA.apk
+          if fetch_pkg "$opera.sha256sum" "$RUNNER_TEMP/opera.sum"; then
+            digest=$(awk '{print $1}' "$RUNNER_TEMP/opera.sum")
+            if [[ "$digest" =~ ^[a-f0-9]{64}$ ]]; then
+              install_vendor opera "$digest" com.opera.browser "$opera" || echo 'Opera package unavailable on this device'
+            fi
+          fi
+          install_vendor brave 'ec376578de4af94e9339bd557d91d3e766a6437d8000a1f16308448e695051ce' com.brave.browser https://github.com/brave/brave-browser/releases/download/v1.101.68/BraveMonox64.apk || echo 'Brave package unavailable on this device'
+          for v in 162.0.2 161.0.1 159.0.1; do
+            if install_vendor firefox '' org.mozilla.firefox "https://archive.mozilla.org/pub/fenix/releases/$v/android/fenix-$v-android-x86_64/fenix-$v.multi.android-x86_64.apk"; then break; fi
+          done
+          python3 android.py
+      - name: Check for real file input activation in both themes
+        if: always()
+        shell: bash
+        run: |
+          cat "$RUNNER_TEMP/qa.log"
+          for theme in light dark; do
+            grep -Fx "/__file-click $theme" "$RUNNER_TEMP/qa.log"
+          done
+      - name: Preserve only device screenshots from the empty local QA profile
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: local-native-picker-${{ matrix.device }}-${{ github.run_attempt }}
+          path: shots/*.png
+          if-no-files-found: warn
+          retention-days: 1
