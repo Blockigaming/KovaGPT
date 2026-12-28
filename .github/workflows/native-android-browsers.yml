@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 5990b4b13fe48b364495bbb7e1cb77c0dc491288
+          ref: f3cbeb7ceb2fc9834ef778007115d7b421c38a2b
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -84,12 +84,35 @@ jobs:
             const ready=setInterval(()=>{
               const input=document.querySelector('input[aria-label="Choose files"]');
               if(!input||input.disabled||!input.multiple||input.getAttribute('accept')!==window.expectedPickerTypes) return;
-              const dark=document.documentElement.classList.contains('dark');
               const attach=document.querySelector('button[aria-label="Attach"]');
               if(!attach||!attach.getBoundingClientRect().width) return;
               clearInterval(ready);
-              request('/__ready?theme='+(dark?'dark':'light'));
-              input.addEventListener('click',()=>request('/__file-click?theme='+(dark?'dark':'light')));
+              const state=()=>'?theme='+(document.documentElement.classList.contains('dark')?'dark':'light');
+              request('/__ready'+state());
+              // Observe the actual page before Kova closes its menu. The OS can
+              // re-position its own menu, so keep native captures independent.
+              let menuFits=false;
+              document.addEventListener('click',event=>{
+                if(!event.target.closest?.('button[aria-label="Add photos & files"]'))return;
+                const menu=document.querySelector('.spec400-attach-menu')?.getBoundingClientRect();
+                const bar=document.querySelector('.spec400-composer')?.getBoundingClientRect();
+                const plus=document.querySelector('button[aria-label="Attach"]').getBoundingClientRect();
+                const x=plus.left+plus.width/2;
+                const tray=document.querySelector('.kova-composer-tray');
+                menuFits=!!(menu && bar && tray?.inert && getComputedStyle(tray).visibility==='hidden'
+                  && menu.left<=x && menu.right>=x && Math.abs(Math.max(menu.top-bar.bottom,bar.top-menu.bottom)-5)<=1);
+              },true);
+              document.addEventListener('click',event=>{
+                if(!event.target.matches?.('input[aria-label="Choose files"]'))return;
+                const input=event.target;
+                const box=input.getBoundingClientRect();
+                const plus=document.querySelector('button[aria-label="Attach"]').getBoundingClientRect();
+                const dx=box.left+box.width/2-plus.left-plus.width/2;
+                const dy=box.top-plus.bottom;
+                const valid=menuFits && box.width>0 && box.height>0 && !input.hasAttribute('capture') &&
+                  input.multiple && input.getAttribute('accept')===window.expectedPickerTypes && Math.abs(dx)<=1 && Math.abs(dy)<=1;
+                request('/__file-click'+state()+'&layout='+(valid?'ok':'failed')+'&dx='+dx+'&dy='+dy);
+              },true);
             },300);
           }
           const init = prefix+'\nwindow.expectedPickerTypes='+JSON.stringify(expected)+';('+boot.toString()+')();';
@@ -101,7 +124,13 @@ jobs:
               if(url.origin!==base) return res.writeHead(403).end();
               if(path==='/__health') return res.end('local');
               if(path==='/__ready'||path==='/__file-click'){
-                console.log(path,url.searchParams.get('theme')); return res.end('ok');
+                const args=[url.searchParams.get('theme')];
+                console.log(path,...args);
+                if(path==='/__file-click'){
+                  console.log('/__layout',...args,url.searchParams.get('layout'));
+                  console.log('Picker offset from Attach',url.searchParams.get('dx'),url.searchParams.get('dy'));
+                }
+                return res.end('ok');
               }
               if(path==='/__setup.js')return res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store'}).end(init);
               if(path.startsWith('/__fixture/')||path.startsWith('/api/')||path.startsWith('/_serverFn/')){
@@ -181,6 +210,7 @@ jobs:
           failed=False
           import os
           device=os.environ['DEVICE']
+          server_log=pathlib.Path(os.environ['RUNNER_TEMP'],'qa.log')
           targets=[('com.android.chrome','Chrome')] if device=='Phone' else [('org.mozilla.firefox','Firefox'),('com.brave.browser','Brave'),('com.opera.browser','Opera')]
           if device=='Tablet': targets.insert(0, ('com.android.chrome','Chrome'))
           for package,name in targets:
@@ -214,11 +244,20 @@ jobs:
                       tap('Close')
                       time.sleep(1)
                       tap('Attach')
+                      time.sleep(0.7)
+                      log_start=server_log.stat().st_size
                       tap('Add photos & files')
                       time.sleep(2)
                       capture(prefix+'-after-tap')
                       chooser=nodes()
-                      if not any(re.search('(?i)camera|photos|files|choose an action|documentsui|recent|file manager|photopicker',t+' '+e.get('package','')) and t!='Add photos & files' for t,e in chooser):
+                      events=server_log.read_bytes()[log_start:].decode(errors='replace').splitlines()
+                      if '/__file-click '+theme not in events or '/__layout '+theme+' ok' not in events:
+                          raise RuntimeError('Missing file activation, theme or plus alignment for '+prefix)
+                      # Do not confuse the Kova Files shortcut or the system navigation buttons with a picker.
+                      if not any(re.search('(?i)camera|photos|files|choose an action|documentsui|recent|file manager|photopicker',t+' '+e.get('package',''))
+                                 and e.get('package','')!='com.android.systemui'
+                                 and not t.startswith('Add photos & files')
+                                 and not (t=='Files' and e.get('package')==package) for t,e in chooser):
                           raise RuntimeError('No picker evidence')
                       print(prefix, 'observed picker packages',sorted(set(e.get('package','') for t,e in chooser)))
                       shell('input','keyevent','4')
@@ -286,6 +325,7 @@ jobs:
           cat "$RUNNER_TEMP/qa.log"
           for theme in light dark; do
             grep -Fx "/__file-click $theme" "$RUNNER_TEMP/qa.log"
+            grep -Fx "/__layout $theme ok" "$RUNNER_TEMP/qa.log"
           done
       - name: Preserve only device screenshots from the empty local QA profile
         if: always()

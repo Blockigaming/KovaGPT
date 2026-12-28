@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 5990b4b13fe48b364495bbb7e1cb77c0dc491288
+          ref: f3cbeb7ceb2fc9834ef778007115d7b421c38a2b
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -95,9 +95,23 @@ jobs:
             await expect(page.getByRole('textbox',{name:'Message KovaGPT'})).toBeEnabled();
             await expect.poll(()=>page.locator('html').evaluate(e=>e.classList.contains('dark'))).toBe(theme==='dark');
             const tray=page.locator('.kova-composer-tray');
+            await expect(tray).toBeVisible();
             const bg=await tray.evaluate(e=>getComputedStyle(e).backgroundColor);
+            const checkOpen=async menu=>{
+              await expect(tray).toBeHidden();
+              await expect(tray).toHaveJSProperty('inert',true);
+              await expect(tray).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+              await expect.poll(()=>menu.evaluate(el=>{
+                const box=el.getBoundingClientRect();
+                const bar=document.querySelector('.spec400-composer').getBoundingClientRect();
+                const plus=document.querySelector('button[aria-label="Attach"]').getBoundingClientRect();
+                const gap=Math.max(box.top-bar.bottom,bar.top-box.bottom);
+                const center=plus.left+plus.width/2;
+                return Math.abs(gap-5)<=1 && box.left<=center && box.right>=center;
+              })).toBe(true);
+            };
             const menu=await openComposerAddMenu(page);
-            await expect(tray).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+            await checkOpen(menu);
             await page.screenshot({path:prefix+'-menu.png',animations:'disabled'});
             await menu.getByRole('button',{name:'Add from Library',exact:true}).click();
             const dialog=page.getByRole('dialog',{name:'Add from Library',exact:true});
@@ -107,10 +121,38 @@ jobs:
             await page.screenshot({path:prefix+'-library.png',animations:'disabled'});
             await dialog.getByRole('button',{name:'Close',exact:true}).click();
             await expect(dialog).toBeHidden();
+            await expect(tray).toBeVisible();
+            await expect(tray).toHaveJSProperty('inert',false);
             const actions=await openComposerAddMenu(page);
+            await checkOpen(actions);
+            // Record the input geometry synchronously, before the system picker takes focus.
+            await page.locator('input[aria-label="Choose files"]').evaluate(input=>{
+              input.addEventListener('click',()=>{
+                const rect=input.getBoundingClientRect();
+                const plus=document.querySelector('button[aria-label="Attach"]').getBoundingClientRect();
+                (window as any).pickerPosition={
+                  x:rect.left+rect.width/2-plus.left-plus.width/2,
+                  y:rect.top-plus.bottom,
+                  area:rect.width*rect.height
+                };
+              },{once:true});
+            });
             const [picker]=await Promise.all([page.waitForEvent('filechooser'),actions.getByRole('button',{name:'Add photos & files',exact:true}).click()]);
             expect(picker.isMultiple()).toBe(true);
             expect(await picker.element().getAttribute('accept')).toContain('image/*');
+            expect(await picker.element().getAttribute('capture')).toBeNull();
+            const position=await page.evaluate(()=>(window as any).pickerPosition);
+            console.log('Input offset from Attach',prefix,position);
+            expect(position.area).toBeGreaterThan(0);
+            expect(Math.abs(position.x)).toBeLessThanOrEqual(1);
+            expect(Math.abs(position.y)).toBeLessThanOrEqual(1);
+            await expect(actions).toBeHidden();
+            await expect(tray).toBeHidden();
+            await expect(tray).toHaveJSProperty('inert',true);
+            await picker.setFiles([]);
+            await expect(tray).toBeVisible();
+            await expect(tray).toHaveJSProperty('inert',false);
+            await expect(tray).toHaveCSS('background-color',bg);
             console.log('CHOOSER EVENT',prefix);
           });
           TEST
