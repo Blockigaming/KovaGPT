@@ -16,7 +16,7 @@ function validate(text) {
   assert.deepEqual(Object.keys(workflow.on), ["pull_request"]);
   assert.deepEqual(workflow.concurrency, {
     group: "synthetic-recovery-native-${{ github.event.pull_request.number }}",
-    "cancel-in-progress": true,
+    "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
   });
   assert.equal(workflow.permissions.contents, "read");
   assert.equal(Object.keys(workflow.permissions).length, 1);
@@ -95,7 +95,8 @@ test("synthetic native PR smoke has no protected credentials, source or image ar
 
 test("mutations cannot turn native synthetic smoke into a protected source or broad upload", () => {
   for (const changed of [
-    source.replace("cancel-in-progress: true", "cancel-in-progress: false"),
+    source.replace("${{ github.event_name == 'pull_request' }}", "false"),
+    source.replace("${{ github.event_name == 'pull_request' }}", "true"),
     source.replace("contents: read", "contents: write"),
     source.replace("pull_request:", "pull_request_target:"),
     source.replace(
