@@ -238,24 +238,36 @@ for (const theme of ["light", "dark"] as const) {
             const geometry = await card.evaluate(async (el, zoom) => {
               if (!(el instanceof HTMLElement)) throw new Error("Missing quiz element");
               el.style.zoom = String(zoom);
-              // offsetWidth is rounded and may already reflect zoom in WebKit.
-              // Measure a known CSS length without changing the card's flow.
-              const probe = document.createElement("span");
-              probe.style.cssText =
-                "position:absolute;visibility:hidden;width:40px;height:0;padding:0;border:0";
-              el.append(probe);
+              // Read the card's resolved zoom. WebKit can report a descendant's
+              // rectangle in local CSS pixels, so measure the resulting layout
+              // from an unzoomed parent outside the card instead.
+              const host = document.createElement("div");
+              host.style.cssText = "position:fixed;top:0;left:0;visibility:hidden;width:1px";
+              const probe = document.createElement("div");
+              probe.style.cssText = "height:40px;margin:0;padding:0;border:0";
+              host.append(probe);
+              document.body.append(host);
               try {
                 const deadline = performance.now() + 2000;
                 const nextFrame = () =>
                   new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+                const settled = () => {
+                  const resolved = getComputedStyle(el).zoom;
+                  const applied = parseFloat(resolved) / (resolved.endsWith("%") ? 100 : 1);
+                  probe.style.zoom = resolved;
+                  return applied === zoom && Math.abs(host.offsetHeight - 40 * zoom) < 0.5;
+                };
                 await nextFrame();
-                while (Math.abs(probe.getBoundingClientRect().width - 40 * zoom) >= 0.5) {
-                  if (performance.now() > deadline)
-                    throw new Error("Quiz zoom did not settle at " + zoom);
+                while (!settled()) {
+                  if (performance.now() > deadline) {
+                    throw new Error(
+                      `Quiz zoom ${zoom}: computed ${getComputedStyle(el).zoom}, layout ${host.offsetHeight}px`,
+                    );
+                  }
                   await nextFrame();
                 }
               } finally {
-                probe.remove();
+                host.remove();
               }
               await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
               const title = el.querySelector("h3")!.getBoundingClientRect();
