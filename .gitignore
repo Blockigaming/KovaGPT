@@ -58,3 +58,7 @@ artifacts/ui-parity/computed-styles/*
 # Local Python verification caches
 __pycache__/
 *.pyc
+
+/native/edge/bundle/
+/native/edge/build/
+/android-chat/app/.cxx/

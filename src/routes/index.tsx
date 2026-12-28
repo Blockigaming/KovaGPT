@@ -1,3 +1,4 @@
+import { Canvas, ContextTurn } from "@/components/workspace/ConversationTools";
 import { observeElementWidth } from "@/lib/observe-element-width";
 import { reconcileMovedChat } from "@/lib/project-chat-move.mjs";
 import type { HomeChatAction } from "@/lib/home-chat-history-actions";
@@ -2301,6 +2302,7 @@ function KovaGPT() {
           Math.min(existingConversation?.memoryStartIndex ?? 0, priorMessages.length),
           {
             principal: userKey,
+            previous: priorMessages,
             chatId: nextConvId,
             temporary: tempChat,
             memoryEnabled: settings.rememberAcross,
@@ -2365,6 +2367,7 @@ function KovaGPT() {
         await consumeChatSse(resp.body, {
           signal: controller.signal,
           onEvent: transport.createHomeChatStreamReceiver({
+            response: resp,
             isCurrentRequest,
             receiveMemorySources,
             voiceRequest,
@@ -2413,9 +2416,9 @@ function KovaGPT() {
         }
 
         // Always re-summarize so the chat name in the sidebar reflects the conversation
-        if (assembledReply) {
+        if (assembledReply && resp.headers?.get?.("X-Kova-Local") !== "true") {
           const fullMsgs = [
-            ...priorMessages,
+            ...(historyPayload.workspace?.pruned ? [] : priorMessages),
             userMsg,
             { ...assistantMsg, content: assembledReply },
           ];
@@ -3221,6 +3224,15 @@ function KovaGPT() {
   const conversationActions = (compact = false) =>
     active && chatStarted ? (
       <Suspense fallback={null}>
+        {userKey && (
+          <Canvas
+            owner={userKey}
+            active={active}
+            chats={conversations}
+            navigate={setActiveId}
+            merge={(prompt) => setInput((prev) => (prev ? prev + "\n\n" + prompt : prompt))}
+          />
+        )}
         <ConversationHeaderActions
           key={`${storagePrincipal}:${active.id}:${compact}`}
           conversation={active}
@@ -3295,6 +3307,11 @@ function KovaGPT() {
   };
   const composer = (
     <ChatInput
+      workspace={
+        userKey && principalReady
+          ? { active: active ?? undefined, owner: userKey, temporary: tempChat }
+          : undefined
+      }
       activityComposerRef={showEmptyChat ? undefined : activityComposerRef}
       value={principalReady ? input : ""}
       onChange={setInput}
@@ -3685,7 +3702,20 @@ function KovaGPT() {
                   readingAnchorControllerRef={readingAnchorControllerRef}
                   transcriptScope={transcriptScope}
                   transcriptScopeRef={transcriptScopeRef}
-                  renderMessage={renderTranscriptMessage}
+                  renderMessage={(m, i, Component, branch) =>
+                    userKey ? (
+                      <ContextTurn
+                        key={active.id + ":" + m.id}
+                        owner={userKey}
+                        active={active}
+                        message={m}
+                      >
+                        {renderTranscriptMessage(m, i, Component, branch)}
+                      </ContextTurn>
+                    ) : (
+                      renderTranscriptMessage(m, i, Component, branch)
+                    )
+                  }
                 />
               </Suspense>
             )}

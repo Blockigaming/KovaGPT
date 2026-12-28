@@ -41,6 +41,13 @@ export async function runHomeChatAction(context: Context, action: HomeChatAction
       );
       return;
     case "pin":
+      if (
+        !context.items.find((c) => c.id === action.id)?.pinned &&
+        context.items.filter((c) => c.pinned).length >= 10
+      ) {
+        toast.error("Unpin a chat first. You can pin up to 10 chats.");
+        return;
+      }
       context.setItems((items) =>
         items.map((chat) =>
           chat.id === action.id
@@ -57,6 +64,8 @@ export async function runHomeChatAction(context: Context, action: HomeChatAction
         const copy = {
           ...source,
           id: newId(),
+          pinned: false,
+          pinnedAt: undefined,
           title: `${source.title} (copy)`,
           messages: source.messages.map((message) => ({ ...message, id: newId() })),
           createdAt: timestamp,

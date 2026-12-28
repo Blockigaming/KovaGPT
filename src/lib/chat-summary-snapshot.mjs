@@ -21,6 +21,7 @@ export function browserAddressReply(error) {
 
 // Only a live chat request needs the stream dispatcher.
 export function createHomeChatStreamReceiver({
+  response,
   isCurrentRequest,
   receiveMemorySources,
   voiceRequest,
@@ -40,6 +41,22 @@ export function createHomeChatStreamReceiver({
       throw new DOMException("A newer chat request replaced this one.", "AbortError");
     }
     const delta = parsed.choices?.[0]?.delta;
+    if (
+      response &&
+      typeof window !== "undefined" &&
+      (parsed.usage || delta?.kind === "context_usage")
+    ) {
+      window.dispatchEvent(
+        new CustomEvent("kova-context-usage", {
+          detail: {
+            owner: userKey,
+            chat: nextConvId,
+            system: Number(response.headers.get("X-Kova-System-Estimate")),
+            input: parsed.usage?.prompt_tokens ?? parsed.usage?.input_tokens ?? delta?.input,
+          },
+        }),
+      );
+    }
     receiveMemorySources(delta);
     if (
       delta?.kind === "voice_model_receipt" &&
@@ -363,6 +380,10 @@ export function startMemoryWrites(active, principal, automaticMemory = false) {
       const outcome = await enqueueMemoryWrite({
         principal,
         run: async () => {
+          if (typeof window !== "undefined") {
+            const { readDesk } = await import("../components/workspace/store.ts");
+            if (readDesk(principal).excluded[active.id]?.length) return;
+          }
           const result = await writeMemoryForPrincipal(active, principal, {
             signal: controller.signal,
             automaticMemory,
@@ -435,6 +456,21 @@ export async function fetchForPrincipal(principal, input, init = {}, dependencie
     throw new Error("Invalid application request destination.");
   const signal = init.signal ?? request?.signal ?? dependencies.signal;
   signal?.throwIfAborted();
+  if (
+    principal &&
+    raw === "/api/chat" &&
+    typeof init.body === "string" &&
+    typeof window !== "undefined" &&
+    typeof navigator !== "undefined" &&
+    (/KovaGPTDesktop\//u.test(navigator.userAgent) ||
+      window.kovaNative ||
+      window.webkit?.messageHandlers?.kovaEdge)
+  ) {
+    const { localReply } = await import("../components/workspace/local.ts");
+    const response = await localReply(init.body, signal);
+    if (response) return response;
+    if (!navigator.onLine) throw Error("This request needs a connection.");
+  }
   const headers = new Headers(init.headers ?? request?.headers);
   headers.delete("Authorization");
   headers.delete("X-Kova-Owner");
@@ -459,8 +495,27 @@ export async function fetchForPrincipal(principal, input, init = {}, dependencie
 
 /** Preserve the archive; only the bounded transport window is shortened. */
 export async function createChatHistoryPayload(messages, memoryStartIndex = 0, options = {}) {
+  let workspace;
+  if (options.previous && options.principal) {
+    const { readDesk } = await import("../components/workspace/store.ts");
+    const { prune, agentName } = await import("../components/workspace/model.ts");
+    const desk = readDesk(options.principal);
+    const name = agentName(messages.at(-1)?.content ?? "");
+    const agent = desk.agents.find((a) => a.name.toLowerCase() === name);
+    const hidden = desk.excluded[options.chatId] ?? [];
+    const { kept, offset, pruned } = prune(options.previous, hidden, memoryStartIndex);
+    if (pruned) {
+      messages = [...kept.map(({ role, content }) => ({ role, content })), messages.at(-1)];
+      memoryStartIndex = offset;
+    }
+    if (agent || pruned) workspace = { agent, pruned };
+  }
   const historyOffset = Math.max(0, messages.length - 100);
   const payload = { messages: messages.slice(historyOffset), historyOffset, memoryStartIndex };
+  if (workspace) {
+    payload.workspace = workspace;
+    if (workspace.pruned) return payload;
+  }
   // A proof needs at least four messages before the twelve-message recent window.
   if (
     messages.length - memoryStartIndex < 16 ||

@@ -1,3 +1,6 @@
+import { localTask } from "./workspace/local";
+import { Dock, type Workspace, type DockActions } from "./workspace/Dock";
+import { useDesk } from "./workspace/store";
 import { observeElementWidth } from "@/lib/observe-element-width";
 import HomeAutocompleteHost from "@/components/HomeAutocompleteHost";
 import { ChatOutputTemplates } from "./ChatOutputTemplates";
@@ -255,6 +258,7 @@ export type ChatActivityComposer = {
 let handledHomeStartupFocus = false;
 
 export function ChatInput({
+  workspace,
   activityComposerRef,
   value,
   onChange,
@@ -312,6 +316,7 @@ export function ChatInput({
   activityComposerRef?: Ref<ChatActivityComposer>;
   value: string;
   onChange: (v: string) => void;
+  workspace?: Workspace;
   onSubmit: (tool?: ComposerToolId | null) => void | Promise<unknown>;
   onAskAttachment?: (prompt: string, attachment: PendingAttachment) => boolean;
   onStop: () => void;
@@ -550,12 +555,31 @@ export function ChatInput({
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const slashListRef = useRef<HTMLDivElement>(null);
   const dictationTriggerRef = useRef<HTMLButtonElement>(null);
-  const slashQuery = /^\/([a-z-]*)$/iu.exec(value)?.[1]?.toLowerCase();
+  const dock = useRef<DockActions>(null);
+  const [desk] = useDesk(workspace?.owner);
+  const slashQuery = /^\/([\w -]*)$/iu.exec(value)?.[1]?.toLowerCase();
   const slashMatches =
     slashQuery === undefined
       ? []
-      : SLASH_COMMANDS.filter(
+      : [
+          ...SLASH_COMMANDS,
+          ...(workspace
+            ? desk.templates
+                .slice()
+                .sort((a, b) => a.category.localeCompare(b.category))
+                .filter((t) =>
+                  (t.name + " " + t.category + " " + t.body).toLowerCase().includes(slashQuery),
+                )
+                .map((t) => ({
+                  id: "template:" + t.id,
+                  label: t.name,
+                  description: t.category,
+                  icon: BookOpen,
+                }))
+            : []),
+        ].filter(
           (command) =>
+            command.id.startsWith("template:") ||
             command.id.startsWith(slashQuery) ||
             command.label.toLowerCase().replaceAll(" ", "-").startsWith(slashQuery),
         );
@@ -608,6 +632,13 @@ export function ChatInput({
     subscribeToOnlineStatus,
     getOnlineStatusSnapshot,
     getServerOnlineStatusSnapshot,
+  );
+  useEffect(() => {
+    if (workspace?.owner && localTask("draft"))
+      void import("@/lib/chat-summary-snapshot.mjs").catch(() => undefined);
+  }, [workspace?.owner]);
+  const localEligible = Boolean(
+    workspace && !attachments.length && !selectedTool && localTask(value),
   );
   const [localVoiceMode, setLocalVoiceMode] = useState<"dictate" | "voice" | null>(null);
   const activeVoiceMode = voiceMode === undefined ? localVoiceMode : voiceMode;
@@ -971,7 +1002,7 @@ export function ChatInput({
 
   const triggerSubmit = () => {
     if (disabled || submittingRef.current || isStreaming || pasteOffer) return;
-    if (!online) return;
+    if (!online && !localEligible) return;
     if (!value.trim() && !validAttachmentInstruction) return;
     if (messageCount !== undefined && conversationLimitReached(userTier, messageCount)) {
       const limitMessage = conversationLimitMessage(userTier);
@@ -990,6 +1021,7 @@ export function ChatInput({
       return;
     }
     if (!requireAnalysisInput()) return;
+    if (dock.current?.intercept(selectedToolRef.current)) return;
     submittingRef.current = true;
     setUploadAnnouncement("Sending message…");
     try {
@@ -1073,7 +1105,13 @@ export function ChatInput({
     setProjectPickerOpen(true);
   };
 
-  const selectSlashCommand = (command: SlashCommand, trigger: HTMLElement | null) => {
+  const selectSlashCommand = (command: string, trigger: HTMLElement | null) => {
+    if (command.startsWith("template:")) {
+      const t = desk.templates.find((t) => t.id === command.slice(9));
+      if (t) dock.current?.template(t);
+      setSlashDismissed(true);
+      return;
+    }
     if (command === "model") {
       setSlashModels(true);
       requestAnimationFrame(() => slashListRef.current?.querySelector("button")?.focus());
@@ -2060,7 +2098,7 @@ export function ChatInput({
   const canSubmit =
     !pasteOffer &&
     !disabled &&
-    online &&
+    (online || localEligible) &&
     Boolean(value.trim() || validAttachmentInstruction) &&
     !blockedAttachmentMessage;
 
@@ -2463,12 +2501,27 @@ export function ChatInput({
       onDrop={handleDrop}
       onDragOver={handleDragOver}
     >
+      {workspace && !activeVoiceMode && (
+        <Dock
+          key={workspace.owner + ":" + workspace.active?.id}
+          workspace={workspace}
+          value={value}
+          change={onChange}
+          tier={userTier}
+          attachments={attachments}
+          actions={dock}
+          send={triggerSubmit}
+          busy={isStreaming}
+        />
+      )}
       {typeof requestStatusPanel === "function"
         ? requestStatusPanel(Boolean(value.length || attachments.length || pasteOffer))
         : requestStatusPanel}
       {!online && (
         <p role="status" className="spec400-connection-status">
-          Offline. Your draft is preserved. Reconnect to send.
+          {localEligible
+            ? "Offline. Use the on-device model. Saved chats sync when reconnected."
+            : "Offline. Your draft is preserved. Reconnect to send."}
         </p>
       )}
       {templateFormat && !isStreaming && !disabled && !activeVoiceMode && (
@@ -2893,7 +2946,11 @@ export function ChatInput({
                     disabled
                       ? "Messaging is unavailable"
                       : (blockedAttachmentMessage ??
-                        (!online ? "Reconnect to send" : "Send message"))
+                        (!online
+                          ? localEligible
+                            ? "Use on-device model"
+                            : "Reconnect to send"
+                          : "Send message"))
                   }
                 >
                   <ArrowUp aria-hidden="true" />

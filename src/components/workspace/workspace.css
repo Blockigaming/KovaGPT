@@ -1,0 +1,447 @@
+.kw,
+.kw-organizer {
+  font: 400 14px/1.45 var(--font-sans, system-ui);
+  color: var(--foreground);
+  min-width: 0;
+  text-align: left;
+}
+.kw svg:not(.kw-board svg),
+.kw-canvas svg,
+.kw-folder svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.kw button,
+.kw-folder,
+.kw-canvas,
+.kw-tag {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+.kw button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.kw button:enabled:hover,
+.kw-folder:hover,
+.kw-canvas:hover,
+.kw-tag:hover,
+.kw-dock button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.kw :focus-visible,
+.kw-folder:focus-visible,
+.kw-tag:focus-visible,
+.kw-canvas:focus-visible {
+  outline: 2px solid #4085d8;
+  outline-offset: -2px;
+}
+.kw button.kw-primary,
+.kw button.kw-ask {
+  color: var(--background);
+  background: var(--foreground);
+  padding-inline: 16px;
+  border-radius: 20px;
+}
+.kw button.kw-primary:enabled:hover,
+.kw button.kw-ask:hover {
+  color: var(--background);
+  background: color-mix(in srgb, var(--foreground) 85%, var(--background));
+}
+.kw :is(input:not([type="checkbox"]), textarea, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  font: inherit;
+}
+.kw input[type="checkbox"],
+.kw-record > input {
+  accent-color: var(--foreground);
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.kw textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+.kw small,
+.kw-dock {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.kw-bar,
+.kw-tools > div,
+.kw-list > div,
+.kw-pair {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.kw-bar {
+  flex-wrap: wrap;
+}
+.kw-pair > * {
+  flex: 1;
+}
+.kw-panel {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(94vw, 510px);
+  max-width: 100vw;
+  max-height: 92dvh;
+  background: var(--background);
+  border-radius: 22px;
+  padding: 0;
+  box-shadow: var(--kova-overlay-shadow);
+  border: 1px solid var(--border);
+  overscroll-behavior: contain;
+}
+.kw-panel::backdrop {
+  background: #090b1159;
+}
+.kw-panel > div,
+.kw-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.kw-panel > div {
+  padding: 20px;
+}
+.kw-panel header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.kw-panel h2 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.kw-panel h3 {
+  font-weight: 600;
+}
+.kw-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.kw-panel .kw-bar label {
+  flex-direction: row;
+  align-items: center;
+  min-height: 34px;
+}
+.kw-panel p,
+.kw-panel blockquote {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  padding: 12px 0;
+}
+.kw-panel blockquote,
+.kw-panel .kw-user {
+  background: var(--muted);
+  padding: 12px;
+  border-radius: 12px;
+}
+.kw-list {
+  max-height: 22dvh;
+  overflow: auto;
+}
+.kw-list > div {
+  border-bottom: 1px solid var(--border);
+}
+.kw-list button:first-child {
+  flex: 1;
+  justify-content: space-between;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.kw-list button:last-child {
+  color: var(--muted-foreground);
+}
+.kw-wide {
+  width: min(96vw, 1280px);
+}
+.kw-drawer {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 20px 0 0 20px;
+}
+.kw-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 40dvh;
+}
+.kw-split section {
+  padding: 12px;
+}
+.kw-split section + section {
+  border-left: 1px solid var(--border);
+}
+.kw-split mark {
+  color: inherit;
+  background: #f1ad3c55;
+  border-radius: 3px;
+}
+.kw-split section + section mark {
+  background: #30ad9750;
+}
+.kw-board {
+  height: 62dvh;
+  overflow: auto;
+  border-radius: 15px;
+  background:
+    radial-gradient(var(--border) 1px, transparent 1px) 0 0/18px 18px,
+    var(--muted);
+}
+.kw-board > div {
+  overflow: hidden;
+}
+.kw-board article {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  width: 240px;
+  height: 142px;
+  padding: 6px;
+}
+.kw-board article[data-chosen="true"] {
+  outline: 2px solid #4586dc;
+}
+.kw-board article button {
+  display: block;
+  text-align: left;
+  overflow: hidden;
+}
+.kw-board article button:first-child {
+  flex: 1;
+  font-size: 13px;
+}
+.kw-board article button:last-child {
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.kw-board article span {
+  display: block;
+  overflow: auto;
+  height: 58px;
+  overflow-wrap: anywhere;
+}
+.kw-dock {
+  margin: 0 auto 6px;
+  max-width: 100%;
+  padding: 0 5px;
+}
+.kw-dock > .kw-bar {
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+.kw-dock .kw-meter {
+  margin-right: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.kw-track {
+  display: flex;
+  width: clamp(50px, 12vw, 120px);
+  height: 6px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.kw-track i {
+  background: #5186c7;
+}
+.kw-track i:nth-child(2) {
+  background: #9870c4;
+}
+.kw-track i:nth-child(3) {
+  background: #399680;
+}
+.kw-meter[data-risk="medium"] .kw-track i {
+  background: #d08c12;
+}
+.kw-meter[data-risk="high"] .kw-track i {
+  background: #e14141;
+}
+.kw-usage,
+.kw-fields {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--muted);
+  color: var(--foreground);
+  padding: 10px 14px;
+  border-radius: 14px;
+  max-height: 24dvh;
+  overflow: auto;
+}
+.kw-fields input:not([type="checkbox"]) {
+  width: 125px;
+}
+.kw-turn[data-excluded="true"] > div:first-child {
+  opacity: 0.48;
+}
+.kw-turn-actions {
+  margin: -3px auto 4px;
+  display: flex;
+  max-width: 48rem;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.kw-turn-actions button.kw-ask {
+  position: fixed;
+  z-index: 89;
+  box-shadow: var(--kova-overlay-shadow);
+}
+.kw-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--sidebar, var(--background));
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+.kw-folder {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 40px;
+  font-size: 14px;
+}
+.kw-folder span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kw-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  font-size: 12px;
+}
+.kw-tools input[type="color"] {
+  max-width: 42px;
+  padding: 4px;
+}
+.kw-record {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.kw-record > div {
+  min-width: 0;
+  flex: 1;
+}
+.kw-tag {
+  font-size: 12px;
+  padding: 2px 7px;
+  min-height: 26px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.kw-tag i {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+@container chat-composer (max-width:520px) {
+  .kw-dock > .kw-bar .kw-units {
+    display: none;
+  }
+  .kw-dock > .kw-bar button {
+    padding-inline: 6px;
+  }
+  .kw-dock .kw-meter {
+    gap: 4px;
+  }
+  .kw-track {
+    width: 46px;
+  }
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .kw button,
+  .kw-folder,
+  .kw-canvas {
+    min-height: 44px;
+  }
+  .kw-panel > div {
+    padding: 14px;
+  }
+  .kw-split section {
+    padding: 6px;
+    font-size: 13px;
+  }
+  .kw-turn-actions {
+    padding-inline: 8px;
+  }
+  .kw-dock button {
+    min-width: 40px;
+  }
+  .kw-panel :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+@media (forced-colors: active) {
+  .kw-board article[data-chosen="true"],
+  .kw-dock button[aria-pressed="true"],
+  .kw-split mark {
+    outline: 2px solid Highlight;
+  }
+  .kw-track i {
+    background: Highlight;
+  }
+}
+.kw-turn[data-role="user"] .kw-turn-actions {
+  justify-content: flex-end;
+}
+.kw-turn-actions {
+  margin-top: -14px;
+  margin-bottom: 0;
+}
+.kw-turn-actions button {
+  min-height: 32px;
+}
+.kw-turn-actions button svg {
+  width: 16px;
+  height: 16px;
+}
+.kw-panel .kw-split h3 {
+  font-size: 14px;
+}

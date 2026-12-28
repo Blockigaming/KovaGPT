@@ -83,6 +83,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useChatReplyActivity } from "@/hooks/useChatReplyActivity";
 import { useTier } from "@/hooks/useTier";
 import { archiveConversation, type Conversation } from "@/lib/chat-store";
+import { Organizer } from "./workspace/Organizer";
 import { chatHistoryView } from "@/lib/chat-history-bridge";
 import { useOnline } from "@/hooks/use-online";
 import { MobileBottomSheet } from "@/components/MobileBottomSheet";
@@ -2209,7 +2210,7 @@ export function Sidebar({
               hidden={!layout.recentChats}
             >
               {pinned.length > 0 ? (
-                <div role="group" aria-labelledby="sidebar-pinned-heading">
+                <div className="kw-sticky" role="group" aria-labelledby="sidebar-pinned-heading">
                   <h2 id="sidebar-pinned-heading" tabIndex={-1}>
                     Pinned
                   </h2>
@@ -2225,7 +2226,16 @@ export function Sidebar({
                   >
                     {t("Recent chats")}
                   </h2>
-                  {recents.map(chatRow)}
+                  {historyOwner && !historyDeferred ? (
+                    <Organizer
+                      key={historyOwner}
+                      owner={historyOwner}
+                      chats={recents}
+                      row={chatRow}
+                    />
+                  ) : (
+                    recents.map(chatRow)
+                  )}
                 </div>
               ) : null}
               {historyDeferred || savedConversations.length === 0 ? (

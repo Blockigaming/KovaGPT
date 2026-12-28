@@ -9,10 +9,19 @@ if (file('google-services.json').isFile()) {
 android {
     namespace 'com.kovagpt.chat'
     compileSdk 36
+    ndkVersion '27.2.12479018'
+    externalNativeBuild {
+        cmake { path file('../../native/edge/CMakeLists.txt'); version '3.22.1' }
+    }
+    sourceSets.main.assets.srcDir('../../native/edge/bundle')
+    androidResources { noCompress += ['gguf'] }
 
     defaultConfig {
         applicationId 'com.kovagpt.chat'
         minSdk 26
+        externalNativeBuild {
+            cmake { arguments '-DANDROID_STL=c++_shared', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON' }
+        }
         targetSdk 36
         versionCode 1
         versionName '0.1.0'
@@ -33,3 +42,9 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
     testImplementation 'junit:junit:4.13.2'
 }
+
+tasks.register('prepareLocalModel', Exec) {
+    workingDir rootProject.projectDir.parentFile
+    commandLine 'node', 'native/edge/prepare.mjs'
+}
+preBuild.dependsOn prepareLocalModel

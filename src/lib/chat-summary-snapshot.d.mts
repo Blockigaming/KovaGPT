@@ -64,11 +64,15 @@ export function createChatHistoryPayload(
   options?: Dependencies & {
     temporary?: boolean;
     memoryEnabled?: boolean;
+    previous?: Conversation["messages"];
     principal?: string | null;
     chatId?: string;
   },
 ): Promise<
-  Pick<NormalizedChatPayload, "memoryStartIndex" | "historyOffset" | "summaryProof"> & {
+  Pick<
+    NormalizedChatPayload,
+    "memoryStartIndex" | "historyOffset" | "summaryProof" | "workspace"
+  > & {
     messages: Array<Pick<import("./chat-store.ts").Message, "role" | "content" | "attachments">>;
   }
 >;
@@ -80,6 +84,7 @@ export function chatRequestProfile(
 export { withResponsePresentation } from "./spec400-response-preferences.mjs";
 export { chatResponseError, cloudBrowserErrorKind, consumeChatSse } from "./chat-sse-client.mjs";
 export function createHomeChatStreamReceiver(options: {
+  response?: Response;
   isCurrentRequest: () => boolean;
   receiveMemorySources: (delta: Record<string, unknown> | undefined) => void;
   voiceRequest?: import("./composer-voice-turn").VoiceTurnEvents;

@@ -1,0 +1,3 @@
+Qwen3-4B by the Qwen team, distributed under Apache 2.0. Quantized by Unsloth to Q3_K_S.
+Source https://huggingface.co/unsloth/Qwen3-4B-GGUF/tree/22c9fc8a8c7700b76a1789366280a6a5a1ad1120
+Inference uses llama.cpp by the ggml authors (MIT).

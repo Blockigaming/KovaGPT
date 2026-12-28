@@ -13,7 +13,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/*.test.mjs",
-    "dist": "electron-builder --publish never"
+    "dist": "electron-builder --publish never",
+    "predist": "node build-edge.mjs"
   },
   "devDependencies": {
     "electron": "45.2.3",
@@ -28,7 +29,10 @@
     "files": [
       "main.mjs",
       "policy.mjs",
-      "package.json"
+      "package.json",
+      "edge.mjs",
+      "palette.cjs",
+      "palette.html"
     ],
     "directories": {
       "output": "release"
@@ -37,6 +41,10 @@
       {
         "from": "../public/kova-logo.png",
         "to": "kova-logo.png"
+      },
+      {
+        "from": "../native/edge/bundle",
+        "to": "edge"
       }
     ],
     "protocols": [
@@ -55,7 +63,8 @@
       ],
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Use your microphone when you start voice or dictation in KovaGPT.",
-        "NSCameraUsageDescription": "Use your camera when you choose to attach a photo in KovaGPT."
+        "NSCameraUsageDescription": "Use your camera when you choose to attach a photo in KovaGPT.",
+        "NSAppleEventsUsageDescription": "Read selected text only when you enable and press the Quick command shortcut."
       }
     },
     "win": {

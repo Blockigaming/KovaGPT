@@ -339,6 +339,40 @@ export function normalizeChatPayload(value) {
   }
 
   const payload = { messages };
+  if (value.workspace !== undefined) {
+    const w = value.workspace;
+    if (!isRecord(w)) invalid("invalid_workspace");
+    const side = optionalBoolean(w.side, "side");
+    const pruned = optionalBoolean(w.pruned, "pruned");
+    payload.workspace = { side, pruned };
+    if (w.agent !== undefined) {
+      const a = w.agent;
+      if (
+        !isRecord(a) ||
+        typeof a.name !== "string" ||
+        !/^[\w-]{1,32}$/u.test(a.name) ||
+        ![a.files, a.web, a.code].every((v) => typeof v === "boolean")
+      )
+        invalid("invalid_agent");
+      const instructions = optionalTrimmedString(a.instructions, "instructions", 4000, {
+        multiline: true,
+      });
+      const schema = optionalTrimmedString(a.schema, "schema", 1000, { multiline: true }) ?? "";
+      const knowledge =
+        optionalTrimmedString(a.knowledge, "knowledge", 16000, { multiline: true }) ?? "";
+      if (!instructions || (!a.files && (knowledge || latestMessage.attachments?.length)))
+        invalid("agent_files_denied", "Enable file reading in this agent first.");
+      payload.workspace.agent = {
+        name: a.name,
+        web: a.web,
+        files: a.files,
+        code: a.code,
+        instructions,
+        schema,
+        knowledge,
+      };
+    }
+  }
   if (value.hostedModel !== undefined) {
     const selected = consumerModel(value.hostedModel);
     if (!selected || value.kovaModel !== undefined || value.kova !== undefined)
