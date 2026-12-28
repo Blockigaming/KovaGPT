@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { png } from "../helpers/image-fixture.mjs";
 import { coreFixture, reviewItems } from "./core-app-fixture";
 import { owner } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
@@ -67,6 +68,45 @@ async function fileFixture(page: Page, theme: "light" | "dark") {
 }
 
 for (const theme of ["light", "dark"] as const) {
+  test(`Library image preview preserves the readable filename in ${theme}`, async ({ page }) => {
+    await coreFixture(page, theme, "free");
+    const image = png(120, 80, false);
+    const item = {
+      ...reviewItems[0],
+      title: "clipboard.png",
+      item_type: "image",
+      source: "upload",
+      file_name: "ff652b0b-5de8-4b86-885f-15fa4f946564.png",
+      file_type: "image/png",
+      file_url: `data:image/png;base64,${image.toString("base64")}`,
+      file_size: image.length,
+      content_text: null,
+      content_excerpt: null,
+    };
+    await page.route("**/api/library/items**", (route) => {
+      if (route.request().method() === "GET") return route.fulfill({ json: item });
+      if (route.request().postDataJSON()?.operation === "list")
+        return route.fulfill({ json: { items: [item], cursor: null, hasMore: false } });
+      return route.fulfill({ status: 503, json: { error: "Test fixture is read-only." } });
+    });
+    await page.goto("/library", { waitUntil: "domcontentloaded" });
+    await waitForKovaHydration(page);
+    await page
+      .getByTitle(item.title, { exact: true })
+      .filter({ has: page.locator("span") })
+      .first()
+      .click();
+    const viewer = page.getByRole("dialog", { name: item.title, exact: true });
+    await expect(viewer.getByRole("img", { name: item.title, exact: true })).toBeVisible();
+    await viewer.getByLabel("Image menu").click();
+    await expect(
+      viewer.locator(".kova-reference-dropdown").getByText(item.title, { exact: true }),
+    ).toBeVisible();
+    await expect(viewer.getByText(item.file_name, { exact: true })).toHaveCount(0);
+    await viewer.getByRole("button", { name: "Close image preview" }).click();
+    await expect(viewer).toHaveCount(0);
+  });
+
   test(`Library Use in chat attaches the saved CSV to a clean chat and opens a typed preview in ${theme}`, async ({
     page,
   }, testInfo) => {

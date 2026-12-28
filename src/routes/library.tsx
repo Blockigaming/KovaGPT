@@ -10,7 +10,7 @@ import { LibraryDocumentPreview } from "@/components/LibraryDocumentPreview";
 import { createLibraryDocumentViewMemory } from "@/lib/library-document-preview";
 import { LibrarySelectedDownloadsDialog } from "@/components/LibrarySelectedDownloadsDialog";
 import { selectedLibraryDownloadSnapshot } from "@/lib/library-selected-downloads";
-import { libraryListMetadata } from "@/lib/library-list-metadata";
+import { libraryFileDisplayName, libraryListMetadata } from "@/lib/library-list-metadata";
 import { displayLibraryTitle } from "@/lib/library-title";
 import { LibraryUploadDialog } from "@/components/LibraryUploadDialog";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
@@ -379,7 +379,7 @@ function LibraryTypedPreview({
           : undefined
       }
       source={{
-        name: item.file_name || item.title,
+        name: libraryFileDisplayName(item),
         mimeType: item.file_type ?? undefined,
         size: item.file_size,
         text: item.content_text,
@@ -1753,7 +1753,7 @@ function LibraryPage() {
             ) : (
               <FileAttachmentThumbnail
                 source={{
-                  name: item.file_name || item.title,
+                  name: libraryFileDisplayName(item),
                   mimeType: item.file_type ?? undefined,
                   text: item.content_text ?? item.content_excerpt,
                   textKind: item.original_generation ? "extracted" : "original",
