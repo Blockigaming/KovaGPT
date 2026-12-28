@@ -2245,7 +2245,17 @@ export function Sidebar({
               <>
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
-                    <button type="button" className="kova-account-main" aria-label="Account menu">
+                    <button
+                      type="button"
+                      className="kova-account-main"
+                      aria-label="Account menu"
+                      onMouseDown={(event) => {
+                        // WebKit can send a compatibility mousedown after Radix opens
+                        // on touch pointerdown. Keep focus in the newly opened menu.
+                        if (event.button === 0 && event.currentTarget.dataset.state === "open")
+                          event.preventDefault();
+                      }}
+                    >
                       <span className="kova-account-avatar">
                         {avatarUrl ? (
                           <img src={avatarUrl} alt="" />

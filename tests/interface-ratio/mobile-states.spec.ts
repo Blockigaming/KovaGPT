@@ -1,3 +1,4 @@
+import { verifyPhoneSettings } from "../e2e/phone-settings";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fixture, owner } from "../e2e/actual-app-fixture";
 import { waitForCommittedChat } from "../e2e/chat-history-commit";
@@ -1045,3 +1046,12 @@ test("a generated blank PDF renders its real page without distorting the mobile 
   await close.click();
   await expect(pane).toBeHidden();
 });
+
+for (const theme of ["dark", "light"] as const) {
+  test(`phone app sidebar opens settings with one tap per control (${theme})`, async ({
+    page,
+    hasTouch,
+  }, info) => {
+    await verifyPhoneSettings(page, info, hasTouch, theme);
+  });
+}

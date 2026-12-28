@@ -1,3 +1,4 @@
+import { verifyPhoneSettings } from "./phone-settings";
 import { expect, test, type Page } from "@playwright/test";
 import { waitForKovaHydration } from "./hydration";
 import { coreFixture } from "./core-app-fixture";
@@ -716,30 +717,14 @@ test("requested polish: Health and Finances own separate connection panels witho
   await page.screenshot({ path: info.outputPath("polish-health.png"), animations: "disabled" });
 });
 
-test("requested polish: phone sidebar leaves a chat preview and settings has touch navigation", async ({
-  page,
-}, info) => {
-  test.skip(info.project.name !== "phone", "Mobile drawer geometry");
-  await fixture(page, "dark", true);
-  await page.goto("/");
-  await waitForKovaHydration(page);
-  const sidebar = await revealSidebar(page);
-  const box = await sidebar.boundingBox();
-  expect(box!.width).toBeLessThanOrEqual(page.viewportSize()!.width - 64);
-  expect(box!.width).toBeGreaterThan(260);
-  await page.screenshot({ path: info.outputPath("polish-sidebar.png"), animations: "disabled" });
-  const settings = await openCurrentSettings(page);
-  await expect(settings).toBeVisible();
-  await chooseSettingsSection(page, "General");
-  await expect(
-    settings.getByRole("switch", { name: "Live web search", exact: true }),
-  ).toBeVisible();
-  await expect(
-    settings.getByRole("button", { name: "Back to settings", exact: true }),
-  ).toBeVisible();
-  await page.screenshot({ path: info.outputPath("polish-settings.png"), animations: "disabled" });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-});
+for (const theme of ["dark", "light"] as const) {
+  test(`requested polish: phone sidebar leaves a chat preview and settings has touch navigation (${theme})`, async ({
+    page,
+    hasTouch,
+  }, info) => {
+    await verifyPhoneSettings(page, info, hasTouch, theme);
+  });
+}
 
 test("requested polish: temporary-chat notice remains compact and its privacy details expand", async ({
   page,
