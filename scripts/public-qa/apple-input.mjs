@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -94,7 +94,14 @@ export function channel({ heartbeatMs = 0 } = {}) {
 
 // Do not start the XCTest acknowledgement clock while Xcode is compiling
 // a cold simulator build. Both phases use the same isolated derived data.
-export async function startAppleTests(target, destination, dir, launch, bootSimulator) {
+export async function startAppleTests(
+  target,
+  destination,
+  dir,
+  launch,
+  bootSimulator,
+  list = readdirSync,
+) {
   const args = [
     "-project",
     "AppleInput.xcodeproj",
@@ -117,11 +124,31 @@ export async function startAppleTests(target, destination, dir, launch, bootSimu
   });
   const [code, signal] = await once(build, "close");
   assert.equal(code, 0, "Safari UI test build failed (" + (signal ?? code) + ")");
-  // Leave the simulator shut down during compilation on the hosted Mac.
-  if (target !== "Mac") await bootSimulator();
-  console.log("Launching compiled Safari UI tests for", target);
-  if (target !== "Mac") args.push("-destination-timeout", "180");
-  return launch("xcodebuild", [...args, "test-without-building"], options);
+  if (target === "Mac") return launch("xcodebuild", [...args, "test-without-building"], options);
+
+  // Resolve the artifacts while the simulator is still shut down. Avoid
+  // reopening the project and resolving its scheme during the cold boot.
+  const products = join(dir, "DerivedData", "Build", "Products");
+  const manifests = list(products).filter((name) => name.endsWith(".xctestrun"));
+  assert.equal(manifests.length, 1, "Expected one AppleInput XCTest manifest");
+  const manifest = join(products, manifests[0]);
+  await bootSimulator();
+  console.log("Launching compiled Safari UI tests for", target, manifests[0]);
+  return launch(
+    "xcodebuild",
+    [
+      "-xctestrun",
+      manifest,
+      "-destination",
+      destination,
+      "-destination-timeout",
+      "180",
+      "-parallel-testing-enabled",
+      "NO",
+      "test-without-building",
+    ],
+    options,
+  );
 }
 
 export async function appleInput(target) {

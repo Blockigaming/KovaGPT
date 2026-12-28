@@ -32,6 +32,12 @@ for (const target of ["iPhone", "iPad", "Mac"]) {
           assert.equal(calls.length, 1);
           boots++;
         },
+        (products) => {
+          assert.notEqual(target, "Mac");
+          assert.equal(boots, 0);
+          assert.equal(products, join("scratch", "DerivedData", "Build", "Products"));
+          return ["Debug-iphonesimulator", "AppleInput_iphonesimulator27.0-arm64.xctestrun"];
+        },
       );
       await new Promise((resolve) => setImmediate(resolve));
       assert.equal(calls.length, 1);
@@ -48,17 +54,41 @@ for (const target of ["iPhone", "iPad", "Mac"]) {
       const discovery = calls[1].args.indexOf("-destination-timeout");
       if (target === "Mac") assert.equal(discovery, -1);
       else assert.equal(calls[1].args[discovery + 1], "180");
-      for (const { cmd, args, options } of calls) {
+      for (const [index, { cmd, args, options }] of calls.entries()) {
         assert.equal(cmd, "xcodebuild");
         assert.equal(options.cwd, "scratch");
+        assert.equal(args[args.indexOf("-destination") + 1], destination);
+        assert.equal(args[args.indexOf("-parallel-testing-enabled") + 1], "NO");
+        if (index === 1 && target !== "Mac") {
+          assert.equal(args[0], "-xctestrun");
+          assert.equal(
+            args[1],
+            join(
+              "scratch",
+              "DerivedData",
+              "Build",
+              "Products",
+              "AppleInput_iphonesimulator27.0-arm64.xctestrun",
+            ),
+          );
+          for (const flag of [
+            "-scheme",
+            "-project",
+            "-sdk",
+            "-derivedDataPath",
+            "-only-testing",
+            "-skip-testing",
+          ])
+            assert.ok(!args.includes(flag));
+          continue;
+        }
+        assert.equal(args[args.indexOf("-project") + 1], "AppleInput.xcodeproj");
         assert.equal(args[args.indexOf("-scheme") + 1], "AppleInput");
         assert.equal(args[args.indexOf("-derivedDataPath") + 1], join("scratch", "DerivedData"));
-        assert.equal(args[args.indexOf("-destination") + 1], destination);
         assert.equal(
           args[args.indexOf("-sdk") + 1],
           target === "Mac" ? "macosx" : "iphonesimulator",
         );
-        assert.equal(args[args.indexOf("-parallel-testing-enabled") + 1], "NO");
       }
     },
   );
@@ -102,6 +132,7 @@ test("a simulator boot failure prevents the XCTest launch", async () => {
     () => {
       throw Error("boot failed");
     },
+    () => ["AppleInput.xctestrun"],
   );
   build.emit("close", 0, null);
   await assert.rejects(run, /boot failed/);
@@ -182,4 +213,25 @@ test("only simulator startup gets the cold launch budget", () => {
   assert.equal(startupDeadlineMs("Mac"), 300000);
   for (const target of ["iPhone", "iPad"]) assert.equal(startupDeadlineMs(target), 1200000);
   assert.throws(() => startupDeadlineMs("unknown"));
+});
+
+test("missing or ambiguous simulator products cannot launch a partial suite", async () => {
+  for (const files of [[], ["a.xctestrun", "b.xctestrun"]]) {
+    const build = new EventEmitter();
+    let launches = 0;
+    const run = startAppleTests(
+      "iPhone",
+      appleDestination("iPhone", id),
+      "scratch",
+      () => {
+        launches++;
+        return build;
+      },
+      () => assert.fail("booted before validating products"),
+      () => files,
+    );
+    build.emit("close", 0, null);
+    await assert.rejects(run, /Expected one AppleInput XCTest manifest/);
+    assert.equal(launches, 1);
+  }
 });
