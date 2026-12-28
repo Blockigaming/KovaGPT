@@ -459,6 +459,14 @@ test("rail geometry has a single shared owner and expands touch controls without
   assert.equal(property(shape, "border-radius"), "14px");
   const width = rules.find((rule) => rule.selector === ".kova-sidebar-rail[data-kova-core-rail]");
   assert.equal(property(width, "width"), "var(--kova-sidebar-rail-width, 60px)");
+  assert.equal(property(width, "visibility"), "visible");
+  assert.doesNotMatch(property(width, "transition"), /visibility/);
+  const closed = rules.find(
+    (rule) => rule.selector === '.kova-sidebar-rail[data-kova-core-rail][data-state="closed"]',
+  );
+  assert.equal(property(closed, "visibility"), "hidden");
+  assert.equal(property(closed, "pointer-events"), "none");
+  assert.match(property(closed, "transition"), /visibility 0ms var\(--sidebar-motion/);
   const touch = rules.find(
     (rule) =>
       rule.parent.params === "(width < 1024px)" &&

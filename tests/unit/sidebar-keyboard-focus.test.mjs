@@ -16,6 +16,7 @@ function fixture({ initiallyReady = false } = {}) {
   let inert = !initiallyReady;
   let accepts = true;
   const frames = new Map();
+  const timers = new Map();
   const listeners = new Map();
   class Element {
     isConnected = true;
@@ -63,6 +64,13 @@ function fixture({ initiallyReady = false } = {}) {
     cancelAnimationFrame(id) {
       frames.delete(id);
     },
+    setTimeout(callback, delay) {
+      timers.set(++next, { callback, at: now + delay });
+      return next;
+    },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
     getComputedStyle: () => ({ visibility: visible ? "visible" : "hidden" }),
   };
   const focusReopenedSidebar = new Function(...Object.keys(dependencies), compiled)(
@@ -88,6 +96,12 @@ function fixture({ initiallyReady = false } = {}) {
     },
     tick(ms = 16) {
       now += ms;
+      for (const [id, timer] of [...timers]) {
+        if (timer.at <= now) {
+          timers.delete(id);
+          timer.callback();
+        }
+      }
       for (const [id, callback] of [...frames]) {
         frames.delete(id);
         callback();
@@ -100,6 +114,7 @@ test("keyboard handoff focuses an already interactive control before the next pa
   const f = fixture({ initiallyReady: true });
   assert.equal(f.document.activeElement, f.target);
   assert.equal(f.frames.size, 0);
+  f.tick(501);
   assert.ok([...f.listeners.values()].every((entries) => entries.size === 0));
 });
 
@@ -113,6 +128,7 @@ test("keyboard handoff waits for visibility and accepts the document element fal
   f.tick();
   assert.equal(f.document.activeElement, f.target);
   assert.equal(f.frames.size, 0);
+  f.tick(501);
   assert.ok([...f.listeners.values()].every((entries) => entries.size === 0));
 });
 
@@ -154,4 +170,31 @@ test("cleanup prevents stale callbacks and focus attempts remain bounded", () =>
   const bounded = fixture();
   for (let index = 0; index < 80; index++) bounded.tick(0);
   assert.equal(bounded.frames.size, 0);
+});
+
+test("a native blur immediately after a successful keyboard handoff is repaired", () => {
+  const f = fixture({ initiallyReady: true });
+  assert.equal(f.document.activeElement, f.target);
+  f.document.activeElement = f.document.body;
+  f.dispatch("focusout", { target: f.target });
+  assert.equal(f.frames.size, 1);
+  f.tick();
+  assert.equal(f.document.activeElement, f.target);
+  assert.equal(f.frames.size, 0);
+  f.tick(501);
+  f.document.activeElement = f.document.body;
+  f.dispatch("focusout", { target: f.target });
+  f.tick();
+  assert.equal(f.document.activeElement, f.document.body);
+});
+
+test("a new keyboard or pointer action after successful handoff owns the next focus", () => {
+  for (const event of ["pointerdown", "keydown"]) {
+    const f = fixture({ initiallyReady: true });
+    f.dispatch(event);
+    f.document.activeElement = f.document.body;
+    f.dispatch("focusout", { target: f.target });
+    f.tick();
+    assert.equal(f.document.activeElement, f.document.body);
+  }
 });

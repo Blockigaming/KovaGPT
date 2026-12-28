@@ -484,11 +484,13 @@
   padding: 0 8px 12px;
   border: 0;
   border-radius: 0;
+  /* The opening rail must become visible in the same style update as its
+     open state. Do not carry a delayed closing visibility transition forward. */
+  visibility: visible;
   transition:
     width var(--sidebar-motion) var(--sidebar-ease),
     min-width var(--sidebar-motion) var(--sidebar-ease),
-    padding var(--sidebar-motion) var(--sidebar-ease),
-    visibility 0ms;
+    padding var(--sidebar-motion) var(--sidebar-ease);
 }
 .kova-sidebar-rail[data-kova-core-rail][data-state="closed"] {
   width: 0;
