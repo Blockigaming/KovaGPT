@@ -60,7 +60,9 @@ type AdminClient = {
   rpc: <T = unknown>(
     name: string,
     args?: Record<string, unknown>,
-  ) => PromiseLike<RpcResult<T>> & { abortSignal(signal: AbortSignal): PromiseLike<RpcResult<T>> };
+  ) => PromiseLike<RpcResult<T>> & {
+    abortSignal(signal: AbortSignal): PromiseLike<RpcResult<T>>;
+  };
 };
 
 const admin = supabaseAdmin as unknown as AdminClient;
@@ -261,7 +263,10 @@ async function executePrompt(run: BegunRun, workerId: string): Promise<string> {
     // Consent, plan, account fences, and grant generations are checked after all
     // context reads and immediately before provider dispatch.
     const checked = await admin
-      .rpc<boolean>("scheduled_task_check_execution", { p_task_id: task.id, p_worker_id: workerId })
+      .rpc<boolean>("scheduled_task_check_execution", {
+        p_task_id: task.id,
+        p_worker_id: workerId,
+      })
       .abortSignal(signal);
     if (checked.error || checked.data !== true) throw new TaskConnectionError();
     signal.throwIfAborted();
@@ -297,14 +302,37 @@ async function executePrompt(run: BegunRun, workerId: string): Promise<string> {
         status: 502,
       });
     const usage = value.usage as
-      { prompt_tokens?: unknown; completion_tokens?: unknown } | undefined;
+      | {
+          prompt_tokens?: unknown;
+          completion_tokens?: unknown;
+          input_tokens_details?: { cached_tokens?: number };
+          output_tokens_details?: { reasoning_tokens?: number };
+          prompt_tokens_details?: { cached_tokens?: number };
+          completion_tokens_details?: { reasoning_tokens?: number };
+        }
+      | undefined;
     if (Number.isSafeInteger(usage?.prompt_tokens) && Number(usage?.prompt_tokens) >= 0)
       inputTokens = Number(usage?.prompt_tokens);
     if (Number.isSafeInteger(usage?.completion_tokens) && Number(usage?.completion_tokens) >= 0)
       outputTokens = Number(usage?.completion_tokens);
+    // These are subsets of the provider totals, never additional tokens.
+    const cached =
+      usage?.input_tokens_details?.cached_tokens ??
+      usage?.prompt_tokens_details?.cached_tokens ??
+      0;
+    const reasoning =
+      usage?.output_tokens_details?.reasoning_tokens ??
+      usage?.completion_tokens_details?.reasoning_tokens ??
+      0;
     await finalizeGeneration({
       eventId: admission.eventId,
       status: "completed",
+      cachedInputTokens:
+        Number.isSafeInteger(cached) && cached >= 0 && cached <= inputTokens ? cached : 0,
+      reasoningTokens:
+        Number.isSafeInteger(reasoning) && reasoning >= 0 && reasoning <= outputTokens
+          ? reasoning
+          : 0,
       model,
       inputTokens,
       outputTokens,

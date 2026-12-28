@@ -30,7 +30,7 @@ import {
 export type AutomationDraft = {
   title: string;
   prompt: string;
-  runAt: string;
+  localTime: string;
   repeat: import("@/lib/scheduled-task-policy.mjs").TaskRepeat;
 };
 export function AutomationBuilder({
@@ -50,7 +50,9 @@ export function AutomationBuilder({
   const [title, setTitle] = useState("");
   const [instruction, setInstruction] = useState("");
   const [conditions, setConditions] = useState("");
-  const [runAt, setRunAt] = useState("");
+  const [localTime, setLocalTime] = useState("");
+  // Format wall-clock fields without resolving DST before the editor chooses the zone.
+  const runAt = localTime ? localTime + "Z" : "";
   const [repeat, setRepeat] = useState<AutomationDraft["repeat"]>("none");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,13 +65,13 @@ export function AutomationBuilder({
     step === 0
       ? Boolean(title.trim() && instruction.trim())
       : Boolean(runAt) && taskRepeatAllowed(tier, repeat);
-  const summary = `${taskRepeatLabel(repeat)}, starting ${runAt ? formatDisplayDateTime(runAt, timeFormat) : "when selected"}. KovaGPT will ${instruction.trim() || "perform the task"} and save the truthful result or failure in Task history.`;
+  const summary = `${taskRepeatLabel(repeat)}, starting ${runAt ? formatDisplayDateTime(runAt, timeFormat, { timeZone: "UTC" }) : "when selected"}. KovaGPT will ${instruction.trim() || "perform the task"} and save the truthful result or failure in Task history.`;
   const reset = () => {
     setStep(0);
     setTitle("");
     setInstruction("");
     setConditions("");
-    setRunAt("");
+    setLocalTime("");
     setRepeat("none");
     setError(null);
   };
@@ -77,7 +79,7 @@ export function AutomationBuilder({
     setCreating(true);
     setError(null);
     try {
-      await onCreate({ title: title.trim(), prompt, runAt: new Date(runAt).toISOString(), repeat });
+      await onCreate({ title: title.trim(), prompt, localTime, repeat });
       reset();
       onOpenChange(false);
     } catch (reason) {
@@ -151,8 +153,8 @@ export function AutomationBuilder({
               <Input
                 autoFocus
                 type="datetime-local"
-                value={runAt}
-                onChange={(event) => setRunAt(event.target.value)}
+                value={localTime}
+                onChange={(event) => setLocalTime(event.target.value)}
                 className="mt-1.5"
               />
             </label>
