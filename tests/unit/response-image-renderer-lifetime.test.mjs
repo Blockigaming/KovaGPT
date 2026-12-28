@@ -81,6 +81,7 @@ function fixture(initial = {}) {
       "rehype-katex": { __esModule: true, default: rehypeKatex },
       "katex/dist/katex.min.css": {},
       "./ResponseImage": image,
+      "./ProductLinkLabel": { ProductLinkLabel: "product-link-label" },
       "lucide-react": icons,
       "./response-output-blocks.css": {},
       "@/lib/table-overflow": { observeTableOverflow },

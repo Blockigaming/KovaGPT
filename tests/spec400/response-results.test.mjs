@@ -103,7 +103,7 @@ const result = await build({
   bundle: true,
   platform: "node",
   format: "cjs",
-  loader: { ".css": "empty" },
+  loader: { ".css": "empty", ".ttf": "dataurl" },
   logLevel: "silent",
 });
 const module = { exports: {} };
@@ -120,7 +120,14 @@ test("200–202: ordinary answers stay unboxed; explicit deliverables are boxed"
   assert.equal(boxes(render("a".repeat(801))), 0);
   assert.equal(boxes(render("a".repeat(410) + "\n\n" + "b".repeat(410))), 0);
   assert.equal(boxes(render("a".repeat(801) + "\n\n## Next section\n\nShort answer.")), 0);
-  assert.equal(boxes(render("> First paragraph.\n>\n> Second paragraph.")), 1);
+  const explanation = render(
+    "> First paragraph.\n>\n> Second paragraph. [Details](https://example.org/details)",
+  );
+  assert.equal(boxes(explanation), 0);
+  assert.match(explanation, /<blockquote class="kova-response-note">/);
+  assert.match(explanation, /href="https:\/\/example.org\/details"/);
+  assert.doesNotMatch(explanation, /Copy text/);
+  assert.equal(boxes(render("~~~message\nFirst paragraph.\n\nSecond paragraph.\n~~~")), 1);
   assert.equal(boxes(render("```email\nSubject: Update\n\nHello, team.\n```")), 1);
 });
 test("202,227: fenced code preserves whitespace and only explicit safe filenames add Download", () => {
@@ -135,8 +142,14 @@ test("202,227: fenced code preserves whitespace and only explicit safe filenames
 test("199,233: tables remain semantic and actual citations open the source inspector", () => {
   const table = render("| Name | Value |\n|---|---|\n| First | 10 |");
   assert.match(table, /<table>/);
-  assert.match(table, /<th>Name<\/th>/);
-  assert.match(table, /aria-label="Scrollable comparison table"/);
+  // Suspense can already be resolved when the enhanced module has loaded.
+  if (table.includes("kova-table-enhanced")) {
+    assert.match(table, /<th scope="col" aria-sort="none">Name<\/th>/);
+    assert.match(table, /class="kova-table-scroll" role="region" aria-label="Table" tabindex="0"/);
+  } else {
+    assert.match(table, /<th>Name<\/th>/);
+    assert.match(table, /aria-label="Scrollable comparison table"/);
+  }
   const citation = render("Supported claim. [Source](https://example.com/source)", {
     sources: [
       {

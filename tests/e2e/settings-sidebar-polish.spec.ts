@@ -81,6 +81,14 @@ test("sidebar and rail stay square while menus remain rounded and usable", async
       return Math.abs(rowBox.y + rowBox.height / 2 - (menuBox.y + menuBox.height / 2));
     })
     .toBeLessThanOrEqual(2);
+  await expect
+    .poll(async () => {
+      const trigger = await options.boundingBox();
+      const menu = await chatMenu.boundingBox();
+      if (!trigger || !menu) return Infinity;
+      return Math.abs(menu.x - trigger.x - trigger.width - 3);
+    })
+    .toBeLessThanOrEqual(1);
   await chatMenu.getByRole("menuitem", { name: "Rename", exact: true }).click();
   const rename = page.getByRole("dialog", { name: "Rename chat" });
   await expect(rename).toBeVisible();

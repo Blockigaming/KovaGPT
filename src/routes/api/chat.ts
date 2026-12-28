@@ -206,13 +206,12 @@ const ADAPTIVE_INSTRUCTION = "";
 const UNRESTRICTED_INSTRUCTION = "";
 const ACCURACY_INSTRUCTION = "";
 const DELIVERABLE_OUTPUT_INSTRUCTION =
-  '\nFor written replies, keep conversational answers and explanations as ordinary Markdown regardless of length. Put each standalone requested deliverable (email, message, prompt, essay, formulas, requested lines, poem, outline, checklist or other reusable text) in a fenced writing block. Open with three backticks followed by writing label="Chemical Formulas" (choose an accurate broad label of one or two words, e.g. Writing, Email, Checklist, Chemical Formulas). Close with three backticks. Preserve Markdown inside. Use standard language fences for code, such as bash or python; preserve named-file and interactive-widget protocols. Never duplicate the deliverable outside the block.\n';
-// Free requests have a strict shared input/output allowance. Send the compact
-// formatting hint only for likely deliverables; ordinary reads keep their budget.
+  '\nUse ordinary Markdown for answers. For an important explanation or takeaway, use a short > blockquote with no copy box. Use descriptive inline [labels](https://...) for verified destinations, including inside quotes. Prefer direct product pages with the exact item name as the link, especially on Amazon. Never invent URLs, products or images. The app supplies thumbnails. Only use a fenced writing block for text the user intends to copy, send, submit or paste, such as a Gmail or Outlook draft, message or reusable prompt. Open with three backticks followed by writing label="Email" (choose an accurate one- or two-word label). Close with three backticks. Put only the reusable text inside. Keep explanations, summaries and instructions outside. Preserve code language fences, named-file and interactive-widget protocols. Never duplicate the deliverable.\n';
+// Keep the additional formatting guidance short on Free.
 const DELIVERABLE_OUTPUT_REQUEST =
-  /\b(?:draft|compose|rewrite|rephrase|write|generate|prepare|create|make|produce|formulas?|poems?|checklists?|outlines?|scripts?|code|commands?|templates?)\b/i;
+  /\b(?:draft|compose|rewrite|rephrase|write|generate|prepare|create|make|produce|formulas?|poems?|checklists?|outlines?|scripts?|code|commands?|templates?|paste|copy|send|reply|emails?|gmail|outlook|messages?|prompts?)\b/i;
 const COMPACT_DELIVERABLE_OUTPUT_INSTRUCTION =
-  '\nBox requested deliverables only: fenced writing label="Two Words" (accurate label); language fences for code. Keep ordinary replies outside.\n';
+  '\nUse fenced writing label="Email" (adapt the label) only for drafts or text to copy, send or paste. Keep instructions outside. Preserve language fences for code.\n';
 const CHART_INSTRUCTION = "";
 // Files appear in chat as a card that opens a side preview, so a file needs its name.
 const FILE_OUTPUT_INSTRUCTION = `
@@ -1866,7 +1865,7 @@ export const Route = createFileRoute("/api/chat")({
                       : DELIVERABLE_OUTPUT_REQUEST.test(lastText)
                         ? COMPACT_DELIVERABLE_OUTPUT_INSTRUCTION
                         : "") +
-                    "\nUse Markdown bold sparingly for important terms and key results in written answers.\n" +
+                    "\nUse Markdown bold sparingly for important terms and key results in written answers. Use > for key explanations and descriptive inline links for verified pages, especially direct product links. Never invent URLs.\n" +
                     (FILE_OUTPUT_REQUEST.test(lastText) ? FILE_OUTPUT_INSTRUCTION : "") +
                     (scheduleRequest ? chatScheduleInstructions + "\n" : "") +
                     "\n\n" +

@@ -21,11 +21,12 @@ before(async () => {
   dir = await mkdtemp(join(tmpdir(), "kova-spec400-response-"));
   await build({
     stdin: {
-      contents: `import React from 'react'; import { createRoot } from 'react-dom/client'; import { ResponseMarkdown } from './src/components/ResponseMarkdown'; import { TaskCreatedBubble } from './src/components/TaskCreatedBubble'; import './src/components/response-action-refinement.css'; window.setContent=(text)=>createRoot(document.getElementById('root')).render(<div className='prose-chat'><ResponseMarkdown>{text}</ResponseMarkdown></div>); createRoot(document.getElementById('receipt')).render(<TaskCreatedBubble activity={{tool:'scheduled_task',status:'done',taskReceipt:{operation:'created',source:'persisted-result',taskId:'${id}'}}}/>);`,
+      contents: `import React from 'react'; import { createRoot } from 'react-dom/client'; import { ResponseMarkdown } from './src/components/ResponseMarkdown'; import { TaskCreatedBubble } from './src/components/TaskCreatedBubble'; import './src/components/response-action-refinement.css'; const answerRoot=createRoot(document.getElementById('root')); window.setContent=(text)=>answerRoot.render(<div className='prose-chat'><ResponseMarkdown>{text}</ResponseMarkdown></div>); createRoot(document.getElementById('receipt')).render(<TaskCreatedBubble activity={{tool:'scheduled_task',status:'done',taskReceipt:{operation:'created',source:'persisted-result',taskId:'${id}'}}}/>);`,
       loader: "tsx",
       resolveDir: process.cwd(),
     },
     outfile: join(dir, "fixture.js"),
+    loader: { ".woff2": "dataurl", ".woff": "dataurl", ".ttf": "dataurl" },
     bundle: true,
     platform: "browser",
     format: "iife",
@@ -122,7 +123,14 @@ test("201: only explicit deliverables are boxed", async () => {
   await page.close();
 });
 test("205,207,397: mobile header and clipboard failure keep selectable text", async () => {
-  const page = await pageFor(`> First paragraph.\n>\n> Second paragraph.`, 390);
+  const page = await pageFor(
+    "> Check [your order](https://example.org/orders).\n\n~~~email\nFirst paragraph.\n\nSecond paragraph.\n~~~",
+    390,
+  );
+  const explanation = page.locator("blockquote.kova-response-note");
+  await explanation.getByRole("link", { name: /your order/ }).waitFor();
+  assert.equal(await explanation.getByRole("button", { name: "Copy text" }).count(), 0);
+  assert.equal(await page.locator(".kova-response-output").count(), 1);
   const box = page.locator(".kova-response-output");
   await box.waitFor();
   const copy = box.getByRole("button", { name: "Copy text", exact: true });
@@ -199,3 +207,32 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await page.close();
   });
 }
+
+test("a product thumbnail stays inside one named link and blocked images fall back to text", async () => {
+  const page = await pageFor("Ready", 320);
+  const answer =
+    "See [Headphones](https://www.amazon.com/dp/B012345678?tag=sample) and [Details](https://example.org/help).";
+  const observed = [];
+  await page.route("**/api/link-preview", (route) => {
+    const { url } = route.request().postDataJSON();
+    observed.push(url);
+    return route.fulfill({
+      json: {
+        url,
+        thumbnail:
+          "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aV8AAAAASUVORK5CYII=",
+      },
+    });
+  });
+  await page.evaluate((content) => window.setContent(content), answer);
+  const link = page.getByRole("link", { name: /Headphones/ });
+  await link.locator("img").waitFor({ timeout: 4000 });
+  assert.deepEqual(observed, ["https://www.amazon.com/dp/B012345678"]);
+  assert.equal(await link.getAttribute("href"), "https://www.amazon.com/dp/B012345678?tag=sample");
+  assert.equal(await page.locator("#root").getByRole("link").count(), 2);
+  await link.locator("img").dispatchEvent("error");
+  await link.locator("img").waitFor({ state: "detached" });
+  assert.equal(await link.isVisible(), true);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.close();
+});

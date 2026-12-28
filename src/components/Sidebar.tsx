@@ -1290,9 +1290,9 @@ export function Sidebar({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          side={mobileViewport ? "bottom" : "right"}
+          side={mobileViewport ? (heldMenu ? "bottom" : "top") : "right"}
           align={mobileViewport ? "end" : "center"}
-          sideOffset={mobileViewport ? 10 : 14}
+          sideOffset={heldMenu ? 10 : 3}
           collisionPadding={12}
           className="kova-sidebar-chat-menu"
           data-held-chat={(heldMenu && mobileChatMenuId === conversation.id) || undefined}
