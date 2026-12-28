@@ -1,0 +1,299 @@
+name: Apple Safari native file menu and Library on iPhone and iPad
+on:
+  push:
+    branches: [qa/native-picker-captures-20261228]
+    paths: ['.github/workflows/attachment-apple-review.yml']
+permissions:
+  contents: read
+concurrency:
+  group: attachment-apple-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    if: github.repository == 'Blockigaming/KovaGPT' && github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-15, device: iPhone}
+          - {os: macos-15, device: iPad}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      DEVICE: ${{ matrix.device }}
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_GENERATION_DISABLED: 'true'
+      VITE_SUPABASE_URL: https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_local_only_QA_placeholder_1234567890
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 3bc9da886b8df25b439b645627550b5ca5b3f9b4
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+      - name: Compile KovaGPT composer fix for loopback QA
+        shell: bash
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --max-old-space-size=5120 node_modules/vite/bin/vite.js build > "$RUNNER_TEMP/build.log" 2>&1 || { tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Start local application with the repository's Free test fixture
+        shell: bash
+        run: |
+          mkdir -p shots
+          echo light > appearance.txt
+          node --experimental-strip-types --input-type=module <<'JS'
+          import ts from 'typescript';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          for(const [name,out] of [['actual-app-fixture','fixture'],['authenticated-fixture','authenticated-fixture'],['server-function-fixture','server-function-fixture']]){
+            const code=ts.transpileModule(readFileSync('tests/e2e/'+name+'.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+            writeFileSync(out+'.mjs',code.replaceAll('../../src/','./src/').replaceAll('../helpers/','./tests/helpers/').replaceAll('./authenticated-fixture"','./authenticated-fixture.mjs"').replaceAll('./server-function-fixture"','./server-function-fixture.mjs"'))
+          }
+          JS
+          cat > native-preview.mjs <<'APP'
+          import { createServer } from 'node:http';
+          import { readFileSync } from 'node:fs';
+          import { fixture } from './fixture.mjs';
+          import { loopbackPreviewHeaders } from './tests/helpers/loopback-preview-headers.mjs';
+
+          // Use the project's existing local browser-test account on loopback only.
+          // The app, composer, event handlers, markup, styles and native chooser remain unchanged.
+          const origin = 'http://127.0.0.1:4189';
+          const base = 'http://127.0.0.1:4197';
+          const routes = [], scripts = [];
+          const page = {
+            context:()=>({route(){},routeWebSocket(){}}),
+            locator:()=>({filter:()=>({})}), addLocatorHandler(){},
+            addInitScript(fn,arg){scripts.push('('+fn.toString()+')('+JSON.stringify(arg)+');')},
+            route(pattern,fn){routes.unshift([pattern,fn])}
+          };
+          await fixture(page,'light',true,false,'free');
+          const expected = readFileSync('src/components/ChatInput.tsx','utf8').match(/aria-label="Choose files"[^]*?accept="([^"]+)"/)[1];
+          const prefix = scripts.join('\n') + '\nlocalStorage.setItem("kova-theme-mode", location.search.includes("dark") ? "dark" : "light");';
+          function boot(){
+            const request = window.fetch.bind(window);
+            window.fetch = (resource, init)=>{
+              const url=new URL(resource instanceof Request?resource.url:resource,location.href);
+              if(url.origin===location.origin) return request(resource,init);
+              if(url.hostname.endsWith('.supabase.co')) return request('/__fixture'+url.pathname+url.search);
+              return Promise.reject(new Error('Only local QA services are allowed'));
+            };
+            const ready=setInterval(()=>{
+              const input=document.querySelector('input[aria-label="Choose files"]');
+              if(!input||input.disabled||!input.multiple||input.getAttribute('accept')!==window.expectedPickerTypes) return;
+              const dark=document.documentElement.classList.contains('dark');
+              const attach=document.querySelector('button[aria-label="Attach"]');
+              if(!attach||!attach.getBoundingClientRect().width) return;
+              clearInterval(ready);
+              request('/__ready?theme='+(dark?'dark':'light'));
+              input.addEventListener('click',()=>request('/__file-click?theme='+(dark?'dark':'light')));
+            },300);
+          }
+          const init = prefix+'\nwindow.expectedPickerTypes='+JSON.stringify(expected)+';('+boot.toString()+')();';
+          createServer(async(req,res)=>{
+            try{
+              if(req.headers.host!=='127.0.0.1:4197') return res.writeHead(403).end();
+              const url=new URL(req.url,base);
+              const path=url.pathname;
+              if(url.origin!==base) return res.writeHead(403).end();
+              if(path==='/__health') return res.end('local');
+              if(path==='/__ready'||path==='/__file-click'){
+                console.log(path,url.searchParams.get('theme')); return res.end('ok');
+              }
+              if(path==='/__setup.js')return res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store'}).end(init.replace('location.search.includes("dark")',readFileSync('appearance.txt','utf8').trim()==='dark'?'true':'false'));
+              if(path.startsWith('/__fixture/')||path.startsWith('/api/')||path.startsWith('/_serverFn/')){
+                const dest=path.startsWith('/__fixture/')?'https://aaaaaaaaaaaaaaaaaaaa.supabase.co'+path.slice(10)+url.search:base+req.url;
+                for(const [pattern,fn] of routes){
+                  const match=typeof pattern==='string'?dest.includes(pattern.replaceAll('**','')):pattern.test(dest);
+                  if(!match) continue;
+                  await fn({request:()=>({url:()=>dest}),fallback:()=>{},abort:()=>res.writeHead(403).end(),
+                    fulfill:({json,body,status=200,contentType='application/json'})=>res.writeHead(status,{'content-type':contentType,'cache-control':'no-store'}).end(body??JSON.stringify(json))});
+                  if(res.writableEnded)return;
+                }
+                return res.writeHead(404).end();
+              }
+              if(req.method!=='GET'&&req.method!=='HEAD') return res.writeHead(405).end();
+              const upstream=await fetch(origin+(path==='/'?'/':req.url),{redirect:'manual'});
+              const headers=loopbackPreviewHeaders(origin,Object.fromEntries(upstream.headers));
+              for(const key of ['content-encoding','content-length','transfer-encoding','connection','set-cookie'])delete headers[key];
+              if(upstream.status>=300&&upstream.status<400) return res.writeHead(502).end('Unexpected redirect');
+              let bytes=Buffer.from(await upstream.arrayBuffer());
+              if(path==='/'){
+                const html=bytes.toString();
+                if(!html.includes('<head>'))throw Error('No head');
+                bytes=Buffer.from(html.replace('<head>','<head><script src="/__setup.js"></script>'));
+                headers['cache-control']='no-store';
+                headers['content-security-policy']="default-src 'self' data: blob:; connect-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; form-action 'none'; frame-src 'none'; base-uri 'self'";
+              }
+              res.writeHead(upstream.status,headers).end(bytes);
+            }catch(err){console.error(err.message);res.writeHead(500).end()}
+          }).listen(4197,'127.0.0.1');
+          APP
+          npm run preview -- --host 127.0.0.1 --port 4189 > "$RUNNER_TEMP/preview.log" 2>&1 &
+          node native-preview.mjs > "$RUNNER_TEMP/qa.log" 2>&1 &
+          for n in {1..45}; do
+            if curl -fs http://127.0.0.1:4189/ >/dev/null && curl -fs http://127.0.0.1:4197/ | grep '__setup.js' >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          tail -20 "$RUNNER_TEMP/preview.log"
+          cat "$RUNNER_TEMP/qa.log"
+          exit 1
+      - name: Safari via XCUITest in an Apple simulator
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys,os
+          runtimes=json.load(sys.stdin)["devices"]
+          for key in sorted([k for k in runtimes if ".iOS-" in k],key=lambda k:tuple(map(int,k.split("iOS-")[-1].split("-"))),reverse=True):
+              dev=next((d for d in runtimes[key] if d["name"].startswith(os.environ["DEVICE"])),None)
+              if dev:
+                  print(key,dev["name"],file=sys.stderr)
+                  print(dev["udid"])
+                  break
+          else: sys.exit("No requested simulator")
+          ')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl list devices booted
+          ruby -rxcodeproj -e 'puts Xcodeproj::VERSION' || gem install --user-install xcodeproj --no-document
+          mkdir -p "$RUNNER_TEMP/CameraQA"
+          cd "$RUNNER_TEMP/CameraQA"
+          cat > App.swift <<'SWIFT'
+          import UIKit
+          @main class Delegate: UIResponder, UIApplicationDelegate {
+            var window: UIWindow?
+            func application(_ app: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey:Any]?) -> Bool {
+              window = UIWindow(frame: UIScreen.main.bounds)
+              window?.rootViewController = UIViewController()
+              window?.makeKeyAndVisible()
+              return true
+            }
+          }
+          SWIFT
+          cat > Picker.swift <<'SWIFT'
+          import XCTest
+          final class Picker: XCTestCase {
+            @MainActor func testFiles() throws {
+              let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+              let device = XCUIDevice.shared
+              let app = XCUIApplication()
+              app.launch()
+              let theme = "THEME"
+              device.appearance = theme == "light" ? .light : .dark
+              device.system.open(URL(string:"http://127.0.0.1:4197/?theme=" + theme)!)
+              XCTAssertTrue(safari.wait(for:.runningForeground,timeout:25))
+              let ui = safari.descendants(matching:.any)
+              func named(_ text:String)->XCUIElement {
+                ui.matching(NSPredicate(format:"label == %@",text)).firstMatch
+              }
+              func save(_ part:String) throws {
+                let shot = XCUIScreen.main.screenshot().pngRepresentation
+                let dir = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0]
+                try shot.write(to:dir.appendingPathComponent("Safari-" + theme + "-" + part + ".png"))
+              }
+              for attempt in 0..<38 {
+                if attempt == 4 || attempt == 12 || attempt == 23 {
+                  device.system.open(URL(string:"http://127.0.0.1:4197/?theme=" + theme + "&attempt=" + String(attempt))!)
+                  Thread.sleep(forTimeInterval:3)
+                }
+                if named("Attach").exists && named("Attach").isHittable {break}
+                for label in ["Continue","Not Now","Skip for now","Done","Close"] {
+                  let el=safari.buttons[label].firstMatch
+                  if el.exists && el.isHittable { el.tap(); break }
+                }
+                Thread.sleep(forTimeInterval:1)
+              }
+              guard named("Attach").exists && named("Attach").isHittable else {
+                try save("diagnostic")
+                XCTFail("No interactive Attach in Safari"); return
+              }
+              Thread.sleep(forTimeInterval:2)
+              named("Attach").tap()
+              let add=named("Add photos & files")
+              guard add.waitForExistence(timeout:10) else {
+                try save("diagnostic"); XCTFail("Menu missing");return
+              }
+              Thread.sleep(forTimeInterval:0.7)
+              try save("menu")
+              let library=named("Add from Library")
+              if library.waitForExistence(timeout:5) && library.isHittable {
+                library.tap()
+                let empty = named("No saved files yet.").waitForExistence(timeout:10)
+                Thread.sleep(forTimeInterval:1)
+                try save("library")
+                XCTAssertTrue(empty,"Check Library contents")
+                let close = safari.webViews.buttons["Close"].firstMatch
+                if close.exists && close.isHittable { close.tap() }
+                else if named("Close").exists { named("Close").tap() }
+                Thread.sleep(forTimeInterval:1)
+                guard named("Attach").waitForExistence(timeout:8) else {try save("diagnostic"); XCTFail("Attach missing after Library"); return}
+                named("Attach").tap()
+                guard add.waitForExistence(timeout:8) else {try save("diagnostic"); XCTFail("Missing action"); return}
+                Thread.sleep(forTimeInterval:0.8)
+              } else { XCTFail("Library missing") }
+              add.tap()
+              Thread.sleep(forTimeInterval:2)
+              try save("after-tap")
+              let picker=NSPredicate(format:"label MATCHES[c] %@", ".*(Choose Files?|Photo Library|Take Photo|Choose Photo|Browse|Recents|Select Files?).*")
+              let system=XCUIApplication(bundleIdentifier:"com.apple.springboard")
+              let visible = ui.matching(picker).count>0 || system.descendants(matching:.any).matching(picker).count>0
+              XCTAssertTrue(visible,"Check the OS screenshot before counting a picker")
+            }
+          }
+          SWIFT
+          ruby -rxcodeproj <<'RUBY'
+          p=Xcodeproj::Project.new('Capture.xcodeproj')
+          host=p.new_target(:application,'Capture',:ios,'17.0')
+          test=p.new_target(:ui_test_bundle,'Picker',:ios,'17.0')
+          [test,host].each do |t|
+            t.build_configurations.each do |c|
+              s=c.build_settings
+              s['GENERATE_INFOPLIST_FILE']='YES'
+              s['PRODUCT_BUNDLE_IDENTIFIER']='com.kovagpt.qa.'+t.name
+              s['SWIFT_VERSION']='5.0'
+              s['TARGETED_DEVICE_FAMILY']='1,2'
+              s['TEST_TARGET_NAME']='Capture' if t==test
+              s['INFOPLIST_KEY_UILaunchScreen_Generation']='YES' if t==host
+            end
+          end
+          host.add_file_references([p.main_group.new_file('App.swift')])
+          test.add_file_references([p.main_group.new_file('Picker.swift')])
+          test.add_dependency(host)
+          p.save
+          s=Xcodeproj::XCScheme.new
+          s.add_build_target(host)
+          s.add_test_target(test)
+          s.save_as(p.path,'Capture',true)
+          RUBY
+          cp Picker.swift template.txt
+          result=0
+          for theme in light dark; do
+            echo "$theme" > "$GITHUB_WORKSPACE/appearance.txt"
+            sed "s/THEME/$theme/g" template.txt > Picker.swift
+            xcrun simctl ui "$device" appearance "$theme"
+            xcrun simctl terminate "$device" com.apple.mobilesafari || true
+            xcodebuild test -project Capture.xcodeproj -scheme Capture -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/qa-build" CODE_SIGNING_ALLOWED=NO -quiet || result=1
+            find "$HOME/Library/Developer/CoreSimulator/Devices/$device/data/Containers/Data/Application" -name "Safari-$theme-*.png" -exec cp {} "$GITHUB_WORKSPACE/shots/" \;
+            test -s "$GITHUB_WORKSPACE/shots/Safari-$theme-after-tap.png" || result=1
+          done
+          exit "$result"
+      - name: Check for real file input activation in both themes
+        if: always()
+        shell: bash
+        run: |
+          cat "$RUNNER_TEMP/qa.log"
+          for theme in light dark; do
+            grep -Fx "/__file-click $theme" "$RUNNER_TEMP/qa.log"
+          done
+      - name: Preserve only device screenshots from the empty local QA profile
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: apple-attachment-review-${{ matrix.device }}-${{ github.run_attempt }}
+          path: shots/*.png
+          if-no-files-found: warn
+          retention-days: 3
