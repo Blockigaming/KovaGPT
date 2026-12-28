@@ -34,22 +34,32 @@ for (const theme of ["light", "dark"] as const)
     await expect(btn("Conversation canvas")).toBeVisible({ timeout: 20000 });
     const close = () => btn("Close panel").click();
     await expect(page.locator(".kw-turn")).toHaveCount(2);
+    await expect(page.locator(".kw-meter, .kw-usage, .kw-turn-actions, .kw-pair")).toHaveCount(0);
+    await expect(page.locator(".kw-dock")).not.toContainText(/128,000|tokens|estimate/i);
+    await expect(page.getByRole("button", { name: /Exclude from context/ })).toHaveCount(0);
     await snap("01-chat");
     await btn("Conversation canvas").focus();
     await snap("01b-canvas-focus");
-    await btn("Exclude from context · user").click();
-    await snap("01c-pruned-user");
-    await btn("Exclude from context · assistant").click();
-    await snap("01d-pruned-both");
-    await btn("Include in context · assistant").click();
-    await btn("Include in context · user").click();
-    await page.locator(".kw-meter").click();
-    await snap("02-usage");
-    await page.locator(".kw-meter").click();
-    await btn("Exclude from context · assistant").click();
-    await snap("03-pruned");
-    await btn("Include in context · assistant").click();
     await btn("Conversation canvas").click();
+    await btn("Context").click();
+    const turns = page.locator(".kw-context-list [role=switch]");
+    await expect(turns).toHaveCount(2);
+    await snap("02-context");
+    await turns.first().click();
+    await expect(turns.first()).not.toBeChecked();
+    await snap("02b-excluded");
+    await turns.last().click();
+    await expect(turns.last()).not.toBeChecked();
+    await snap("02c-excluded");
+    await turns.first().click();
+    await close();
+    await expect(page.locator(".kw-turn[data-excluded=true]")).toHaveCount(1);
+    await snap("03-pruned");
+    await btn("Conversation canvas").click();
+    await btn("Context").click();
+    await turns.last().click();
+    await expect(turns.last()).toBeChecked();
+    await btn("Map").click();
     await snap("04-canvas");
     await page.locator(".kw-board article button").first().click();
     await snap("05-selection");
@@ -86,7 +96,16 @@ for (const theme of ["light", "dark"] as const)
     await expect(page.locator(".kw-drawer .kw-assistant")).toBeVisible();
     await snap("09-reply");
     await close();
+    await expect(page.locator(".kw-turn-actions")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Review the draft/ })).toHaveCount(0);
     await snap("10-collapsed");
+    await btn("Conversation canvas").click();
+    await btn("Follow-ups").click();
+    await snap("10b-followups");
+    await page.locator(".kw-context-list button").first().click();
+    await expect(page.locator(".kw-drawer .kw-assistant")).toContainText("Review access");
+    await close();
+    await close();
     await input.fill("/");
     await expect(page.getByRole("group", { name: "Chat commands" })).toBeVisible();
     await snap("11-slash");
@@ -103,6 +122,24 @@ for (const theme of ["light", "dark"] as const)
     await expect(input).toHaveValue(
       "Act as a developer and review this Python snippet for correctness.",
     );
+    const bounds = await page.evaluate(() => {
+      const get = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      return {
+        buttons: get(".kw-actions").bottom,
+        fields: get(".kw-fields").top,
+        bottom: get(".kw-fields").bottom,
+        composer: get(".spec400-composer").top,
+      };
+    });
+    expect(bounds.buttons).toBeLessThanOrEqual(bounds.fields + 1);
+    expect(bounds.bottom).toBeLessThanOrEqual(bounds.composer + 1);
+    await expect(page.locator(".kw-fields input")).toHaveCount(3);
+    const inside = await page.evaluate(() => {
+      const composer = document.querySelector(".spec400-composer")!.getBoundingClientRect();
+      const send = document.querySelector('[data-testid="send-button"]')!.getBoundingClientRect();
+      return send.bottom <= composer.bottom + 1 && send.right <= composer.right + 1;
+    });
+    expect(inside).toBe(true);
     await snap("14-filled");
     await input.fill("");
     await btn("Saved prompts").click();
@@ -133,6 +170,7 @@ for (const theme of ["light", "dark"] as const)
       buffer: Buffer.from("Use short sentences and concrete examples."),
     });
     await expect(page.getByLabel("Reference knowledge")).toHaveValue(/concrete examples/);
+    await btn("Save agent").scrollIntoViewIfNeeded();
     await snap("18b-knowledge");
     await btn("Save agent").click();
     await expect(btn("@editor")).toBeVisible();
@@ -143,11 +181,37 @@ for (const theme of ["light", "dark"] as const)
     await btn("@editor").click();
     await snap("21-agent");
     await input.fill("What checks should I run before publishing?");
+    const primary = page.getByTestId("model-selector-trigger");
+    await expect(primary).toHaveCount(1);
+    const label = await primary.getAttribute("aria-label");
+    await primary.click();
+    await expect(primary).toHaveAttribute("aria-expanded", "true");
+    await snap("21b-model");
+    await btn("Select model").click();
+    await expect(page.getByRole("group", { name: "Available models" })).toBeVisible();
+    await snap("21c-models");
+    await page.keyboard.press("Escape");
+    await expect(primary).toHaveAttribute("aria-expanded", "false");
     await btn("Compare").click();
+    await expect(page.locator(".kova-consumer-model-menu")).toHaveCount(0);
+    await expect(page.locator(".kw-compare-menu[data-state=open]")).toBeVisible();
+    await expect(btn("Lite")).toBeDisabled();
+    await expect(page.locator(".kw-dock select")).toHaveCount(0);
     await snap("22-compare");
-    await page.getByLabel("Configuration 2").selectOption("kova-argon-4.6:instant");
-    await snap("22b-same");
-    await page.getByLabel("Configuration 2").selectOption("kova-argon-4.6:thinking");
+    await expect(btn("Compare")).toHaveAttribute("aria-expanded", "true");
+    await btn("Change comparison model").click();
+    await snap("22b-alternates");
+    await btn("Models").click();
+    await btn("Medium").click();
+    await expect(primary).toHaveAttribute("aria-label", label!);
+    await expect(btn("Compare")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".kw-compare-menu")).toHaveCount(0);
+    await snap("22c-active");
+    await btn("Compare").click();
+    await expect(btn("Medium")).toHaveAttribute("aria-pressed", "true");
+    await snap("22d-current");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".kw-compare-menu")).toHaveCount(0);
     await btn("Send message").click();
     await expect(page.locator(".kw-split mark").first()).toBeVisible({ timeout: 10000 });
     await snap("23-diff");
@@ -161,43 +225,92 @@ for (const theme of ["light", "dark"] as const)
         .map((x) => x.mode)
         .sort(),
     ).toEqual(["instant", "thinking"]);
-    await btn("Compare").click();
+    await btn("Stop comparing").click();
+    await expect(btn("Compare")).toHaveAttribute("aria-pressed", "false");
     await input.fill("");
     await revealSidebar(page);
     await page.locator(".kova-chat-row").filter({ hasText: "Second review chat" }).first().hover();
     await snap("24b-hover");
     await page.getByRole("button", { name: "Pin Second review chat", exact: true }).click();
     await expect(page.locator("#sidebar-pinned-heading")).toBeVisible();
+    const gap = await page.evaluate(() => {
+      const heading = document.querySelector(".kw-recents .kw-organize")!.getBoundingClientRect();
+      return (
+        document.querySelector(".kw-recents .kova-chat-row")!.getBoundingClientRect().top -
+        heading.bottom
+      );
+    });
+    expect(gap).toBeGreaterThanOrEqual(4);
+    const inset = await page
+      .locator(".kova-chat-row-main > span.truncate")
+      .evaluateAll((titles) =>
+        titles.map(
+          (title) =>
+            title.getBoundingClientRect().left -
+            title.closest(".kova-chat-row")!.getBoundingClientRect().left,
+        ),
+      );
+    expect(inset).toHaveLength(2);
+    expect(Math.abs(inset[0] - inset[1])).toBeLessThan(2);
     await snap("24c-pinned");
+    await btn("Pin Composer review chat").click();
+    const pins = page.locator(".kw-sticky .kova-chat-row");
+    await expect(pins).toHaveCount(2);
+    const spacing = await pins.evaluateAll(
+      ([first, second]) =>
+        second.getBoundingClientRect().top - first.getBoundingClientRect().bottom,
+    );
+    expect(spacing).toBeGreaterThanOrEqual(4);
+    await snap("24d-pins");
+    await btn("Unpin Composer review chat").click();
     await page.getByRole("button", { name: "Unpin Second review chat", exact: true }).click();
     await btn("Organize chats").click();
     await snap("25-organize");
+    await expect(page.locator(".kw-recents input[type=checkbox]")).toHaveCount(0);
     for (const f of ["Work", "Q4 Launch", "Copywriting"]) {
-      await page.getByLabel("New folder", { exact: true }).fill(f);
-      await btn("Add").click();
+      await btn("New folder").click();
+      await page.getByLabel("Folder name", { exact: true }).fill(f);
+      if (f === "Copywriting") await snap("26-folder");
+      await btn("Create folder").click();
     }
-    await page.getByLabel("Select Composer review chat").check();
-    await page.getByLabel("Select Second review chat").check();
-    await snap("26-bulk");
-    await page.getByLabel("Tag name").fill("python");
-    await btn("Apply tag").click();
-    await snap("27-tags");
-    await page.getByLabel("Tag name").fill("urgent");
-    await page.getByLabel("Label color").fill("#ce5050");
-    await btn("Apply tag").click();
-    await snap("27b-multiple");
-    await btn("Move 2 here").click();
+    const editChat = btn("Organize Composer review chat");
+    await editChat.click();
+    await page
+      .getByLabel("Destination folder", { exact: true })
+      .selectOption({ label: "Work / Q4 Launch / Copywriting" });
+    await page.getByLabel("Tag name", { exact: true }).fill("urgent");
+    await page.getByLabel("Label color").fill("#bf5a40");
+    await snap("26b-edit");
+    await btn("Save changes").click();
+    await expect(editChat.locator(".kw-single-tag")).toHaveText("#urgent");
+    await snap("27-tag");
+    await editChat.click();
+    await page.getByLabel("Tag name", { exact: true }).fill("python");
+    await page.getByLabel("Label color").fill("#3975c5");
+    await btn("Save changes").click();
+    await expect(editChat.locator(".kw-single-tag")).toHaveCount(1);
+    await expect(editChat.locator(".kw-single-tag")).toHaveText("#python");
+    await expect(page.getByText("#urgent", { exact: true })).toHaveCount(0);
+    await btn("Organize Second review chat").click();
+    await page
+      .getByLabel("Destination folder", { exact: true })
+      .selectOption({ label: "Work / Q4 Launch / Copywriting" });
+    await btn("Save changes").click();
     await snap("28-nested");
     await page.getByLabel("Filter tags").fill("tag:python AND NOT tag:draft");
+    await expect(editChat).toBeVisible();
+    await expect(btn("Organize Second review chat")).toHaveCount(0);
     await snap("29-filter");
     await btn("Work").click();
     await snap("30-closed");
     await btn("Work").click();
     await page.getByLabel("Filter tags").fill("tag:python AND");
+    await expect(page.getByText("Use tag:name with AND, OR or NOT.")).toBeVisible();
     await snap("31-invalid");
     await page.getByLabel("Filter tags").fill("tag:draft");
+    await expect(page.getByText("No matching chats")).toBeVisible();
     await snap("32-empty");
     await page.getByLabel("Filter tags").fill("");
-    await btn("Organize chats").click();
+    await btn("Done organizing chats").click();
     await snap("33-filed");
   });

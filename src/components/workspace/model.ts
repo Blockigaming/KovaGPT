@@ -22,7 +22,7 @@ export type Desk = {
   folders: Folder[];
   locations: Record<string, string>;
   order: string[];
-  tags: Record<string, Tag[]>;
+  tags: Record<string, Tag>;
   templates: Template[];
   agents: Persona[];
   merges: { id: string; sources: string[]; text: string }[];

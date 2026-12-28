@@ -2505,6 +2505,8 @@ export function ChatInput({
         <Dock
           key={workspace.owner + ":" + workspace.active?.id}
           workspace={workspace}
+          model={hostedModel}
+          mode={mode}
           value={value}
           change={onChange}
           tier={userTier}

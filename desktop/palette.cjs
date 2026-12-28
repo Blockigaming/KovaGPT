@@ -10,7 +10,7 @@ ipcRenderer.once("selected", (_, text) => {
   });
   document.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
-    const action = e.submitter.textContent;
+    const action = e.submitter?.textContent ?? "Rewrite";
     if (!input.value.trim()) return;
     const buttons = document.querySelectorAll("form button");
     buttons.forEach((b) => (b.disabled = true));
@@ -18,7 +18,9 @@ ipcRenderer.once("selected", (_, text) => {
     try {
       const result = await ipcRenderer.invoke(
         "kova-quick",
-        action + " the following text. Return the result only.\n" + input.value,
+        (action === "Check syntax" ? "Check the syntax of" : action) +
+          " the following text. Return the result only.\n" +
+          input.value,
       );
       if (!result) throw Error();
       input.value = result;

@@ -461,6 +461,10 @@ export function Sidebar({
       if (context !== chatActionContextRef.current) return;
       const next = chatPinRefs.current.get(conversation.id);
       if (next?.isConnected) next.focus({ preventScroll: true });
+      else if (conversation.pinned && document.activeElement === document.body)
+        drawerRef.current
+          ?.querySelector<HTMLElement>("#sidebar-chats-heading")
+          ?.focus({ preventScroll: true });
     });
   };
 
@@ -2218,7 +2222,11 @@ export function Sidebar({
                 </div>
               ) : null}
               {recents.length > 0 || pinned.length === 0 ? (
-                <div role="group" aria-labelledby="sidebar-chats-heading">
+                <div
+                  className={historyOwner && !historyDeferred ? "kw-recents" : undefined}
+                  role="group"
+                  aria-labelledby="sidebar-chats-heading"
+                >
                   <h2
                     id="sidebar-chats-heading"
                     tabIndex={-1}

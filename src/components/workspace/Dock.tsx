@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useImperativeHandle, type Ref } from "react";
-import { Bot, BookOpen, Columns2, X } from "lucide-react";
+import { Bot, BookOpen, Columns2, X, ChevronRight, ChevronLeft, Check } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
 import { CONSUMER_MODELS } from "@/lib/consumer-model-selection.mjs";
 import { modesForTier, type Tier } from "@/lib/modes";
@@ -52,10 +53,11 @@ function Difference({ results, index }: { results: string[]; index: number }) {
     </>
   );
 }
-const size = (s: string) => Math.ceil(new TextEncoder().encode(s).length / 3);
 export function Dock({
   workspace: { owner, active },
   tier,
+  model,
+  mode,
   value,
   change,
   attachments,
@@ -65,6 +67,8 @@ export function Dock({
 }: {
   workspace: Workspace;
   tier: Tier;
+  model?: string;
+  mode?: string;
   value: string;
   change: (s: string) => void;
   attachments: PendingAttachment[];
@@ -76,15 +80,16 @@ export function Dock({
   const [panel, show] = useState<"agents" | "templates" | "results" | null>(null);
   const [template, choose] = useState<Template>(),
     [fields, setFields] = useState<Record<string, string>>({});
-  const [compare, toggle] = useState(false),
+  const [alternate, setAlternate] = useState(""),
     [results, write] = useState(["", ""]),
     [errors, fail] = useState(["", ""]),
     [running, run] = useState(false),
     [highlight, light] = useState(true);
-  const [usage, setUsage] = useState<{ input?: number; system?: number }>({});
-  const [details, reveal] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [candidate, chooseModel] = useState("");
+  const [resultsFor, setResultsFor] = useState<string[]>([]);
   const controller = useRef<AbortController | null>(null);
-  const [configs, setConfigs] = useState(["kova-argon-4.6:instant", "kova-argon-4.6:thinking"]);
+
   const hidden = desk.excluded[active?.id ?? ""] ?? [];
   const history = (active?.messages ?? [])
     .filter((m) => !hidden.includes(m.id) && m.content)
@@ -92,36 +97,32 @@ export function Dock({
   const agent = desk.agents.find((a) => a.name.toLowerCase() === agentName(value));
   const mention = value.match(/(?:^|\s)@([\w-]*)$/u);
   useEffect(() => () => controller.current?.abort(), []);
-  useEffect(() => {
-    const receive = (e: Event) => {
-      const data = (e as CustomEvent).detail;
-      if (data.owner === owner && data.chat === active?.id) setUsage(data);
-    };
-    window.addEventListener("kova-context-usage", receive);
-    return () => window.removeEventListener("kova-context-usage", receive);
-  }, [owner, active?.id]);
-  const sections = [
-    { name: "System instructions", count: usage.system ?? 0 },
-    {
-      name: "Uploaded documents",
-      count: attachments.reduce(
-        (n, a) => n + (a.kind === "image" ? 1200 : size(a.textContent ?? "")),
-        size(agent?.knowledge ?? ""),
-      ),
-    },
-    {
-      name: "Conversation history and draft",
-      count: history.reduce((n, m) => n + size(m.content) + 4, size(value)),
-    },
-  ];
-  const total = sections.reduce((n, s) => n + s.count, 0);
-  const percent = total / 1280;
-  const options = CONSUMER_MODELS.filter((m) => m.tiers.includes(tier)).flatMap((m) =>
-    modesForTier(tier).map((mode) => ({
-      id: m.id + ":" + mode.id,
-      label: m.label + " · " + mode.label,
+  const models = CONSUMER_MODELS.filter((m) => m.tiers.includes(tier));
+  const efforts = modesForTier(tier);
+  const primary =
+    models.find((m) => m.id === model) ??
+    models.find((m) => m.id === "kova-argon-4.6") ??
+    models[0];
+  const current = primary.id + ":" + (efforts.find((e) => e.id === mode)?.id ?? "instant");
+  const options = models.flatMap((m) =>
+    efforts.map((e) => ({
+      id: m.id + ":" + e.id,
+      label: m.label.replace(/^Kova /u, "") + " " + e.label,
     })),
   );
+  const compare = options.find((o) => o.id === alternate && o.id !== current);
+  const target = models.find((m) => m.id === candidate) ?? primary;
+  const [modelList, setModelList] = useState(false);
+  useEffect(() => {
+    if (alternate && !compare) setAlternate("");
+  }, [compare, alternate]);
+  function openMenu(next: boolean) {
+    if (next) {
+      chooseModel(compare?.id.split(":")[0] ?? primary.id);
+      setModelList(false);
+    }
+    setMenu(next);
+  }
   function useTemplate(t: Template | string) {
     show(null);
     setFields({});
@@ -138,6 +139,9 @@ export function Dock({
     show(null);
   }
   async function compareNow() {
+    if (!compare) return;
+    const configs = [current, compare.id];
+    setResultsFor(configs);
     const next = new AbortController();
     controller.current = next;
     run(true);
@@ -197,10 +201,6 @@ export function Dock({
         toast.error("Compare supports plain text without a selected tool, Kova or skill.");
         return true;
       }
-      if (configs[0] === configs[1]) {
-        toast.error("Select different configurations.");
-        return true;
-      }
       if (!busy && !running && value.trim()) void compareNow();
       return true;
     },
@@ -223,7 +223,7 @@ export function Dock({
             </small>
           </div>
           <div className="kw-split">
-            {configs.map((config, i) => (
+            {resultsFor.map((config, i) => (
               <section key={config}>
                 <h3>{options.find((o) => o.id === config)?.label}</h3>
                 <p>
@@ -239,7 +239,7 @@ export function Dock({
                     type="button"
                     onClick={() => {
                       change(results[i]);
-                      toggle(false);
+                      setAlternate("");
                       close();
                     }}
                   >
@@ -250,41 +250,6 @@ export function Dock({
             ))}
           </div>
         </Panel>
-      )}
-      {editing && (
-        <div className="kw-fields">
-          {editing.body.split(/(\{\{[\w -]+\}\})/gu).map((part, i) =>
-            i % 2 ? (
-              <input
-                key={i}
-                autoFocus={i === 1}
-                placeholder={part.slice(2, -2)}
-                aria-label={part.slice(2, -2)}
-                value={fields[part.slice(2, -2)] ?? ""}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    send();
-                  }
-                }}
-                onChange={(e) => {
-                  const next = { ...fields, [part.slice(2, -2)]: e.target.value };
-                  setFields(next);
-                  change(fill(editing.body, next));
-                }}
-              />
-            ) : (
-              part
-            ),
-          )}
-          <button
-            type="button"
-            aria-label="Finish editing fields"
-            onClick={() => choose(undefined)}
-          >
-            <X />
-          </button>
-        </div>
       )}
       {mention &&
         desk.agents
@@ -306,62 +271,7 @@ export function Dock({
             .join(", ") || "text only"}
         </small>
       )}
-      {compare && (
-        <>
-          <div className="kw-pair">
-            {configs.map((config, i) => (
-              <select
-                key={i}
-                aria-label={"Configuration " + (i + 1)}
-                value={config}
-                onChange={(e) => setConfigs(configs.map((c, j) => (i === j ? e.target.value : c)))}
-              >
-                {options.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            ))}
-          </div>
-          <small>Two separate requests count toward usage. Text only.</small>
-        </>
-      )}
-      {details && (
-        <div className="kw-usage">
-          {sections.map((s) => (
-            <span key={s.name}>
-              {s.name} · {s.count || "—"}
-            </span>
-          ))}
-          <small>
-            {usage.input
-              ? "Last provider input · " + usage.input.toLocaleString() + " tokens"
-              : "Estimate for visible text. System usage appears after a reply."}
-          </small>
-        </div>
-      )}
-      <div className="kw-bar">
-        <button
-          type="button"
-          className="kw-meter"
-          aria-expanded={details}
-          onClick={() => reveal(!details)}
-          data-risk={percent >= 90 ? "high" : percent >= 75 ? "medium" : "low"}
-        >
-          <span className="kw-track">
-            {sections.map((s) => (
-              <i
-                key={s.name}
-                title={s.name + " · " + s.count}
-                style={{ width: s.count / 1280 + "%", minWidth: s.count ? 3 : 0 }}
-              />
-            ))}
-          </span>
-          <span>
-            ≈ {total.toLocaleString()} / 128,000<span className="kw-units"> tokens</span>
-          </span>
-        </button>
+      <div className="kw-bar kw-actions" role="group" aria-label="Chat tools">
         <button
           type="button"
           aria-label="Saved prompts"
@@ -369,6 +279,7 @@ export function Dock({
           onClick={() => show("templates")}
         >
           <BookOpen />
+          <span>Prompts</span>
         </button>
         <button
           type="button"
@@ -377,18 +288,145 @@ export function Dock({
           onClick={() => show("agents")}
         >
           <Bot />
+          <span>Agents</span>
         </button>
-        <button
-          type="button"
-          aria-label="Compare"
-          title="Compare"
-          aria-pressed={compare}
-          onClick={() => toggle(!compare)}
-        >
-          <Columns2 />
-          <span className="kw-units">Compare</span>
-        </button>
+        <Popover open={menu} onOpenChange={openMenu}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label="Compare"
+              aria-pressed={!!compare}
+              title={compare ? "Compare with " + compare.label : "Compare responses"}
+            >
+              <Columns2 />
+              <span>{compare ? "vs. " + compare.label : "Compare"}</span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            onCloseAutoFocus={(event) => {
+              // The exit animation can finish after focus has moved into a different menu.
+              if (document.activeElement && document.activeElement !== document.body)
+                event.preventDefault();
+            }}
+            align="end"
+            side="top"
+            sideOffset={6}
+            className="kw kw-compare-menu"
+            aria-label="Compare with"
+          >
+            {modelList ? (
+              <>
+                <button type="button" onClick={() => setModelList(false)}>
+                  <ChevronLeft />
+                  Models
+                </button>
+                {models.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={m.id === target.id}
+                    onClick={() => {
+                      chooseModel(m.id);
+                      setModelList(false);
+                    }}
+                  >
+                    {m.label.replace(/^Kova /u, "")}
+                    {m.id === target.id && <Check />}
+                  </button>
+                ))}
+              </>
+            ) : (
+              <>
+                <div className="kw-compare-title">Compare with</div>
+                {models.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label="Change comparison model"
+                    onClick={() => setModelList(true)}
+                  >
+                    {target.label.replace(/^Kova /u, "")} <ChevronRight />
+                  </button>
+                )}
+                <div className="kw-efforts">
+                  {efforts.map((e) => {
+                    const id = target.id + ":" + e.id;
+                    return (
+                      <button
+                        type="button"
+                        key={id}
+                        disabled={id === current}
+                        aria-label={e.label}
+                        aria-pressed={id === compare?.id}
+                        onClick={() => {
+                          setAlternate(id);
+                          setMenu(false);
+                        }}
+                      >
+                        {e.label}
+                        {id === current ? (
+                          <small>In use</small>
+                        ) : id === compare?.id ? (
+                          <Check />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+                <small>Comparing uses two text requests.</small>
+              </>
+            )}
+          </PopoverContent>
+        </Popover>
+        {compare && (
+          <button
+            className="kw-dismiss"
+            type="button"
+            aria-label="Stop comparing"
+            onClick={() => setAlternate("")}
+          >
+            <X />
+          </button>
+        )}
       </div>
+      {editing && (
+        <div className="kw-fields" role="group" aria-label={editing.name}>
+          <div className="kw-variables">
+            {blanks(editing.body).map((name, i) => (
+              <label key={name}>
+                <span>{name.replaceAll("_", " ")}</span>
+                <input
+                  autoFocus={i === 0}
+                  aria-label={name}
+                  value={Object.hasOwn(fields, name) ? fields[name] : ""}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      choose(undefined);
+                    }
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      send();
+                    }
+                  }}
+                  onChange={(e) => {
+                    const next = { ...fields, [name]: e.target.value };
+                    setFields(next);
+                    change(fill(editing.body, next));
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="kw-dismiss"
+            aria-label="Finish editing fields"
+            onClick={() => choose(undefined)}
+          >
+            <X />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

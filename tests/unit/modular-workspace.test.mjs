@@ -106,3 +106,24 @@ test("outgoing payload strips excluded messages before building summaries and is
     delete globalThis.localStorage;
   }
 });
+
+test("legacy chat tags resolve to one label without changing another account", async () => {
+  const { readDesk } = await import("../../src/components/workspace/store.ts");
+  const earlier = { name: "draft", color: "#aaa" };
+  const recent = { name: "ready", color: "#333" };
+  globalThis.window = {};
+  globalThis.localStorage = {
+    getItem: (key) =>
+      JSON.stringify({
+        tags: { chat: key.endsWith(":legacy") ? [earlier, recent] : earlier, empty: [] },
+      }),
+  };
+  try {
+    assert.deepEqual(readDesk("legacy").tags, { chat: recent });
+    assert.deepEqual(readDesk("normal").tags, { chat: earlier });
+    assert.equal(filterTags("tag:draft")([readDesk("legacy").tags.chat]), false);
+  } finally {
+    delete globalThis.window;
+    delete globalThis.localStorage;
+  }
+});

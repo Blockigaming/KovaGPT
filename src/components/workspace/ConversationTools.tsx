@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, type ReactNode } from "react";
-import { Eye, EyeOff, MessageSquare, Network, Minus, Plus } from "lucide-react";
+import { Network, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { Conversation, Message } from "@/lib/chat-store";
 import { Panel } from "./Panel";
@@ -19,8 +19,7 @@ export function ContextTurn({
   children: ReactNode;
 }) {
   const [d, save] = useDesk(owner);
-  const ids = d.excluded[active.id] ?? [],
-    off = ids.includes(message.id);
+  const off = d.excluded[active.id]?.includes(message.id);
 
   const [selection, pick] = useState<{ text: string; start: number; x: number; y: number }>();
   const [thread, setThread] = useState<Anchor>();
@@ -28,12 +27,9 @@ export function ContextTurn({
   const threads = active.temporary
     ? local
     : (d.threads[active.id] ?? []).filter((t) => t.message === message.id);
-  const [question, ask] = useState(""),
-    [busy, working] = useState(false),
-    [answer, update] = useState("");
-  const ref = useRef<HTMLDivElement>(null),
-    abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
+  const ref = useRef<HTMLDivElement>(null);
+  const match =
+    selection && threads.find((t) => t.start === selection.start && t.text === selection.text);
   useEffect(() => {
     if (message.role !== "assistant") return;
     function inspect() {
@@ -62,19 +58,81 @@ export function ContextTurn({
     document.addEventListener("selectionchange", inspect);
     return () => document.removeEventListener("selectionchange", inspect);
   }, [message.role]);
+  return (
+    <div className="kw-turn" data-role={message.role} data-excluded={off}>
+      <div ref={ref}>{children}</div>
+      {selection && (
+        <div className="kw kw-turn-actions">
+          <button
+            type="button"
+            className="kw-ask"
+            style={{ top: selection.y, left: selection.x }}
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setThread(
+                match ?? {
+                  message: message.id,
+                  id: crypto.randomUUID(),
+                  text: selection.text,
+                  start: selection.start,
+                  replies: [],
+                },
+              );
+              window.getSelection()?.removeAllRanges();
+              pick(undefined);
+            }}
+          >
+            {match ? "Open follow-up" : "Ask about this"}
+          </button>
+        </div>
+      )}
+      {thread && (
+        <ThreadDrawer
+          key={thread.id}
+          owner={owner}
+          active={active}
+          initial={thread}
+          close={() => setThread(undefined)}
+          persist={(t) => {
+            if (active.temporary) setLocal((prev) => [...prev.filter((x) => x.id !== t.id), t]);
+            else
+              save({
+                threads: {
+                  ...d.threads,
+                  [active.id]: [...(d.threads[active.id] ?? []).filter((r) => r.id !== t.id), t],
+                },
+              });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+function ThreadDrawer({
+  owner,
+  active,
+  initial,
+  close,
+  persist: storeThread,
+}: {
+  owner: string;
+  active: Conversation;
+  initial: Anchor;
+  close: () => void;
+  persist: (t: Anchor) => void;
+}) {
+  const [thread, setThread] = useState(initial);
+  const [question, ask] = useState(""),
+    [busy, working] = useState(false),
+    [answer, update] = useState("");
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
   function persist(t: Anchor) {
     setThread(t);
-    if (active.temporary) setLocal((prev) => [...prev.filter((x) => x.id !== t.id), t]);
-    else
-      save({
-        threads: {
-          ...d.threads,
-          [active.id]: [...(d.threads[active.id] ?? []).filter((r) => r.id !== t.id), t],
-        },
-      });
+    storeThread(t);
   }
   async function follow() {
-    if (!thread || busy || !question.trim()) return;
+    if (busy || !question.trim()) return;
     const prompt = question.trim(),
       controller = new AbortController();
     abort.current = controller;
@@ -110,105 +168,39 @@ export function ContextTurn({
     }
   }
   return (
-    <div className="kw-turn" data-role={message.role} data-excluded={off}>
-      <div ref={ref}>{children}</div>
-      <div className="kw kw-turn-actions">
+    <Panel
+      title="Follow-up"
+      styleName="kw-drawer"
+      close={() => {
+        abort.current?.abort();
+        close();
+      }}
+    >
+      <blockquote>{thread.text}</blockquote>
+      {thread.replies.map((r, i) => (
+        <p className={"kw-" + r.role} key={i}>
+          {r.content}
+        </p>
+      ))}
+      {busy && <p aria-live="polite">{answer || "Thinking…"}</p>}
+      <textarea
+        aria-label="Ask about this passage"
+        placeholder="Ask about this passage"
+        value={question}
+        onChange={(e) => ask(e.target.value)}
+      />
+      <div className="kw-bar">
+        <small>Only this passage and side thread go to Kova.</small>
         <button
           type="button"
-          title={off ? "Include in context" : "Exclude from context"}
-          aria-label={(off ? "Include in context" : "Exclude from context") + " · " + message.role}
-          aria-pressed={!off}
-          onClick={() =>
-            save({
-              excluded: {
-                ...d.excluded,
-                [active.id]: off ? ids.filter((id) => id !== message.id) : [...ids, message.id],
-              },
-            })
-          }
+          className="kw-primary"
+          disabled={busy || !question.trim()}
+          onClick={follow}
         >
-          {off ? (
-            <>
-              <EyeOff />
-              Excluded
-            </>
-          ) : (
-            <Eye />
-          )}
+          Ask
         </button>
-        {threads.map((t) => (
-          <button
-            type="button"
-            key={t.id}
-            title={t.text}
-            onClick={() => {
-              ask("");
-              setThread(t);
-            }}
-          >
-            <MessageSquare />
-            {t.text.slice(0, 26)}
-          </button>
-        ))}
-        {selection && (
-          <button
-            type="button"
-            className="kw-ask"
-            style={{ top: selection.y, left: selection.x }}
-            onPointerDown={(e) => e.preventDefault()}
-            onClick={() => {
-              ask("");
-              persist({
-                message: message.id,
-                id: crypto.randomUUID(),
-                text: selection.text,
-                start: selection.start,
-                replies: [],
-              });
-              window.getSelection()?.removeAllRanges();
-              pick(undefined);
-            }}
-          >
-            Ask about this
-          </button>
-        )}
       </div>
-      {thread && (
-        <Panel
-          title="Side thread"
-          styleName="kw-drawer"
-          close={() => {
-            abort.current?.abort();
-            setThread(undefined);
-          }}
-        >
-          <blockquote>{thread.text}</blockquote>
-          {thread.replies.map((r, i) => (
-            <p className={"kw-" + r.role} key={i}>
-              {r.content}
-            </p>
-          ))}
-          {busy && <p aria-live="polite">{answer || "Thinking…"}</p>}
-          <textarea
-            aria-label="Ask about this passage"
-            placeholder="Ask about this passage"
-            value={question}
-            onChange={(e) => ask(e.target.value)}
-          />
-          <div className="kw-bar">
-            <small>Only this passage and side thread go to Kova.</small>
-            <button
-              type="button"
-              className="kw-primary"
-              disabled={busy || !question.trim()}
-              onClick={follow}
-            >
-              Ask
-            </button>
-          </div>
-        </Panel>
-      )}
-    </div>
+    </Panel>
   );
 }
 type Card = { chat: Conversation; message: Message; x: number; y: number; parent?: Card };
@@ -278,6 +270,12 @@ export function Canvas({
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
   const { cards, width, height } = open ? graph(chats, active) : { cards: [], width: 0, height: 0 };
+  const [view, setView] = useState<"map" | "context" | "follow">("map");
+  const [savedThread, setSavedThread] = useState<Anchor>();
+  const excluded = d.excluded[active.id] ?? [];
+  const saved = (active.temporary ? [] : (d.threads[active.id] ?? [])).filter(
+    (t) => t.replies.length && active.messages.some((m) => m.id === t.message),
+  );
   const pair = cards.filter((c) => selected.includes(c.message.id));
   const merged = d.merges.filter((m) =>
     m.sources.every((id) => cards.some((c) => c.message.id === id)),
@@ -322,6 +320,8 @@ export function Canvas({
   function close() {
     abort.current?.abort();
     show(false);
+    setView("map");
+    setSavedThread(undefined);
     pick([]);
     report("");
   }
@@ -336,152 +336,254 @@ export function Canvas({
       >
         <Network />
       </button>
-      {open && (
-        <Panel title="Conversation canvas" styleName="kw-wide" close={close}>
-          <div className="kw-bar">
+      {open && savedThread && (
+        <ThreadDrawer
+          key={savedThread.id}
+          owner={owner}
+          active={active}
+          initial={savedThread}
+          close={() => setSavedThread(undefined)}
+          persist={(t) =>
+            save({
+              threads: {
+                ...d.threads,
+                [active.id]: (d.threads[active.id] ?? []).map((entry) =>
+                  entry.id === t.id ? t : entry,
+                ),
+              },
+            })
+          }
+        />
+      )}
+      {open && !savedThread && (
+        <Panel
+          title="Conversation canvas"
+          styleName={view === "map" ? "kw-wide kw-graph" : "kw-graph"}
+          close={close}
+        >
+          <div className="kw-tabs" role="group" aria-label="Canvas view">
+            <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")}>
+              Map
+            </button>
             <button
               type="button"
-              aria-label="Zoom out"
-              onClick={() => scale(Math.max(0.4, zoom - 0.2))}
+              aria-pressed={view === "context"}
+              onClick={() => setView("context")}
             >
-              <Minus />
+              Context
             </button>
-            <button type="button" onClick={() => scale(1)}>
-              {Math.round(zoom * 100)}%
-            </button>
-            <button
-              type="button"
-              aria-label="Zoom in"
-              onClick={() => scale(Math.min(2, zoom + 0.2))}
-            >
-              <Plus />
-            </button>
-            <button
-              type="button"
-              className="kw-primary"
-              disabled={
-                pending ||
-                active.temporary ||
-                pair.length !== 2 ||
-                pair[0].chat.id === pair[1].chat.id
-              }
-              onClick={synthesize}
-            >
-              {pending ? "Merging…" : "Merge branches"}
-            </button>
-          </div>
-          <small>
-            {error ||
-              (active.temporary
-                ? "Merging is available in saved chats."
-                : "Select two paths. Merge sends both cards to Kova and saves the result here.")}
-          </small>
-          <div className="kw-board">
-            <div style={{ width: width * zoom, height: fullHeight * zoom }}>
-              <div
-                style={{
-                  width,
-                  height: fullHeight,
-                  position: "relative",
-                  transform: "scale(" + zoom + ")",
-                  transformOrigin: "top left",
-                }}
+            {saved.length > 0 && (
+              <button
+                type="button"
+                aria-pressed={view === "follow"}
+                onClick={() => setView("follow")}
               >
-                <svg width={width} height={fullHeight} aria-hidden="true">
-                  {cards.map(
-                    ({ message, parent, x, y }) =>
-                      parent && (
-                        <path
-                          key={message.id}
-                          d={`M${parent.x + 120} ${parent.y + 142} C${parent.x + 120} ${y},${x + 120} ${y - 28},${x + 120} ${y}`}
-                          stroke="currentColor"
-                          opacity=".45"
-                          fill="none"
-                          strokeWidth="2"
-                        />
-                      ),
-                  )}
-                  {merged.flatMap((m, i) =>
-                    m.sources.map((id) => {
-                      const c = cards.find((c) => c.message.id === id)!;
-                      return (
-                        <path
-                          key={m.id + id}
-                          d={`M${c.x + 120} ${c.y + 142} L${width / 2} ${height + i * 170}`}
-                          stroke="currentColor"
-                          strokeDasharray="6 4"
-                          fill="none"
-                        />
-                      );
-                    }),
-                  )}
-                </svg>
-                {cards.map(({ chat, message: m, x, y }) => {
-                  const disabled = d.excluded[chat.id]?.includes(m.id);
+                Follow-ups
+              </button>
+            )}
+          </div>
+          {view === "context" ? (
+            <>
+              <p className="kw-description">
+                Choose which messages Kova can use in future replies.
+              </p>
+              <div className="kw-context-list">
+                {active.messages.map((m) => {
+                  const included = !excluded.includes(m.id);
                   return (
-                    <article
+                    <button
+                      type="button"
                       key={m.id}
-                      style={{ left: x, top: y }}
-                      data-chosen={selected.includes(m.id)}
+                      role="switch"
+                      aria-checked={included}
+                      aria-label={
+                        (m.role === "assistant" ? "Kova" : "You") +
+                        " · " +
+                        (m.content || "Attachment")
+                      }
+                      onClick={() => {
+                        if (
+                          save({
+                            excluded: {
+                              ...d.excluded,
+                              [active.id]: included
+                                ? [...excluded, m.id]
+                                : excluded.filter((id) => id !== m.id),
+                            },
+                          })
+                        )
+                          pick((prev) => prev.filter((id) => id !== m.id));
+                      }}
                     >
-                      <button
-                        type="button"
-                        title={m.content}
-                        disabled={disabled}
-                        aria-pressed={selected.includes(m.id)}
-                        onClick={() =>
-                          pick(
-                            selected.includes(m.id)
-                              ? selected.filter((id) => id !== m.id)
-                              : [...selected.slice(-1), m.id],
-                          )
-                        }
-                      >
-                        <b>
-                          {m.role === "assistant" ? "Kova" : "You"}
-                          {disabled ? " · excluded" : ""}
-                        </b>
+                      <span>
+                        <b>{m.role === "assistant" ? "Kova" : "You"}</b>
                         <span>{m.content || "Attachment"}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigate(chat.id);
-                          close();
-                        }}
-                      >
-                        {chat.title} ↗
-                      </button>
-                    </article>
+                      </span>
+                      <i aria-hidden="true" />
+                    </button>
                   );
                 })}
-                {merged.map((m, i) => (
-                  <article key={m.id} style={{ top: height + i * 170, left: width / 2 - 120 }}>
-                    <button
-                      type="button"
-                      title={m.text}
-                      onClick={() => {
-                        merge(m.text);
-                        close();
-                      }}
-                    >
-                      <b>Merged insights</b>
-                      <span>{m.text}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        merge(m.text);
-                        close();
-                      }}
-                    >
-                      Add to draft
-                    </button>
-                  </article>
-                ))}
               </div>
+            </>
+          ) : view === "follow" ? (
+            <div className="kw-context-list">
+              {saved.map((t) => (
+                <button type="button" key={t.id} onClick={() => setSavedThread(t)}>
+                  <span>
+                    <b>{t.text}</b>
+                    <span>{t.replies[0].content}</span>
+                  </span>
+                </button>
+              ))}
             </div>
-          </div>
+          ) : (
+            <>
+              <div className="kw-bar">
+                <button
+                  type="button"
+                  aria-label="Zoom out"
+                  onClick={() => scale(Math.max(0.4, zoom - 0.2))}
+                >
+                  <Minus />
+                </button>
+                <button type="button" onClick={() => scale(1)}>
+                  {Math.round(zoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  aria-label="Zoom in"
+                  onClick={() => scale(Math.min(2, zoom + 0.2))}
+                >
+                  <Plus />
+                </button>
+                <button
+                  type="button"
+                  className="kw-primary"
+                  disabled={
+                    pending ||
+                    active.temporary ||
+                    pair.length !== 2 ||
+                    pair[0].chat.id === pair[1].chat.id
+                  }
+                  onClick={synthesize}
+                >
+                  {pending ? "Merging…" : "Merge branches"}
+                </button>
+              </div>
+              <small>
+                {error ||
+                  (active.temporary
+                    ? "Merging is available in saved chats."
+                    : "Select a card from each branch to merge their ideas.")}
+              </small>
+              <div className="kw-board">
+                <div style={{ width: width * zoom, height: fullHeight * zoom }}>
+                  <div
+                    style={{
+                      width,
+                      height: fullHeight,
+                      position: "relative",
+                      transform: "scale(" + zoom + ")",
+                      transformOrigin: "top left",
+                    }}
+                  >
+                    <svg width={width} height={fullHeight} aria-hidden="true">
+                      {cards.map(
+                        ({ message, parent, x, y }) =>
+                          parent && (
+                            <path
+                              key={message.id}
+                              d={`M${parent.x + 120} ${parent.y + 142} C${parent.x + 120} ${y},${x + 120} ${y - 28},${x + 120} ${y}`}
+                              stroke="currentColor"
+                              opacity=".45"
+                              fill="none"
+                              strokeWidth="2"
+                            />
+                          ),
+                      )}
+                      {merged.flatMap((m, i) =>
+                        m.sources.map((id) => {
+                          const c = cards.find((c) => c.message.id === id)!;
+                          return (
+                            <path
+                              key={m.id + id}
+                              d={`M${c.x + 120} ${c.y + 142} L${width / 2} ${height + i * 170}`}
+                              stroke="currentColor"
+                              strokeDasharray="6 4"
+                              fill="none"
+                            />
+                          );
+                        }),
+                      )}
+                    </svg>
+                    {cards.map(({ chat, message: m, x, y }) => {
+                      const disabled = d.excluded[chat.id]?.includes(m.id);
+                      return (
+                        <article
+                          key={m.id}
+                          style={{ left: x, top: y }}
+                          data-chosen={selected.includes(m.id)}
+                        >
+                          <button
+                            type="button"
+                            title={m.content}
+                            disabled={disabled}
+                            aria-pressed={selected.includes(m.id)}
+                            onClick={() =>
+                              pick(
+                                selected.includes(m.id)
+                                  ? selected.filter((id) => id !== m.id)
+                                  : [...selected.slice(-1), m.id],
+                              )
+                            }
+                          >
+                            <b>
+                              {m.role === "assistant" ? "Kova" : "You"}
+                              {disabled ? " · excluded" : ""}
+                            </b>
+                            <span>{m.content || "Attachment"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigate(chat.id);
+                              close();
+                            }}
+                          >
+                            {chat.title} ↗
+                          </button>
+                        </article>
+                      );
+                    })}
+                    {merged.map((m, i) => (
+                      <article key={m.id} style={{ top: height + i * 170, left: width / 2 - 120 }}>
+                        <button
+                          type="button"
+                          title={m.text}
+                          onClick={() => {
+                            merge(m.text);
+                            close();
+                          }}
+                        >
+                          <b>Merged insights</b>
+                          <span>{m.text}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            merge(m.text);
+                            close();
+                          }}
+                        >
+                          Add to draft
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
         </Panel>
       )}
     </>

@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { Paperclip, Pencil, Search, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Panel } from "./Panel";
 import { validAgent, type Persona, type Template } from "./model";
 import { useDesk } from "./store";
+import "./studio.css";
 const fresh: Persona = {
   name: "",
   instructions: "",
@@ -33,6 +35,7 @@ export function Studio({
     .filter((x) => match(x.category + " " + x.name + " " + x.body))
     .sort((x, y) => x.category.localeCompare(y.category));
   const others = desk.agents.filter((x) => x.name.toLowerCase() !== a.name.toLowerCase());
+  const matches = desk.agents.filter((x) => match(x.name));
   async function file(f: File | undefined, importing = false) {
     if (!f) return;
     try {
@@ -75,41 +78,70 @@ export function Studio({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <Panel title={agents ? "Agent studio" : "Saved prompts"} close={close}>
-      <small>Saved in this browser for your account</small>
-      <input
-        type="search"
-        aria-label="Find saved items"
-        value={query}
-        onChange={(e) => search(e.target.value)}
-        placeholder={agents ? "Search agents" : "Search prompts or categories"}
-      />
-      <div className="kw-list">
-        {agents
-          ? desk.agents
-              .filter((x) => match(x.name))
-              .map((x) => (
-                <div key={x.name}>
-                  <button type="button" onClick={() => use("@" + x.name + " ")}>
-                    @{x.name}
-                  </button>
-                  <button type="button" onClick={() => edit(x)}>
-                    Edit
-                  </button>
-                </div>
-              ))
-          : list.map((x) => (
-              <div key={x.id}>
-                <button type="button" onClick={() => use(x)}>
-                  {x.name}
-                  <small>{x.category}</small>
-                </button>
-                <button type="button" onClick={() => change(x)}>
-                  Edit
-                </button>
-              </div>
-            ))}
+    <Panel title={agents ? "Agent studio" : "Saved prompts"} close={close} styleName="kw-studio">
+      <div className="kw-studio-info">
+        <small>Saved in this browser for your account</small>
+        {agents && (
+          <label className="kw-studio-upload">
+            <Upload aria-hidden="true" />
+            Import agent
+            <input
+              type="file"
+              accept=".json"
+              onChange={(e) => void file(e.target.files?.[0], true)}
+            />
+          </label>
+        )}
       </div>
+      {Boolean(agents ? desk.agents.length : desk.templates.length) && (
+        <div className="kw-studio-library">
+          <div className="kw-studio-search">
+            <Search aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Find saved items"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+              placeholder={agents ? "Search agents" : "Search prompts or categories"}
+            />
+          </div>
+          <div className="kw-list">
+            {!(agents ? matches.length : list.length) && <small role="status">No matches</small>}
+            {agents
+              ? matches.map((x) => (
+                  <div key={x.name}>
+                    <button type="button" onClick={() => use("@" + x.name + " ")}>
+                      @{x.name}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Edit"
+                      title={"Edit @" + x.name}
+                      onClick={() => edit(x)}
+                    >
+                      <Pencil aria-hidden="true" />
+                    </button>
+                  </div>
+                ))
+              : list.map((x) => (
+                  <div key={x.id}>
+                    <button type="button" onClick={() => use(x)}>
+                      <span>{x.name}</span>
+                      <small>{x.category}</small>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Edit"
+                      title={"Edit " + x.name}
+                      onClick={() => change(x)}
+                    >
+                      <Pencil aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+          </div>
+        </div>
+      )}
       {agents ? (
         <form
           onSubmit={(e) => {
@@ -151,25 +183,29 @@ export function Studio({
               placeholder="Summary, findings, next steps"
             />
           </label>
-          <div className="kw-bar">
-            {(["web", "code", "files"] as const).map((key, i) => (
-              <label key={key}>
-                <input
-                  type="checkbox"
-                  checked={a[key]}
-                  onChange={(e) => edit({ ...a, [key]: e.target.checked })}
-                />
-                {["Web search", "Code execution", "Read files"][i]}
-              </label>
-            ))}
-          </div>
+          <fieldset className="kw-studio-access">
+            <legend>Permissions</legend>
+            <div>
+              {(["web", "code", "files"] as const).map((key, i) => (
+                <label key={key}>
+                  <input
+                    type="checkbox"
+                    checked={a[key]}
+                    onChange={(e) => edit({ ...a, [key]: e.target.checked })}
+                  />
+                  {["Web search", "Code execution", "Read files"][i]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <small>
             Plan limits apply. Invoking an agent sends its instructions and enabled references to
             Kova. Connected apps are off.
           </small>
           {a.files && (
-            <>
-              <label>
+            <div className="kw-studio-reference">
+              <label className="kw-studio-upload">
+                <Paperclip aria-hidden="true" />
                 Reference file
                 <input
                   type="file"
@@ -179,22 +215,18 @@ export function Studio({
               </label>
               <textarea
                 aria-label="Reference knowledge"
+                placeholder="Attach a text file or paste reference material"
                 value={a.knowledge}
                 maxLength={16000}
                 onChange={(e) => edit({ ...a, knowledge: e.target.value })}
               />
-            </>
+            </div>
           )}
-          <div className="kw-bar">
-            <button className="kw-primary" disabled={!validAgent(a)} type="submit">
-              {others.length === desk.agents.length ? "Save agent" : "Update agent"}
-            </button>
-            <button type="button" disabled={!validAgent(a)} onClick={share}>
-              Export without files
-            </button>
+          <div className="kw-studio-actions">
             {others.length < desk.agents.length && (
               <button
                 type="button"
+                className="kw-studio-delete"
                 onClick={() => {
                   if (save({ agents: others })) edit(fresh);
                 }}
@@ -202,15 +234,15 @@ export function Studio({
                 Delete
               </button>
             )}
+            {validAgent(a) && (
+              <button type="button" onClick={share}>
+                Export without files
+              </button>
+            )}
+            <button className="kw-primary" disabled={!validAgent(a)} type="submit">
+              {others.length === desk.agents.length ? "Save agent" : "Update agent"}
+            </button>
           </div>
-          <label>
-            Import agent
-            <input
-              type="file"
-              accept=".json"
-              onChange={(e) => void file(e.target.files?.[0], true)}
-            />
-          </label>
         </form>
       ) : (
         <form
@@ -230,24 +262,28 @@ export function Studio({
               change(blank);
           }}
         >
-          <label>
-            Prompt name
-            <input
-              required
-              maxLength={64}
-              value={t.name}
-              onChange={(e) => change({ ...t, name: e.target.value })}
-            />
-          </label>
-          <label>
-            Category
-            <input
-              required
-              maxLength={48}
-              value={t.category}
-              onChange={(e) => change({ ...t, category: e.target.value })}
-            />
-          </label>
+          <div className="kw-studio-names">
+            <label>
+              Prompt name
+              <input
+                required
+                maxLength={64}
+                placeholder="Release notes"
+                value={t.name}
+                onChange={(e) => change({ ...t, name: e.target.value })}
+              />
+            </label>
+            <label>
+              Category
+              <input
+                required
+                maxLength={48}
+                placeholder="Product"
+                value={t.category}
+                onChange={(e) => change({ ...t, category: e.target.value })}
+              />
+            </label>
+          </div>
           <label>
             Template
             <textarea
@@ -258,13 +294,11 @@ export function Studio({
               onChange={(e) => change({ ...t, body: e.target.value })}
             />
           </label>
-          <div className="kw-bar">
-            <button type="submit" className="kw-primary">
-              {t.id ? "Update prompt" : "Save prompt"}
-            </button>
+          <div className="kw-studio-actions">
             {t.id && (
               <button
                 type="button"
+                className="kw-studio-delete"
                 onClick={() => {
                   if (save({ templates: desk.templates.filter((x) => x.id !== t.id) }))
                     change(blank);
@@ -273,6 +307,13 @@ export function Studio({
                 Delete
               </button>
             )}
+            <button
+              type="submit"
+              disabled={!t.name.trim() || !t.category.trim() || !t.body.trim()}
+              className="kw-primary"
+            >
+              {t.id ? "Update prompt" : "Save prompt"}
+            </button>
           </div>
         </form>
       )}

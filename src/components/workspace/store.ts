@@ -12,6 +12,12 @@ export function readDesk(owner?: string | null): Desk {
     const hit = cache.get(key);
     if (hit && hit.raw === raw) return hit.value;
     const value = raw ? { ...empty(), ...JSON.parse(raw) } : empty();
+    // Older previews stored an array per chat. Retain the most recently applied label.
+    for (const [id, entry] of Object.entries(value.tags ?? {})) {
+      if (!Array.isArray(entry)) continue;
+      if (entry.length) value.tags[id] = entry.at(-1);
+      else delete value.tags[id];
+    }
     cache.set(key, { raw, value });
     return value;
   } catch {

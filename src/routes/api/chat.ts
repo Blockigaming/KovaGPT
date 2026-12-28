@@ -3491,7 +3491,6 @@ export const Route = createFileRoute("/api/chat")({
                     ),
                   ),
                 );
-                controller.enqueue(enc.encode(sseEvent({ kind: "context_usage" })));
                 if (webSources.length) {
                   controller.enqueue(enc.encode(sseEvent(responseSourcesDelta(webSources))));
                 }
@@ -3635,9 +3634,6 @@ export const Route = createFileRoute("/api/chat")({
                 "Content-Type": "text/event-stream",
                 "Cache-Control": "no-cache",
                 "X-Kova-Stream-Limit-Bytes": String(MAX_CHAT_STREAM_BYTES),
-                "X-Kova-System-Estimate": String(
-                  estimateProviderInput(finalBody.messages[0]).tokens,
-                ),
               },
             });
           } catch (e) {

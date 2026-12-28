@@ -2367,7 +2367,6 @@ function KovaGPT() {
         await consumeChatSse(resp.body, {
           signal: controller.signal,
           onEvent: transport.createHomeChatStreamReceiver({
-            response: resp,
             isCurrentRequest,
             receiveMemorySources,
             voiceRequest,
@@ -3226,6 +3225,7 @@ function KovaGPT() {
       <Suspense fallback={null}>
         {userKey && (
           <Canvas
+            key={userKey + ":" + active.id}
             owner={userKey}
             active={active}
             chats={conversations}

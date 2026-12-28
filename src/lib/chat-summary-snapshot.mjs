@@ -21,7 +21,6 @@ export function browserAddressReply(error) {
 
 // Only a live chat request needs the stream dispatcher.
 export function createHomeChatStreamReceiver({
-  response,
   isCurrentRequest,
   receiveMemorySources,
   voiceRequest,
@@ -41,22 +40,6 @@ export function createHomeChatStreamReceiver({
       throw new DOMException("A newer chat request replaced this one.", "AbortError");
     }
     const delta = parsed.choices?.[0]?.delta;
-    if (
-      response &&
-      typeof window !== "undefined" &&
-      (parsed.usage || delta?.kind === "context_usage")
-    ) {
-      window.dispatchEvent(
-        new CustomEvent("kova-context-usage", {
-          detail: {
-            owner: userKey,
-            chat: nextConvId,
-            system: Number(response.headers.get("X-Kova-System-Estimate")),
-            input: parsed.usage?.prompt_tokens ?? parsed.usage?.input_tokens ?? delta?.input,
-          },
-        }),
-      );
-    }
     receiveMemorySources(delta);
     if (
       delta?.kind === "voice_model_receipt" &&

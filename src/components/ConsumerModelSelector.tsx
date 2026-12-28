@@ -184,6 +184,11 @@ export function ConsumerModelSelector({
           </button>
         </PopoverTrigger>
         <PopoverContent
+          onCloseAutoFocus={(event) => {
+            // The exit animation can finish after focus has moved into a different menu.
+            if (document.activeElement && document.activeElement !== document.body)
+              event.preventDefault();
+          }}
           aria-labelledby={titleId}
           side="bottom"
           align="end"
