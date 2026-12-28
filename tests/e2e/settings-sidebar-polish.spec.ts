@@ -236,3 +236,38 @@ test("appearance sliders stay reachable on a narrow phone", async ({ page }, inf
     page.viewportSize()!.width + 1,
   );
 });
+
+test("the chat options menu stays beside its own button without covering it", async ({ page }) => {
+  await fixture(page, "light", true, true, "free", { accountHistory: true });
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  await revealSidebar(page);
+  const trigger = page.getByRole("button", {
+    name: "Options for Composer review chat",
+    exact: true,
+  });
+  if (page.viewportSize()!.width >= 1024) await trigger.hover();
+  await trigger.click();
+  const menu = page.locator(".kova-sidebar-chat-menu");
+  await expect(menu.getByRole("menuitem", { name: "Rename", exact: true })).toBeVisible();
+  await expect
+    .poll(async () => {
+      const t = await trigger.boundingBox();
+      const m = await menu.boundingBox();
+      if (!t || !m) return Infinity;
+      const side = await menu.getAttribute("data-side");
+      const gap =
+        side === "top"
+          ? t.y - m.y - m.height
+          : side === "bottom"
+            ? m.y - t.y - t.height
+            : side === "left"
+              ? t.x - m.x - m.width
+              : m.x - t.x - t.width;
+      return Math.abs(gap - 3);
+    })
+    .toBeLessThanOrEqual(1);
+  await expect(menu).toBeInViewport({ ratio: 0.99 });
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+});
