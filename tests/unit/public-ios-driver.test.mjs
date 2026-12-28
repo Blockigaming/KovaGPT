@@ -27,7 +27,7 @@ for (const target of ["iPhone", "iPad"]) {
     await driver.pressPoint(point);
     assert.deepEqual(
       commands.map(([cmd]) => cmd),
-      ["POST /actions", "DELETE /actions"],
+      ["POST /actions", "POST /actions", "DELETE /actions"],
     );
     const move = { type: "pointerMove", duration: 0, origin: "viewport", ...point };
     assert.deepEqual(commands[0][1].actions, [
@@ -40,13 +40,18 @@ for (const target of ["iPhone", "iPad"]) {
           { type: "pointerDown", button: 0 },
           { type: "pause", duration: 90 },
           { type: "pointerUp", button: 0 },
-          { ...move, x: 314, duration: 50 },
-          { type: "pause", duration: 100 },
-          move,
         ],
       },
     ]);
-    assert.equal(commands[1][1], undefined);
+    assert.deepEqual(commands[1][1].actions, [
+      {
+        type: "pointer",
+        id: "finger",
+        parameters: { pointerType: "touch" },
+        actions: [move, { ...move, x: 314, duration: 50 }, { type: "pause", duration: 100 }, move],
+      },
+    ]);
+    assert.equal(commands[2][1], undefined);
     assert.equal(driver.fatalSession, undefined);
   });
 }
@@ -98,4 +103,22 @@ test("an ordinary Safari action error remains a test failure and resets input", 
     commands.map(([cmd]) => cmd),
     ["POST /actions", "DELETE /actions", "DELETE "],
   );
+});
+
+test("a stalled touch release never replays the gesture or resets a dead session", async () => {
+  let posts = 0;
+  const { driver, commands } = await fixture("iPhone", (cmd) => {
+    if (cmd === "POST /actions" && ++posts === 2)
+      throw new DOMException("Timed out", "TimeoutError");
+  });
+  await assert.rejects(driver.pressPoint({ x: 363, y: 28 }), /Timed out/);
+  assert.equal(driver.fatalSession.fatalSession, true);
+  await driver.close();
+  assert.deepEqual(
+    commands.map(([cmd]) => cmd),
+    ["POST /actions", "POST /actions"],
+  );
+  const steps = commands.flatMap(([, body]) => body.actions[0].actions);
+  assert.equal(steps.filter((step) => step.type === "pointerDown").length, 1);
+  assert.equal(steps.filter((step) => step.type === "pointerUp").length, 1);
 });
