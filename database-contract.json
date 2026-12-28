@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "marker": "20260803120000-v1",
-  "migrationCount": 236,
+  "migrationCount": 237,
   "sourceInventoryLimitations": "Literal policy and direct table SELECT/ALL statement order only; verify effective grants, conditional SQL, inherited privileges and RLS against the replayed database catalog.",
   "tables": [
     "account_audit_entries",
@@ -839,6 +839,7 @@
     "next_scheduled_task_occurrence",
     "next_task_occurrence",
     "next_task_occurrence",
+    "next_task_occurrence",
     "next_work_execution_dispatch",
     "next_work_execution_dispatch",
     "next_work_execution_dispatch",
@@ -1036,6 +1037,7 @@
     "site_principal_current",
     "start_developer_checkout",
     "task_daily_limit",
+    "task_repeat_allowed",
     "task_repeat_allowed",
     "task_runs_today",
     "team_verified_email",
@@ -4017,5 +4019,5 @@
     { "table": "public.writing_documents", "role": "authenticated", "granted": true },
     { "table": "public.writing_documents", "role": "service_role", "granted": true }
   ],
-  "sha256": "0a7347a63acf2835f1f052dd671697e58178c1efec477bfc90c98ae0f6787f96"
+  "sha256": "bade526a52f8e4716cd32b78fb769ce215d878a0a69981451ced82cf6c445274"
 }

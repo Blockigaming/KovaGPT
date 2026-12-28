@@ -769,10 +769,10 @@ function ScheduledTaskEditorBody({
                   </summary>
                   <p>
                     Intervals count elapsed minutes. Calendar schedules keep this local time. A
-                    missing spring clock time advances by the clock gap; a repeated autumn clock
-                    time uses the later occurrence. Monthly tasks use the original day, or the last
-                    day of a shorter month.
+                    missing spring clock time advances by the clock gap. A repeated autumn clock
+                    time uses the later occurrence.
                   </p>
+                  <p>Monthly tasks use the original day or the last day of a shorter month.</p>
                 </details>
               </>
             )}
