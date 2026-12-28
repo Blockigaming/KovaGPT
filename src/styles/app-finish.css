@@ -315,6 +315,10 @@
   border-radius: 0 0 22px 22px;
   background: var(--composer-tray-background);
 }
+/* Keep the resource row in place without painting through the gap under Attach. */
+.spec400-chat-input:has(.kova-composer-plus[aria-expanded="true"]) > .kova-composer-tray {
+  background: transparent;
+}
 .kova-composer-tray-action {
   display: inline-flex;
   align-items: center;

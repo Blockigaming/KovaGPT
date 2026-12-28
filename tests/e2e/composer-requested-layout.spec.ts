@@ -133,7 +133,10 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
     page.locator(".kova-composer-tray").getByRole("button", { name: /^(Context|Options)$/ }),
   ).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("requested-home.png"), animations: "disabled" });
+  const tray = page.locator(".kova-composer-tray");
+  const trayColor = await tray.evaluate((row) => getComputedStyle(row).backgroundColor);
   const menu = await openComposerAddMenu(page);
+  await expect(tray).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const mobile = page.viewportSize()!.width < 1024;
   const buttons = menu.locator(".kova-composer-quick-menu > button");
   await expect(buttons).toHaveCount(9);
@@ -171,6 +174,9 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   }
   await expect(menu.getByRole("button", { name: /set a goal/i })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("requested-menu.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(tray).toHaveCSS("background-color", trayColor);
 });
 
 test("requested: project and file pickers contain no sample records or plugin picker", async ({
