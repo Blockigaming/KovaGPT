@@ -199,7 +199,11 @@ export function ChatProjectDialog({
     };
     const messages = conversation.messages
       .filter((message) => message.role === "user" || message.role === "assistant")
-      .map(({ role, content }) => ({ role, content }));
+      .map(({ role, content, createdAt }) => ({
+        role,
+        content,
+        ...(createdAt !== undefined ? { createdAt } : {}),
+      }));
     if (!messages.some((message) => message.content.trim())) {
       setError("This chat has no text messages to add yet.");
       return;
