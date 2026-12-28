@@ -1,5 +1,7 @@
 import {
   TASK_REPEAT_LABEL,
+  minimumTaskMinutes,
+  taskRepeatLabel,
   TASK_REPEATS,
   taskRepeatAllowed,
 } from "@/lib/scheduled-task-policy.mjs";
@@ -61,7 +63,7 @@ export function AutomationBuilder({
     step === 0
       ? Boolean(title.trim() && instruction.trim())
       : Boolean(runAt) && taskRepeatAllowed(tier, repeat);
-  const summary = `${TASK_REPEAT_LABEL[repeat]}, starting ${runAt ? formatDisplayDateTime(runAt, timeFormat) : "when selected"}. KovaGPT will ${instruction.trim() || "perform the task"} and save the truthful result or failure in Task history.`;
+  const summary = `${taskRepeatLabel(repeat)}, starting ${runAt ? formatDisplayDateTime(runAt, timeFormat) : "when selected"}. KovaGPT will ${instruction.trim() || "perform the task"} and save the truthful result or failure in Task history.`;
   const reset = () => {
     setStep(0);
     setTitle("");
@@ -157,8 +159,14 @@ export function AutomationBuilder({
             <label className="block text-sm font-medium">
               Recurrence
               <Select
-                value={repeat}
-                onValueChange={(value) => setRepeat(value as AutomationDraft["repeat"])}
+                value={repeat.startsWith("minutes_") ? "custom" : repeat}
+                onValueChange={(value) =>
+                  setRepeat(
+                    value === "custom"
+                      ? `minutes_${minimumTaskMinutes(tier)}`
+                      : (value as AutomationDraft["repeat"]),
+                  )
+                }
               >
                 <SelectTrigger aria-label="Recurrence" className="mt-1.5 w-full">
                   <SelectValue />
@@ -175,9 +183,29 @@ export function AutomationBuilder({
                       {TASK_REPEAT_LABEL[value]}
                     </SelectItem>
                   ))}
+                  <SelectItem value="custom">Custom interval</SelectItem>
                 </SelectContent>
               </Select>
             </label>
+            {repeat.startsWith("minutes_") && (
+              <label className="block text-sm">
+                Repeat every (minutes)
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  step={1}
+                  min={minimumTaskMinutes(tier)}
+                  max={999999999}
+                  aria-label="Repeat every (minutes)"
+                  aria-invalid={!taskRepeatAllowed(tier, repeat)}
+                  value={repeat.slice(8)}
+                  onChange={(event) => setRepeat(`minutes_${event.target.value}`)}
+                />
+                <span className="text-muted-foreground">
+                  Minimum {minimumTaskMinutes(tier)} minutes. Count from the start time you choose.
+                </span>
+              </label>
+            )}
             <div className="rounded-xl border border-border p-3 text-sm">
               <strong>Destination:</strong> Scheduled Task history. A completed result is never
               claimed until the runner records it.

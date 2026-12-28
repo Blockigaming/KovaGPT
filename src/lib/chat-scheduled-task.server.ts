@@ -12,7 +12,7 @@ const politePrefix = /^(?:(?:please|hey kova[,!]?|can you|could you|would you|i 
 const scheduleCommand =
   /^(?:remind me\b|(?:set(?: up)?|create|add|make)\s+(?:(?:a|an|my|new)\s+)*(?:scheduled task|recurring (?:task|reminder)|reminder|automation)\b|schedule\s+(?!(?:a|my|the)\s+(?:call|meeting|appointment)\b))/i;
 const recurringCommand =
-  /^(?:every\s+[^\n]{1,80}?(?:,\s*|\s+)(?:remind me|send me|give me|check|tell me)\b|(?:check|tell me|give me|send me|notify me|summarize|research)\b[^\n]{0,1000}\bevery\s+(?:hour|(?:15|30|60)\s*(?:m|mins?|minutes?)|day|morning|evening|night|week|month|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)/i;
+  /^(?:every\s+[^\n]{1,80}?(?:,\s*|\s+)(?:remind me|send me|give me|check|tell me)\b|(?:check|tell me|give me|send me|notify me|summarize|research)\b[^\n]{0,1000}\bevery\s+(?:hour|[1-9]\d{0,8}\s*(?:m|mins?|minutes?|hours?)|day|morning|evening|night|week|month|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)/i;
 
 export function requestsScheduledTask(text: string) {
   const command = text.trim().replace(politePrefix, "");
@@ -64,7 +64,12 @@ export const chatScheduledTaskTool = {
           type: "string",
           description: "IANA time zone requested by the user or supplied by the app.",
         },
-        repeat: { type: "string", enum: [...TASK_REPEATS] },
+        repeat: {
+          anyOf: [
+            { type: "string", enum: [...TASK_REPEATS] },
+            { type: "string", pattern: "^minutes_[1-9][0-9]{0,8}$" },
+          ],
+        },
       },
       required: ["title", "prompt", "localTime", "timezone", "repeat"],
     },
@@ -72,7 +77,7 @@ export const chatScheduledTaskTool = {
 };
 
 export const chatScheduleInstructions =
-  "The latest user text requests a future task. Use create_scheduled_task for one clearly authorized, private task or reminder when the instructions, local date and time, time zone, and cadence are known. Ask a brief question for missing details. Do not assume a time of day. A named weekday recurring schedule is weekly. Use hourly on any plan, every_30_minutes on Plus or Pro, and every_15_minutes on Pro. A faster schedule uses more account allowance. Never change the requested interval without asking. Scheduled output appears inside KovaGPT. If the user needs external delivery or an unavailable cadence, explain the available options. Never say a task was created unless the tool returns status created.";
+  "The latest user text requests a future task. Use create_scheduled_task for one clearly authorized, private task or reminder when the instructions, local date and time, time zone, and cadence are known. Ask a brief question for missing details. Do not assume a time of day. A named weekday recurring schedule is weekly. Use hourly on any plan, every_30_minutes on Plus or Pro, and every_15_minutes on Pro. For other whole-minute intervals use minutes_N, e.g. minutes_37. Minimums are Free 60, Plus 30, Pro 15 minutes. Keep the exact first local minute, never round to a clock boundary. A faster schedule uses more account allowance. Never change the requested interval without asking. Scheduled output appears inside KovaGPT. If the user needs external delivery or an unavailable cadence, explain the available options. Never say a task was created unless the tool returns status created.";
 
 const scheduleArgs = z
   .object({
@@ -80,7 +85,7 @@ const scheduleArgs = z
     prompt: z.string(),
     localTime: z.string(),
     timezone: z.string(),
-    repeat: z.enum([...TASK_REPEATS]),
+    repeat: z.union([z.enum([...TASK_REPEATS]), z.string().regex(/^minutes_[1-9][0-9]{0,8}$/)]),
   })
   .strict();
 

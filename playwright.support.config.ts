@@ -1,8 +1,8 @@
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: ["support-focus.spec.ts", "ui-finish.spec.ts"],
-  grep: /Support search and Library images|old Images links/,
+  testMatch: ["support-focus.spec.ts", "ui-finish.spec.ts", "scheduled-task-editor.spec.ts"],
+  grep: /Support search and Library images|old Images links|Custom scheduled task edit/,
   workers: 2,
   timeout: 60000,
   expect: { timeout: 10000 },

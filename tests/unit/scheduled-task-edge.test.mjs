@@ -116,6 +116,9 @@ test("the built edge worker gates requests and executes due tasks via OpenAI wit
     ["free", "hourly"],
     ["plus", "every_30_minutes"],
     ["pro", "every_15_minutes"],
+    ["free", "minutes_67"],
+    ["plus", "minutes_37"],
+    ["pro", "minutes_17"],
   ]) {
     plan = tier;
     task.id = randomUUID();

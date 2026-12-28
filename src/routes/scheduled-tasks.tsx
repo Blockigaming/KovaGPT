@@ -1,4 +1,4 @@
-import { TASK_REPEAT_LABEL } from "@/lib/scheduled-task-policy.mjs";
+import { taskRepeatLabel } from "@/lib/scheduled-task-policy.mjs";
 import {
   ScheduledTaskLoadingRows,
   ScheduledTaskLoadingContent,
@@ -1192,7 +1192,7 @@ function ScheduledTasksPage() {
                             ·{" "}
                             {t.trigger_mode === "event"
                               ? "Matching connected events"
-                              : TASK_REPEAT_LABEL[t.repeat]}{" "}
+                              : taskRepeatLabel(t.repeat)}{" "}
                             · Schedule zone: {t.timezone}
                             <span className="ml-1 px-1.5 py-0.5 rounded bg-accent/60">
                               {t.status}

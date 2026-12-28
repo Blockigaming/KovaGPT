@@ -105,7 +105,7 @@ test("chat preserves requested intervals and explains rejected plan frequencies 
       throw new Error(policy.TASK_FREQUENCY_ERROR);
     },
   );
-  const repeatChoices = chatScheduledTaskTool.function.parameters.properties.repeat.enum;
+  const repeatChoices = chatScheduledTaskTool.function.parameters.properties.repeat.anyOf[0].enum;
   for (const [phrase, repeat] of [
     ["every hour", "hourly"],
     ["every 30m", "every_30_minutes"],
@@ -123,5 +123,30 @@ test("chat preserves requested intervals and explains rejected plan frequencies 
     assert.equal(response.status, "not-created");
     assert.equal(response.reason, policy.TASK_FREQUENCY_ERROR);
     assert.equal(response.receipt, undefined);
+  }
+});
+
+test("chat accepts custom minutes and preserves the local start without rounding", async () => {
+  const writes = [];
+  const { requestsScheduledTask, createChatScheduledTask } = load(async (_, input) => {
+    writes.push(input.payload);
+    return { ...input.payload, id: input.id, next_run_at: "2027-03-12T14:17:00Z" };
+  });
+  assert.ok(requestsScheduledTask("Check my notes every 37 minutes starting at 9:17"));
+  const custom = { ...args, localTime: "2027-03-12T09:17", repeat: "minutes_37" };
+  assert.equal(
+    (await createChatScheduledTask({ request, userId, turnId: "custom", args: custom })).status,
+    "created",
+  );
+  assert.equal(writes[0].localTime, custom.localTime);
+  assert.equal(writes[0].timezone, custom.timezone);
+  assert.equal(writes[0].repeat, custom.repeat);
+  for (const repeat of ["minutes_14", "minutes_", "minutes_030", "minutes_30.5", "minutes_30x"])
+    assert.throws(() => policy.parseTaskPayload({ ...custom, repeat }));
+  for (const repeat of [...policy.TASK_REPEATS, custom.repeat]) {
+    for (let n = 0; n < 60; n++) {
+      const localTime = "2027-03-12T09:" + String(n).padStart(2, "0");
+      assert.equal(policy.parseTaskPayload({ ...custom, repeat, localTime }).localTime, localTime);
+    }
   }
 });

@@ -238,6 +238,9 @@ async function claim(db, id) {
     "update public.scheduled_tasks set next_run_at=date_trunc('milliseconds',now()-interval '1 second') where id=$1 and trigger_mode='time'",
     [id],
   );
+  return claimDue(db, id);
+}
+async function claimDue(db, id) {
   const task = (await db.query("select * from public.claim_due_scheduled_tasks('worker',1,120)"))
     .rows[0];
   assert.equal(task.id, id);
@@ -826,6 +829,7 @@ async function intervalFixture() {
     "20261104223100_kova_scheduled_task_active_plan_caps.sql",
     "20261206014500_kova_scheduled_task_retry_cap.sql",
     "20261220013000_kova_task_intervals.sql",
+    "20261228010000_custom_task_minutes.sql",
   ])
     await db.exec(sql(name));
   await db.exec("set role service_role");
@@ -852,6 +856,9 @@ test("interval schedules enforce each plan through settlement and recheck after 
         ["hourly", 60],
         ["every_30_minutes", 30],
         ["every_15_minutes", 15],
+        ["minutes_17", 17],
+        ["minutes_37", 37],
+        ["minutes_61", 61],
       ]) {
         const create = () =>
           mutate(db, "create", {
@@ -865,7 +872,8 @@ test("interval schedules enforce each plan through settlement and recheck after 
           continue;
         }
         const { id } = await create();
-        const run = await claim(db, id);
+        const run = await claimDue(db, id);
+        assert.equal(run.at.getTime(), run.task.run_at.getTime());
         assert.equal((await begin(db, run)).plan, tier);
         const next = (
           await db.query(
@@ -1044,6 +1052,104 @@ test("deleting a schedule clears its content without refunding today's account a
       replacement.id,
     ]);
     await claim(db, replacement.id);
+  } finally {
+    await db.close();
+  }
+});
+
+test("custom minutes keep the chosen local anchor through edits, competing claims and settlement", async () => {
+  const db = await intervalFixture();
+  try {
+    await db.query("update public.test_plans set tier='plus' where user_id=$1", [owner]);
+    const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    const payload = {
+      title: "Interval",
+      prompt: "Report",
+      timezone: "America/New_York",
+      localTime: day + "T09:17",
+      repeat: "minutes_30",
+    };
+    for (const repeat of [
+      "minutes_29",
+      "minutes_0",
+      "minutes_30.5",
+      "minutes_030",
+      "minutes_-60",
+      "minutes_9999999999",
+    ])
+      await assert.rejects(
+        mutate(db, "create", { ...payload, repeat }),
+        /task_frequency_not_allowed/,
+      );
+    const { id, revision } = await mutate(db, "create", payload);
+    const state = async () =>
+      (
+        await db.query(
+          "select timezone,repeat,to_char(next_run_at at time zone timezone,'HH24:MI') clock from scheduled_tasks where id=$1",
+          [id],
+        )
+      ).rows[0];
+    assert.deepEqual(await state(), {
+      timezone: payload.timezone,
+      repeat: payload.repeat,
+      clock: "09:17",
+    });
+    await assert.rejects(
+      mutate(db, "edit", { repeat: "minutes_28" }, { id, revision }),
+      /task_frequency_not_allowed/,
+    );
+    const edit = await mutate(
+      db,
+      "edit",
+      { localTime: day + "T11:23", repeat: "minutes_37" },
+      { id, revision },
+    );
+    await mutate(db, "resume", {}, { id, revision: edit.revision });
+    assert.deepEqual(await state(), {
+      timezone: payload.timezone,
+      repeat: "minutes_37",
+      clock: "11:23",
+    });
+    const run = await claim(db, id);
+    assert.equal(
+      (await db.query("select * from public.claim_due_scheduled_tasks('other',1,120)")).rows.length,
+      0,
+    );
+    await begin(db, run);
+    const settle = () =>
+      db.query("select * from public.settle_scheduled_task_success($1,'worker',$2,$3,'ok')", [
+        id,
+        run.at,
+        run.runId,
+      ]);
+    await settle();
+    await assert.rejects(settle(), /scheduled_execution_lease_not_owned/);
+    assert.equal(
+      (await db.query("select count(*)::int n from scheduled_task_runs where task_id=$1", [id]))
+        .rows[0].n,
+      1,
+    );
+    assert.equal(
+      (await db.query("select * from public.claim_due_scheduled_tasks('worker',1,120)")).rows
+        .length,
+      0,
+    );
+    for (const [anchor, repeat, after, next] of [
+      ["2027-01-11 09:17", "minutes_30", "2027-01-11T14:17:00Z", "2027-01-11T14:47:00Z"],
+      ["2027-01-11 09:17", "minutes_30", "2027-01-11T14:53:31Z", "2027-01-11T15:17:00Z"],
+      ["2027-01-11 09:17", "minutes_37", "2027-01-11T15:30:00Z", "2027-01-11T15:31:00Z"],
+      ["2027-03-14 01:17", "minutes_37", "2027-03-14T06:54:01Z", "2027-03-14T07:31:00Z"],
+      ["2027-11-07 00:17", "minutes_30", "2027-11-07T05:47:00Z", "2027-11-07T06:17:00Z"],
+    ])
+      assert.equal(
+        (
+          await db.query(
+            "select kova_private.next_task_occurrence($1,$2,'America/New_York',$3) t",
+            [anchor, repeat, after],
+          )
+        ).rows[0].t.getTime(),
+        Date.parse(next),
+      );
   } finally {
     await db.close();
   }

@@ -20,8 +20,13 @@ const profiles = [
 ];
 export default defineConfig({
   ...base,
-  testMatch: ["support-recovery.pw.ts", "image-navigation.pw.ts", "ui-finish.spec.ts"],
-  grep: /Support search survives|Search stays visible after topic changes|Images navigation, palette|Image feature and prompt handoffs|old Images links/,
+  testMatch: [
+    "support-recovery.pw.ts",
+    "image-navigation.pw.ts",
+    "ui-finish.spec.ts",
+    "scheduled-task-editor.spec.ts",
+  ],
+  grep: /Support search survives|Search stays visible after topic changes|Images navigation, palette|Image feature and prompt handoffs|old Images links|Custom scheduled task edit/,
   timeout: 120000,
   expect: { timeout: 16000 },
   projects: profiles.map((name) => ({

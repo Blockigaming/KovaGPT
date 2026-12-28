@@ -49,12 +49,20 @@ test("visible labels preserve draft bindings and deliberate consent-gated save",
     ["Timezone", "timezone", "setTimezone"],
   ]) {
     const control = labelFor(name).getText(parsed);
-    assert.ok(control.includes(`value={${field}}`));
+    if (field !== "repeat") assert.ok(control.includes(`value={${field}}`));
     if (field === "repeat") {
-      assert.match(
-        control,
-        /onValueChange=\{\(value\) => setRepeat\(value as ScheduledTask\["repeat"\]\)/,
+      assert.ok(control.includes('value={repeat.startsWith("minutes_") ? "custom" : repeat}'));
+      assert.ok(
+        control
+          .replace(/\s+/g, " ")
+          .includes(
+            'onValueChange={(value) => setRepeat( value === "custom" ? `minutes_${minimumTaskMinutes(tier)}` : (value as ScheduledTask["repeat"]), ) }',
+          ),
       );
+      const minutes = labelFor("Repeat every (minutes)").getText(parsed);
+      assert.ok(minutes.includes("value={repeat.slice(8)}"));
+      assert.ok(minutes.includes("setRepeat(`minutes_${event.target.value}`)"));
+      assert.ok(minutes.includes("min={minimumTaskMinutes(tier)}"));
       assert.match(control, /<SelectTrigger aria-label="Frequency" className=\{control\}/);
       assert.match(
         control,

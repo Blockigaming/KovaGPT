@@ -16,8 +16,23 @@ export const TASK_REPEAT_LABEL = Object.freeze({
   weekly: "Weekly",
   monthly: "Monthly",
 });
+export function minimumTaskMinutes(tier) {
+  return tier === "pro" ? 15 : tier === "plus" ? 30 : 60;
+}
+export function customTaskMinutes(value) {
+  if (typeof value !== "string" || !/^minutes_[1-9][0-9]{0,8}$/u.test(value)) return null;
+  return Number(value.slice(8));
+}
+export function taskRepeatLabel(repeat) {
+  const minutes = customTaskMinutes(repeat);
+  return minutes === null
+    ? (TASK_REPEAT_LABEL[repeat] ?? "Custom interval")
+    : `Every ${minutes} minutes`;
+}
 export function taskRepeatAllowed(tier, repeat) {
-  if (!TASK_REPEATS.includes(repeat) || !["free", "plus", "pro"].includes(tier)) return false;
+  if (!["free", "plus", "pro"].includes(tier)) return false;
+  if (!TASK_REPEATS.includes(repeat))
+    return (customTaskMinutes(repeat) ?? 0) >= minimumTaskMinutes(tier);
   if (repeat === "every_15_minutes") return tier === "pro";
   if (repeat === "every_30_minutes") return tier === "plus" || tier === "pro";
   return true;
@@ -212,7 +227,7 @@ export function parseTaskPayload(value, partial = false) {
   if (value.timezone !== undefined || !partial) result.timezone = taskTimezone(value.timezone);
   if (value.repeat !== undefined || !partial) {
     result.repeat = value.repeat ?? "none";
-    if (!TASK_REPEATS.includes(result.repeat)) fail();
+    if (!taskRepeatAllowed("pro", result.repeat)) fail();
   }
   if (value.triggerMode !== undefined || !partial) {
     result.triggerMode = value.triggerMode ?? "time";
