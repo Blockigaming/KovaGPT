@@ -246,6 +246,10 @@ test("the chat options menu stays beside its own button without covering it", as
     name: "Options for Composer review chat",
     exact: true,
   });
+  const selected = page.locator(".kova-chat-row.is-active").filter({ has: trigger });
+  await expect(selected).toBeVisible();
+  const selectionColor = await selected.evaluate((row) => getComputedStyle(row).backgroundColor);
+  expect(selectionColor).not.toBe("rgba(0, 0, 0, 0)");
   if (page.viewportSize()!.width >= 1024) await trigger.hover();
   await trigger.click();
   const menu = page.locator(".kova-sidebar-chat-menu");
@@ -268,6 +272,29 @@ test("the chat options menu stays beside its own button without covering it", as
     })
     .toBeLessThanOrEqual(1);
   await expect(menu).toBeInViewport({ ratio: 0.99 });
+  await expect(menu).not.toHaveCSS("box-shadow", "none");
+  await expect(selected).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(trigger).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
+  await expect(selected).toHaveCSS("background-color", selectionColor);
+
+  // Opening another chat’s actions must not select it, shrink its title, or
+  // leave independent hover backgrounds on its title and three-dot button.
+  await revealSidebar(page);
+  const other = page.getByRole("button", { name: "Options for Second review chat", exact: true });
+  const row = page.locator(".kova-chat-row").filter({ has: other });
+  const title = row.locator(".kova-chat-row-main");
+  if (page.viewportSize()!.width >= 1024) await other.hover();
+  await other.click();
+  await expect(menu.getByRole("menuitem", { name: "Rename", exact: true })).toBeVisible();
+  await expect(other).toHaveAttribute("aria-expanded", "true");
+  await expect(title).not.toHaveAttribute("aria-current", "page");
+  await expect(title).toHaveCSS("transform", "none");
+  for (const part of [row, title, other, selected]) {
+    await expect(part).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  }
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(selected).toHaveCSS("background-color", selectionColor);
 });

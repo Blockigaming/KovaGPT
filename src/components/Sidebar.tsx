@@ -1140,7 +1140,7 @@ export function Sidebar({
   const chatRow = (conversation: Conversation) => (
     <div
       key={conversation.id}
-      className={`kova-chat-row group ${activeId === conversation.id ? "is-active" : ""} ${mobileChatMenuId === conversation.id ? "is-mobile-menu-open" : ""}`}
+      className={`kova-chat-row group ${activeId === conversation.id ? "is-active" : ""} ${heldMenu && mobileChatMenuId === conversation.id ? "is-mobile-menu-open" : ""}`}
     >
       <button
         type="button"

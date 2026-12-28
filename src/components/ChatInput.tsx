@@ -535,22 +535,27 @@ export function ChatInput({
 
   const [longDraft, setLongDraft] = useState(false);
   const composerAnchorRef = useRef<HTMLDivElement>(null);
-  // A touch-based file picker can start at the last tap. Keep the first
-  // action outside the resource row, even when it wraps or moves above the bar.
-  const resourceRowRef = useRef<HTMLDivElement>(null);
-  const attachMenuAnchor = useRef({
-    getBoundingClientRect() {
-      const bar = composerAnchorRef.current?.getBoundingClientRect();
-      if (!bar) return new DOMRect();
-      const row = resourceRowRef.current?.getBoundingClientRect();
-      if (!row?.height) return bar;
-      const top = Math.min(row.top, bar.top);
-      return new DOMRect(bar.left, top, bar.width, Math.max(row.bottom, bar.bottom) - top);
-    },
-  });
+  // Keep the resource row out of the way until the OS finishes file selection.
+  // Older browsers may dismiss a picker without firing cancel, so also restore
+  // the row on the next interaction with the page.
+  const [filePickerOpen, setFilePickerOpen] = useState(false);
+  useEffect(() => {
+    if (!filePickerOpen) return;
+    const input = fileRef.current;
+    const restore = () => setFilePickerOpen(false);
+    input?.addEventListener("cancel", restore);
+    window.addEventListener("pointerdown", restore, true);
+    window.addEventListener("keydown", restore, true);
+    return () => {
+      input?.removeEventListener("cancel", restore);
+      window.removeEventListener("pointerdown", restore, true);
+      window.removeEventListener("keydown", restore, true);
+    };
+  }, [filePickerOpen]);
   const mobileMenuAnchor = useRef({
     getBoundingClientRect() {
-      const anchor = attachMenuAnchor.current.getBoundingClientRect();
+      const anchor = composerAnchorRef.current?.getBoundingClientRect();
+      if (!anchor) return new DOMRect();
       const viewportWidth = document.documentElement.clientWidth;
       const width = Math.min(anchor.width, Math.max(0, viewportWidth - 16));
       return new DOMRect((viewportWidth - width) / 2, anchor.y, width, anchor.height);
@@ -1468,6 +1473,7 @@ export function ChatInput({
   };
 
   const onFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFilePickerOpen(false);
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     await addFiles(files);
@@ -2539,20 +2545,6 @@ export function ChatInput({
           );
         }}
       />
-      {/* Keep a layout box for system pickers that use the file input's bounds.
-          The visible menu button remains the sole interactive target. */}
-      <input
-        ref={fileRef}
-        aria-label="Choose files"
-        disabled={disabled || isStreaming || !isLoaded || !user}
-        type="file"
-        accept="image/*,text/*,.pdf,.docx,.xlsx,.pptx,.excalidraw,.md,.markdown,.csv,.tsv,.json,.jsonl,.yml,.yaml,.toml,.xml,.html,.htm,.css,.scss,.less,.js,.jsx,.ts,.tsx,.mjs,.cjs,.py,.rb,.go,.rs,.java,.kt,.swift,.c,.h,.cc,.cpp,.hpp,.cs,.php,.sql,.sh,.bash,.env,.log,.srt,.vtt"
-        multiple
-        className="kova-file-picker-anchor"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={onFileChange}
-      />
       <HomeAutocompleteHost
         anchor={composerAnchorRef}
         enabled={surface === "empty"}
@@ -2694,6 +2686,21 @@ export function ChatInput({
         </div>
         <div className="spec400-composer-toolbar" role="group" aria-label="Message tools">
           <div className="spec400-composer-tools">
+            {/* Keep WebKit’s file-input anchor at the foot of the plus button.
+                Only the visible actions can receive pointer or keyboard input. */}
+            <input
+              ref={fileRef}
+              aria-label="Choose files"
+              disabled={disabled || isStreaming || !isLoaded || !user}
+              type="file"
+              accept="image/*,text/*,.pdf,.docx,.xlsx,.pptx,.excalidraw,.md,.markdown,.csv,.tsv,.json,.jsonl,.yml,.yaml,.toml,.xml,.html,.htm,.css,.scss,.less,.js,.jsx,.ts,.tsx,.mjs,.cjs,.py,.rb,.go,.rs,.java,.kt,.swift,.c,.h,.cc,.cpp,.hpp,.cs,.php,.sql,.sh,.bash,.env,.log,.srt,.vtt"
+              multiple
+              className="kova-file-picker-anchor"
+              aria-hidden="true"
+              tabIndex={-1}
+              onClick={() => setFilePickerOpen(true)}
+              onChange={onFileChange}
+            />
             {showAddMenu && (
               <Popover
                 open={plusOpen}
@@ -2704,7 +2711,7 @@ export function ChatInput({
                   }
                 }}
               >
-                <PopoverAnchor virtualRef={isMobileLayout ? mobileMenuAnchor : attachMenuAnchor} />
+                <PopoverAnchor virtualRef={isMobileLayout ? mobileMenuAnchor : composerAnchorRef} />
                 <PopoverTrigger asChild>
                   <button
                     ref={plusTriggerRef}
@@ -3003,8 +3010,8 @@ export function ChatInput({
         </PopoverContent>
       </Popover>
       <div
-        ref={resourceRowRef}
         className="kova-composer-tray"
+        inert={plusOpen || filePickerOpen}
         hidden={!showResources || activeVoiceMode === "dictate"}
         data-has-add-menu={showAddMenu || undefined}
         role="group"
