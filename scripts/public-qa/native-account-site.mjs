@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 
@@ -141,7 +142,13 @@ export function prepareAccount({
         if (!authenticated) return blocked();
         return new Response(
           "data: " +
-            JSON.stringify({ choices: [{ delta: { content: answer } }] }) +
+            JSON.stringify({
+              choices: [
+                { index: 0, delta: { role: "assistant", content: answer }, finish_reason: null },
+              ],
+            }) +
+            "\n\ndata: " +
+            JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }) +
             "\n\ndata: [DONE]\n\n",
           { headers: { "Content-Type": "text/event-stream" } },
         );
@@ -226,8 +233,11 @@ export async function serveAccount(req, res, state, fetchPage = fetch) {
       (state.framed === true ? "'self'" : "'none'") +
       "; object-src 'none'",
   );
+  // Safari can reuse the previous document's script during a same-URL
+  // reload. Each document needs its own auth, storage and audit settings.
+  const source = script + "?document=" + randomUUID();
   return res.end(
-    html.replace(/<head(?:\s[^>]*)?>/i, (head) => head + '<script src="' + script + '"></script>'),
+    html.replace(/<head(?:\s[^>]*)?>/i, (head) => head + '<script src="' + source + '"></script>'),
   );
 }
 

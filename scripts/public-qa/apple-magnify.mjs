@@ -31,9 +31,13 @@ function connect(path) {
     });
     if (!response.ok) throw Error("Native measurement channel closed");
     const code = await response.blob();
-    if (!code.size) return;
+    if (!code.size || !(await code.text()).trim()) return;
     const script = document.createElement("script");
     const url = URL.createObjectURL(new Blob([code], { type: "application/javascript" }));
+    script.onerror = () => {
+      URL.revokeObjectURL(url);
+      void report({ failure: "Safari failed to load measurement script" });
+    };
     script.src = url;
     script.onload = () => URL.revokeObjectURL(url);
     document.head.appendChild(script);
@@ -76,10 +80,17 @@ export async function serveZoom(req, res, wire, fetchPage = fetch) {
     return deny();
   if (path.startsWith("/api/") || path.startsWith("/_serverFn/") || path.startsWith("//"))
     return deny();
-  const upstream = await fetchPage(preview + path, {
-    method: "GET",
-    redirect: "error",
-    signal: AbortSignal.timeout(30000),
+  const get = () =>
+    fetchPage(preview + path, {
+      method: "GET",
+      redirect: "error",
+      signal: AbortSignal.timeout(30000),
+    });
+  // A closed loopback keep-alive socket can race the next asset GET.
+  // Only retry idempotent transport failures, never an HTTP error or input.
+  const upstream = await get().catch((error) => {
+    if (document || !["ECONNRESET", "UND_ERR_SOCKET"].includes(error.cause?.code)) throw error;
+    return get();
   });
   if (upstream.status !== 200) return res.writeHead(502).end();
   const type = upstream.headers.get("content-type");
@@ -136,7 +147,7 @@ export async function requireActivePreview(evaluate, url, wait = delay) {
 }
 
 export async function zoomBrowser(target, ui, open, fetchPage = fetch) {
-  const wire = channel();
+  const wire = channel({ heartbeatMs: 15_000 });
   const server = createServer((req, res) =>
     serveZoom(req, res, wire, fetchPage).catch((error) => {
       console.error("Safari measurement error", error.message);
@@ -178,6 +189,9 @@ export async function zoomBrowser(target, ui, open, fetchPage = fetch) {
       if (connected) wire.reply("location.replace(" + JSON.stringify(url) + ");");
       else await open(url);
       assert.equal((await read(true)).url, url);
+      // Opening a URL through simctl can leave the loaded tab behind
+      // the system UI. Foreground Safari before checking document focus.
+      if (!connected && target !== "Mac") await ui.activate();
       connected = true;
       await requireActivePreview(evaluate, url);
     },

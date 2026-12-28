@@ -105,8 +105,10 @@ test("The native fixture server forwards only local read-only preview pages and 
   const document = await request(path);
   assert.match(
     document.result,
-    /<head><script src="\/__native_account_fixture.js"><\/script><title>/,
+    /<head><script src="\/__native_account_fixture\.js\?document=[a-f0-9-]{36}"><\/script><title>/,
   );
+  const next = await request(path);
+  assert.notEqual(next.result, document.result);
   assert.match(document.headers["Content-Security-Policy"], /connect-src 'self'/);
   assert.match(document.headers["Content-Security-Policy"], /form-action 'none'/);
   assert.match(document.headers["Content-Security-Policy"], /frame-ancestors 'none'/);
@@ -114,10 +116,11 @@ test("The native fixture server forwards only local read-only preview pages and 
   assert.ok(Buffer.isBuffer(js.result));
   assert.deepEqual(calls, [
     "http://127.0.0.1:4189/features/reasoning",
+    "http://127.0.0.1:4189/features/reasoning",
     "http://127.0.0.1:4189/assets/example.js",
   ]);
   const frame = await request("/__native_frame.html", "GET", undefined, { framed: true });
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   assert.match(frame.headers["Content-Security-Policy"], /default-src 'none'; frame-src 'self'/);
   assert.match(frame.headers["Content-Security-Policy"], /frame-ancestors 'none'/);
   assert.doesNotMatch(frame.result, /<script/);

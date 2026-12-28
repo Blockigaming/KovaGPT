@@ -1164,15 +1164,7 @@ test("iOS simulator uses native touch and rejects intercepted or untrusted activ
         assert.equal(finger.parameters.pointerType, "touch");
         assert.deepEqual(
           finger.actions.map((a) => a.type),
-          [
-            "pointerMove",
-            "pointerDown",
-            "pause",
-            "pointerUp",
-            "pointerMove",
-            "pause",
-            "pointerMove",
-          ],
+          ["pointerMove", "pointerDown", "pause", "pointerUp"],
         );
         assert.deepEqual(finger.actions[0], {
           type: "pointerMove",
@@ -1181,9 +1173,8 @@ test("iOS simulator uses native touch and rejects intercepted or untrusted activ
           x: 29,
           y: 28,
         });
-        assert.deepEqual(finger.actions[4], { ...finger.actions[0], x: 28, duration: 50 });
-        assert.deepEqual(finger.actions[5], { type: "pause", duration: 100 });
-        assert.deepEqual(finger.actions.at(-1), finger.actions[0]);
+        assert.equal(finger.actions.filter((a) => a.type === "pointerMove").length, 1);
+        assert.equal(finger.actions.at(-1).type, "pointerUp");
         assert.deepEqual(finger.actions.slice(1, 4), [
           { type: "pointerDown", button: 0 },
           { type: "pause", duration: 90 },

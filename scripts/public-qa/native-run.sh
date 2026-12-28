@@ -38,10 +38,11 @@ boot_simulator() {
   xcrun simctl bootstatus "$SIM_UDID" -b
   # XCTest activates Safari and verifies foreground status itself. A separate
   # simctl launch can race XCTest and restart its destination during boot.
-  if [[ "${KOVA_NATIVE_MAGNIFY:-}" == true ]]; then return 0; fi
   hub="$xcode_contents/Applications/DeviceHub.app"
   test -d "$hub"
   open -a "$hub" "devices://manage/select?id=$SIM_UDID"
+  # Keep the simulator visible for XCTest too. Do not launch a second Safari.
+  if [[ "${KOVA_NATIVE_MAGNIFY:-}" == true ]]; then return 0; fi
   # Keep the booted destination warm. Rebooting repeats runtime migration
   # and can strand Device Hub on an unavailable simulator.
   if ! python3 -c 'import subprocess,sys; subprocess.run(sys.argv[1:],timeout=300,check=True)' \
@@ -138,6 +139,14 @@ case "$NATIVE_TARGET" in
       select_simulator
       # For zoom, apple-input starts this same simulator after compilation.
       if [[ "${KOVA_NATIVE_MAGNIFY:-}" != true ]]; then boot_simulator; fi
+    fi
+    # Wait for the inspection service on this device before SafariDriver discovery.
+    if [[ "$NATIVE_TARGET" != Mac && "${KOVA_NATIVE_MAGNIFY:-}" != true ]]; then
+      for _ in {1..30}; do
+        services="$(xcrun simctl spawn "$SIM_UDID" launchctl list || true)"
+        if grep -qi webinspectord <<<"$services" && grep -qi mobilesafari <<<"$services"; then break; fi
+        sleep 1
+      done
     fi
     # The native zoom helper drives the browser UI directly. SafariDriver
     # isolates its window from that input and is used for page actions only.

@@ -186,6 +186,10 @@ export async function appleInput(target) {
       get fatalSession() {
         return wire.fault;
       },
+      async activate() {
+        assert.notEqual(target, "Mac");
+        return perform("activate");
+      },
       async tap(operation) {
         assert.ok(operation === "skip" || operation === "compare");
         return perform(operation);

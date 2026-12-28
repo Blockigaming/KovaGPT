@@ -81,17 +81,6 @@ function pointerActions(center, pointerType) {
           { type: "pointerDown", button: 0 },
           { type: "pause", duration: 90 },
           { type: "pointerUp", button: 0 },
-          // WebKit 319610 can defer lift until the next unpressed move.
-          // A duplicate coordinate can be coalesced. Send a distinct point
-          // one pixel toward the origin, then settle back at the measured
-          // center before releasing the input source. Never press twice.
-          ...(pointerType === "touch"
-            ? [
-                { ...atTarget, x: center.x > 0 ? center.x - 1 : 1, duration: 50 },
-                { type: "pause", duration: 100 },
-                { ...atTarget },
-              ]
-            : []),
         ],
       },
     ],
@@ -251,15 +240,15 @@ export async function createSafariDriver(requested, request) {
   const press = async (payload) => {
     try {
       if (!simulator) return await call("/actions", payload);
-      // Safari 27 can leave a touch held for the entire Perform Actions
-      // command (WebKit 319610). Start a new command on the same source
-      // at the measured point before resetting it. Never repeat the down.
+      // Safari 27 generated a new pointerdown on the unpressed move
+      // following a lift. Keep the same contact across commands and
+      // end with pointerUp at the original position, with no later move.
       const [finger] = payload.actions;
-      const end = finger.actions.findIndex((step) => step.type === "pointerUp") + 1;
-      assert.ok(end > 0);
+      const lift = finger.actions.at(-1);
+      assert.equal(lift.type, "pointerUp");
       const sendFinger = (actions) => call("/actions", { actions: [{ ...finger, actions }] });
-      await sendFinger(finger.actions.slice(0, end));
-      await sendFinger([finger.actions[0], ...finger.actions.slice(end)]);
+      await sendFinger(finger.actions.slice(0, -1));
+      await sendFinger([lift]);
     } finally {
       if (simulator && !fatalSession) await call("/actions", null);
     }
@@ -661,6 +650,12 @@ export async function checkRoute(
       (size) => document.documentElement.style.setProperty("font-size", size + "px", "important"),
       requested,
     );
+  if (percent !== 100)
+    await driver.evaluate(async () => {
+      document.documentElement.getBoundingClientRect();
+      await document.fonts.ready;
+      return true;
+    });
   await wait(
     driver,
     (size) =>

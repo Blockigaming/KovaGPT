@@ -35,12 +35,7 @@ for (const target of ["iPhone", "iPad"]) {
         type: "pointer",
         id: "finger",
         parameters: { pointerType: "touch" },
-        actions: [
-          move,
-          { type: "pointerDown", button: 0 },
-          { type: "pause", duration: 90 },
-          { type: "pointerUp", button: 0 },
-        ],
+        actions: [move, { type: "pointerDown", button: 0 }, { type: "pause", duration: 90 }],
       },
     ]);
     assert.deepEqual(commands[1][1].actions, [
@@ -48,7 +43,7 @@ for (const target of ["iPhone", "iPad"]) {
         type: "pointer",
         id: "finger",
         parameters: { pointerType: "touch" },
-        actions: [move, { ...move, x: 314, duration: 50 }, { type: "pause", duration: 100 }, move],
+        actions: [{ type: "pointerUp", button: 0 }],
       },
     ]);
     assert.equal(commands[2][1], undefined);

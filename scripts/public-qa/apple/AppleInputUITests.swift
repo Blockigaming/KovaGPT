@@ -30,6 +30,9 @@ final class AppleInputUITests: XCTestCase {
             let command = try JSONDecoder().decode(Command.self, from: bytes)
             if command.operation == "stop" { return }
             reply = Data("ok".utf8)
+            #if os(iOS)
+            if command.operation == "activate" { app.activate() }
+            #endif
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "Safari is not in front")
             let web = app.webViews.firstMatch
             XCTAssertTrue(web.waitForExistence(timeout: 10))
@@ -57,6 +60,8 @@ final class AppleInputUITests: XCTestCase {
             case "=", "-", "0":
                 app.typeKey(command.operation, modifierFlags: .command)
             #else
+            case "activate":
+                XCTAssertTrue(web.isHittable, "Safari content is not in front")
             case "open":
                 web.pinch(withScale: 2.5, velocity: 2.0)
             case "close":
