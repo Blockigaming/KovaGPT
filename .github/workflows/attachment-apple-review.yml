@@ -1,4 +1,4 @@
-name: Apple Safari native file menu and Library on iPhone and iPad
+name: Safari and Home Screen native picker on iPhone and iPad
 on:
   push:
     branches: [qa/native-picker-captures-20261228]
@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 3bc9da886b8df25b439b645627550b5ca5b3f9b4
+          ref: 5990b4b13fe48b364495bbb7e1cb77c0dc491288
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -88,8 +88,10 @@ jobs:
               const attach=document.querySelector('button[aria-label="Attach"]');
               if(!attach||!attach.getBoundingClientRect().width) return;
               clearInterval(ready);
-              request('/__ready?theme='+(dark?'dark':'light'));
-              input.addEventListener('click',()=>request('/__file-click?theme='+(dark?'dark':'light')));
+              const mode=navigator.standalone===true || matchMedia('(display-mode: standalone)').matches?'HomeScreen':'Safari';
+              const state=()=>'?theme='+(document.documentElement.classList.contains('dark')?'dark':'light')+'&mode='+mode;
+              request('/__ready'+state());
+              input.addEventListener('click',()=>request('/__file-click'+state()));
             },300);
           }
           const init = prefix+'\nwindow.expectedPickerTypes='+JSON.stringify(expected)+';('+boot.toString()+')();';
@@ -101,7 +103,7 @@ jobs:
               if(url.origin!==base) return res.writeHead(403).end();
               if(path==='/__health') return res.end('local');
               if(path==='/__ready'||path==='/__file-click'){
-                console.log(path,url.searchParams.get('theme')); return res.end('ok');
+                console.log(path,url.searchParams.get('theme'),url.searchParams.get('mode')); return res.end('ok');
               }
               if(path==='/__setup.js')return res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store'}).end(init.replace('location.search.includes("dark")',readFileSync('appearance.txt','utf8').trim()==='dark'?'true':'false'));
               if(path.startsWith('/__fixture/')||path.startsWith('/api/')||path.startsWith('/_serverFn/')){
@@ -186,14 +188,18 @@ jobs:
               device.appearance = theme == "light" ? .light : .dark
               device.system.open(URL(string:"http://127.0.0.1:4197/?theme=" + theme)!)
               XCTAssertTrue(safari.wait(for:.runningForeground,timeout:25))
-              let ui = safari.descendants(matching:.any)
+              let spring = XCUIApplication(bundleIdentifier:"com.apple.springboard")
+              let webApp = XCUIApplication(bundleIdentifier:"com.apple.webapp")
+              var current = safari
+              var mode = "Safari"
+              var ui = safari.descendants(matching:.any)
               func named(_ text:String)->XCUIElement {
                 ui.matching(NSPredicate(format:"label == %@",text)).firstMatch
               }
               func save(_ part:String) throws {
                 let shot = XCUIScreen.main.screenshot().pngRepresentation
                 let dir = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0]
-                try shot.write(to:dir.appendingPathComponent("Safari-" + theme + "-" + part + ".png"))
+                try shot.write(to:dir.appendingPathComponent(mode + "-" + theme + "-" + part + ".png"))
               }
               for attempt in 0..<38 {
                 if attempt == 4 || attempt == 12 || attempt == 23 {
@@ -211,37 +217,131 @@ jobs:
                 try save("diagnostic")
                 XCTFail("No interactive Attach in Safari"); return
               }
-              Thread.sleep(forTimeInterval:2)
-              named("Attach").tap()
-              let add=named("Add photos & files")
-              guard add.waitForExistence(timeout:10) else {
-                try save("diagnostic"); XCTFail("Menu missing");return
-              }
-              Thread.sleep(forTimeInterval:0.7)
-              try save("menu")
-              let library=named("Add from Library")
-              if library.waitForExistence(timeout:5) && library.isHittable {
-                library.tap()
-                let empty = named("No saved files yet.").waitForExistence(timeout:10)
+              func exercise() throws {
+                guard named("Attach").waitForExistence(timeout:15) && named("Attach").isHittable else {
+                  try save("missing-composer")
+                  XCTFail("No composer on " + mode)
+                  return
+                }
                 Thread.sleep(forTimeInterval:1)
-                try save("library")
-                XCTAssertTrue(empty,"Check Library contents")
-                let close = safari.webViews.buttons["Close"].firstMatch
-                if close.exists && close.isHittable { close.tap() }
-                else if named("Close").exists { named("Close").tap() }
-                Thread.sleep(forTimeInterval:1)
-                guard named("Attach").waitForExistence(timeout:8) else {try save("diagnostic"); XCTFail("Attach missing after Library"); return}
                 named("Attach").tap()
-                guard add.waitForExistence(timeout:8) else {try save("diagnostic"); XCTFail("Missing action"); return}
+                let add = named("Add photos & files")
+                guard add.waitForExistence(timeout:10) else {
+                  try save("missing-attach")
+                  XCTFail("Missing attachment action")
+                  return
+                }
                 Thread.sleep(forTimeInterval:0.8)
-              } else { XCTFail("Library missing") }
-              add.tap()
-              Thread.sleep(forTimeInterval:2)
-              try save("after-tap")
-              let picker=NSPredicate(format:"label MATCHES[c] %@", ".*(Choose Files?|Photo Library|Take Photo|Choose Photo|Browse|Recents|Select Files?).*")
-              let system=XCUIApplication(bundleIdentifier:"com.apple.springboard")
-              let visible = ui.matching(picker).count>0 || system.descendants(matching:.any).matching(picker).count>0
-              XCTAssertTrue(visible,"Check the OS screenshot before counting a picker")
+                try save("menu")
+                let library = named("Add from Library")
+                if library.waitForExistence(timeout:4) && library.isHittable {
+                  library.tap()
+                  let empty = named("No saved files yet.").waitForExistence(timeout:10)
+                  Thread.sleep(forTimeInterval:0.8)
+                  try save("library")
+                  XCTAssertTrue(empty,"Check Library contents")
+                  let close=current.webViews.buttons["Close"].firstMatch
+                  if close.exists && close.isHittable { close.tap() }
+                  else if named("Close").exists && named("Close").isHittable { named("Close").tap() }
+                  Thread.sleep(forTimeInterval:0.9)
+                  if !(add.exists && add.isHittable) && named("Attach").exists && named("Attach").isHittable {
+                    named("Attach").tap()
+                  }
+                } else { XCTFail("Library missing") }
+                guard add.waitForExistence(timeout:8) && add.isHittable else {
+                  try save("missing-after-library")
+                  XCTFail("Missing photo action after Library")
+                  return
+                }
+                Thread.sleep(forTimeInterval:0.6)
+                let bar = named("Message KovaGPT").exists ? named("Message KovaGPT").frame : CGRect.null
+                let resources = ["Choose project","Files","Open desktop app"].map { named($0) }.filter { $0.exists && $0.isHittable }.reduce(CGRect.null) { $0.union($1.frame) }
+                add.tap()
+                Thread.sleep(forTimeInterval:2)
+                try save("after-tap")
+                var nativeRows=[CGRect]()
+                for title in ["Photo Library","Choose Files","Choose File","Take Photo or Video","Take Photo","Take Video"] {
+                  let query=NSPredicate(format:"label == %@",title)
+                  for surface in [current,spring] {
+                    let choice=surface.descendants(matching:.any).matching(query).firstMatch
+                    if choice.exists && choice.isHittable {
+                      nativeRows.append(choice.frame)
+                      print("Native option",mode,theme,title,choice.frame)
+                      break
+                    }
+                  }
+                }
+                XCTAssertFalse(nativeRows.isEmpty,"No system menu detected. Inspect screenshot.")
+                if let first=nativeRows.first {
+                  let choices=nativeRows.dropFirst().reduce(first){ $0.union($1) }
+                  print("Picker bounds",mode,theme,bar,resources,choices)
+                  XCTAssertFalse(choices.intersects(resources),"System menu overlaps resource controls")
+                }
+              }
+              try exercise()
+              device.press(.home)
+              Thread.sleep(forTimeInterval:1)
+              let icon = spring.icons.matching(NSPredicate(format:"label BEGINSWITH[c] %@", "KovaGPT")).firstMatch
+              if !(icon.exists && icon.isHittable) {
+                safari.terminate()
+                device.system.open(URL(string:"http://127.0.0.1:4197/")!)
+                guard safari.wait(for:.runningForeground,timeout:15) && named("Attach").waitForExistence(timeout:20) else {
+                  XCTFail("Could not reopen Safari for installation")
+                  return
+                }
+                func tapItem(_ titles:[String]) -> Bool {
+                  for title in titles {
+                    for surface in [safari,spring] {
+                      let match=surface.descendants(matching:.any).matching(NSPredicate(format:"label == %@",title)).firstMatch
+                      if match.exists && match.isHittable { match.tap(); Thread.sleep(forTimeInterval:1); return true }
+                    }
+                  }
+                  return false
+                }
+                if !tapItem(["Share","Share…"]) {
+                  _ = tapItem(["Page Menu","More","More Options"])
+                  _ = tapItem(["Share","Share…"])
+                }
+                var installed=false
+                for attempt in 0..<7 {
+                  if tapItem(["Add to Home Screen"]) { installed=true; break }
+                  if attempt==0 && tapItem(["View More","More","Show More"]) { continue }
+                  safari.swipeUp()
+                  Thread.sleep(forTimeInterval:0.5)
+                }
+                guard installed else {
+                  try save("installation-unavailable")
+                  XCTFail("Safari did not expose Add to Home Screen")
+                  return
+                }
+                let option=safari.switches["Open as Web App"].firstMatch
+                if option.exists && option.isHittable && (option.value as? String)=="0" { option.tap() }
+                try save("installation")
+                guard tapItem(["Add"]) else { XCTFail("No installation confirmation");return }
+                Thread.sleep(forTimeInterval:2)
+                if safari.state == .runningForeground { device.press(.home) }
+              }
+              if !(icon.exists && icon.isHittable) {
+                for _ in 0..<3 {
+                  spring.swipeLeft()
+                  if icon.exists && icon.isHittable {break}
+                }
+              }
+              guard icon.waitForExistence(timeout:6) && icon.isHittable else {
+                XCTFail("No installed KovaGPT icon")
+                return
+              }
+              mode = "HomeScreen"
+              if webApp.state != .notRunning { webApp.terminate() }
+              icon.tap()
+              guard webApp.wait(for:.runningForeground,timeout:20) else {
+                try save("launch-unverified")
+                XCTFail("Cannot confirm standalone web app process")
+                return
+              }
+              current=webApp
+              ui=webApp.descendants(matching:.any)
+              try exercise()
             }
           }
           SWIFT
@@ -277,8 +377,12 @@ jobs:
             xcrun simctl ui "$device" appearance "$theme"
             xcrun simctl terminate "$device" com.apple.mobilesafari || true
             xcodebuild test -project Capture.xcodeproj -scheme Capture -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/qa-build" CODE_SIGNING_ALLOWED=NO -quiet || result=1
-            find "$HOME/Library/Developer/CoreSimulator/Devices/$device/data/Containers/Data/Application" -name "Safari-$theme-*.png" -exec cp {} "$GITHUB_WORKSPACE/shots/" \;
-            test -s "$GITHUB_WORKSPACE/shots/Safari-$theme-after-tap.png" || result=1
+            find "$HOME/Library/Developer/CoreSimulator/Devices/$device/data/Containers/Data/Application" \( -name "Safari-$theme-*.png" -o -name "HomeScreen-$theme-*.png" \) -exec cp {} "$GITHUB_WORKSPACE/shots/" \;
+            for mode in Safari HomeScreen; do
+              for step in menu library after-tap; do
+                test -s "$GITHUB_WORKSPACE/shots/$mode-$theme-$step.png" || result=1
+              done
+            done
           done
           exit "$result"
       - name: Check for real file input activation in both themes
@@ -287,7 +391,9 @@ jobs:
         run: |
           cat "$RUNNER_TEMP/qa.log"
           for theme in light dark; do
-            grep -Fx "/__file-click $theme" "$RUNNER_TEMP/qa.log"
+            for mode in Safari HomeScreen; do
+              grep -Fx "/__file-click $theme $mode" "$RUNNER_TEMP/qa.log"
+            done
           done
       - name: Preserve only device screenshots from the empty local QA profile
         if: always()
