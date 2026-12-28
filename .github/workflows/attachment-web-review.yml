@@ -1,0 +1,125 @@
+name: Review attachment menus and Library on desktop engines at all project sizes
+on:
+  push:
+    branches: [qa/native-picker-captures-20261228]
+    paths: ['.github/workflows/attachment-web-review.yml']
+permissions:
+  contents: read
+concurrency:
+  group: attachment-web-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    if: github.repository == 'Blockigaming/KovaGPT' && github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, device: Desktop-engines}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      DEVICE: ${{ matrix.device }}
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_GENERATION_DISABLED: 'true'
+      VITE_SUPABASE_URL: https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_local_only_QA_placeholder_1234567890
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 3bc9da886b8df25b439b645627550b5ca5b3f9b4
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: npm
+      - name: Compile KovaGPT composer fix for loopback QA
+        shell: bash
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --max-old-space-size=5120 node_modules/vite/bin/vite.js build > "$RUNNER_TEMP/build.log" 2>&1 || { tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Prepare installed browsers and official release packages
+        shell: bash
+        run: |
+          mkdir -p shots
+          npx --no-install playwright install --with-deps firefox webkit
+          if curl -fsSL https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg -o /tmp/brave.gpg; then
+            echo "deb [arch=amd64 signed-by=/tmp/brave.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main" | sudo tee /etc/apt/sources.list.d/brave.list
+          fi
+          if curl -fsSL https://deb.opera.com/archive.key | gpg --dearmor -o /tmp/opera.gpg; then
+            echo "deb [arch=amd64 signed-by=/tmp/opera.gpg] https://deb.opera.com/opera-stable/ stable non-free" | sudo tee /etc/apt/sources.list.d/opera.list
+          fi
+          sudo apt-get update -qq || echo 'Review any vendor errors'
+          for pkg in opera-stable brave-browser; do
+            sudo env DEBIAN_FRONTEND=noninteractive apt-get -y install "$pkg" || echo "Unavailable package $pkg"
+          done
+      - name: Exercise the application and save real browser screenshots on the test account
+        shell: bash
+        env:
+          PLAYWRIGHT_PREBUILT: '1'
+        run: |
+          cat > attachment.config.ts <<'CONFIG'
+          import base from './playwright.config';
+          import {existsSync} from 'node:fs';
+          const projects=[];
+          for (const [name,browserName,exe] of [
+            ['Chrome','chromium','/usr/bin/google-chrome'],
+            ['Edge','chromium','/usr/bin/microsoft-edge'],
+            ['Firefox','firefox',''],
+            ['WebKit','webkit',''],
+            ['Brave','chromium','/usr/bin/brave-browser'],
+            ['Opera','chromium','/usr/bin/opera']
+          ]){
+            if(exe && !existsSync(exe)){console.log('UNAVAILABLE',name);continue}
+            for(const spec of base.projects!){
+              const use={...spec.use,browserName, launchOptions:exe?{executablePath:exe}:{}};
+              if(browserName==='firefox')delete use.isMobile;
+              projects.push({name:name+'-'+spec.name,use});
+            }
+          }
+          export default {...base,projects,testMatch:'**/attachment-picker-review.spec.ts',workers:3,timeout:45000};
+          CONFIG
+          cat > tests/e2e/attachment-picker-review.spec.ts <<'TEST'
+          import {test,expect} from '@playwright/test';
+          import {fixture} from './actual-app-fixture';
+          import {waitForKovaHydration} from './hydration';
+          import {openComposerAddMenu} from './current-ui';
+          for(const theme of ['light','dark'] as const) test(theme, async ({page,browser},info)=>{
+            const prefix='shots/'+info.project.name+'-'+theme;
+            console.log(info.project.name,theme,browser.version());
+            await page.emulateMedia({colorScheme:theme});
+            await fixture(page,theme,true,false,'free');
+            await page.goto('/');
+            await waitForKovaHydration(page);
+            await expect(page.getByRole('textbox',{name:'Message KovaGPT'})).toBeEnabled();
+            await expect.poll(()=>page.locator('html').evaluate(e=>e.classList.contains('dark'))).toBe(theme==='dark');
+            const tray=page.locator('.kova-composer-tray');
+            const bg=await tray.evaluate(e=>getComputedStyle(e).backgroundColor);
+            const menu=await openComposerAddMenu(page);
+            await expect(tray).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+            await page.screenshot({path:prefix+'-menu.png',animations:'disabled'});
+            await menu.getByRole('button',{name:'Add from Library',exact:true}).click();
+            const dialog=page.getByRole('dialog',{name:'Add from Library',exact:true});
+            await expect(dialog.getByText('No saved files yet.',{exact:true})).toBeVisible();
+            await expect(dialog.getByText(/Checking today/)).toHaveCount(0);
+            await expect(tray).toHaveCSS('background-color',bg);
+            await page.screenshot({path:prefix+'-library.png',animations:'disabled'});
+            await dialog.getByRole('button',{name:'Close',exact:true}).click();
+            await expect(dialog).toBeHidden();
+            const actions=await openComposerAddMenu(page);
+            const [picker]=await Promise.all([page.waitForEvent('filechooser'),actions.getByRole('button',{name:'Add photos & files',exact:true}).click()]);
+            expect(picker.isMultiple()).toBe(true);
+            expect(await picker.element().getAttribute('accept')).toContain('image/*');
+            console.log('CHOOSER EVENT',prefix);
+          });
+          TEST
+          npx --no-install playwright test -c attachment.config.ts
+      - name: Save application screenshots only
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: attachment-web-review-${{ github.run_attempt }}
+          path: shots/*.png
+          if-no-files-found: error
+          retention-days: 3
