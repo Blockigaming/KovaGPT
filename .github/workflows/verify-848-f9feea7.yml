@@ -1,4 +1,4 @@
-name: PR 848 additional verification on 6c6c050
+name: PR 848 additional verification on 62a0462
 
 on:
   push:
@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SOURCE_SHA: 6c6c0504f00c7f05a30f101b2a9ed9b8038ae826
-  SOURCE_TREE: 1ad6e3b4ac6dad36a98d93b13c15652288709d9e
+  SOURCE_SHA: 62a0462ab3d910d23cf5199279956cd68ca536f8
+  SOURCE_TREE: 59c6c80066ba30be569c5d21694d228498bc2aff
   AI_GENERATION_ENABLED: "false"
   KOVA_GENERATION_DISABLED: "true"
 
@@ -30,12 +30,17 @@ jobs:
   profiles:
     name: Quiz controls on ${{ matrix.engine }}
     runs-on: ubuntu-24.04
+    # WebKit needs the pinned native libraries. Leave the other engines on the host.
+    container: ${{ matrix.engine == 'webkit' && 'mcr.microsoft.com/playwright:v1.56.0-noble' || '' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         engine: [chromium, firefox, webkit, chrome, msedge]
     env:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: ${{ github.workspace }}/app
       ENGINE: ${{ matrix.engine }}
       KOVA_CATALOG_ACTIONS: "1"
     steps:
@@ -348,8 +353,8 @@ jobs:
       matrix:
         include:
           - source: PR 848 pointer navigation
-            sha: 6c6c0504f00c7f05a30f101b2a9ed9b8038ae826
-            tree: 1ad6e3b4ac6dad36a98d93b13c15652288709d9e
+            sha: 62a0462ab3d910d23cf5199279956cd68ca536f8
+            tree: 59c6c80066ba30be569c5d21694d228498bc2aff
             flow: pointer
 
     env:
