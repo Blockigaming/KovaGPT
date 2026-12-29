@@ -136,6 +136,19 @@ export function googleToolCapability(name) {
   if (name.startsWith("gmail_")) return "gmail.read";
   if (name === "calendar_create_event") return "calendar.write";
   if (name.startsWith("calendar_")) return "calendar.read";
+  if (name === "drive_docs_append" || name === "drive_docs_create") return "drive.write";
   if (name.startsWith("drive_")) return "drive.read";
   throw new Error("google_unknown_tool");
+}
+
+// Extract only the identifier. Never send credentials to a user-supplied URL.
+export function googleDriveFileId(value) {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  const input = value.trim();
+  if (/^[A-Za-z0-9_-]{1,256}$/u.test(input)) return input;
+  return (
+    /^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/([a-zA-Z0-9_-]{1,256})(?:\/(?:edit|view|preview)?)?(?:[?#][^\s]*)?$/u.exec(
+      input,
+    )?.[1] ?? null
+  );
 }

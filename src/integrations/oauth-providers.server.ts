@@ -158,6 +158,7 @@ export const OAUTH_PROVIDERS: Record<OAuthProviderId, OAuthProviderAdapter> = {
     name: "Canva",
     authorizationEndpoint: "https://www.canva.com/api/oauth/authorize",
     tokenEndpoint: "https://api.canva.com/rest/v1/oauth/token",
+    revocationEndpoint: "https://api.canva.com/rest/v1/oauth/revoke",
     clientIdEnv: "CANVA_OAUTH_CLIENT_ID",
     clientSecretEnv: "CANVA_OAUTH_CLIENT_SECRET",
     requiredScopes: ["design:meta:read"],

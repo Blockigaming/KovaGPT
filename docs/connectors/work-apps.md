@@ -12,6 +12,8 @@ Google and GitHub use their dedicated connection flows. Microsoft covers Outlook
 | Notion     | `https://kovagpt.com/api/integrations/oauth/callback/notion`          | `NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_CLIENT_SECRET`         | Title search and bounded Markdown reads for shared pages                                                                                                        |
 | Linear     | `https://kovagpt.com/api/integrations/oauth/callback/linear`          | `LINEAR_OAUTH_CLIENT_ID`, `LINEAR_OAUTH_CLIENT_SECRET`         | Issue title search with the `read` scope                                                                                                                        |
 | Slack      | `https://kovagpt.com/api/integrations/oauth/callback/slack`           | `SLACK_OAUTH_CLIENT_ID`, `SLACK_OAUTH_CLIENT_SECRET`           | Message search with the user's `search:read` token                                                                                                              |
+| Gamma      | `https://kovagpt.com/api/integrations/oauth/callback/gamma`           | `GAMMA_OAUTH_CLIENT_ID`, `GAMMA_OAUTH_CLIENT_SECRET`           | Document titles and links in an authorized workspace                                                                                                            |
+| Stripe     | `https://kovagpt.com/api/integrations/oauth/callback/stripe`          | `STRIPE_APPS_OAUTH_CLIENT_ID`, `STRIPE_APPS_OAUTH_API_KEY`     | Recent payment amounts, currencies and statuses                                                                                                                 |
 | Salesforce | `https://kovagpt.com/api/integrations/oauth/callback/salesforce`      | `SALESFORCE_OAUTH_CLIENT_ID`, `SALESFORCE_OAUTH_CLIENT_SECRET` | Name search over an explicitly selected Account, Contact or Opportunity record type                                                                             |
 | Box        | `https://kovagpt.com/api/integrations/oauth/callback/box`             | `BOX_OAUTH_CLIENT_ID`, `BOX_OAUTH_CLIENT_SECRET`               | File metadata search for files the authorized Box user can access                                                                                               |
 | Canva      | `https://kovagpt.com/api/integrations/oauth/callback/canva`           | `CANVA_OAUTH_CLIENT_ID`, `CANVA_OAUTH_CLIENT_SECRET`           | Design metadata search                                                                                                                                          |
@@ -21,6 +23,19 @@ Google and GitHub use their dedicated connection flows. Microsoft covers Outlook
 | HubSpot    | `https://kovagpt.com/api/integrations/oauth/callback/hubspot`         | `HUBSPOT_OAUTH_CLIENT_ID`, `HUBSPOT_OAUTH_CLIENT_SECRET`       | Company name and domain search in one authorized HubSpot portal                                                                                                 |
 
 Provider settings can require administrator consent, workspace installation, public distribution approval, verification or account eligibility. Configuring an app for one workspace does not prove it can be installed by other workspaces.
+
+Use the admin diagnostics endpoint on the intended deployment to check each connector’s missing server settings. For Notion, `linkedPageOnly` means a user can supply a private integration token for one page. The `searchRequiredSettings` list identifies any missing credentials for workspace search. A successful configuration check still requires a consented test read. Keep provider keys out of chat, logs and source control.
+
+## Google Docs acceptance
+
+Google Docs uses the selected Google Drive connection on Plus and Pro. Enable Drive API for title search and plain-text export. Enable Google Docs API in the same Google Cloud project for reviewed creation and appends. Kova uses the existing Google callback and scopes. No extra OAuth client is required for Docs.
+
+1. Connect a dedicated test account with read access. Ask for the title of a test Doc, then request the contents using its link. Verify unrelated files stay out of Docs results and a rejected export reports a failed read. Verify a Free account can still search other Drive files but cannot search or export Docs.
+2. Enable Drive write permission at Google and in KovaGPT for the selected account. Ask “Create a blank Google Doc titled Kova acceptance test.” Verify the account and title, then confirm. Follow the returned link. Check that one blank document exists in My Drive and replaying the confirmation creates no duplicate.
+3. With `drive.file`, use the newly created Doc or another single-tab test Doc Google recognizes as already opened with or created by this app. Pasting a link does not authorize a new file. A standalone Google Picker is not included.
+4. Request a short append. Check the approval card's Google account, title, document link and full text. Cancel once and verify no edit occurred. Prepare again, confirm once and verify the exact text appears once. Verify an intervening edit, changed grant, account downgrade or revoked write permission blocks the original approval. Replaying a completed confirmation must leave the document unchanged.
+
+[Drive export](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/export) · [Drive permissions](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) · [Create a blank Doc](https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/create) · [Docs revision checks](https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/batchUpdate)
 
 ## Box, Teams, and Notion acceptance
 

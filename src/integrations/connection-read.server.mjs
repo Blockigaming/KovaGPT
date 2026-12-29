@@ -18,6 +18,35 @@ function linkedNotionPage(query, token) {
 
 const figmaFileKey = /^[a-zA-Z0-9]{1,64}$/u;
 
+const dayMs = 86_400_000;
+const outlookInstant =
+  /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/u;
+
+function outlookWindow(query) {
+  if (query.toLowerCase() === "upcoming") {
+    const now = Date.now();
+    return [now, now + 7 * dayMs];
+  }
+  if (!/^range:/iu.test(query)) return null;
+  // Require offsets on both bounds, including across daylight saving changes.
+  // Date.parse alone silently rolls an invalid calendar day into the next month.
+  const bounds = query.slice(6).split("/");
+  if (bounds.length !== 2) throw new Error("invalid_connection_query");
+  const [start, end] = bounds.map((bound) => {
+    const date = bound.slice(0, 10);
+    const timestamp = Date.parse(bound);
+    if (
+      !outlookInstant.test(bound) ||
+      !Number.isFinite(timestamp) ||
+      new Date(date).toISOString().slice(0, 10) !== date
+    )
+      throw new Error("invalid_connection_query");
+    return timestamp;
+  });
+  if (start >= end || end - start > 32 * dayMs) throw new Error("invalid_connection_query");
+  return [start, end];
+}
+
 function getFigmaFileKey(query) {
   if (figmaFileKey.test(query)) return query;
   const link = safeConnectionLink(query);
@@ -164,20 +193,41 @@ export function connectionReadRequest(id, query, token, options = {}) {
     url.searchParams.set("fields", "id,type,name,description");
     url.searchParams.set("limit", "10");
   } else if (id === "outlook") {
-    url = new URL("https://graph.microsoft.com/v1.0/me/messages");
-    url.searchParams.set("$search", JSON.stringify(query));
+    if (/^inbox:(?:recent|unread)$/iu.test(query)) {
+      url = new URL("https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages");
+      if (query.toLowerCase() === "inbox:unread")
+        url.searchParams.set("$filter", "isRead eq false");
+      else url.searchParams.set("$orderby", "receivedDateTime desc");
+    } else {
+      url = new URL("https://graph.microsoft.com/v1.0/me/messages");
+      url.searchParams.set("$search", JSON.stringify(query));
+    }
     url.searchParams.set("$select", "id,subject,from,receivedDateTime,bodyPreview,webLink");
     url.searchParams.set("$top", "10");
   } else if (id === "outlook-calendar") {
-    url = new URL("https://graph.microsoft.com/v1.0/me/calendar/events");
-    url.searchParams.set("$filter", `startsWith(subject,'${query.replaceAll("'", "''")}')`);
-    url.searchParams.set("$select", "id,subject,start,end,webLink");
+    const window = outlookWindow(query);
+    if (window) {
+      url = new URL("https://graph.microsoft.com/v1.0/me/calendar/calendarView");
+      url.searchParams.set("startDateTime", new Date(window[0]).toISOString());
+      url.searchParams.set("endDateTime", new Date(window[1]).toISOString());
+      url.searchParams.set("$orderby", "start/dateTime asc");
+      url.searchParams.set("$select", "id,subject,start,end,webLink,isCancelled");
+    } else {
+      url = new URL("https://graph.microsoft.com/v1.0/me/calendar/events");
+      url.searchParams.set("$filter", `startsWith(subject,'${query.replaceAll("'", "''")}')`);
+      url.searchParams.set("$select", "id,subject,start,end,webLink");
+    }
     url.searchParams.set("$top", "10");
     headers.Prefer = 'outlook.timezone="UTC"';
   } else if (id === "onedrive") {
-    const literal = encodeURIComponent(query.replaceAll("'", "''")).replaceAll("'", "%27");
-    url = new URL(`https://graph.microsoft.com/v1.0/me/drive/root/search(q='${literal}')`);
-    url.searchParams.set("$select", "id,name,webUrl,description");
+    if (query.toLowerCase() === "root:recent") {
+      url = new URL("https://graph.microsoft.com/v1.0/me/drive/root/children");
+      url.searchParams.set("$orderby", "lastModifiedDateTime desc");
+    } else {
+      const literal = encodeURIComponent(query.replaceAll("'", "''")).replaceAll("'", "%27");
+      url = new URL(`https://graph.microsoft.com/v1.0/me/drive/root/search(q='${literal}')`);
+    }
+    url.searchParams.set("$select", "id,name,webUrl,description,lastModifiedDateTime");
     url.searchParams.set("$top", "10");
   } else if (id === "sharepoint") {
     url = new URL("https://graph.microsoft.com/v1.0/sites");
@@ -188,6 +238,8 @@ export function connectionReadRequest(id, query, token, options = {}) {
     url = new URL("https://graph.microsoft.com/v1.0/me/joinedTeams");
   } else if (id === "ms-teams-messages") {
     url = new URL("https://graph.microsoft.com/v1.0/search/query");
+    // chatMessage is an evolvable entityType in Graph v1.0.
+    headers.Prefer = "include-unknown-enum-members";
     body = JSON.stringify({
       requests: [
         { entityTypes: ["chatMessage"], query: { queryString: query }, from: 0, size: 10 },
@@ -242,8 +294,12 @@ export async function readConnection(id, query, token, fetchImpl = fetch, option
   }
   const request = connectionReadRequest(id, query, token, options);
   let response = await fetchImpl(request.url, request.init);
+  // Only these two search operations support a bounded local filter. Never
+  // turn a rejected agenda or sorted folder request into a broader listing.
   const filterLocally =
-    (id === "outlook-calendar" || id === "onedrive") && [400, 501].includes(response.status);
+    [400, 501].includes(response.status) &&
+    ((id === "outlook-calendar" && new URL(request.url).searchParams.has("$filter")) ||
+      (id === "onedrive" && query.trim().toLowerCase() !== "root:recent"));
   if (filterLocally) {
     await response.body?.cancel();
     await options.beforeRequest?.();
@@ -577,7 +633,8 @@ export async function readConnection(id, query, token, fetchImpl = fetch, option
     rows = containers.flatMap((container) => container?.hits ?? []);
   }
   if (!Array.isArray(rows)) throw new Error("invalid_connection_response");
-  if (id === "ms-teams")
+  if (id === "outlook-calendar") rows = rows.filter((row) => row?.isCancelled !== true);
+  if (id === "ms-teams" && query.trim().toLowerCase() !== "teams:joined")
     rows = rows.filter((row) =>
       str(row?.displayName).toLowerCase().includes(query.trim().toLowerCase()),
     );
@@ -628,6 +685,20 @@ export async function readConnection(id, query, token, fetchImpl = fetch, option
             ? str(hit.summary)
             : str(row.bodyPreview ?? row.description ?? row.text),
     };
+    if (id === "outlook")
+      item.snippet = [
+        str(row.from?.emailAddress?.name, 150),
+        str(row.receivedDateTime, 60),
+        str(row.bodyPreview),
+      ]
+        .filter(Boolean)
+        .join(" · ")
+        .slice(0, 2000);
+    if (id === "onedrive")
+      item.snippet = [str(row.lastModifiedDateTime, 60), str(row.description)]
+        .filter(Boolean)
+        .join(" · ")
+        .slice(0, 2000);
     // Measure the serialized UTF-8 result, including JSON escaping. A provider
     // can return control characters or very large URLs; never cut serialized
     // JSON in the chat dispatcher or silently exceed its context boundary.

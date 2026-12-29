@@ -70,7 +70,7 @@ test("Google read status survives a failed write-policy lookup without granting 
   assert.equal(response.headers.get("Cache-Control"), "private, no-store");
   assert.deepEqual(await response.json(), {
     ...health,
-    writeAccess: { gmail: false, calendar: true },
+    writeAccess: { gmail: false, calendar: true, drive: false },
   });
   assert.deepEqual(calls.sort(), ["gmail", "google-calendar"]);
 });
@@ -87,7 +87,7 @@ test("both failed write-policy lookups preserve read health and deny both writes
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     ...health,
-    writeAccess: { gmail: false, calendar: false },
+    writeAccess: { gmail: false, calendar: false, drive: false },
   });
 });
 
@@ -101,9 +101,34 @@ test("disconnected and unauthenticated requests cannot acquire write permissions
   assert.deepEqual((await (await disconnected.request()).json()).writeAccess, {
     gmail: false,
     calendar: false,
+    drive: false,
   });
   assert.deepEqual(disconnected.calls, []);
   const anonymous = statusHandler({ authenticated: false });
   assert.equal((await anonymous.request()).status, 401);
   assert.deepEqual(anonymous.calls, []);
+});
+
+test("Drive and Docs write status requires both provider capability and successful account-specific policy", async () => {
+  for (const driveWrite of [false, true]) {
+    for (const policy of ["allow", "deny", "unavailable"]) {
+      const health = {
+        connected: true,
+        selectedConnectionId: "fixture-account",
+        has: { drive: true, driveWrite },
+      };
+      const { calls, request } = statusHandler({
+        health,
+        writeAllowed: (connector) => {
+          if (connector !== "google-drive") return false;
+          if (policy === "unavailable") throw new Error("lookup failed");
+          return policy === "allow";
+        },
+      });
+      const result = await (await request()).json();
+      assert.equal(result.has.drive, true);
+      assert.equal(result.writeAccess.drive, driveWrite && policy === "allow");
+      assert.equal(calls.includes("google-drive"), driveWrite);
+    }
+  }
 });

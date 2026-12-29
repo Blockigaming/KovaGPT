@@ -616,10 +616,10 @@ const connectionRows = [
   [
     "google-docs",
     "Google Docs",
-    "Coming soon",
-    "Planned access · Read and edit authorized Google documents.",
-    "Review document permissions separately from the Google Drive connection when this becomes available.",
-    "Ask for a shorter introduction, review the wording and confirm which document should change.",
+    "Requires configuration",
+    "Find and read Google documents with an authorized Drive account on Plus or Pro.",
+    "Drive permissions control file access. Appending text requires an editable, app-authorized document with a single tab, write access and your confirmation.",
+    "Find the project brief in Google Docs and summarize its next steps.",
   ],
   [
     "sp-global",

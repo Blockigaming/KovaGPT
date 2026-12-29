@@ -64,11 +64,11 @@ test("launch review includes exactly 12 providers, preserving original catalog i
   assert.equal(original.getConnector("sharepoint").status, "setup_required");
 });
 
-test("master directory contains the 30 requested services and seven retained services exactly once", () => {
+test("master directory contains the 30 requested services and eight retained services exactly once", () => {
   assert.equal(master.USER_REQUESTED_MASTER_CONNECTORS.length, 30);
-  assert.equal(master.MASTER_CONNECTORS.length, 37);
+  assert.equal(master.MASTER_CONNECTORS.length, 38);
   const ids = review.MASTER_PLUGIN_REVIEW_CATALOG.map((item) => item.connector.id);
-  assert.deepEqual([...ids].sort(), [...master.MASTER_CONNECTOR_IDS, "google-docs"].sort());
+  assert.deepEqual([...ids].sort(), [...master.MASTER_CONNECTOR_IDS].sort());
   assert.equal(new Set(ids).size, 38);
   assert.equal(review.getPluginReview("whoop"), undefined);
   assert.equal(review.getPluginReview("hubspot"), undefined);
@@ -76,9 +76,12 @@ test("master directory contains the 30 requested services and seven retained ser
   for (const item of review.MASTER_PLUGIN_REVIEW_CATALOG) {
     assert.equal(item.connector, original.getConnector(item.connector.id));
     if (item.connector.id === "google-docs") {
-      assert.equal(item.availability, "planned");
-      assert.deepEqual(item.permissions, []);
-      continue;
+      assert.equal(item.connector.status, "setup_required");
+      assert.equal(original.connectorConnectFlow(item.connector), "google-oauth");
+      assert.deepEqual(
+        item.permissions.map(({ access }) => access),
+        ["read", "write"],
+      );
     }
     assert.equal(item.availability, "implemented", item.connector.id);
     assert.ok(
@@ -145,6 +148,7 @@ test("source-backed capabilities name existing local code and never imply grante
     "canva",
     "figma",
     "google-bigquery",
+    "google-docs",
     "google-drive",
     "meltwater",
     "ms-teams",
@@ -166,16 +170,12 @@ test("source-backed capabilities name existing local code and never imply grante
   assert.equal(review.getPluginPreviewProvider("unknown"), undefined);
 });
 
-test("all 37 connector marks use verified local assets with recorded provenance", () => {
+test("all 38 connector marks use verified local assets with recorded provenance", () => {
   assert.deepEqual(
     Object.keys(review.PLUGIN_BRAND_ASSET_URLS).sort(),
     [...master.MASTER_CONNECTOR_IDS].sort(),
   );
   for (const item of review.MASTER_PLUGIN_REVIEW_CATALOG) {
-    if (item.connector.id === "google-docs") {
-      assert.equal(item.brandAsset.status, "generic_placeholder");
-      continue;
-    }
     const asset = provenance.assets.find(
       (asset) =>
         asset.id === item.connector.id ||

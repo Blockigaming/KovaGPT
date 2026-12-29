@@ -7,8 +7,13 @@ import {
   connectorConnectFlow,
   type ConnectorItem,
 } from "@/lib/connectors-catalog";
+import { useTier } from "@/hooks/useTier";
 import { useConnectedAccounts } from "@/hooks/use-connected-accounts";
-import { CONNECTION_FLOWS, canReadConnection } from "@/integrations/connection-flows.mjs";
+import {
+  CONNECTION_FLOWS,
+  canReadConnection,
+  readablePluginOperations,
+} from "@/integrations/connection-flows.mjs";
 import { getGoogleStatus } from "@/lib/google-client";
 import { getGitHubChatReadAccess, getGitHubManagement } from "@/lib/github.functions";
 import { PLUGIN_BRAND_ASSET_URLS } from "@/lib/plugin-review-catalog";
@@ -48,7 +53,8 @@ export function useComposerPluginConnections(userId: string | null, authLoaded: 
       active = false;
     };
   }, [userId, authLoaded, readGitHub, readGitHubAccess]);
-  return { accounts, snapshot };
+  const plan = useTier();
+  return { accounts, snapshot, paid: plan.status === "ready" && plan.tier !== "free" };
 }
 
 export function ComposerPluginList({
@@ -80,7 +86,7 @@ export function ComposerPluginList({
   browseLabel?: string;
   showAvailable?: boolean;
 }) {
-  const { accounts, snapshot } = connections;
+  const { accounts, snapshot, paid } = connections;
   const [pluginQuery, setPluginQuery] = useState("");
   const blockedNavigationTitle = "Finish or clear your current message before opening plugins.";
   const handleNavigate = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -98,13 +104,20 @@ export function ComposerPluginList({
       (normalizedQuery === "" || plugin.label.toLocaleLowerCase().includes(normalizedQuery)),
   );
   const connection = (id: string) => {
+    if (!paid && (id === "gmail" || id === "google-docs"))
+      return { connected: false, label: "Requires Plus or Pro", action: "Review" };
     if (Object.hasOwn(CONNECTION_FLOWS, id)) {
-      const flow = CONNECTION_FLOWS[id as keyof typeof CONNECTION_FLOWS];
       const connected =
+        authLoaded &&
+        userId &&
         !accounts.loading &&
         !accounts.error &&
-        accounts.data?.configuredProviders.some((provider) => provider.id === flow.provider) &&
-        accounts.data.accounts.some((account) => canReadConnection(account, id));
+        readablePluginOperations(id).some(
+          (operation) =>
+            accounts.data?.configuredProviders.some(
+              (provider) => provider.id === CONNECTION_FLOWS[operation].provider,
+            ) && accounts.data.accounts.some((account) => canReadConnection(account, operation)),
+        );
       return { connected: Boolean(connected), label: "Connected", action: "Review" };
     }
     return composerPluginConnection(id, { userId, authLoaded, snapshot });
@@ -142,6 +155,7 @@ export function ComposerPluginList({
       <Link
         key={plugin.id}
         to="/apps"
+        search={{ plugin: plugin.id }}
         preload={false}
         className="kova-composer-plugin"
         onClick={handleNavigate}

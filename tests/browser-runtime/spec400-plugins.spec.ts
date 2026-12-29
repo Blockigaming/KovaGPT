@@ -184,7 +184,7 @@ async function boot(
   });
   await page.addScriptTag({ content: script });
   if (!url.includes("directory=") && !url.includes("plugin=")) {
-    await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length + 1);
+    await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length);
     await expect(page.locator('[data-plugin-id="gmail"]')).not.toContainText(
       "Checking connection…",
     );
@@ -214,7 +214,7 @@ test("approved directory keeps all providers and offers Health examples and sear
   await expect(
     page.getByText("Browse and manage the tools you use with KovaGPT.", { exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".spec400-plugin-logo")).toHaveCount(MASTER_CONNECTORS.length + 1);
+  await expect(page.locator(".spec400-plugin-logo")).toHaveCount(MASTER_CONNECTORS.length);
   for (const item of MASTER_CONNECTORS) {
     await expect(page.locator(`[data-plugin-id="${item.id}"]`)).toHaveCount(1);
   }
@@ -222,7 +222,20 @@ test("approved directory keeps all providers and offers Health examples and sear
   const plaid = page.locator('[data-plugin-id="plaid"]');
   await expect(plaid.getByRole("button", { name: "Details Plaid" })).toBeVisible();
   await expect(plaid.getByText("Coming soon")).toHaveCount(0);
-  for (const id of ["granola", "tana", "google-docs"]) {
+  for (const id of [
+    "granola",
+    "tana",
+    "figma",
+    "canva",
+    "calendly",
+    "box",
+    "sp-global",
+    "google-bigquery",
+    "custom-mcp",
+    "gamma",
+    "stripe",
+    "salesforce",
+  ]) {
     const card = page.locator(`[data-plugin-id="${id}"]`);
     await expect(card.getByText("Coming soon", { exact: true })).toBeVisible();
     await expect(card.getByRole("button")).toHaveCount(0);
@@ -231,13 +244,13 @@ test("approved directory keeps all providers and offers Health examples and sear
   await page.getByRole("button", { name: "Email", exact: true }).click();
   await expect(page.locator('[data-plugin-id="github"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Email · Clear category", exact: true }).click();
-  await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length + 1);
+  await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length);
   await page.getByRole("textbox", { name: "Search connections" }).fill("Gmail");
   await expect(page.locator("[data-plugin-id]")).toHaveCount(1);
   await page.getByRole("textbox", { name: "Search connections" }).fill("missing");
   await expect(page.getByRole("heading", { name: "No matching connections" })).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length + 1);
+  await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length);
   await page.getByRole("tab", { name: /Connected/ }).click();
   await expect(page.getByRole("heading", { name: "No connections yet" })).toBeVisible();
   expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
@@ -1129,4 +1142,139 @@ test("the card Connect button starts the provider sign-in directly", async ({ pa
   const body = JSON.parse((operation[2] as { body: string }).body);
   expect(body.provider).toBe("microsoft");
   expect(body.optionalScopes).toEqual(["Mail.Read"]);
+});
+
+test("Google Docs gates setup on plan and requests only the Drive grant on Plus", async ({
+  page,
+}) => {
+  await boot(page, emptyGoogle, "https://kova-plugins.test/apps?plugin=google-docs");
+  const article = page.getByRole("article");
+  await expect(article.getByText("Google Docs requires Kova Plus or Pro.")).toBeVisible();
+  await expect(article.getByRole("button", { name: "Connect", exact: true })).toBeDisabled();
+  await expect(article.getByRole("button", { name: "Use in chat" })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+  await boot(page, emptyGoogle, undefined, undefined, "plus");
+  await expect(page.locator('[data-plugin-id="google-docs"]')).not.toContainText("Coming soon");
+  await page.getByRole("button", { name: "Connect Google Docs", exact: true }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as FixtureWindow).operations))
+    .toEqual([["google-connect", undefined, "test-owner", "google-drive", "read"]]);
+});
+
+test("Google Docs shares Drive permissions and offers only a reviewed chat action", async ({
+  page,
+}) => {
+  await boot(page, healthyGoogle, undefined, undefined, "plus");
+  await page.getByRole("button", { name: "Connected Google Docs", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Use in chat" })).toBeVisible();
+  await page.getByRole("button", { name: "Permissions for connected@example.test" }).click();
+  const dialog = page.getByRole("dialog", { name: "Permissions" });
+  await expect(dialog).toContainText("Drive folder creation");
+  await expect(dialog.getByText("Review folder")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Read and write" }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as FixtureWindow).operations))
+    .toEqual([["google-connect", "account-1", "test-owner", "google-drive", "read-write"]]);
+});
+
+test("only granted Microsoft services require reconnection, with distinct Teams chat access", async ({
+  page,
+}) => {
+  const account = {
+    id: "11111111-1111-4111-8111-111111111111",
+    provider_id: "microsoft",
+    account_label: "fixture@example.test",
+    status: "connected",
+    granted_scopes: ["Mail.Read", "Chat.Read"],
+    token_expires_at: null,
+  };
+  await boot(page, emptyGoogle, undefined, {
+    configuredProviders: [{ id: "microsoft" }],
+    accounts: [
+      account,
+      {
+        ...account,
+        id: "22222222-2222-4222-8222-222222222222",
+        status: "expired",
+        granted_scopes: ["Calendars.Read"],
+      },
+    ],
+  });
+  for (const label of [
+    "Connected Outlook",
+    "Reconnect Outlook Calendar",
+    "Connect SharePoint",
+    "Connect OneDrive",
+    "Connected Microsoft Teams",
+  ]) {
+    await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Connected Microsoft Teams" }).click();
+  await page.getByRole("textbox", { name: "Search Teams chat messages" }).fill("release");
+  await page
+    .getByRole("button", { name: "Search this account", exact: true })
+    .and(page.locator(":enabled"))
+    .click();
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([
+    [
+      "provider-read",
+      { connectionId: "ms-teams-messages", accountId: account.id, query: "release" },
+    ],
+  ]);
+});
+
+test("an expired Gmail grant does not request reconnection to ungranted Google services", async ({
+  page,
+}) => {
+  const mail = {
+    ...healthyGoogle.accounts![0],
+    connected: false,
+    state: "reauthorization_required" as const,
+    scopes: ["gmail.readonly"],
+    has: { gmail: true, gmailWrite: false, calendar: false, calendarWrite: false, drive: false },
+  };
+  await boot(page, { ...healthyGoogle, ...mail, accounts: [mail] });
+  await expect(page.getByRole("button", { name: "Reconnect Gmail", exact: true })).toBeVisible();
+  await expect(page.locator('[data-plugin-id="google-docs"]')).toContainText(
+    "Requires Kova Plus or Pro",
+  );
+  for (const label of ["Google Docs", "Google Drive", "Google Calendar"]) {
+    await expect(page.getByRole("button", { name: "Connect " + label, exact: true })).toBeVisible();
+  }
+  await page.getByRole("tab", { name: "Connected", exact: true }).click();
+  await expect(page.locator("[data-plugin-id]")).toHaveCount(1);
+  await expect(page.locator('[data-plugin-id="gmail"]')).toBeVisible();
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+});
+
+test("adding Microsoft access asks which existing account to extend before starting consent", async ({
+  page,
+}) => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  await boot(page, emptyGoogle, undefined, {
+    configuredProviders: [{ id: "microsoft" }],
+    accounts: [
+      {
+        id,
+        provider_id: "microsoft",
+        account_label: "mail@example.test",
+        status: "connected",
+        granted_scopes: ["Mail.Read"],
+        token_expires_at: null,
+      },
+    ],
+  });
+  await page.getByRole("button", { name: "Connect SharePoint", exact: true }).click();
+  const article = page.getByRole("article");
+  await expect(
+    article.getByRole("button", { name: "Connect another account", exact: true }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+  await article.getByRole("button", { name: "Reconnect or add read access", exact: true }).click();
+  const [operation] = await page.evaluate(() => (window as FixtureWindow).operations);
+  expect(JSON.parse((operation[2] as { body: string }).body)).toMatchObject({
+    provider: "microsoft",
+    existingAccountId: id,
+    optionalScopes: ["Sites.Read.All"],
+  });
 });

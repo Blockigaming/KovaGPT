@@ -118,6 +118,7 @@ const WORKING_IDS = new Set<string>([
   "gmail",
   "google-drive",
   "google-calendar",
+  "google-docs",
   "github",
   "plaid",
   "excalidraw",
@@ -173,18 +174,30 @@ type ConnState =
   | "syncing"
   | "temporarily_unavailable";
 
-function googleServiceAccess(id: string, account: GoogleAccountStatus | null) {
-  const scopes = account?.connected ? account.has : undefined;
+function googleServiceAccess(
+  id: string,
+  account: GoogleAccountStatus | null,
+  includeExpired = false,
+) {
+  const scopes = account?.connected || includeExpired ? account?.has : undefined;
   switch (id) {
     case "gmail":
       return { read: Boolean(scopes?.gmail), write: Boolean(scopes?.gmailWrite) };
     case "google-calendar":
       return { read: Boolean(scopes?.calendar), write: Boolean(scopes?.calendarWrite) };
+    case "google-docs":
     case "google-drive":
       return { read: Boolean(scopes?.drive), write: Boolean(scopes?.driveWrite) };
     default:
       return {};
   }
+}
+
+function hasGoogleServiceGrant(id: string, account: GoogleAccountStatus) {
+  if (account.state === "disconnected") return false;
+  if (id === "google") return true;
+  const { read, write } = googleServiceAccess(id, account, true);
+  return Boolean(read || write);
 }
 
 type AppActivity = { app: string; action: string; at: string };
@@ -296,12 +309,14 @@ function AppCard({
   item,
   state,
   configured,
+  requiresPaidPlan,
   onDetails,
   onConnect,
 }: {
   item: ConnectorItem;
   state: ConnState;
   configured: boolean;
+  requiresPaidPlan: boolean;
   onDetails: (source: "title" | "action") => void;
   onConnect?: () => void;
 }) {
@@ -338,7 +353,11 @@ function AppCard({
             </a>
           </h3>
           <p className="spec400-plugin-purpose">
-            {state === "connected" ? item.category : item.description}
+            {requiresPaidPlan
+              ? "Requires Kova Plus or Pro"
+              : state === "connected"
+                ? item.category
+                : item.description}
           </p>
         </div>
       </div>
@@ -1261,7 +1280,7 @@ function AppsPage() {
       await startGoogleConnect(
         connectionId,
         userKey,
-        itemId === "google" ? "gmail" : itemId,
+        itemId === "google" ? "gmail" : itemId === "google-docs" ? "google-drive" : itemId,
         access,
       );
     } catch (error) {
@@ -1350,9 +1369,20 @@ function AppsPage() {
   const cardConnectBusyRef = useRef(false);
   const canConnectFromCard = (id: string) => {
     if (!isSignedIn || !userKey) return false;
-    if (id === "gmail") return tierStatus === "ready" && tier !== "free";
+    if (id === "gmail" || id === "google-docs") return tierStatus === "ready" && tier !== "free";
     if (isGoogleId(id) || id === "github") return true;
     const flow = CONNECTION_FLOWS[id];
+    // Reuse a chosen account with its existing grants, or explicitly add another.
+    if (
+      flow?.provider === "microsoft" &&
+      otherConnections.data?.accounts.some(
+        (account) =>
+          account.provider_id === "microsoft" &&
+          account.status !== "revoked" &&
+          !account.deleted_at,
+      )
+    )
+      return false;
     return Boolean(
       flow && flow.authentication !== "api-key" && id !== "notion" && id !== "notion-private",
     );
@@ -1494,7 +1524,10 @@ function AppsPage() {
     Boolean(isLoaded && isSignedIn) && !otherConnections.data && !otherConnections.error;
   const configuredOf = (id: string) => {
     if (id === "github") return visibleGithubData?.configured !== false;
-    if (providerListPending && (id === "notion" || id === "oura" || CONNECTION_FLOWS[id]))
+    if (
+      (providerListPending || otherConnections.error) &&
+      (id === "notion" || id === "oura" || CONNECTION_FLOWS[id])
+    )
       return true;
     if (id === "notion") return notionKeyConfigured || notionOAuthConfigured;
     if (NATIVE_HEALTH_IDS.has(id)) return true;
@@ -1523,10 +1556,11 @@ function AppsPage() {
       if (activityReady && failed[id]) return "failed";
       if (visibleGoogleStatus?.state === "temporarily_unavailable")
         return "temporarily_unavailable";
-      if (visibleGoogleStatus?.state === "reauthorization_required") return "reauthorize";
+      if (visibleGoogleStatus?.state === "reauthorization_required")
+        return hasGoogleServiceGrant(id, visibleGoogleStatus) ? "reauthorize" : "idle";
       const { read, write } = googleServiceAccess(id, visibleGoogleStatus);
       if (read) return "connected";
-      if (read || write) return "permission_incomplete";
+      if (write) return "permission_incomplete";
       return "idle";
     }
     if (id === "github") {
@@ -1564,7 +1598,20 @@ function AppsPage() {
         )
       )
         return "connected";
-      const accounts = connectionAccounts(otherConnections.data?.accounts ?? [], id);
+      // Microsoft shares one account across five independently granted services.
+      // A mail-only account is not a failed Teams, SharePoint, Calendar or Files grant.
+      const accounts = connectionAccounts(otherConnections.data?.accounts ?? [], id).filter(
+        (account) =>
+          account.status !== "revoked" &&
+          !account.deleted_at &&
+          (CONNECTION_FLOWS[id].provider !== "microsoft" ||
+            hasConnectionScopes(account.granted_scopes, CONNECTION_FLOWS[id].scopes) ||
+            (id === "ms-teams" &&
+              hasConnectionScopes(
+                account.granted_scopes,
+                CONNECTION_FLOWS["ms-teams-messages"].scopes,
+              ))),
+      );
       if (
         accounts.some(
           (account) =>
@@ -1592,7 +1639,7 @@ function AppsPage() {
     if (isGoogleId(id))
       return (
         isGoogleConnected(id) ||
-        !!visibleGoogleStatus?.accounts?.some((account) => account.state !== "disconnected")
+        !!visibleGoogleStatus?.accounts?.some((account) => hasGoogleServiceGrant(id, account))
       );
     if (id === "github")
       return !!visibleGithubData?.accounts.some((account) => account.status !== "disconnected");
@@ -1613,6 +1660,7 @@ function AppsPage() {
       return connectionAccounts(otherConnections.data?.accounts ?? [], id).some(
         (account) =>
           account.status !== "revoked" &&
+          !account.deleted_at &&
           (hasConnectionScopes(account.granted_scopes, CONNECTION_FLOWS[id].scopes) ||
             (id === "ms-teams" &&
               hasConnectionScopes(
@@ -1732,6 +1780,9 @@ function AppsPage() {
           item={item}
           state={stateOf(item.id)}
           configured={configuredOf(item.id)}
+          requiresPaidPlan={
+            ["gmail", "google-docs"].includes(item.id) && tierStatus === "ready" && tier === "free"
+          }
           onDetails={(source) => {
             detailTriggerRef.current = { id: item.id, source, principal };
             void navigate({ search: { plugin: item.id } as never });
@@ -1817,7 +1868,9 @@ function AppsPage() {
                   />
                   {configuredOf(visibleSelectedApp.id) &&
                     canConnectFromCard(visibleSelectedApp.id) &&
-                    stateOf(visibleSelectedApp.id) !== "connected" && (
+                    !["connected", "temporarily_unavailable"].includes(
+                      stateOf(visibleSelectedApp.id),
+                    ) && (
                       <Button
                         type="button"
                         className="kova-connection-primary"
@@ -1909,6 +1962,15 @@ function AppsPage() {
                         </>
                       )}
                     </section>
+                    {isSignedIn && !configuredOf(visibleSelectedApp.id) && (
+                      <p role="status" className="spec400-plugin-notice">
+                        {visibleSelectedApp.id === "custom-mcp"
+                          ? "KovaGPT needs an approved server and a reviewed read tool before you can connect."
+                          : visibleSelectedApp.id === "sp-global"
+                            ? "KovaGPT needs licensed Capital IQ access before you can connect."
+                            : `KovaGPT needs to finish setting up ${visibleSelectedApp.label} before you can connect. No action is needed on your account yet.`}
+                      </p>
+                    )}
                     {configuredOf(visibleSelectedApp.id) && (
                       <section
                         className="kova-connection-account"
@@ -1947,8 +2009,14 @@ function AppsPage() {
                             tabIndex={-1}
                           >
                             <h3 id="google-accounts-title">Google accounts</h3>
+                            {visibleSelectedApp.id === "google-docs" && (
+                              <p>
+                                Google Docs shares Drive permissions. Disconnecting this Google
+                                account removes its other Google connections here too.
+                              </p>
+                            )}
                             <p>
-                              Choose the account for new Gmail, Calendar and Drive requests.
+                              Choose the account for new Gmail, Calendar, Drive and Docs requests.
                               Existing confirmed actions remain bound to their original account.
                             </p>
                             {visibleGoogleLoading || googleBusy ? (
@@ -1959,7 +2027,7 @@ function AppsPage() {
                                 Google account status is unavailable. Refresh to try again.
                               </p>
                             )}
-                            {visibleGoogleStatus?.state === "reauthorization_required" && (
+                            {stateOf(visibleSelectedApp.id) === "reauthorize" && (
                               <p role="status">
                                 Your connection record is retained, but Google authorization has
                                 expired or was revoked. Reconnect to restore access.
@@ -2018,9 +2086,17 @@ function AppsPage() {
                                           read &&
                                           (visibleSelectedApp.id === "gmail" ||
                                             visibleSelectedApp.id === "google-calendar" ||
-                                            visibleSelectedApp.id === "google-drive") && (
+                                            visibleSelectedApp.id === "google-drive" ||
+                                            (visibleSelectedApp.id === "google-docs" &&
+                                              tierStatus === "ready" &&
+                                              tier !== "free")) && (
                                             <ConnectorWriteControls
-                                              connector={visibleSelectedApp.id}
+                                              connector={
+                                                visibleSelectedApp.id === "google-docs"
+                                                  ? "google-drive"
+                                                  : visibleSelectedApp.id
+                                              }
+                                              googleDocs={visibleSelectedApp.id === "google-docs"}
                                               target={account.id}
                                               label={account.email || visibleSelectedApp.label}
                                               providerCanWrite={write === true}
@@ -2054,7 +2130,9 @@ function AppsPage() {
                                           disabled={
                                             googleBusy ||
                                             visibleGoogleLoading ||
-                                            (visibleSelectedApp.id === "gmail" &&
+                                            (["gmail", "google-docs"].includes(
+                                              visibleSelectedApp.id,
+                                            ) &&
                                               (tierStatus !== "ready" || tier === "free"))
                                           }
                                           onClick={() =>
@@ -2100,7 +2178,7 @@ function AppsPage() {
                                 disabled={
                                   googleBusy ||
                                   visibleGoogleLoading ||
-                                  (visibleSelectedApp.id === "gmail" &&
+                                  (["gmail", "google-docs"].includes(visibleSelectedApp.id) &&
                                     (tierStatus !== "ready" || tier === "free")) ||
                                   visibleGoogleStatus?.state === "temporarily_unavailable"
                                 }
@@ -2121,12 +2199,9 @@ function AppsPage() {
                               >
                                 Refresh status
                               </Button>
-                              {visibleSelectedApp.id === "gmail" &&
-                              tierStatus === "ready" &&
-                              tier === "free" ? (
-                                <p>Using Gmail in chat requires Kova Plus or Pro.</p>
-                              ) : isGoogleConnected(visibleSelectedApp.id) &&
-                                (visibleSelectedApp.id !== "gmail" || tierStatus === "ready") ? (
+                              {isGoogleConnected(visibleSelectedApp.id) &&
+                              (!["gmail", "google-docs"].includes(visibleSelectedApp.id) ||
+                                (tierStatus === "ready" && tier !== "free")) ? (
                                 <Button
                                   variant="ghost"
                                   onClick={() => handleUseInChat(visibleSelectedApp)}
@@ -2175,6 +2250,13 @@ function AppsPage() {
                           </section>
                         ) : visibleSelectedApp.id === "notion" && notionKeyConfigured ? (
                           <>
+                            {!notionOAuthConfigured && (
+                              <p className="spec400-plugin-notice">
+                                Only one linked page is available here. Share that page with your
+                                Notion integration and use its token below. Workspace search needs a
+                                separate Notion sign-in.
+                              </p>
+                            )}
                             {notionOAuthConfigured && (
                               <ConnectedAccountManager
                                 key={`${principal}:notion`}

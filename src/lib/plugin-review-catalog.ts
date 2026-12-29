@@ -4,6 +4,7 @@ import { MASTER_CONNECTOR_IDS } from "./connector-master-list.mjs";
 import { EXTRA_WRITE_ACTIONS, isExtraWriteConnector } from "./connector-write-actions";
 import gmailLogo from "../assets/plugins/gmail.svg";
 import googleCalendarLogo from "../assets/plugins/google-calendar.svg";
+import googleDocsLogo from "../assets/plugins/google-docs.svg";
 import googleDriveLogo from "../assets/plugins/google-drive.svg";
 import outlookLogo from "../assets/plugins/outlook.svg";
 import onedriveLogo from "../assets/plugins/onedrive.svg";
@@ -44,6 +45,7 @@ import wixLogo from "../assets/plugins/wix.svg";
 const pluginBrands: Readonly<Record<string, { src: string; accent: string }>> = {
   gmail: { src: gmailLogo, accent: "#e26558" },
   "google-calendar": { src: googleCalendarLogo, accent: "#3c90ff" },
+  "google-docs": { src: googleDocsLogo, accent: "#3086f6" },
   "google-drive": { src: googleDriveLogo, accent: "#13ad61" },
   outlook: { src: outlookLogo, accent: "#0078d4" },
   onedrive: { src: onedriveLogo, accent: "#1490df" },
@@ -301,6 +303,23 @@ const dedicatedConnections: Record<
   string,
   { note: string; permissions: PluginReviewPermission[] }
 > = {
+  "google-docs": {
+    note: "Google Docs uses the selected Google Drive account and requires Plus or Pro.",
+    permissions: [
+      supported(
+        "read",
+        "Search Google Docs by title and read document text with Drive access",
+        "src/lib/google-drive.server.ts",
+        "src/lib/google-tools.server.ts",
+      ),
+      supported(
+        "write",
+        "Create a blank document or append plain text to an eligible single-tab document after confirmation",
+        "src/lib/google-tools.server.ts",
+        "src/lib/google-write-validation.server.mjs",
+      ),
+    ],
+  },
   "outlook-calendar": {
     note: "Outlook Calendar requires a Microsoft grant and an accessible default calendar.",
     permissions: [
@@ -392,7 +411,6 @@ const dedicatedConnections: Record<
 /** Complete approved directory; runtime configuration and grants remain authoritative. */
 export const MASTER_PLUGIN_REVIEW_CATALOG: readonly PluginReviewEntry[] = [
   ...LAUNCH_PLUGIN_REVIEW_CATALOG,
-  entry("google-docs", []),
   ...MASTER_CONNECTOR_IDS.filter(
     (id) => !LAUNCH_PLUGIN_REVIEW_CATALOG.some((item) => item.connector.id === id),
   ).map((id) => {

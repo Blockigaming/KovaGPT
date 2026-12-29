@@ -1,6 +1,11 @@
 import { CONNECTION_FLOWS } from "../integrations/connection-flows.mjs";
 
-export const GOOGLE_CHAT_CONNECTORS = Object.freeze(["gmail", "google-calendar", "google-drive"]);
+export const GOOGLE_CHAT_CONNECTORS = Object.freeze([
+  "gmail",
+  "google-calendar",
+  "google-drive",
+  "google-docs",
+]);
 const aliases = {
   "hubspot-contacts": "hubspot",
   "notion-private": "notion",
@@ -11,13 +16,18 @@ const labels = {
   gmail: "Gmail",
   "google-calendar": "Google Calendar",
   "google-drive": "Google Drive",
+  "google-docs": "Google Docs",
   github: "GitHub",
   ...Object.fromEntries(Object.entries(CONNECTION_FLOWS).map(([id, flow]) => [id, flow.label])),
 };
 const namedServices = [
   ["gmail", /\bgmail\b|mail\.google\.com/iu],
   ["google-calendar", /\bgoogle\s+calendar\b|calendar\.google\.com/iu],
-  ["google-drive", /\bgoogle\s+drive\b|\b(?:my|our)\s+drive\b|(?:drive|docs)\.google\.com/iu],
+  ["google-docs", /\bgoogle\s+docs?\b|\bdocs\.google\.com\/document\//iu],
+  [
+    "google-drive",
+    /\bgoogle\s+drive\b|\b(?:my|our)\s+drive\b|\bdrive\.google\.com|\bdocs\.google\.com(?!\/document\/)/iu,
+  ],
   ["github", /\bgithub\b|github\.com/iu],
   ["outlook-calendar", /\boutlook\s+calendar\b/iu],
   ["outlook", /\boutlook\b|outlook\.(?:live|office)\.com/iu],
@@ -26,7 +36,7 @@ const namedServices = [
   ["slack", /\bslack\b/iu],
   [
     "ms-teams",
-    /\b(?:microsoft\s+teams|ms\s+teams|teams\s+(?:messages?|chats?|channels?))\b|teams\.microsoft\.com/iu,
+    /\b(?:microsoft\s+teams|ms\s+teams|teams\s+(?:messages?|chats?|channels?)|(?:messages?|chats?)\s+(?:in|on|from)\s+(?:my\s+|our\s+)?teams)\b|teams\.microsoft\.com/iu,
   ],
   ["notion", /\bnotion\b|notion\.so/iu],
   ["linear", /\blinear\b/iu],
@@ -95,7 +105,7 @@ const families = [
 ];
 const privateReference = /\b(?:my|our|mine|ours|connected|linked)\b/iu;
 const action =
-  /\b(?:read|search|find|show|list|check|look|summari[sz]e|open|fetch|pull|get|use|review|send|draft|create|schedule|what|when|which|any|tell)\b/iu;
+  /\b(?:read|search|find|show|list|check|look|summari[sz]e|open|fetch|pull|get|use|review|send|draft|create|append|schedule|what|when|which|any|tell)\b/iu;
 const generalExplanation =
   /\b(?:how\s+(?:do|does|can|to)|what\s+(?:is|are)|tell\s+me\s+about|describe|compare|explain|tutorial|documentation|docs|pricing|alternatives?|integrat(?:e|ion)|set\s+up|connect\s+(?:to|an?|my))\b/iu;
 const allOptOut =
@@ -105,6 +115,7 @@ const validIds = new Set([...Object.keys(labels)]);
 export function chatToolConnector(name) {
   if (/^gmail_(?:search|read_message|create_draft|send)$/u.test(name)) return "gmail";
   if (/^calendar_(?:list_events|create_event)$/u.test(name)) return "google-calendar";
+  if (/^drive_docs_(?:search|read|append|create)$/u.test(name)) return "google-docs";
   if (/^drive_(?:search|read_file)$/u.test(name)) return "google-drive";
   if (name === "github_read") return "github";
   const entry = Object.entries(CONNECTION_FLOWS).find(([, flow]) => flow.tool === name);
@@ -116,11 +127,15 @@ export function chatConnectorMatches(id, name) {
 }
 
 function infer(text, selected) {
-  if (allOptOut.test(text)) return { connectorIds: [], explicitIds: [], alternatives: [] };
+  if (allOptOut.test(text))
+    return { connectorIds: [], explicitIds: [], excludedIds: [], alternatives: [] };
   const explicit = new Set(selected.filter((id) => validIds.has(id)).map(canonical));
   const personal = privateReference.test(text);
   const general =
-    (generalExplanation.test(text) && !personal) ||
+    (generalExplanation.test(
+      text.replace(/\bgoogle\s+docs?\b|\bdocs\.google\.com\/document\//giu, "document"),
+    ) &&
+      !personal) ||
     /\b(?:how\s+(?:do|does|can)\s+(?:i|we)|how\s+to|(?:can|could|do|does)\s+(?:you|kova)\s+(?:use|access|connect|support))\b/iu.test(
       text,
     );
@@ -130,7 +145,7 @@ function infer(text, selected) {
     if (!match) continue;
     const prefix = text.slice(Math.max(0, match.index - 55), match.index);
     if (
-      /\b(?:do\s+not|don['’]?t|without|avoid|never)\s+(?:(?:use|using|search|read|access)\s+)?(?:my\s+)?$/iu.test(
+      /\b(?:do\s+not|don['’]?t|without|avoid|never)\s+(?:(?:use|using|search|read|access|check)\s+)?(?:(?:my|our)\s+)?$/iu.test(
         prefix,
       )
     ) {
@@ -170,6 +185,9 @@ function infer(text, selected) {
     for (const family of families) {
       const match = family.pattern.exec(text);
       if (!match || family.ids.some((id) => explicit.has(id))) continue;
+      // A named document service must not also discover unrelated file accounts.
+      if (family.label === "files" && (explicit.has("google-docs") || excluded.has("google-docs")))
+        continue;
       const prefix = text.slice(Math.max(0, match.index - 55), match.index);
       if (
         /\b(?:do\s+not|don['’]?t|without|avoid|never)\s+(?:(?:use|using|search|read|access|check)\s+)?(?:my\s+|our\s+)?$/iu.test(
@@ -182,7 +200,12 @@ function infer(text, selected) {
       if (ids.length > 1) alternatives.push({ label: family.label, ids });
     }
   }
-  return { connectorIds: [...connectorIds], explicitIds: [...explicit], alternatives };
+  return {
+    connectorIds: [...connectorIds],
+    explicitIds: [...explicit],
+    excludedIds: [...excluded],
+    alternatives,
+  };
 }
 
 /** Only current user intent (or a direct reply to our account question) authorizes discovery. */
@@ -326,10 +349,40 @@ function withEnum(tool, key, values) {
   };
 }
 
+// One directory item can represent distinct operations, permissions and accounts.
+// Filter explicit choices before resolving which accounts could serve the request.
+function matchesRequestedOperation(name, text) {
+  if (name === "teams_search" || name === "teams_message_search") {
+    const noMessages =
+      /\b(?:do\s+not|don['’]?t|without|avoid|never)\s+(?:(?:use|using|search|read|access|check)\s+)?(?:(?:my|our)\s+)?(?:(?:(?:microsoft|ms)\s+)?teams\s+)?(?:chat|messages?|chats?)\b/iu.test(
+        text,
+      );
+    if (noMessages) return name === "teams_search";
+    const messages = /\b(?:chats?|messages?|dms?)\b/iu.test(text);
+    const membership =
+      /\b(?:memberships?|joined|groups?|teams:joined|teams\s+i(?:'ve|\s+have)?\s+(?:belong|joined))\b/iu.test(
+        text,
+      );
+    if (messages !== membership)
+      return name === (messages ? "teams_message_search" : "teams_search");
+    if (!messages) return name === "teams_search";
+  }
+  if (name === "notion_search" || name === "notion_read_linked_page") {
+    const linked =
+      /\b(?:linked\s+(?:notion\s+)?page|(?:notion\s+)?page\s+(?:i|we)\s+linked)\b/iu.test(text);
+    const workspace = /\b(?:workspace|pages|search|find)\b/iu.test(text);
+    if (linked) return name === "notion_read_linked_page";
+    if (workspace) return name === "notion_search";
+  }
+  return true;
+}
+
 /** Narrow both advertised schemas and executor bindings; schemas alone are not authorization. */
 export function scopeChatConnectionTools(intent, googleContext, connectedContext) {
   const permitted = [...(googleContext?.tools ?? []), ...(connectedContext?.tools ?? [])].filter(
-    (tool) => intent.connectorIds.some((id) => chatConnectorMatches(id, tool.function.name)),
+    (tool) =>
+      intent.connectorIds.some((id) => chatConnectorMatches(id, tool.function.name)) &&
+      matchesRequestedOperation(tool.function.name, intent.selectionText),
   );
   const services = new Set([
     ...permitted.map((tool) => chatToolConnector(tool.function.name)),

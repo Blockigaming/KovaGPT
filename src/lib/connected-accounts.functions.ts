@@ -29,6 +29,16 @@ const providerReadErrors = new Map([
     "The provider returned an unexpected response. Try again shortly.",
   ],
   ["connection_account_not_allowed", "The selected account no longer grants this read."],
+  ["connection_tool_not_allowed", "Check that this account is connected and has read access."],
+  ["invalid_figma_file", "Enter a Figma design link or file key."],
+  [
+    "invalid_bigquery_project",
+    "Enter the Google Cloud project ID for the datasets you want to list.",
+  ],
+  ["invalid_calendly_account", "Reconnect Calendly to verify the account for these meetings."],
+  ["connection_report_pending", "Interactive Brokers is preparing the report. Try again shortly."],
+  ["mcp_tool_changed", "The selected tool changed. Ask your administrator to review it."],
+  ["mcp_tools_unavailable", "This server did not offer a compatible tool."],
   ["invalid_connection_query", "This connector does not support that query."],
   [
     "connection_status_unavailable",
@@ -59,7 +69,10 @@ export const searchConnectedAccount = createServerFn({ method: "POST" })
     if (data.connectionId === "salesforce" && !data.recordType)
       return { error: "Choose the Salesforce record type to search." };
     try {
-      const binding = await getConnectedToolContext(context.userId);
+      const binding = await getConnectedToolContext(context.userId, {
+        connectorIds: [data.connectionId],
+        accountId: data.accountId,
+      });
       return await runConnectionAccountSearch(
         context.userId,
         flow.tool,

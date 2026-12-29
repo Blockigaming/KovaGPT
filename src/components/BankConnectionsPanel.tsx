@@ -32,6 +32,19 @@ type FinanceStatus = {
     maintenanceAllowed?: boolean;
   }[];
 };
+type BankState = FinanceStatus & {
+  lastRead?: { connectionId: string; data: FinanceSnapshot };
+};
+
+function canReadBank(status: FinanceStatus, connectionId: string) {
+  return (
+    status.configured &&
+    status.connections.some(
+      (connection) => connection.id === connectionId && connection.status === "connected",
+    )
+  );
+}
+
 const getPlaidSdk = createClientOnlyFn(async () => {
   const { loadPlaidLink } = await import("@/finances/plaid-link.client");
   return loadPlaidLink();
@@ -200,7 +213,7 @@ export function BankConnectionsPanel({
   ownerId: string | null;
   visible?: boolean;
 }) {
-  const [status, setStatus] = useState<FinanceStatus | null>(null);
+  const [status, setStatus] = useState<BankState | null>(null);
   const [busy, setBusyState] = useState(false);
   const running = useRef(false);
   const setBusy = useCallback((value: boolean) => {
@@ -212,7 +225,7 @@ export function BankConnectionsPanel({
   const [linking, setLinking] = useState(false);
   const initialRead = useRef(false);
   const newlyLinked = useRef<string | null>(null);
-  const [snapshot, setSnapshot] = useState<FinanceSnapshot | null>(null);
+  const snapshot = status?.lastRead?.data;
   const [disconnect, setDisconnect] = useState<string | null>(null);
   const [restoreWebhook, setRestoreWebhook] = useState<string | null>(null);
   const active = useRef(true);
@@ -233,18 +246,26 @@ export function BankConnectionsPanel({
       ),
     [ownerId],
   );
+  const statusRequest = useRef(0);
   const reload = useCallback(async () => {
     if (!ownerId) return;
+    const requestId = ++statusRequest.current;
     try {
       const response = await request("/api/finances/manage");
-      const body = await response.json();
+      const body: FinanceStatus = await response.json();
       if (!response.ok || !Array.isArray(body.connections)) throw new Error();
-      if (active.current) {
-        setStatus(body);
+      if (active.current && requestId === statusRequest.current) {
+        setStatus((current) => ({
+          ...body,
+          lastRead:
+            current?.lastRead && canReadBank(body, current.lastRead.connectionId)
+              ? current.lastRead
+              : undefined,
+        }));
         setStatusFailed(false);
       }
     } catch {
-      if (active.current) {
+      if (active.current && requestId === statusRequest.current) {
         setStatus(null);
         setStatusFailed(true);
         if (visibleRef.current) toast.error("Bank connection status is unavailable.");
@@ -379,7 +400,9 @@ export function BankConnectionsPanel({
     ) => {
       if (running.current) return;
       setBusy(true);
-      if (action === "disconnect") setSnapshot(null);
+      if (action === "disconnect" || action === "read") {
+        setStatus((current) => (current?.lastRead ? { ...current, lastRead: undefined } : current));
+      }
       try {
         const response = await request("/api/finances/manage", {
           connectionId,
@@ -390,8 +413,13 @@ export function BankConnectionsPanel({
         const body = await response.json();
         if (!response.ok) throw new Error();
         if (active.current) {
-          if (action === "read") setSnapshot(body);
-          else if (action === "maintenance") {
+          if (action === "read") {
+            setStatus((current) =>
+              current && canReadBank(current, connectionId)
+                ? { ...current, lastRead: { connectionId, data: body } }
+                : current,
+            );
+          } else if (action === "maintenance") {
             if (body.maintenanceAllowed !== enabled) throw new Error();
             setStatus(
               (current) =>

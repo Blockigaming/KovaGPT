@@ -62,6 +62,15 @@ const KEY_CREDENTIAL_LABELS: Record<string, string> = {
   "custom-mcp": "MCP bearer token",
 };
 
+const MICROSOFT_SEARCH_HINTS: Record<string, string> = {
+  outlook: "Enter a keyword, inbox:recent or inbox:unread",
+  "outlook-calendar": "Enter a title prefix or upcoming",
+  onedrive: "Enter a file name or root:recent",
+  sharepoint: "Enter a site name",
+  "ms-teams": "Enter a team name or teams:joined",
+  "ms-teams-messages": "Enter a phrase from a chat",
+};
+
 export function ConnectedAccountManager({
   id,
   initiallySearchTeamsMessages = false,
@@ -78,7 +87,16 @@ export function ConnectedAccountManager({
   reload: () => Promise<boolean>;
 }) {
   const owner = useUser().user?.id;
-  const [teamsMessages, setTeamsMessages] = useState(initiallySearchTeamsMessages);
+  // Grants can arrive after this panel opens. Let an explicit choice or typed
+  // query pin the operation so a later status refresh cannot change its target.
+  const [teamsChoice, setTeamsChoice] = useState<boolean | null>(null);
+  const teamsMessages =
+    teamsChoice ??
+    (initiallySearchTeamsMessages ||
+      (id === "ms-teams" &&
+        data !== null &&
+        data.accounts.some((account) => canReadConnection(account, "ms-teams-messages")) &&
+        !data.accounts.some((account) => canReadConnection(account, "ms-teams"))));
   const [hubspotContacts, setHubspotContacts] = useState(false);
   const operationId =
     id === "hubspot" && hubspotContacts
@@ -264,9 +282,10 @@ export function ConnectedAccountManager({
           <Select
             value={teamsMessages ? "messages" : "teams"}
             onValueChange={(value) => {
-              setTeamsMessages(value === "messages");
+              setTeamsChoice(value === "messages");
               setQuery("");
               setResult(null);
+              setReadError(null);
             }}
             disabled={busy}
           >
@@ -413,7 +432,13 @@ export function ConnectedAccountManager({
             }}
             disabled={!configured || loading || error || busy}
           >
-            {busy ? "Working…" : accounts.length ? "Connect or update permissions" : "Connect"}
+            {busy
+              ? "Working…"
+              : !accounts.length
+                ? "Connect"
+                : flow.provider === "microsoft"
+                  ? "Connect another account"
+                  : "Connect or update permissions"}
           </Button>
         )}
         <Button
@@ -473,8 +498,10 @@ export function ConnectedAccountManager({
                 value={query}
                 maxLength={id === "canva" ? 255 : 300}
                 onChange={(event) => {
+                  if (id === "ms-teams") setTeamsChoice(teamsMessages);
                   setQuery(event.target.value);
                   setResult(null);
+                  if (flow.provider === "microsoft") setReadError(null);
                 }}
                 placeholder={
                   id === "notion"
@@ -487,7 +514,7 @@ export function ConnectedAccountManager({
                           ? "Enter a meeting title or upcoming"
                           : id === "granola"
                             ? "Enter a note title or recent"
-                            : "Enter a search"
+                            : (MICROSOFT_SEARCH_HINTS[operationId] ?? "Enter a search")
                 }
               />
             </label>
@@ -499,7 +526,10 @@ export function ConnectedAccountManager({
                 <p className="text-sm text-muted-foreground">
                   {canReadConnection(account, operationId)
                     ? "Account authorized. Search to verify access."
-                    : "Reconnect to renew access or grant this service’s read permission."}
+                    : flow.provider === "microsoft" &&
+                        !hasConnectionScopes(account.granted_scopes, flow.scopes)
+                      ? `This account has not granted read access to ${flow.label}.`
+                      : "Reconnect to renew access or grant this service’s read permission."}
                 </p>
                 <div className="flex flex-wrap gap-2 mt-2">
                   {(id === "onedrive" ||

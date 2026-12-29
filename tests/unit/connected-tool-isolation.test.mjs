@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { z } from "zod";
 import * as flows from "../../src/integrations/connection-flows.mjs";
 import * as mcpReads from "../../src/integrations/mcp-provider-read.server.mjs";
 import * as salesforceCredentials from "../../src/integrations/salesforce-credential.server.mjs";
@@ -12,11 +13,12 @@ import {
   scopeChatConnectionTools,
 } from "../../src/lib/chat-connection-routing.mjs";
 
-function fixture() {
+function fixture(extraProviders = {}) {
   const row = {
     id: "00000000-0000-4000-8000-000000000001",
     owner_id: "owner-a",
     provider_id: "microsoft",
+    provider_account_id: "fixture-account",
     workspace_id: null,
     account_label: "test account",
     status: "connected",
@@ -158,6 +160,7 @@ function fixture() {
           clientIdEnv: "TEST_ID",
           clientSecretEnv: "TEST_SECRET",
         },
+        ...extraProviders,
       },
     },
     "./credential-vault.server": {
@@ -210,6 +213,73 @@ function fixture() {
   );
   return { ...exported, state, calls };
 }
+
+test("a directory search only discovers and refreshes the chosen account", async () => {
+  const f = fixture();
+  const target = f.state.row;
+  const other = {
+    ...target,
+    id: "00000000-0000-4000-8000-000000000002",
+    token_expires_at: new Date(Date.now() + 1000).toISOString(),
+    refresh_token_ciphertext: "encrypted:other",
+  };
+  f.state.rows.unshift(other);
+  const createServerFn = () => ({
+    middleware() {
+      return this;
+    },
+    inputValidator(schema) {
+      this.schema = schema;
+      return this;
+    },
+    handler(handler) {
+      return (data) => handler({ context: { userId: "owner-a" }, data: this.schema.parse(data) });
+    },
+  });
+  const modules = {
+    "@tanstack/react-start": { createServerFn },
+    zod: { z },
+    "@/integrations/supabase/auth-middleware": { requireSupabaseAuth: () => {} },
+    "@/integrations/connected-tools.server": f,
+    "@/integrations/connection-flows.mjs": flows,
+    "@/lib/structured-log.server": { logOperationalEvent() {} },
+  };
+  const api = {};
+  const source = ts.transpileModule(
+    readFileSync("src/lib/connected-accounts.functions.ts", "utf8"),
+    { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
+  ).outputText;
+  new Function("exports", "require", source)(api, (id) => {
+    assert.ok(Object.hasOwn(modules, id), id);
+    return modules[id];
+  });
+  const params = { connectionId: "outlook", accountId: target.id, query: "fixture" };
+  const result = await api.searchConnectedAccount(params);
+  assert.equal(result.results[0].title, "test result");
+  assert.equal(
+    f.calls.some(([name]) => name === "github_context"),
+    false,
+  );
+  const firstLookup = f.calls.slice(
+    0,
+    f.calls.findIndex(([name]) => name === "read"),
+  );
+  assert.ok(
+    firstLookup.some(
+      ([, method, key, value]) => method === "eq" && key === "id" && value === target.id,
+    ),
+  );
+  assert.equal(
+    firstLookup.some(
+      ([, method, key, value]) => method === "eq" && key === "id" && value === other.id,
+    ),
+    false,
+  );
+  const wrongService = await api.searchConnectedAccount({ ...params, connectionId: "linear" });
+  assert.ok(wrongService.error);
+  assert.equal(f.state.reads, 1);
+  assert.equal(f.state.refreshCalls ?? 0, 0);
+});
 
 test("automatic discovery limits schemas and credentials to the requested service", async () => {
   const f = fixture();
@@ -356,6 +426,100 @@ test("Microsoft and Linear retry one rejected read through the same account and 
     assert.equal(f.state.reads, 2);
     assert.equal(f.calls.filter(([call]) => call === "read")[1][3], "renewed-token");
     assert.deepEqual(f.state.row.granted_scopes, [scope]);
+  }
+});
+
+test("OAuth reads retry once only for the same provider identity after an early token rejection", async () => {
+  for (const id of ["box", "canva", "figma", "google-bigquery", "gamma", "calendly", "stripe"]) {
+    const flow = flows.CONNECTION_FLOWS[id];
+    const owner =
+      id === "calendly"
+        ? "https://api.calendly.com/users/original"
+        : id === "stripe"
+          ? "test:acct_original"
+          : "original";
+    const hasProfile = id !== "calendly" && id !== "stripe";
+    for (const scenario of ["match", "different", "permission", "rejected"]) {
+      const provider = {
+        id,
+        tokenEndpoint: "https://example.test/token",
+        clientIdEnv: "TEST_ID",
+        clientSecretEnv: "TEST_SECRET",
+        profileEndpoint: "https://example.test/me",
+        profileId: (profile) => profile.id,
+      };
+      const f = fixture({ [id]: provider });
+      Object.assign(f.state.row, {
+        provider_id: id,
+        provider_account_id: owner,
+        granted_scopes: flow.scopes,
+        refresh_token_ciphertext: "encrypted:current-refresh",
+        token_expires_at: new Date(Date.now() + 600_000).toISOString(),
+      });
+      const context = await f.getConnectedToolContext("owner-a", { connectorIds: [id] });
+      const changed = scenario === "different";
+      f.state.onFetch = (url, init) => {
+        if (url === provider.profileEndpoint) {
+          assert.equal(init.headers.Authorization, "Bearer rotated-access");
+          assert.equal(init.redirect, "error");
+          return Response.json({ id: changed ? "different" : owner });
+        }
+        assert.equal(url, provider.tokenEndpoint);
+        assert.equal(init.body.get("refresh_token"), "current-refresh");
+        return Response.json({
+          access_token: "rotated-access",
+          refresh_token: "rotated-refresh",
+          expires_in: 3600,
+          scope: flow.scopes.join(" "),
+          ...(id === "calendly"
+            ? { owner: changed ? "https://api.calendly.com/users/different" : owner }
+            : {}),
+          ...(id === "stripe"
+            ? {
+                stripe_user_id: changed ? "acct_different" : "acct_original",
+                livemode: false,
+                token_type: "bearer",
+              }
+            : {}),
+        });
+      };
+      f.state.onRead = () => {
+        if (scenario === "permission") throw new Error("connection_permission_required");
+        if (f.state.reads === 1 || scenario === "rejected")
+          throw new Error("connection_reauthorization_required");
+      };
+      const read = f.runConnectedTool(
+        "owner-a",
+        flow.tool,
+        { account_id: f.state.row.id, query: "fixture" },
+        context,
+      );
+      if (scenario === "match") {
+        assert.equal((await read).results.length, 1);
+        assert.equal(f.state.row.refresh_token_ciphertext, "encrypted:rotated-refresh");
+        assert.doesNotMatch(JSON.stringify(context), /rotated-access|rotated-refresh/);
+      } else {
+        await assert.rejects(
+          read,
+          scenario === "permission"
+            ? /connection_permission_required/
+            : /connection_reauthorization_required/,
+        );
+        assert.equal(
+          f.calls.some(
+            ([table, method]) => table === "integration_audit_events" && method === "insert",
+          ),
+          false,
+        );
+      }
+      assert.equal(f.state.reads, changed || scenario === "permission" ? 1 : 2);
+      assert.equal(f.state.refreshCalls ?? 0, scenario === "permission" ? 0 : hasProfile ? 2 : 1);
+      assert.equal(
+        f.state.row.status,
+        changed || scenario === "rejected" ? "expired" : "connected",
+      );
+      if (changed) assert.equal(f.state.row.access_token_ciphertext, "encrypted-test");
+    }
   }
 });
 
@@ -933,11 +1097,78 @@ test("a second Notion rejection stops without another refresh or success audit",
     /connection_reauthorization_required/,
   );
   assert.equal(f.state.reads, 2);
+  assert.equal(f.state.row.status, "expired");
+  assert.equal(
+    await f.refreshExpiringConnection("owner-a", f.state.row.id, f.state.row.updated_at, true),
+    null,
+  );
   assert.equal(f.state.refreshCalls, 1);
   assert.equal(
     f.calls.filter((call) => call[0] === "integration_audit_events" && call[1] === "insert").length,
     0,
   );
+});
+
+test("a revoked or disabled binding during renewed token decryption blocks the retry", async () => {
+  for (const change of ["revoked", "lockdown", "disabled"]) {
+    const f = notionFixture();
+    const context = await f.getConnectedToolContext("owner-a");
+    f.state.onRead = () => {
+      if (f.state.reads === 1) throw new Error("connection_reauthorization_required");
+    };
+    f.state.onDecrypt = () => {
+      if (f.state.row.access_token_ciphertext !== "encrypted:renewed-notion-access") return;
+      if (change === "revoked") f.state.row.status = "revoked";
+      if (change === "lockdown") f.state.lockdown = true;
+      if (change === "disabled") f.state.configured = false;
+    };
+    await assert.rejects(
+      f.runConnectedTool(
+        "owner-a",
+        "notion_search",
+        { account_id: f.state.row.id, query: "example" },
+        context,
+      ),
+      change === "lockdown" ? /lockdown_mode/ : /connection_changed_or_expired/,
+    );
+    assert.equal(f.state.refreshCalls, 1);
+    assert.equal(f.state.reads, 1);
+  }
+});
+
+test("a failed retry preserves concurrent changes and grants rejected for other reasons", async () => {
+  for (const [change, message] of [
+    [{ updated_at: "reconnected" }, "connection_reauthorization_required"],
+    [{ access_token_ciphertext: "replaced" }, "connection_reauthorization_required"],
+    [{ deleted_at: "now" }, "connection_reauthorization_required"],
+    [{ status: "revoked" }, "connection_reauthorization_required"],
+    [{}, "connection_permission_required"],
+    [{}, "connection_rate_limited"],
+    [{}, "connection_read_failed"],
+  ]) {
+    const f = notionFixture();
+    const context = await f.getConnectedToolContext("owner-a");
+    let beforeFailure;
+    f.state.onRead = () => {
+      if (f.state.reads === 1) throw new Error("connection_reauthorization_required");
+      Object.assign(f.state.row, change);
+      beforeFailure = { ...f.state.row };
+      throw new Error(message);
+    };
+    await assert.rejects(
+      f.runConnectedTool(
+        "owner-a",
+        "notion_search",
+        { account_id: f.state.row.id, query: "example" },
+        context,
+      ),
+      (error) =>
+        error.message === (Object.keys(change).length ? "connection_changed_or_expired" : message),
+    );
+    assert.equal(f.state.reads, 2);
+    assert.equal(f.state.refreshCalls, 1);
+    assert.deepEqual(f.state.row, beforeFailure);
+  }
 });
 
 test("Notion permission, rate-limit and ordinary provider errors never rotate tokens", async () => {

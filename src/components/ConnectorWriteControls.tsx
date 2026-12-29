@@ -38,6 +38,7 @@ type Props = {
   target: string;
   label: string;
   providerCanWrite: boolean;
+  googleDocs?: boolean;
   authorizeWrite?: () => void;
   canSendOutlook?: boolean;
   authorizeOutlookSend?: () => void;
@@ -71,6 +72,7 @@ function PermissionEditor({
   connector,
   target,
   providerCanWrite,
+  googleDocs,
   authorizeWrite,
   canSendOutlook,
   authorizeOutlookSend,
@@ -281,6 +283,13 @@ function PermissionEditor({
         Write access in KovaGPT applies to this account or repository. Each supported write requires
         your approval.
       </p>
+      {connector === "google-drive" && (
+        <p>
+          This setting covers Drive folder creation, blank Google Docs and text appends.
+          {googleDocs &&
+            " Ask in chat to create a blank document or append text. Review the title and any text before confirming."}
+        </p>
+      )}
       {!providerCanWrite && (
         <p>
           {authorizeWrite
@@ -298,6 +307,7 @@ function PermissionEditor({
       )}
       {canWrite &&
         !extraWrite &&
+        !googleDocs &&
         connector !== "gmail" &&
         connector !== "google-calendar" &&
         (draft ? (

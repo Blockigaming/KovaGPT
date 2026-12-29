@@ -38,6 +38,9 @@ function fixture() {
     id: "account-one",
     owner_id: "owner-one",
     provider_id: "salesforce",
+    updated_at: "version-one",
+    deleted_at: null,
+    workspace_id: null,
     access_token_ciphertext: `encrypted:${credentials.packSalesforceCredential("access-test", profile)}`,
     refresh_token_ciphertext: "encrypted:refresh-test",
   };
@@ -124,6 +127,8 @@ function fixture() {
   };
   const env = {
     CONNECTOR_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
+    MICROSOFT_OAUTH_CLIENT_ID: "client-test",
+    MICROSOFT_OAUTH_CLIENT_SECRET: "secret-test",
     STRIPE_APPS_OAUTH_CLIENT_ID: "ca_Fixture",
     STRIPE_APPS_OAUTH_API_KEY: "sk_test_Fixture",
     SALESFORCE_OAUTH_CLIENT_ID: "client-test",
@@ -136,6 +141,18 @@ function fixture() {
     GAMMA_OAUTH_CLIENT_SECRET: "secret-test",
     HUBSPOT_OAUTH_CLIENT_ID: "client-test",
     HUBSPOT_OAUTH_CLIENT_SECRET: "secret-test",
+    CANVA_OAUTH_CLIENT_ID: "client-test",
+    CANVA_OAUTH_CLIENT_SECRET: "secret-test",
+    NOTION_OAUTH_CLIENT_ID: "client-test",
+    NOTION_OAUTH_CLIENT_SECRET: "secret-test",
+    FIGMA_OAUTH_CLIENT_ID: "client-test",
+    FIGMA_OAUTH_CLIENT_SECRET: "secret-test",
+    BOX_OAUTH_CLIENT_ID: "client-test",
+    BOX_OAUTH_CLIENT_SECRET: "secret-test",
+    LINEAR_OAUTH_CLIENT_ID: "client-test",
+    LINEAR_OAUTH_CLIENT_SECRET: "secret-test",
+    SLACK_OAUTH_CLIENT_ID: "client-test",
+    SLACK_OAUTH_CLIENT_SECRET: "secret-test",
   };
   const providers = compile(
     "src/integrations/oauth-providers.server.ts",
@@ -182,7 +199,8 @@ function fixture() {
         state.onRevoke?.();
         return new Response(null, { status: state.revokeStatus ?? 200 });
       }
-      if (url.endsWith("/token")) return Response.json(state.tokens);
+      if (url.endsWith("/token") || url === "https://slack.com/api/oauth.v2.access")
+        return Response.json(state.tokens);
       assert.equal(url, state.profileEndpoint);
       return Response.json(state.profile);
     },
@@ -312,6 +330,100 @@ test("Salesforce callback rejects unverifiable scope, browser binding and non-Sa
   }
 });
 
+test("an explicit grant without the provider's read scope cannot replace a linked account", async () => {
+  for (const [providerId, scope] of [
+    ["box", "item_preview"],
+    ["canva", "design:content:write"],
+    ["figma", "current_user:read"],
+    ["linear", "issues:create"],
+    ["salesforce", "openid refresh_token"],
+    ["slack", "users:read"],
+  ]) {
+    const f = fixture();
+    f.state.oauth.provider_id = providerId;
+    f.state.oauth.requested_scopes = connectionFlows.CONNECTION_FLOWS[providerId].scopes;
+    const tokens = {
+      access_token: "read-test",
+      refresh_token: "refresh-test",
+      expires_in: 3600,
+      scope,
+    };
+    f.state.tokens =
+      providerId === "slack" ? { authed_user: { ...tokens, token_type: "user" } } : tokens;
+    const request = new Request(
+      `https://kovagpt.com/api/integrations/oauth/callback/${providerId}`,
+    );
+    const original = f.state.account;
+    await assert.rejects(
+      f.completeOAuth({ ...callback, providerId, request }),
+      /oauth_scope_verification_failed/,
+    );
+    assert.equal(f.state.calls.length, 1);
+    assert.equal(f.state.account, original);
+    assert.deepEqual(f.state.inserts, []);
+  }
+});
+
+test("Notion and Canva revoke the correct credential, preserving any newer connection", async () => {
+  for (const provider of ["notion", "canva"]) {
+    for (const scenario of ["success", "failure", "reconnect"]) {
+      const f = fixture();
+      const notion = provider === "notion";
+      Object.assign(f.state.account, {
+        provider_id: provider,
+        access_token_ciphertext: "encrypted:access-test",
+      });
+      if (scenario === "failure") f.state.revokeStatus = 503;
+      if (scenario === "reconnect")
+        f.state.onRevoke = () =>
+          Object.assign(f.state.account, {
+            updated_at: "version-two",
+            access_token_ciphertext: "encrypted:replacement",
+          });
+      await assert.rejects(
+        f.disconnectOAuth("owner-two", "account-one"),
+        /linked_account_not_found/,
+      );
+      assert.equal(f.state.calls.length, 0);
+      const disconnect = f.disconnectOAuth("owner-one", "account-one");
+      if (scenario === "reconnect") {
+        await assert.rejects(disconnect, /linked_account_purge_failed/);
+        assert.equal(f.state.account.access_token_ciphertext, "encrypted:replacement");
+      } else {
+        assert.deepEqual(await disconnect, { providerRevoked: scenario === "success" });
+        assert.equal(f.state.account.access_token_ciphertext, "deleted");
+        assert.equal(f.state.account.refresh_token_ciphertext, null);
+        assert.equal(
+          f.state.inserts[0][1].status,
+          scenario === "success" ? "provider_revoked" : "pending",
+        );
+      }
+      assert.equal(f.state.calls.length, 1);
+      const [[url, init]] = f.state.calls;
+      assert.equal(
+        url,
+        notion
+          ? "https://api.notion.com/v1/oauth/revoke"
+          : "https://api.canva.com/rest/v1/oauth/revoke",
+      );
+      assert.equal(init.method, "POST");
+      assert.equal(init.redirect, "error");
+      assert.equal(
+        init.headers.Authorization,
+        "Basic " + Buffer.from("client-test:secret-test").toString("base64"),
+      );
+      if (notion) {
+        assert.equal(init.headers["Notion-Version"], "2026-03-11");
+        assert.equal(init.headers["Content-Type"], "application/json");
+        assert.deepEqual(JSON.parse(init.body), { token: "access-test" });
+      } else {
+        assert.equal(init.headers["Content-Type"], "application/x-www-form-urlencoded");
+        assert.deepEqual(Object.fromEntries(init.body), { token: "refresh-test" });
+      }
+    }
+  }
+});
+
 test("Salesforce disconnect revokes on the validated instance and erases only the owner's credential", async () => {
   for (const useRefresh of [true, false]) {
     const f = fixture();
@@ -356,6 +468,94 @@ test("Granola disconnect erases the owner's local key without a remote request",
   assert.equal(f.state.calls.length, 0);
   assert.equal(f.state.account.access_token_ciphertext, "deleted");
   assert.equal(f.state.account.status, "revoked");
+});
+
+test("Microsoft reconnect requests existing Graph grants and only the requested additional service", async () => {
+  const f = fixture();
+  Object.assign(f.state.account, {
+    provider_id: "microsoft",
+    deleted_at: null,
+    account_label: "fixture@example.test",
+    granted_scopes: [
+      "https%3A%2F%2Fgraph.microsoft.com%2Fmail.read",
+      "https://graph.microsoft.com/Files.Read",
+      "https://other.example.test/Mail.Send",
+      "Unknown.Grant",
+    ],
+  });
+  const request = new Request("https://kovagpt.com/api/integrations/oauth/start");
+  const input = {
+    ownerId: f.state.account.owner_id,
+    providerId: "microsoft",
+    existingAccountId: f.state.account.id,
+    request,
+    browserNonce: "nonce",
+    optionalScopes: ["Calendars.Read"],
+  };
+  await assert.rejects(
+    f.beginOAuth({ ...input, ownerId: "another-owner" }),
+    /linked_account_not_found/,
+  );
+  const launch = new URL((await f.beginOAuth(input)).url);
+  assert.deepEqual(launch.searchParams.get("scope").split(" "), [
+    "openid",
+    "profile",
+    "email",
+    "offline_access",
+    "User.Read",
+    "Mail.Read",
+    "Files.Read",
+    "Calendars.Read",
+  ]);
+  assert.equal(launch.searchParams.get("login_hint"), f.state.account.account_label);
+  assert.equal(launch.searchParams.has("prompt"), false);
+  assert.equal(launch.searchParams.get("code_challenge_method"), "S256");
+  assert.equal(launch.searchParams.has("client_secret"), false);
+  const add = new URL(
+    (
+      await f.beginOAuth({
+        ...input,
+        existingAccountId: undefined,
+        optionalScopes: ["Team.ReadBasic.All"],
+      })
+    ).url,
+  );
+  assert.equal(add.searchParams.get("prompt"), "select_account");
+  assert.equal(add.searchParams.has("login_hint"), false);
+  assert.match(add.searchParams.get("scope"), /Team\.ReadBasic\.All/u);
+  assert.doesNotMatch(add.searchParams.get("scope"), /Mail\.Read|Chat\.Read/u);
+  assert.equal(f.state.calls.length, 0);
+});
+
+test("Microsoft preserves a working grant when the provider omits a requested service", async () => {
+  for (const complete of [false, true]) {
+    const f = fixture();
+    f.state.oauth.provider_id = "microsoft";
+    f.state.oauth.requested_scopes = ["openid", "offline_access", "Mail.Read", "Calendars.Read"];
+    f.state.profile = { id: "microsoft-account", mail: "fixture@example.test" };
+    f.state.profileEndpoint = "https://graph.microsoft.com/v1.0/me";
+    f.state.tokens = {
+      access_token: "access-test",
+      refresh_token: "refresh-test",
+      expires_in: 3600,
+      scope: complete
+        ? "https%3A%2F%2Fgraph.microsoft.com%2Fmail.read Calendars.ReadWrite"
+        : "Mail.Read",
+    };
+    const original = f.state.account;
+    const request = new Request("https://kovagpt.com/api/integrations/oauth/callback/microsoft");
+    const authorization = f.completeOAuth({ ...callback, providerId: "microsoft", request });
+    if (!complete) {
+      await assert.rejects(authorization, /oauth_scope_verification_failed/);
+      assert.equal(f.state.account, original);
+      assert.equal(f.state.calls.length, 1);
+    } else {
+      const { account } = await authorization;
+      assert.equal(connectionFlows.canReadConnection(account, "outlook"), true);
+      assert.equal(connectionFlows.canReadConnection(account, "outlook-calendar"), true);
+      assert.equal(connectionFlows.canReadConnection(account, "ms-teams"), false);
+    }
+  }
 });
 
 test("Gamma starts authorization with the API audience, read-only scope and PKCE", async () => {

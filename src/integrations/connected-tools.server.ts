@@ -3,7 +3,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { assertLockdownAllows } from "@/lib/lockdown-policy.mjs";
 import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server";
 import type { ToolDef } from "@/lib/google-tools.server";
-import { CONNECTION_FLOWS, canReadConnection, type ConnectedAccount } from "./connection-flows.mjs";
+import {
+  CONNECTION_FLOWS,
+  canReadConnection,
+  readablePluginOperations,
+  type ConnectedAccount,
+} from "./connection-flows.mjs";
 import {
   configuredKeyProviders,
   configuredOAuthProviders,
@@ -115,7 +120,20 @@ const renewableProviders = new Set([
   "google-bigquery",
   "hubspot",
 ]);
-const retryUnauthorizedProviders = new Set(["microsoft", "linear", "salesforce", "notion", "tana"]);
+// These refresh responses may omit account identity. Verify their profile
+// before replaying a rejected read with the rotated credential.
+const verifyRetryProfile = new Set(["box", "canva", "figma", "google-bigquery"]);
+const retryUnauthorizedProviders = new Set([
+  "microsoft",
+  "linear",
+  "salesforce",
+  "notion",
+  "tana",
+  "calendly",
+  "gamma",
+  "stripe",
+  ...verifyRetryProfile,
+]);
 
 function renewalDue(account: BoundAccount) {
   return Boolean(
@@ -124,6 +142,10 @@ function renewalDue(account: BoundAccount) {
     account.token_expires_at &&
     Date.parse(account.token_expires_at) <= Date.now() + 60_000,
   );
+}
+
+function isRejectedCredential(error: unknown) {
+  return error instanceof Error && error.message === "connection_reauthorization_required";
 }
 
 export async function renewListedOAuthAccounts<T extends BoundAccount>(
@@ -280,10 +302,12 @@ export async function refreshExpiringConnection(
         scopes.length !== 1 ||
         row.granted_scopes.length !== 1 ||
         scopes[0] !== row.granted_scopes[0] ||
-        !["gamma:read", "generate"].includes(scopes[0]) ||
-        !provider.profileEndpoint
+        !["gamma:read", "generate"].includes(scopes[0])
       )
         throw new Error("refresh_scope_changed");
+    }
+    if (provider.id === "gamma" || (forceRejectedRead && verifyRetryProfile.has(provider.id))) {
+      if (!provider.profileEndpoint) throw new Error("refresh_binding_changed");
       const profile = await fetch(provider.profileEndpoint, {
         redirect: "error",
         signal: AbortSignal.timeout(12_000),
@@ -294,7 +318,8 @@ export async function refreshExpiringConnection(
         throw new Error("refresh_binding_changed");
       }
       const identity = provider.profileId(await readProviderJsonObject(profile, 64_000));
-      if (identity !== row.provider_account_id) throw new Error("refresh_binding_changed");
+      if (!identity || identity !== row.provider_account_id)
+        throw new Error("refresh_binding_changed");
       await ensureRefreshLease();
     }
     if (provider.id === "tana") {
@@ -352,13 +377,12 @@ export async function refreshExpiringConnection(
 
 export async function getConnectedToolContext(
   ownerId: string,
-  options: { connectorIds?: readonly string[] } = {},
+  options: { connectorIds?: readonly string[]; accountId?: string } = {},
 ): Promise<ConnectedToolContext> {
   await assertLockdownAllows(supabaseAdmin, ownerId, "connector_read");
-  const requested = options.connectorIds ? new Set(options.connectorIds) : null;
-  if (requested?.has("hubspot")) requested.add("hubspot-contacts");
-  if (requested?.has("notion")) requested.add("notion-private");
-  if (requested?.has("ms-teams")) requested.add("ms-teams-messages");
+  const requested = options.connectorIds
+    ? new Set(options.connectorIds.flatMap(readablePluginOperations))
+    : null;
   const requestedProviders = requested
     ? new Set(
         Object.entries(CONNECTION_FLOWS)
@@ -370,22 +394,24 @@ export async function getConnectedToolContext(
   for (const { id } of configuredKeyProviders()) configured.add(id);
   // Metadata discovery never refreshes a credential for an unrelated provider.
   // GitHub-only requests also avoid the other provider account table entirely.
-  const { data, error } =
-    requestedProviders?.size === 0
-      ? { data: [], error: null }
-      : await db
-          .from("integration_linked_accounts")
-          .select(accountColumns)
-          .eq("owner_id", ownerId)
-          .is("workspace_id", null)
-          .is("deleted_at", null)
-          .eq("status", "connected")
-          .order("created_at")
-          .limit(100);
-  if (error) throw new Error("connection_status_unavailable");
-  const accounts = ((data ?? []) as BoundAccount[]).filter(
-    (account) => !requestedProviders || requestedProviders.has(account.provider_id),
-  );
+  let accounts: BoundAccount[] = [];
+  if (requestedProviders?.size !== 0) {
+    const lookup = db
+      .from("integration_linked_accounts")
+      .select(accountColumns)
+      .eq("owner_id", ownerId)
+      .is("workspace_id", null)
+      .is("deleted_at", null)
+      .eq("status", "connected");
+    // A direct directory search selects a single account before the discovery
+    // limit and cannot consume the refresh budget for any other account.
+    if (options.accountId) lookup.eq("id", options.accountId);
+    const { data, error } = await lookup.order("created_at").limit(100);
+    if (error) throw new Error("connection_status_unavailable");
+    accounts = (data ?? []).filter(
+      (account) => !requestedProviders || requestedProviders.has(account.provider_id),
+    );
+  }
   let refreshes = 0;
   for (let index = 0; index < accounts.length; index += 1) {
     const account = accounts[index];
@@ -507,8 +533,6 @@ export async function runConnectionAccountSearch(
     )
       throw new Error("connection_changed_or_expired");
   };
-  let token = await decryptCredential(account.access_token_ciphertext);
-  await ensureCurrentBinding();
   const options = {
     beforeRequest: ensureCurrentBinding,
     ...(id === "salesforce"
@@ -516,16 +540,17 @@ export async function runConnectionAccountSearch(
       : {}),
     ...(id === "calendly" ? { calendlyUser: account.provider_account_id } : {}),
   };
+  // Revocation or Lockdown can occur while either access token is decrypted.
+  const readCurrent = async () => {
+    const token = await decryptCredential(account.access_token_ciphertext);
+    await ensureCurrentBinding();
+    return readConnection(id, String(args.query ?? ""), token, fetch, options);
+  };
   let result;
   try {
-    result = await readConnection(id, String(args.query ?? ""), token, fetch, options);
+    result = await readCurrent();
   } catch (error) {
-    if (
-      !retryUnauthorizedProviders.has(flow.provider) ||
-      !(error instanceof Error) ||
-      error.message !== "connection_reauthorization_required"
-    )
-      throw error;
+    if (!retryUnauthorizedProviders.has(flow.provider) || !isRejectedCredential(error)) throw error;
     await ensureCurrentBinding();
     const renewed = await refreshExpiringConnection(ownerId, account.id, account.updated_at, true);
     if (!renewed || !("renewalCiphertext" in renewed))
@@ -541,8 +566,31 @@ export async function runConnectionAccountSearch(
       throw new Error("connection_changed_or_expired", { cause: error });
     account = current.data;
     await ensureCurrentBinding();
-    token = await decryptCredential(account.access_token_ciphertext);
-    result = await readConnection(id, String(args.query ?? ""), token, fetch, options);
+    try {
+      result = await readCurrent();
+    } catch (retryError) {
+      if (!isRejectedCredential(retryError)) throw retryError;
+      // A second 401 requires consent. Do not expire a concurrent reconnect
+      // or leave this rejected pair eligible for another rotation.
+      await assertLockdownAllows(supabaseAdmin, ownerId, "connector_read");
+      const expired = await db
+        .from("integration_linked_accounts")
+        .update({ status: "expired", updated_at: new Date().toISOString() })
+        .eq("id", account.id)
+        .eq("owner_id", ownerId)
+        .eq("provider_id", flow.provider)
+        .eq("provider_account_id", account.provider_account_id)
+        .eq("status", "connected")
+        .eq("updated_at", account.updated_at)
+        .eq("access_token_ciphertext", account.access_token_ciphertext)
+        .is("workspace_id", null)
+        .is("deleted_at", null)
+        .select("id")
+        .maybeSingle();
+      if (expired.error) throw new Error("connection_status_unavailable", { cause: retryError });
+      if (!expired.data) throw new Error("connection_changed_or_expired", { cause: retryError });
+      throw retryError;
+    }
     // Carry only safe binding metadata forward for another tool in this same
     // chat. The encrypted credential is confined to this server-side read.
     Object.assign(bound, {

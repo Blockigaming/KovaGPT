@@ -82,9 +82,10 @@ const profiles: Readonly<Record<string, Profile>> = {
   ),
   "google-docs": profile(
     "Google",
-    "Google Docs is coming soon. Its dedicated connector will let you work with documents from Kova.",
+    "Find and read Google Docs through your selected Google Drive account on Plus or Pro. With write access, you can create a blank document or append text to a single-tab document that Kova can edit. You review each change first.",
     "Summarize the project brief in Google Docs.",
     ["google-drive", "gmail", "notion"],
+    "Google Drive sign-in",
   ),
   "google-drive": profile(
     "Google",

@@ -32,6 +32,7 @@ const requested = [
   ["custom-mcp", "Custom MCP connectors (bring your own server)"],
 ];
 const retained = [
+  ["google-docs", "Google Docs"],
   ["granola", "Granola"],
   ["tana", "Tana"],
   ["slack", "Slack"],

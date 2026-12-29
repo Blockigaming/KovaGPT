@@ -22,9 +22,11 @@ type Check = {
   id: string;
   state: SetupState;
   requiredSettings: string[];
+  linkedPageOnly?: boolean;
+  searchRequiredSettings?: string[];
 };
 
-const googleIds = new Set(["gmail", "google-calendar", "google-drive"]);
+const googleIds = new Set(["gmail", "google-calendar", "google-drive", "google-docs"]);
 const hasSetting = (name: string) => Boolean(process.env[name]?.trim());
 const unique = (names: string[]) => [...new Set(names)];
 
@@ -107,8 +109,16 @@ export function connectorDeploymentReadiness(request: Request): Check[] {
     if (googleIds.has(id)) requiredSettings = google;
     else if (id === "github") requiredSettings = github;
     else if (id === "plaid") requiredSettings = plaid;
-    else if (id === "notion" && keyProviders.has("notion-private")) requiredSettings = [];
-    else {
+    else if (id === "notion" && keyProviders.has("notion-private") && !oauth.has("notion")) {
+      const { clientIdEnv, clientSecretEnv } = OAUTH_PROVIDERS.notion;
+      return {
+        id,
+        state: "ready_for_account_verification",
+        requiredSettings: [],
+        linkedPageOnly: true,
+        searchRequiredSettings: [clientIdEnv, clientSecretEnv].filter((name) => !hasSetting(name)),
+      };
+    } else {
       const flow = CONNECTION_FLOWS[id];
       const providerId = flow?.provider ?? id;
       if (flow?.authentication === "api-key") {

@@ -5,6 +5,7 @@ export const GOOGLE_CHAT_CONNECTORS: readonly string[];
 export type ChatConnectionIntent = {
   connectorIds: string[];
   explicitIds: string[];
+  excludedIds: string[];
   alternatives: { label: string; ids: string[] }[];
   selectionText: string;
 };

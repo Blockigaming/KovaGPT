@@ -299,3 +299,139 @@ test("unknown tool names and unrelated authorized providers are never advertised
   );
   assert.deepEqual(scoped.connectedContext.accounts, []);
 });
+
+test("Docs prompts reach only document tools and preserve account opt-outs", () => {
+  const docs = ["drive_docs_search", "drive_docs_read", "drive_docs_append", "drive_docs_create"];
+  const tools = [...docs, "drive_search", "drive_read_file", "gmail_search"].map(googleTool);
+  for (const text of [
+    "Find the project brief in Google Docs",
+    "Read my Google Docs document",
+    "Append text to the Google Doc titled Brief",
+    "Summarize https://docs.google.com/document/d/abc123/edit",
+  ]) {
+    const request = intent(text);
+    assert.deepEqual(request.connectorIds, ["google-docs"], text);
+    assert.deepEqual(
+      scopeChatConnectionTools(request, { tools }, null).tools.map((t) => t.function.name),
+      docs,
+    );
+  }
+  for (const text of [
+    "How do I connect Google Docs?",
+    "What is Google Docs?",
+    "Explain Google Docs pricing",
+  ]) {
+    assert.deepEqual(intent(text).connectorIds, [], text);
+  }
+  assert.deepEqual(
+    chatConnectionIntent({
+      text: "Don't check my Google Docs files",
+      connectorIds: ["google-docs"],
+    }).connectorIds,
+    [],
+  );
+  assert.deepEqual(
+    intent("Read my sheet from https://docs.google.com/spreadsheets/d/abc123/edit").connectorIds,
+    ["google-drive"],
+  );
+  assert.deepEqual(
+    scopeChatConnectionTools(intent("Search my Google Drive"), { tools }, null).tools.map(
+      (t) => t.function.name,
+    ),
+    ["drive_search", "drive_read_file"],
+  );
+});
+
+test("all web chat providers survive selection, ingress and tool scoping", async () => {
+  const { normalizeChatPayload } = await import("../../src/lib/chat-ingress.server.mjs");
+  const { MASTER_CONNECTOR_IDS } = await import("../../src/lib/connector-master-list.mjs");
+  const dedicated = ["apple-health", "android-health-connect", "plaid", "oura", "excalidraw"];
+  const chat = MASTER_CONNECTOR_IDS.filter((id) => !dedicated.includes(id));
+  assert.equal(chat.length, 33);
+  const messages = [{ role: "user", content: "Check the selected account." }];
+  for (const id of chat) {
+    const { connectorIds } = normalizeChatPayload({ messages, connectorIds: [id] });
+    const request = chatConnectionIntent({ text: messages[0].content, connectorIds });
+    assert.deepEqual(request.connectorIds, [id], id);
+    const flow = CONNECTION_FLOWS[id];
+    if (flow) {
+      const accounts = [account("intended", flow.provider)];
+      const scoped = scopeChatConnectionTools(request, null, {
+        accounts,
+        tools: [connectedTool(id, accounts)],
+      });
+      assert.deepEqual(
+        scoped.tools.map((tool) => tool.function.name),
+        [flow.tool],
+        id,
+      );
+      assert.deepEqual(
+        scoped.tools[0].function.parameters.properties.account_id.enum,
+        ["intended"],
+        id,
+      );
+    } else if (id === "github") {
+      assert.equal(
+        scopeChatConnectionTools(request, null, githubContext(["owner/team"])).tools[0].function
+          .name,
+        "github_read",
+      );
+    } else {
+      const names = {
+        gmail: "gmail_search",
+        "google-drive": "drive_search",
+        "google-calendar": "calendar_list_events",
+        "google-docs": "drive_docs_read",
+      };
+      const context = { tools: Object.values(names).map(googleTool) };
+      assert.deepEqual(
+        scopeChatConnectionTools(request, context, null).tools.map((tool) => tool.function.name),
+        [names[id]],
+        id,
+      );
+    }
+  }
+  for (const id of dedicated)
+    assert.throws(() => normalizeChatPayload({ messages, connectorIds: [id] }));
+});
+
+test("distinct Teams and Notion operations select only the relevant grant", () => {
+  const cases = [
+    ["Show my Microsoft Teams membership", "ms-teams"],
+    ["Search my Teams messages", "ms-teams-messages"],
+    ["Read messages from my Teams", "ms-teams-messages"],
+    ["Find my Microsoft Teams group but do not use Teams messages", "ms-teams"],
+    ["Search my Notion workspace", "notion"],
+    ["Read my linked Notion page", "notion-private"],
+  ];
+  const ids = ["ms-teams", "ms-teams-messages", "notion", "notion-private"];
+  const context = (allowed) => ({
+    accounts: allowed.map((id) => account(id, CONNECTION_FLOWS[id].provider)),
+    tools: allowed.map((id) => connectedTool(id, [account(id, CONNECTION_FLOWS[id].provider)])),
+  });
+  for (const [text, id] of cases) {
+    const request = intent(text);
+    const scoped = scopeChatConnectionTools(request, null, context(ids));
+    assert.deepEqual(
+      scoped.tools.map((t) => t.function.name),
+      [CONNECTION_FLOWS[id].tool],
+      text,
+    );
+    assert.deepEqual(
+      scoped.connectedContext.accounts.map((a) => a.id),
+      [id],
+      text,
+    );
+    assert.deepEqual(
+      scopeChatConnectionTools(request, null, context(ids.filter((v) => v !== id))).tools,
+      [],
+      text,
+    );
+  }
+});
+
+test("an explicit Docs exclusion survives a separate Google Drive request", () => {
+  const request = intent("Search my Google Drive but don't use Google Docs");
+  assert.deepEqual(request.connectorIds, ["google-drive"]);
+  assert.deepEqual(request.excludedIds, ["google-docs"]);
+});

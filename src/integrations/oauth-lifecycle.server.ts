@@ -17,6 +17,7 @@ import { readProviderJsonObject } from "@/lib/provider-response.server.mjs";
 import {
   CONNECTION_FLOWS,
   hasConnectionScopes,
+  normalizeMicrosoftScope,
   TANA_MCP_ISSUER,
   TANA_MCP_RESOURCE,
 } from "./connection-flows.mjs";
@@ -74,13 +75,13 @@ export async function beginOAuth(input: {
     // Request the union from the provider when adding another service. Do not
     // copy old scope claims onto a new, narrower access token.
     previousScopes = (existing.granted_scopes as string[])
-      .map((scope) =>
-        provider.id === "microsoft"
-          ? scope.replace(/^https:\/\/graph\.microsoft\.com\//u, "")
-          : scope,
-      )
+      .map((scope) => (provider.id === "microsoft" ? normalizeMicrosoftScope(scope) : scope))
       .filter((scope) => provider.optionalScopes.includes(scope));
-    if (provider.id === "microsoft" && typeof existing.account_label === "string")
+    if (
+      provider.id === "microsoft" &&
+      typeof existing.account_label === "string" &&
+      /^[^\s@]+@[^\s@]+$/u.test(existing.account_label)
+    )
       loginHint = existing.account_label;
   }
   const scopes =
@@ -132,8 +133,13 @@ export async function beginOAuth(input: {
     params.set("scope", "openid offline_access");
     params.set("prompt", "consent");
   }
-  if (provider.id === "microsoft") params.set("response_mode", "query");
-  if (loginHint) params.set("login_hint", loginHint);
+  if (provider.id === "microsoft") {
+    params.set("response_mode", "query");
+    // A linked personal Microsoft account cannot supply work-only Teams and
+    // SharePoint grants. Let the user choose an organization account on add.
+    if (loginHint) params.set("login_hint", loginHint);
+    else params.set("prompt", "select_account");
+  }
   if (provider.id === "google-bigquery") {
     params.set("access_type", "offline");
     params.set("prompt", "consent");
@@ -236,6 +242,24 @@ export async function completeOAuth(input: {
   )
     throw new Error("oauth_scope_verification_failed");
   if (provider.id === "salesforce" && (!tokens.refresh_token || !tokens.scope))
+    throw new Error("oauth_scope_verification_failed");
+  if (provider.id === "microsoft" && tokens.scope !== undefined) {
+    // Graph can omit identity scopes such as offline_access from the token.
+    // Confirm only the requested service permissions before replacing a grant.
+    const services = (record.requested_scopes as string[]).filter((scope) =>
+      provider.optionalScopes.includes(scope),
+    );
+    if (!hasConnectionScopes(tokens.scope.split(/[ ,]+/u), services))
+      throw new Error("oauth_scope_verification_failed");
+  }
+  // A profile lookup can succeed even if the token cannot read the data
+  // requested by the connector. Never replace a working grant with one that
+  // explicitly omits its required read permission.
+  if (
+    ["box", "canva", "figma", "linear", "salesforce", "slack"].includes(provider.id) &&
+    tokens.scope !== undefined &&
+    !hasConnectionScopes(tokens.scope.split(/[ ,]+/u), CONNECTION_FLOWS[provider.id].scopes)
+  )
     throw new Error("oauth_scope_verification_failed");
   if (
     needsExplicitScopes &&
@@ -369,7 +393,7 @@ async function revokeOAuthCredential(
   const ownerId = account.owner_id;
   const clientId = oauthClientId(provider);
   const clientSecret = process.env[provider.clientSecretEnv];
-  const revocationCiphertext = ["github", "slack", "whoop", "box"].includes(provider.id)
+  const revocationCiphertext = ["github", "slack", "whoop", "box", "notion"].includes(provider.id)
     ? account.access_token_ciphertext
     : (account.refresh_token_ciphertext ?? account.access_token_ciphertext);
   let token: string | null = null;
@@ -382,6 +406,30 @@ async function revokeOAuthCredential(
       providerId: provider.id,
       ownerId,
     });
+  }
+
+  if (provider.id === "canva" || provider.id === "notion") {
+    if (!provider.revocationEndpoint || !clientId || !clientSecret || !token) return false;
+    // Notion revokes the access token. For Canva revoke the refresh token
+    // when present, which also invalidates access tokens derived from it.
+    const notion = provider.id === "notion";
+    try {
+      const response = await fetch(provider.revocationEndpoint, {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
+          "Content-Type": notion ? "application/json" : "application/x-www-form-urlencoded",
+          ...(notion ? { "Notion-Version": "2026-03-11" } : {}),
+        },
+        body: notion ? JSON.stringify({ token }) : new URLSearchParams({ token }),
+      });
+      await response.body?.cancel().catch(() => undefined);
+      return response.status === 200;
+    } catch {
+      return false;
+    }
   }
 
   if (provider.id === "tana" && provider.revocationEndpoint && token) {
@@ -500,6 +548,8 @@ export async function disconnectOAuth(ownerId: string, accountId: string) {
     .in("status", ["queued", "leased", "running", "retry_wait"]);
   if (syncCancellationError) throw new Error("linked_account_sync_cancellation_failed");
 
+  // A reconnect can replace this row while the remote call is in flight.
+  // Erase only the credential version selected for disconnection.
   const purge = db
     .from("integration_linked_accounts")
     .update({
@@ -510,15 +560,12 @@ export async function disconnectOAuth(ownerId: string, accountId: string) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", account.id)
-    .eq("owner_id", ownerId);
-  if (!provider || provider.id === "tana") {
-    purge
-      .eq("provider_id", account.provider_id)
-      .eq("updated_at", account.updated_at)
-      .eq("access_token_ciphertext", account.access_token_ciphertext)
-      .is("workspace_id", null)
-      .is("deleted_at", null);
-  }
+    .eq("owner_id", ownerId)
+    .eq("provider_id", account.provider_id)
+    .eq("updated_at", account.updated_at)
+    .eq("access_token_ciphertext", account.access_token_ciphertext)
+    .is("deleted_at", null);
+  if (!provider || provider.id === "tana") purge.is("workspace_id", null);
   const { data: purgedAccount, error: credentialDeletionError } = await purge
     .select("id")
     .maybeSingle();

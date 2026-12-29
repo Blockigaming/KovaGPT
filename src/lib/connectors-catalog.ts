@@ -321,9 +321,9 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
   {
     id: "google-docs",
     label: "Google Docs",
-    description: "Read and edit Docs.",
+    description: "Find and read Google Docs, create blank documents or append text after review.",
     category: "Notes & Docs",
-    status: "planned",
+    status: "setup_required",
     domain: "docs.google.com",
   },
   {
@@ -3095,6 +3095,7 @@ export const GOOGLE_CONNECT_IDS: ReadonlySet<string> = new Set([
   "google",
   "gmail",
   "google-drive",
+  "google-docs",
   "google-calendar",
 ]);
 
