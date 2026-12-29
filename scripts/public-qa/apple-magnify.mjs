@@ -190,8 +190,7 @@ export async function zoomBrowser(target, ui, open, fetchPage = fetch) {
       // the system UI. Foreground Safari before checking document focus.
       if (
         target !== "Mac" &&
-        (!connected ||
-          !(await evaluate(() => document.visibilityState === "visible" && document.hasFocus())))
+        !(await evaluate(() => document.visibilityState === "visible" && document.hasFocus()))
       )
         await ui.activate();
       connected = true;

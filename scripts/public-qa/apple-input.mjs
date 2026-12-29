@@ -235,7 +235,9 @@ export async function appleInput(target) {
           if (wire.fault) throw wire.fault;
           stopping = true;
           wire.reply(JSON.stringify({ operation: "stop" }));
-          const timeout = setTimeout(() => child.kill(), 60000);
+          // Simulator teardown can outlast a gesture. Require xcodebuild's
+          // status even when the last gesture was acknowledged.
+          const timeout = setTimeout(() => child.kill(), 180000);
           try {
             assert.equal(await exit, 0, "Safari UI tests did not exit successfully");
           } finally {

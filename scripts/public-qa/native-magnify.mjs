@@ -275,6 +275,15 @@ export async function magnifyPage(driver, target, route, theme, percent) {
     await pinch(driver, points);
     await until(driver, (r) => r.scale >= 1.25, "Native two-finger zoom");
     await sleep(350);
+    if (target === "Android") {
+      // Touch release can precede compositor updates on the emulator.
+      await driver.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))),
+        );
+      });
+    }
     frames.push(await capture(driver, await driver.evaluate(measure), route));
     await pinch(driver, [...points].reverse());
   }
@@ -341,8 +350,18 @@ if (import.meta.main) {
           if (driver.fatalSession) throw driver.fatalSession;
         }
     }
-  } finally {
+  } catch (error) {
+    try {
+      await driver.close();
+    } catch (cleanup) {
+      throw new AggregateError([error, cleanup], "Magnification and driver shutdown failed");
+    }
+    throw error;
+  }
+  try {
     await driver.close();
+  } catch (error) {
+    failures.push(error);
   }
   if (failures.length)
     throw new AggregateError(failures, "Native magnification could not be verified");
