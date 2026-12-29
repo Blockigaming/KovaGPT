@@ -251,6 +251,45 @@ for (const theme of ["light", "dark"] as const) {
         0,
       );
       await expect(directory).not.toContainText(/Try Argon|Model selection and response effort/i);
+      const mobileDirectory = await page.evaluate(
+        () =>
+          matchMedia(
+            "(width < 768px), (pointer: coarse) and (height <= 500px) and (width <= 960px)",
+          ).matches,
+      );
+      if (mobileDirectory) {
+        const cards = directory.locator(".models-card a[data-model-article]");
+        await expect(cards.locator(".models-card-model")).toHaveText(
+          CONSUMER_MODELS.map((model) => model.label),
+        );
+        const rows = await cards.evaluateAll((links) =>
+          links.map((link) => {
+            const cover = link.querySelector(".models-card-art")!.getBoundingClientRect();
+            const copy = link.querySelector(".models-card-copy")!;
+            const bounds = copy.getBoundingClientRect();
+            const label = copy.querySelector(".models-card-model")!.getBoundingClientRect();
+            return {
+              id: link.getAttribute("data-model-article"),
+              square: cover.width > 0 && Math.abs(cover.width - cover.height) <= 1,
+              beside:
+                bounds.left > cover.right &&
+                Math.abs(bounds.top + bounds.height / 2 - cover.top - cover.height / 2) <= 1,
+              readable:
+                label.width > 0 && label.height > 0 && copy.scrollWidth <= copy.clientWidth + 1,
+              fits: bounds.right <= link.getBoundingClientRect().right + 1,
+            };
+          }),
+        );
+        expect(rows).toEqual(
+          CONSUMER_MODELS.map(({ id }) => ({
+            id,
+            square: true,
+            beside: true,
+            readable: true,
+            fits: true,
+          })),
+        );
+      }
       const reader = page.locator(".models-reader");
       const viewport = page.viewportSize()!;
       const mouse = await page.evaluate(

@@ -393,60 +393,6 @@
   .models-public {
     padding: 22px 18px 38px;
   }
-  .models-hero {
-    padding: 29px 0 30px;
-  }
-  .models-hero h1 {
-    font-size: 56px;
-  }
-  .models-hero > p {
-    font-size: 19px;
-  }
-  .models-intro {
-    font-size: 14px;
-  }
-  .models-family-heading {
-    display: block;
-    margin-bottom: 12px;
-  }
-  .models-family-heading h2 {
-    font-size: 25px;
-    margin-bottom: 4px;
-  }
-  .models-family-heading p {
-    font-size: 13px;
-  }
-  .models-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-  .models-card {
-    border-radius: 18px;
-  }
-  .models-card > a {
-    display: grid;
-    grid-template-columns: 98px minmax(0, 1fr);
-  }
-  .models-card-art {
-    height: 100%;
-    min-height: 142px;
-  }
-  .models-card-copy {
-    padding: 13px 14px 12px;
-  }
-  .models-card-copy h3 {
-    font-size: 17px;
-  }
-  .models-card-copy p {
-    font-size: 13px;
-    margin-bottom: 9px;
-  }
-  .models-card-bottom {
-    font-size: 12px;
-  }
-  .models-family + .models-family {
-    margin-top: 24px;
-  }
   .models-back {
     margin: 14px 0;
   }
@@ -495,12 +441,6 @@
   .models-public {
     padding-inline: 14px;
   }
-  .models-card > a {
-    grid-template-columns: 76px minmax(0, 1fr);
-  }
-  .models-card-copy {
-    padding-inline: 12px;
-  }
   .models-config-panel {
     padding: 11px;
   }
@@ -537,16 +477,6 @@
   font-size: clamp(19px, 2.05vw, 24px);
   line-height: 1.2;
   margin-bottom: 9px;
-}
-@media (width < 768px) {
-  .models-card-model {
-    font-size: 11px;
-    margin-bottom: 5px;
-  }
-  .models-card-copy h3 {
-    font-size: 17px;
-    line-height: 1.25;
-  }
 }
 
 /* Directory artwork. */
@@ -597,11 +527,137 @@
   }
 }
 
-@media (max-width: 767px) {
+/* The phone directory uses one label per model. Keep the article reader independent. */
+@media (width < 768px), (pointer: coarse) and (height <= 500px) and (width <= 960px) {
+  .models-public[data-reader="false"] {
+    --model-accent: var(--foreground);
+    --cover-size: min(33vw, 136px);
+    padding: 16px clamp(12px, 5vw, 20px) 32px;
+    overflow-wrap: anywhere;
+  }
+  .models-public .models-hero {
+    text-align: start;
+    padding: 25px 0 29px;
+  }
+  .models-public .models-hero h1 {
+    font-size: 38px;
+    margin-bottom: 10px;
+    font-weight: 550;
+    letter-spacing: -0.05em;
+    line-height: 1.12;
+  }
+  .models-public .models-hero > p {
+    text-align: start;
+    font-size: 17px;
+    line-height: 1.36;
+    letter-spacing: -0.02em;
+    margin-bottom: 7px;
+    text-wrap: balance;
+  }
+  .models-intro {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .models-family + .models-family {
+    margin-top: 36px;
+  }
+  .models-family-heading {
+    display: block;
+    margin-bottom: 16px;
+  }
+  .models-public .models-family-heading h2 {
+    font-size: 24px;
+    font-weight: 550;
+    letter-spacing: -0.04em;
+    margin-bottom: 3px;
+  }
+  .models-public .models-family-heading p {
+    font-size: 14px;
+    line-height: 1.4;
+    text-align: start;
+    letter-spacing: -0.01em;
+    text-wrap: pretty;
+  }
+  .models-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 24px;
+  }
+  .models-public[data-reader="false"] .models-card {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .models-card > a {
+    display: grid;
+    grid-template-columns: var(--cover-size) minmax(0, 1fr);
+    align-items: center;
+    gap: min(4vw, 16px);
+  }
+  .models-card > a:focus-visible {
+    outline-offset: 3px;
+    border-radius: 14px;
+  }
+  .models-public[data-reader="false"] .models-card-art[data-model-art] {
+    aspect-ratio: 1;
+    width: 100%;
+    height: auto;
+    border-radius: min(4vw, 16px);
+    background-image: var(--model-photo);
+  }
   .models-public .models-card-art .models-art-label {
-    white-space: normal;
-    padding: 5px;
-    font-size: clamp(17px, 5vw, 23px);
+    display: none;
+  }
+  .models-card-copy {
+    min-width: 0;
+    min-height: calc(var(--cover-size) - 4px);
+    padding: 0;
+  }
+  .models-card-model {
+    color: var(--foreground);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.3;
+    margin-bottom: 6px;
+  }
+  .models-public .models-card-copy h3 {
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.3;
+    letter-spacing: -0.013em;
+    margin: 0 0 4px;
+    text-wrap: balance;
+  }
+  .models-public .models-card-copy p {
+    font-size: 14px;
+    line-height: 1.3;
+    margin: 0;
+  }
+  .models-card-bottom {
+    min-height: 0;
+    padding-top: 9px;
+    line-height: 1.3;
+  }
+  .models-card > a:is(:hover, :focus-visible) .models-card-bottom {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .models-grid > .models-card + .models-card {
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid var(--model-outline);
+  }
+  @media (width >= 724px) {
+    .models-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .models-grid > .models-card:nth-child(2) {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
   }
 }
 
