@@ -1,0 +1,113 @@
+.models-reader .model-evidence {
+  padding: clamp(54px, 8vw, 132px) var(--edge);
+  background: var(--film-base);
+  color: var(--film-ink);
+  font: 400 clamp(15px, 1.15vw, 19px)/1.52 var(--film-font);
+  overflow-wrap: anywhere;
+}
+.model-evidence .evidence-lead {
+  max-width: 850px;
+}
+.model-evidence .evidence-lead > p:first-child {
+  margin-bottom: 20px;
+  font-weight: 600;
+  color: var(--film-pop);
+}
+.models-reader .model-evidence h2 {
+  font: var(--film-weight) clamp(34px, 4.7vw, 78px)/1.05 var(--display);
+  letter-spacing: -0.045em;
+  margin: 0 0 24px;
+  text-wrap: balance;
+}
+.model-evidence p {
+  margin: 0;
+}
+.model-evidence p + p {
+  margin-top: 14px;
+}
+.model-evidence .evidence-pair,
+.model-evidence .evidence-calls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(22px, 5vw, 92px);
+  font-variant-numeric: tabular-nums;
+}
+.model-evidence .evidence-pair {
+  margin-top: clamp(32px, 4vw, 74px);
+}
+.model-evidence .evidence-pair > div {
+  border-top: 1px solid currentColor;
+  padding-top: 20px;
+}
+.models-reader .model-evidence h3 {
+  font: 550 clamp(22px, 2vw, 34px)/1.16 var(--film-font);
+  letter-spacing: -0.03em;
+  margin: 0 0 12px;
+}
+.model-evidence .evidence-stat {
+  margin: 24px 0;
+}
+.evidence-stat > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.evidence-stat b {
+  font-size: 1.25em;
+}
+.model-evidence .evidence-track {
+  height: 9px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  margin: 8px 0;
+  border-radius: 6px;
+}
+.evidence-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--film-pop);
+}
+.model-evidence .evidence-calls {
+  margin: 24px 0;
+  gap: 16px;
+}
+.evidence-calls b {
+  display: block;
+  font-weight: 500;
+  font-size: clamp(26px, 3.4vw, 56px);
+  letter-spacing: -0.05em;
+  line-height: 1.28;
+}
+.model-evidence :is(.evidence-stat, .evidence-calls, details) p {
+  font-size: 0.9em;
+}
+.models-reader .model-evidence :is(a, summary) {
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  color: inherit;
+}
+.model-evidence details {
+  margin-top: 18px;
+}
+.model-evidence details p {
+  margin-top: 12px;
+}
+.model-evidence :is(a, summary):hover {
+  color: var(--film-pop);
+}
+@media (max-width: 800px) {
+  .model-evidence .evidence-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+}
+@media (forced-colors: active) {
+  .evidence-track span {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

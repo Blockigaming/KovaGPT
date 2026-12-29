@@ -258,6 +258,14 @@ for (const theme of ["light", "dark"] as const) {
         }, model.id);
         await expect(reader).toHaveAttribute("data-active-model", model.id);
         await expect(reader.locator(".model-source code")).toHaveText(HOSTED_MODEL_MAP[model.id]);
+        const evidence = reader.locator(".model-evidence");
+        await expect(evidence).toHaveAttribute("data-foundation", HOSTED_MODEL_MAP[model.id]);
+        await expect(evidence.locator(".evidence-stat")).toHaveCount(2);
+        await expect(evidence.locator(".evidence-calls b")).toHaveText(["1 call", "5 calls"]);
+        await expect(evidence.locator("a")).toHaveAttribute(
+          "href",
+          /^https:\/\/openai\.com\/index\//,
+        );
         await expect(reader.locator(".film-beat")).toHaveCount(3);
         await expect(reader.locator(".film-final .film-signature")).toBeVisible();
         const chart = reader.locator(".story-legend button").nth(1);

@@ -1,3 +1,4 @@
+import { ModelEvidencePanel } from "./ModelEvidence";
 import { useState, useId } from "react";
 import { CONSUMER_EFFORTS, hostedEffortProfile } from "@/lib/consumer-effort-policy.mjs";
 import type { ConsumerModel, ConsumerModelId } from "@/lib/consumer-model-selection.mjs";
@@ -167,6 +168,10 @@ const sample: Record<ConsumerModelId, Reading> = {
     [379, 105],
   ],
 };
+export function ModelEvidence({ model }: { model: ConsumerModel }) {
+  return <ModelEvidencePanel model={model} readings={sample[model.id]} />;
+}
+
 function MeasuredRun({
   model,
   effort,

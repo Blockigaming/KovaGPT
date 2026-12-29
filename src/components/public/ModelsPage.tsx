@@ -16,7 +16,7 @@ import {
 } from "@/lib/consumer-model-selection.mjs";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
 import { HOSTED_MODEL_MAP } from "@/lib/kova-foundation-models.mjs";
-import { KovaConfiguration } from "./KovaConfiguration";
+import { KovaConfiguration, ModelEvidence } from "./KovaConfiguration";
 import { SceneArt } from "./ModelScenes";
 import { shots } from "./Photographs";
 import { StoryFigure } from "./CinemaCharts";
@@ -685,6 +685,7 @@ export function ModelsPage() {
                 </div>
               </div>
             </header>
+            <ModelEvidence model={selected} />
             <StorySequence id={selected.id} title={article.title} intro={article.intro} />
             <StoryResult id={selected.id} question={STORIES[selected.id].question}>
               <StoryFigure id={selected.id} story={STORIES[selected.id]} />
