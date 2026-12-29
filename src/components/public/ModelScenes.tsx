@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { ConsumerModelId } from "@/lib/consumer-model-selection.mjs";
 import { shots } from "./Photographs";
-import { posters, openings } from "./OpeningPosters";
+import { posters } from "./OpeningPosters";
+import { startTitleMotion } from "./TitleMotion";
 
 type Shot = 0 | 1 | 2;
 type Frame = {
@@ -290,7 +291,7 @@ const camera: Record<ConsumerModelId, (frame: Frame) => void> = {
 export function SceneArt({ id, shot }: { id: ConsumerModelId; shot: Shot }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (shot === 0) return;
+    if (shot === 0) return ref.current ? startTitleMotion(ref.current, id) : undefined;
     const el = ref.current,
       c = el?.getContext("2d");
     if (!el || !c) return;
@@ -400,6 +401,7 @@ export function SceneArt({ id, shot }: { id: ConsumerModelId; shot: Shot }) {
   return (
     <div className="cinema-plate" aria-hidden="true">
       <img
+        key={id}
         src={shot === 0 ? posters[id] : shots[id][shot]}
         alt=""
         loading={shot ? "lazy" : "eager"}
@@ -411,11 +413,7 @@ export function SceneArt({ id, shot }: { id: ConsumerModelId; shot: Shot }) {
           style={{ backgroundImage: 'url("' + shots[id][shot === 1 ? 2 : 1] + '")' }}
         />
       )}
-      {shot === 0 ? (
-        <span className="opening-shot" style={{ backgroundImage: 'url("' + openings[id] + '")' }} />
-      ) : (
-        <canvas className="film-art" ref={ref} />
-      )}
+      <canvas className={shot === 0 ? "title-motion" : "film-art"} ref={ref} />
     </div>
   );
 }

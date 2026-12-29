@@ -37,6 +37,42 @@ async function verifyArticleOpening(page: Page) {
         ),
     )
     .toBe(true);
+  const photo = opening.locator(".cinema-plate img");
+  const motion = opening.locator(".cinema-plate .title-motion");
+  await expect(photo).toHaveCount(1);
+  await expect(motion).toHaveCount(1);
+  await expect(opening.locator(".opening-shot, .film-cut")).toHaveCount(0);
+  await expect(photo).toHaveCSS("transform", "none");
+  await expect(motion).toHaveCSS("transform", "none");
+  expect(await photo.evaluate((image) => image.getAnimations().length)).toBe(0);
+  const still = await page.evaluate(
+    () => matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)").matches,
+  );
+  if (still) {
+    await expect(motion).toBeHidden();
+  } else {
+    await expect(motion).toBeVisible();
+    // Require frames to change while the page remains untouched.
+    const pixels = () =>
+      motion.evaluate((layer: HTMLCanvasElement) => {
+        if (layer.width <= 1 || layer.height <= 1) return "";
+        const sample = document.createElement("canvas");
+        sample.width = 64;
+        sample.height = 40;
+        const ctx = sample.getContext("2d");
+        if (!ctx) return "";
+        ctx.drawImage(layer, 0, 0, 64, 40);
+        return sample.toDataURL();
+      });
+    await expect.poll(pixels).not.toBe("");
+    const first = await pixels();
+    await expect
+      .poll(async () => {
+        const next = await pixels();
+        return !!next && next !== first;
+      })
+      .toBe(true);
+  }
   // The link overlays the picture near its left edge, without a separate toolbar row.
   const link = (await back.boundingBox())!;
   const cover = (await opening.boundingBox())!;
