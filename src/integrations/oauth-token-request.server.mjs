@@ -251,7 +251,10 @@ export function selectRefreshTokens(providerId, payload) {
   // a claimed refresh instead of inventing a lifetime for those tokens.
   if (!tokens.expires_in && !["salesforce", "notion", "tana"].includes(providerId))
     throw new Error("refresh_expiry_missing");
-  if (["notion", "box", "canva", "calendly", "gamma"].includes(providerId) && !tokens.refresh_token)
+  if (
+    ["notion", "box", "canva", "calendly", "gamma", "slack"].includes(providerId) &&
+    !tokens.refresh_token
+  )
     throw new Error("refresh_token_missing");
   return tokens;
 }

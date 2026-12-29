@@ -54,6 +54,7 @@ const mocks: Record<string, string> = {
   "@/utils/plan.functions": `export const getMyPlanTier=async({data})=>({ownerId:data.ownerId,tier:window.testTier??'free'});`,
 
   "@/lib/auth-fetch": `export const authFetch=async(url,init)=>{if(url==="/api/integrations/accounts")return {ok:true,json:async()=>window.otherStatus};if(url==="/api/finances/manage"&&init?.method!=="POST")return {ok:true,json:async()=>({configured:false,planEligible:false,connections:[]})};window.operations.push([url.startsWith("/api/integrations/")?"provider-request":"github-auth",url,init]);if(url.endsWith("/disconnect")){window.otherStatus.accounts=[];return {ok:true,json:async()=>({providerRevoked:false})}}return {ok:false,json:async()=>({})}};export const fetchWithTimeoutAuthenticated=authFetch;`,
+  "@/lib/connection-check.functions": `export const checkConnectionRead=async({data,headers})=>{if(headers?.["X-Kova-Owner"]!==window.testOwner)throw new Error("Owner binding is required");window.operations.push(["live-check",data]);return window.checkResult??{verified:true}}`,
   "@/lib/connected-accounts.functions": `export const searchConnectedAccount=async({data,headers})=>{if(headers?.["X-Kova-Owner"]!==window.testOwner)throw new Error("Owner binding is required");window.operations.push(["provider-read",data]);if(window.readError)return {error:window.readError};return {service:"Outlook",results:[{id:"result-1",title:"Actual fixture result",url:"https://outlook.live.com/mail/result-1",snippet:"Read result from the isolated fixture"}],limited:true}};export const refreshConnectedAccess=async()=>({ok:true});`,
   "@/lib/connector-write.functions": `
     export const getConnectorWriteAccess=async()=>({enabled:!!window.writeAccess});
@@ -161,6 +162,7 @@ async function boot(
   url = "https://kova-plugins.test/apps",
   other: FixtureAccountStatus = { configuredProviders: [], accounts: [] },
   tier: "free" | "plus" = "free",
+  github?: Record<string, unknown>,
 ) {
   await page.route("**/*", (route) =>
     route.request().url().startsWith("https://kova-plugins.test/")
@@ -172,7 +174,7 @@ async function boot(
   );
   await page.goto(url);
   await page.evaluate(
-    ({ google, other, tier }) =>
+    ({ google, other, tier, github }) =>
       Object.assign(window, {
         testOwner: "test-owner",
         testTier: tier,
@@ -186,9 +188,10 @@ async function boot(
           installations: [],
           repositories: [],
           health: "healthy",
+          ...github,
         },
       }),
-    { google, other, tier },
+    { google, other, tier, github },
   );
   // esbuild does not compile Tailwind utilities. Mirror DialogContent's individual
   // -translate-x-1/2 and -translate-y-1/2 positioning in this isolated harness.
@@ -1290,4 +1293,85 @@ test("adding Microsoft access asks which existing account to extend before start
     existingAccountId: id,
     optionalScopes: ["Sites.Read.All"],
   });
+});
+
+for (const [service, scope] of [
+  ["google-drive", "Drive search"],
+  ["google-calendar", "Calendar search"],
+  ["google-docs", "Docs search through Drive"],
+  ["gmail", "Gmail search"],
+]) {
+  test(service + " checks read access on demand and clears success on denial", async ({ page }) => {
+    await boot(
+      page,
+      healthyGoogle,
+      "https://kova-plugins.test/apps?plugin=" + service,
+      undefined,
+      "plus",
+    );
+    const check = page.getByRole("button", {
+      name: "Check read access for connected@example.test",
+    });
+    await expect(check).toBeVisible();
+    expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+    await check.click();
+    const success = page.getByText(scope + " verified for this request.", { exact: true });
+    await expect(success).toBeVisible();
+    await page.evaluate(() => {
+      Object.assign(window, { checkResult: { verified: false, reason: "access" } });
+    });
+    await check.click();
+    await expect(page.getByText("Access changed or was denied.", { exact: false })).toBeVisible();
+    await expect(success).toHaveCount(0);
+    const expected = ["live-check", { service, accountId: "account-1", revision: 1 }];
+    expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([
+      expected,
+      expected,
+    ]);
+  });
+}
+
+test("GitHub checks read access only for explicitly granted readable repositories", async ({
+  page,
+}) => {
+  const repo = {
+    id: 7,
+    installation_id: 11,
+    full_name: "Owner/Repo",
+    explicitly_granted: true,
+    permissions: { pull: true },
+    updated_at: "2026-12-10T00:00:00Z",
+    revoked_at: null,
+  };
+  await boot(page, emptyGoogle, "https://kova-plugins.test/apps?plugin=github", undefined, "free", {
+    accounts: [{ id: "gh-1", login: "Owner", auth_type: "oauth", status: "connected" }],
+    installations: [{ id: 11, account_id: "gh-1", suspended_at: null }],
+    repositories: [
+      repo,
+      { ...repo, id: 8, full_name: "Owner/Other", explicitly_granted: false },
+      { ...repo, id: 9, full_name: "Owner/Missing", permissions: { pull: false } },
+      { ...repo, id: 10, full_name: "Owner/Revoked", revoked_at: repo.updated_at },
+    ],
+  });
+  await expect(page.getByRole("button", { name: /Check read access for/ })).toHaveCount(1);
+  await page.getByRole("button", { name: "Check read access for Owner/Repo" }).click();
+  await expect(page.getByText("Repository metadata verified for this request.")).toBeVisible();
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([
+    [
+      "live-check",
+      {
+        service: "github",
+        accountId: "gh-1",
+        repositoryId: 7,
+        repository: "owner/repo",
+        revision: repo.updated_at,
+      },
+    ],
+  ]);
+});
+
+test("free Drive access does not enable a paid Docs check", async ({ page }) => {
+  await boot(page, healthyGoogle, "https://kova-plugins.test/apps?plugin=google-docs");
+  await expect(page.getByRole("article", { name: "Google Docs" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Check read access for/ })).toHaveCount(0);
 });

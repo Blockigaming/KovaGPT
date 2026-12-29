@@ -16,6 +16,10 @@ const providerReadErrors = new Map([
   ],
   ["connection_rate_limited", "The read limit was reached. Try again in a minute."],
   [
+    "slack_authentication_failed",
+    "Slack could not verify this connection. Reconnect or ask your workspace admin to check IP restrictions.",
+  ],
+  [
     "connection_changed_or_expired",
     "The connection changed or expired. Refresh its status and try again.",
   ],

@@ -676,19 +676,24 @@ export async function runGoogleTool(
         });
         return { messages: [], note: "No matching messages." };
       }
-      const details = await Promise.all(
+      const messages = await Promise.all(
         list.messages.slice(0, max).map(async (m) => {
+          if (typeof m.id !== "string" || !m.id) throw new Error("Invalid Gmail message ID");
           const r = await fetch(
-            `${GMAIL}/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`,
+            `${GMAIL}/users/me/messages/${encodeURIComponent(m.id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`,
             { headers: H },
           );
-          if (!r.ok) return null;
+          if (!r.ok) {
+            await r.body?.cancel().catch(() => {});
+            throw new Error(`Gmail message metadata unavailable (${r.status})`);
+          }
           const j = (await r.json()) as {
             id: string;
             threadId: string;
             snippet?: string;
             payload?: { headers?: Array<{ name: string; value: string }> };
           };
+          if (j.id !== m.id) throw new Error("Gmail message metadata mismatch");
           return {
             id: j.id,
             threadId: j.threadId,
@@ -702,7 +707,6 @@ export async function runGoogleTool(
           };
         }),
       );
-      const messages = details.filter(Boolean);
       void logAudit({
         userId,
         provider: "gmail",

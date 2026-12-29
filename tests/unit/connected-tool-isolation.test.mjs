@@ -429,6 +429,119 @@ test("Microsoft and Linear retry one rejected read through the same account and 
   }
 });
 
+test("a rejected OAuth credential with no refresh token needs reconnect and cannot be used again", async () => {
+  for (const id of ["outlook", "linear", "notion", "slack"]) {
+    const flow = flows.CONNECTION_FLOWS[id];
+    const f = fixture({ slack: { id: "slack" } });
+    Object.assign(f.state.row, {
+      provider_id: flow.provider,
+      granted_scopes: flow.scopes,
+      refresh_token_ciphertext: null,
+    });
+    const context = await f.getConnectedToolContext("owner-a", { connectorIds: [id] });
+    f.state.onRead = () => {
+      throw new Error("connection_reauthorization_required", { cause: 401 });
+    };
+    const read = () =>
+      f.runConnectedTool(
+        "owner-a",
+        flow.tool,
+        { account_id: f.state.row.id, query: "red" },
+        context,
+      );
+    await assert.rejects(read(), /connection_reauthorization_required/);
+    assert.equal(f.state.row.status, "expired");
+    await assert.rejects(read(), /connection_changed_or_expired/);
+    assert.equal(f.state.reads, 1);
+    assert.equal(f.state.refreshCalls ?? 0, 0);
+  }
+});
+
+test("Slack renews an expired user token only for the original workspace and user", async () => {
+  const slack = {
+    id: "slack",
+    tokenEndpoint: "https://slack.com/api/oauth.v2.access",
+    profileEndpoint: "https://slack.com/api/auth.test",
+    profileId: ({ team_id, user_id }) => team_id + ":" + user_id,
+    clientIdEnv: "TEST_ID",
+    clientSecretEnv: "TEST_SECRET",
+  };
+  for (const scenario of [
+    "match",
+    "different",
+    "bad-profile",
+    "revoked",
+    "ambiguous",
+    "permission",
+  ]) {
+    const f = fixture({ slack });
+    Object.assign(f.state.row, {
+      provider_id: "slack",
+      provider_account_id: "T:U",
+      granted_scopes: ["search:read"],
+      refresh_token_ciphertext: "encrypted:old-user-refresh",
+    });
+    const context = await f.getConnectedToolContext("owner-a", { connectorIds: ["slack"] });
+    f.state.onRead = () => {
+      if (f.state.reads > 1) return;
+      if (scenario === "revoked")
+        throw new Error("connection_reauthorization_required", { cause: "token_revoked" });
+      if (scenario === "ambiguous") throw new Error("slack_authentication_failed");
+      if (scenario === "permission") throw new Error("connection_permission_required");
+      throw new Error("connection_reauthorization_required");
+    };
+    f.state.onFetch = (url, init) => {
+      if (url === slack.tokenEndpoint) {
+        assert.equal(init.body.get("refresh_token"), "old-user-refresh");
+        return Response.json({
+          ok: true,
+          token_type: "user",
+          access_token: "renewed-user",
+          refresh_token: "rotated-user-refresh",
+          expires_in: 43200,
+          scope: "search:read",
+        });
+      }
+      assert.equal(url, slack.profileEndpoint);
+      assert.equal(init.method, "POST");
+      assert.equal(init.headers.Authorization, "Bearer renewed-user");
+      return Response.json({
+        ok: scenario !== "bad-profile",
+        team_id: scenario === "different" ? "other" : "T",
+        user_id: "U",
+      });
+    };
+    const read = f.runConnectedTool(
+      "owner-a",
+      "slack_search",
+      { account_id: f.state.row.id, query: "red" },
+      context,
+    );
+    if (scenario === "match") {
+      assert.equal((await read).results.length, 1);
+      assert.equal(f.state.row.refresh_token_ciphertext, "encrypted:rotated-user-refresh");
+      assert.equal(f.calls.filter(([action]) => action === "read")[1][3], "renewed-user");
+    } else {
+      const expected =
+        scenario === "permission"
+          ? "connection_permission_required"
+          : scenario === "ambiguous"
+            ? "slack_authentication_failed"
+            : "connection_reauthorization_required";
+      await assert.rejects(read, { message: expected });
+      assert.equal(f.state.reads, 1);
+      assert.equal(
+        f.state.row.status,
+        scenario === "permission" || scenario === "ambiguous" ? "connected" : "expired",
+      );
+    }
+    assert.equal(
+      f.state.refreshCalls ?? 0,
+      ["revoked", "ambiguous", "permission"].includes(scenario) ? 0 : 2,
+    );
+  }
+});
+
 test("OAuth reads retry once only for the same provider identity after an early token rejection", async () => {
   for (const id of ["box", "canva", "figma", "google-bigquery", "gamma", "calendly", "stripe"]) {
     const flow = flows.CONNECTION_FLOWS[id];

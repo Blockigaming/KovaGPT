@@ -3,7 +3,11 @@ import { CONNECTION_FLOWS, calendlyUserUri, safeConnectionLink } from "./connect
 import { randomUUID } from "node:crypto";
 import { MIXPANEL_ORIGINS, unpackKeyCredential } from "./key-connection-credential.server.mjs";
 import { salesforceReadRequest, salesforceReadResult } from "./salesforce-read.server.mjs";
-import { isAccountProviderRead, readAccountProvider } from "./account-provider-read.server.mjs";
+import {
+  isAccountProviderRead,
+  keyResponseFailed,
+  readAccountProvider,
+} from "./account-provider-read.server.mjs";
 import { readMcpConnection } from "./mcp-provider-read.server.mjs";
 
 const str = (value, limit = 2000) => (typeof value === "string" ? value.slice(0, limit) : "");
@@ -293,6 +297,9 @@ export async function readConnection(id, query, token, fetchImpl = fetch, option
     });
   }
   const request = connectionReadRequest(id, query, token, options);
+  // Key setup can lose the session or enter Lockdown while looking up the prior link.
+  const keyRead = CONNECTION_FLOWS[id].authentication === "api-key";
+  if (keyRead) await options.beforeRequest?.();
   let response = await fetchImpl(request.url, request.init);
   // Only these two search operations support a bounded local filter. Never
   // turn a rejected agenda or sorted folder request into a broader listing.
@@ -330,11 +337,29 @@ export async function readConnection(id, query, token, fetchImpl = fetch, option
     id === "mixpanel"
       ? { cohorts: JSON.parse(await readProviderText(response, 512_000)) }
       : await readProviderJsonObject(response, 512_000);
+  if (keyRead && keyResponseFailed(data)) throw new Error("invalid_connection_response");
   if (id === "salesforce") return salesforceReadResult(data, token, options.recordType);
+  // Slack can reject a search inside an HTTP 200 response. Only a confirmed
+  // expiry is eligible for token rotation. invalid_auth can also mean an IP
+  // restriction, and an explicitly revoked installation must not be retried.
+  if (id === "slack" && data.ok === false) {
+    if (data.error === "token_expired") throw new Error("connection_reauthorization_required");
+    if (data.error === "token_revoked")
+      throw new Error("connection_reauthorization_required", { cause: "token_revoked" });
+    if (data.error === "invalid_auth") throw new Error("slack_authentication_failed");
+    if (
+      ["missing_scope", "no_permission", "team_access_not_granted", "access_denied"].includes(
+        data.error,
+      )
+    )
+      throw new Error("connection_permission_required");
+    if (data.error === "ratelimited") throw new Error("connection_rate_limited");
+  }
   if ((id === "slack" && data.ok !== true) || (id === "linear" && data.errors?.length))
     throw new Error("connection_read_failed");
   if (id === "notion" && notionPageId.test(query.trim())) {
     if (
+      keyResponseFailed(data) ||
       data.object !== "page_markdown" ||
       typeof data.id !== "string" ||
       data.id.toLowerCase() !== query.trim().toLowerCase() ||
@@ -383,7 +408,7 @@ export async function readConnection(id, query, token, fetchImpl = fetch, option
       );
   }
   if (id === "meltwater") {
-    if (!Array.isArray(data.searches) || data.error) throw new Error("invalid_connection_response");
+    if (!Array.isArray(data.searches)) throw new Error("invalid_connection_response");
     const filter = query.trim().toLowerCase();
     rows = data.searches.flatMap((search) => {
       if (!Number.isSafeInteger(search?.id) || typeof search.name !== "string") return [];
@@ -398,8 +423,7 @@ export async function readConnection(id, query, token, fetchImpl = fetch, option
     });
   }
   if (id === "vercel") {
-    if (!Array.isArray(data.deployments) || data.error)
-      throw new Error("invalid_connection_response");
+    if (!Array.isArray(data.deployments)) throw new Error("invalid_connection_response");
     rows = data.deployments.slice(0, 10).flatMap((deployment) => {
       if (typeof deployment?.uid !== "string" || typeof deployment.name !== "string") return [];
       return [
@@ -462,7 +486,7 @@ export async function readConnection(id, query, token, fetchImpl = fetch, option
     const filter = query.trim().toLowerCase();
     const byId = heygenRenderId.test(query.trim());
     const renders = byId ? [data.data] : data.data;
-    if (!Array.isArray(renders) || data.error || (byId && renders[0]?.render_id !== query.trim()))
+    if (!Array.isArray(renders) || (byId && renders[0]?.render_id !== query.trim()))
       throw new Error("invalid_connection_response");
     rows = renders.slice(0, 10).flatMap((render) => {
       if (typeof render?.render_id !== "string" || !render.render_id) return [];

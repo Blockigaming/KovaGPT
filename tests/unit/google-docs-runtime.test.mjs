@@ -9,7 +9,7 @@ import * as summary from "../../src/lib/activity-summary.mjs";
 import * as limits from "../../src/lib/endpoint-reliability.mjs";
 import * as bounded from "../../src/lib/bounded-json.server.mjs";
 
-// Exercise the production Google tools, direct Drive route and confirmation executor
+// Exercise the production Google tools, direct Drive and Gmail routes and confirmation executor
 // with local substitutes only for the provider, account storage, billing and policy.
 function compile(path) {
   const code = ts.transpileModule(readFileSync(path, "utf8"), {
@@ -33,6 +33,7 @@ function compile(path) {
 
 const loadDrive = compile("src/lib/google-drive.server.ts");
 const loadTools = compile("src/lib/google-tools.server.ts");
+const loadGmail = compile("src/routes/api/google/gmail.ts");
 const loadRoute = compile("src/routes/api/google/drive.ts");
 const loadConfirm = compile("src/routes/api/chat/confirm.ts");
 const mime = "application/vnd.google-apps.document";
@@ -120,6 +121,7 @@ function fixture() {
   };
   const fetch = async (url, init) => {
     assert.equal(init.headers.Authorization, "Bearer fake");
+    if (state.gmail) return state.gmail(new URL(url), init);
     assert.equal(init.redirect, "error");
     assert.ok(init.signal);
     const { origin, pathname, searchParams } = new URL(url);
@@ -210,11 +212,15 @@ function fixture() {
         state.lockdown ? new Response(null, { status: 403 }) : null,
     },
     "@tanstack/react-router": { createFileRoute: () => (value) => value },
-    "@/lib/api-auth.server": { requireUser: async () => ({ userId: "owner", supabaseAdmin: db }) },
+    "@/lib/api-auth.server": {
+      requireUser: async () => ({ userId: "owner", supabaseAdmin: db }),
+      getCallerTier: async () => state.tier,
+    },
     "@/lib/google-rate-limit.server": { enforceGoogleRateLimit: async () => null },
     "@/lib/bounded-json.server.mjs": bounded,
   };
   const tools = loadTools(dependencies, fetch);
+  const gmail = loadGmail(dependencies, fetch).Route.server.handlers.POST;
   const post = loadRoute(dependencies, fetch).Route.server.handlers.POST;
   const confirmation = loadConfirm({ ...dependencies, "@/lib/google-tools.server": tools }, fetch)
     .Route.server.handlers;
@@ -228,6 +234,13 @@ function fixture() {
           selectionText: "Read my Google Doc",
         })
       ).tools.map((t) => t.function.name),
+    gmailSearch: (query) =>
+      gmail({
+        request: new Request("https://example.test/api/google/gmail", {
+          method: "POST",
+          body: JSON.stringify({ action: "search", query, connectionId: account.id }),
+        }),
+      }),
     direct: (args) =>
       post({
         request: new Request("https://example.test/api/google/drive", {
@@ -606,3 +619,52 @@ test("an ambiguous Doc creation response never triggers an automatic retry or a 
   assert.equal((await f.decide("confirm")).status, 400);
   assert.equal(f.state.calls.length, 1);
 });
+
+for (const entry of ["chat", "direct"]) {
+  test(`Gmail ${entry} search distinguishes an empty inbox from missing or partial metadata`, async () => {
+    const f = fixture();
+    f.state.account.scopes = policy.googleConnectorScopes("gmail", "read");
+    const query = "subject:fixture";
+    let ids = [];
+    let failure;
+    f.state.gmail = async (url, init) => {
+      assert.equal(url.origin, "https://gmail.googleapis.com");
+      assert.equal(init.method ?? "GET", "GET");
+      const messages = "/gmail/v1/users/me/messages";
+      if (url.pathname === messages) {
+        assert.equal(url.searchParams.get("q"), query);
+        return Response.json(
+          ids.length ? { messages: ids.map((id) => ({ id })) } : { resultSizeEstimate: 0 },
+        );
+      }
+      const id = url.pathname.slice(messages.length + 1);
+      assert.ok(ids.includes(id));
+      assert.equal(url.searchParams.get("format"), "metadata");
+      if (id === "b" && failure === "mismatch") return Response.json({ id: "wrong" });
+      if (id === "b" && failure) return new Response("private failure detail", { status: failure });
+      return Response.json({ id, payload: { headers: [{ name: "Subject", value: "Example" }] } });
+    };
+    const run = async (error = false) => {
+      if (entry === "chat") return f.run("gmail_search", { query });
+      const response = await f.gmailSearch(query);
+      assert.equal(response.status, error ? 502 : 200);
+      return response.json();
+    };
+    assert.deepEqual((await run()).messages, []);
+    ids = ["a", "b"];
+    assert.deepEqual(
+      (await run()).messages.map((message) => message.id),
+      ids,
+    );
+    for (const status of [403, 429, 503, "mismatch"]) {
+      failure = status;
+      for (ids of [["b"], ["a", "b"]]) {
+        const result = await run(true);
+        assert.equal(result.error, entry === "chat" ? "tool_failed" : "gmail_failed");
+        assert.equal(result.messages, undefined);
+        assert.doesNotMatch(JSON.stringify(result), /private failure detail/u);
+        if (entry === "direct") assert.equal(f.state.audit.at(-1).status, "failure");
+      }
+    }
+  });
+}

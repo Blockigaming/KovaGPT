@@ -470,7 +470,7 @@ test("HTTP, GraphQL and Slack application errors never become successful empty r
   );
   await assert.rejects(
     readConnection("slack", "hello", "fake-token", async () =>
-      Response.json({ ok: false, error: "invalid_auth" }),
+      Response.json({ ok: false, error: "internal_error" }),
     ),
     /connection_read_failed/,
   );
@@ -481,6 +481,34 @@ test("HTTP, GraphQL and Slack application errors never become successful empty r
   await assert.rejects(
     readConnection("notion", "hello", "fake-token", async () => new Response("x".repeat(512001))),
     /provider_response_too_large/,
+  );
+});
+
+test("Slack HTTP 200 errors distinguish expired and revoked grants from permissions and throttling", async () => {
+  for (const [code, expected] of [
+    ["token_expired", "connection_reauthorization_required"],
+    ["token_revoked", "connection_reauthorization_required"],
+    ["invalid_auth", "slack_authentication_failed"],
+    ["missing_scope", "connection_permission_required"],
+    ["no_permission", "connection_permission_required"],
+    ["team_access_not_granted", "connection_permission_required"],
+    ["ratelimited", "connection_rate_limited"],
+    ["private-detail", "connection_read_failed"],
+  ]) {
+    await assert.rejects(
+      readConnection("slack", "hello", "fake-token", async () =>
+        Response.json({ ok: false, error: code, messages: { matches: [] } }),
+      ),
+      (error) =>
+        error.message === expected &&
+        error.cause === (code === "token_revoked" ? "token_revoked" : undefined),
+    );
+  }
+  await assert.rejects(
+    readConnection("slack", "hello", "fake-token", async () =>
+      Response.json({ error: "token_revoked" }),
+    ),
+    /connection_read_failed/,
   );
 });
 
@@ -531,12 +559,18 @@ test("refresh requests retain client authentication and validate user-token expi
     selectRefreshTokens("slack", {
       access_token: "refreshed-user",
       token_type: "user",
+      refresh_token: "rotated-user-refresh",
       expires_in: 3600,
     }).access_token,
     "refreshed-user",
   );
   assert.throws(() =>
     selectRefreshTokens("slack", { access_token: "bot", token_type: "bot", expires_in: 3600 }),
+  );
+  assert.throws(
+    () =>
+      selectRefreshTokens("slack", { access_token: "user", token_type: "user", expires_in: 3600 }),
+    /refresh_token_missing/,
   );
   assert.throws(
     () => selectRefreshTokens("microsoft", { access_token: "token-without-expiry" }),

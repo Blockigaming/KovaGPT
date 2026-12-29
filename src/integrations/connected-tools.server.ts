@@ -122,7 +122,7 @@ const renewableProviders = new Set([
 ]);
 // These refresh responses may omit account identity. Verify their profile
 // before replaying a rejected read with the rotated credential.
-const verifyRetryProfile = new Set(["box", "canva", "figma", "google-bigquery"]);
+const verifyRetryProfile = new Set(["box", "canva", "figma", "google-bigquery", "slack"]);
 const retryUnauthorizedProviders = new Set([
   "microsoft",
   "linear",
@@ -144,7 +144,7 @@ function renewalDue(account: BoundAccount) {
   );
 }
 
-function isRejectedCredential(error: unknown) {
+function isRejectedCredential(error: unknown): error is Error {
   return error instanceof Error && error.message === "connection_reauthorization_required";
 }
 
@@ -222,7 +222,7 @@ export async function refreshExpiringConnection(
     error ||
     !row ||
     (!(forceRejectedRead && retryUnauthorizedProviders.has(row.provider_id)) && !renewalDue(row)) ||
-    !row.refresh_token_ciphertext ||
+    (!row.refresh_token_ciphertext && !forceRejectedRead) ||
     !renewableProviders.has(row.provider_id)
   )
     return null;
@@ -235,6 +235,8 @@ export async function refreshExpiringConnection(
     .update({ status: "expired", updated_at: lease })
     .eq("id", id)
     .eq("owner_id", ownerId)
+    .eq("provider_id", provider.id)
+    .eq("provider_account_id", row.provider_account_id)
     .eq("status", "connected")
     .eq("updated_at", version)
     .eq("access_token_ciphertext", row.access_token_ciphertext)
@@ -242,7 +244,9 @@ export async function refreshExpiringConnection(
     .is("deleted_at", null)
     .select("id")
     .maybeSingle();
-  if (claimError || !claim) return null;
+  // A confirmed rejection with no refresh token still requires reconnect.
+  // Leave only that claimed version expired, without contacting the issuer.
+  if (claimError || !claim || !row.refresh_token_ciphertext) return null;
   const ensureRefreshLease = async () => {
     await assertLockdownAllows(supabaseAdmin, ownerId, "connector_read");
     if (sessionIsCurrent && !(await sessionIsCurrent()))
@@ -309,6 +313,7 @@ export async function refreshExpiringConnection(
     if (provider.id === "gamma" || (forceRejectedRead && verifyRetryProfile.has(provider.id))) {
       if (!provider.profileEndpoint) throw new Error("refresh_binding_changed");
       const profile = await fetch(provider.profileEndpoint, {
+        method: provider.id === "slack" ? "POST" : "GET",
         redirect: "error",
         signal: AbortSignal.timeout(12_000),
         headers: { Authorization: `Bearer ${tokens.access_token}`, Accept: "application/json" },
@@ -317,7 +322,10 @@ export async function refreshExpiringConnection(
         await profile.body?.cancel();
         throw new Error("refresh_binding_changed");
       }
-      const identity = provider.profileId(await readProviderJsonObject(profile, 64_000));
+      const profileData = await readProviderJsonObject(profile, 64_000);
+      if (provider.id === "slack" && profileData.ok !== true)
+        throw new Error("refresh_binding_changed");
+      const identity = provider.profileId(profileData);
       if (!identity || identity !== row.provider_account_id)
         throw new Error("refresh_binding_changed");
       await ensureRefreshLease();
@@ -546,12 +554,37 @@ export async function runConnectionAccountSearch(
     await ensureCurrentBinding();
     return readConnection(id, String(args.query ?? ""), token, fetch, options);
   };
+  // A revoked grant or a rejected replacement token requires new consent.
+  // Match the exact credential so a concurrent reconnect remains usable.
+  const expireRejectedCredential = async (rejection: Error) => {
+    await assertLockdownAllows(supabaseAdmin, ownerId, "connector_read");
+    const expired = await db
+      .from("integration_linked_accounts")
+      .update({ status: "expired", updated_at: new Date().toISOString() })
+      .eq("id", account.id)
+      .eq("owner_id", ownerId)
+      .eq("provider_id", flow.provider)
+      .eq("provider_account_id", account.provider_account_id)
+      .eq("status", "connected")
+      .eq("updated_at", account.updated_at)
+      .eq("access_token_ciphertext", account.access_token_ciphertext)
+      .is("workspace_id", null)
+      .is("deleted_at", null)
+      .select("id")
+      .maybeSingle();
+    if (expired.error) throw new Error("connection_status_unavailable", { cause: rejection });
+    if (!expired.data) throw new Error("connection_changed_or_expired", { cause: rejection });
+  };
   let result;
   try {
     result = await readCurrent();
   } catch (error) {
     if (!retryUnauthorizedProviders.has(flow.provider) || !isRejectedCredential(error)) throw error;
     await ensureCurrentBinding();
+    if (flow.provider === "slack" && error.cause === "token_revoked") {
+      await expireRejectedCredential(error);
+      throw error;
+    }
     const renewed = await refreshExpiringConnection(ownerId, account.id, account.updated_at, true);
     if (!renewed || !("renewalCiphertext" in renewed))
       throw new Error("connection_reauthorization_required", { cause: error });
@@ -570,25 +603,7 @@ export async function runConnectionAccountSearch(
       result = await readCurrent();
     } catch (retryError) {
       if (!isRejectedCredential(retryError)) throw retryError;
-      // A second 401 requires consent. Do not expire a concurrent reconnect
-      // or leave this rejected pair eligible for another rotation.
-      await assertLockdownAllows(supabaseAdmin, ownerId, "connector_read");
-      const expired = await db
-        .from("integration_linked_accounts")
-        .update({ status: "expired", updated_at: new Date().toISOString() })
-        .eq("id", account.id)
-        .eq("owner_id", ownerId)
-        .eq("provider_id", flow.provider)
-        .eq("provider_account_id", account.provider_account_id)
-        .eq("status", "connected")
-        .eq("updated_at", account.updated_at)
-        .eq("access_token_ciphertext", account.access_token_ciphertext)
-        .is("workspace_id", null)
-        .is("deleted_at", null)
-        .select("id")
-        .maybeSingle();
-      if (expired.error) throw new Error("connection_status_unavailable", { cause: retryError });
-      if (!expired.data) throw new Error("connection_changed_or_expired", { cause: retryError });
+      await expireRejectedCredential(retryError);
       throw retryError;
     }
     // Carry only safe binding metadata forward for another tool in this same

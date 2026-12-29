@@ -176,7 +176,7 @@ export function createGitHubChatTools({
     i.account_id === a.id &&
     i.owner_id === ownerId &&
     i.suspended_at === null;
-  async function getContext(ownerId) {
+  async function getContext(ownerId, checkTarget) {
     await guard(ownerId);
     if (!configured()) return empty(ownerId);
     const [accounts, repositories, installations] = await Promise.all([
@@ -219,7 +219,18 @@ export function createGitHubChatTools({
         .map((account) => [account.id, account.login]),
     );
     if (renewAccount) {
-      const usedAccounts = new Set(repositories.data.map((repository) => repository.account_id));
+      const usedAccounts = new Set(
+        repositories.data
+          .filter(
+            (repo) =>
+              !checkTarget ||
+              (repo.id === checkTarget.repositoryId &&
+                repo.updated_at === checkTarget.revision &&
+                repo.full_name?.toLowerCase() === checkTarget.repository &&
+                repo.account_id === checkTarget.accountId),
+          )
+          .map((repository) => repository.account_id),
+      );
       let attempts = 0;
       for (const [index, account] of accounts.data.entries()) {
         if (attempts >= 3) break;
@@ -367,5 +378,73 @@ export function createGitHubChatTools({
       });
     }
   }
-  return { getContext, run };
+  // Kept outside chat's operation list. Read only the explicitly granted
+  // repository's metadata and discard it before returning to the browser.
+  async function verifyRepository(ownerId, target) {
+    await guard(ownerId);
+    if (
+      !configured() ||
+      !positiveId(target?.repositoryId) ||
+      !validRepository(target.repository) ||
+      !target.revision ||
+      !target.accountId
+    )
+      throw new Error("grant_changed");
+    if (!(await rate(ownerId))) throw new Error("check_limited");
+    const context = await getContext(ownerId, target);
+    const binding = context.repositories.find(
+      (item) =>
+        item.id === target.repositoryId &&
+        item.accountId === target.accountId &&
+        item.repositoryVersion === target.revision &&
+        item.name === target.repository,
+    );
+    if (!binding) throw new Error("grant_changed");
+    const account = await fresh(ownerId, binding);
+    const token = await decrypt(account.token_ciphertext);
+    await guard(ownerId);
+    const verified = await fresh(ownerId, binding);
+    if (
+      typeof token !== "string" ||
+      !token.trim() ||
+      verified.token_ciphertext !== account.token_ciphertext
+    )
+      throw new Error("grant_changed");
+    const response = await fetchImpl("https://api.github.com/repos/" + binding.name, {
+      method: "GET",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: "Bearer " + token,
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (response.status !== 200) {
+      await response.body?.cancel();
+      throw new Error(
+        response.status === 429
+          ? "check_limited"
+          : [401, 403, 404].includes(response.status)
+            ? "grant_changed"
+            : "check_failed",
+      );
+    }
+    const result = JSON.parse(await readProviderText(response, 128 * 1024));
+    if (
+      !object(result) ||
+      "error" in result ||
+      "errors" in result ||
+      result.id !== binding.id ||
+      !validRepository(result.full_name) ||
+      result.full_name.toLowerCase() !== binding.name ||
+      result.permissions?.pull !== true
+    )
+      throw new Error("check_failed");
+    await guard(ownerId);
+    const current = await fresh(ownerId, binding);
+    if (current.token_ciphertext !== account.token_ciphertext) throw new Error("grant_changed");
+  }
+  return { getContext, run, verifyRepository };
 }

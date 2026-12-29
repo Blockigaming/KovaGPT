@@ -45,6 +45,7 @@ import {
 import { authFetch, fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
 import { ComposerDrawingDialog } from "@/components/ComposerDrawingDialog";
 import { ConnectedAccountManager } from "@/components/ConnectedAccountManager";
+import { ConnectionReadCheck } from "@/components/ConnectionReadCheck";
 import { ConnectorWriteControls } from "@/components/ConnectorWriteControls";
 import {
   ConnectorDirectoryBuilder,
@@ -387,10 +388,12 @@ function AppCard({
 }
 
 function GitHubManager({
+  owner,
   data,
   loadError,
   reload,
 }: {
+  owner: string | null;
   data: GitHubManagement | null;
   loadError: boolean;
   reload: (showError?: boolean) => Promise<boolean>;
@@ -460,6 +463,16 @@ function GitHubManager({
   );
   const activeInstallationIds = new Set(
     activeInstallations.map((installation) => String(installation.id)),
+  );
+  const readAccounts = new Set(
+    activeAccounts
+      .filter((account) => account.auth_type === "oauth" && account.status === "connected")
+      .map((account) => account.id),
+  );
+  const readInstallations = new Map<string, string>(
+    activeInstallations
+      .filter((item) => readAccounts.has(item.account_id))
+      .map((item) => [String(item.id), item.account_id]),
   );
   const repos = data.repositories.filter(
     (repo) =>
@@ -809,6 +822,24 @@ function GitHubManager({
                 >
                   {repo.explicitly_granted ? "Granted" : "Available"}
                 </span>
+                {owner &&
+                  repo.explicitly_granted &&
+                  !repo.revoked_at &&
+                  repo.permissions?.pull === true &&
+                  readInstallations.has(String(repo.installation_id)) && (
+                    <ConnectionReadCheck
+                      owner={owner}
+                      disabled={busy}
+                      label={repo.full_name}
+                      target={{
+                        service: "github",
+                        accountId: readInstallations.get(String(repo.installation_id))!,
+                        repositoryId: repo.id,
+                        repository: repo.full_name.toLowerCase(),
+                        revision: repo.updated_at,
+                      }}
+                    />
+                  )}
                 {repo.explicitly_granted && (
                   <ConnectorWriteControls
                     connector="github"
@@ -816,7 +847,7 @@ function GitHubManager({
                     label={repo.full_name}
                     providerCanWrite={
                       !repo.archived &&
-                      (repo.permissions.push === true || repo.permissions.admin === true)
+                      (repo.permissions?.push === true || repo.permissions?.admin === true)
                     }
                   />
                 )}
@@ -2042,6 +2073,7 @@ function AppsPage() {
                             {(visibleGoogleStatus?.accounts?.length ?? 0) > 0 ? (
                               <ul className="spec400-plugin-account-list">
                                 {visibleGoogleStatus!.accounts!.map((account) => {
+                                  const service = visibleSelectedApp.id;
                                   const { read, write } = googleServiceAccess(
                                     visibleSelectedApp.id,
                                     account,
@@ -2082,6 +2114,25 @@ function AppsPage() {
                                         )}
                                       </div>
                                       <div className="spec400-plugin-actions">
+                                        {userKey &&
+                                          account.connected &&
+                                          read &&
+                                          (service === "google-calendar" ||
+                                            service === "google-drive" ||
+                                            ((service === "gmail" || service === "google-docs") &&
+                                              tierStatus === "ready" &&
+                                              tier !== "free")) && (
+                                            <ConnectionReadCheck
+                                              owner={userKey}
+                                              disabled={googleBusy || visibleGoogleLoading}
+                                              label={account.email || visibleSelectedApp.label}
+                                              target={{
+                                                service,
+                                                accountId: account.id,
+                                                revision: account.connectionRevision,
+                                              }}
+                                            />
+                                          )}
                                         {account.connected &&
                                           read &&
                                           (visibleSelectedApp.id === "gmail" ||
@@ -2215,6 +2266,7 @@ function AppsPage() {
                           <GitHubManager
                             key={principal ?? "unresolved"}
                             data={visibleGithubData}
+                            owner={userKey}
                             loadError={githubLoadError}
                             reload={refreshGitHub}
                           />
