@@ -19,7 +19,11 @@ import {
 import { decryptCredential, encryptCredential } from "./credential-vault.server";
 import { readConnection } from "./connection-read.server.mjs";
 import { verifyTanaRead } from "./mcp-provider-read.server.mjs";
-import { oauthRefreshRequest, selectRefreshTokens } from "./oauth-token-request.server.mjs";
+import {
+  oauthRefreshRequest,
+  selectRefreshTokens,
+  stripeOAuthAccountMatches,
+} from "./oauth-token-request.server.mjs";
 import { readProviderJsonObject } from "@/lib/provider-response.server.mjs";
 import { githubChatTools } from "@/lib/github-chat-tools.server";
 import type { GitHubChatContext } from "@/lib/github-chat-read.server.mjs";
@@ -148,6 +152,16 @@ function isRejectedCredential(error: unknown): error is Error {
   return error instanceof Error && error.message === "connection_reauthorization_required";
 }
 
+function accountModeMatches(account: Pick<AccountRow, "provider_id" | "provider_account_id">) {
+  return (
+    account.provider_id !== "stripe" ||
+    stripeOAuthAccountMatches(
+      process.env[OAUTH_PROVIDERS.stripe.clientSecretEnv],
+      account.provider_account_id,
+    )
+  );
+}
+
 export async function renewListedOAuthAccounts<T extends BoundAccount>(
   ownerId: string,
   accounts: T[],
@@ -221,6 +235,7 @@ export async function refreshExpiringConnection(
   if (
     error ||
     !row ||
+    !accountModeMatches(row) ||
     (!(forceRejectedRead && retryUnauthorizedProviders.has(row.provider_id)) && !renewalDue(row)) ||
     (!row.refresh_token_ciphertext && !forceRejectedRead) ||
     !renewableProviders.has(row.provider_id)
@@ -266,6 +281,7 @@ export async function refreshExpiringConnection(
     if (
       current.error ||
       !current.data ||
+      !accountModeMatches(row) ||
       !configuredOAuthProviders().some((entry) => entry.id === provider.id)
     )
       throw new Error("refresh_binding_changed");
@@ -406,7 +422,7 @@ export async function getConnectedToolContext(
   if (requestedProviders?.size !== 0) {
     const lookup = db
       .from("integration_linked_accounts")
-      .select(accountColumns)
+      .select(`${accountColumns},provider_account_id`)
       .eq("owner_id", ownerId)
       .is("workspace_id", null)
       .is("deleted_at", null)
@@ -416,9 +432,13 @@ export async function getConnectedToolContext(
     if (options.accountId) lookup.eq("id", options.accountId);
     const { data, error } = await lookup.order("created_at").limit(100);
     if (error) throw new Error("connection_status_unavailable");
-    accounts = (data ?? []).filter(
-      (account) => !requestedProviders || requestedProviders.has(account.provider_id),
-    );
+    accounts = (data ?? [])
+      .filter(
+        (account) =>
+          (!requestedProviders || requestedProviders.has(account.provider_id)) &&
+          accountModeMatches(account),
+      )
+      .map(({ provider_account_id: _id, ...account }) => account);
   }
   let refreshes = 0;
   for (let index = 0; index < accounts.length; index += 1) {
@@ -522,6 +542,7 @@ export async function runConnectionAccountSearch(
   if (
     error ||
     !original ||
+    !accountModeMatches(original) ||
     !canReadConnection(original, id) ||
     original.updated_at !== bound.updated_at
   )
@@ -534,6 +555,7 @@ export async function runConnectionAccountSearch(
       currentError ||
       !current ||
       !providerConfigured() ||
+      !accountModeMatches(current) ||
       !canReadConnection(current, id) ||
       current.updated_at !== account.updated_at ||
       current.provider_account_id !== account.provider_account_id ||

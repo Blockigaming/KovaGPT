@@ -90,7 +90,26 @@ export function tanaRevocationRequest({ clientId, clientSecret, tokenClientAuth,
   return tanaOAuthForm(clientId, clientSecret, tokenClientAuth, { token });
 }
 
+// Stripe Apps accepts a restricted key with Connect OAuth Write or a secret
+// key. Never infer test mode from an unrecognized credential.
+export function stripeOAuthKeyMode(secret) {
+  if (typeof secret !== "string") return null;
+  return /^(?:rk|sk)_(test|live)_[A-Za-z0-9]+$/u.exec(secret)?.[1] ?? null;
+}
+
+const stripeAccountIdPattern = /^acct_[A-Za-z0-9]{1,128}$/u;
+export function stripeOAuthAccountMatches(secret, accountId) {
+  const mode = stripeOAuthKeyMode(secret);
+  return (
+    mode !== null &&
+    typeof accountId === "string" &&
+    accountId.startsWith(`${mode}:`) &&
+    stripeAccountIdPattern.test(accountId.slice(mode.length + 1))
+  );
+}
+
 function stripeAppTokenRequest(secret, fields) {
+  if (!stripeOAuthKeyMode(secret)) throw new Error("provider_not_configured");
   return {
     method: "POST",
     headers: {
@@ -123,7 +142,7 @@ export function selectOAuthTokens(providerId, payload) {
       tokens.token_type !== "bearer" ||
       typeof tokens.livemode !== "boolean" ||
       typeof tokens.stripe_user_id !== "string" ||
-      !/^acct_[A-Za-z0-9]{1,128}$/u.test(tokens.stripe_user_id)
+      !stripeAccountIdPattern.test(tokens.stripe_user_id)
     )
       throw new Error("oauth_scope_verification_failed");
     if (typeof tokens.refresh_token !== "string" || !tokens.refresh_token)

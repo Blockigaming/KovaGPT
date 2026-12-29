@@ -8,6 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 import * as flows from "../../src/integrations/connection-flows.mjs";
 import * as google from "../../src/lib/google-account-policy.mjs";
 import * as providerResponse from "../../src/lib/provider-response.server.mjs";
+import * as oauthTokens from "../../src/integrations/oauth-token-request.server.mjs";
 import * as keyCredential from "../../src/integrations/key-connection-credential.server.mjs";
 import * as salesforceCredential from "../../src/integrations/salesforce-credential.server.mjs";
 import * as accountProvider from "../../src/integrations/account-provider-read.server.mjs";
@@ -34,13 +35,14 @@ function fixture(
   enabled = false,
   ownsAccount = true,
   provider = "microsoft",
-  { scopes, response, credential = "fixture-token" } = {},
+  { scopes, response, credential = "fixture-token", stripeKey = "rk_test_Fixture" } = {},
 ) {
   const requests = [];
   const access = [];
   const row = {
     id: target,
     provider_id: provider,
+    provider_account_id: provider === "stripe" ? "test:acct_Fixture" : null,
     status: "connected",
     account_label: "Fixture",
     granted_scopes: scopes ?? (provider === "linear" ? ["read", scope] : [scope]),
@@ -122,6 +124,7 @@ function fixture(
       configuredOAuthProviders: () => [{ id: provider }],
       configuredKeyProviders: () => [{ id: provider }],
     },
+    "@/integrations/oauth-token-request.server.mjs": oauthTokens,
     "@/integrations/key-connection-credential.server.mjs": keyCredential,
     "@/integrations/account-provider-read.server.mjs": accountProvider,
     "@/integrations/mcp-provider-read.server.mjs": mcpProvider,
@@ -143,7 +146,7 @@ function fixture(
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const handlers = {};
-  new Function("exports", "require", "fetch", source)(
+  new Function("exports", "require", "fetch", "process", source)(
     handlers,
     (id) => {
       assert.ok(Object.hasOwn(dependencies, id), id);
@@ -157,6 +160,7 @@ function fixture(
         return Response.json({ data: { issueCreate: { success: true, issue: { id: target } } } });
       return new Response(null, { status: 201 });
     },
+    { env: { STRIPE_APPS_OAUTH_API_KEY: stripeKey } },
   );
   return { handlers, requests, access, row };
 }
@@ -926,4 +930,38 @@ test("Watchlist writes use the existing eToro and Webull credentials without sen
     headers["x-signature"],
     createHmac("sha1", "fixture-secret&").update(encodeURIComponent(signed)).digest("base64"),
   );
+});
+
+test("Stripe blocks write access and confirmed draft requests for a different or invalid mode", async () => {
+  for (const [stripeKey, accountId] of [
+    ["rk_test_Fixture", "live:acct_Fixture"],
+    ["rk_live_Fixture", "test:acct_Fixture"],
+    ["sk_test_Fixture", "live:acct_Fixture"],
+    ["sk_live_Fixture", "test:acct_Fixture"],
+    ["pk_test_Fixture", "test:acct_Fixture"],
+    ["rk_test_Fixture", "test:"],
+    ["rk_test_Fixture", null],
+  ]) {
+    const f = fixture("stripe_apps", true, true, "stripe", { stripeKey });
+    f.row.provider_account_id = accountId;
+    const subject = { connector: "stripe", target };
+    assert.match(
+      (await f.handlers.setConnectorWriteAccess({ subject, enabled: true })).error,
+      /Authorize/,
+    );
+    assert.match(
+      (
+        await f.handlers.runConnectorWriteAction({
+          ...subject,
+          confirmed: true,
+          fields: { destination: "cus_Fixture" },
+        })
+      ).error,
+      /permission/,
+    );
+    assert.equal(f.requests.length, 0);
+    assert.deepEqual(await f.handlers.setConnectorWriteAccess({ subject, enabled: false }), {
+      enabled: false,
+    });
+  }
 });

@@ -8,6 +8,7 @@ import {
   TANA_MCP_ISSUER,
 } from "./connection-flows.mjs";
 import { approvedMcpServers } from "./approved-mcp-servers.server.mjs";
+import { stripeOAuthKeyMode } from "./oauth-token-request.server.mjs";
 import { OURA_SCOPES } from "@/health/oura-metrics.mjs";
 
 export type OAuthProviderId =
@@ -402,6 +403,6 @@ export function configuredOAuthProviders(redirectOrigin?: string) {
     const secret = process.env[provider.clientSecretEnv];
     if (!id || (!secret?.trim() && provider.tokenClientAuth !== "none")) return false;
     if (provider.id === "tana") return Boolean(provider.tokenClientAuth);
-    return provider.id !== "stripe" || /^sk_(test|live)_[A-Za-z0-9]+$/u.test(secret ?? "");
+    return provider.id !== "stripe" || stripeOAuthKeyMode(secret) !== null;
   });
 }

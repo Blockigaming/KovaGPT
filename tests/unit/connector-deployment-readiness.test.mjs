@@ -4,6 +4,7 @@ import test from "node:test";
 import ts from "typescript";
 import * as flows from "../../src/integrations/connection-flows.mjs";
 import * as mcp from "../../src/integrations/approved-mcp-servers.server.mjs";
+import * as tokenRequests from "../../src/integrations/oauth-token-request.server.mjs";
 import { OURA_SCOPES } from "../../src/health/oura-metrics.mjs";
 import { MASTER_CONNECTORS } from "../../src/lib/connector-master-list.mjs";
 import { financeLinkRequest } from "../../src/finances/plaid-request.server.mjs";
@@ -32,6 +33,7 @@ function deployment(env, origin = "https://kovagpt.com") {
     "src/integrations/oauth-providers.server.ts",
     {
       "./approved-mcp-servers.server.mjs": approvedMcp,
+      "./oauth-token-request.server.mjs": tokenRequests,
       "./connection-flows.mjs": flows,
       "@/health/oura-metrics.mjs": { OURA_SCOPES },
     },
@@ -64,6 +66,7 @@ function deployment(env, origin = "https://kovagpt.com") {
         },
       },
       "./oauth-providers.server": providers,
+      "./oauth-token-request.server.mjs": tokenRequests,
       "./connection-flows.mjs": flows,
       "./approved-mcp-servers.server.mjs": approvedMcp,
     },
@@ -193,4 +196,33 @@ test("each OAuth provider stays gated until its own registration is complete", (
   assert.doesNotMatch(JSON.stringify(after), /fixture/u);
   env.STRIPE_APPS_OAUTH_API_KEY = "invalid";
   assert.deepEqual(find(deployment(env), "stripe").requiredSettings, ["STRIPE_APPS_OAUTH_API_KEY"]);
+});
+
+test("Stripe readiness accepts only test or live restricted and secret developer keys", () => {
+  const check = (key) =>
+    deployment({
+      CONNECTOR_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64"),
+      STRIPE_APPS_OAUTH_CLIENT_ID: "ca_Fixture",
+      STRIPE_APPS_OAUTH_API_KEY: key,
+    }).find(({ id }) => id === "stripe");
+  for (const prefix of ["sk_test_", "sk_live_", "rk_test_", "rk_live_"]) {
+    assert.deepEqual(check(prefix + "Fixture123"), {
+      id: "stripe",
+      state: "ready_for_account_verification",
+      requiredSettings: [],
+    });
+  }
+  for (const key of [
+    "pk_live_Fixture",
+    "rk_live_",
+    "rk_dev_Fixture",
+    " rk_live_Fixture",
+    "rk_test_Fixture!",
+  ]) {
+    assert.deepEqual(check(key), {
+      id: "stripe",
+      state: "deployment_setup_required",
+      requiredSettings: ["STRIPE_APPS_OAUTH_API_KEY"],
+    });
+  }
 });

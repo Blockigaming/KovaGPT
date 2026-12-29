@@ -18,6 +18,8 @@ import {
   oauthTokenRequest,
   oauthRefreshRequest,
   selectRefreshTokens,
+  stripeOAuthAccountMatches,
+  stripeOAuthKeyMode,
 } from "../../src/integrations/oauth-token-request.server.mjs";
 
 test("a Notion internal integration can read only its bound page", async () => {
@@ -1190,25 +1192,67 @@ test("Stripe limits charge reads to the fixed API and excludes customer and paym
   );
 });
 
-test("Stripe Apps exchanges keep the developer key in HTTP Basic and bind the rotated grant to the account and mode", () => {
-  const config = {
-    providerId: "stripe",
-    clientId: "ca_Fixture",
-    clientSecret: "sk_test_Fixture",
-  };
-  const exchange = oauthTokenRequest({
-    ...config,
-    code: "fixture-code",
-    redirectUri: "https://kovagpt.com/callback",
-  });
-  assert.deepEqual(Object.fromEntries(exchange.body), {
-    grant_type: "authorization_code",
-    code: "fixture-code",
-  });
-  assert.equal(
-    exchange.headers.Authorization,
-    "Basic " + Buffer.from("sk_test_Fixture:").toString("base64"),
-  );
+test("Stripe Apps sends only valid developer keys via HTTP Basic for exchange and refresh", () => {
+  const config = { providerId: "stripe", clientId: "ca_Fixture" };
+  const exchange = (clientSecret) =>
+    oauthTokenRequest({
+      ...config,
+      clientSecret,
+      code: "fixture-code",
+      redirectUri: "https://kovagpt.com/callback",
+    });
+  const refresh = (clientSecret) =>
+    oauthRefreshRequest({
+      ...config,
+      clientSecret,
+      refreshToken: "fixture-refresh",
+    });
+  for (const mode of ["test", "live"]) {
+    for (const prefix of ["rk", "sk"]) {
+      const key = `${prefix}_${mode}_Fixture`;
+      assert.equal(stripeOAuthKeyMode(key), mode);
+      assert.equal(stripeOAuthAccountMatches(key, `${mode}:acct_Fixture`), true);
+      for (const invalid of [
+        undefined,
+        "acct_Fixture",
+        `${mode}:acct_`,
+        `${mode}:acct_Fixture:other`,
+      ])
+        assert.equal(stripeOAuthAccountMatches(key, invalid), false);
+      const exchangeRequest = exchange(key);
+      const refreshRequest = refresh(key);
+      assert.deepEqual(Object.fromEntries(exchangeRequest.body), {
+        grant_type: "authorization_code",
+        code: "fixture-code",
+      });
+      assert.deepEqual(Object.fromEntries(refreshRequest.body), {
+        grant_type: "refresh_token",
+        refresh_token: "fixture-refresh",
+      });
+      for (const request of [exchangeRequest, refreshRequest]) {
+        assert.equal(
+          request.headers.Authorization,
+          "Basic " + Buffer.from(key + ":").toString("base64"),
+        );
+        assert.equal(request.redirect, "error");
+      }
+    }
+  }
+  for (const key of [
+    "pk_test_Fixture",
+    "rk_live_",
+    "rk_dev_Fixture",
+    "rk_test_Fixture\n",
+    "sk_test_a:b",
+  ]) {
+    assert.equal(stripeOAuthKeyMode(key), null);
+    assert.equal(stripeOAuthAccountMatches(key, "test:acct_Fixture"), false);
+    assert.throws(() => exchange(key), /provider_not_configured/);
+    assert.throws(() => refresh(key), /provider_not_configured/);
+  }
+});
+
+test("Stripe Apps binds the rotated grant to the account and mode", () => {
   const response = {
     access_token: "access",
     refresh_token: "rotated",

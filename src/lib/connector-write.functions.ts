@@ -21,6 +21,7 @@ import {
   configuredKeyProviders,
   configuredOAuthProviders,
 } from "@/integrations/oauth-providers.server";
+import { stripeOAuthAccountMatches } from "@/integrations/oauth-token-request.server.mjs";
 import { unpackKeyCredential } from "@/integrations/key-connection-credential.server.mjs";
 import {
   getWixAccessToken,
@@ -111,7 +112,7 @@ const linkedWriteAccount = async (owner: string, id: string, connector: LinkedWr
   const { data, error } = await connectorDb()
     .from("integration_linked_accounts")
     .select(
-      "id,provider_id,status,granted_scopes,token_expires_at,deleted_at,access_token_ciphertext,updated_at",
+      "id,provider_id,provider_account_id,status,granted_scopes,token_expires_at,deleted_at,access_token_ciphertext,updated_at",
     )
     .eq("id", id)
     .eq("owner_id", owner)
@@ -121,6 +122,8 @@ const linkedWriteAccount = async (owner: string, id: string, connector: LinkedWr
     .maybeSingle();
   return !error &&
     data &&
+    (provider !== "stripe" ||
+      stripeOAuthAccountMatches(process.env.STRIPE_APPS_OAUTH_API_KEY, data.provider_account_id)) &&
     canReadConnection({ ...data, account_label: null }, readConnection) &&
     (!scope || hasConnectionScopes(data.granted_scopes, [scope]))
     ? data
@@ -212,6 +215,7 @@ async function linkedWriteToken(userId: string, target: string, connector: Linke
     return Boolean(
       current &&
       current.updated_at === account.updated_at &&
+      current.provider_account_id === account.provider_account_id &&
       current.access_token_ciphertext === account.access_token_ciphertext &&
       (await connectorWriteAllowed(userId, preference, target)),
     );

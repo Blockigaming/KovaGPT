@@ -159,6 +159,7 @@ function fixture() {
     {
       "./connection-flows.mjs": connectionFlows,
       "./approved-mcp-servers.server.mjs": approvedMcp,
+      "./oauth-token-request.server.mjs": tokenRequests,
       "@/health/oura-metrics.mjs": ouraMetrics,
     },
     { process: { env } },
@@ -202,10 +203,11 @@ function fixture() {
       if (url.endsWith("/token") || url === "https://slack.com/api/oauth.v2.access")
         return Response.json(state.tokens);
       assert.equal(url, state.profileEndpoint);
+      state.onProfile?.();
       return Response.json(state.profile);
     },
   });
-  return { ...lifecycle, state };
+  return { ...lifecycle, state, env };
 }
 const callback = {
   providerId: "salesforce",
@@ -650,32 +652,68 @@ test("a Tana disconnect cannot erase a newer grant created while revocation is i
 
 test("Stripe validates the mode and actual charge permissions before saving an app grant", async () => {
   const request = new Request("https://kovagpt.com/api/integrations/oauth/callback/stripe");
-  for (const failure of [null, "mode", "permission"]) {
+  for (const [prefix, mode, failure] of [
+    ["sk", "test", null],
+    ["sk", "live", null],
+    ["sk", "test", "mode"],
+    ["sk", "test", "permission"],
+    ["rk", "test", null],
+    ["rk", "live", null],
+    ["rk", "test", "mode"],
+    ["rk", "live", "mode"],
+    ["rk", "live", "switched"],
+    ["rk", "test", "permission"],
+    ["pk", "test", "key"],
+  ]) {
     const f = fixture();
+    const key = `${prefix}_${mode}_Fixture`;
+    f.env.STRIPE_APPS_OAUTH_API_KEY = key;
+    const start = () =>
+      f.beginOAuth({
+        ownerId: "owner-one",
+        providerId: "stripe",
+        browserNonce: "nonce",
+        request,
+      });
+    if (failure === "key") await assert.rejects(start(), /provider_not_configured/);
+    else {
+      const { url } = await start();
+      assert.equal(new URL(url).searchParams.get("redirect_uri"), request.url);
+      assert.ok(!url.includes(key));
+    }
     f.state.oauth.provider_id = "stripe";
     f.state.oauth.requested_scopes = ["stripe_apps"];
     f.state.tokens = {
       access_token: "stripe-access-fixture",
       refresh_token: "stripe-refresh-fixture",
       token_type: "bearer",
-      livemode: failure === "mode",
+      livemode: failure === "mode" ? mode === "test" : mode === "live",
       stripe_user_id: "acct_Fixture",
       scope: "stripe_apps",
     };
     f.state.profile =
       failure === "permission" ? { error: {} } : { object: "list", url: "/v1/charges", data: [] };
     f.state.profileEndpoint = "https://api.stripe.com/v1/charges?limit=1";
+    if (failure === "switched")
+      f.state.onProfile = () => {
+        f.env.STRIPE_APPS_OAUTH_API_KEY = "rk_test_Fixture";
+      };
     const complete = () => f.completeOAuth({ ...callback, providerId: "stripe", request });
-    if (failure === "mode") {
+    if (failure === "key") {
+      await assert.rejects(complete(), /provider_not_configured/);
+      assert.equal(f.state.calls.length, 0);
+    } else if (failure === "mode" || failure === "switched") {
       await assert.rejects(complete(), /oauth_profile_identity_mismatch/);
-      assert.equal(f.state.calls.length, 1);
+      assert.equal(f.state.calls.length, failure === "mode" ? 1 : 2);
     } else if (failure === "permission") {
       await assert.rejects(complete(), /oauth_profile_failed/);
     } else {
       await complete();
-      assert.equal(f.state.account.provider_account_id, "test:acct_Fixture");
-      assert.equal(f.state.account.account_label, "Stripe test account");
+      assert.equal(f.state.account.provider_account_id, `${mode}:acct_Fixture`);
+      assert.equal(f.state.account.account_label, `Stripe ${mode} account`);
       assert.equal(f.state.account.access_token_ciphertext, "encrypted:stripe-access-fixture");
+      assert.equal(f.state.calls[1][1].headers.Authorization, "Bearer stripe-access-fixture");
+      assert.ok(!JSON.stringify(f.state.account).includes(key));
     }
     if (failure) assert.equal(f.state.account.provider_id, "salesforce");
   }

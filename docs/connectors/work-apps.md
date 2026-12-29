@@ -26,6 +26,14 @@ Provider settings can require administrator consent, workspace installation, pub
 
 Use the admin diagnostics endpoint on the intended deployment to check each connector’s missing server settings. For Notion, `linkedPageOnly` means a user can supply a private integration token for one page. The `searchRequiredSettings` list identifies any missing credentials for workspace search. A successful configuration check still requires a consented test read. Keep provider keys out of chat, logs and source control.
 
+## Read access from Connections
+
+On an active Google account or an explicitly granted, readable GitHub repository, select **Check read access**. No chat request, account switch or new permission is needed. Gmail and Google Docs require Plus or Pro. Drive and Calendar follow their existing plan rules.
+
+Google uses a unique search string and requests only the result count or response type. Docs checks title search through Drive. GitHub checks the repository ID, full name and pull permission against the selected grant. The server discards the returned metadata. A success applies only to the request shown. Test a known item separately before relying on content retrieval. Editing, sending and other write operations require their own review.
+
+For a staging OAuth test, use the exact staging origin and the provider path in the table. Register a separate test client and use the staging vault. Do not reuse production secrets, test with a personal mailbox, or use a production redirect for a staging client.
+
 ## Google Docs acceptance
 
 Google Docs uses the selected Google Drive connection on Plus and Pro. Enable Drive API for title search and plain-text export. Enable Google Docs API in the same Google Cloud project for reviewed creation and appends. Kova uses the existing Google callback and scopes. No extra OAuth client is required for Docs.
@@ -62,7 +70,7 @@ Register the exact callbacks above in the providers' developer portals. Canva ne
 
 ## Stripe acceptance
 
-Create a public Stripe App with OAuth and `charge_read`. For optional draft invoice support, publish an app version with `invoice_write` and have users accept the updated installation. Set its callback to `https://kovagpt.com/api/integrations/oauth/callback/stripe`. Use the Stripe App Marketplace client ID and the matching developer API key in `STRIPE_APPS_OAUTH_CLIENT_ID` and `STRIPE_APPS_OAUTH_API_KEY`. Use a matched external-test client ID and test key in staging. The app must be accepted and published by Stripe for public installation.
+Create a public Stripe App with OAuth and `charge_read`. For optional draft invoice support, publish an app version with `invoice_write` and have users accept the updated installation. Set its callback to `https://kovagpt.com/api/integrations/oauth/callback/stripe`. Use the Stripe App Marketplace client ID and the matching developer API key in `STRIPE_APPS_OAUTH_CLIENT_ID` and `STRIPE_APPS_OAUTH_API_KEY`. Use a matched external-test client ID and test key in staging. Stripe recommends a restricted developer key with Write for Connect OAuth. This allows token exchange and renewal. The installed app still needs its own charge read permission. Kova accepts restricted and standard secret keys and checks that the linked account and configured developer key have the same test or live mode before use. The app must be accepted and published by Stripe for public installation.
 
 Authorize a dedicated Stripe test account. In Kova, check `recent` and a known test charge ID. Confirm that a grant without charge access fails the connection and that a test credential cannot replace a live credential. Enable **Read and write** and review a test customer ID to create an empty draft invoice. Confirm it is unfinalized, has a zero amount due, excludes pending invoice items, and has automatic advance disabled. Disconnect removes the grant from Kova. Remove the app in Stripe to revoke the provider's access.
 

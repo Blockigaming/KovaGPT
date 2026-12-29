@@ -37,6 +37,11 @@ function fixture(extraProviders = {}) {
     reads: 0,
     decrypts: 0,
     configured: true,
+    env: {
+      TEST_ID: "fake-client",
+      TEST_SECRET: "fake-secret",
+      STRIPE_APPS_OAUTH_API_KEY: "rk_test_Fixture",
+    },
   };
   const db = {
     from(table) {
@@ -209,7 +214,7 @@ function fixture(extraProviders = {}) {
         })
       );
     },
-    { env: { TEST_ID: "fake-client", TEST_SECRET: "fake-secret" } },
+    { env: state.env },
   );
   return { ...exported, state, calls };
 }
@@ -557,7 +562,7 @@ test("OAuth reads retry once only for the same provider identity after an early 
         id,
         tokenEndpoint: "https://example.test/token",
         clientIdEnv: "TEST_ID",
-        clientSecretEnv: "TEST_SECRET",
+        clientSecretEnv: id === "stripe" ? "STRIPE_APPS_OAUTH_API_KEY" : "TEST_SECRET",
         profileEndpoint: "https://example.test/me",
         profileId: (profile) => profile.id,
       };
@@ -633,6 +638,104 @@ test("OAuth reads retry once only for the same provider identity after an early 
       );
       if (changed) assert.equal(f.state.row.access_token_ciphertext, "encrypted-test");
     }
+  }
+});
+
+function stripeFixture(mode = "test") {
+  const f = fixture({
+    stripe: {
+      id: "stripe",
+      tokenEndpoint: "https://api.stripe.com/v1/oauth/token",
+      clientIdEnv: "TEST_ID",
+      clientSecretEnv: "STRIPE_APPS_OAUTH_API_KEY",
+    },
+  });
+  f.state.env.STRIPE_APPS_OAUTH_API_KEY = `rk_${mode}_Fixture`;
+  Object.assign(f.state.row, {
+    provider_id: "stripe",
+    provider_account_id: `${mode}:acct_original`,
+    granted_scopes: flows.CONNECTION_FLOWS.stripe.scopes,
+    refresh_token_ciphertext: "encrypted:original-refresh",
+  });
+  return f;
+}
+
+test("Stripe renews only in the configured mode and never rotates a different mode's grant", async () => {
+  for (const mode of ["test", "live"]) {
+    for (const scenario of ["match", "wrong-key", "wrong-response", "switched"]) {
+      const f = stripeFixture(mode);
+      const key = f.state.env.STRIPE_APPS_OAUTH_API_KEY;
+      const other = mode === "test" ? "rk_live_Fixture" : "rk_test_Fixture";
+      if (scenario === "wrong-key") f.state.env.STRIPE_APPS_OAUTH_API_KEY = other;
+      const row = f.state.row;
+      row.token_expires_at = new Date(Date.now() - 1000).toISOString();
+      f.state.onFetch = () => {
+        if (scenario === "switched") f.state.env.STRIPE_APPS_OAUTH_API_KEY = other;
+        return Response.json({
+          access_token: "rotated-access",
+          refresh_token: "rotated-refresh",
+          scope: "stripe_apps",
+          token_type: "bearer",
+          stripe_user_id: "acct_original",
+          livemode: scenario === "wrong-response" ? mode === "test" : mode === "live",
+        });
+      };
+      const result = await f.refreshExpiringConnection("owner-a", row.id, row.updated_at);
+      if (scenario === "wrong-key") {
+        assert.equal(f.state.decrypts, 0);
+        assert.equal(f.state.refreshCalls ?? 0, 0);
+        assert.equal(f.state.row.status, "connected");
+      } else {
+        assert.equal(f.state.refreshCalls, 1);
+        const request = f.calls.find(([name]) => name === "fetch")[2];
+        assert.equal(
+          request.headers.Authorization,
+          "Basic " + Buffer.from(key + ":").toString("base64"),
+        );
+        assert.equal(request.body.get("refresh_token"), "original-refresh");
+        assert.equal(f.state.row.status, scenario === "match" ? "connected" : "expired");
+      }
+      if (scenario === "match") {
+        assert.equal(result.status, "connected");
+        assert.equal(f.state.row.refresh_token_ciphertext, "encrypted:rotated-refresh");
+        assert.equal(f.state.row.access_token_ciphertext, "encrypted:rotated-access");
+      } else {
+        assert.equal(result, null);
+        assert.equal(f.state.row.refresh_token_ciphertext, row.refresh_token_ciphertext);
+        assert.equal(f.state.row.access_token_ciphertext, row.access_token_ciphertext);
+      }
+    }
+  }
+});
+
+test("Stripe discovery and reads reject other modes, including a switch after planning", async () => {
+  for (const stage of ["discovery", "planned", "in-flight"]) {
+    const f = stripeFixture("live");
+    const switchMode = () => {
+      f.state.env.STRIPE_APPS_OAUTH_API_KEY = "rk_test_Fixture";
+    };
+    if (stage === "discovery") switchMode();
+    const context = await f.getConnectedToolContext("owner-a", { connectorIds: ["stripe"] });
+    if (stage === "discovery") {
+      assert.deepEqual(context.accounts, []);
+      assert.deepEqual(context.tools, []);
+      continue;
+    }
+    assert.equal("provider_account_id" in context.accounts[0], false);
+    if (stage === "planned") switchMode();
+    else f.state.onRead = switchMode;
+    await assert.rejects(
+      f.runConnectedTool(
+        "owner-a",
+        flows.CONNECTION_FLOWS.stripe.tool,
+        { account_id: f.state.row.id, query: "recent" },
+        context,
+      ),
+      /connection_changed_or_expired/,
+    );
+    assert.equal(f.state.reads, stage === "planned" ? 0 : 1);
+    assert.equal(f.state.decrypts, stage === "planned" ? 0 : 1);
+    assert.ok(!f.calls.some(([table]) => table === "integration_audit_events"));
   }
 });
 

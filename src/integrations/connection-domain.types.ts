@@ -22,6 +22,7 @@ type LinkedAccount = {
   id: string;
   owner_id: string;
   provider_id: string;
+  provider_account_id: string | null;
   workspace_id: string | null;
   status: string;
   access_token_ciphertext: string;

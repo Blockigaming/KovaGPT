@@ -176,6 +176,10 @@ const contextBuilder = connectedAst.statements.find(
   (node) => ts.isFunctionDeclaration(node) && node.name?.text === "getConnectedToolContext",
 );
 assert.ok(contextBuilder);
+const modeCheck = connectedAst.statements.find(
+  (node) => ts.isFunctionDeclaration(node) && node.name?.text === "accountModeMatches",
+);
+assert.ok(modeCheck);
 const connectedExports = {};
 const linkedAccount = {
   id: "linear-fixture",
@@ -193,9 +197,12 @@ const accountQuery = {
   limit: async () => ({ data: [linkedAccount], error: null }),
 };
 vm.runInNewContext(
-  ts.transpileModule(contextBuilder.getText(connectedAst), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText,
+  ts.transpileModule(
+    [modeCheck, contextBuilder].map((node) => node.getText(connectedAst)).join("\n"),
+    {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    },
+  ).outputText,
   {
     exports: connectedExports,
     supabaseAdmin: {},

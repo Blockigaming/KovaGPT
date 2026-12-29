@@ -3,6 +3,7 @@ import { googleRedirectUri } from "@/lib/google-oauth.server";
 import { financeConfigured } from "@/finances/plaid.server";
 import { CONNECTION_FLOWS } from "./connection-flows.mjs";
 import { approvedMcpServers } from "./approved-mcp-servers.server.mjs";
+import { stripeOAuthKeyMode } from "./oauth-token-request.server.mjs";
 import {
   OAUTH_PROVIDERS,
   configuredKeyProviders,
@@ -140,8 +141,7 @@ export function connectorDeploymentReadiness(request: Request): Check[] {
           if (!oauthClientId(provider, origin)) requiredSettings.push(provider.clientIdEnv);
           if (
             (provider.tokenClientAuth !== "none" && !hasSetting(provider.clientSecretEnv)) ||
-            (id === "stripe" &&
-              !/^sk_(test|live)_[A-Za-z0-9]+$/u.test(process.env[provider.clientSecretEnv] ?? ""))
+            (provider.id === "stripe" && !stripeOAuthKeyMode(process.env[provider.clientSecretEnv]))
           )
             requiredSettings.push(provider.clientSecretEnv);
           if (id === "tana" && !provider.tokenClientAuth)

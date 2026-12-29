@@ -94,19 +94,22 @@ type StateWindow = typeof window & {
     connections: { id: string; status: string }[];
   };
 };
-async function boot(
-  page: import("@playwright/test").Page,
-  options: { health?: boolean; configured?: boolean; connection?: boolean } = {},
-) {
+const panelDocument = "<!doctype html><html><head></head><body><div id='root'></div></body></html>";
+type PanelOptions = { health?: boolean; configured?: boolean; connection?: boolean };
+async function boot(page: import("@playwright/test").Page, options: PanelOptions = {}) {
   await page.route("**/*", (route) =>
     route.request().url().startsWith("https://kova-sensitive-fixture.test/")
       ? route.fulfill({
           contentType: "text/html",
-          body: "<!doctype html><html><head></head><body><div id='root'></div></body></html>",
+          body: panelDocument,
         })
       : route.abort(),
   );
   await page.goto("https://kova-sensitive-fixture.test/apps");
+  await mountPanels(page, options);
+}
+
+async function mountPanels(page: import("@playwright/test").Page, options: PanelOptions) {
   await page.evaluate(({ health, configured, connection }) => {
     Object.assign(window, {
       owner: "00000000-0000-4000-8000-000000000001",
@@ -636,53 +639,85 @@ test("an old Plaid success callback cannot exchange its token after account swit
   ).toBe(false);
 });
 
-test("the Health timeline keeps tracking a touch after pointer capture moves to the chart", async ({
+async function openHealthTimeline(page: import("@playwright/test").Page) {
+  await page.setContent(panelDocument);
+  await mountPanels(page, {});
+  await page.evaluate(() => {
+    const viewport = document.createElement("meta");
+    viewport.name = "viewport";
+    viewport.content = "width=device-width, initial-scale=1";
+    document.head.append(viewport);
+  });
+  await page.addStyleTag({
+    content:
+      'body { overflow-x: hidden; } [data-testid="health-timeline"] { width: 100%; height: 192px; touch-action: pan-y; }',
+  });
+  const chart = page.getByRole("slider", { name: "Steps timeline" });
+  await chart.scrollIntoViewIfNeeded();
+  const bounds = (await chart.boundingBox())!;
+  const start = bounds.x + bounds.width - 10;
+  const end = bounds.x + 50;
+  const y = bounds.y + 45;
+  const reading = page.getByTestId("health-timeline-reading");
+  return { chart, reading, start, end, y, left: bounds.x };
+}
+
+test("the Health timeline tracks touch, pointer capture and keyboard navigation", async ({
   browser,
   browserName,
 }) => {
-  test.skip(browserName !== "chromium", "Chromium touch input");
+  const viewport = { width: 390, height: 844 };
   const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
+    viewport,
+    offline: true,
     hasTouch: true,
-    isMobile: true,
+    isMobile: browserName !== "firefox",
   });
   try {
     const page = await context.newPage();
-    await boot(page);
-    await page.evaluate(() => {
-      const viewport = document.createElement("meta");
-      viewport.name = "viewport";
-      viewport.content = "width=device-width, initial-scale=1";
-      document.head.append(viewport);
-    });
-    await page.addStyleTag({
-      content:
-        'body { overflow-x: hidden; } [data-testid="health-timeline"] { width: 100%; height: 192px; touch-action: pan-y; }',
-    });
-    const chart = page.getByRole("slider", { name: "Steps timeline" });
-    await chart.scrollIntoViewIfNeeded();
-    const bounds = (await chart.boundingBox())!;
-    const cdp = await context.newCDPSession(page);
-    const start = bounds.x + bounds.width - 10;
-    const end = bounds.x + 50;
-    const y = bounds.y + 45;
-    const reading = page.getByTestId("health-timeline-reading");
+    const timeline = await openHealthTimeline(page);
+    const { chart, reading, start, end, y } = timeline;
     await page.touchscreen.tap(start, y);
     await expect(reading).toContainText("2026-11-16");
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: [{ x: start, y }],
-    });
-    for (let step = 1; step <= 6; step++) {
+    if (browserName === "chromium") {
+      const cdp = await context.newCDPSession(page);
       await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchMove",
-        touchPoints: [{ x: start + ((end - start) * step) / 6, y }],
+        type: "touchStart",
+        touchPoints: [{ x: start, y }],
       });
+      for (let step = 1; step <= 6; step++) {
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: start + ((end - start) * step) / 6, y }],
+        });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } else {
+      await page.touchscreen.tap(end, y);
     }
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(reading).toContainText("2026-11-10");
     await chart.press("ArrowRight");
     await expect(reading).toContainText("2026-11-11");
+
+    if (browserName !== "chromium") {
+      // Playwright supports taps but no touch drag on these engines.
+      // Firefox suppresses mouse pointers in a touch-enabled context.
+      const mousePage =
+        browserName === "firefox" ? await browser.newPage({ viewport, offline: true }) : page;
+      try {
+        const drag = mousePage === page ? timeline : await openHealthTimeline(mousePage);
+        await mousePage.mouse.move(drag.start, drag.y);
+        await mousePage.mouse.down();
+        await mousePage.mouse.move(drag.start + (drag.end - drag.start) / 3, drag.y, { steps: 3 });
+        await expect(drag.reading).toContainText("2026-11-14");
+        // Only a captured pointer keeps scrubbing after leaving the chart.
+        await mousePage.mouse.move(drag.left - 5, drag.y);
+        await expect(drag.reading).toContainText("2026-11-10");
+        await mousePage.mouse.up();
+      } finally {
+        if (mousePage !== page) await mousePage.close();
+      }
+    }
   } finally {
     await context.close();
   }

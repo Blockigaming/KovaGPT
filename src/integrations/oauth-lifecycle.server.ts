@@ -11,6 +11,7 @@ import { assertLockdownAllows } from "@/lib/lockdown-policy.mjs";
 import {
   oauthTokenRequest,
   selectOAuthTokens,
+  stripeOAuthAccountMatches,
   tanaRevocationRequest,
 } from "./oauth-token-request.server.mjs";
 import { readProviderJsonObject } from "@/lib/provider-response.server.mjs";
@@ -200,12 +201,13 @@ export async function completeOAuth(input: {
     .maybeSingle();
   if (!consumed.data) throw new Error("oauth_state_replayed");
   const redirectUri = `${origin}/api/integrations/oauth/callback/${provider.id}`;
+  const clientSecret = process.env[provider.clientSecretEnv];
   const tokenRequest = oauthTokenRequest({
     providerId: provider.id,
     code: input.code,
     redirectUri,
     clientId: oauthClientId(provider, origin),
-    clientSecret: process.env[provider.clientSecretEnv],
+    clientSecret,
     ...(provider.id === "tana" ? { tokenClientAuth: provider.tokenClientAuth } : {}),
     verifier: record.pkce_verifier_ciphertext
       ? await decryptCredential(record.pkce_verifier_ciphertext)
@@ -270,12 +272,11 @@ export async function completeOAuth(input: {
       ))
   )
     throw new Error("oauth_scope_verification_failed");
-  if (provider.id === "stripe") {
-    const secret = process.env[provider.clientSecretEnv];
-    const expectedMode = secret?.startsWith("sk_live_") ? "live:" : "test:";
-    if (!tokens.provider_account_id?.startsWith(expectedMode))
-      throw new Error("oauth_profile_identity_mismatch");
-  }
+  if (
+    provider.id === "stripe" &&
+    !stripeOAuthAccountMatches(clientSecret, tokens.provider_account_id)
+  )
+    throw new Error("oauth_profile_identity_mismatch");
   await assertLockdownAllows(db, record.owner_id, "connector_write");
   if (provider.id === "tana") {
     await verifyTanaRead(tokens.access_token, fetch, () =>
@@ -331,6 +332,11 @@ export async function completeOAuth(input: {
       ? [...provider.requiredScopes]
       : (tokens.scope ?? record.requested_scopes.join(" ")).split(/[ ,]+/).filter(Boolean);
   await assertLockdownAllows(db, record.owner_id, "connector_write");
+  if (
+    provider.id === "stripe" &&
+    !stripeOAuthAccountMatches(process.env[provider.clientSecretEnv], providerAccountId)
+  )
+    throw new Error("oauth_profile_identity_mismatch");
   const { data: account, error } = await db
     .from("integration_linked_accounts")
     .upsert(
