@@ -256,12 +256,7 @@ export function ConsumerModelSelector({
                   resetToDefault();
                 }}
               >
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">Default</span>
-                  <span className="block text-xs text-muted-foreground">
-                    Recommended · {recommended} to Kova Xenon 6.1
-                  </span>
-                </span>
+                <span className="min-w-0 flex-1">Default: Recommended</span>
                 {isDefault && <Check className="size-4 shrink-0" aria-hidden="true" />}
               </button>
               {availableModels.map((model) => {

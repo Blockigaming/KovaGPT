@@ -1975,7 +1975,7 @@
   "Select model": "모델 선택",
   "Reset to recommended model and Lite effort": "추천 모델과 Lite로 초기화",
   "Default": "기본",
-  "Recommended ·": "추천 ·",
+  "Default: Recommended": "기본: 추천",
   "Map previews are not available yet. No saved device location is used.": "지도 미리보기는 아직 없습니다. 저장된 기기 위치는 사용하지 않습니다.",
   "Finish or clear your current message and attachments before signing in. Close this prompt to return to your unchanged draft.": "로그인 전에 현재 메시지와 첨부를 마치거나 지우세요. 닫으면 초안으로 돌아갑니다.",
   "KovaGPT developer console": "KovaGPT 개발자 콘솔",

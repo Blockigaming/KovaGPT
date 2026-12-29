@@ -83,14 +83,22 @@ export function registerPickerPlans() {
             await expect(slider).toHaveAttribute("max", String(efforts.length - 1));
             const select = menu.getByRole("button", { name: "Select model", exact: true });
             await select.click();
+            const options = menu
+              .getByRole("group", { name: "Available models" })
+              .getByRole("button");
+            const defaultRow = options.first();
+            await expect(defaultRow).toHaveText("Default: Recommended");
+            await expect(defaultRow).toHaveAccessibleName("Default: Recommended");
+            const rowHeights = await options.evaluateAll((rows) =>
+              rows.map((row) => row.clientHeight),
+            );
+            expect(rowHeights).toEqual(Array(models.length + 1).fill(rowHeights[1]));
             await expect(menu.getByTestId(/^consumer-model-kova-/)).toHaveText(
               models.map((model) => model.label),
             );
             for (const model of choices) {
               const prefix = side + "-" + (model?.id ?? "default") + "-";
-              const row = model
-                ? menu.getByTestId("consumer-model-" + model.id)
-                : menu.getByRole("button", { name: /^Default\b/ });
+              const row = model ? menu.getByTestId("consumer-model-" + model.id) : defaultRow;
               await row.click();
               // Finish each move with a native key event so controlled React ranges
               // observe the change even when Playwright updates the value directly.

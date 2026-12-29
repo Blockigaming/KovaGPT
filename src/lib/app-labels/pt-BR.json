@@ -1975,7 +1975,7 @@
   "Select model": "Selecionar modelo",
   "Reset to recommended model and Lite effort": "Voltar ao modelo recomendado e Lite",
   "Default": "Padrão",
-  "Recommended ·": "Recomendado ·",
+  "Default: Recommended": "Padrão: Recomendado",
   "Map previews are not available yet. No saved device location is used.": "Prévias de mapa indisponíveis. Nenhuma localização salva é usada.",
   "Finish or clear your current message and attachments before signing in. Close this prompt to return to your unchanged draft.": "Termine ou limpe a mensagem e anexos antes de entrar. Feche para voltar ao rascunho.",
   "KovaGPT developer console": "Console do desenvolvedor KovaGPT",

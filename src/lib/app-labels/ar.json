@@ -1975,7 +1975,7 @@
   "Select model": "اختيار النموذج",
   "Reset to recommended model and Lite effort": "إعادة إلى النموذج الموصى به وجهد Lite",
   "Default": "افتراضي",
-  "Recommended ·": "موصى به ·",
+  "Default: Recommended": "افتراضي: موصى به",
   "Map previews are not available yet. No saved device location is used.": "معاينات الخرائط غير متاحة بعد، ولا يُستخدم موقع محفوظ.",
   "Finish or clear your current message and attachments before signing in. Close this prompt to return to your unchanged draft.": "أكمل رسالتك ومرفقاتها أو امسحها قبل تسجيل الدخول، وأغلق للعودة إلى المسودة.",
   "KovaGPT developer console": "وحدة تحكم مطوّري KovaGPT",

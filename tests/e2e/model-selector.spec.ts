@@ -70,7 +70,7 @@ test("Plus picker exposes Lite through Max and supports touch dragging", async (
   const options = picker.getByRole("group", { name: "Available models" });
   await expect(picker).toBeVisible();
   await picker.getByRole("button", { name: "Select model", exact: true }).click();
-  await expect(options.getByRole("button").first()).toHaveAccessibleName(/^Default Recommended/);
+  await expect(options.getByRole("button").first()).toHaveAccessibleName("Default: Recommended");
   await expect(options.getByRole("button")).toHaveCount(8);
   await picker.getByRole("button", { name: "Back to response effort" }).click();
   await expect(picker.locator(".kova-effort-icon")).toHaveCount(0);
@@ -142,7 +142,7 @@ test("Pro picker combines all models, Ultra and the recommended default", async 
   const trigger = page.getByTestId("model-selector-trigger");
   const picker = page.getByRole("dialog", { name: "Select model", exact: true });
   const slider = picker.getByRole("slider", { name: "Response effort", exact: true });
-  const recommended = picker.getByRole("button", { name: /^Default Recommended/ });
+  const recommended = picker.getByRole("button", { name: "Default: Recommended", exact: true });
   await trigger.click();
   await picker.getByRole("button", { name: "Select model", exact: true }).click();
   await expect(recommended).toHaveAttribute("aria-pressed", "true");

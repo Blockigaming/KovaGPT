@@ -1975,7 +1975,7 @@
   "Select model": "モデルを選択",
   "Reset to recommended model and Lite effort": "推奨モデルとLiteに戻す",
   "Default": "既定",
-  "Recommended ·": "おすすめ ·",
+  "Default: Recommended": "既定：おすすめ",
   "Map previews are not available yet. No saved device location is used.": "地図のプレビューはまだ利用できません。保存された位置情報は使いません。",
   "Finish or clear your current message and attachments before signing in. Close this prompt to return to your unchanged draft.": "サインイン前に現在のメッセージと添付を完了または消去してください。閉じると下書きに戻ります。",
   "KovaGPT developer console": "KovaGPT開発者コンソール",
