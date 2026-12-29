@@ -475,12 +475,56 @@ for (const theme of ["light", "dark"] as const)
       await context.setOffline(true);
       const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
       const hint = page.getByRole("status").filter({ hasText: /^Offline/ });
+      const tools = page.getByRole("group", { name: "Chat tools", exact: true });
+      const compare = tools.getByRole("button", { name: "Compare", exact: true });
+      const checkStatus = async (message: string, comparing = false) => {
+        await expect(hint).toHaveCount(1);
+        await expect(hint).toHaveAccessibleName(message);
+        await expect(hint.locator(":scope > span").first()).toHaveText(message);
+        await expect(hint).toBeInViewport({ ratio: 1 });
+        await expect(tools.getByRole("button")).toHaveCount(comparing ? 4 : 3);
+        await expect(tools.getByRole("button", { name: "Saved prompts" })).toBeVisible();
+        await expect(tools.getByRole("button", { name: "Agent studio" })).toBeVisible();
+        await expect(compare).toHaveAttribute("aria-pressed", String(comparing));
+        await page.evaluate(() => document.fonts.ready);
+        const geometry = await tools.evaluate((row) => {
+          const status = row.querySelector<HTMLElement>('[role="status"]')!;
+          const box = status.getBoundingClientRect();
+          const controls = Array.from(row.querySelectorAll("button"), (button) =>
+            button.getBoundingClientRect(),
+          );
+          return {
+            text: status.innerText,
+            overflow: Math.max(
+              status.scrollWidth - status.clientWidth,
+              row.scrollWidth - row.clientWidth,
+            ),
+            gap: controls[0].left - box.right,
+            offset: Math.max(
+              ...controls.map((control) =>
+                Math.abs(control.y + control.height / 2 - box.y - box.height / 2),
+              ),
+            ),
+            lines: box.height / parseFloat(getComputedStyle(status).lineHeight),
+          };
+        });
+        expect(geometry.text).toMatch(/^Offline/);
+        expect(geometry.overflow).toBeLessThanOrEqual(1);
+        expect(geometry.gap).toBeGreaterThanOrEqual(3);
+        expect(geometry.offset).toBeLessThanOrEqual(1);
+        expect(geometry.lines).toBeCloseTo(1, 1);
+      };
       await input.fill("Find the latest headlines.");
-      await expect(hint).toContainText("Reconnect to send");
+      const required = "Offline. Your draft is preserved. Reconnect to send.";
+      await checkStatus(required);
       await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeDisabled();
       await snapshot("33b-connection-required");
+      await compare.click();
+      await checkStatus(required, true);
+      await snapshot("33c-offline-compare");
+      await tools.getByRole("button", { name: "Stop comparing" }).click();
       await input.fill(prompt);
-      await expect(hint).toHaveText("Offline · Runs on this device");
+      await checkStatus("Offline · Runs on this device");
       const send = page.getByRole("button", { name: "Send message", exact: true });
       await expect(send).toHaveAttribute("title", "Use on-device model");
       await snapshot("34-offline-draft");
@@ -489,7 +533,7 @@ for (const theme of ["light", "dark"] as const)
       await expect(page.locator(".kw-turn").last()).toContainText(answer);
       await waitForCommittedChat(page, answer);
       expect(writes).toHaveLength(0);
-      await expect(hint).toHaveText("Offline · Saved chats sync when you reconnect");
+      await checkStatus("Offline · Saved chats sync when you reconnect");
       await snapshot("35-on-device");
       offline = false;
       await context.setOffline(false);

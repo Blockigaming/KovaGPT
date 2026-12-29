@@ -6,6 +6,11 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(LLAMA_CURL OFF CACHE BOOL "" FORCE)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+# The optional SGEMM kernel uses FP16 vector loads absent from 32-bit ARM.
+# Keep ARMv7 on the standard ggml CPU kernels. Other ABIs retain the fast path.
+if(ANDROID AND ANDROID_ABI STREQUAL "armeabi-v7a")
+  set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+endif()
 set(GGML_METAL_EMBED_LIBRARY ON CACHE BOOL "" FORCE)
 include(FetchContent)
 FetchContent_Declare(llama

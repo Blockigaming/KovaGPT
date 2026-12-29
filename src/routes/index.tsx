@@ -1,4 +1,3 @@
-import { Canvas, ContextTurn } from "@/components/workspace/ConversationTools";
 import { observeElementWidth } from "@/lib/observe-element-width";
 import { reconcileMovedChat } from "@/lib/project-chat-move.mjs";
 import type { HomeChatAction } from "@/lib/home-chat-history-actions";
@@ -106,6 +105,8 @@ function named<K extends string, M extends Record<K, ComponentType<any>>>(
   return lazy(() => load().then((m) => ({ default: m[key] })));
 }
 
+const Canvas = named(() => import("@/components/workspace/ConversationTools"), "Canvas");
+const ContextTurn = named(() => import("@/components/workspace/ConversationTools"), "ContextTurn");
 const FreeOfferButton = named(() => import("@/components/FreeOfferButton"), "FreeOfferButton");
 const ConversationHeaderActions = named(
   () => import("@/components/ConversationHeaderActions"),

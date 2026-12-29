@@ -1,7 +1,7 @@
 name: Desktop app preview
 on:
   pull_request:
-    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "native/edge/**", ".github/workflows/desktop.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
           - { os: windows-latest, arch: x64 }
           - { os: ubuntu-latest, arch: x64 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: desktop
@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run dist -- --${{ matrix.arch }}
@@ -43,5 +45,6 @@ jobs:
             desktop/release/*.exe
             desktop/release/*.AppImage
             desktop/release/*.deb
+          compression-level: 0
           if-no-files-found: error
           retention-days: 14

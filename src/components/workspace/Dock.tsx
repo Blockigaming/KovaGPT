@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useImperativeHandle, type Ref } from "react";
+import { useEffect, useState, useRef, useImperativeHandle, type ReactNode, type Ref } from "react";
 import { Bot, BookOpen, Columns2, X } from "lucide-react";
 import { ConsumerModelSelector } from "../ConsumerModelSelector";
 import { toast } from "sonner";
@@ -56,6 +56,7 @@ function Difference({ results, index }: { results: string[]; index: number }) {
 }
 export function Dock({
   workspace: { owner, active },
+  offlineStatus,
   tier,
   model,
   recommended,
@@ -68,6 +69,7 @@ export function Dock({
   busy,
 }: {
   workspace: Workspace;
+  offlineStatus: ReactNode;
   tier: Tier;
   model?: string;
   recommended: boolean;
@@ -298,6 +300,7 @@ export function Dock({
         </small>
       )}
       <div className="kw-bar kw-actions" role="group" aria-label="Chat tools">
+        {offlineStatus}
         <button
           type="button"
           aria-label="Saved prompts"

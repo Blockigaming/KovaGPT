@@ -362,6 +362,31 @@
   gap: 5px;
   width: 100%;
 }
+/* The status uses the space left by the controls, including an active comparison. */
+.kw-dock .kw-actions > [role="status"] {
+  container: connection / inline-size;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0 0 0 9px;
+  white-space: nowrap;
+  font: 400 13px/1.45 var(--font-sans, system-ui);
+}
+.kw-actions > [role="status"] > [aria-hidden] {
+  display: none;
+}
+@container connection (width < 346px) {
+  .kw-actions > [role="status"] > :first-child {
+    display: none;
+  }
+  .kw-actions > [role="status"] > [aria-hidden] {
+    display: inline;
+  }
+}
+@container connection (width < 134px) {
+  .kw-actions > [role="status"] > [aria-hidden] > span {
+    display: none;
+  }
+}
 .kw-dock .kw-actions button {
   font-size: 13px;
   white-space: nowrap;
@@ -573,6 +598,18 @@
   .kw-dock .kw-actions button[aria-pressed="true"] span {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+}
+@container chat-composer (max-width: 520px) {
+  .kw-dock .kw-actions:has(> [role="status"]) button[aria-pressed="true"] {
+    width: 40px;
+    flex: none;
+  }
+  .kw-dock .kw-actions:has(> [role="status"]) button[aria-pressed="true"] span {
+    display: none;
+  }
+  .kw-dock .kw-actions:has(> [role="status"]) button[aria-pressed="true"] svg {
+    display: block;
   }
 }
 @media (width < 1024px) and (max-height: 500px) {

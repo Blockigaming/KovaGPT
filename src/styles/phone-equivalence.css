@@ -356,6 +356,16 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     background: transparent;
   }
 
+  /* The native landscape greeting is centered above both tool rows. Reserve
+     the 34px tools and 4px gap before the signed-in composer mounts. */
+  @media (width >= 768px) {
+    .kova-home-composer-placeholder::before {
+      content: "";
+      flex: none;
+      height: 38px;
+    }
+  }
+
   /* Reserve the same resource row before and after account readiness. */
   .kova-assistant .kova-home-composer-placeholder .kova-startup-resource-tray {
     display: flex;
@@ -772,14 +782,18 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
   }
 }
 
+/* Leave the entire Send button above the fold even when multiple sync
+   notices share a short window. Both notices remain independently scrollable. */
+@media (width < 1024px) and (height <= 420px) {
+  .kova-assistant [data-chat-notice-scroller] {
+    max-block-size: max(44px, 16dvh);
+  }
+}
+
 /* A small split window can be shorter than the combined draft and action rows.
    Let attachments and draft text scroll together while the buttons stay visible. */
 @media (width <= 360px) and (height <= 420px),
   (width < 1024px) and (height <= 420px) and (pointer: coarse) {
-  .kova-assistant [data-chat-notice-scroller] {
-    max-block-size: max(44px, 16dvh);
-  }
-
   .kova-assistant [data-chat-history-migration] {
     min-block-size: 44px;
     max-block-size: max(44px, 16dvh);
@@ -787,6 +801,10 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
 
   .kova-assistant .spec400-composer-dock {
     max-block-size: min(100%, max(60%, 11rem));
+  }
+
+  .kova-assistant .spec400-composer-dock:has(.kw-dock) {
+    max-block-size: min(100%, max(60%, 12.75rem));
   }
 
   .kova-assistant .spec400-composer-dock > .spec400-chat-input {
@@ -814,6 +832,13 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
 /* Landscape keyboards leave room for two control rows. Keep the project next
    to the editor so its full target stays outside the content's clipped edge. */
 @media (640px <= width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  /* Keep the editor first when the keyboard leaves just one line. Scroll
+     attachments with the draft instead of compressing their targets to zero. */
+  .kova-assistant[data-keyboard-open="true"] .spec400-composer-content > .spec400-composer-media {
+    order: 1;
+    flex: none;
+  }
+
   .kova-assistant[data-keyboard-open="true"]
     .spec400-composer-content:has(> .spec400-inline-project-context) {
     display: grid;

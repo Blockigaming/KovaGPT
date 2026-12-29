@@ -4,7 +4,13 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 src="$SRCROOT/../native/edge"
 node "$src/prepare.mjs"
 build="$PROJECT_TEMP_DIR/edge-$PLATFORM_NAME"
+# The nested CMake project builds static libraries, even in an app Debug build.
+# Keep Xcode preview settings out of compiler detection and use the active SDK.
+unset ENABLE_DEBUG_DYLIB ENABLE_XOJIT_PREVIEWS
+cc="$(xcrun --sdk "$PLATFORM_NAME" --find clang)"
+cxx="$(xcrun --sdk "$PLATFORM_NAME" --find clang++)"
 cmake -S "$src" -B "$build" -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
+  -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" \
   -DCMAKE_OSX_SYSROOT="$SDKROOT" -DCMAKE_OSX_ARCHITECTURES="${ARCHS// /;}" \
   -DCMAKE_OSX_DEPLOYMENT_TARGET="$IPHONEOS_DEPLOYMENT_TARGET" \
   -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO -DGGML_METAL=ON

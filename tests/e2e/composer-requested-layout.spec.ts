@@ -486,7 +486,17 @@ test("slash commands are selectable by keyboard and show the account model menu"
   const input = page.getByRole("textbox", { name: "Message KovaGPT" });
   await input.fill("/");
   const commands = page.getByRole("group", { name: "Chat commands", exact: true });
-  await expect(commands.getByRole("button")).toHaveCount(5);
+  const options = commands.getByRole("button");
+  await expect(options).toHaveCount(7);
+  await expect(options.locator("span")).toHaveText([
+    "Dictate",
+    "Feedback",
+    "Model",
+    "Study",
+    "Work in a project",
+    "Review code",
+    "Write a brief",
+  ]);
   await input.fill("/model");
   await input.press("Enter");
   const models = page.getByRole("group", { name: "Choose Kova model", exact: true });

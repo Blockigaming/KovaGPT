@@ -4,6 +4,7 @@ on:
     paths:
       - "ios/KovaChat*/**"
       - "android-chat/**"
+      - "native/edge/**"
       - "tests/native/**"
       - "src/lib/kova-native.ts"
       - ".github/workflows/native-chat.yml"

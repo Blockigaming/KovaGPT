@@ -637,10 +637,11 @@ export function ChatInput({
   useEffect(() => {
     if (!nativeComposer) return;
     // The first send builds the request profile before choosing a transport.
-    // Load both dependencies while the native chat is still connected.
+    // Preload the request profile and reply controls while the native chat is connected.
     void Promise.all([
       import("@/lib/chat-summary-snapshot.mjs"),
       import("./PersonalitySliders"),
+      import("./workspace/ConversationTools"),
     ]).catch(() => undefined);
   }, [nativeComposer]);
   const localEligible = Boolean(
@@ -655,6 +656,32 @@ export function ChatInput({
       : null;
   const [localVoiceMode, setLocalVoiceMode] = useState<"dictate" | "voice" | null>(null);
   const activeVoiceMode = voiceMode === undefined ? localVoiceMode : voiceMode;
+  const showWorkspaceTools = workspace && !activeVoiceMode;
+  const offlineMessage = offlineHint ?? "Offline. Your draft is preserved. Reconnect to send.";
+  const offlineStatus = !online && (
+    <p
+      role="status"
+      className={offlineHint ? "spec400-composer-hint" : "spec400-connection-status"}
+      title={offlineMessage}
+      aria-label={offlineMessage}
+    >
+      <span>{offlineMessage}</span>
+      {showWorkspaceTools && (
+        <span aria-hidden="true">
+          Offline
+          <span>
+            {localEligible
+              ? " · On device"
+              : !offlineHint
+                ? " · Reconnect"
+                : workspace.temporary
+                  ? " · Temporary"
+                  : " · Syncs later"}
+          </span>
+        </span>
+      )}
+    </p>
+  );
   const voiceMountedRef = useRef(true);
   const voiceModeRef = useRef(activeVoiceMode);
   voiceModeRef.current = activeVoiceMode;
@@ -2514,10 +2541,11 @@ export function ChatInput({
       onDrop={handleDrop}
       onDragOver={handleDragOver}
     >
-      {workspace && !activeVoiceMode && (
+      {showWorkspaceTools && (
         <Dock
           key={workspace.owner + ":" + workspace.active?.id}
           workspace={workspace}
+          offlineStatus={offlineStatus}
           model={hostedModel}
           recommended={recommendedModelSelection}
           mode={mode}
@@ -2533,14 +2561,7 @@ export function ChatInput({
       {typeof requestStatusPanel === "function"
         ? requestStatusPanel(Boolean(value.length || attachments.length || pasteOffer))
         : requestStatusPanel}
-      {!online && (
-        <p
-          role="status"
-          className={offlineHint ? "spec400-composer-hint" : "spec400-connection-status"}
-        >
-          {offlineHint ?? "Offline. Your draft is preserved. Reconnect to send."}
-        </p>
-      )}
+      {!showWorkspaceTools && offlineStatus}
       {templateFormat && !isStreaming && !disabled && !activeVoiceMode && (
         <ChatOutputTemplates
           key={templateFormat}
