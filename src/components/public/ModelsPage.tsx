@@ -18,7 +18,7 @@ import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
 import { HOSTED_MODEL_MAP } from "@/lib/kova-foundation-models.mjs";
 import { KovaConfiguration, ModelEvidence } from "./KovaConfiguration";
 import { SceneArt } from "./ModelScenes";
-import { shots } from "./Photographs";
+import { posters } from "./OpeningPosters";
 import { StoryFigure } from "./CinemaCharts";
 import { StoryRail, StorySignature, StorySequence, StoryResult, StoryClose } from "./ModelStory";
 import "./models-page.css";
@@ -267,7 +267,7 @@ function ModelArtwork({ model }: { model: ConsumerModel }) {
       className="models-card-art"
       data-model-art={model.id}
       aria-hidden="true"
-      style={{ "--model-photo": `url("${shots[model.id][0]}")` } as CSSProperties}
+      style={{ "--model-photo": `url("${posters[model.id]}")` } as CSSProperties}
     >
       <span className="models-art-label">{model.label.replace(/^Kova /, "")}</span>
     </div>
@@ -782,7 +782,7 @@ export function ModelsPage() {
                       data-model-article={model.id}
                       onClick={(event) => follow(event, model)}
                     >
-                      <img alt="" loading="lazy" src={shots[model.id][0]} />{" "}
+                      <img alt="" loading="lazy" src={posters[model.id]} />{" "}
                       <span>{model.label}</span>
                     </a>
                   ))}

@@ -39,7 +39,12 @@ for (const [width, height] of [
       await expect(page.getByText("How we tested", { exact: true })).toHaveCount(
         model.id.startsWith("kova-xenon-") ? 0 : 1,
       );
-      await expect(page.locator(".models-reader-head .film-cut")).toHaveCount(1);
+      await expect(page.locator(".models-reader-head canvas")).toHaveCount(1);
+      await expect(page.locator(".models-reader-head img")).toHaveAttribute(
+        "src",
+        /^data:image\/webp/,
+      );
+      await expect(page.locator(".film-cut")).toHaveCount(2);
       const pause = page.locator(".motion-control");
       if (await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
         await expect(pause).toBeHidden();

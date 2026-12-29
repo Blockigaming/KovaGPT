@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ConsumerModelId } from "@/lib/consumer-model-selection.mjs";
 import { SceneArt } from "./ModelScenes";
-import { shots } from "./Photographs";
+import { posters } from "./OpeningPosters";
 import { Experiment } from "./StoryExperiments";
 
 type Beat = [title: string, detail: string, value: string, unit: string];
@@ -263,6 +263,7 @@ export function StoryRail({ id, children }: { id: ConsumerModelId; children: Rea
         Math.min(1, -bounds.top / Math.max(1, bounds.height - window.innerHeight)),
       );
       rail.style.setProperty("--film-progress", String(progress));
+      rail.toggleAttribute("data-cover", bounds.top > -parts[0].clientHeight + rail.clientHeight);
       setEnd(progress >= 0.999);
       let active = 0;
       parts.forEach((part, index) => {
@@ -531,7 +532,7 @@ export function StoryClose({ id, children }: { id: ConsumerModelId; children: Re
   return (
     <footer className="film-close" data-film-chapter="">
       <div className="film-final">
-        <img alt="" className="film-signature" loading="lazy" src={shots[id][0]} />
+        <img alt="" className="film-signature" loading="lazy" src={posters[id]} />
         <div data-reveal="">
           <p className="film-kicker">{films[id].chapter}</p>
           <h2>{films[id].close}</h2>

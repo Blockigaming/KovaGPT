@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import type { ConsumerModelId } from "@/lib/consumer-model-selection.mjs";
 import { shots } from "./Photographs";
 
+import { posters } from "./OpeningPosters";
+
 type Shot = 0 | 1 | 2;
 type Frame = {
   c: CanvasRenderingContext2D;
@@ -286,9 +288,269 @@ const camera: Record<ConsumerModelId, (frame: Frame) => void> = {
   "kova-argon-4.6": track,
   "kova-argon-4.5": citrus,
 };
+function opening(canvas: HTMLCanvasElement, index: number) {
+  const context = canvas.getContext("webgl", {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    preserveDrawingBuffer: false,
+  });
+  if (!context) return null;
+  const gl = context;
+  const p = gl.createProgram()!;
+  function add(kind: number, source: string) {
+    const shader = gl.createShader(kind)!;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return false;
+    gl.attachShader(p, shader);
+    gl.deleteShader(shader);
+    return true;
+  }
+  add(gl.VERTEX_SHADER, "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}");
+  add(
+    gl.FRAGMENT_SHADER,
+    "#define SHOT " +
+      index +
+      "\n" +
+      `precision highp float;
+uniform vec2 res;
+uniform float time;
+#define PI 3.14159265
+float hash(vec2 p){
+ vec3 p3=fract(p.xyx*.1031);
+ p3+=dot(p3,p3.yzx+33.33);
+ return fract((p3.x+p3.y)*p3.z);
+}
+float n(vec2 p){
+ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+float fb(vec2 p){
+ float a=.53,v=0.;
+ for(int i=0;i<5;i++){v+=n(p)*a;p=mat2(1.67,1.21,-1.21,1.67)*p+3.7;a*=.49;}
+ return v;
+}
+mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+void main(){
+ float t=time;
+ vec2 q=(gl_FragCoord.xy-.5*res)/res.y;
+ vec2 uv=gl_FragCoord.xy/res-.5;
+ vec3 col=vec3(0);
+ float ax=min(1.,max(0.,res.x/res.y-.62));
+ vec2 p=q-vec2(.25*ax,.14-.12*ax);
+#if SHOT==0
+ // A solar limb comes into view behind the night side of a planet.
+ p=rot(-.31+.07*sin(.25*t))*p;
+ vec2 v=p+vec2(.05,1.09);
+ float d=length(v)-1.08;
+ float r=.052+.12*sin(t*.59-.65);
+ vec2 light=p-vec2(-.05+.14*sin(t*.32),r);
+ float l=length(light);
+ float star=hash(floor((q+.001*t)*410.));
+ col=vec3(.007,.014,.03)+step(.998,star)*pow(star,390.)*.6;
+ col+=vec3(.09,.43,1.)*exp(-abs(d)*18.)*(.3+exp(-abs(p.x)*3.));
+ col+=vec3(1.,.49,.17)*(.023/(l+.005)+.42*exp(-abs(light.y)*230.-abs(light.x)*4.));
+ col+=vec3(1.2,1.2,1.)*(1.-smoothstep(.037,.039,l));
+ if(d<0.){
+  vec2 map=vec2(atan(v.x,v.y)*6.+.044*t,sqrt(-d)*4.);
+  float cloud=fb(map*6.+fb(map*4.));
+  vec3 world=vec3(.01,.04,.1)+smoothstep(.41,.72,cloud)*vec3(.4,.64,.9);
+  world*=.09+exp(d*12.)*(.28+.85*exp(-l*6.));
+  world+=vec3(1.,.44,.12)*smoothstep(.66,.85,fb(map*47.))*smoothstep(.55,.71,fb(map*3.));
+  col=world+vec3(.19,.62,1.)*exp(d*112.)+vec3(1.,.7,.4)*exp(d*42.-l*10.)*3.;
+ }
+#elif SHOT==1
+ // Depth-separated ridge silhouettes drift through low cloud.
+ p.y-=.06;
+ col=mix(vec3(1.,.78,.61),vec3(.22,.52,.72),smoothstep(-.06,.37,p.y));
+ col+=vec3(.24,.21,.19)*fb(p*vec2(4.,24.)+t*.03);
+ col+=vec3(.95,.69,.3)*exp(-10.*length(p-vec2(.04,.15)));
+ for(int i=0;i<8;i++){
+  float k=float(i);
+  float x=p.x*2.+k*10.+t*(.009+.004*k*k);
+  float h=.22-.063*k-.27*abs(sin(x*1.6+2.*k))+.31*(fb(vec2(x*3.,k))-.5);
+  float mist=fb(vec2(x*.78-t*.07,14.*p.y));
+  if(p.y<h)col=mix(vec3(.36,.59,.68),vec3(.006,.055,.09),k/7.)*(1.+.13*n(vec2(x*90.,p.y*13.)))+.16*exp(-35.*(h-p.y))*mist;
+  col+=vec3(.7,.87,1.)*(.06+.4*mist)*exp(-abs(p.y+.10+.046*k-.11*mist)*19.)*(1.-k*.11);
+ }
+#elif SHOT==2
+ // Camera banks through a bank of sodium strip lights.
+ p=rot(.24*sin(t*.71))*p;
+ float rad=length(p)+.0001;
+ float z=.26/rad;
+ float a=atan(p.y,p.x)/PI;
+ float band=fract(z-t*1.8);
+ float cell=abs(fract(a*20.)-.5);
+ col=vec3(.035,.012,.022)+vec3(.29,.021,.011)*n(vec2(a*110.,z-t*2.));
+ float lane=hash(vec2(floor(a*20.),floor(z-t*1.8)));
+ float streak=exp(-cell*17.)*smoothstep(.0,.17,band)*(1.-smoothstep(.68,1.,band));
+ col+=mix(vec3(2.6,.11,.02),vec3(2.8,1.63,.81),step(.79,lane))*streak*lane*3.;
+ col+=vec3(.63,.09,.03)*exp(-band*28.)*.48;
+ col*=smoothstep(.0,.37,rad);
+ col+=vec3(1.,.13,.025)*exp(-rad*19.)*(1.1+sin(t*2.));
+#elif SHOT==3
+ // An aluminium impeller turns under two narrow studio lights.
+ p=rot(.15*t)*p;
+ float r=length(p), a=atan(p.y,p.x), blades=30.;
+ float u=fract(a/6.283185*blades+pow(r,.8)*5.5);
+ float angle=a-.15*t+u*1.87+r*4.;
+ float s=pow(abs(cos(angle)),9.)+.3*pow(abs(cos(angle*2.+.1)),17.);
+ col=vec3(.07,.086,.11)+s*vec3(.79,.86,.94);
+ col*=smoothstep(0.,.72,u)*.98+.08;
+ col+=vec3(1.,.63,.23)*pow(u,38.)*(.45+.5*cos(a-.15*t));
+ col*=smoothstep(.054,.15,r)*(1.-smoothstep(.42,.65,r));
+ col+=vec3(.79,.59,.32)*exp(-650.*abs(r-.073));
+#elif SHOT==4
+ // Interference between two travelling waves on a luminous textile.
+ p=rot(-.27)*p;
+ for(int i=0;i<32;i++){
+  float k=float(i)/32.;
+  float y=.16*sin(p.x*5.+k*3.+t*1.34)+.083*sin(8.*p.x-1.2*t+k*2.)+.32*(k-.5);
+  float d=abs(p.y-y);
+  col+=mix(vec3(.32,.008,.075),vec3(.56,.095,.037),k)*(.0017/(d+.0014)+.033*exp(-9.*d));
+ }
+ col+=pow(col.r,2.)*vec3(.16,.067,.09);
+#elif SHOT==5
+ // Underwater sun shafts with moving caustics.
+ float depth=.62-p.y;
+ float ray=(p.x-.12)/max(.08,depth);
+ float top=fb(vec2(p.x*6.,p.y*29.)+vec2(t*.36,t*.12));
+ float rays=pow(fb(vec2(ray*7.+.23*t,t*.21)),3.);
+ col=vec3(.01,.43,.53)*exp(-depth*2.2)+vec3(.21,1.,.87)*rays*exp(-depth*1.4);
+ col+=vec3(.5,.95,.92)*exp(-abs(p.y-.47+.25*top)*10.)*top;
+ col+=vec3(.47,.96,.99)*exp(-length(p-vec2(.11,.44))*4.);
+ vec2 s=q*67.+vec2(t*.29,-t*1.18);
+ col+=smoothstep(.91,1.,hash(floor(s)))*exp(-length(fract(s)-.5)*17.)*.8;
+#elif SHOT==6
+ // Tracking shot along the curve of a running track.
+ p=rot(-.42+.08*sin(t*.59))*p;
+ vec2 a=p+vec2(.33,.85);
+ float r=length(a)*10.;
+ float x=atan(a.x,a.y)*8.-t*3.2;
+ float grain=n(vec2(x,r)*94.);
+ col=vec3(.84,.19,.08)*(.44+.4*grain+.16*fract(r));
+ col=mix(col,vec3(1.,.92,.83),1.-smoothstep(.013,.031,abs(fract(r)-.5)));
+ col+=vec3(1.,.72,.17)*step(.92,fract(x*.35))*step(.78,fract(r));
+ col*=.26+.86*smoothstep(.16,.45,abs(sin(.7*x+r*.22)));
+#else
+ // A saffron sun sets into a rippling copper sea.
+ float y=p.y+.076;
+ float h=.11+.062*cos(.58*t);
+ vec2 v=vec2(p.x,y-h);
+ float d=length(v);
+ col=mix(vec3(1.,.37,.105),vec3(.26,.04,.07),smoothstep(.0,.6,y));
+ col+=vec3(.9,.6,.25)*exp(-d*5.)+vec3(.6,.92,.86)*(1.-smoothstep(.103,.105,d));
+ if(y<0.){
+  float z=1./(.17-y);
+  float w=fb(vec2(p.x*z*6.+.36*t,z*22.+t*1.45));
+  float k=exp(-abs(p.x+.5*(w-.5))*(9.+z));
+  col=vec3(.22,.038,.05)+vec3(.93,.29,.09)*w*z*.19+vec3(2.,1.,.42)*k*smoothstep(.29,.62,w);
+ }
+#endif
+ col*=1.-.69*dot(uv,uv);
+ col+=.045*(hash(gl_FragCoord.xy+floor(time*18.))-.5);
+ gl_FragColor=vec4(col,1.);
+}
+`,
+  );
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+  gl.useProgram(p);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const pos = gl.getAttribLocation(p, "a");
+  gl.enableVertexAttribArray(pos);
+  gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
+  const res = gl.getUniformLocation(p, "res"),
+    time = gl.getUniformLocation(p, "time");
+  return (t: number) => {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform2f(res, canvas.width, canvas.height);
+    gl.uniform1f(time, t);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+}
+function startFilm(el: HTMLCanvasElement, id: ConsumerModelId) {
+  const parent = el.parentElement!;
+  const article = el.closest("article");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let pixelBudget = 1050000;
+  let draw: ReturnType<typeof opening> = null;
+  let frame = 0,
+    last = 0,
+    clock = 0.45,
+    visible = false,
+    failed = false;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    last = 0;
+  };
+  function paint(now: number) {
+    frame = 0;
+    if (last && now - last < 32) {
+      frame = requestAnimationFrame(paint);
+      return;
+    }
+    if (!draw) draw = opening(el, Object.keys(posters).indexOf(id));
+    if (!draw) {
+      failed = true;
+      el.hidden = true;
+      return;
+    }
+    const w = el.clientWidth,
+      h = el.clientHeight;
+    if (!w || !h) return;
+    if (last && now - last > 85) pixelBudget = Math.max(135000, pixelBudget * 0.57);
+    const density = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(pixelBudget / (w * h)));
+    const width = Math.round(w * density),
+      height = Math.round(h * density);
+    if (el.width !== width || el.height !== height) {
+      el.width = width;
+      el.height = height;
+    }
+    if (last) clock += Math.min(180, now - last) / 1000;
+    draw(clock);
+    last = now;
+    frame = requestAnimationFrame(paint);
+  }
+  function sync() {
+    stop();
+    el.hidden = failed || reduced.matches;
+    if (!el.hidden && visible && !document.hidden && !article?.hasAttribute("data-still"))
+      frame = requestAnimationFrame(paint);
+  }
+  const io = new IntersectionObserver((entries) => {
+    visible = entries[entries.length - 1].isIntersecting;
+    parent.toggleAttribute("data-visible", visible);
+    sync();
+  });
+  io.observe(parent);
+  const observer = new MutationObserver(sync);
+  if (article) observer.observe(article, { attributeFilter: ["data-still"] });
+  const lost = () => {
+    failed = true;
+    sync();
+  };
+  el.addEventListener("webglcontextlost", lost);
+  reduced.addEventListener("change", sync);
+  document.addEventListener("visibilitychange", sync);
+  return () => {
+    stop();
+    observer.disconnect();
+    io.disconnect();
+    el.removeEventListener("webglcontextlost", lost);
+    reduced.removeEventListener("change", sync);
+    document.removeEventListener("visibilitychange", sync);
+    if (draw) el.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
+  };
+}
+
 export function SceneArt({ id, shot }: { id: ConsumerModelId; shot: Shot }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
+    if (shot === 0 && ref.current) return startFilm(ref.current, id);
     const el = ref.current,
       c = el?.getContext("2d");
     if (!el || !c) return;
@@ -394,11 +656,18 @@ export function SceneArt({ id, shot }: { id: ConsumerModelId; shot: Shot }) {
   }, [id, shot]);
   return (
     <div className="cinema-plate" aria-hidden="true">
-      <img src={shots[id][shot]} alt="" loading={shot ? "lazy" : "eager"} decoding="async" />
-      <span
-        className="film-cut"
-        style={{ backgroundImage: 'url("' + shots[id][shot === 0 ? 2 : shot === 1 ? 0 : 1] + '")' }}
+      <img
+        src={shot === 0 ? posters[id] : shots[id][shot]}
+        alt=""
+        loading={shot ? "lazy" : "eager"}
+        decoding="async"
       />
+      {shot !== 0 && (
+        <span
+          className="film-cut"
+          style={{ backgroundImage: 'url("' + shots[id][shot === 1 ? 2 : 1] + '")' }}
+        />
+      )}
       <canvas className="film-art" ref={ref} />
     </div>
   );
