@@ -15,7 +15,17 @@ async function fixedCapture(page,el){
  const x=Math.max(0,Math.floor(b.x)),y=Math.max(0,Math.floor(b.y))
  const clip={x,y,width:Math.ceil(b.x+b.width)-x,height:Math.ceil(b.y+b.height)-y}
  return async()=>{
-   const image=async()=>PNG.sync.read(await page.screenshot({clip,scale:'css',timeout:5000}))
+   // Capture the native viewport first. A compositor clip can rerasterize
+   // large type over gradients differently between mask and restoration.
+   const image=async()=>{
+     const viewport=page.viewportSize()
+     if(!viewport||x+clip.width>viewport.width||y+clip.height>viewport.height)
+       return PNG.sync.read(await page.screenshot({clip,scale:'css',timeout:5000}))
+     const frame=PNG.sync.read(await page.screenshot({scale:'css',timeout:5000}))
+     const crop=new PNG({width:clip.width,height:clip.height})
+     PNG.bitblt(frame,crop,x,y,clip.width,clip.height,0,0)
+     return crop
+   }
    let last=await image()
    for(let i=0;i<4;i++){
      const next=await image()
