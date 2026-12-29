@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: attachment-apple-review-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false # Finish native captures before running the updated harness.
 jobs:
   capture:
     if: github.repository == 'Blockigaming/KovaGPT' && github.event.repository.private == false
@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 45b4f44aa316ab474f8515f6a0af0fe839cc63a1
+          ref: 363e9874235d72e2d96cd45a45e067d32a39c040
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -434,7 +434,14 @@ jobs:
                 var installed=false
                 for attempt in 0..<7 {
                   if tapItem(["Add to Home Screen"]) { installed=true; break }
-                  if attempt==0 && tapItem(["View More","More","Show More"]) { continue }
+                  if attempt==0 && tapItem(["View More","Show More"]) { continue }
+                  let shareItem=named("Copy")
+                  if shareItem.exists && shareItem.isHittable {
+                    let start=shareItem.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5))
+                    start.press(forDuration:0.08,thenDragTo:start.withOffset(CGVector(dx:0,dy:-150)))
+                    Thread.sleep(forTimeInterval:0.6)
+                    continue
+                  }
                   safari.swipeUp()
                   Thread.sleep(forTimeInterval:0.5)
                 }
@@ -444,9 +451,22 @@ jobs:
                   return
                 }
                 let option=safari.switches["Open as Web App"].firstMatch
-                if option.exists && option.isHittable && (option.value as? String)=="0" { option.tap() }
+                let confirm=safari.buttons.matching(NSPredicate(format:"label == %@ AND enabled == true","Add")).firstMatch
+                guard confirm.waitForExistence(timeout:25) && confirm.isHittable else {
+                  try save("installation-not-ready")
+                  XCTFail("Add never became available")
+                  return
+                }
+                if option.waitForExistence(timeout:4) && option.isHittable && (option.value as? String)=="0" {
+                  option.tap()
+                  XCTAssertEqual(option.value as? String,"1")
+                }
                 try save("installation")
-                guard tapItem(["Add"]) else { XCTFail("No installation confirmation");return }
+                confirm.tap()
+                for _ in 0..<20 {
+                  if safari.state != .runningForeground || !confirm.exists { break }
+                  Thread.sleep(forTimeInterval:0.5)
+                }
                 Thread.sleep(forTimeInterval:2)
                 if safari.state == .runningForeground { device.press(.home) }
               }
@@ -457,6 +477,7 @@ jobs:
                 }
               }
               guard icon.waitForExistence(timeout:6) && icon.isHittable else {
+                try save("icon-missing")
                 XCTFail("No installed KovaGPT icon")
                 return
               }
