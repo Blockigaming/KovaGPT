@@ -203,14 +203,14 @@ export async function nativeSupport(driver, route, pointer) {
   };
   await driver.evaluate(installSupportFixture);
   try {
-    await driver.clickLink(email);
+    await (driver.clickField ?? driver.clickLink)(email);
     await type(email, "qa");
     await press();
     await type(email, "@example.invalid");
     await press();
     await type(message, draft);
     await press();
-    await driver.clickLink(email);
+    await (driver.clickField ?? driver.clickLink)(email);
     await driver.enter();
     await step();
     await driver.evaluate(() => {

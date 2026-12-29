@@ -20,6 +20,13 @@ import sharp from "sharp";
 import { themes, textSizes } from "./matrix.mjs";
 import { inspectFrame } from "./render.mjs";
 
+// Native screenshots are consumed once. Do not hold their decoded
+// buffers in libvips across the rest of a hosted Apple shard.
+if (process.platform === "darwin" && process.env.NATIVE_TARGET) {
+  sharp.cache(false);
+  sharp.concurrency(1);
+}
+
 const origin = "http://127.0.0.1:4189";
 const menu = 'button[aria-controls="public-mobile-navigation"]';
 const search = 'input[aria-label="Search support"]';
@@ -102,6 +109,19 @@ export async function verifiedTap(evaluate, press, selector, pointerType = "touc
   await evaluate((s) => {
     const el = document.querySelector(s);
     if (!el) throw Error("Missing tap target: " + s);
+    // Scrolling an already reachable menu item can move iOS Safari's
+    // toolbar between the DOM hit test and native touch delivery.
+    const box = el.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    if (
+      viewport &&
+      box.top >= viewport.offsetTop &&
+      box.bottom <= viewport.offsetTop + viewport.height &&
+      box.left >= viewport.offsetLeft &&
+      box.right <= viewport.offsetLeft + viewport.width &&
+      el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+    )
+      return;
     el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
   }, selector);
   const point = (s) => {
@@ -240,15 +260,19 @@ export async function createSafariDriver(requested, request) {
   const press = async (payload) => {
     try {
       if (!simulator) return await call("/actions", payload);
-      // Safari 27 generated a new pointerdown on the unpressed move
-      // following a lift. Keep the same contact across commands and
-      // end with pointerUp at the original position, with no later move.
+      // Do not hold a finger down across a WebDriver round trip. On a
+      // busy simulator that turns a tap into a long press. Position first,
+      // then send the full down/pause/up sequence as one command.
       const [finger] = payload.actions;
-      const lift = finger.actions.at(-1);
-      assert.equal(lift.type, "pointerUp");
+      const [move, ...tap] = finger.actions;
+      assert.equal(move.type, "pointerMove");
+      assert.deepEqual(
+        tap.map((step) => step.type),
+        ["pointerDown", "pause", "pointerUp"],
+      );
       const sendFinger = (actions) => call("/actions", { actions: [{ ...finger, actions }] });
-      await sendFinger(finger.actions.slice(0, -1));
-      await sendFinger([lift]);
+      await sendFinger([move]);
+      await sendFinger(tap);
     } finally {
       if (simulator && !fatalSession) await call("/actions", null);
     }
@@ -295,6 +319,19 @@ export async function createSafariDriver(requested, request) {
       if (result.failure) throw Error(result.failure);
       return result.images;
     },
+    ...(simulator
+      ? {}
+      : {
+          // Use Safari's native element command for text fields, retaining
+          // the same independent hit test and trusted mouse event receipts.
+          clickField: (selector) =>
+            verifiedTap(
+              evaluate,
+              async () => call((await element(selector)) + "/click", {}),
+              selector,
+              "mouse",
+            ),
+        }),
     clickLink: (selector) => (simulator ? simulatorTap : macLinkClick)(evaluate, press, selector),
     click: async (selector) =>
       simulator

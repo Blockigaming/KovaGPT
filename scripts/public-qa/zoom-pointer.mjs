@@ -10,10 +10,13 @@ async function firefoxPoint(locator, initialDpr) {
   return locator.evaluate(async (el, baseline) => {
     // Firefox may reflow after scrolling at real tab zoom. Recheck geometry
     // before the single trusted click and try alternate viewport alignments.
-    for (const block of ["center", "end", "start", "center"]) {
+    const deadline = performance.now() + 3000;
+    for (let attempt = 0; attempt < 4 || performance.now() < deadline; attempt++) {
+      const block = ["center", "end", "start", "center"][attempt % 4];
       el.scrollIntoView({ block, inline: "center", behavior: "instant" });
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const scale = devicePixelRatio / baseline;
+      const hit = (x, y) => el.contains(document.elementFromPoint(x / scale, y / scale));
       for (const box of el.getClientRects()) {
         const left = Math.max(0, box.left),
           top = Math.max(0, box.top);
@@ -24,7 +27,9 @@ async function firefoxPoint(locator, initialDpr) {
           for (const dx of [0.5, 0.25, 0.75]) {
             const x = Math.round((left + width * dx) * scale),
               y = Math.round((top + height * dy) * scale);
-            if (el.contains(document.elementFromPoint(x / scale, y / scale))) return { x, y };
+            if (!hit(x, y)) continue;
+            await new Promise(requestAnimationFrame);
+            if (scale === devicePixelRatio / baseline && hit(x, y)) return { x, y };
           }
       }
     }

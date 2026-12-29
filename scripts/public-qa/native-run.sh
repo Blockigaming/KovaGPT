@@ -134,6 +134,8 @@ wait_http "http://127.0.0.1:$preview_port/terms"
 
 case "$NATIVE_TARGET" in
   Mac|iPhone|iPad)
+    # Avoid multiplying screenshot decode workers alongside the simulator.
+    export VIPS_CONCURRENCY=1
     if [[ "${KOVA_NATIVE_MAGNIFY:-}" != true ]]; then sudo /usr/bin/safaridriver --enable; fi
     if [[ "$NATIVE_TARGET" != Mac ]]; then
       select_simulator

@@ -21,19 +21,14 @@ if [[ -z "${VERSION_CODENAME:-}" ]]; then
 fi
 
 # The default Ubuntu archive has repeatedly failed DNS on hosted runners.
-# The runner's original mirror configuration is the first signed APT source;
+# Preserve the runner configuration for restoration after any mirror switch;
 # an alternate official mirror is attempted only when that real install fails.
 # Avoid curl HEAD probes: they can reject valid APT endpoints on cloud runners.
 original_mirrors="$(cat /etc/apt/apt-mirrors.txt)"
-if timeout --signal=TERM --kill-after=10s 360s \
-    npx --no-install playwright install --with-deps "$@"; then
-  exit 0
-fi
-echo "::warning::Runner's signed Ubuntu mirror could not install browser dependencies" >&2
-
 # A timed-out npx can leave its privileged apt-get child finishing a download.
 # Wait for the kernel to release its POSIX locks before changing package sources.
 # The files persist when idle. Never unlink them or terminate the lock holder.
+wait_for_apt() {
 if ! sudo timeout --kill-after=5s 120s /usr/bin/python3 -I - <<'PY'
 import fcntl
 
@@ -54,6 +49,8 @@ then
   exit 1
 fi
 
+}
+
 # A third-party feed (e.g. Microsoft's prod archive) can block apt update
 # even when Ubuntu is healthy. For the fallback only, keep Noble's original
 # Ubuntu source, suites and keyring. Playwright runs apt through sudo, so a
@@ -63,6 +60,23 @@ restore_sources() {
   if [[ -n "$apt_override" ]]; then sudo rm -f -- "$apt_override"; fi
   printf '%s\n' "$original_mirrors" | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
 }
+# On hosted WebKit jobs the HTTP Azure mirror can take longer than
+# the entire install budget just to download compiler dependencies.
+# Prefer the signed HTTPS Ubuntu archive before starting any downloads.
+primary="$original_mirrors"
+if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted && " $* " == *" webkit "* && "$original_mirrors" == *"http://azure.archive.ubuntu.com/"* ]]; then
+  wait_for_apt
+  trap restore_sources EXIT
+  primary="https://archive.ubuntu.com/ubuntu/"
+  printf '%s\n' "$primary" | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+fi
+if timeout --signal=TERM --kill-after=10s 360s \
+    npx --no-install playwright install --with-deps "$@"; then
+  exit 0
+fi
+echo "::warning::Runner's signed Ubuntu mirror could not install browser dependencies" >&2
+
+wait_for_apt
 trap restore_sources EXIT
 if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted && -s /etc/apt/sources.list.d/ubuntu.sources ]]; then
   apt_override="$(sudo mktemp /etc/apt/apt.conf.d/99-kova-XXXXXXXX)"
@@ -70,7 +84,7 @@ if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted && -s /etc/apt/sources.list.d/u
     'Dir::Etc::sourceparts "-";' | sudo tee "$apt_override" >/dev/null
 fi
 
-if [[ "$original_mirrors" == *"azure.archive.ubuntu.com"* ]]; then
+if [[ "$primary" == *"azure.archive.ubuntu.com"* ]]; then
   fallback="https://archive.ubuntu.com/ubuntu/"
 else
   fallback="https://azure.archive.ubuntu.com/ubuntu/"

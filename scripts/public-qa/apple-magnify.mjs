@@ -30,17 +30,14 @@ function connect(path) {
       body: JSON.stringify(data),
     });
     if (!response.ok) throw Error("Native measurement channel closed");
-    const code = await response.blob();
-    if (!code.size || !(await code.text()).trim()) return;
+    // Avoid a second asynchronous blob navigation for every measurement,
+    // especially while WebKit is restoring the viewport after a pinch.
+    const code = await response.text();
+    if (!code.trim()) return;
     const script = document.createElement("script");
-    const url = URL.createObjectURL(new Blob([code], { type: "application/javascript" }));
-    script.onerror = () => {
-      URL.revokeObjectURL(url);
-      void report({ failure: "Safari failed to load measurement script" });
-    };
-    script.src = url;
-    script.onload = () => URL.revokeObjectURL(url);
+    script.textContent = code;
     document.head.appendChild(script);
+    script.remove();
   }
   window.__kovaZoomMeasure = async function (fn, args) {
     document.currentScript.remove();
@@ -191,7 +188,12 @@ export async function zoomBrowser(target, ui, open, fetchPage = fetch) {
       assert.equal((await read(true)).url, url);
       // Opening a URL through simctl can leave the loaded tab behind
       // the system UI. Foreground Safari before checking document focus.
-      if (!connected && target !== "Mac") await ui.activate();
+      if (
+        target !== "Mac" &&
+        (!connected ||
+          !(await evaluate(() => document.visibilityState === "visible" && document.hasFocus())))
+      )
+        await ui.activate();
       connected = true;
       await requireActivePreview(evaluate, url);
     },

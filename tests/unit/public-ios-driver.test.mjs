@@ -35,7 +35,7 @@ for (const target of ["iPhone", "iPad"]) {
         type: "pointer",
         id: "finger",
         parameters: { pointerType: "touch" },
-        actions: [move, { type: "pointerDown", button: 0 }, { type: "pause", duration: 90 }],
+        actions: [move],
       },
     ]);
     assert.deepEqual(commands[1][1].actions, [
@@ -43,7 +43,11 @@ for (const target of ["iPhone", "iPad"]) {
         type: "pointer",
         id: "finger",
         parameters: { pointerType: "touch" },
-        actions: [{ type: "pointerUp", button: 0 }],
+        actions: [
+          { type: "pointerDown", button: 0 },
+          { type: "pause", duration: 90 },
+          { type: "pointerUp", button: 0 },
+        ],
       },
     ]);
     assert.equal(commands[2][1], undefined);
@@ -116,4 +120,27 @@ test("a stalled touch release never replays the gesture or resets a dead session
   const steps = commands.flatMap(([, body]) => body.actions[0].actions);
   assert.equal(steps.filter((step) => step.type === "pointerDown").length, 1);
   assert.equal(steps.filter((step) => step.type === "pointerUp").length, 1);
+});
+
+test("Mac Safari verifies native email field activation with both trusted mouse events", async () => {
+  const point = { x: 200, y: 481, reachable: true, hit: "input" };
+  const events = ["pointerdown", "click"].map((type) => ({
+    type,
+    pointer: "mouse",
+    trusted: true,
+    onTarget: true,
+  }));
+  const responses = [null, point, point, null, events];
+  const { driver, commands } = await fixture("Mac", (cmd) => {
+    if (cmd === "POST /execute/sync") return Response.json({ value: responses.shift() });
+    if (cmd === "POST /element")
+      return Response.json({ value: { "element-6066-11e4-a52e-4f735466cecf": "email" } });
+  });
+  const receipt = await driver.clickField("#support-email");
+  assert.deepEqual(receipt.events, events);
+  assert.deepEqual(
+    commands.filter(([cmd]) => cmd.endsWith("/click")),
+    [["POST /element/email/click", {}]],
+  );
+  assert.equal(responses.length, 0);
 });

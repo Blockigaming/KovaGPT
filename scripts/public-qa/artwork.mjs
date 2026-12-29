@@ -1,6 +1,7 @@
 // Capture decoded source pixels separately from density-corrected CSS dimensions.
 export async function inspectArtwork() {
   const rows = [];
+  const sources = new Map();
   for (const img of document.querySelectorAll("img")) {
     if (!img.getClientRects().length) continue;
     if (img.loading === "lazy") img.loading = "eager";
@@ -15,16 +16,20 @@ export async function inspectArtwork() {
     const src = img.currentSrc || img.src;
     if (!img.naturalWidth || !img.naturalHeight) throw Error("Undecodable image: " + src);
     const url = new URL(src);
-    let probe = img;
+    let probe = sources.get(src) ?? img;
     // Safari can report the rendered dimensions for a CSS-sized image.
     // Decode the selected resource independently, including plain img tags.
-    if (typeof Image !== "undefined") {
+    if (typeof Image !== "undefined" && !sources.has(src)) {
       probe = new Image();
       await new Promise((resolve, reject) => {
         probe.onload = resolve;
         probe.onerror = () => reject(Error("Probe " + src));
         probe.src = src;
       });
+      // Wait for the detached image to finish decoding in Safari. Reuse
+      // only the probe, never the eight independent DOM geometry checks.
+      if (probe.decode) await probe.decode();
+      sources.set(src, probe);
       if (!probe.naturalWidth || !probe.naturalHeight)
         throw Error("Invalid source dimensions: " + src);
     }
@@ -89,7 +94,7 @@ export async function inspectArtwork() {
           "Missing, enlarged or misaligned Overview artwork " +
             subject +
             " " +
-            JSON.stringify({ bounds, rect }),
+            JSON.stringify({ path, width, height, bounds, rect, centerX, centerY }),
         );
     }
     rows.push({

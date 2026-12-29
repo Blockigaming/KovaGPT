@@ -54,12 +54,12 @@ export function verifyNativeAccount(evidence, route, config) {
   );
 }
 
-async function observe(driver, fn, arg) {
+async function observe(driver, fn, arg, accept = Boolean) {
   const deadline = Date.now() + 30000;
   do {
     try {
       const result = await driver.evaluate(fn, arg);
-      if (result) return result;
+      if (accept(result)) return result;
     } catch (error) {
       // A guest Send and a successful sign-in both replace the active document.
       if (
@@ -139,17 +139,28 @@ async function runCase(driver, state, profile, tier, resume, { theme, percent })
       document.querySelector(selector).scrollIntoView({ block: "center", behavior: "instant" }),
     send,
   );
+  // The composer can reflow as focus changes or a font finishes loading.
+  // Require consecutive hit tests before the only Send press.
+  let previous;
   const point = await observe(
     driver,
-    (selector) => {
-      const button = document.querySelector(selector);
+    (s) => {
+      const button = document.querySelector(s);
       const rect = button.getBoundingClientRect();
-      const x = Math.floor(rect.x + rect.width / 2),
-        y = Math.floor(rect.y + rect.height / 2);
-      if (!button.contains(document.elementFromPoint(x, y))) return null;
-      return { x, y };
+      const x = Math.floor(rect.x + rect.width / 2);
+      const y = Math.floor(rect.y + rect.height / 2);
+      return !button.disabled &&
+        document.fonts.status === "loaded" &&
+        button.contains(document.elementFromPoint(x, y))
+        ? { x, y }
+        : null;
     },
     send,
+    (box) => {
+      const stable = box && box.x === previous?.x && box.y === previous?.y;
+      previous = box;
+      return stable;
+    },
   );
   assert.deepEqual((await driver.evaluate(currentAudit)).requests, []);
   await driver.pressPoint(point);
