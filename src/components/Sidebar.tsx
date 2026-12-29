@@ -2093,7 +2093,7 @@ export function Sidebar({
         <div className="kova-sidebar-inner">
           <header className="kova-sidebar-header">
             <span className="kova-sidebar-brand flex items-center gap-2">
-              <NovaLogo decorative className="h-6 w-6" />
+              <NovaLogo decorative sidebar className="h-6 w-6" />
               KovaGPT
             </span>
             <div className="kova-sidebar-header-actions">

@@ -473,6 +473,14 @@ for (const theme of ["light", "dark"] as const)
         offline ? route.abort("internetdisconnected") : route.fallback(),
       );
       await context.setOffline(true);
+      const brand = page.locator(".kova-sidebar-brand:visible").first();
+      if (await brand.count()) {
+        await expect
+          .poll(() =>
+            brand.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth),
+          )
+          .toBeGreaterThan(0);
+      }
       const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
       const hint = page.getByRole("status").filter({ hasText: /^Offline/ });
       const tools = page.getByRole("group", { name: "Chat tools", exact: true });
