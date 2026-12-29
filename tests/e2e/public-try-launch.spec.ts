@@ -14,6 +14,17 @@ const levels = [
   { label: "Ultra", effort: "Max", reviews: 4 },
 ] as const;
 
+async function verifyModelDirectory(page: Page) {
+  const directory = page.locator('.models-public[data-reader="false"]');
+  await expect(directory.locator(".models-card")).toHaveCount(8);
+  await expect(directory.locator(".models-family:last-child")).toHaveAttribute(
+    "aria-label",
+    "Argon models",
+  );
+  await expect(directory.locator(".public-try-kova, textarea, .models-footnote")).toHaveCount(0);
+  await expect(directory).not.toContainText(/Try Argon|Model selection and response effort/i);
+}
+
 async function verifyBenchmarkGroup(page: Page) {
   const proof = page.locator(".model-evidence");
   const metrics = proof.getByRole("group", { name: "OpenAI benchmarks" }).getByRole("button");
@@ -149,7 +160,7 @@ for (const [width, height] of [
       await page.setViewportSize({ width, height });
       await page.goto("/modes");
       await waitForKovaHydration(page);
-      await expect(page.locator(".models-card")).toHaveCount(8);
+      await verifyModelDirectory(page);
       await page.locator(`.models-card [data-model-article="${model.id}"]`).click();
       await expect(page.locator(".models-reader")).toHaveAttribute("data-active-model", model.id);
       await expect(page.locator(".model-source")).toContainText("Powered by OpenAI");
@@ -316,7 +327,7 @@ for (const [width, height] of [
       await expect(slider).toHaveAttribute("aria-valuetext", "Lite");
       await expect(stops.first()).toHaveAttribute("aria-pressed", "true");
       await page.getByRole("link", { name: "All models" }).click();
-      await expect(page.locator(".models-card")).toHaveCount(8);
+      await verifyModelDirectory(page);
     });
 
     // Give direct links to each article an independent interaction test. A failed data view
@@ -460,6 +471,7 @@ for (const scenario of [
   { path: "/modes#kova-xenon-6.2", model: "kova-xenon-6.2", mode: "ultra", search: false },
   { path: "/modes#kova-xenon-6.1", model: "kova-xenon-6.1", mode: "ultra", search: false },
   { path: "/modes", model: "kova-argon-4.6", mode: "instant", search: false },
+  { path: "/features/reasoning", model: "kova-argon-4.6", mode: "instant", search: false },
   { path: "/features/search", model: "kova-argon-4.6", mode: "instant", search: true },
 ]) {
   test(`model selection reaches the real chat request boundary: ${scenario.path}`, async ({
@@ -480,34 +492,51 @@ for (const scenario of [
     );
     await page.goto(scenario.path);
     await waitForKovaHydration(page);
-    const article = scenario.path.startsWith("/modes#");
-    if (article) {
+    const directory = scenario.path === "/modes";
+    const fromModels = directory || scenario.path.startsWith("/modes#");
+    if (directory) {
+      await verifyModelDirectory(page);
+    } else if (fromModels) {
       await expect(page.locator(".models-reader .public-try-composer")).toHaveCount(0);
       await page
         .locator(".models-effort-labels")
         .getByRole("button", { name: "Ultra", exact: true })
         .click();
       await expect(page.locator(".models-selection strong")).toHaveText("Ultra");
+    }
+    if (fromModels) {
       expect(requests).toHaveLength(0);
-      // The articles are read-only. Exercise the same Xenon request through the actual chat picker.
-      await page.goto("/");
+      // The directory and articles are read-only. Send through the actual chat picker.
+      if (directory) await page.locator('.models-crumb a[href="/"]').click();
+      else await page.goto("/");
       await waitForKovaHydration(page);
       await page.getByTestId("model-selector-trigger").click();
       const picker = page.getByRole("dialog", { name: "Select model", exact: true });
       await picker.getByRole("button", { name: "Select model", exact: true }).click();
       await picker.getByTestId("consumer-model-" + scenario.model).click();
       const slider = picker.getByRole("slider", { name: "Response effort" });
-      await slider.press("End");
-      await expect(slider).toHaveAttribute("aria-valuetext", "Ultra");
+      await slider.press(directory ? "Home" : "End");
+      await expect(slider).toHaveAttribute("aria-valuetext", directory ? "Lite" : "Ultra");
       await slider.press("Escape");
+    } else if (scenario.path === "/features/reasoning") {
+      // Keep the ordinary non-search public composer handoff covered on Thinking.
+      await page
+        .getByRole("group", { name: "Response effort" })
+        .getByRole("button", { name: "Lite", exact: true })
+        .click();
+      await expect(page.locator("[data-try-selection]")).toHaveAttribute(
+        "aria-label",
+        "Argon 4.6 Lite",
+      );
+      expect(requests).toHaveLength(0);
     }
     const prompt = "A public composer launch test & a question?";
-    const box = article
+    const box = fromModels
       ? page.getByRole("textbox", { name: "Message KovaGPT", exact: true })
       : page.locator(".public-try-composer textarea");
     await box.fill(prompt);
     const send = page.getByRole("button", {
-      name: article ? "Send message" : "Send prompt to KovaGPT",
+      name: fromModels ? "Send message" : "Send prompt to KovaGPT",
       exact: true,
     });
     await expect(send).toBeEnabled();

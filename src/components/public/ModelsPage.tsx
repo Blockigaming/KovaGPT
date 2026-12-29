@@ -24,7 +24,6 @@ import { StoryFigure } from "./CinemaCharts";
 import { StoryRail, StorySignature, StorySequence, StoryResult, StoryClose } from "./ModelStory";
 import "./models-page.css";
 import "./model-films.css";
-import { PublicTryKova } from "./PublicTryKova";
 import "./model-chapters.css";
 
 const CONFIGURATIONS = CAPABILITY_REGISTRY.modesByTier.pro;
@@ -654,11 +653,6 @@ export function ModelsPage() {
                 </div>
               </section>
             ))}
-            <PublicTryKova />
-            <p className="models-footnote">
-              Model selection and response effort are separate. Plan access and service availability
-              apply. <Link to="/pricing">Compare plans</Link>
-            </p>
           </>
         ) : (
           <article key={selected.id} className="models-reader" data-active-model={selected.id}>

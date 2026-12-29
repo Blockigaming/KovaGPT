@@ -245,6 +245,12 @@ for (const theme of ["light", "dark"] as const) {
     "public hover and support for interactive model articles in " + theme,
     async ({ page }, info) => {
       await openPublicPage(page, theme, info.project.use.baseURL, "/modes");
+      const directory = page.locator('.models-public[data-reader="false"]');
+      await expect(directory.locator(".models-card")).toHaveCount(CONSUMER_MODELS.length);
+      await expect(directory.locator(".public-try-kova, textarea, .models-footnote")).toHaveCount(
+        0,
+      );
+      await expect(directory).not.toContainText(/Try Argon|Model selection and response effort/i);
       const reader = page.locator(".models-reader");
       const viewport = page.viewportSize()!;
       const mouse = await page.evaluate(
