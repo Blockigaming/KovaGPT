@@ -246,6 +246,7 @@ function jump(el: Element | null, block: ScrollLogicalPosition = "start") {
 
 export function StoryRail({ id, children }: { id: ConsumerModelId; children: ReactNode }) {
   const nav = useRef<HTMLElement>(null);
+  const [paused, setPaused] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [end, setEnd] = useState(false);
   const [chapter, setChapter] = useState(0);
@@ -289,9 +290,7 @@ export function StoryRail({ id, children }: { id: ConsumerModelId; children: Rea
       { rootMargin: "0px 0px -5% 0px" },
     );
     root
-      .querySelectorAll(
-        "[data-reveal], .story-row, .story-plans>div, .models-config-content, .public-try-kova",
-      )
+      .querySelectorAll("[data-reveal], .story-row, .story-plans>div, .models-config-content")
       .forEach((e) => reveal.observe(e));
     position();
     window.addEventListener("scroll", schedule, { passive: true });
@@ -350,7 +349,7 @@ export function StoryRail({ id, children }: { id: ConsumerModelId; children: Rea
     <nav className="film-rail" aria-label="Story controls" ref={nav}>
       {children}
       <div className="film-chapters">
-        {["Overview", "In practice", "Data", "Takeaway", "Try", "More"].map((label, i) => (
+        {["Overview", "In practice", "Data", "Takeaway", "Settings", "More"].map((label, i) => (
           <button
             key={label}
             type="button"
@@ -364,6 +363,20 @@ export function StoryRail({ id, children }: { id: ConsumerModelId; children: Rea
         ))}
       </div>
       <span className="film-name">{films[id].chapter}</span>
+      <button
+        type="button"
+        className="motion-control"
+        aria-label={paused ? "Resume scene motion" : "Pause scene motion"}
+        title={paused ? "Resume scene motion" : "Pause scene motion"}
+        onClick={() => {
+          nav.current?.closest("article")?.toggleAttribute("data-still", !paused);
+          setPaused(!paused);
+        }}
+      >
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d={paused ? "M4 2L14 8L4 14Z" : "M3 2H6V14H3ZM10 2H13V14H10Z"} />
+        </svg>
+      </button>
       <button
         className="film-toggle"
         type="button"

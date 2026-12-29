@@ -274,6 +274,8 @@ for (const theme of ["light", "dark"] as const) {
           // At extreme zoom, the sticky navigation can occupy the viewport center.
           await chart.press("Enter");
         } else if (info.project.use.hasTouch) {
+          // Wait for the viewport update after the chapter jump before WebKit sends touch input.
+          await expect(chart).toBeInViewport();
           await chart.tap();
         } else {
           if (mouse) await chart.hover();

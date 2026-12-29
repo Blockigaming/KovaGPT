@@ -665,7 +665,7 @@ export function ModelsPage() {
                       });
                     }}
                   >
-                    Try {selected.label.replace(/^Kova /, "")}
+                    Explore settings
                   </button>
                   <button
                     className="film-config-link"
@@ -737,10 +737,7 @@ export function ModelsPage() {
                 <div className="models-config-header">
                   <StorySignature id={selected.id} effort={effort} />
                   <h2>Choose response effort</h2>
-                  <p>
-                    Pick a level to change the example. Use the plus button below to put it in the
-                    message box.
-                  </p>
+                  <p>Pick a level to change the example.</p>
                 </div>
                 <EffortSlider value={effort} onChange={setEffort} />
                 <div
@@ -767,18 +764,12 @@ export function ModelsPage() {
                       ))}
                     </ul>
                     <div className="models-example">
-                      <span>Try asking</span>
+                      <span>Example prompt</span>
                       <p>{article.examples[effort]}</p>
                     </div>
                   </div>
                 </div>
               </section>
-              <PublicTryKova
-                key={selected.id}
-                model={selected}
-                configuration={CONFIGURATIONS[effort]}
-                example={article.examples[effort]}
-              />
             </section>
             <StoryClose id={selected.id}>
               <section className="models-reader-next">

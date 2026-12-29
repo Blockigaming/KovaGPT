@@ -303,12 +303,15 @@ export function SceneArt({ id, shot }: { id: ConsumerModelId; shot: Shot }) {
       y = 0,
       dx = 0,
       dy = 0;
+    const article = host.closest("article");
+    const paused = () => article?.hasAttribute("data-still");
     function schedule() {
-      if (visible && !document.hidden && !raf) raf = requestAnimationFrame(paint);
+      if (visible && !document.hidden && !raf && (!paused() || !last))
+        raf = requestAnimationFrame(paint);
     }
     const paint = (now: number) => {
       raf = 0;
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || (paused() && last)) return;
       const still = media.matches;
       if (!still && now - last < 32) {
         schedule();
@@ -358,15 +361,19 @@ export function SceneArt({ id, shot }: { id: ConsumerModelId; shot: Shot }) {
     // Release the drawing surface on exit. Tablet WebKit shares a small canvas budget across stories.
     const release = () => {
       visible = false;
+      last = 0;
       cancelAnimationFrame(raf);
       raf = 0;
       el.width = el.height = 1;
     };
     const view = new IntersectionObserver((entries) => {
       visible = entries[entries.length - 1].isIntersecting;
+      el.parentElement?.toggleAttribute("data-visible", visible);
       if (!visible) return release();
       schedule();
     });
+    const motion = new MutationObserver(schedule);
+    if (article) motion.observe(article, { attributeFilter: ["data-still"] });
     view.observe(el);
     const size = new ResizeObserver(schedule);
     size.observe(el);
@@ -375,6 +382,7 @@ export function SceneArt({ id, shot }: { id: ConsumerModelId; shot: Shot }) {
     host.addEventListener("pointermove", point);
     host.addEventListener("pointerleave", reset);
     return () => {
+      motion.disconnect();
       view.disconnect();
       size.disconnect();
       release();
@@ -387,6 +395,10 @@ export function SceneArt({ id, shot }: { id: ConsumerModelId; shot: Shot }) {
   return (
     <div className="cinema-plate" aria-hidden="true">
       <img src={shots[id][shot]} alt="" loading={shot ? "lazy" : "eager"} decoding="async" />
+      <span
+        className="film-cut"
+        style={{ backgroundImage: 'url("' + shots[id][shot === 0 ? 2 : shot === 1 ? 0 : 1] + '")' }}
+      />
       <canvas className="film-art" ref={ref} />
     </div>
   );

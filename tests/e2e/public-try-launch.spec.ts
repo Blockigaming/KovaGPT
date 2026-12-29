@@ -6,12 +6,12 @@ import { CONSUMER_MODELS } from "../../src/lib/consumer-model-selection.mjs";
 
 // Keep these expectations independent of the policy used to render the page.
 const levels = [
-  { label: "Lite", effort: "low", reviews: 0 },
-  { label: "Medium", effort: "medium", reviews: 0 },
-  { label: "High", effort: "high", reviews: 1 },
-  { label: "Extra High", effort: "xhigh", reviews: 2 },
-  { label: "Max", effort: "max", reviews: 3 },
-  { label: "Ultra", effort: "max", reviews: 4 },
+  { label: "Lite", effort: "Low", reviews: 0 },
+  { label: "Medium", effort: "Medium", reviews: 0 },
+  { label: "High", effort: "High", reviews: 1 },
+  { label: "Extra High", effort: "Extra High", reviews: 2 },
+  { label: "Max", effort: "Max", reviews: 3 },
+  { label: "Ultra", effort: "Max", reviews: 4 },
 ] as const;
 
 for (const [width, height] of [
@@ -32,7 +32,23 @@ for (const [width, height] of [
       await expect(page.locator(".model-source")).toContainText("Powered by OpenAI");
       await expect(page.locator(".model-source code")).toHaveText(HOSTED_MODEL_MAP[model.id]);
       const action = page.locator(".models-jump");
-      const tryLabel = `Try ${model.label.replace(/^Kova /, "")}`;
+      const tryLabel = "Explore settings";
+      await expect(
+        page.locator(".models-reader .public-try-kova, .models-reader textarea"),
+      ).toHaveCount(0);
+      await expect(page.getByText("How we tested", { exact: true })).toHaveCount(
+        model.id.startsWith("kova-xenon-") ? 0 : 1,
+      );
+      await expect(page.locator(".models-reader-head .film-cut")).toHaveCount(1);
+      const pause = page.locator(".motion-control");
+      if (await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+        await expect(pause).toBeHidden();
+      } else {
+        await pause.click();
+        await expect(page.locator(".models-reader")).toHaveAttribute("data-still", "");
+        await pause.click();
+        await expect(page.locator(".models-reader[data-still]")).toHaveCount(0);
+      }
       await expect(action).toHaveAccessibleName(tryLabel);
       await expect(action).toHaveText(tryLabel);
       await expect(action.locator("svg, img")).toHaveCount(0);
@@ -116,7 +132,11 @@ for (const [width, height] of [
           String(reviews),
         ]);
         await expect(config.locator(".config-nodes button")).toHaveCount(reviews);
-        await expect(page.locator("[data-try-selection]")).toContainText(label);
+        await expect(page.locator(".models-selection strong")).toHaveText(label);
+        await expect(config.locator(".config-reason")).toHaveAttribute(
+          "data-api-effort",
+          effort === "Extra High" ? "xhigh" : effort.toLowerCase(),
+        );
         prompts.push(await example.innerText());
       }
       expect(new Set(prompts).size).toBe(levels.length);
@@ -153,7 +173,7 @@ for (const [width, height] of [
           "data-configuration",
           label,
         );
-        await expect(page.locator("[data-try-selection]")).toContainText(label);
+        await expect(page.locator(".models-selection strong")).toHaveText(label);
       }
       await slider.focus();
       await slider.press("Home");
@@ -168,9 +188,10 @@ for (const [width, height] of [
 for (const scenario of [
   { path: "/modes#kova-xenon-6.2", model: "kova-xenon-6.2", mode: "ultra", search: false },
   { path: "/modes#kova-xenon-6.1", model: "kova-xenon-6.1", mode: "ultra", search: false },
+  { path: "/modes", model: "kova-argon-4.6", mode: "instant", search: false },
   { path: "/features/search", model: "kova-argon-4.6", mode: "instant", search: true },
 ]) {
-  test(`public composer reaches the real chat request boundary: ${scenario.path}`, async ({
+  test(`model selection reaches the real chat request boundary: ${scenario.path}`, async ({
     page,
   }) => {
     await installAuthenticatedFixture(page, { tier: "pro", preserveStorageOnReload: true });
@@ -188,15 +209,36 @@ for (const scenario of [
     );
     await page.goto(scenario.path);
     await waitForKovaHydration(page);
-    if (!scenario.search) {
+    const article = scenario.path.startsWith("/modes#");
+    if (article) {
+      await expect(page.locator(".models-reader .public-try-composer")).toHaveCount(0);
       await page
         .locator(".models-effort-labels")
         .getByRole("button", { name: "Ultra", exact: true })
         .click();
+      await expect(page.locator(".models-selection strong")).toHaveText("Ultra");
+      expect(requests).toHaveLength(0);
+      // The articles are read-only. Exercise the same Xenon request through the actual chat picker.
+      await page.goto("/");
+      await waitForKovaHydration(page);
+      await page.getByTestId("model-selector-trigger").click();
+      const picker = page.getByRole("dialog", { name: "Select model", exact: true });
+      await picker.getByRole("button", { name: "Select model", exact: true }).click();
+      await picker.getByTestId("consumer-model-" + scenario.model).click();
+      const slider = picker.getByRole("slider", { name: "Response effort" });
+      await slider.press("End");
+      await expect(slider).toHaveAttribute("aria-valuetext", "Ultra");
+      await slider.press("Escape");
     }
     const prompt = "A public composer launch test & a question?";
-    await page.locator(".public-try-composer textarea").fill(prompt);
-    const send = page.getByRole("button", { name: "Send prompt to KovaGPT" });
+    const box = article
+      ? page.getByRole("textbox", { name: "Message KovaGPT", exact: true })
+      : page.locator(".public-try-composer textarea");
+    await box.fill(prompt);
+    const send = page.getByRole("button", {
+      name: article ? "Send message" : "Send prompt to KovaGPT",
+      exact: true,
+    });
     await expect(send).toBeEnabled();
     await send.click();
     await expect.poll(() => requests.length, { timeout: 30_000 }).toBe(1);
@@ -221,7 +263,7 @@ test("featured Xenon article opens from the archive and jumps to configuration",
     "kova-xenon-6.2",
   );
   await expect(page.getByRole("heading", { name: "Trace a single packet" })).toBeVisible();
-  await page.getByRole("button", { name: "Try Xenon 6.2", exact: true }).click();
+  await page.getByRole("button", { name: "Explore settings", exact: true }).click();
   await expect(page.locator("#model-config")).toBeFocused();
 });
 

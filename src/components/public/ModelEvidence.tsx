@@ -179,15 +179,17 @@ export function ModelEvidencePanel({
             Lite used four fewer API calls for the same result. Ultra ran four reviews in parallel
             before answering.
           </p>
-          <details>
-            <summary>How we tested</summary>
-            <p>
-              On December 27, 2026 we ran one streaming request per mode. Token counts cover the
-              final call only and include reasoning in the output. Reviews use additional tokens.
-              This check verifies one answer and routing. It cannot establish speed, cost savings or
-              fewer errors versus the direct API.
-            </p>
-          </details>
+          {!model.id.startsWith("kova-xenon-") && (
+            <details>
+              <summary>How we tested</summary>
+              <p>
+                On December 27, 2026 we ran one streaming request per mode. Token counts cover the
+                final call only and include reasoning in the output. Reviews use additional tokens.
+                This check verifies one answer and routing. It cannot establish speed, cost savings
+                or fewer errors versus the direct API.
+              </p>
+            </details>
+          )}
         </div>
       </div>
     </section>

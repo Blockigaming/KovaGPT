@@ -90,6 +90,10 @@ const examples: Record<ConsumerModelId, Example> = {
     ],
   },
 };
+function effortLabel(value: string) {
+  return value === "xhigh" ? "Extra High" : value.charAt(0).toUpperCase() + value.slice(1);
+}
+
 const reviews = ["Approach", "Facts and arithmetic", "Exceptions", "Completeness"];
 function journeyLabel(n: number, parallel: boolean) {
   if (n === 0) return "Direct reply";
@@ -287,7 +291,9 @@ export function KovaConfiguration({
       </div>
       <div className="config-readout" aria-live="polite" aria-atomic="true">
         <div>
-          <span className="config-reason">{policy.effort}</span>
+          <span className="config-reason" data-api-effort={policy.effort}>
+            {effortLabel(policy.effort)}
+          </span>
           <small>OpenAI effort</small>
         </div>
         <div>
@@ -370,7 +376,7 @@ export function KovaConfiguration({
                         {p.label}
                       </button>
                     </th>
-                    <td>{p.effort}</td>
+                    <td>{effortLabel(p.effort)}</td>
                     <td>{p.reviews}</td>
                     <td>{format(p.outputTokens)}</td>
                   </tr>
