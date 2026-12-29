@@ -272,23 +272,30 @@ for (const theme of ["light", "dark"] as const) {
         // Verify the editorial palette independently from the photography, including at zoom.
         const editorial = await reader.evaluate((root) => {
           const styles = getComputedStyle(root);
+          const probe = document.createElement("span");
+          probe.style.fontFamily = "var(--chat-body-font, var(--font-ui))";
+          document.body.append(probe);
+          const chatFont = getComputedStyle(probe).fontFamily;
+          probe.remove();
           const items = Array.from(
             root.querySelectorAll(
-              ".film-intro h2, .story-legend button, .model-evidence h2, .evidence-number, .evidence-stat, .config-stop, .run-choice button",
+              ".openai-comparison h2, .openai-comparison td, .comparison-options button, .film-intro h2, .story-legend button, .model-evidence h2, .evidence-number, .evidence-stat, .config-stop, .run-choice button",
             ),
           );
           return {
+            chatFont,
             base: styles.getPropertyValue("--film-base").trim(),
             ink: styles.getPropertyValue("--film-ink").trim(),
             count: items.length,
             otherFonts: items
-              .filter((el) => !getComputedStyle(el).fontFamily.includes("Kova DM Sans"))
+              .filter((el) => getComputedStyle(el).fontFamily !== chatFont)
               .map((el) => el.className),
           };
         });
         expect(editorial.base).toBe(theme === "dark" ? "#191919" : "#fff");
         expect(editorial.ink).toBe(theme === "dark" ? "#f4f4f4" : "#161616");
-        expect(editorial.count).toBeGreaterThanOrEqual(12);
+        expect(editorial.chatFont).toContain("system-ui");
+        expect(editorial.count).toBeGreaterThanOrEqual(21);
         expect(editorial.otherFonts).toEqual([]);
         await expect(reader.locator(".film-beat")).toHaveCount(3);
         await expect(reader.locator(".film-final .film-signature")).toBeVisible();

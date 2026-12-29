@@ -202,6 +202,32 @@ function Specs({ api }: { api: string }) {
           Standard rates on Dec 29, 2026 for up to 272,000 input tokens. KovaGPT subscriptions are
           priced separately.
         </p>
+        <details className="prompt-rates">
+          <summary>Long prompts and cache writes</summary>
+          <p>
+            When input exceeds 272,000 tokens, OpenAI applies these rates to the entire request.
+          </p>
+          <table aria-label="Long context prices per million text tokens">
+            <tbody>
+              <tr>
+                <th scope="row">Input</th>
+                <td>${(Number(input) * 2).toFixed(2)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Output</th>
+                <td>${(Number(output) * 1.5).toFixed(2)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            For requests at or below that threshold, writing a million tokens to the cache costs $
+            {Number((Number(input) * 1.25).toFixed(3)).toLocaleString("en-US", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 3,
+            })}{" "}
+            at the standard rate.
+          </p>
+        </details>
       </div>
     </>
   );

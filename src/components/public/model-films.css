@@ -65,7 +65,7 @@
   --film-ink: #f4f4f4;
 }
 
-/* Photographs keep their own art direction. Editorial copy and graphs use the archive face. */
+/* Photographs keep their own art direction. Editorial copy, figures and controls follow the chat interface. */
 .models-public
   .models-reader
   :is(
@@ -75,14 +75,15 @@
     .film-script,
     .film-evidence,
     .model-evidence,
+    .openai-comparison,
     .film-workshop,
     .models-reader-next,
     .models-footnote
   ) {
-  --font-ui: "Kova DM Sans", Arial, sans-serif;
+  --font-ui: var(--chat-body-font, system-ui, sans-serif);
   --film-font: var(--font-ui);
   --display: var(--font-ui);
-  --space: -0.045em;
+  --space: -0.022em;
   --letter: normal;
   --weight: 500;
   --foreground: var(--film-ink);
@@ -93,6 +94,7 @@
   --model-outline: var(--film-dim);
   --model-surface: var(--film-surface);
   font-family: var(--film-font);
+  font-kerning: normal;
   font-synthesis: none;
 }
 .models-public
@@ -102,6 +104,7 @@
     .film-actions,
     .film-workshop,
     .model-evidence,
+    .openai-comparison,
     .film-evidence,
     .film-script,
     .models-footnote
@@ -200,10 +203,7 @@
 }
 .models-reader .film-kicker,
 .models-reader .film-visual span {
-  font:
-    500 clamp(13px, 1vw, 16px)/1.4 var(--film-font),
-    Menlo,
-    monospace;
+  font: 500 clamp(13px, 1vw, 16px)/1.4 var(--film-font);
   text-transform: none;
   letter-spacing: 0.015em;
   margin: 0 0 25px;

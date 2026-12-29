@@ -41,7 +41,7 @@
   font-size: clamp(31px, 4.25vw, 72px);
   font-weight: 500;
   line-height: 1.045;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.025em;
   text-wrap: balance;
   max-width: 21ch;
   color: inherit;
@@ -331,7 +331,7 @@
 .models-reader .cc-chart[data-chart="tide"] .story-row strong {
   font-size: clamp(17px, 1.6vw, 26px);
   text-align: left;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.025em;
 }
 .cc-chart[data-chart="track"] .cc-values,
 .cc-chart[data-chart="track"] .cc-visual {
@@ -390,7 +390,7 @@
   }
   .models-reader .cc-chart[data-chart] h3 {
     font-size: clamp(25px, 7.15vw, 38px);
-    letter-spacing: -0.051em;
+    letter-spacing: -0.025em;
     max-width: none;
   }
   .models-reader .cc-chart .story-legend {
@@ -545,7 +545,7 @@
 .cc-chart[data-chart="tide"] h3,
 .cc-chart[data-chart="citrus"] h3 {
   font-family: var(--display);
-  letter-spacing: -0.045em;
+  letter-spacing: -0.025em;
 }
 @media (prefers-reduced-motion: no-preference) {
   .cc-chart .cc-layer,

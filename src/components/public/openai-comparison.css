@@ -1,0 +1,265 @@
+.models-reader .openai-comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
+  align-items: start;
+  column-gap: 8vw;
+  row-gap: clamp(28px, 4vw, 66px);
+  margin: 0 var(--edge);
+  padding: clamp(76px, 12svh, 150px) 0 30px;
+  border-bottom: 1px solid var(--film-dim);
+  background: var(--film-base);
+  color: var(--film-ink);
+  scroll-margin-block-start: var(--film-offset);
+  font-size: clamp(16px, 1.18vw, 21px);
+  line-height: 1.5;
+}
+.openai-comparison .comparison-copy p {
+  margin: 0;
+  text-wrap: pretty;
+}
+.openai-comparison .comparison-byline {
+  color: var(--film-muted);
+  font-size: 0.91em;
+}
+.models-reader .openai-comparison h2 {
+  font: 500 clamp(34px, 3.65vw, 66px)/1.1 var(--film-font);
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+  margin: 0.63em 0 0.5em;
+}
+.comparison-figure {
+  min-width: 0;
+}
+.comparison-options {
+  display: flex;
+  gap: 1.5em;
+  margin-bottom: 0.85em;
+}
+.models-reader .comparison-options button {
+  padding: 0;
+  min-height: 44px;
+  position: relative;
+  cursor: pointer;
+  color: var(--film-muted);
+  background: none;
+  border: none;
+  border-radius: 0;
+  font: 500 1em/1.25 var(--film-font);
+}
+.comparison-options button:after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.models-reader .comparison-options button:is([aria-pressed="true"], :hover, :focus-visible) {
+  color: var(--film-ink);
+}
+.comparison-options button[aria-pressed="true"]:after {
+  transform: scaleX(1);
+}
+.openai-comparison table,
+.prompt-rates table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: inherit;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.openai-comparison table {
+  table-layout: fixed;
+}
+.openai-comparison :is(td, th),
+.models-reader .prompt-rates :is(th, td) {
+  font-weight: 400;
+  text-align: right;
+  padding: 0.9em 0 0.9em 1em;
+  border: 0;
+  border-bottom: 1px solid var(--film-dim);
+  line-height: 1.4;
+}
+.openai-comparison :is(tbody tr:last-child) :is(th, td) {
+  border-bottom: 0;
+}
+.openai-comparison th:first-child,
+.models-reader .prompt-rates th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.openai-comparison th:first-child {
+  width: 43%;
+  text-wrap: pretty;
+}
+.openai-comparison thead th {
+  color: var(--film-muted);
+  font-size: 0.9em;
+  padding-top: 0.4em;
+}
+.openai-comparison td {
+  font-weight: 550;
+  white-space: nowrap;
+}
+.openai-comparison td span {
+  margin-top: 0.45em;
+  background: var(--film-dim);
+  height: 4px;
+  display: block;
+}
+.openai-comparison td i {
+  display: block;
+  background: var(--film-axis);
+  height: 100%;
+  transform-origin: left;
+}
+.openai-comparison td:last-child i {
+  background: var(--film-ink);
+}
+.openai-comparison tbody tr:hover {
+  background: var(--film-surface);
+}
+.models-reader .comparison-caption {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  font-size: 0.87em;
+  color: var(--film-muted);
+}
+.comparison-caption a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: var(--film-ink);
+}
+.openai-comparison :is(button, a):focus-visible,
+.prompt-rates summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+.prompt-rates {
+  margin-top: 1em;
+  font-size: 0.9em;
+}
+.prompt-rates summary {
+  min-height: 44px;
+  cursor: pointer;
+  padding-block: 12px;
+  font-weight: 500;
+}
+.models-reader .prompt-rates p {
+  font: inherit;
+  color: var(--film-muted);
+  margin: 0.5em 0;
+}
+.prompt-rates table {
+  margin-block: 1em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .comparison-options button:after {
+    transition: transform 0.25s ease;
+  }
+  .openai-comparison[data-lit] td i {
+    animation: comparison-reveal 0.9s cubic-bezier(0.18, 0.65, 0.2, 1) backwards;
+  }
+  @keyframes comparison-reveal {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+}
+@media (max-width: 1040px) {
+  .models-reader .openai-comparison {
+    column-gap: 4vw;
+    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+  }
+  .openai-comparison table {
+    font-size: 14px;
+  }
+}
+@media (max-width: 800px) {
+  .models-reader .openai-comparison {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 16px;
+    padding: 52px 0 12px;
+  }
+  .models-reader .openai-comparison h2 {
+    font-size: clamp(28px, 7vw, 38px);
+    margin: 0.48em 0;
+  }
+  .openai-comparison .comparison-byline {
+    font-size: 14px;
+  }
+  .comparison-options {
+    font-size: 15px;
+    margin-bottom: 10px;
+  }
+  .openai-comparison :is(td, th) {
+    padding: 0.74em 0 0.74em 0.55em;
+  }
+  .openai-comparison th:first-child {
+    width: 42%;
+  }
+  .models-reader .comparison-caption {
+    font-size: 13px;
+    gap: 0;
+  }
+}
+@media (max-width: 374px) {
+  .openai-comparison table {
+    font-size: 13px;
+  }
+  .openai-comparison th:first-child {
+    width: 39%;
+  }
+}
+@media (max-width: 310px) {
+  .openai-comparison table {
+    table-layout: auto;
+  }
+  .openai-comparison tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 12px;
+  }
+  .openai-comparison th:first-child {
+    grid-column: 1/-1;
+    width: auto;
+    border: 0;
+    padding-bottom: 0;
+  }
+  .openai-comparison :is(td, th) {
+    padding-left: 0;
+  }
+}
+@media (forced-colors: active) {
+  .openai-comparison td i {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .openai-comparison td:last-child i {
+    background: Highlight;
+  }
+  .comparison-options button[aria-pressed="true"] {
+    text-decoration: underline;
+  }
+}
+
+.comparison-variants {
+  display: grid;
+}
+.comparison-variants p {
+  grid-area: 1/1;
+}
+.comparison-variants p[aria-hidden="true"] {
+  visibility: hidden;
+}

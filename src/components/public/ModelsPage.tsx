@@ -17,6 +17,7 @@ import {
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
 import { HOSTED_MODEL_MAP } from "@/lib/kova-foundation-models.mjs";
 import { KovaConfiguration, ModelEvidence } from "./KovaConfiguration";
+import { OpenAIComparison } from "./OpenAIComparison";
 import { SceneArt } from "./ModelScenes";
 import { posters } from "./OpeningPosters";
 import { StoryFigure } from "./CinemaCharts";
@@ -685,6 +686,7 @@ export function ModelsPage() {
                 <Foundation id={selected.id} />
               </div>
             </header>
+            <OpenAIComparison model={selected} />
             <div className="film-actions">
               <button
                 className="models-jump"

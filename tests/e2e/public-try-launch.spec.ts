@@ -328,6 +328,45 @@ for (const [width, height] of [
       await page.goto("/modes#" + model.id);
       await waitForKovaHydration(page);
       await expect(page.locator(".models-reader")).toHaveAttribute("data-active-model", model.id);
+      const comparison = page.locator(".openai-comparison");
+      await expect(comparison).toHaveAttribute("data-foundation", HOSTED_MODEL_MAP[model.id]);
+      const series = comparison
+        .getByRole("group", { name: "Compare OpenAI results" })
+        .getByRole("button");
+      const prices = comparison.locator("tbody td");
+      const astra = model.id === "kova-xenon-6.2";
+      await expect(series).toHaveText(
+        astra ? ["Terminal tasks", "Research"] : ["Score", "Cost per task"],
+      );
+      const original = await prices.allTextContents();
+      expect(original.length).toBeGreaterThanOrEqual(6);
+      if (astra)
+        expect(original).toEqual([
+          "49.7%",
+          "$0.68",
+          "62.4%",
+          "$1.31",
+          "65.5%",
+          "$2.10",
+          "64.8%",
+          "$2.72",
+          "67.3%",
+          "$4.40",
+        ]);
+      else expect(original.every((x) => x.endsWith("%"))).toBe(true);
+      await series
+        .last()
+        .evaluate((el) => el.scrollIntoView({ behavior: "instant", block: "center" }));
+      await series.last().click();
+      await expect(series.last()).toHaveAttribute("aria-pressed", "true");
+      if (astra) await expect(prices).toHaveText(["67.3%", "78.5%", "60.8%", "76.5%"]);
+      else await expect(prices).toHaveText(original.map(() => /^\$\d+\.\d{2,5}$/));
+      await expect(comparison.getByRole("link")).toHaveAttribute(
+        "href",
+        /^https:\/\/openai\.com\/index\/[a-z0-9-]+\/$/,
+      );
+      await series.first().click();
+      await expect(prices).toHaveText(original);
       const proof = page.locator(".model-evidence");
       await expect(proof).toHaveAttribute("data-foundation", HOSTED_MODEL_MAP[model.id]);
       const projector = proof.locator(".evidence-projector");
@@ -402,6 +441,15 @@ for (const [width, height] of [
         "href",
         "https://developers.openai.com/api/docs/models/" + HOSTED_MODEL_MAP[model.id],
       );
+      const rates = proof.locator(".prompt-rates");
+      await rates.locator("summary").click();
+      const dollars = await proof.locator(".evidence-rates dd").allTextContents();
+      await expect(rates.locator("td")).toHaveText([
+        "$" + (Number(dollars[0].slice(1)) * 2).toFixed(2),
+        "$" + (Number(dollars[2].slice(1)) * 1.5).toFixed(2),
+      ]);
+      await rates.locator("summary").click();
+      await expect(rates.locator("table")).toBeHidden();
       await selectData("Highlights");
       await expect(proof.locator(".evidence-stat span")).toHaveText(highlights);
     });

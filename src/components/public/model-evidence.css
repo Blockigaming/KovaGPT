@@ -45,7 +45,7 @@
 }
 .models-reader .model-evidence h2 {
   font: 510 clamp(32px, 3.5vw, 62px)/1.1 var(--film-font);
-  letter-spacing: -0.047em;
+  letter-spacing: -0.025em;
   margin: 0;
   color: inherit;
 }
@@ -108,15 +108,15 @@
   pointer-events: none;
 }
 .model-evidence .evidence-number {
-  font: 470 clamp(90px, 10.9vw, 188px)/1 var(--film-font);
-  letter-spacing: -0.05em;
+  font: 470 clamp(78px, 10vw, 164px)/1 var(--film-font);
+  letter-spacing: -0.033em;
   white-space: nowrap;
   margin: 0 0 0.21em -0.05em;
   font-variant-numeric: proportional-nums;
 }
 .evidence-number span {
   font-size: 0.44em;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.02em;
   vertical-align: top;
   line-height: 1.58;
   margin-left: 0.08em;
@@ -407,7 +407,7 @@
     gap: 0 7px;
   }
   .models-reader .model-evidence .evidence-tabs button {
-    font-size: clamp(13px, 3.6vw, 16px);
+    font-size: clamp(13px, 3.45vw, 16px);
   }
   .evidence-body {
     margin: 24px 0 14px;
