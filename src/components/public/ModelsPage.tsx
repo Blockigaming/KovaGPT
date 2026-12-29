@@ -621,7 +621,7 @@ export function ModelsPage() {
           </>
         ) : (
           <article key={selected.id} className="models-reader" data-active-model={selected.id}>
-            <StoryRail id={selected.id}>
+            <StoryRail>
               <a href="/modes" className="models-back" onClick={(event) => follow(event, null)}>
                 All models
               </a>
@@ -629,14 +629,6 @@ export function ModelsPage() {
             <header className="models-reader-head" data-film-chapter="">
               <SceneArt id={selected.id} shot={0} />
               <div className="film-title">
-                <p className="film-kicker">
-                  KovaGPT &nbsp; / &nbsp;{" "}
-                  {selected.role === "PREMIUM_REASONING"
-                    ? "Reasoning"
-                    : selected.role === "ADVANCED_REASONING"
-                      ? "Analysis"
-                      : "Everyday"}
-                </p>
                 <h1 ref={headingRef} tabIndex={-1}>
                   <span className="story-hidden">Kova </span>
                   {selected.label
@@ -651,40 +643,40 @@ export function ModelsPage() {
                 </h1>
                 <p className="models-reader-summary">{article.summary}</p>
                 <Foundation id={selected.id} />
-                <div className="film-actions">
-                  <button
-                    className="models-jump"
-                    type="button"
-                    onClick={() => {
-                      const el = document.getElementById("model-config");
-                      el?.focus({ preventScroll: true });
-                      el?.scrollIntoView({
-                        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                          ? "instant"
-                          : "smooth",
-                      });
-                    }}
-                  >
-                    Explore settings
-                  </button>
-                  <button
-                    className="film-config-link"
-                    type="button"
-                    onClick={() => {
-                      const panel = document.getElementById("kova-setup");
-                      panel?.focus({ preventScroll: true });
-                      panel?.scrollIntoView({
-                        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                          ? "instant"
-                          : "smooth",
-                      });
-                    }}
-                  >
-                    What Kova adds
-                  </button>
-                </div>
               </div>
             </header>
+            <div className="film-actions">
+              <button
+                className="models-jump"
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById("model-config");
+                  el?.focus({ preventScroll: true });
+                  el?.scrollIntoView({
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                      ? "instant"
+                      : "smooth",
+                  });
+                }}
+              >
+                Explore settings
+              </button>
+              <button
+                className="film-config-link"
+                type="button"
+                onClick={() => {
+                  const panel = document.getElementById("kova-setup");
+                  panel?.focus({ preventScroll: true });
+                  panel?.scrollIntoView({
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                      ? "instant"
+                      : "smooth",
+                  });
+                }}
+              >
+                What Kova adds
+              </button>
+            </div>
             <ModelEvidence model={selected} />
             <StorySequence id={selected.id} title={article.title} intro={article.intro} />
             <StoryResult id={selected.id} question={STORIES[selected.id].question}>
@@ -789,9 +781,13 @@ export function ModelsPage() {
                 </div>
               </section>
               <p className="models-footnote">
-                The scenario and figures are illustrative. Images were generated for this article.
-                All six effort levels are shown for exploration. Access depends on your plan and
-                service availability. <Link to="/pricing">Compare plans</Link>
+                The scenario and figures are illustrative. Opening photography by{" "}
+                {selected.id === "kova-xenon-6.2"
+                  ? "NASA Johnson Space Center"
+                  : "photographers on Unsplash"}
+                . Interior illustrations are AI-generated. All six effort levels are shown for
+                exploration. Access depends on your plan and service availability.{" "}
+                <Link to="/pricing">Compare plans</Link>
               </p>
             </StoryClose>
           </article>

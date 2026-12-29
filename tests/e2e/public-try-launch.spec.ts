@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { installAuthenticatedFixture } from "./authenticated-fixture";
 import { waitForKovaHydration } from "./hydration";
 import { HOSTED_MODEL_MAP } from "../../src/lib/kova-foundation-models.mjs";
@@ -13,6 +13,48 @@ const levels = [
   { label: "Max", effort: "Max", reviews: 3 },
   { label: "Ultra", effort: "Max", reviews: 4 },
 ] as const;
+
+async function verifyArticleOpening(page: Page) {
+  const nav = page.getByRole("navigation", { name: "Article navigation", exact: true });
+  const back = nav.getByRole("link", { name: "All models", exact: true });
+  const opening = page.locator(".models-reader-head");
+  await expect(back).toHaveAttribute("href", "/modes");
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await expect(
+    page.locator(".models-reader .film-toggle, .models-reader .motion-control"),
+  ).toHaveCount(0);
+  await expect(
+    nav.getByRole("button", { name: /^(play story|pause|replay|(?:pause|resume) scene motion)$/i }),
+  ).toHaveCount(0);
+  await expect(opening.locator("h1")).toBeInViewport();
+  await expect
+    .poll(() =>
+      opening
+        .locator(".cinema-plate img")
+        .evaluate(
+          (node: HTMLImageElement) =>
+            node.complete && node.naturalWidth > 0 && node.naturalHeight > 0,
+        ),
+    )
+    .toBe(true);
+  // The link overlays the picture near its left edge, without a separate toolbar row.
+  const link = (await back.boundingBox())!;
+  const cover = (await opening.boundingBox())!;
+  expect(link.x).toBeGreaterThanOrEqual(cover.x);
+  expect(link.x - cover.x).toBeLessThan(Math.max(15, cover.width * 0.03));
+  expect(link.y).toBeGreaterThanOrEqual(cover.y - 1);
+  expect(link.y + link.height).toBeLessThanOrEqual(cover.y + cover.height);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(1);
+  // Time-based artwork may advance without moving the reader down the page.
+  const drift = await page.evaluate(async () => {
+    const start = window.scrollY;
+    for (let i = 0; i < 5; i++) await new Promise<number>(requestAnimationFrame);
+    return Math.abs(window.scrollY - start);
+  });
+  expect(drift).toBeLessThanOrEqual(1);
+}
 
 for (const [width, height] of [
   [1440, 900],
@@ -39,21 +81,8 @@ for (const [width, height] of [
       await expect(page.getByText("How we tested", { exact: true })).toHaveCount(
         model.id.startsWith("kova-xenon-") ? 0 : 1,
       );
-      await expect(page.locator(".models-reader-head canvas")).toHaveCount(1);
-      await expect(page.locator(".models-reader-head img")).toHaveAttribute(
-        "src",
-        /^data:image\/webp/,
-      );
+      await verifyArticleOpening(page);
       await expect(page.locator(".film-cut")).toHaveCount(2);
-      const pause = page.locator(".motion-control");
-      if (await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) {
-        await expect(pause).toBeHidden();
-      } else {
-        await pause.click();
-        await expect(page.locator(".models-reader")).toHaveAttribute("data-still", "");
-        await pause.click();
-        await expect(page.locator(".models-reader[data-still]")).toHaveCount(0);
-      }
       await expect(action).toHaveAccessibleName(tryLabel);
       await expect(action).toHaveText(tryLabel);
       await expect(action.locator("svg, img")).toHaveCount(0);
@@ -278,22 +307,14 @@ for (const [width, height] of [
   [390, 844],
 ]) {
   for (const colorScheme of ["dark", "light"] as const) {
-    test(`model playback, manual scenes and ending at ${width}px in ${colorScheme}`, async ({
+    test(`model opening, manual scenes and ending at ${width}px in ${colorScheme}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
       await page.goto("/modes#kova-xenon-6.2");
       await waitForKovaHydration(page);
-      const rail = page.getByRole("navigation", { name: "Story controls" });
-      const player = rail.locator(".film-toggle");
-      await expect(player).toHaveText("Play story");
-      const origin = await page.evaluate(() => window.scrollY);
-      await player.click();
-      await expect(player).toHaveText("Pause");
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(origin + 5);
-      await page.keyboard.press("Escape");
-      await expect(player).toHaveText("Play story");
+      await verifyArticleOpening(page);
       const scenes = page.getByRole("group", { name: "Story scenes" }).getByRole("button");
       await expect(scenes).toHaveCount(3);
       for (const index of [1, 2, 0]) {
@@ -301,6 +322,13 @@ for (const [width, height] of [
         await expect(scenes.nth(index)).toHaveAttribute("aria-pressed", "true");
         await expect(page.locator(".film-beat").nth(index)).toHaveAttribute("data-focus", "true");
         await expect(page.locator(".film-stage")).toBeInViewport();
+      }
+      if (width === 1440) {
+        const nav = page.getByRole("navigation", { name: "Article navigation", exact: true });
+        const data = nav.getByRole("button", { name: "Data", exact: true });
+        await data.click();
+        await expect(page.locator(".film-evidence")).toBeInViewport();
+        await expect(data).toHaveAttribute("aria-current", "step");
       }
       await page.getByRole("button", { name: "What Kova adds", exact: true }).click();
       await expect(page.locator("#kova-setup")).toBeFocused();

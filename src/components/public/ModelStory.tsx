@@ -244,11 +244,8 @@ function jump(el: Element | null, block: ScrollLogicalPosition = "start") {
   });
 }
 
-export function StoryRail({ id, children }: { id: ConsumerModelId; children: ReactNode }) {
+export function StoryRail({ children }: { children: ReactNode }) {
   const nav = useRef<HTMLElement>(null);
-  const [paused, setPaused] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [end, setEnd] = useState(false);
   const [chapter, setChapter] = useState(0);
   useEffect(() => {
     const rail = nav.current!;
@@ -258,13 +255,7 @@ export function StoryRail({ id, children }: { id: ConsumerModelId; children: Rea
     function position() {
       frame = 0;
       const bounds = root.getBoundingClientRect();
-      const progress = Math.max(
-        0,
-        Math.min(1, -bounds.top / Math.max(1, bounds.height - window.innerHeight)),
-      );
-      rail.style.setProperty("--film-progress", String(progress));
       rail.toggleAttribute("data-cover", bounds.top > -parts[0].clientHeight + rail.clientHeight);
-      setEnd(progress >= 0.999);
       let active = 0;
       parts.forEach((part, index) => {
         const rect = part.getBoundingClientRect();
@@ -304,50 +295,8 @@ export function StoryRail({ id, children }: { id: ConsumerModelId; children: Rea
       reveal.disconnect();
     };
   }, []);
-  useEffect(() => {
-    if (!playing) return;
-    const el = nav.current!.closest("article")!;
-    let y = window.scrollY,
-      prev = performance.now(),
-      frame = 0;
-    const pause = () => setPlaying(false);
-    const manual = (e: Event) => {
-      if (
-        e.target instanceof Element &&
-        e.target.closest(".film-toggle") &&
-        (e.type === "pointerdown" ||
-          e.type === "touchstart" ||
-          (e instanceof KeyboardEvent && (e.key === "Enter" || e.key === " ")))
-      )
-        return;
-      pause();
-    };
-    function advance(now: number) {
-      const remaining = el.getBoundingClientRect().bottom - innerHeight;
-      if (remaining <= 1 || document.hidden) {
-        pause();
-        return;
-      }
-      y += Math.min(
-        remaining,
-        (Math.min(65, now - prev) * Math.max(62, innerHeight * 0.112)) / 1000,
-      );
-      prev = now;
-      window.scrollTo({ top: y, behavior: "instant" });
-      frame = requestAnimationFrame(advance);
-    }
-    frame = requestAnimationFrame(advance);
-    const events = ["keydown", "pointerdown", "wheel", "touchstart", "hashchange", "blur"];
-    events.forEach((type) => window.addEventListener(type, manual, { passive: true }));
-    document.addEventListener("visibilitychange", pause);
-    return () => {
-      events.forEach((type) => window.removeEventListener(type, manual));
-      document.removeEventListener("visibilitychange", pause);
-      cancelAnimationFrame(frame);
-    };
-  }, [playing]);
   return (
-    <nav className="film-rail" aria-label="Story controls" ref={nav}>
+    <nav className="film-rail" aria-label="Article navigation" ref={nav}>
       {children}
       <div className="film-chapters">
         {["Overview", "In practice", "Data", "Takeaway", "Settings", "More"].map((label, i) => (
@@ -363,38 +312,6 @@ export function StoryRail({ id, children }: { id: ConsumerModelId; children: Rea
           </button>
         ))}
       </div>
-      <span className="film-name">{films[id].chapter}</span>
-      <button
-        type="button"
-        className="motion-control"
-        aria-label={paused ? "Resume scene motion" : "Pause scene motion"}
-        title={paused ? "Resume scene motion" : "Pause scene motion"}
-        onClick={() => {
-          nav.current?.closest("article")?.toggleAttribute("data-still", !paused);
-          setPaused(!paused);
-        }}
-      >
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <path d={paused ? "M4 2L14 8L4 14Z" : "M3 2H6V14H3ZM10 2H13V14H10Z"} />
-        </svg>
-      </button>
-      <button
-        className="film-toggle"
-        type="button"
-        onClick={() => {
-          if (end && !playing)
-            nav.current!.closest("article")!.scrollIntoView({ behavior: "instant" });
-          setPlaying(!playing);
-        }}
-      >
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d={playing ? "M3 2h4v12H3zM10 2h4v12h-4z" : "M3 1L14 8L3 15Z"}
-          />
-        </svg>
-        {playing ? "Pause" : end ? "Replay" : "Play story"}
-      </button>
     </nav>
   );
 }
