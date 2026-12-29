@@ -506,6 +506,7 @@ for (const theme of ["light", "dark"] as const) {
   }
 
   test(`${theme}: rotating an expanded draft preserves text, attachments, and dismissal`, async ({
+    browserName,
     page,
   }, info) => {
     const viewport = page.viewportSize()!;
@@ -514,9 +515,23 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
-    const draft = "An unsent draft that must survive rotation.\n".repeat(8);
-    await input.focus();
-    await input.fill(draft);
+    const line = "An unsent draft that must survive rotation.";
+    const draft = (line + "\n").repeat(8);
+    if (browserName === "firefox") {
+      // Firefox can deliver an empty input event for a bulk fill. Exercise
+      // the phone keyboard and verify each newline before rotating the draft.
+      await expect(input).toBeEnabled();
+      await input.tap();
+      await expect(input).toBeFocused();
+      for (let count = 1; count <= 8; count++) {
+        await page.keyboard.type(line);
+        await page.keyboard.press("Enter");
+        await expect(input).toHaveValue((line + "\n").repeat(count));
+      }
+    } else {
+      await input.focus();
+      await input.fill(draft);
+    }
     await expect(page.locator(".spec400-composer")).toHaveAttribute("data-long-draft", "true");
     await expect(input).toHaveValue(draft);
     await page.getByLabel("Choose files", { exact: true }).setInputFiles({
