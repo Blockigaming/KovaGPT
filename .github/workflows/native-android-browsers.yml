@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 45b4f44aa316ab474f8515f6a0af0fe839cc63a1
+          ref: 363e9874235d72e2d96cd45a45e067d32a39c040
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -89,6 +89,25 @@ jobs:
               clearInterval(ready);
               const state=()=>'?theme='+(document.documentElement.classList.contains('dark')?'dark':'light');
               request('/__ready'+state());
+              // Native accessibility sometimes exposes only the GeckoView container.
+              // Report visible hit targets, leaving every interaction to adb.
+              let last='';
+              setInterval(()=>{
+                if(document.hidden)return;
+                const points={};
+                const dialog=document.querySelector('[role="dialog"]');
+                for(const b of document.querySelectorAll('button')){
+                  const label=b.getAttribute('aria-label')||b.textContent.trim();
+                  if(!['Attach','Add from Library','Add photos & files','Close'].includes(label))continue;
+                  if(label==='Close'&&!dialog?.contains(b))continue;
+                  const r=b.getBoundingClientRect(), x=r.left+r.width/2,y=r.top+r.height/2;
+                  if(!b.disabled&&r.width&&r.height&&b.contains(document.elementFromPoint(x,y)))points[label]=[x,y];
+                }
+                const field=dialog?.querySelector('input[placeholder="Search Library"]');
+                const data=JSON.stringify({points,w:innerWidth,h:innerHeight,top:window.mozInnerScreenY,
+                  library:!!(field?.getBoundingClientRect().width&&dialog.innerText.includes('Add from Library'))});
+                if(data!==last){last=data;request('/__targets'+state()+'&data='+encodeURIComponent(data))}
+              },300);
               // Observe the actual page before Kova closes its menu. The OS can
               // re-position its own menu, so keep native captures independent.
               let menuFits=false;
@@ -122,6 +141,10 @@ jobs:
               const url=new URL(req.url,base);
               const path=url.pathname;
               if(url.origin!==base) return res.writeHead(403).end();
+              if(path==='/__targets'){
+                console.log(path,url.searchParams.get('theme'),JSON.stringify(JSON.parse(url.searchParams.get('data'))));
+                return res.end('ok');
+              }
               if(path==='/__health') return res.end('local');
               if(path==='/__ready'||path==='/__file-click'){
                 const args=[url.searchParams.get('theme')];
@@ -185,23 +208,66 @@ jobs:
               assert image.startswith(b'\x89PNG')
               pathlib.Path('shots',name+'.png').write_bytes(image)
           def nodes():
-              shell('uiautomator','dump','/sdcard/tree.xml')
+              for _ in range(3):
+                  shell('rm','-f','/sdcard/tree.xml')
+                  if 'dumped to' in shell('uiautomator','dump','/sdcard/tree.xml').lower(): break
+                  time.sleep(0.5)
+              else: raise ET.ParseError('No current Android accessibility tree')
               tree=ET.fromstring(run('exec-out','cat','/sdcard/tree.xml'))
               return [(e.get('text','') or e.get('content-desc',''), e) for e in tree.iter('node')]
           def touch(e):
               x,y,X,Y=map(int,re.findall(r'\d+',e.get('bounds')))
               shell('input','tap',(x+X)//2,(y+Y)//2)
+          import json
+          def observed():
+              marker='/__targets '+theme+' '
+              lines=server_log.read_bytes()[session_start:].decode(errors='replace').splitlines()
+              return next((json.loads(x[len(marker):]) for x in reversed(lines) if x.startswith(marker)),{})
+          def native_point(screen,label):
+              data=observed()
+              if label not in data.get('points',{}): return False
+              x,y=data['points'][label]
+              for _,e in screen:
+                  if e.get('package')!=package: continue
+                  if not ('WebView' in e.get('class','') or 'engine_view' in e.get('resource-id','') or 'gecko_view' in e.get('resource-id','')): continue
+                  l,t,r,b=map(int,re.findall(r'-?\d+',e.get('bounds')))
+                  scale=(r-l)/data['w']
+                  if scale<=0 or abs(b-t-scale*data['h'])>80: continue
+                  shell('input','tap',round(l+x*scale),round(t+y*scale))
+                  return True
+              if name=='Firefox' and data.get('top',0)>0:
+                  width=int(re.findall(r'(\d+)x\d+',shell('wm','size'))[-1])
+                  scale=width/data['w']
+                  shell('input','tap',round(x*scale),round((data['top']+y)*scale))
+                  return True
+              return False
+          def picker_visible(chooser):
+              # Exclude permission sheets, system navigation and Kova's shortcuts.
+              if any(e.get('package','').endswith('permissioncontroller') for _,e in chooser): return False
+              return any(re.search('(?i)camera|photos|files|choose an action|documentsui|recent|file manager|photopicker',t+' '+e.get('package',''))
+                                 and e.get('package','')!='com.android.systemui'
+                                 and not t.startswith('Add photos & files')
+                                 and not (t=='Files' and e.get('package')==package) for t,e in chooser)
           def tap(label):
               for n in range(16):
                   try: screen=nodes()
                   except (ET.ParseError,subprocess.SubprocessError):
                       time.sleep(1);continue
-                  hit=next((e for txt,e in screen if txt.strip()==label or txt.startswith(label+' ')),None)
+                  if any('default browser' in t.lower() for t,e in screen):
+                      shell('input','keyevent','4')
+                      time.sleep(1)
+                      continue
+                  hit=next((e for txt,e in screen if e.get('package')==package and
+                            any(v.strip()==label or v.startswith(label+' ') for v in (txt,e.get('content-desc','')))),None)
                   if hit is not None:
                       touch(hit)
                       return
+                  if n>=1 and native_point(screen,label): return
+                  if label!='Attach' or observed():
+                      time.sleep(0.5)
+                      continue
                   for txt,e in screen:
-                      if txt in ['Use without an account','Continue without an account','No thanks','Not now','Skip for now','Skip','Accept & continue','Got it','More','Continue without signing in','Continue as guest','Maybe later','Close','Start browsing','Set up later','Not now, thanks','Skip intro','Start browsing','No, thanks','Continue','Skip this step','Maybe Later','Skip personalization','Skip setup','Start','No, thank you','Start using Firefox','Continue without account']:
+                      if txt in ['Use without an account','Continue without an account','No thanks','Not now','Skip for now','Skip','Accept & continue','Got it','Continue without signing in','Continue as guest','Maybe later','No, thanks','Close','Start browsing','Set up later','Not now, thanks','Skip intro','Start browsing','No, thanks','Continue','Skip this step','Maybe Later','Skip personalization','Skip setup','Start','No, thank you','Start using Firefox','Continue without account']:
                           touch(e)
                           break
                   time.sleep(1)
@@ -223,6 +289,7 @@ jobs:
                   prefix=name+'-'+theme
                   try:
                       shell('am','force-stop',package)
+                      session_start=server_log.stat().st_size
                       shell('cmd','uimode','night','yes' if theme=='dark' else 'no')
                       print(shell('cmd','uimode','night'))
                       shell('am','start','-W','-a','android.intent.action.VIEW','-d','http://127.0.0.1:4197/?theme='+theme,'-p',package)
@@ -238,27 +305,39 @@ jobs:
                       time.sleep(2)
                       texts=[txt for txt,e in nodes()]
                       capture(prefix+'-library')
-                      if not any('No saved files' in t or 'Search Library' in t for t in texts):
+                      if not observed().get('library') and not any('No saved files' in t or 'Search Library' in t for t in texts):
                           print('Review Library screenshot manually',flush=True)
                           failed=True
                       tap('Close')
                       time.sleep(1)
+                      if 'mInputShown=true' in shell('dumpsys','input_method'):
+                          shell('input','keyevent','4')
+                          time.sleep(1)
                       tap('Attach')
                       time.sleep(0.7)
                       log_start=server_log.stat().st_size
                       tap('Add photos & files')
                       time.sleep(2)
+                      for attempt in range(10):
+                          chooser=nodes()
+                          permissions=[(t,e) for t,e in chooser if e.get('package','').endswith('permissioncontroller')]
+                          if permissions:
+                              capture(prefix+'-permission-'+str(attempt))
+                              # Only temporary camera/mic access on the empty emulator.
+                              if not any(re.search('(?i)camera|pictures|record video|record audio|microphone',t) for t,e in permissions):
+                                  raise RuntimeError('Unexpected permission request')
+                              once=next((e for t,e in permissions if t.lower()=='only this time'),None)
+                              if once is None: raise RuntimeError('No one-time permission option')
+                              touch(once)
+                              time.sleep(1)
+                              continue
+                          if picker_visible(chooser): break
+                          time.sleep(0.6)
+                      else: raise RuntimeError('No picker evidence')
                       capture(prefix+'-after-tap')
-                      chooser=nodes()
                       events=server_log.read_bytes()[log_start:].decode(errors='replace').splitlines()
                       if '/__file-click '+theme not in events or '/__layout '+theme+' ok' not in events:
                           raise RuntimeError('Missing file activation, theme or plus alignment for '+prefix)
-                      # Do not confuse the Kova Files shortcut or the system navigation buttons with a picker.
-                      if not any(re.search('(?i)camera|photos|files|choose an action|documentsui|recent|file manager|photopicker',t+' '+e.get('package',''))
-                                 and e.get('package','')!='com.android.systemui'
-                                 and not t.startswith('Add photos & files')
-                                 and not (t=='Files' and e.get('package')==package) for t,e in chooser):
-                          raise RuntimeError('No picker evidence')
                       print(prefix, 'observed picker packages',sorted(set(e.get('package','') for t,e in chooser)))
                       shell('input','keyevent','4')
                   except Exception as err:
@@ -336,7 +415,15 @@ jobs:
             [[ "$actual" == "$package" ]] || return 1
             adb install -r "$dest"
           }
-          opera=https://get.opera.com/pub/opera/android/10500/Opera_105_1_5290_92006_Generic_Opera_x86_LZMA.apk
+          abis=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
+          echo "Emulator supports $abis"
+          case ",$abis," in
+            *,x86,*) arch=x86 ;;
+            *,arm64-v8a,*) arch=arm8 ;;
+            *,armeabi-v7a,*) arch=arm7 ;;
+            *) echo 'No compatible Opera build'; arch=unsupported ;;
+          esac
+          opera=https://get.opera.com/pub/opera/android/10500/Opera_105_1_5290_92006_Generic_Opera_${arch}_LZMA.apk
           if fetch_pkg "$opera.sha256sum" "$RUNNER_TEMP/opera.sum"; then
             digest=$(awk '{print $1}' "$RUNNER_TEMP/opera.sum")
             if [[ "$digest" =~ ^[a-f0-9]{64}$ ]]; then
