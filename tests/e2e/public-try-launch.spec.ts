@@ -72,6 +72,14 @@ async function verifyArticleOpening(page: Page) {
         return !!next && next !== first;
       })
       .toBe(true);
+    // Allow the opening to end naturally. Its last frame must then hold.
+    await expect(motion).toHaveAttribute("data-settled", "true", { timeout: 8000 });
+    const held = await pixels();
+    expect(held).not.toBe("");
+    await page.evaluate(async () => {
+      for (let i = 0; i < 12; i++) await new Promise<number>(requestAnimationFrame);
+    });
+    expect(await pixels()).toBe(held);
   }
   // The link overlays the picture near its left edge, without a separate toolbar row.
   const link = (await back.boundingBox())!;

@@ -656,15 +656,14 @@ function stage(c: CanvasRenderingContext2D, photo: HTMLImageElement, t: number):
   }
   c.restore();
 }
-// Foreground pace bikes pass in front of the photograph. Rendering at a
-// lower horizontal sampling rate gives the riders a directional shutter blur.
+// A pace bike passes in front of the photograph. Rendering at a
+// lower horizontal sampling rate gives the rider a directional shutter blur.
 const paceLineSurfaces = new WeakMap<HTMLImageElement, [HTMLCanvasElement, HTMLCanvasElement]>();
 function run(c: CanvasRenderingContext2D, photo: HTMLImageElement, t: number): void {
-  const phase = (t + 0.67) % 4.8;
-  const second = phase > 2.1;
-  const speed = second ? 990 : 870;
-  const x = 1230 - speed * (phase - (second ? 2.4 : 0));
-  if (x < -550 || x > 1390) return;
+  // One rider crosses the frame and clears the title before the hold.
+  const speed = 510;
+  const x = 990 - speed * t;
+  if (x < -550) return;
   let layers = paceLineSurfaces.get(photo);
   if (!layers) {
     layers = [document.createElement("canvas"), document.createElement("canvas")];
@@ -679,13 +678,13 @@ function run(c: CanvasRenderingContext2D, photo: HTMLImageElement, t: number): v
   const smear = exposure.getContext("2d");
   if (!context || !smear) return;
   const g = context;
-  const angle = -t * 2 * Math.PI * (second ? 1.34 : 1.13);
-  const frame = second ? "#182127" : "#071721";
-  const jersey = second ? "#f6e6c1" : "#7dbea8";
+  const angle = -t * 2 * Math.PI * 0.93;
+  const frame = "#071721";
+  const jersey = "#7dbea8";
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, surface.width, surface.height);
   g.scale(surface.width / 768, surface.height / 512);
-  g.translate(x, second ? 8 : -37);
+  g.translate(x, -37);
   g.rotate(-0.07);
   g.lineCap = "round";
   g.lineJoin = "round";
@@ -957,14 +956,20 @@ export function startTitleMotion(canvas: HTMLCanvasElement, id: ConsumerModelId)
   const still = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
   let visible = false,
     frame = 0,
-    elapsed = 0,
-    last = 0,
+    started: number | undefined,
+    finished = false,
     next = 0,
     dirty = true;
   let scale = 1,
     left = 0,
     top = 0;
-  function render(t: number) {
+  // One four-second take. Ease the last 1.6 seconds down to zero velocity.
+  const duration = 4;
+  const ease = 1.6;
+  function render(elapsed: number) {
+    const time = Math.min(elapsed, duration);
+    const tail = Math.max(0, time - (duration - ease));
+    const t = time - (tail * tail) / (2 * ease);
     if (dirty) {
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
@@ -986,9 +991,11 @@ export function startTitleMotion(canvas: HTMLCanvasElement, id: ConsumerModelId)
   }
   const interval = 1000 / 30;
   function tick(now: number) {
-    if (now >= next) {
-      if (last) elapsed += Math.min(120, now - last) / 1000;
-      last = now;
+    frame = 0;
+    started ??= now;
+    const elapsed = (now - started) / 1000;
+    if (elapsed >= duration) return settle();
+    if (now >= next || dirty) {
       next = now + interval - ((now - next) % interval);
       render(elapsed);
     }
@@ -996,13 +1003,30 @@ export function startTitleMotion(canvas: HTMLCanvasElement, id: ConsumerModelId)
   }
   function stop() {
     cancelAnimationFrame(frame);
-    frame = last = next = 0;
+    frame = 0;
     canvas.width = canvas.height = 1;
     dirty = true;
   }
+  function settle() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    if (!finished || dirty) render(duration);
+    finished = true;
+    canvas.dataset.settled = "true";
+  }
   function sync() {
-    if (!visible || document.hidden || still.matches || !photo.complete || !photo.naturalWidth)
-      return stop();
+    if (still.matches || !photo.complete || !photo.naturalWidth) {
+      if (started !== undefined) finished = true;
+      stop();
+      return;
+    }
+    // Retain the single still while reading. Releasing it on scroll can
+    // briefly expose the opening photo before the observer fires on return.
+    if (!visible || document.hidden) {
+      if (started !== undefined && !finished) settle();
+      return;
+    }
+    if (finished) return settle();
     if (!frame) frame = requestAnimationFrame(tick);
   }
   const view = new IntersectionObserver((entries) => {
@@ -1011,7 +1035,9 @@ export function startTitleMotion(canvas: HTMLCanvasElement, id: ConsumerModelId)
   });
   const resize = new ResizeObserver(() => {
     dirty = true;
+    sync();
   });
+  delete canvas.dataset.settled;
   stop();
   view.observe(canvas);
   resize.observe(canvas);
