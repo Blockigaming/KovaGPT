@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: f3cbeb7ceb2fc9834ef778007115d7b421c38a2b
+          ref: 45b4f44aa316ab474f8515f6a0af0fe839cc63a1
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -276,13 +276,43 @@ jobs:
           if [[ "$DEVICE" == Tablet ]]; then profile=pixel_tablet; fi
           sdkmanager "$img" "platform-tools" "emulator" > "$RUNNER_TEMP/sdk.log" || { tail -20 "$RUNNER_TEMP/sdk.log";exit 1; }
           emulator -accel-check
-          echo no | avdmanager create avd --name native-test --package "$img" --device "$profile"
-          emulator -avd native-test -no-window -no-audio -no-boot-anim -gpu swiftshader -no-snapshot -cores 2 -memory 3072 >"$RUNNER_TEMP/avd.log" 2>&1 &
+          # The SDK tools and emulator can resolve different default AVD registries.
+          export ANDROID_USER_HOME="$RUNNER_TEMP/kova-android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avd=native-test
+          data="$ANDROID_AVD_HOME/$avd.avd"
+          avdmanager create avd --name "$avd" --package "$img" --device "$profile" --path "$data" <<< no
+          if [[ ! -s "$data/config.ini" ]]; then
+            echo "::error::avdmanager did not create the $profile configuration in $data"
+            avdmanager list avd
+            exit 1
+          fi
+          # Older tools can put the name index elsewhere even with an explicit data path.
+          # Register only the real device just created for this job.
+          if [[ ! -s "$ANDROID_AVD_HOME/$avd.ini" ]]; then
+            IFS=';' read -r _ target _ <<< "$img"
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=%s\n' "$data" "$target" > "$ANDROID_AVD_HOME/$avd.ini"
+          fi
+          if ! emulator -list-avds | grep -Fx "$avd"; then
+            echo "::error::Emulator could not find $avd in $ANDROID_AVD_HOME"
+            avdmanager list avd
+            exit 1
+          fi
+          adb start-server
+          export ANDROID_SERIAL=emulator-5554
+          emulator -avd "$avd" -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader -no-snapshot -cores 2 -memory 3072 >"$RUNNER_TEMP/avd.log" 2>&1 &
           pid=$!
-          trap 'kill "$pid" || true' EXIT
-          timeout 240 adb wait-for-device || { tail -40 "$RUNNER_TEMP/avd.log";exit 1; }
-          for n in {1..130}; do
-            [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          deadline=$((SECONDS + 500))
+          while true; do
+            if ! kill -0 "$pid" 2>/dev/null || (( SECONDS >= deadline )); then
+              echo "::error::Android $profile emulator exited or failed to finish booting"
+              tail -60 "$RUNNER_TEMP/avd.log"
+              exit 1
+            fi
+            if [[ "$(timeout 8 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
             sleep 2
           done
           adb shell input keyevent 82

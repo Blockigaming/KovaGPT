@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: f3cbeb7ceb2fc9834ef778007115d7b421c38a2b
+          ref: 45b4f44aa316ab474f8515f6a0af0fe839cc63a1
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -92,13 +92,18 @@ jobs:
               request('/__ready'+state());
               // Observe the actual page before Kova closes its menu. The OS can
               // re-position its own menu, so keep native captures independent.
-              let menuFits=false;
+              let menuFits=false, tap='unknown', tapX=NaN;
               document.addEventListener('click',event=>{
-                if(!event.target.closest?.('button[aria-label="Add photos & files"]'))return;
+                const action=event.target.closest?.('button[aria-label="Add photos & files"]');
+                if(!action)return;
                 const menu=document.querySelector('.spec400-attach-menu')?.getBoundingClientRect();
                 const bar=document.querySelector('.spec400-composer')?.getBoundingClientRect();
                 const plus=document.querySelector('button[aria-label="Attach"]').getBoundingClientRect();
                 const x=plus.left+plus.width/2;
+                const row=action.getBoundingClientRect();
+                tapX=event.clientX-x;
+                tap=Math.abs(event.clientX-row.left-row.width/2)<=12?'center':
+                    Math.abs(tapX)<=16?'icon':'other';
                 const tray=document.querySelector('.kova-composer-tray');
                 menuFits=!!(menu && bar && tray?.inert && getComputedStyle(tray).visibility==='hidden'
                   && menu.left<=x && menu.right>=x && Math.abs(Math.max(menu.top-bar.bottom,bar.top-menu.bottom)-5)<=1);
@@ -112,7 +117,7 @@ jobs:
                 const dy=box.top-plus.bottom;
                 const valid=menuFits && box.width>0 && box.height>0 && !input.hasAttribute('capture') &&
                   input.multiple && input.getAttribute('accept')===window.expectedPickerTypes && Math.abs(dx)<=1 && Math.abs(dy)<=1;
-                request('/__file-click'+state()+'&layout='+(valid?'ok':'failed')+'&dx='+dx+'&dy='+dy);
+                request('/__file-click'+state()+'&layout='+(valid?'ok':'failed')+'&dx='+dx+'&dy='+dy+'&tap='+tap+'&tapX='+tapX);
               },true);
             },300);
           }
@@ -130,6 +135,8 @@ jobs:
                 if(path==='/__file-click'){
                   console.log('/__layout',...args,url.searchParams.get('layout'));
                   console.log('Picker offset from Attach',url.searchParams.get('dx'),url.searchParams.get('dy'));
+                  console.log('/__target',...args,url.searchParams.get('tap'),url.searchParams.get('layout'));
+                  console.log('Touch x offset from Attach',url.searchParams.get('tapX'));
                 }
                 return res.end('ok');
               }
@@ -146,7 +153,19 @@ jobs:
                 return res.writeHead(404).end();
               }
               if(req.method!=='GET'&&req.method!=='HEAD') return res.writeHead(405).end();
-              const upstream=await fetch(origin+(path==='/'?'/':req.url),{redirect:'manual'});
+              // The first simulator load can reuse a preview connection that has
+              // already closed. Retry transport failures for local reads only.
+              let upstream;
+              for(let attempt=0;attempt<3;attempt++){
+                try{
+                  upstream=await fetch(origin+(path==='/'?'/':req.url),{redirect:'manual'});
+                  break;
+                }catch(err){
+                  console.error('Preview read failed',path,err.cause?.code??err.message);
+                  if(attempt===2)throw err;
+                  await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));
+                }
+              }
               const headers=loopbackPreviewHeaders(origin,Object.fromEntries(upstream.headers));
               for(const key of ['content-encoding','content-length','transfer-encoding','connection','set-cookie'])delete headers[key];
               if(upstream.status>=300&&upstream.status<400) return res.writeHead(502).end('Unexpected redirect');
@@ -162,7 +181,7 @@ jobs:
             }catch(err){console.error(err.message);res.writeHead(500).end()}
           }).listen(4197,'127.0.0.1');
           APP
-          npm run preview -- --host 127.0.0.1 --port 4189 > "$RUNNER_TEMP/preview.log" 2>&1 &
+          HOST=127.0.0.1 PORT=4189 node dist/server/index.mjs > "$RUNNER_TEMP/preview.log" 2>&1 &
           node native-preview.mjs > "$RUNNER_TEMP/qa.log" 2>&1 &
           for n in {1..45}; do
             if curl -fs http://127.0.0.1:4189/ >/dev/null && curl -fs http://127.0.0.1:4197/ | grep '__setup.js' >/dev/null; then exit 0; fi
@@ -213,7 +232,9 @@ jobs:
               let app = XCUIApplication()
               app.launch()
               let theme = "THEME"
+              continueAfterFailure = true
               device.appearance = theme == "light" ? .light : .dark
+              XCTAssertTrue(device.appearance == (theme == "light" ? .light : .dark), "Unexpected simulator appearance")
               device.system.open(URL(string:"http://127.0.0.1:4197/?theme=" + theme)!)
               XCTAssertTrue(safari.wait(for:.runningForeground,timeout:25))
               let spring = XCUIApplication(bundleIdentifier:"com.apple.springboard")
@@ -237,12 +258,43 @@ jobs:
                 }
                 return frame
               }
+              func centerTap(_ element: XCUIElement) {
+                element.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap()
+              }
+              // The browser can autofocus the editor on cold launch. Let the
+              // software keyboard and visual viewport settle before measuring.
+              func stableComposer() -> Bool {
+                let attach=named("Attach")
+                guard attach.waitForExistence(timeout:20) else { return false }
+                let keyboard=current.keyboards.firstMatch
+                for _ in 0..<3 {
+                  if !keyboard.exists { break }
+                  let done=current.toolbars.buttons["Done"].firstMatch
+                  if done.exists && done.isHittable { done.tap() }
+                  else { current.coordinate(withNormalizedOffset:CGVector(dx:0.55,dy:0.21)).tap() }
+                  Thread.sleep(forTimeInterval:1)
+                }
+                guard !keyboard.exists else { return false }
+                for _ in 0..<8 {
+                  if attach.exists && attach.isEnabled && attach.isHittable {
+                    let frame=attach.frame
+                    Thread.sleep(forTimeInterval:0.75)
+                    if !frame.isEmpty && attach.exists && attach.isHittable && frame == attach.frame && !keyboard.exists {
+                      return true
+                    }
+                  }
+                  Thread.sleep(forTimeInterval:0.5)
+                }
+                return false
+              }
               for attempt in 0..<38 {
                 if attempt == 4 || attempt == 12 || attempt == 23 {
+                  safari.terminate()
                   device.system.open(URL(string:"http://127.0.0.1:4197/?theme=" + theme + "&attempt=" + String(attempt))!)
+                  guard safari.wait(for:.runningForeground,timeout:20) else { continue }
                   Thread.sleep(forTimeInterval:3)
                 }
-                if named("Attach").exists && named("Attach").isHittable {break}
+                if named("Attach").exists && named("Attach").isEnabled && named("Attach").isHittable {break}
                 for label in ["Continue","Not Now","Skip for now","Done","Close"] {
                   let el=safari.buttons[label].firstMatch
                   if el.exists && el.isHittable { el.tap(); break }
@@ -254,17 +306,17 @@ jobs:
                 XCTFail("No interactive Attach in Safari"); return
               }
               func exercise() throws {
-                guard named("Attach").waitForExistence(timeout:15) && named("Attach").isHittable else {
+                guard stableComposer() else {
                   try save("missing-composer")
-                  XCTFail("No composer on " + mode)
+                  XCTFail("No stable, keyboard-free composer on " + mode)
                   return
                 }
                 Thread.sleep(forTimeInterval:1)
                 let initialPlus = named("Attach").frame
                 try save("before")
-                named("Attach").tap()
+                centerTap(named("Attach"))
                 let add = named("Add photos & files")
-                guard add.waitForExistence(timeout:10) else {
+                guard add.waitForExistence(timeout:15) && add.isHittable else {
                   try save("missing-attach")
                   XCTFail("Missing attachment action")
                   return
@@ -283,51 +335,76 @@ jobs:
                   if close.exists && close.isHittable { close.tap() }
                   else if named("Close").exists && named("Close").isHittable { named("Close").tap() }
                   Thread.sleep(forTimeInterval:0.9)
-                  if !(add.exists && add.isHittable) && named("Attach").exists && named("Attach").isHittable {
-                    named("Attach").tap()
-                  }
                 } else { XCTFail("Library missing") }
-                guard add.waitForExistence(timeout:8) && add.isHittable else {
-                  try save("missing-after-library")
-                  XCTFail("Missing photo action after Library")
-                  return
-                }
-                Thread.sleep(forTimeInterval:0.6)
-                let plus = named("Attach").exists ? named("Attach").frame : initialPlus
-                XCTAssertTrue(visibleResources().isNull,"Shortcuts still active before picker launch")
-                add.tap()
-                Thread.sleep(forTimeInterval:2)
-                try save("after-tap")
-                let resources=visibleResources()
-                XCTAssertTrue(resources.isNull,"Shortcuts still active under the system picker")
-                var nativeRows=[CGRect]()
-                for title in ["Photo Library","Choose Files","Choose File","Take Photo or Video","Take Photo","Take Video"] {
-                  let query=NSPredicate(format:"label == %@",title)
-                  for surface in [current,spring] {
-                    let choice=surface.descendants(matching:.any).matching(query).firstMatch
-                    if choice.exists && choice.isHittable {
-                      nativeRows.append(choice.frame)
-                      print("Native option",mode,theme,title,choice.frame)
-                      break
+                func openPicker(atIcon:Bool) throws {
+                  let sample=atIcon ? "icon" : "center"
+                  if !(add.exists && add.isHittable) {
+                    guard stableComposer() else {
+                      try save("missing-composer-" + sample)
+                      XCTFail("No composer before picker probe " + sample)
+                      return
+                    }
+                    centerTap(named("Attach"))
+                  }
+                  guard add.waitForExistence(timeout:10) && add.isHittable else {
+                    try save("missing-after-library-" + sample)
+                    XCTFail("Missing photo action before picker probe " + sample)
+                    return
+                  }
+                  Thread.sleep(forTimeInterval:0.8)
+                  let plus = named("Attach").exists ? named("Attach").frame : initialPlus
+                  XCTAssertTrue(visibleResources().isNull,"Shortcuts still active before picker launch")
+                  print("Picker target",mode,theme,sample,"Attach",plus,"File row",add.frame)
+                  if atIcon {
+                    // Older Safari versions may position the popover from the
+                    // touch instead of the file input. Test both real targets.
+                    let offset=plus.midX-add.frame.minX
+                    guard offset>0 && offset<add.frame.width else {
+                      XCTFail("Paperclip is not aligned with Attach")
+                      return
+                    }
+                    add.coordinate(withNormalizedOffset:CGVector(dx:offset/add.frame.width,dy:0.5)).tap()
+                  } else { centerTap(add) }
+                  Thread.sleep(forTimeInterval:2)
+                  try save(atIcon ? "after-icon-tap" : "after-tap")
+                  let resources=visibleResources()
+                  XCTAssertTrue(resources.isNull,"Shortcuts still active under the system picker")
+                  var nativeRows=[CGRect]()
+                  for title in ["Photo Library","Choose Files","Choose File","Take Photo or Video","Take Photo","Take Video"] {
+                    let query=NSPredicate(format:"label == %@",title)
+                    for surface in [current,spring] {
+                      let choice=surface.descendants(matching:.any).matching(query).firstMatch
+                      if choice.exists && choice.isHittable {
+                        nativeRows.append(choice.frame)
+                        print("Native option",mode,theme,title,choice.frame)
+                        break
+                      }
+                    }
+                  }
+                  XCTAssertFalse(nativeRows.isEmpty,"No system menu detected. Inspect screenshot.")
+                  if let first=nativeRows.first {
+                    let choices=nativeRows.dropFirst().reduce(first){ $0.union($1) }
+                    print("Picker bounds",mode,theme,sample,"Attach",plus,"Native options",choices)
+                    if !resources.isNull {
+                      XCTAssertFalse(choices.intersects(resources),"System menu overlaps visible resource controls")
+                    }
+                    // On iPad the floating picker should be adjacent to Attach.
+                    // The OS may use a full-width system sheet on iPhone.
+                    if current.windows.firstMatch.exists && current.windows.firstMatch.frame.width >= 768 {
+                      let horizontalGap=max(choices.minX-plus.midX,plus.midX-choices.maxX)
+                      let verticalGap=max(choices.minY-plus.maxY,plus.minY-choices.maxY)
+                      XCTAssertLessThanOrEqual(horizontalGap,56,"Native options are detached horizontally from Attach")
+                      XCTAssertLessThanOrEqual(verticalGap,64,"Native options are detached vertically from Attach")
+                      XCTAssertFalse(choices.intersects(plus.insetBy(dx:2,dy:2)),"Native picker covers Attach")
                     }
                   }
                 }
-                XCTAssertFalse(nativeRows.isEmpty,"No system menu detected. Inspect screenshot.")
-                if let first=nativeRows.first {
-                  let choices=nativeRows.dropFirst().reduce(first){ $0.union($1) }
-                  print("Picker bounds",mode,theme,"Attach",plus,"Native options",choices)
-                  if !resources.isNull {
-                    XCTAssertFalse(choices.intersects(resources),"System menu overlaps visible resource controls")
-                  }
-                  // On iPad the floating picker should be adjacent to Attach.
-                  // The OS may use a full-width system sheet on iPhone.
-                  if current.windows.firstMatch.exists && current.windows.firstMatch.frame.width >= 768 {
-                    let horizontalGap=max(choices.minX-plus.midX,plus.midX-choices.maxX)
-                    let verticalGap=max(choices.minY-plus.maxY,plus.minY-choices.maxY)
-                    XCTAssertLessThanOrEqual(horizontalGap,56,"Native options are detached horizontally from Attach")
-                    XCTAssertLessThanOrEqual(verticalGap,64,"Native options are detached vertically from Attach")
-                    XCTAssertFalse(choices.intersects(plus.insetBy(dx:2,dy:2)),"Native picker covers Attach")
-                  }
+                try openPicker(atIcon:false)
+                if current.frame.width >= 768 {
+                  // Dismiss the popover outside the choices. Never select a file.
+                  current.coordinate(withNormalizedOffset:CGVector(dx:0.65,dy:0.18)).tap()
+                  Thread.sleep(forTimeInterval:1)
+                  try openPicker(atIcon:true)
                 }
               }
               try exercise()
@@ -428,12 +505,20 @@ jobs:
             sed "s/THEME/$theme/g" template.txt > Picker.swift
             xcrun simctl ui "$device" appearance "$theme"
             xcrun simctl terminate "$device" com.apple.mobilesafari || true
-            xcodebuild test -project Capture.xcodeproj -scheme Capture -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/qa-build" CODE_SIGNING_ALLOWED=NO -quiet || result=1
+            log="$RUNNER_TEMP/picker-$theme.log"
+            if ! xcodebuild test -project Capture.xcodeproj -scheme Capture -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/qa-build" CODE_SIGNING_ALLOWED=NO > "$log" 2>&1; then
+              result=1
+              tail -45 "$log"
+            fi
+            grep -E 'error:|Picker (bounds|target)|Native option|Test Case.*(passed|failed)' "$log" || true
             find "$HOME/Library/Developer/CoreSimulator/Devices/$device/data/Containers/Data/Application" \( -name "Safari-$theme-*.png" -o -name "HomeScreen-$theme-*.png" \) -exec cp {} "$GITHUB_WORKSPACE/shots/" \;
             for mode in Safari HomeScreen; do
               for step in before menu library after-tap; do
                 test -s "$GITHUB_WORKSPACE/shots/$mode-$theme-$step.png" || result=1
               done
+              if [[ "$DEVICE" == iPad ]]; then
+                test -s "$GITHUB_WORKSPACE/shots/$mode-$theme-after-icon-tap.png" || result=1
+              fi
             done
           done
           exit "$result"
@@ -442,12 +527,19 @@ jobs:
         shell: bash
         run: |
           cat "$RUNNER_TEMP/qa.log"
+          result=0
           for theme in light dark; do
             for mode in Safari HomeScreen; do
-              grep -Fx "/__file-click $theme $mode" "$RUNNER_TEMP/qa.log"
-              grep -Fx "/__layout $theme $mode ok" "$RUNNER_TEMP/qa.log"
+              grep -Fx "/__file-click $theme $mode" "$RUNNER_TEMP/qa.log" || result=1
+              grep -Fx "/__layout $theme $mode ok" "$RUNNER_TEMP/qa.log" || result=1
+              grep -Fx "/__target $theme $mode center ok" "$RUNNER_TEMP/qa.log" || result=1
+              if [[ "$DEVICE" == iPad ]]; then
+                grep -Fx "/__target $theme $mode icon ok" "$RUNNER_TEMP/qa.log" || result=1
+              fi
             done
           done
+          if grep -E '^/__layout .* failed$' "$RUNNER_TEMP/qa.log"; then result=1; fi
+          exit "$result"
       - name: Preserve only device screenshots from the empty local QA profile
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
