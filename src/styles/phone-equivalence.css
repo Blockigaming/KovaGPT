@@ -785,6 +785,10 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
 /* Leave the entire Send button above the fold even when multiple sync
    notices share a short window. Both notices remain independently scrollable. */
 @media (width < 1024px) and (height <= 420px) {
+  .kova-assistant:has([data-chat-notice-scroller] [role="alert"]) .kova-empty-chat-content:has(.kw-dock) .kova-greeting {
+    display: none;
+  }
+
   .kova-assistant [data-chat-notice-scroller] {
     max-block-size: max(44px, 16dvh);
   }

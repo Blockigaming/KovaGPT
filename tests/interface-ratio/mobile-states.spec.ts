@@ -453,6 +453,8 @@ for (const theme of ["light", "dark"] as const) {
     await fixture(page, theme, true, false, "plus");
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
+    // Hydration can precede the signed-in draft restore. Wait for the account workspace.
+    await expect(page.getByRole("group", { name: "Chat tools", exact: true })).toBeVisible();
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
     const draft = "An unsent draft that must survive rotation.\n".repeat(8);
     await input.fill(draft);

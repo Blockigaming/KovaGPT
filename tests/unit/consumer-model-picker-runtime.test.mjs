@@ -155,7 +155,7 @@ for (const model of selection.CONSUMER_MODELS) {
 }
 
 for (const tier of ["plus", "pro"]) {
-  test(`${tier} Compare uses its own trigger and the primary picker’s model, effort and reset controls`, () => {
+  test(`${tier} ignores retired Compare props and preserves primary model, effort and reset controls`, () => {
     const trigger = { type: "button", props: { "aria-label": "Compare" } };
     const opened = [];
     const primary = fixture({ tier });
@@ -171,23 +171,23 @@ for (const tier of ["plus", "pro"]) {
     const models = (picker) =>
       picker.nodes().filter((node) => node.props?.["data-testid"]?.startsWith("consumer-model-"));
 
-    assert.equal(other.find("popover-trigger").props.children, trigger);
+    assert.notEqual(other.find("popover-trigger").props.children, trigger);
     assert.equal(
       other.nodes().some((node) => node.type === "intelligence"),
-      false,
+      true,
     );
     assert.equal(
       other.nodes().some((node) => node.props?.["data-testid"] === "model-selector-trigger"),
-      false,
+      true,
     );
     const panel = other.find("popover-content").props;
-    assert.equal(panel["data-picker"], "compare");
-    assert.equal(text(other.find("h2")), "Compare models");
+    assert.equal(panel["data-picker"], "primary");
+    assert.equal(text(other.find("h2")), "Select model");
     for (const prop of ["className", "side", "align", "sideOffset", "collisionPadding"])
       assert.equal(panel[prop], primary.find("popover-content").props[prop]);
     other.find("popover").props.onOpenChange(true);
     other.render();
-    assert.deepEqual(opened, [true]);
+    assert.deepEqual(opened, []);
     assert.deepEqual(other.changes, []);
     for (const prop of ["min", "max", "step", "value", "aria-valuetext"])
       assert.equal(slider(other)[prop], slider(primary)[prop]);
@@ -241,7 +241,7 @@ for (const tier of ["plus", "pro"]) {
     ]);
     other.find("popover").props.onOpenChange(false);
     other.render();
-    assert.deepEqual(opened, [true, false]);
+    assert.deepEqual(opened, []);
     assert.equal(other.find("popover").props.open, false);
     assert.deepEqual(primary.changes, []);
     assert.equal(primary.config.value, selection.DEFAULT_CONSUMER_MODEL);
@@ -263,6 +263,5 @@ test("Free cannot expose a paid model picker by supplying a Compare trigger", as
   await f.flush();
   assert.equal(f.nodes().length, 0);
   assert.deepEqual(f.changes, []);
-  assert.ok(opened.length > 0);
-  assert.ok(opened.every((open) => open === false));
+  assert.deepEqual(opened, []);
 });

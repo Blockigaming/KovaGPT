@@ -939,6 +939,30 @@ export function ChatInput({
     if (shell) return observeElementWidth(shell, resize);
   }, [value, isLoaded, user?.id, isMobileLayout, surface]);
 
+  // When the landscape keyboard reorders media below the editor, reset the
+  // scroll position once. Leave subsequent manual attachment scrolling alone.
+  useEffect(() => {
+    const content = composerAnchorRef.current?.querySelector<HTMLElement>(
+      ".spec400-composer-content",
+    );
+    const shell = content?.closest(".kova-assistant");
+    if (!content || !shell || !showWorkspaceTools) return;
+    const reveal = () => {
+      if (
+        shell.getAttribute("data-keyboard-open") === "true" &&
+        document.activeElement === ref.current &&
+        window.matchMedia("(640px <= width < 1024px) and (height <= 500px) and (pointer: coarse)")
+          .matches
+      ) {
+        content.scrollTop = 0;
+      }
+    };
+    const observer = new MutationObserver(reveal);
+    observer.observe(shell, { attributes: true, attributeFilter: ["data-keyboard-open"] });
+    reveal();
+    return () => observer.disconnect();
+  }, [showWorkspaceTools]);
+
   // Track on-screen keyboard on mobile so the composer floats above it.
   useEffect(() => {
     if (viewportManaged || !isMobileLayout || typeof window === "undefined") return;
