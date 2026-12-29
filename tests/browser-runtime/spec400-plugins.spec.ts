@@ -5,7 +5,20 @@ import { statSync, readFileSync } from "node:fs";
 import type { GoogleStatus } from "../../src/lib/google-client";
 import type { AccountStatus } from "../../src/hooks/use-connected-accounts";
 import { MASTER_CONNECTORS } from "../../src/lib/connector-master-list.mjs";
-type FixtureWindow = Window & { operations: unknown[][]; toasts: string[][]; readError?: string };
+type FixtureWindow = typeof window & {
+  operations: unknown[][];
+  toasts: string[][];
+  readError?: string;
+};
+type FixtureProvider = AccountStatus["configuredProviders"][number] & {
+  name?: string;
+  authentication?: "api-key";
+  requiredScopes?: string[];
+  optionalScopes?: string[];
+};
+type FixtureAccountStatus = Omit<AccountStatus, "configuredProviders"> & {
+  configuredProviders: FixtureProvider[];
+};
 if (process.env.KOVA_TEST_CHROMIUM_EXECUTABLE) {
   test.use({ launchOptions: { executablePath: process.env.KOVA_TEST_CHROMIUM_EXECUTABLE } });
 }
@@ -146,7 +159,7 @@ async function boot(
   page: import("@playwright/test").Page,
   google = emptyGoogle,
   url = "https://kova-plugins.test/apps",
-  other: AccountStatus = { configuredProviders: [], accounts: [] },
+  other: FixtureAccountStatus = { configuredProviders: [], accounts: [] },
   tier: "free" | "plus" = "free",
 ) {
   await page.route("**/*", (route) =>
