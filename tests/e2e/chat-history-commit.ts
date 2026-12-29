@@ -3,11 +3,16 @@ import { owner } from "./actual-app-fixture";
 
 // Observe the real account cache transaction. A rendered response or an older
 // sync status does not acknowledge the composer's debounced history write.
-export async function waitForCommittedChat(page: Page, content: string, title?: string) {
+export async function waitForCommittedChat(
+  page: Page,
+  content: string,
+  title?: string,
+  state: "local" | "synced" = "local",
+) {
   await expect
     .poll(() =>
       page.evaluate(
-        ({ owner, content, title }) =>
+        ({ owner, content, title, state }) =>
           new Promise<boolean>((resolve) => {
             const request = indexedDB.open("kovagpt-chat-history-v1", 1);
             request.onupgradeneeded = () => request.transaction?.abort();
@@ -24,6 +29,11 @@ export async function waitForCommittedChat(page: Page, content: string, title?: 
                 resolve(
                   rows.result.some(
                     (row) =>
+                      (state === "local" ||
+                        (!row.record.dirty &&
+                          !row.record.request &&
+                          row.record.serverHash &&
+                          row.record.localHash === row.record.serverHash)) &&
                       (title === undefined || row.record.local?.title === title) &&
                       row.record.local?.messages?.some(
                         (message: { content?: unknown }) =>
@@ -38,7 +48,7 @@ export async function waitForCommittedChat(page: Page, content: string, title?: 
               };
             };
           }),
-        { owner, content, title },
+        { owner, content, title, state },
       ),
     )
     .toBe(true);

@@ -1,4 +1,4 @@
-import { localTask } from "./workspace/local";
+import { localTask, supportsLocalTasks } from "./workspace/local";
 import { Dock, type Workspace, type DockActions } from "./workspace/Dock";
 import { useDesk } from "./workspace/store";
 import { observeElementWidth } from "@/lib/observe-element-width";
@@ -633,13 +633,26 @@ export function ChatInput({
     getOnlineStatusSnapshot,
     getServerOnlineStatusSnapshot,
   );
+  const nativeComposer = Boolean(workspace?.owner && supportsLocalTasks());
   useEffect(() => {
-    if (workspace?.owner && localTask("draft"))
-      void import("@/lib/chat-summary-snapshot.mjs").catch(() => undefined);
-  }, [workspace?.owner]);
+    if (!nativeComposer) return;
+    // The first send builds the request profile before choosing a transport.
+    // Load both dependencies while the native chat is still connected.
+    void Promise.all([
+      import("@/lib/chat-summary-snapshot.mjs"),
+      import("./PersonalitySliders"),
+    ]).catch(() => undefined);
+  }, [nativeComposer]);
   const localEligible = Boolean(
     workspace && !attachments.length && !selectedTool && localTask(value),
   );
+  const offlineHint = localEligible
+    ? "Offline · Runs on this device"
+    : nativeComposer && !value.trim() && !attachments.length && !selectedTool
+      ? workspace?.temporary
+        ? "Offline · Temporary chat"
+        : "Offline · Saved chats sync when you reconnect"
+      : null;
   const [localVoiceMode, setLocalVoiceMode] = useState<"dictate" | "voice" | null>(null);
   const activeVoiceMode = voiceMode === undefined ? localVoiceMode : voiceMode;
   const voiceMountedRef = useRef(true);
@@ -2521,10 +2534,11 @@ export function ChatInput({
         ? requestStatusPanel(Boolean(value.length || attachments.length || pasteOffer))
         : requestStatusPanel}
       {!online && (
-        <p role="status" className="spec400-connection-status">
-          {localEligible
-            ? "Offline. Use the on-device model. Saved chats sync when reconnected."
-            : "Offline. Your draft is preserved. Reconnect to send."}
+        <p
+          role="status"
+          className={offlineHint ? "spec400-composer-hint" : "spec400-connection-status"}
+        >
+          {offlineHint ?? "Offline. Your draft is preserved. Reconnect to send."}
         </p>
       )}
       {templateFormat && !isStreaming && !disabled && !activeVoiceMode && (

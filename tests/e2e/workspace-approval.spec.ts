@@ -1,6 +1,7 @@
 import { registerPickerPlans } from "./workspace-picker-plans";
 import { test, expect } from "@playwright/test";
-import { fixture } from "./actual-app-fixture";
+import { chatA, fixture } from "./actual-app-fixture";
+import { waitForCommittedChat } from "./chat-history-commit";
 import { waitForKovaHydration } from "./hydration";
 import { revealSidebar } from "./current-ui";
 for (const theme of ["light", "dark"] as const)
@@ -393,3 +394,113 @@ for (const theme of ["light", "dark"] as const)
   });
 
 registerPickerPlans();
+
+for (const theme of ["light", "dark"] as const)
+  test(
+    "first native draft works offline and syncs once on reconnect " + theme,
+    async ({ page, context, browserName }, info) => {
+      await fixture(page, theme, true, true, "free", { accountHistory: true });
+      const snapshot = (name: string) =>
+        page.screenshot({ animations: "disabled", path: info.outputPath(name + ".png") });
+      const prompt = "Draft a short notice about the library closing at noon.";
+      const answer = "The library closes at noon today.";
+      const calls: string[] = [];
+      let cloud = 0;
+      const writes: string[][] = [];
+      await page.exposeFunction("draftOnDevice", (text: string) => {
+        calls.push(text);
+        return answer;
+      });
+      const platform = info.project.use.hasTouch
+        ? browserName === "webkit"
+          ? "ios"
+          : "android"
+        : "desktop";
+      await page.addInitScript((platform) => {
+        const { draftOnDevice } = window as Window & {
+          draftOnDevice: (text: string) => Promise<string>;
+        };
+        if (platform === "ios") {
+          const kovaEdge = { postMessage: ({ text }: { text: string }) => draftOnDevice(text) };
+          const messageHandlers = { kovaNative: { postMessage() {} }, kovaEdge };
+          Object.defineProperty(window, "webkit", { value: { messageHandlers } });
+          return;
+        }
+        if (platform === "android") {
+          const port = new EventTarget();
+          Object.defineProperty(window, "kovaNative", {
+            value: Object.assign(port, {
+              async postMessage(value: string) {
+                const { id, action, text } = JSON.parse(value);
+                if (action !== "local-draft") return;
+                const data = id + ":" + (await draftOnDevice(text));
+                port.dispatchEvent(new MessageEvent("message", { data }));
+              },
+            }),
+          });
+          return;
+        }
+        Object.defineProperty(navigator, "userAgent", {
+          value: navigator.userAgent + " KovaGPTDesktop/0.1.0",
+        });
+        const fetch = window.fetch.bind(window);
+        window.fetch = async (url, init) => {
+          if (String(url) === "kova-edge://model/generate" && init?.method === "POST")
+            return new Response(await draftOnDevice(String(init.body)));
+          return fetch(url, init);
+        };
+      }, platform);
+      page.on("request", (request) => {
+        if (new URL(request.url()).pathname === "/api/chat") cloud++;
+      });
+      await page.route("**/api/chat/history**", (route) => {
+        if (route.request().method() === "GET") return route.fallback();
+        const { id, mutationId, expectedRevision, payload } = route.request().postDataJSON();
+        expect(id).toBe(chatA);
+        writes.push(payload.messages.map((message: { content: string }) => message.content));
+        return route.fulfill({
+          json: { id, mutationId, revision: expectedRevision + 1, syncVersion: 2 + writes.length },
+        });
+      });
+      await page.goto("/");
+      await waitForKovaHydration(page);
+      await expect(page.locator(".kw-turn")).toHaveCount(2, { timeout: 20000 });
+      await page.waitForLoadState("networkidle");
+      // Route handlers can fulfill requests even while Playwright is offline.
+      // Block assets and history explicitly until the first local reply is durable.
+      let offline = true;
+      await page.route("**/*", (route) =>
+        offline ? route.abort("internetdisconnected") : route.fallback(),
+      );
+      await context.setOffline(true);
+      const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+      const hint = page.getByRole("status").filter({ hasText: /^Offline/ });
+      await input.fill("Find the latest headlines.");
+      await expect(hint).toContainText("Reconnect to send");
+      await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeDisabled();
+      await snapshot("33b-connection-required");
+      await input.fill(prompt);
+      await expect(hint).toHaveText("Offline · Runs on this device");
+      const send = page.getByRole("button", { name: "Send message", exact: true });
+      await expect(send).toHaveAttribute("title", "Use on-device model");
+      await snapshot("34-offline-draft");
+      await send.click();
+      await expect(page.locator(".kw-turn").last()).toContainText("On device");
+      await expect(page.locator(".kw-turn").last()).toContainText(answer);
+      await waitForCommittedChat(page, answer);
+      expect(writes).toHaveLength(0);
+      await expect(hint).toHaveText("Offline · Saved chats sync when you reconnect");
+      await snapshot("35-on-device");
+      offline = false;
+      await context.setOffline(false);
+      await expect.poll(() => writes.at(-1)?.at(-1), { timeout: 30000 }).toContain(answer);
+      await waitForCommittedChat(page, answer, undefined, "synced");
+      await expect(hint).toHaveCount(0);
+      await snapshot("36-reconnected");
+      expect(writes).toHaveLength(1);
+      expect(writes[0].at(-2)).toBe(prompt);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toContain(prompt);
+      expect(cloud).toBe(0);
+    },
+  );

@@ -1,9 +1,12 @@
 import { nativeKovaPlatform } from "@/lib/kova-native";
 const desktop = () =>
   typeof navigator !== "undefined" && /KovaGPTDesktop\//u.test(navigator.userAgent);
+export function supportsLocalTasks() {
+  return desktop() || Boolean(nativeKovaPlatform());
+}
 export function localTask(text: string) {
   return Boolean(
-    (desktop() || nativeKovaPlatform()) &&
+    supportsLocalTasks() &&
     text.length <= 8000 &&
     /^\s*(?:please\s+)?(?:draft|summari[sz]e|rewrite|check (?:the )?syntax|syntax check)\b/iu.test(
       text,
