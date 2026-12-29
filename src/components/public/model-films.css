@@ -1195,8 +1195,9 @@
       0 100%
     );
   }
-  .models-reader [data-reveal][data-lit="true"] > *,
-  .models-reader :is(.models-config-content, .public-try-kova)[data-lit="true"] {
+  /* Animate the illustrations and labels around controls without moving a tap target. */
+  .models-reader [data-reveal][data-lit="true"] > :not(button, a, :has(button, a, summary, input)),
+  .models-reader .models-config-content[data-lit="true"] .models-config-description {
     animation: film-appear 0.7s cubic-bezier(0.2, 0.6, 0.22, 1) backwards;
   }
   .models-reader [data-reveal][data-lit="true"] > :last-child {
@@ -1715,7 +1716,7 @@
     font-size: 4.6vw;
   }
 }
-/* Once per scene. Keep the final frame when the camera settles. */
+/* Still images are changed by the scene selector. */
 .cinema-plate .film-cut {
   position: absolute;
   inset: 0;
@@ -1723,34 +1724,6 @@
   background-size: cover;
   opacity: 0;
   pointer-events: none;
-}
-@keyframes story-cut {
-  0%,
-  37% {
-    opacity: 0;
-  }
-  82%,
-  100% {
-    opacity: 1;
-  }
-}
-@keyframes story-pan {
-  from {
-    transform: scale(1.015);
-  }
-  to {
-    transform: scale(1.08) translateX(var(--drift, 1.8%));
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .models-reader :is(.film-stage, .film-verdict) .cinema-plate[data-visible] .film-cut {
-    animation:
-      story-cut 4.9s ease-in-out both,
-      story-pan 4.9s ease-out both;
-  }
-  .models-reader :is(.film-stage, .film-verdict) .cinema-plate[data-visible] img {
-    animation: story-pan 4.9s ease-in-out both;
-  }
 }
 .models-reader .cinema-plate:not([data-visible]) .film-cut {
   display: none;

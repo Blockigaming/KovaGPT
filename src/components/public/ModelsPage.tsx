@@ -24,6 +24,7 @@ import { StoryRail, StorySignature, StorySequence, StoryResult, StoryClose } fro
 import "./models-page.css";
 import "./model-films.css";
 import { PublicTryKova } from "./PublicTryKova";
+import "./model-chapters.css";
 
 const CONFIGURATIONS = CAPABILITY_REGISTRY.modesByTier.pro;
 const FAMILIES = [
@@ -52,8 +53,7 @@ const ARTICLES: Record<
   "kova-xenon-6.2": {
     title: "Twenty packets vanish between orbit and Earth.",
     summary: "Find the missing signal.",
-    intro:
-      "Xenon 6.2 is the KovaGPT model to try when the code and the evidence tell different stories. Give it a pair of logs and a question with a testable answer. Where, exactly, did these records disappear?",
+    intro: "What if the missing packets made it all the way to Earth?",
     examples: [
       "How many packets are missing if we sent 80 and archived 60?",
       "List three places a received packet can disappear before storage.",
@@ -66,8 +66,7 @@ const ARTICLES: Record<
   "kova-xenon-6.1": {
     title: "The station goes offline in 35 minutes.",
     summary: "Know when to turn back.",
-    intro:
-      "A research team has one short connection to update the software on a glacier weather station. Use Xenon 6.1 to work backward from the last second of that window. The team needs time to check the readings and restore the old version if the new one fails.",
+    intro: "Can the team undo a bad update before the glacier station falls silent?",
     examples: [
       "How much of a 35-minute connection is left after a 28-minute update?",
       "Which of these plans leaves time to restore the previous version?",
@@ -80,8 +79,7 @@ const ARTICLES: Record<
   "kova-xenon-5": {
     title: "The dashboard got faster. The pit crew disagrees.",
     summary: "Speed has a blind spot.",
-    intro:
-      "The race team just shipped a new telemetry dashboard. On a typical refresh, it beats the old build. At the exact moment the engineers need it, it sometimes hangs. Ask Xenon 5 to look beyond the middle of the timing data.",
+    intro: "Why does the screen freeze just as the car comes into the pits?",
     examples: [
       "What does p95 mean in a timing report?",
       "Summarize the change from a 180 ms median to 140 ms and a 620 ms p95 to 890 ms.",
@@ -94,8 +92,7 @@ const ARTICLES: Record<
   "kova-xenon-4.6": {
     title: "Three stations. Four hours. 360 parts.",
     summary: "Find what holds the line.",
-    intro:
-      "Xenon 4.6 can help check a production promise by following one part through the whole factory. The first robot finishes a housing every thirty seconds. A customer only counts the ones that leave in a box.",
+    intro: "A housing comes off the cutter every thirty seconds. When does it reach the box?",
     examples: [
       "What hourly rate produces 360 housings in four hours?",
       "Identify the limiting station at 120, 70 and 100 parts an hour.",
@@ -108,8 +105,7 @@ const ARTICLES: Record<
   "kova-neon-4.6": {
     title: "The encore is tied.",
     summary: "Hear both sides of the room.",
-    intro:
-      "The last song fades. Half the people with a preference want one more electric track. The other half want the singer alone with a guitar. Use Neon 4.6 to turn a split vote into a better question for the next show.",
+    intro: "What happens when you count the votes on each side of the stage?",
     examples: [
       "Summarize this 30, 30, 10 vote without losing the third option.",
       "Write a neutral follow-up question for a concert audience.",
@@ -122,8 +118,7 @@ const ARTICLES: Record<
   "kova-neon-4.5": {
     title: "Let the whale enter first.",
     summary: "The art of leaving space.",
-    intro:
-      "A director has a beautiful first shot and 680 words of narration. The cut allows 560. Neon 4.5 can help an editor decide where the image can carry the story and where a viewer needs the evidence spoken aloud.",
+    intro: "The narrator has 680 words and room for 560. What can the camera say?",
     examples: [
       "Trim this line to a single observation.",
       "Draft an opening that lets the first surfacing happen in silence.",
@@ -137,7 +132,7 @@ const ARTICLES: Record<
     title: "Practice starts in an hour.",
     summary: "Make the hour count.",
     intro:
-      "The bus to the track leaves in sixty minutes. There’s a chapter to read and a problem set due tomorrow. Ask Argon 4.6 to turn a list of good intentions into a study session that actually ends on time.",
+      "The bus leaves in sixty minutes. Which part of tonight’s homework gets the full half hour?",
     examples: [
       "How many minutes over budget is a 30, 30, 20 plan for one hour?",
       "Fit reading, problem solving and review into one hour.",
@@ -150,8 +145,7 @@ const ARTICLES: Record<
   "kova-argon-4.5": {
     title: "A blood orange cake for six.",
     summary: "Two more for dessert.",
-    intro:
-      "Two friends just joined the table. You have a recipe for four and a piece of butter on the scale. Ask Argon 4.5 to check the ingredients before you start measuring.",
+    intro: "Two friends just joined the table. How far can a recipe for four stretch?",
     examples: [
       "What do I multiply a recipe for four by to serve six?",
       "Scale 200 g flour, 160 g juice and 40 g butter from four portions to six.",
@@ -506,6 +500,52 @@ function Foundation({ id }: { id: ConsumerModelId }) {
     </p>
   );
 }
+function PlanAccess({ selected }: { selected: ConsumerModel }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div className="film-access" data-reveal="" data-expanded={expanded}>
+      <button
+        type="button"
+        aria-controls="article-plan-modes"
+        className="access-toggle"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        Compare plan access <span aria-hidden="true">{expanded ? "−" : "+"}</span>
+      </button>
+      <div>
+        <p className="film-kicker">{selected.label}</p>
+        <h2>Plan access</h2>
+      </div>
+      <div id="article-plan-modes">
+        <div className="story-plans" aria-label="Effort levels included by plan" role="group">
+          {(["free", "plus", "pro"] as const).map((tier) => {
+            const count = selected.tiers.includes(tier)
+              ? CAPABILITY_REGISTRY.modesByTier[tier].length
+              : 0;
+            return (
+              <div key={tier}>
+                <strong>{CAPABILITY_REGISTRY.plans[tier].name}</strong>
+                <span aria-hidden="true">
+                  {CONFIGURATIONS.map((mode, i) => (
+                    <i key={mode.id} data-on={i < count} />
+                  ))}
+                </span>
+                <b>
+                  {count} / {CONFIGURATIONS.length}
+                </b>
+              </div>
+            );
+          })}
+        </div>
+        <p>
+          {selected.id === "kova-argon-4.6" ? "Free includes Lite and Medium. " : ""}Plus includes
+          Lite through Max. Pro also includes Ultra.
+        </p>
+      </div>
+    </div>
+  );
+}
 export function ModelsPage() {
   const [selected, setSelected] = useState<ConsumerModel | null>(null);
   const [effort, setEffort] = useState(0);
@@ -677,59 +717,23 @@ export function ModelsPage() {
                 What Kova adds
               </button>
             </div>
-            <ModelEvidence model={selected} />
             <StorySequence id={selected.id} title={article.title} intro={article.intro} />
             <StoryResult id={selected.id} question={STORIES[selected.id].question}>
               <StoryFigure id={selected.id} story={STORIES[selected.id]} />
             </StoryResult>
+            <ModelEvidence model={selected} />
             <section className="film-workshop" data-film-chapter="">
               <KovaConfiguration model={selected} effort={effort} onChange={setEffort} />
-              <div className="film-access" data-reveal="">
-                <div>
-                  <p className="film-kicker">{selected.label}</p>
-                  <h2>Plan access</h2>
-                </div>
-                <div>
-                  <div
-                    className="story-plans"
-                    aria-label="Effort levels included by plan"
-                    role="group"
-                  >
-                    {(["free", "plus", "pro"] as const).map((tier) => {
-                      const count = selected.tiers.includes(tier)
-                        ? CAPABILITY_REGISTRY.modesByTier[tier].length
-                        : 0;
-                      return (
-                        <div key={tier}>
-                          <strong>{CAPABILITY_REGISTRY.plans[tier].name}</strong>
-                          <span aria-hidden="true">
-                            {CONFIGURATIONS.map((mode, i) => (
-                              <i key={mode.id} data-on={i < count} />
-                            ))}
-                          </span>
-                          <b>
-                            {count} / {CONFIGURATIONS.length}
-                          </b>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <p>
-                    {selected.id === "kova-argon-4.6" ? "Free includes Lite and Medium. " : ""}Plus
-                    includes Lite through Max. Pro also includes Ultra.
-                  </p>
-                </div>
-              </div>
+              <PlanAccess selected={selected} />
               <section
                 id="model-config"
                 tabIndex={-1}
                 className="models-config-panel"
                 aria-label="Explore response configurations"
               >
-                <div className="models-config-header">
+                <div className="models-config-header" data-reveal="">
                   <StorySignature id={selected.id} effort={effort} />
-                  <h2>Choose response effort</h2>
-                  <p>Pick a level to change the example.</p>
+                  <h2>See an example</h2>
                 </div>
                 <EffortSlider value={effort} onChange={setEffort} />
                 <div
@@ -749,13 +753,15 @@ export function ModelsPage() {
                     </div>
                   </div>
                   <div className="models-use-case">
-                    <h3>Good for</h3>
-                    <ul>
-                      {(MODEL_USES[selected.id]?.[effort] ?? guide.uses).map((use) => (
-                        <li key={use}>{use}</li>
-                      ))}
-                    </ul>
-                    <div className="models-example">
+                    <details className="example-uses">
+                      <summary>Good for</summary>
+                      <ul>
+                        {(MODEL_USES[selected.id]?.[effort] ?? guide.uses).map((use) => (
+                          <li key={use}>{use}</li>
+                        ))}
+                      </ul>
+                    </details>
+                    <div className="models-example" key={effort}>
                       <span>Example prompt</span>
                       <p>{article.examples[effort]}</p>
                     </div>
@@ -764,7 +770,7 @@ export function ModelsPage() {
               </section>
             </section>
             <StoryClose id={selected.id}>
-              <section className="models-reader-next">
+              <section className="models-reader-next" data-reveal="">
                 <h2>More from KovaGPT</h2>
                 <div>
                   {CONSUMER_MODELS.filter((model) => model.id !== selected.id).map((model) => (
@@ -781,7 +787,7 @@ export function ModelsPage() {
                 </div>
               </section>
               <p className="models-footnote">
-                The scenario and figures are illustrative. Opening photography by{" "}
+                The story uses example data. Opening photography by{" "}
                 {selected.id === "kova-xenon-6.2"
                   ? "NASA Johnson Space Center"
                   : "photographers on Unsplash"}

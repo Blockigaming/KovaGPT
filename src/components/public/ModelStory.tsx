@@ -14,25 +14,25 @@ const films: Record<
     scenes: [
       [
         "Two passes over Earth",
-        "The spacecraft reports sending 80 packets on each pass. The ground archive has 80 for the first and 60 for the second. A gap in the archive could mean a radio dropout, a decoding error, or a perfectly good packet discarded later.",
+        "The spacecraft sent 80 packets on each pass. The ground archive holds all 80 from the first pass and just 60 from the second.",
         "60 of 80",
         "Archived on pass two",
       ],
       [
         "Trace a single packet",
-        "Ask Xenon to line up sequence numbers across the transmitter, receiver and archive. Suppose packet 041 is absent from the archive. If the raw receiver log contains 041, you can stop looking for that packet in space.",
+        "Packet 041 is missing from the archive. If 041 appears in the receiver log, it reached Earth and went missing on the ground.",
         "041",
         "Sequence ID",
       ],
       [
         "Replay the downlink",
-        "Feed a copy of the same raw log through the old decoder and the new one. Keep the inputs identical. List the missing IDs from each run before drawing a conclusion about the update.",
+        "Run the same receiver log through both versions of the decoder. Compare the missing packet numbers to see exactly where the results diverge.",
         "20",
         "IDs to check",
       ],
     ],
     answer:
-      "Find all 20 missing IDs in the raw receiver log. Then check which ones the decoder passed downstream. A replay can isolate a software fault without waiting for another orbit.",
+      "Look for all 20 missing packets in the receiver log, then trace each one through decoding and storage before the next orbit.",
     close: "A signal leaves a trail.",
   },
   "kova-xenon-6.1": {
@@ -40,25 +40,25 @@ const films: Record<
     scenes: [
       [
         "The optimistic plan",
-        "Installing the update takes 28 minutes. That leaves seven. The old software takes 22 minutes to restore, even before the five minutes needed to verify fresh readings.",
+        "The full update takes 28 minutes, leaving seven. Restoring the old software takes 22 minutes alone, and the team needs five minutes to check the readings.",
         "−20",
         "Minutes short · full update",
       ],
       [
         "A narrower route",
-        "Two stages reduce installation to 19 minutes and recovery to 14. Ask Xenon to reserve both before it allocates time for testing. With only two minutes left, the team would have to skip three minutes of observations.",
+        "Updating in two stages takes 19 minutes, with 14 more for recovery. That leaves two minutes to watch the instruments, three short of the minimum.",
         "−3",
         "Minutes short · two stages",
       ],
       [
         "One instrument first",
-        "Try a limited release on a single sensor. Twelve minutes to install, five to observe, eight to reverse. Agree on the readings that would trigger a rollback while everyone is still connected.",
+        "Try one sensor first. Allow twelve minutes to install, five to watch the readings and eight to reverse the update if anything looks wrong.",
         "+10",
         "Minutes spare · one sensor",
       ],
     ],
     answer:
-      "For the single sensor, the latest possible rollback begins at minute 27. A check at minute 17 preserves ten minutes for a second look. The remaining sensors can wait for the next connection.",
+      "Check the sensor at minute 17. That leaves ten minutes for a second look before the last chance to start recovery at minute 27.",
     close: "Leave room for the return.",
   },
   "kova-xenon-5": {
@@ -66,25 +66,25 @@ const films: Record<
     scenes: [
       [
         "A quicker split",
-        "Half the requests used to finish within 180 milliseconds. Now half finish within 140. The median improved by 40 milliseconds, a real gain that says very little about the longest waits.",
+        "Half the requests now finish within 140 milliseconds, down from 180. That 40-millisecond improvement tells the team little about the longest waits.",
         "−40",
         "ms · median",
       ],
       [
         "The last five percent",
-        "Ask for the time it takes 95 out of every 100 requests to finish. That threshold jumped from 620 to 890 milliseconds. Both the dashboard team and the pit crew have a point.",
+        "Look at how long it takes 95 of every 100 requests to finish. That wait jumped from 620 to 890 milliseconds.",
         "+270",
         "ms · 95th percentile",
       ],
       [
         "Run the same lap",
-        "Replay one lap against both builds with the same traffic. Separate the first load of a session from later refreshes. If only the first load slows down, start the investigation before the cache fills.",
+        "Replay the same lap with identical traffic on both versions. Time the first load separately to see whether the delay disappears on later refreshes.",
         "890",
         "ms · new p95",
       ],
     ],
     answer:
-      "The summary can’t identify individual requests. Give Xenon trace samples from both runs and ask for matched comparisons by route, load and cache state. Test one suspected cause at a time.",
+      "Match requests by route and traffic across both laps. Ask Xenon to check whether the delay depends on what the dashboard has already loaded.",
     close: "Stay for the last lap.",
   },
   "kova-xenon-4.6": {
@@ -92,25 +92,25 @@ const films: Record<
     scenes: [
       [
         "Cut",
-        "At 120 housings an hour, the first station has capacity for 480 in one shift. The order only needs 90 per hour. That looks comfortable from this end of the line.",
+        "The cutter turns out 120 housings an hour, enough for 480 in a shift. The order calls for just 90 an hour.",
         "120",
         "Cut per hour",
       ],
       [
         "Fit",
-        "A gripper seats a bearing in each housing. This station handles 70 units an hour. Even if parts are waiting at the start, it can complete only 280 by the deadline.",
+        "The gripper fits bearings into 70 housings an hour. Even with parts ready at the start, it can finish only 280 by the deadline.",
         "70",
         "Fitted per hour",
       ],
       [
         "Pack",
-        "The packing station handles 100 an hour. More boxes won’t help. Ask Xenon what would happen if the team moved a second operator to fitting and measured the result over a short run.",
+        "The crew can pack 100 parts an hour. Try moving a second operator to fitting and count how many boxes leave during a short trial.",
         "100",
         "Packed per hour",
       ],
     ],
     answer:
-      "Time a representative batch. Fitting must reach at least 90 parts an hour while packing stays above that rate. Allow extra time for the first part to cross the line and the last box to close.",
+      "Time a trial batch at both stations. Fitting and packing each need at least 90 parts an hour, plus room for startup delays.",
     close: "Count what leaves the factory.",
   },
   "kova-neon-4.6": {
@@ -118,25 +118,25 @@ const films: Record<
     scenes: [
       [
         "The room",
-        "Seventy people voted after rehearsal. Thirty chose electric, thirty chose acoustic and ten preferred no encore. Keep those ten in the count. They joined a different conversation than the one the band expected.",
+        "Seventy people voted after rehearsal. Thirty chose electric, thirty chose acoustic and ten wanted the show to end on the last song.",
         "30 : 30",
         "Electric vs acoustic",
       ],
       [
         "From the floor",
-        "Of the 40 audience members, 24 chose acoustic, 12 electric and four no encore. Ask Neon to include the group size whenever it quotes a percentage.",
+        "Of the 40 people in the audience, 24 chose acoustic, 12 wanted electric and four would have skipped the encore altogether.",
         "60%",
         "Audience · acoustic",
       ],
       [
         "From the stage",
-        "Eighteen of the 30 musicians chose electric. Six chose acoustic and six chose to end on the last song. The vote shows a difference in taste. The reasons are still missing.",
+        "Eighteen of the 30 musicians picked electric, six preferred acoustic and six wanted to stop. Both groups have a clear favorite, and they disagree.",
         "60%",
         "Musicians · electric",
       ],
     ],
     answer:
-      "“Which moment would you want to carry home from this show?” Ask listeners and musicians separately, before mentioning either arrangement. Give them room to pick a moment already in the set.",
+      "Ask each group separately, “Which moment from the show would you take home?” Let people choose a song already in the set.",
     close: "Leave the last song open.",
   },
   "kova-neon-4.5": {
@@ -144,25 +144,25 @@ const films: Record<
     scenes: [
       [
         "Open on a breath",
-        "The script spends 240 words explaining the trip to the dive site. Let the whale surface before anyone speaks. Keep 90 words of context, including the location and date.",
+        "Let the whale surface before the narrator speaks. Trim the 240 words about reaching the dive site to 90, keeping the location and date.",
         "−150",
         "Opening words",
       ],
       [
         "Keep the observation",
-        "The diver saw a calf surface beside the adult. The footage cannot establish their relationship. Give the field notes 80 more words to explain what the team could actually see.",
+        "The diver saw a smaller whale beside the adult. Give the field notes 80 more words to describe what happened and leave their relationship open.",
         "+80",
         "Words for evidence",
       ],
       [
         "Fade to water",
-        "The final paragraph repeats the opening. Cut 50 words and end on the sound of the next breath. The revised script comes to 560 words. Now read it against the footage.",
+        "Cut the 50 words that repeat the opening and let the whale’s next breath close the film. Read the remaining 560 words against the footage.",
         "560",
         "Words in the cut",
       ],
     ],
     answer:
-      "“The smaller whale surfaced beside the adult three times.” Keep that line only if the dive log supports the count. Let the camera show the distance between them.",
+      "“The smaller whale surfaced beside the adult three times.” Keep that count only if the dive log confirms all three sightings.",
     close: "Leave the last breath unspoken.",
   },
   "kova-argon-4.6": {
@@ -170,25 +170,25 @@ const films: Record<
     scenes: [
       [
         "Start the clock",
-        "Thirty minutes to read, thirty for problems, twenty to check the work. You’d still have twenty minutes left when the bus pulls away.",
+        "Thirty minutes to read, thirty to solve problems and twenty to check your work. The bus would pull away with twenty minutes still to go.",
         "80:00",
         "First plan",
       ],
       [
         "Hold the middle",
-        "Keep the whole half hour for solving problems. Read just the definitions and worked examples those questions depend on. Ten minutes saved, ten still to find.",
+        "Keep the full half hour for problems and read only the definitions and examples they use. That saves ten minutes, with ten still to find.",
         "70:00",
         "After trimming the reading",
       ],
       [
         "Finish on time",
-        "Save the last ten minutes for the two mistakes that were hardest to explain. Flag everything else for tomorrow. The practice block stays at thirty minutes.",
+        "Spend the last ten minutes on the two mistakes you find hardest to explain. You still get all thirty minutes to solve problems.",
         "60:00",
         "Ready for the bus",
       ],
     ],
     answer:
-      "Pick two mistakes. Give each five minutes. Try the problem again without looking, then write down exactly where your reasoning changed. Take the unanswered question to class.",
+      "Give each mistake five minutes. Try again with the book closed, then mark the exact step you want to ask about in class.",
     close: "Close the book. Hit the track.",
   },
   "kova-argon-4.5": {
@@ -196,25 +196,25 @@ const films: Record<
     scenes: [
       [
         "The original",
-        "For the four-serving cake, focus on three ingredients. The recipe calls for 200 grams of flour, 160 of orange juice and 40 of butter. Each full portion uses ten grams of butter.",
+        "The recipe for four calls for 200 grams of flour, 160 grams of orange juice and 40 grams of butter. Each serving needs ten grams of butter.",
         "4",
         "Original servings",
       ],
       [
         "Six at the table",
-        "Multiply each amount by one and a half. That makes 300 grams of flour, 240 of juice and 60 of butter. The scale stops at 50.",
+        "Multiply by one and a half for six guests. You need 300 grams of flour, 240 of juice and 60 of butter, but the scale stops at 50.",
         "6",
         "Guests",
       ],
       [
         "A smaller slice",
-        "Fifty grams of butter buys five full portions. Multiply the original amounts by 1.25 instead. Weigh out 250 grams of flour and 200 of juice, then divide the finished cake six ways.",
+        "Fifty grams of butter makes five full portions. Multiply the recipe by 1.25 for 250 grams of flour and 200 grams of juice, then cut six slices.",
         "5",
         "Full portions available",
       ],
     ],
     answer:
-      "Each guest gets five sixths of the original serving. Scale the remaining ingredients for five portions too, and check the recipe’s guidance for the pan you’re using.",
+      "Each slice is five sixths of a full serving. Scale the remaining ingredients for five portions and check the suggested pan size.",
     close: "Save a slice for everyone.",
   },
 };
@@ -275,8 +275,9 @@ export function StoryRail({ children }: { children: ReactNode }) {
     const reveal = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) entry.target.setAttribute("data-lit", "true");
-          else if (entry.boundingClientRect.top > 0) entry.target.removeAttribute("data-lit");
+          if (!entry.isIntersecting) continue;
+          entry.target.setAttribute("data-lit", "true");
+          reveal.unobserve(entry.target);
         }
       },
       { rootMargin: "0px 0px -5% 0px" },
@@ -328,6 +329,26 @@ export function StorySequence({
   const film = films[id];
   const [step, setStep] = useState(0);
   const reel = useRef<HTMLDivElement>(null);
+  const origin = useRef<{ x: number; y: number } | null>(null);
+  function choose(index: number) {
+    const root = reel.current;
+    if (!root) return;
+    if (window.matchMedia("(max-width:760px)").matches) {
+      setStep(index);
+      // Leave the reader in control of the vertical position on touch.
+      const rect = root.getBoundingClientRect();
+      if (rect.bottom <= 0 || rect.top >= innerHeight) jump(root, "center");
+      return;
+    }
+    const rect = root.querySelectorAll(".film-beat")[index].getBoundingClientRect();
+    window.scrollTo({
+      top:
+        scrollY + rect.top + Math.min(rect.height * 0.5, innerHeight * 0.24) - innerHeight * 0.49,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  }
   useEffect(() => {
     const root = reel.current!;
     const pages = Array.from(root.querySelectorAll<HTMLElement>(".film-beat"));
@@ -338,8 +359,8 @@ export function StorySequence({
       const h = window.innerHeight;
       const box = root.getBoundingClientRect();
       if (box.top > h || box.bottom < 0) return;
-      const pinned = window.matchMedia("(max-width: 760px)").matches;
-      const mid = pinned ? h * 0.73 : h * 0.52;
+      if (window.matchMedia("(max-width: 760px)").matches) return;
+      const mid = h * 0.52;
       let i = 0;
       for (const [index, page] of pages.entries()) {
         if (page.getBoundingClientRect().top <= mid) i = index;
@@ -366,12 +387,34 @@ export function StorySequence({
   return (
     <section className="film-sequence" data-film-chapter="">
       <header className="film-intro" data-reveal="">
-        <p className="film-kicker">{film.chapter}</p>
+        <p className="film-kicker">{film.chapter} · Example</p>
         <h2>{title}</h2>
         <p>{intro}</p>
       </header>
-      <div className="film-reel" ref={reel} data-scene={step}>
-        <figure className="film-stage">
+      <div
+        className="film-reel"
+        ref={reel}
+        data-scene={step}
+        onTouchStart={(event) => {
+          const touch = event.touches[0];
+          origin.current =
+            event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+        }}
+        onTouchCancel={() => {
+          origin.current = null;
+        }}
+        onTouchEnd={(event) => {
+          const start = origin.current;
+          origin.current = null;
+          if (!start || !window.matchMedia("(max-width:760px)").matches) return;
+          const touch = event.changedTouches[0],
+            dx = touch.clientX - start.x;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(touch.clientY - start.y)) {
+            choose(Math.max(0, Math.min(2, step + (dx < 0 ? 1 : -1))));
+          }
+        }}
+      >
+        <figure className="film-stage" data-reveal="">
           <SceneArt id={id} shot={1} />
           <div className="film-visual" key={step} aria-hidden="true">
             <b>{film.scenes[step][2]}</b>
@@ -385,29 +428,17 @@ export function StorySequence({
                 title={name}
                 key={name}
                 aria-pressed={i === step}
-                onClick={() => {
-                  const page = reel.current!.querySelectorAll(".film-beat")[i];
-                  const mobile = window.matchMedia("(max-width:760px)").matches;
-                  const rect = page.getBoundingClientRect();
-                  window.scrollTo({
-                    top:
-                      scrollY +
-                      rect.top +
-                      Math.min(rect.height * 0.5, innerHeight * 0.24) -
-                      innerHeight * (mobile ? 0.67 : 0.49),
-                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                      ? "instant"
-                      : "smooth",
-                  });
-                }}
-              />
+                onClick={() => choose(i)}
+              >
+                <span aria-hidden="true">0{i + 1}</span>
+              </button>
             ))}
           </div>
         </figure>
-        <div className="film-script">
+        <div className="film-script" aria-live="polite" aria-atomic="true">
           {film.scenes.map(([name, detail], i) => (
             <section className="film-beat" data-focus={step === i} key={name}>
-              <span className="film-kicker">0{i + 1} &nbsp; / &nbsp; 03</span>
+              <span className="film-kicker">Scene {i + 1} of 3</span>
               <h2>{name}</h2>
               <p>{detail}</p>
             </section>
@@ -448,7 +479,7 @@ export function StoryResult({
 export function StoryClose({ id, children }: { id: ConsumerModelId; children: ReactNode }) {
   return (
     <footer className="film-close" data-film-chapter="">
-      <div className="film-final">
+      <div className="film-final" data-reveal="">
         <img alt="" className="film-signature" loading="lazy" src={posters[id]} />
         <div data-reveal="">
           <p className="film-kicker">{films[id].chapter}</p>

@@ -11,7 +11,7 @@ type Example = { headline: string; copy: string; checks: [string, string, string
 const examples: Record<ConsumerModelId, Example> = {
   "kova-xenon-6.2": {
     headline: "Find the first bad handoff.",
-    copy: "Xenon 6.2 can count missing packets in a short reply. When a release depends on the answer, turn up the effort. KovaGPT asks for a second look at the evidence, then brings the checks together in one reply.",
+    copy: "Xenon 6.2 can count missing packets. At higher effort, KovaGPT adds a review of the evidence before Xenon recommends where to look next.",
     checks: [
       "Compare the same packet IDs at transmission, reception and storage.",
       "Check that 20 of 80 packets is a 25% loss. Look for duplicates before counting.",
@@ -21,7 +21,7 @@ const examples: Record<ConsumerModelId, Example> = {
   },
   "kova-xenon-6.1": {
     headline: "Plan for the moment you turn back.",
-    copy: "A 28-minute update fits a 35-minute window until someone asks about recovery. KovaGPT lets you give Xenon 6.1 more room to test a schedule against a hard deadline. A quick estimate and a decision to deploy deserve different checks.",
+    copy: "A 28-minute update fits a 35-minute window. At higher effort, KovaGPT asks Xenon 6.1 to check whether the team can also recover in time.",
     checks: [
       "Work back from the last minute of connectivity.",
       "Include five minutes of observation and eight minutes for recovery in the sensor trial.",
@@ -31,7 +31,7 @@ const examples: Record<ConsumerModelId, Example> = {
   },
   "kova-xenon-5": {
     headline: "See the delay the median hides.",
-    copy: "A single average can send a race team looking in the wrong place. With Xenon 5, KovaGPT can ask for separate checks on the arithmetic and on the assumptions behind a performance claim.",
+    copy: "KovaGPT can ask Xenon 5 to check the arithmetic behind the faster median and look for delays that still affect the pit crew.",
     checks: [
       "Compare the two builds at the same percentile.",
       "Recalculate the change from 620 to 890 milliseconds using 620 as the baseline.",
@@ -41,7 +41,7 @@ const examples: Record<ConsumerModelId, Example> = {
   },
   "kova-xenon-4.6": {
     headline: "Test the promise before the shift starts.",
-    copy: "Xenon 4.6 can turn an order into an hourly target. KovaGPT lets you add a check for the things a clean calculation can miss, like idle time at the start of a shift or parts waiting between stations.",
+    copy: "Xenon 4.6 can calculate the hourly target. KovaGPT can also check how much time the first batch spends waiting between stations.",
     checks: [
       "Follow one housing through cutting, fitting and packing.",
       "Multiply the limiting rate by four hours. Compare the result with 360 parts.",
@@ -51,7 +51,7 @@ const examples: Record<ConsumerModelId, Example> = {
   },
   "kova-neon-4.6": {
     headline: "Give the smaller group a fair hearing.",
-    copy: "For a quick count, ask Neon 4.6 for the totals. For a decision about the show, KovaGPT can have the same model check group sizes, question the interpretation and flag the people left out of a two-way vote.",
+    copy: "Neon 4.6 can tally the votes. KovaGPT can also ask it to compare group sizes and account for everyone who wanted no encore.",
     checks: [
       "Keep the audience and musicians separate before adding votes.",
       "Compare 24 of 40 with 18 of 30. Both are 60%.",
@@ -61,7 +61,7 @@ const examples: Record<ConsumerModelId, Example> = {
   },
   "kova-neon-4.5": {
     headline: "Keep the detail you can defend.",
-    copy: "Neon 4.5 can shorten a line in a single pass. When a documentary cut has to stand up to scrutiny, KovaGPT can ask for checks on the word count and on what the footage actually shows.",
+    copy: "Neon 4.5 can trim the narration. KovaGPT can add a review of the word count and flag claims that need support from the dive log.",
     checks: [
       "Mark the moments where the picture already tells the story.",
       "Reconcile the 200 words cut with the 80 words restored to the observation.",
@@ -71,7 +71,7 @@ const examples: Record<ConsumerModelId, Example> = {
   },
   "kova-argon-4.6": {
     headline: "Spend the hour on the hard part.",
-    copy: "Argon 4.6 can give you a short study plan before the bus arrives. When the timing gets tight, KovaGPT lets you add a check on the minutes and ask what to drop if the reading runs long.",
+    copy: "Argon 4.6 can plan the hour. KovaGPT can check the minutes and suggest what to skip if the reading takes longer than expected.",
     checks: [
       "Protect the half hour set aside for problems.",
       "Check that reading, practice and review add up to 60 minutes.",
@@ -81,7 +81,7 @@ const examples: Record<ConsumerModelId, Example> = {
   },
   "kova-argon-4.5": {
     headline: "Catch the ingredient that runs out.",
-    copy: "Argon 4.5 can scale a recipe from four portions to six. Turn up the effort and KovaGPT asks the model to check the calculation against what’s in your kitchen. Fifty grams of butter changes the answer.",
+    copy: "Argon 4.5 scales the recipe from four to six. KovaGPT can check those amounts against the fifty grams of butter in your kitchen.",
     checks: [
       "Convert the original amounts to one full portion.",
       "Verify that six portions require 60 grams of butter.",
@@ -173,7 +173,7 @@ const sample: Record<ConsumerModelId, Reading> = {
   ],
 };
 export function ModelEvidence({ model }: { model: ConsumerModel }) {
-  return <ModelEvidencePanel model={model} readings={sample[model.id]} />;
+  return <ModelEvidencePanel model={model} />;
 }
 
 function MeasuredRun({
@@ -185,26 +185,22 @@ function MeasuredRun({
   effort: number;
   onChange: (index: number) => void;
 }) {
-  const [metric, setMetric] = useState<0 | 1>(1);
-  const values = CONSUMER_EFFORTS.map(
-    (mode) => sample[model.id][sampleOrder.indexOf(mode.id)][metric],
-  );
+  const [metric, setMetric] = useState<0 | 1 | 2>(1);
+  const readings = CONSUMER_EFFORTS.map((mode) => sample[model.id][sampleOrder.indexOf(mode.id)]);
+  const values = readings.map((pair) => (metric === 2 ? pair[0] + pair[1] : pair[metric]));
   const axis = Math.ceil(Math.max(...values) / 50) * 50;
   const selected = CONSUMER_EFFORTS[effort];
   const name = model.label.replace(/^Kova /, "");
-  const subject = metric ? "output" : "input";
+  const subject = metric === 2 ? "combined" : metric ? "output" : "input";
   return (
-    <figure className="measured-run">
+    <figure className="measured-run" data-metric={subject} data-reveal="">
       <figcaption>
-        <p className="film-kicker">Live API test · December 27, 2026</p>
-        <h3>When one call is enough.</h3>
-        <p>
-          We asked {name} to give its name and multiply 19 by 23 in one sentence. All six settings
-          got the name right and answered 437. Lite did it in one call. Ultra used five.
-        </p>
-        <p>
-          Start with Lite for a question like this. Save the extra checks for work where a missed
-          detail could change your decision.
+        <p className="film-kicker">KovaGPT test · December 27, 2026</p>
+        <h3>Six modes. One answer.</h3>
+        <p>All six modes identified {name} correctly and solved 19 × 23. Each returned 437.</p>
+        <p className="run-observation">
+          {selected.label} used <strong>{readings[effort][0]} input</strong> and{" "}
+          <strong>{readings[effort][1]} output</strong> tokens in the final call.
         </p>
       </figcaption>
       <div className="run-chart">
@@ -216,8 +212,16 @@ function MeasuredRun({
           <button type="button" aria-pressed={metric === 1} onClick={() => setMetric(1)}>
             Output
           </button>
+          <button type="button" aria-pressed={metric === 2} onClick={() => setMetric(2)}>
+            Total
+          </button>
         </div>
-        <div className="run-bars" role="group" aria-label={subject + " tokens per effort level"}>
+        <div
+          className="run-bars"
+          data-reveal=""
+          role="group"
+          aria-label={subject + " tokens per effort level"}
+        >
           {CONSUMER_EFFORTS.map((mode, i) => (
             <button
               type="button"
@@ -227,7 +231,14 @@ function MeasuredRun({
             >
               <span>{mode.label}</span>
               <i aria-hidden="true">
-                <i style={{ width: (values[i] / axis) * 100 + "%" }} />
+                <i style={{ width: (values[i] / axis) * 100 + "%" }}>
+                  {metric === 2 && (
+                    <i
+                      className="run-input"
+                      style={{ width: (readings[i][0] / values[i]) * 100 + "%" }}
+                    />
+                  )}
+                </i>
               </i>
               <span>{values[i]}</span>
             </button>
@@ -238,12 +249,19 @@ function MeasuredRun({
           {selected.reviews === 0 ? "call" : "calls"} overall
         </p>
       </div>
-      <p className="run-note">
-        One run per setting on OpenAI’s {HOSTED_MODEL_MAP[model.id]}. Bars start at zero and show
-        tokens for the final call only. Output includes reasoning tokens. Separate review calls used
-        additional tokens. This small test checks routing and one answer. It can’t establish an
-        advantage in speed or accuracy.
-      </p>
+      <div className="run-note">
+        <p>One test per mode. Final call only, including reasoning. Review tokens are excluded.</p>
+        {!model.id.startsWith("kova-xenon-") && (
+          <details>
+            <summary>How we tested</summary>
+            <p>
+              We sent the same request through all six settings on OpenAI’s{" "}
+              {HOSTED_MODEL_MAP[model.id]}. This checks one answer and its routing. It cannot
+              establish a speed or accuracy advantage.
+            </p>
+          </details>
+        )}
+      </div>
     </figure>
   );
 }
@@ -273,7 +291,12 @@ export function KovaConfiguration({
         </div>
         <p>{data.copy}</p>
       </header>
-      <div className="config-meter" role="group" aria-label="Explore KovaGPT effort settings">
+      <div
+        data-reveal=""
+        className="config-meter"
+        role="group"
+        aria-label="Explore KovaGPT effort settings"
+      >
         {CONSUMER_EFFORTS.map((p, i) => (
           <button
             key={p.id}
@@ -289,7 +312,7 @@ export function KovaConfiguration({
           </button>
         ))}
       </div>
-      <div className="config-readout" aria-live="polite" aria-atomic="true">
+      <div data-reveal="" className="config-readout" aria-live="polite" aria-atomic="true">
         <div>
           <span className="config-reason" data-api-effort={policy.effort}>
             {effortLabel(policy.effort)}
@@ -339,7 +362,7 @@ export function KovaConfiguration({
             {n
               ? data.checks[current]
               : effort === 0
-                ? "Lite skips separate review calls. Choose High or above to explore how KovaGPT checks this example."
+                ? "Lite answers directly. Select High or above to see the review steps."
                 : "Medium gives the model a larger answer budget. It still answers in a single pass."}
           </p>
         </div>

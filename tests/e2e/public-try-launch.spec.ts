@@ -177,6 +177,40 @@ for (const [width, height] of [
         await expect(insight).toContainText(/\d/);
       }
 
+      const proof = page.locator(".model-evidence");
+      const metrics = proof.getByRole("group", { name: "OpenAI benchmarks" }).getByRole("button");
+      await expect(metrics).toHaveCount(4);
+      const projector = proof.locator(".evidence-projector");
+      const metricPositions = () =>
+        metrics.evaluateAll((buttons) =>
+          buttons.map((b) =>
+            Math.round(
+              b.getBoundingClientRect().top -
+                b.closest(".model-evidence")!.getBoundingClientRect().top,
+            ),
+          ),
+        );
+      const originalPositions = await metricPositions();
+      const explanations = new Set<string>();
+      for (const index of [1, 2, 3, 0]) {
+        const metric = metrics.nth(index);
+        await metric.click();
+        await expect(metric).toHaveAttribute("aria-pressed", "true");
+        await expect(projector.locator("strong")).toHaveText(
+          (await metric.locator("span").textContent())!,
+        );
+        await expect(projector.locator(".evidence-number")).toHaveText(
+          (await metric.locator("b").textContent())!,
+        );
+        await expect(proof.getByRole("link")).toHaveAttribute(
+          "href",
+          /^https:\/\/openai\.com\/index\/[a-z0-9-]+\/$/,
+        );
+        explanations.add(await projector.locator("p").innerText());
+        await expect(proof.locator(".evidence-readings > div:visible")).toHaveCount(1);
+        expect(await metricPositions()).toEqual(originalPositions);
+      }
+      expect(explanations.size).toBe(4);
       const config = page.locator(".kova-config");
       const stops = config.locator("button.config-stop");
       const disclosure = config.locator(".config-detail");
@@ -198,6 +232,17 @@ for (const [width, height] of [
       await expect(disclosure.locator("table")).toBeHidden();
 
       await expect(page.locator(".story-plans>div")).toHaveCount(3);
+      const planToggle = page.locator(".access-toggle");
+      if (width === 390) {
+        await expect(planToggle).toHaveAttribute("aria-expanded", "false");
+        await planToggle.click();
+        await expect(planToggle).toHaveAttribute("aria-expanded", "true");
+      }
+      await expect(page.locator(".story-plans")).toBeVisible();
+      if (width === 390) {
+        await planToggle.click();
+        await expect(page.locator(".story-plans")).toBeHidden();
+      }
       const slider = page.getByRole("slider", { name: "Response effort" });
       await expect(slider).toBeVisible();
       const example = page.locator(".models-example p");
@@ -225,11 +270,20 @@ for (const [width, height] of [
       await expect(run.locator(".run-result")).toContainText(
         /Ultra · [0-9]+ output tokens · 5 calls/,
       );
+      const values = run.locator(".run-bars button>span:last-child");
+      const outputTokens = await values.allTextContents();
       await run.getByRole("button", { name: "Input", exact: true }).click();
       await bars.first().click();
       await expect(slider).toHaveAttribute("aria-valuetext", "Lite");
       await expect(run.locator(".run-result")).toContainText(/Lite · [0-9]+ input tokens · 1 call/);
+      const inputTokens = await values.allTextContents();
+      await run.getByRole("button", { name: "Total", exact: true }).click();
+      await expect(values).toHaveText(
+        inputTokens.map((n, i) => String(Number(n) + Number(outputTokens[i]))),
+      );
+      await expect(bars.locator(".run-input")).toHaveCount(6);
       await run.getByRole("button", { name: "Output", exact: true }).click();
+      await expect(values).toHaveText(outputTokens);
       await bars.last().click();
       await expect(stops.last()).toHaveAttribute("aria-pressed", "true");
       const steps = config.locator(".config-nodes button");
@@ -340,6 +394,7 @@ test("featured Xenon article opens from the archive and jumps to configuration",
     "data-active-model",
     "kova-xenon-6.2",
   );
+  await page.getByRole("button", { name: "Trace a single packet", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Trace a single packet" })).toBeVisible();
   await page.getByRole("button", { name: "Explore settings", exact: true }).click();
   await expect(page.locator("#model-config")).toBeFocused();
@@ -366,6 +421,8 @@ for (const [width, height] of [
         await expect(scenes.nth(index)).toHaveAttribute("aria-pressed", "true");
         await expect(page.locator(".film-beat").nth(index)).toHaveAttribute("data-focus", "true");
         await expect(page.locator(".film-stage")).toBeInViewport();
+        await expect(page.locator(".film-beat").nth(index)).toBeVisible();
+        if (width === 390) await expect(page.locator(".film-beat:visible")).toHaveCount(1);
       }
       if (width === 1440) {
         const nav = page.getByRole("navigation", { name: "Article navigation", exact: true });

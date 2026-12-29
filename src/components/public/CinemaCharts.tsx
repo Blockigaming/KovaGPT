@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { ConsumerModelId } from "@/lib/consumer-model-selection.mjs";
 import "./cinema-charts.css";
 
@@ -12,14 +12,14 @@ type Story = {
 };
 
 const charts: Record<ConsumerModelId, [string, string]> = {
-  "kova-xenon-6.2": ["orbit", "One mark per packet. Read clockwise from the top."],
-  "kova-xenon-6.1": ["window", "The dashed line marks the end of the 35-minute window."],
+  "kova-xenon-6.2": ["orbit", "Each mark is one packet. Start at the top and read clockwise."],
+  "kova-xenon-6.1": ["window", "The dashed line is the 35-minute deadline."],
   "kova-xenon-5": ["race", "Each division represents 100 milliseconds."],
   "kova-xenon-4.6": ["stack", "Each layer represents 10 units per hour."],
-  "kova-neon-4.6": ["sound", "One vertical line per vote. Count outward from the center."],
+  "kova-neon-4.6": ["sound", "One line per vote, counted from the center."],
   "kova-neon-4.5": ["tide", "The height at each end shows the word count."],
   "kova-argon-4.6": ["track", "A complete lap represents 30 minutes."],
-  "kova-argon-4.5": ["citrus", "The area of each slice represents its weight."],
+  "kova-argon-4.5": ["citrus", "Slice area is proportional to weight."],
 };
 
 const invitations: Record<ConsumerModelId, string> = {
@@ -80,6 +80,10 @@ function moveSelection(event: KeyboardEvent<HTMLButtonElement>, index: number) {
   rows[(target + rows.length) % rows.length].focus();
 }
 
+// Stagger marks by data position. All geometry and final values are static.
+const cue = (delay: number): CSSProperties => ({
+  animationDelay: `calc(var(--cc-cue) + ${delay}ms)`,
+});
 const sequence = (n: number) => Array.from({ length: n }, (_, i) => i);
 const ink = ["var(--film-ink)", "var(--film-pop)"];
 
@@ -106,6 +110,8 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
               {sequence(80).map((k) => (
                 <path
                   key={k}
+                  className="cc-tick"
+                  style={cue(k * 12 + i * 105)}
                   transform={`rotate(${4.5 * k})`}
                   d={i ? "M0 -80v-15" : "M0 -108v-22"}
                   opacity={k < v ? 1 : 0.1}
@@ -126,14 +132,14 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
             strokeDasharray={`${b / a} 1`}
           />
           <g className="cc-radar" fill={ink[1]}>
-            <circle cx="100" r="3.2" />
-            <circle cx="100" r="9" opacity=".18" />
+            <circle cy="-100" r="3" />
+            <circle cy="-100" r="8" opacity=".24" />
           </g>
         </svg>
       );
     case "window":
       return (
-        <svg viewBox="0 0 500 55" aria-hidden="true">
+        <svg viewBox="0 0 500 55" aria-hidden="true" preserveAspectRatio="none">
           <path d="M0 28H500" stroke="currentColor" opacity=".05" strokeWidth="32" />
           {sequence(50).map((k) => (
             <path
@@ -202,7 +208,7 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
                   <stop offset="1" stopColor={ink[i]} />
                 </linearGradient>
               </defs>
-              <g className="cc-expand">
+              <g className="cc-expand" style={cue(i * 150)}>
                 {sequence(11).map((k) => (
                   <path
                     key={k}
@@ -232,7 +238,7 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
             <g key={i} className="cc-layer" fill={ink[i]} opacity={shown(i) ? 1 : 0}>
               {sequence(v / 10).map((k) => (
                 <g key={k} transform={`translate(${i ? 220 : 80} ${239 - k * 17})`}>
-                  <g className="cc-plate" style={{ transitionDelay: k * 34 + "ms" }}>
+                  <g className="cc-plate" style={cue(k * 62 + i * 75)}>
                     <path d="M-60 -11L0 -35L60 -11L0 13Z" opacity=".76" />
                     <path d="M-60 -11L0 13V26L-60 2Z" />
                     <path d="M60 -11L0 13V26L60 2Z" opacity=".47" />
@@ -269,7 +275,7 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
                   rx="4"
                   height="74"
                   fill={ink[i]}
-                  style={{ animationDelay: i * 1.3 - k * 0.31 + "s" }}
+                  style={cue(k * 31)}
                 />
               ))}
             </g>
@@ -314,6 +320,8 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
                     key={k}
                     d={`M5 ${y}C148 ${y} 152 ${z} 295 ${z}`}
                     stroke={`url(#${uid})`}
+                    className="cc-current"
+                    style={cue(k * 25)}
                     strokeWidth={k === 23 ? 3 : 1.25}
                     fill="none"
                   />
@@ -364,7 +372,9 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
                   d={d}
                   pathLength="1"
                   stroke={ink[i]}
-                  style={{ strokeDasharray: `calc(${v / 30} * var(--cc-draw, 1)) 1` }}
+                  className="cc-lap"
+                  strokeDasharray={`${v / 30} 1`}
+                  style={{ ...cue(i * 120), "--lap": v / 30 } as CSSProperties}
                 />
               </g>
             );
@@ -402,7 +412,7 @@ function Plot({ kind, values, series }: { kind: string; values: number[]; series
               className="cc-layer"
               opacity={shown(i) ? 1 : 0}
             >
-              <g className="cc-slice">
+              <g className="cc-slice" style={cue(i * 95)}>
                 <circle r="71" fill="none" stroke={ink[i]} strokeWidth="4" />
                 {sequence(12).map((k) => (
                   <g key={k} transform={`rotate(${k * 30})`}>
@@ -438,7 +448,7 @@ export function StoryFigure({ id, story }: { id: ConsumerModelId; story: Story }
   return (
     <figure className="story-figure cc-chart" data-chart={kind}>
       <figcaption>
-        <span>Example data in {story.unit.toLowerCase()}</span>
+        <span>Example data · {story.unit}</span>
         <h3>{story.title}</h3>
         <div className="story-legend" role="group" aria-label="Chart series">
           {["Both", ...story.series].map((label, i) => (
@@ -446,7 +456,10 @@ export function StoryFigure({ id, story }: { id: ConsumerModelId; story: Story }
               type="button"
               key={label}
               aria-pressed={series === i - 1}
-              onClick={() => setSeries(i - 1)}
+              onClick={() => {
+                setSeries(i - 1);
+                setActive(null);
+              }}
             >
               {i > 0 && <i aria-hidden="true" style={{ backgroundColor: ink[i - 1] }} />}
               {label}
@@ -454,7 +467,13 @@ export function StoryFigure({ id, story }: { id: ConsumerModelId; story: Story }
           ))}
         </div>
       </figcaption>
-      <div className="cc-plot" role="group" aria-label="Compare values" data-pair={series === -1}>
+      <div
+        className="cc-plot"
+        role="group"
+        aria-label="Compare values"
+        aria-describedby={insightId + "-guide"}
+        data-pair={series === -1}
+      >
         {story.rows.map(([label, a, b], i) => (
           <button
             key={label}
@@ -494,19 +513,21 @@ export function StoryFigure({ id, story }: { id: ConsumerModelId; story: Story }
         ))}
       </div>
       <div className="cc-summary">
+        <span id={insightId + "-guide"} className="story-hidden">
+          {invitations[id]}
+        </span>
         <output id={insightId} className="cc-insight" aria-live="polite" aria-atomic="true">
           {selected === null ? (
-            invitations[id]
+            <span key="overview">{story.note}</span>
           ) : (
             <span key={selected}>
               <strong>{story.rows[selected][0]}</strong> {compare(id, story, selected)}
             </span>
           )}
         </output>
-        <p>{story.note}</p>
         <small>
-          {key} Example data only. These figures illustrate the task and do not measure model
-          performance.
+          {key}{" "}
+          <span className="story-hidden">These examples do not measure model performance.</span>
         </small>
       </div>
     </figure>

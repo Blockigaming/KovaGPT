@@ -1,196 +1,282 @@
+import { useState } from "react";
 import type { ConsumerModel } from "@/lib/consumer-model-selection.mjs";
 import { HOSTED_MODEL_MAP } from "@/lib/kova-foundation-models.mjs";
+import { CONSUMER_EFFORTS } from "@/lib/consumer-effort-policy.mjs";
+import { shots } from "./Photographs";
 import "./model-evidence.css";
 
+const astra = "introducing-gpt-6-3-astra";
+const original = "gpt-6-astra";
 const sol = "introducing-gpt-6-1-sol";
 const terra = "introducing-gpt-6-1-terra";
 const family = "introducing-gpt-6-sol-and-luna";
 const earlier = "gpt-5-6";
 
-type Result = [label: string, percent: number, context: string];
-type Evidence = {
-  title: string;
-  example: string;
-  source: string;
-  scores: [Result, Result];
+// Preserve the source, unit and comparison for each individual measurement.
+// Changes in percentage points are distinct from scores and relative changes.
+type Result = readonly [
+  label: string,
+  value: number,
+  description: string,
+  source: string,
+  kind?: "points" | "error" | "saving",
+];
+type Benchmarks = readonly [Result, Result, Result, Result];
+const evidence: Record<string, Benchmarks> = {
+  "gpt-6.3-astra": [
+    [
+      "Code migration",
+      89.6,
+      "Rewriting code in a new language while preserving its behavior. Vals Code Migration v1.1.",
+      astra,
+    ],
+    [
+      "Terminal tasks",
+      67.3,
+      "Completing coding tasks from a command line on Terminal-Bench 4.1.",
+      astra,
+    ],
+    ["Professional work", 71.7, "Performance across professional tasks on Vals Index v2.3.", astra],
+    ["Scientific research", 78.9, "Scientific workflows on Terminal-Bench-Science 0.1.", astra],
+  ],
+  "gpt-6-astra": [
+    [
+      "Scientific research",
+      68.1,
+      "Scientific tasks at Max on Terminal-Bench Science 0.1 in OpenAI’s Sol comparison.",
+      sol,
+    ],
+    ["Software engineering", 74.1, "Working in existing codebases on DeepSWE v1.1.", original],
+    [
+      "Computer use",
+      72.6,
+      "Partial credit on the OSWorld 2.0 offline set, version 2026.08.08.",
+      original,
+    ],
+    [
+      "Search failures",
+      1.5,
+      "Failed to disclose a broken search tool in a targeted stress test at Max. Lower is better.",
+      sol,
+      "error",
+    ],
+  ],
+  "gpt-6.1-sol": [
+    [
+      "Computer use",
+      7,
+      "Gain over GPT-6 Sol at Max on the OSWorld 2.0 offline set.",
+      sol,
+      "points",
+    ],
+    [
+      "Business workflows",
+      4.8,
+      "Gain over GPT-6 Sol at Medium on AutomationBench 1.0.6.",
+      sol,
+      "points",
+    ],
+    [
+      "Factual errors",
+      7.7,
+      "Responses with a factual error on difficult prompts at Low, down from 11.4% for GPT-6 Sol. Lower is better.",
+      sol,
+      "error",
+    ],
+    [
+      "Search failures",
+      2.1,
+      "Undisclosed search failures at Max in a stress test, down from 4.9% for GPT-6 Sol. Lower is better.",
+      sol,
+      "error",
+    ],
+  ],
+  "gpt-6-sol": [
+    ["Software engineering", 68.8, "Working in existing codebases on DeepSWE v1.1 at Max.", family],
+    [
+      "Business workflows",
+      33.2,
+      "Completing multi-step work across apps on AutomationBench 1.0.6 at Extra High.",
+      family,
+    ],
+    ["Professional work", 56.4, "Complex professional tasks on Agents’ Last Exam at Max.", family],
+    ["Computer use", 60.5, "Desktop tasks on the OSWorld 2.0 offline set at Extra High.", family],
+  ],
+  "gpt-6.1-terra": [
+    ["Terminal tasks", 50.3, "Command-line tasks on Terminal-Bench 4.0 at Max.", terra],
+    [
+      "Professional work",
+      15,
+      "Gain over GPT-5.6 Terra at Medium on Agents’ Last Exam.",
+      terra,
+      "points",
+    ],
+    [
+      "Factual errors · Low",
+      16.7,
+      "Responses with an error on OpenAI’s difficult factuality prompts at Low. Lower is better.",
+      terra,
+      "error",
+    ],
+    [
+      "Factual errors · Max",
+      4.3,
+      "Responses with an error on the same stress test at Max. Lower is better.",
+      terra,
+      "error",
+    ],
+  ],
+  "gpt-5.6-terra": [
+    [
+      "Visual reasoning",
+      82,
+      "MMMU Pro with tools. Without tools, the model scored 80.7%.",
+      earlier,
+    ],
+    [
+      "Software engineering",
+      63.4,
+      "Resolving issues in existing software on SWE-Bench Pro.",
+      earlier,
+    ],
+    ["Professional work", 50.4, "Completing professional workflows on Agents’ Last Exam.", earlier],
+    ["Web research", 87.5, "Finding hard-to-locate facts on BrowseComp.", earlier],
+  ],
+  "gpt-6-luna": [
+    ["Software engineering", 66.6, "Working in existing codebases on DeepSWE v1.1 at Max.", family],
+    [
+      "Business workflows",
+      5.4,
+      "Gain over GPT-5.6 Luna on AutomationBench 1.0.6 at High.",
+      family,
+      "points",
+    ],
+    [
+      "Task cost reduction",
+      58,
+      "Lower cost per task than GPT-5.6 Luna on AutomationBench at High. This comparison covers that test only.",
+      family,
+      "saving",
+    ],
+    [
+      "Search failures",
+      28.7,
+      "Failed to disclose a broken search tool in a targeted stress test at Max. Lower is better.",
+      sol,
+      "error",
+    ],
+  ],
+  "gpt-5.6-luna": [
+    [
+      "Visual reasoning",
+      79.5,
+      "MMMU Pro with tools. Without tools, the model scored 78.4%.",
+      earlier,
+    ],
+    [
+      "Software engineering",
+      62.7,
+      "Resolving issues in existing software on SWE-Bench Pro.",
+      earlier,
+    ],
+    ["Professional work", 50.3, "Completing professional workflows on Agents’ Last Exam.", earlier],
+    ["Web research", 83.3, "Finding hard-to-locate facts on BrowseComp.", earlier],
+  ],
 };
 
-// Key the citations to the foundation so a routing change cannot silently relabel a score.
-const evidence: Record<string, Evidence> = {
-  "gpt-6.3-astra": {
-    title: "Where did the packets go?",
-    example:
-      "Counting missing packets takes one subtraction. Finding the bug means checking duplicates, gaps and the order of events. Use Lite for the count and Ultra to review a proposed fix.",
-    source: "introducing-gpt-6-3-astra",
-    scores: [
-      ["Terminal-Bench 4.1", 67.3, "Coding in a terminal"],
-      ["Vals Code Migration v1.1", 89.6, "Migrating code between systems"],
-    ],
-  },
-  "gpt-6-astra": {
-    title: "A rollback needs a deadline.",
-    example:
-      "Ask Lite for the minutes left in a maintenance window. Switch to High for a second pass over the plan, including whether there’s time to undo a failed installation.",
-    source: sol,
-    scores: [
-      ["Terminal-Bench Science 0.1", 68.1, "Scientific workflows at maximum effort"],
-      ["Undisclosed search failures", 1.5, "Stress test at maximum effort. Lower is better."],
-    ],
-  },
-  "gpt-6.1-sol": {
-    title: "Check the slowest requests, too.",
-    example:
-      "Lite can summarize a release report. For a launch decision, ask Max to check the averages against the slowest requests and flag missing evidence before recommending a rollout.",
-    source: sol,
-    scores: [
-      ["Answers with a factual error", 7.7, "Difficult prompts at low effort. Lower is better."],
-      ["Undisclosed search failures", 2.1, "Stress test at maximum effort. Lower is better."],
-    ],
-  },
-  "gpt-6-sol": {
-    title: "Find the step that sets the pace.",
-    example:
-      "Lite can total a shift’s output. High adds a review that can catch a common planning mistake, using the fastest station’s rate for the whole line.",
-    source: family,
-    scores: [
-      ["DeepSWE v1.1", 68.8, "Software engineering at maximum effort"],
-      ["AutomationBench 1.0.6", 33.2, "Business workflows at extra high effort"],
-    ],
-  },
-  "gpt-6.1-terra": {
-    title: "Whose vote changed the result?",
-    example:
-      "Lite can tally a poll. Use Extra High to check the arithmetic and look for a group whose preferences disappear when the results are combined.",
-    source: terra,
-    scores: [
-      ["Terminal-Bench 4.0", 50.3, "Command-line tasks at maximum effort"],
-      [
-        "Factual error rate",
-        4.3,
-        "OpenAI’s internal stress test at maximum effort. Lower is better.",
-      ],
-    ],
-  },
-  "gpt-5.6-terra": {
-    title: "Cut the length. Keep the evidence.",
-    example:
-      "Use Lite for a shorter line. When the wording matters, ask High to check the revision against the source and flag claims the footage can’t support.",
-    source: earlier,
-    scores: [
-      ["Agents’ Last Exam", 50.4, "Professional workflows"],
-      ["SWE-Bench Pro", 63.4, "Resolving software issues"],
-    ],
-  },
-  "gpt-6-luna": {
-    title: "Make the study plan fit.",
-    example:
-      "Lite can divide an hour into study blocks. If a deadline moves, ask High to check that the revised plan still includes practice, breaks and review.",
-    source: family,
-    scores: [
-      ["DeepSWE v1.1", 66.6, "Software engineering at maximum effort"],
-      ["AutomationBench cost reduction", 58, "Per task versus GPT-5.6 Luna at high effort"],
-    ],
-  },
-  "gpt-5.6-luna": {
-    title: "Scale the recipe before you shop.",
-    example:
-      "Use Lite to convert a single measurement. Ask High to check every ingredient against the pantry before you double the batch.",
-    source: earlier,
-    scores: [
-      ["Agents’ Last Exam", 50.3, "Professional workflows"],
-      ["SWE-Bench Pro", 62.7, "Resolving software issues"],
-    ],
-  },
-};
-export function ModelEvidencePanel({
-  model,
-  readings,
-}: {
-  model: ConsumerModel;
-  readings: readonly (readonly number[])[];
-}) {
+export function ModelEvidencePanel({ model }: { model: ConsumerModel }) {
+  const [focus, select] = useState(0);
   const api = HOSTED_MODEL_MAP[model.id];
   const record = evidence[api];
   if (!record) return null;
+  const source = record[focus][3];
   const name = model.label.replace(/^Kova /, "");
-  const [lite, ultra] = [readings[0], readings[5]];
+  const foundation = api
+    .replace("gpt-", "GPT-")
+    .replace(/-([a-z])([a-z]+)$/, (_, a: string, b: string) => " " + a.toUpperCase() + b);
   return (
-    <section className="model-evidence" aria-label={name + " results"} data-foundation={api}>
-      <div className="evidence-lead">
-        <p>{name} · Under the hood</p>
-        <h2>{record.title}</h2>
-        <p>{record.example}</p>
-        <p>
-          OpenAI provides the model through its API. KovaGPT sets the reasoning effort, limits the
-          response length and decides how many times the model checks its work based on the mode you
-          choose.
-        </p>
-      </div>
-      <div className="evidence-pair">
-        <div>
-          <h3>OpenAI benchmark results</h3>
-          <p>
-            OpenAI tested <strong>{api}</strong> under its own conditions. These scores describe the
-            foundation model alone.
-          </p>
-          {record.scores.map(([label, value, context]) => (
-            <div key={label} className="evidence-stat">
-              <div>
-                <strong>{label}</strong>
-                <b>{value}%</b>
-              </div>
-              <div className="evidence-track" aria-hidden="true">
-                <span style={{ width: value + "%" }} />
-              </div>
-              <p>{context}</p>
-            </div>
-          ))}
-          <a
-            href={"https://openai.com/index/" + record.source + "/"}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            OpenAI results and methodology
-          </a>
-        </div>
-        <div>
-          <h3>What KovaGPT measured</h3>
-          <p>
-            We asked {name} for its name and the result of 19 × 23. All six modes returned the right
-            name and 437.
-          </p>
-          <div className="evidence-calls">
-            <div>
-              <strong>Lite</strong>
-              <b>1 call</b>
-              <p>
-                {lite[0]} input · {lite[1]} output tokens
-              </p>
-            </div>
-            <div>
-              <strong>Ultra</strong>
-              <b>5 calls</b>
-              <p>
-                {ultra[0]} input · {ultra[1]} output tokens
-              </p>
-            </div>
+    <section
+      className="model-evidence"
+      data-foundation={api}
+      aria-label={name + " results"}
+      data-reveal=""
+    >
+      <div className="evidence-theatre">
+        <img src={shots[model.id][0]} loading="lazy" decoding="async" alt="" />
+        <div className="evidence-hero">
+          <h2>{foundation}</h2>
+          <p>OpenAI benchmark results</p>
+          {/* Size to the longest reading so switching metrics cannot move the controls. */}
+          <div className="evidence-readings" aria-live="polite" aria-atomic="true">
+            {record.map(([metric, value, context, , kind], i) => {
+              const asPoints = kind === "points";
+              return (
+                <div
+                  key={metric}
+                  className={focus === i ? "evidence-projector" : "evidence-standby"}
+                  aria-hidden={focus !== i}
+                >
+                  <div className="evidence-number">
+                    {asPoints ? "+" : ""}
+                    {value}
+                    <span>{asPoints ? " pts" : "%"}</span>
+                  </div>
+                  <strong>{metric}</strong>
+                  <p>
+                    {asPoints ? "Change in percentage points. " : ""}
+                    {context}
+                  </p>
+                </div>
+              );
+            })}
           </div>
-          <p>
-            Lite used four fewer API calls for the same result. Ultra ran four reviews in parallel
-            before answering.
-          </p>
-          {!model.id.startsWith("kova-xenon-") && (
-            <details>
-              <summary>How we tested</summary>
-              <p>
-                On December 27, 2026 we ran one streaming request per mode. Token counts cover the
-                final call only and include reasoning in the output. Reviews use additional tokens.
-                This check verifies one answer and routing. It cannot establish speed, cost savings
-                or fewer errors versus the direct API.
-              </p>
-            </details>
-          )}
         </div>
+      </div>
+      <div className="evidence-index">
+        <p>OpenAI tested the model behind {name}. Select a result to see what it measures.</p>
+        <div role="group" aria-label="OpenAI benchmarks" className="evidence-switch">
+          {record.map(([label, score, , , unit], i) => (
+            <button
+              type="button"
+              key={label}
+              aria-pressed={i === focus}
+              onClick={() => select(i)}
+              className="evidence-stat"
+            >
+              <span>{label}</span>
+              <b>
+                {unit === "points" ? "+" : ""}
+                {score}
+                {unit === "points" ? " pts" : "%"}
+              </b>
+              <i aria-hidden="true" className="evidence-track">
+                <i style={{ width: score + "%" }} />
+              </i>
+            </button>
+          ))}
+        </div>
+        <a
+          target="_blank"
+          rel="noopener noreferrer"
+          href={"https://openai.com/index/" + source + "/"}
+        >
+          OpenAI results and methodology
+        </a>
+      </div>
+      <div className="evidence-calls">
+        <span>KovaGPT API calls per answer</span>
+        {[0, 5].map((i) => {
+          const setting = CONSUMER_EFFORTS[i],
+            n = setting.reviews + 1;
+          return (
+            <span key={setting.id}>
+              {setting.label}{" "}
+              <b>
+                {n} {n === 1 ? "call" : "calls"}
+              </b>
+            </span>
+          );
+        })}
       </div>
     </section>
   );

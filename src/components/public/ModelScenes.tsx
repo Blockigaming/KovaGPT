@@ -333,7 +333,7 @@ export function SceneArt({ id, shot }: { id: ConsumerModelId; shot: Shot }) {
         el.height = height;
       }
       if (!still) {
-        t += min(60, now - last) / 1000;
+        t = min(4.9, t + min(60, now - last) / 1000);
         x += (dx - x) * 0.08;
         y += (dy - y) * 0.08;
       }
@@ -364,14 +364,14 @@ export function SceneArt({ id, shot }: { id: ConsumerModelId; shot: Shot }) {
     const release = () => {
       visible = false;
       last = 0;
-      t = 0;
+      if (t > 0) t = 4.9;
       cancelAnimationFrame(raf);
       raf = 0;
       el.width = el.height = 1;
     };
     const view = new IntersectionObserver((entries) => {
       visible = entries[entries.length - 1].isIntersecting;
-      el.parentElement?.toggleAttribute("data-visible", visible);
+      if (visible) el.parentElement?.setAttribute("data-visible", "");
       if (!visible) return release();
       schedule();
     });
@@ -407,6 +407,9 @@ export function SceneArt({ id, shot }: { id: ConsumerModelId; shot: Shot }) {
         loading={shot ? "lazy" : "eager"}
         decoding="async"
       />
+      {shot === 1 && (
+        <span className="film-insert" style={{ backgroundImage: 'url("' + shots[id][0] + '")' }} />
+      )}
       {shot !== 0 && (
         <span
           className="film-cut"
