@@ -609,6 +609,41 @@ test("Add photos & files opens the real file input beyond the resource controls"
   await second.element().dispatchEvent("cancel", { bubbles: false });
   await expect(tray).toBeVisible();
   await expect(tray).toHaveJSProperty("inert", false);
+
+  // Touch tablets should target the visible action, not the center of the
+  // entire composer. A tap at the far edge of that row still opens Files.
+  if (
+    await page.evaluate(() => matchMedia("(min-width: 768px) and (any-pointer: coarse)").matches)
+  ) {
+    const thirdMenu = await openComposerAddMenu(page);
+    const action = thirdMenu.getByRole("button", { name: "Add photos & files", exact: true });
+    await expect(action).toBeVisible();
+    await thirdMenu.evaluate((node) =>
+      Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => {}))),
+    );
+    const edge = await action.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const copy = node.querySelector("small")!.getBoundingClientRect();
+      const grid = node.parentElement!.getBoundingClientRect();
+      const x = grid.right - 6;
+      const y = box.top + box.height / 2;
+      return {
+        x,
+        y,
+        trailingSpace: box.right - copy.right,
+        hit: node.contains(document.elementFromPoint(x, y)),
+      };
+    });
+    expect(edge.trailingSpace).toBeLessThanOrEqual(16);
+    expect(edge.hit).toBe(true);
+    const [edgePicker] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.touchscreen.tap(edge.x, edge.y),
+    ]);
+    expect(edgePicker.isMultiple()).toBe(true);
+    await edgePicker.setFiles([]);
+    await expect(tray).toBeVisible();
+  }
 });
 
 test("Apple standalone display signal keeps Library and native file selection without an install prompt", async ({

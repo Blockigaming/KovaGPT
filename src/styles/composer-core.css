@@ -199,6 +199,23 @@
   display: grid;
   gap: 4px;
 }
+/* Tablet Safari can center the picker on the last interaction. Keep the
+   button centered on its visible content, with the rest of its grid row
+   still accepting taps. The actual file input remains under Attach. */
+@media (min-width: 768px) and (any-pointer: coarse) {
+  .kova-composer-full-menu .kova-composer-quick-menu {
+    position: relative;
+  }
+  .kova-composer-quick-menu > .kova-composer-upload:first-child {
+    width: fit-content;
+  }
+  .kova-composer-quick-menu > .kova-composer-upload:first-child::before {
+    content: "";
+    position: absolute;
+    grid-area: 1 / 1 / 2 / 2;
+    inset: 0;
+  }
+}
 .kova-composer-menu-group > summary {
   list-style: none;
   cursor: pointer;

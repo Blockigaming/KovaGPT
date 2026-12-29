@@ -1930,7 +1930,7 @@ export function ChatInput({
         <button
           type="button"
           aria-label="Add photos & files"
-          className="kova-composer-action"
+          className="kova-composer-action kova-composer-upload"
           onClick={() => pickFile(fileRef)}
         >
           <Paperclip aria-hidden="true" />
