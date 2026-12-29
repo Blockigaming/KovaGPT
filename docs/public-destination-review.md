@@ -387,5 +387,5 @@ For every directory addition, include a public guide, route registration and che
 - [ ] Calendly — `/connections/calendly` — Coming soon
 - [ ] Gamma — `/connections/gamma` — Coming soon
 - [ ] Google Cloud BigQuery — `/connections/google-bigquery` — Coming soon
-- [ ] Google Docs — `/connections/google-docs` — Coming soon
+- [ ] Google Docs — `/connections/google-docs` — Requires configuration
 - [ ] S&P Global — `/connections/sp-global` — Coming soon
