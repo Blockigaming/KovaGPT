@@ -98,12 +98,17 @@ jobs:
     name: Quiz geometry, chart actions and storage (${{ matrix.engine }})
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
+    # WebKit needs the pinned native libraries. Leave the other engines on the host.
+    container: ${{ matrix.engine == 'webkit' && 'mcr.microsoft.com/playwright:v1.56.0-noble' || '' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         engine: [chromium, firefox, webkit]
     env:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: ${{ github.workspace }}
       AI_GENERATION_ENABLED: "false"
       KOVA_GENERATION_DISABLED: "true"
       KOVA_CATALOG_ACTIONS: "1"

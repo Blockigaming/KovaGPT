@@ -204,3 +204,15 @@ with open("lock-frontend", "r+") as lock:
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("quiz WebKit uses the matching Playwright image without dropping host engines", () => {
+  const { devDependencies } = JSON.parse(readFileSync("package.json", "utf8"));
+  const image = `mcr.microsoft.com/playwright:v${devDependencies["@playwright/test"]}-noble`;
+  const workflow = readFileSync(".github/workflows/inline-content-verification.yml", "utf8");
+  const job = workflow.slice(workflow.indexOf("\n  widget-regressions:"));
+  assert.ok(job.includes(`container: \${{ matrix.engine == 'webkit' && '${image}' || '' }}`));
+  assert.match(job, /engine: \[chromium, firefox, webkit\]/);
+  assert.ok(job.includes("bash scripts/ci/install-playwright-browsers.sh ${{ matrix.engine }}"));
+  assert.match(job, /inline-study-presentation\.spec\.ts/);
+  assert.match(job, /visualization-gallery\.spec\.ts/);
+});
