@@ -2421,10 +2421,24 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   line-height: 1.5rem;
   padding-block: 0.5rem;
 }
-.prose-chat [data-study-choice] > input {
-  inline-size: 1rem;
-  block-size: 1rem;
-  margin: 0.25rem 0 0;
+/* Outrank the shared input reset. Center on the first line, even when the answer wraps. */
+.prose-chat label[data-study-choice] > input:is([type="radio"], [type="checkbox"]) {
+  --choice-size: max(1rem, 16px);
+  inline-size: var(--choice-size);
+  block-size: var(--choice-size);
+  margin: calc((1.5rem - var(--choice-size)) / 2) 0 0;
+}
+.prose-chat label[data-study-choice] > input[type="checkbox"] {
+  --choice-size: max(1rem, 18px);
+}
+@media not (forced-colors: active) {
+  .prose-chat label[data-study-choice] > input[type="radio"]:checked {
+    background-image: none;
+    background-color: currentColor;
+    border-color: currentColor;
+    color: inherit;
+    opacity: 1;
+  }
 }
 @media (min-width: 640px) {
   .prose-chat [data-interactive-type] label[data-study-choice] {

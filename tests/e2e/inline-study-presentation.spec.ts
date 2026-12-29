@@ -15,6 +15,31 @@ async function renderedColor(locator: Locator) {
   });
 }
 
+// Read the actual pixels. A checked state alone also passes for a hollow ring.
+async function expectSolidChoice(choice: Locator) {
+  await expect(choice).toBeChecked();
+  await expect(choice).toHaveCSS("background-image", "none");
+  const png = await choice.screenshot({ scale: "css" });
+  const samples = await choice.evaluate(async (input, data) => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + data;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(image, 0, 0);
+    const x = Math.floor(image.width / 2);
+    const y = Math.floor(image.height / 2);
+    ctx.fillStyle = getComputedStyle(input.closest("label")!).color;
+    ctx.fillRect(0, 0, 1, 1);
+    const expected = ctx.getImageData(0, 0, 1, 1).data;
+    return [-4, 0, 4].map((dx) => {
+      const pixel = ctx.getImageData(x + dx, y, 1, 1).data;
+      return Math.max(...[0, 1, 2].map((i) => Math.abs(pixel[i] - expected[i])));
+    });
+  }, png.toString("base64"));
+  expect(Math.max(...samples)).toBeLessThanOrEqual(3);
+}
+
 for (const theme of ["light", "dark"] as const) {
   test(`inline questions keep concise spacing, borderless cards and colored results (${theme})`, async ({
     page,
@@ -97,9 +122,11 @@ for (const theme of ["light", "dark"] as const) {
     await three.focus();
     await three.press("Space");
     await expect(three).toBeChecked();
+    await expectSolidChoice(three);
     await quiz.getByRole("button", { name: "Check answer", exact: true }).click();
     const incorrect = quiz.getByText("Incorrect", { exact: true });
     await expect(incorrect).toBeVisible();
+    await expectSolidChoice(three);
     await expect(quiz.getByRole("status").filter({ hasText: "Incorrect" })).toContainText(
       "Two pairs contain four items.",
     );
@@ -280,6 +307,16 @@ for (const theme of ["light", "dark"] as const) {
                     input.getBoundingClientRect().top -
                     input.closest("label")!.getBoundingClientRect().top,
                 ),
+                centerError: Array.from(el.querySelectorAll("input"), (input) => {
+                  const bubble = input.getBoundingClientRect();
+                  const answer = input.nextElementSibling!;
+                  const box = answer.getBoundingClientRect();
+                  const text = document.createRange();
+                  text.selectNodeContents(answer);
+                  const lines = new Set(Array.from(text.getClientRects(), (rect) => rect.top));
+                  const firstCenter = box.top + box.height / lines.size / 2;
+                  return Math.abs(bubble.top + bubble.height / 2 - firstCenter);
+                }),
                 align: Array.from(el.querySelectorAll("input"), (input) =>
                   Math.abs(input.getBoundingClientRect().left - question.left),
                 ),
@@ -288,6 +325,7 @@ for (const theme of ["light", "dark"] as const) {
             }, scale);
             expect(geometry.top).toBeLessThanOrEqual(21 * scale);
             expect(geometry.align).toHaveLength(4);
+            expect(Math.max(...geometry.centerError)).toBeLessThanOrEqual(1);
             expect(Math.max(...geometry.firstLine)).toBeLessThanOrEqual(13 * scale);
             expect(Math.max(...geometry.align)).toBeLessThanOrEqual(1);
             expect(geometry.overflow).toBeLessThanOrEqual(1);

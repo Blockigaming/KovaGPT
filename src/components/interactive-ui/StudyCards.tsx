@@ -267,7 +267,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
                         }
                       }}
                     />
-                    {option.label}
+                    <span className="min-w-0">{option.label}</span>
                   </label>
                 ))
               ) : (
