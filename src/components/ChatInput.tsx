@@ -2546,16 +2546,11 @@ export function ChatInput({
           key={workspace.owner + ":" + workspace.active?.id}
           workspace={workspace}
           offlineStatus={offlineStatus}
-          model={hostedModel}
-          recommended={recommendedModelSelection}
-          mode={mode}
           value={value}
           change={onChange}
-          tier={userTier}
           attachments={attachments}
           actions={dock}
           send={triggerSubmit}
-          busy={isStreaming}
         />
       )}
       {typeof requestStatusPanel === "function"

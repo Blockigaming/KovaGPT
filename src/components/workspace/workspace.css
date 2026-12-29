@@ -29,8 +29,7 @@
   cursor: default;
 }
 .kw button:enabled:hover,
-.kw-canvas:hover,
-.kw-dock button[aria-pressed="true"] {
+.kw-canvas:hover {
   background: var(--accent);
   color: var(--accent-foreground);
 }
@@ -177,25 +176,6 @@
   height: 100dvh;
   max-height: 100dvh;
   border-radius: 20px 0 0 20px;
-}
-.kw-split {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  min-height: 40dvh;
-}
-.kw-split section {
-  padding: 12px;
-}
-.kw-split section + section {
-  border-left: 1px solid var(--border);
-}
-.kw-split mark {
-  color: inherit;
-  background: #f1ad3c55;
-  border-radius: 3px;
-}
-.kw-split section + section mark {
-  background: #30ad9750;
 }
 .kw-board {
   height: clamp(200px, calc(100dvh - 282px), 640px);
@@ -362,7 +342,6 @@
   gap: 5px;
   width: 100%;
 }
-/* The status uses the space left by the controls, including an active comparison. */
 .kw-dock .kw-actions > [role="status"] {
   container: connection / inline-size;
   flex: 1 1 0;
@@ -398,24 +377,6 @@
   color: var(--muted-foreground);
   padding: 6px 11px;
 }
-.kw-dock .kw-actions button[data-state="open"],
-.kw-dock .kw-actions button[aria-pressed="true"] {
-  background: var(--muted);
-  color: var(--foreground);
-}
-.kw-dock .kw-actions button:last-of-type[aria-pressed="true"] {
-  max-width: 100%;
-}
-.kw-dock .kw-actions button.kw-dismiss {
-  padding: 0;
-  min-height: 32px;
-  width: 32px;
-  height: 32px;
-}
-.kw-dock .kw-actions button[aria-pressed="true"] {
-  min-width: 0;
-  flex: 0 1 auto;
-}
 .kw-dock .kw-actions button span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -423,9 +384,6 @@
 .kw-dock .kw-actions svg:not(.kw-board svg) {
   width: 17px;
   height: 17px;
-}
-.kw-dock .kw-actions [aria-expanded="true"] + button.kw-dismiss {
-  display: none;
 }
 .kw-fields {
   display: flex;
@@ -470,19 +428,6 @@
   margin-bottom: 3px;
   color: var(--muted-foreground);
 }
-.kw-panel .kw-split h3 {
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-.kw-split section {
-  min-width: 0;
-}
-.kw-wide .kw-split button {
-  background: var(--muted);
-  border-radius: 999px;
-  padding-inline: 15px;
-  font-size: 13px;
-}
 .kw-graph .kw-bar {
   gap: 3px;
 }
@@ -509,10 +454,10 @@
     min-height: 40px;
     padding: 6px 9px;
   }
-  .kw-dock .kw-actions button:not([aria-pressed="true"]) span {
+  .kw-dock .kw-actions button span {
     display: none;
   }
-  .kw-dock .kw-actions button:not([aria-pressed="true"]) {
+  .kw-dock .kw-actions button {
     width: 40px;
   }
   .kw-dock .kw-actions svg:not(.kw-board svg) {
@@ -542,13 +487,6 @@
   .kw-panel header button {
     width: 44px;
     height: 44px;
-  }
-  .kw-split section {
-    padding: 8px;
-    font-size: 14px;
-  }
-  .kw-split h3 {
-    min-height: 3em;
   }
   .kw-tabs button {
     padding-inline: 12px;
@@ -592,25 +530,6 @@
   .kw-variables label:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
-  .kw-dock .kw-actions button[aria-pressed="true"] svg {
-    display: none;
-  }
-  .kw-dock .kw-actions button[aria-pressed="true"] span {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-@container chat-composer (max-width: 520px) {
-  .kw-dock .kw-actions:has(> [role="status"]) button[aria-pressed="true"] {
-    width: 40px;
-    flex: none;
-  }
-  .kw-dock .kw-actions:has(> [role="status"]) button[aria-pressed="true"] span {
-    display: none;
-  }
-  .kw-dock .kw-actions:has(> [role="status"]) button[aria-pressed="true"] svg {
-    display: block;
-  }
 }
 @media (width < 1024px) and (max-height: 500px) {
   .kova-assistant .spec400-composer-dock:has(.kw-fields) {
@@ -632,7 +551,6 @@
 @media (forced-colors: active) {
   .kw-board article[data-chosen="true"],
   .kw button[aria-pressed="true"],
-  .kw-split mark,
   .kw-context-list i {
     outline: 2px solid Highlight;
   }
