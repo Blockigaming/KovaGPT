@@ -269,6 +269,27 @@ for (const theme of ["light", "dark"] as const) {
           "href",
           /^https:\/\/openai\.com\/index\//,
         );
+        // Verify the editorial palette independently from the photography, including at zoom.
+        const editorial = await reader.evaluate((root) => {
+          const styles = getComputedStyle(root);
+          const items = Array.from(
+            root.querySelectorAll(
+              ".film-intro h2, .story-legend button, .model-evidence h2, .evidence-number, .evidence-stat, .config-stop, .run-choice button",
+            ),
+          );
+          return {
+            base: styles.getPropertyValue("--film-base").trim(),
+            ink: styles.getPropertyValue("--film-ink").trim(),
+            count: items.length,
+            otherFonts: items
+              .filter((el) => !getComputedStyle(el).fontFamily.includes("Kova DM Sans"))
+              .map((el) => el.className),
+          };
+        });
+        expect(editorial.base).toBe(theme === "dark" ? "#191919" : "#fff");
+        expect(editorial.ink).toBe(theme === "dark" ? "#f4f4f4" : "#161616");
+        expect(editorial.count).toBeGreaterThanOrEqual(12);
+        expect(editorial.otherFonts).toEqual([]);
         await expect(reader.locator(".film-beat")).toHaveCount(3);
         await expect(reader.locator(".film-final .film-signature")).toBeVisible();
         const chart = reader.locator(".story-legend button").nth(1);

@@ -14,6 +14,43 @@ const levels = [
   { label: "Ultra", effort: "Max", reviews: 4 },
 ] as const;
 
+async function verifyBenchmarkGroup(page: Page) {
+  const proof = page.locator(".model-evidence");
+  const metrics = proof.getByRole("group", { name: "OpenAI benchmarks" }).getByRole("button");
+  await expect(metrics).toHaveCount(4);
+  const projector = proof.locator(".evidence-projector");
+  const metricPositions = () =>
+    metrics.evaluateAll((buttons) =>
+      buttons.map((b) =>
+        Math.round(
+          b.getBoundingClientRect().top - b.closest(".model-evidence")!.getBoundingClientRect().top,
+        ),
+      ),
+    );
+  const originalPositions = await metricPositions();
+  const explanations = new Set<string>();
+  for (const index of [1, 2, 3, 0]) {
+    const metric = metrics.nth(index);
+    await metric.click();
+    await expect(metric).toHaveAttribute("aria-pressed", "true");
+    await expect(projector.locator("strong")).toHaveText(
+      (await metric.locator("span").textContent())!,
+    );
+    await expect(projector.locator(".evidence-number")).toHaveText(
+      (await metric.locator("b").textContent())!,
+    );
+    await expect(proof.getByRole("link")).toHaveAttribute(
+      "href",
+      /^https:\/\/openai\.com\/index\/[a-z0-9-]+\/$/,
+    );
+    explanations.add(await projector.locator("p").innerText());
+    await expect(proof.locator(".evidence-readings > div:visible")).toHaveCount(1);
+    expect(await metricPositions()).toEqual(originalPositions);
+  }
+  expect(explanations.size).toBe(4);
+  return metrics.locator("span").allTextContents();
+}
+
 async function verifyArticleOpening(page: Page) {
   const nav = page.getByRole("navigation", { name: "Article navigation", exact: true });
   const back = nav.getByRole("link", { name: "All models", exact: true });
@@ -177,40 +214,7 @@ for (const [width, height] of [
         await expect(insight).toContainText(/\d/);
       }
 
-      const proof = page.locator(".model-evidence");
-      const metrics = proof.getByRole("group", { name: "OpenAI benchmarks" }).getByRole("button");
-      await expect(metrics).toHaveCount(4);
-      const projector = proof.locator(".evidence-projector");
-      const metricPositions = () =>
-        metrics.evaluateAll((buttons) =>
-          buttons.map((b) =>
-            Math.round(
-              b.getBoundingClientRect().top -
-                b.closest(".model-evidence")!.getBoundingClientRect().top,
-            ),
-          ),
-        );
-      const originalPositions = await metricPositions();
-      const explanations = new Set<string>();
-      for (const index of [1, 2, 3, 0]) {
-        const metric = metrics.nth(index);
-        await metric.click();
-        await expect(metric).toHaveAttribute("aria-pressed", "true");
-        await expect(projector.locator("strong")).toHaveText(
-          (await metric.locator("span").textContent())!,
-        );
-        await expect(projector.locator(".evidence-number")).toHaveText(
-          (await metric.locator("b").textContent())!,
-        );
-        await expect(proof.getByRole("link")).toHaveAttribute(
-          "href",
-          /^https:\/\/openai\.com\/index\/[a-z0-9-]+\/$/,
-        );
-        explanations.add(await projector.locator("p").innerText());
-        await expect(proof.locator(".evidence-readings > div:visible")).toHaveCount(1);
-        expect(await metricPositions()).toEqual(originalPositions);
-      }
-      expect(explanations.size).toBe(4);
+      await verifyBenchmarkGroup(page);
       const config = page.locator(".kova-config");
       const stops = config.locator("button.config-stop");
       const disclosure = config.locator(".config-detail");
@@ -313,6 +317,93 @@ for (const [width, height] of [
       await expect(stops.first()).toHaveAttribute("aria-pressed", "true");
       await page.getByRole("link", { name: "All models" }).click();
       await expect(page.locator(".models-card")).toHaveCount(8);
+    });
+
+    // Give direct links to each article an independent interaction test. A failed data view
+    // should not hide coverage of configuration, plan access or the article directory.
+    test(`OpenAI results, effort charts and API specs for ${model.label} at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/modes#" + model.id);
+      await waitForKovaHydration(page);
+      await expect(page.locator(".models-reader")).toHaveAttribute("data-active-model", model.id);
+      const proof = page.locator(".model-evidence");
+      await expect(proof).toHaveAttribute("data-foundation", HOSTED_MODEL_MAP[model.id]);
+      const projector = proof.locator(".evidence-projector");
+      const dataViews = proof.getByRole("group", { name: "OpenAI data views" });
+      await expect(dataViews.getByRole("button")).toHaveText([
+        "Highlights",
+        "More tests",
+        "By effort",
+        "API specs",
+      ]);
+      const selectData = async (name: string) => {
+        const tab = dataViews.getByRole("button", { name, exact: true });
+        await tab.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-pressed", "true");
+      };
+      await expect(dataViews.getByRole("button", { name: "Highlights" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      const highlights = await proof.locator(".evidence-stat span").allTextContents();
+      await selectData("More tests");
+      const more = await verifyBenchmarkGroup(page);
+      expect(new Set([...highlights, ...more]).size).toBe(8);
+      await selectData("By effort");
+      const columns = proof.locator(".effort-columns button");
+      const curves = proof.locator(".curve-choice button");
+      await expect(columns).toHaveCount(5);
+      await expect(columns.locator("span")).toHaveText([
+        "Low",
+        "Medium",
+        "High",
+        "Extra High",
+        "Max",
+      ]);
+      if (model.id === "kova-xenon-6.2") {
+        await expect(curves).toHaveCount(0);
+        await expect(columns.locator("b")).toHaveText([
+          "49.7%",
+          "62.4%",
+          "65.5%",
+          "64.8%",
+          "67.3%",
+        ]);
+      } else {
+        await expect(curves).toHaveCount(2);
+        const first = await columns.locator("b").allTextContents();
+        await curves.last().click();
+        await expect(curves.last()).toHaveAttribute("aria-pressed", "true");
+        await expect(columns.locator("b")).not.toHaveText(first);
+      }
+      for (const index of [0, 1, 2, 3, 4]) {
+        const column = columns.nth(index);
+        await column.click();
+        await expect(column).toHaveAttribute("aria-pressed", "true");
+        await expect(projector.locator(".evidence-number")).toHaveText(
+          (await column.locator("b").textContent())!,
+        );
+        await expect(projector.locator("strong")).toContainText(levels[index].effort);
+      }
+      await expect(proof.getByRole("link")).toHaveAttribute(
+        "href",
+        /^https:\/\/openai\.com\/index\/[a-z0-9-]+\/$/,
+      );
+      await selectData("API specs");
+      await expect(projector.locator(".evidence-number")).toHaveText("1.05M");
+      await expect(proof.locator(".model-specs dd").first()).toHaveText("128,000 tokens");
+      await expect(proof.locator(".evidence-rates dd")).toHaveText(
+        Array.from({ length: 3 }, () => /^\$\d+\.\d{2}$/),
+      );
+      await expect(proof.getByRole("link")).toHaveAttribute(
+        "href",
+        "https://developers.openai.com/api/docs/models/" + HOSTED_MODEL_MAP[model.id],
+      );
+      await selectData("Highlights");
+      await expect(proof.locator(".evidence-stat span")).toHaveText(highlights);
     });
   }
 }

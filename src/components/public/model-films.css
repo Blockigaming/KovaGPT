@@ -1,4 +1,4 @@
-/* Reader scope. Each story sets its own paper, title treatment and diagram ink. */
+/* Shared editorial palette with individual cover treatments. */
 .models-public[data-reader="true"] {
   max-width: none;
   padding: 0;
@@ -20,7 +20,7 @@
   --model-accent: var(--film-pop);
   --film-size: clamp(42px, 5.7vw, 104px);
   --edge: max(6vw, calc(50vw - 670px));
-  --film-paper: color-mix(in srgb, var(--film-pop) 4%, var(--background));
+  --film-paper: var(--film-base);
   min-width: 0;
   max-width: none;
   isolation: isolate;
@@ -34,9 +34,12 @@
   background-size: cover;
 }
 .models-public .models-reader {
-  --film-base: #fafafa;
-  --film-ink: #0c1020;
-  --film-pop: #005fd1;
+  --film-base: #fff;
+  --film-muted: #606060;
+  --film-surface: #f5f5f5;
+  --film-axis: #686868;
+  --film-ink: #161616;
+  --film-pop: var(--film-ink);
   --display: var(--font-ui, Arial, sans-serif);
   --weight: 500;
   --space: -0.066em;
@@ -55,9 +58,59 @@
   scroll-margin-top: var(--film-top);
 }
 .dark .models-public .models-reader {
-  --film-base: #08090b;
-  --film-ink: #f6f7fc;
-  --film-pop: #83bdff;
+  --film-base: #191919;
+  --film-muted: #b9b9b9;
+  --film-surface: #242424;
+  --film-axis: #999;
+  --film-ink: #f4f4f4;
+}
+
+/* Photographs keep their own art direction. Editorial copy and graphs use the archive face. */
+.models-public
+  .models-reader
+  :is(
+    .film-rail,
+    .film-actions,
+    .film-intro,
+    .film-script,
+    .film-evidence,
+    .model-evidence,
+    .film-workshop,
+    .models-reader-next,
+    .models-footnote
+  ) {
+  --font-ui: "Kova DM Sans", Arial, sans-serif;
+  --film-font: var(--font-ui);
+  --display: var(--font-ui);
+  --space: -0.045em;
+  --letter: normal;
+  --weight: 500;
+  --foreground: var(--film-ink);
+  --ring: var(--film-ink);
+  --background: var(--film-base);
+  --muted-foreground: var(--film-muted);
+  --model-accent: var(--film-ink);
+  --model-outline: var(--film-dim);
+  --model-surface: var(--film-surface);
+  font-family: var(--film-font);
+  font-synthesis: none;
+}
+.models-public
+  .models-reader
+  :is(
+    .film-rail,
+    .film-actions,
+    .film-workshop,
+    .model-evidence,
+    .film-evidence,
+    .film-script,
+    .models-footnote
+  )
+  :is(button, summary, input, code, a, table) {
+  font-family: var(--film-font);
+}
+.models-reader .film-evidence {
+  --film-pop: var(--film-axis);
 }
 .models-reader[data-active-model$="6.2"] {
   --focus: 66%;
@@ -73,15 +126,7 @@
   --title: #071e2c;
   --button: #052232;
   --label: white;
-  --film-base: #f1f7f8;
-  --film-pop: #bb3600;
-  --film-ink: #012536;
   --weight: 570;
-}
-.dark .models-reader[data-active-model$="6.1"] {
-  --film-base: #0a181c;
-  --film-ink: #eeffff;
-  --film-pop: #ff9465;
 }
 .models-reader[data-active-model$="xenon-5"] {
   --focus: 67%;
@@ -90,17 +135,9 @@
   --weight: 900;
   --space: -0.08em;
   --beam: #ff3551;
-  --film-pop: #cf1035;
-  --film-ink: #1d0713;
-  --film-base: #fff7f8;
   --letter: italic;
   --button: #f7254a;
   --label: white;
-}
-.dark .models-reader[data-active-model$="xenon-5"] {
-  --film-base: #10070e;
-  --film-pop: #ff5374;
-  --film-ink: #fff2f4;
 }
 .models-reader[data-active-model$="xenon-4.6"] {
   --focus: 82%;
@@ -109,52 +146,28 @@
   --title: #111;
   --button: #151515;
   --label: white;
-  --film-base: #f1f1ef;
-  --film-pop: #975400;
-  --film-ink: #111;
   --beam: #ffbe00;
   --weight: 640;
   --space: -0.074em;
-}
-.dark .models-reader[data-active-model$="xenon-4.6"] {
-  --film-base: #111213;
-  --film-pop: #ffcf45;
-  --film-ink: #f0f0f1;
 }
 .models-reader[data-active-model$="neon-4.6"] {
   --focus: 50%;
   --photo: 55%;
   --last: 50%;
   --beam: #ff9adb;
-  --film-pop: #c7006e;
-  --film-ink: #350020;
-  --film-base: #fff6fb;
   --weight: 470;
   --space: -0.081em;
   --button: #ffb2de;
   --label: #3b0622;
-}
-.dark .models-reader[data-active-model$="neon-4.6"] {
-  --film-base: #160710;
-  --film-ink: #fff3fc;
-  --film-pop: #ff80cd;
 }
 .models-reader[data-active-model$="neon-4.5"] {
   --focus: 63%;
   --last: 65%;
   --photo: 56%;
   --beam: #94fff3;
-  --film-pop: #007b81;
-  --film-ink: #002b35;
-  --film-base: #edfafa;
   --display: Georgia, "Times New Roman", serif;
   --space: -0.055em;
   --weight: 400;
-}
-.dark .models-reader[data-active-model$="neon-4.5"] {
-  --film-base: #00191e;
-  --film-ink: #e9feff;
-  --film-pop: #65e7dc;
 }
 .models-reader[data-active-model$="argon-4.6"] {
   --focus: 77%;
@@ -163,17 +176,9 @@
   --beam: #eaff41;
   --title: #eaff41;
   --button: #eaff41;
-  --film-pop: #1744b9;
-  --film-base: #f2f6ff;
-  --film-ink: #181e33;
   --display: Arial, Helvetica, sans-serif;
   --space: -0.087em;
   --weight: 900;
-}
-.dark .models-reader[data-active-model$="argon-4.6"] {
-  --film-base: #03163a;
-  --film-ink: #f5fcff;
-  --film-pop: #eaff41;
 }
 .models-reader[data-active-model$="argon-4.5"] {
   --focus: 67%;
@@ -183,16 +188,8 @@
   --button: #8f260b;
   --label: white;
   --beam: #ffccb1;
-  --film-pop: #b13611;
-  --film-ink: #551a02;
-  --film-base: #fff8ed;
   --display: Georgia, "Times New Roman", serif;
   --weight: 400;
-}
-.dark .models-reader[data-active-model$="argon-4.5"] {
-  --film-base: #211209;
-  --film-ink: #fff2df;
-  --film-pop: #ff9462;
 }
 .models-reader :is(h1, h2) {
   font: var(--letter) var(--weight) clamp(42px, 5.6vw, 106px)/1.02 var(--display);
@@ -427,14 +424,6 @@
   margin-top: 36px;
   max-width: 55ch;
   text-wrap: balance;
-}
-[data-active-model$="neon-4.5"] .film-intro h2 {
-  font-style: italic;
-}
-[data-active-model$="argon-4.6"] .film-intro h2,
-[data-active-model$="xenon-5"] .film-intro h2 {
-  text-transform: none;
-  line-height: 0.96;
 }
 .film-reel {
   position: relative;
@@ -731,7 +720,7 @@
   margin-inline: auto;
 }
 .film-workshop {
-  background: linear-gradient(180deg, var(--film-base) 0%, var(--film-paper) 70%);
+  background: var(--film-base);
   padding: 8svh max(6vw, calc(50vw - 550px)) 13svh;
 }
 .film-access {
@@ -784,11 +773,14 @@
 .models-reader .models-effort-picker {
   padding: 18px 24px;
   border-radius: 14px;
-  background: var(--background);
+  background: var(--film-surface);
   color: var(--foreground);
   margin-bottom: 4svh;
 }
-.models-reader .kova-effort-fill::before {
+.models-reader .kova-consumer-effort [data-slot="effort-tick"][data-filled="true"] {
+  background: var(--film-axis);
+}
+.models-reader .kova-consumer-effort .kova-effort-fill::before {
   background: var(--film-pop);
 }
 .models-reader .models-effort-labels button {
@@ -1659,7 +1651,7 @@
   pointer-events: auto;
   border-radius: 30px;
   color: white;
-  background: rgba(10, 11, 15, 0.67);
+  background: rgba(10, 10, 10, 0.67);
   backdrop-filter: blur(18px);
 }
 .models-public .models-reader .film-rail .models-back {
@@ -1709,7 +1701,8 @@
 }
 .config-readout .config-reason[data-api-effort="xhigh"] {
   font-size: clamp(14px, 3.55vw, 60px);
-  line-height: 1.45;
+  /* Keep the other settings in place when the longer label appears. */
+  line-height: calc(var(--readout-size) * 1.07);
 }
 @media (max-width: 760px) {
   .config-readout .config-reason[data-api-effort="xhigh"] {

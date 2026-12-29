@@ -41,7 +41,7 @@
   font-size: clamp(31px, 4.25vw, 72px);
   font-weight: 500;
   line-height: 1.045;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.045em;
   text-wrap: balance;
   max-width: 21ch;
   color: inherit;
@@ -181,7 +181,7 @@
   font-size: var(--cc-number);
   font-weight: 500;
   white-space: nowrap;
-  letter-spacing: -0.065em;
+  letter-spacing: -0.04em;
   padding: 0;
   translate: none;
 }
@@ -270,11 +270,6 @@
 .cc-chart:is([data-chart="window"], [data-chart="race"]) .cc-reading {
   justify-items: end;
 }
-.models-reader .cc-chart[data-chart="race"] :is(h3, .story-bar) {
-  text-transform: none;
-  font-weight: 760;
-  font-style: italic;
-}
 .models-reader .cc-chart[data-chart="sound"] figcaption {
   text-align: center;
   justify-items: center;
@@ -341,11 +336,6 @@
 .cc-chart[data-chart="track"] .cc-values,
 .cc-chart[data-chart="track"] .cc-visual {
   grid-area: 2/1;
-}
-.models-reader .cc-chart[data-chart="track"] .story-row strong {
-  font-weight: 720;
-  text-transform: none;
-  font-style: italic;
 }
 .models-reader .cc-chart[data-chart="citrus"] figcaption {
   text-align: center;

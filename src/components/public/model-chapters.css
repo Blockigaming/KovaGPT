@@ -102,7 +102,8 @@
   margin-block: 36px;
 }
 .models-reader .config-readout span {
-  font-size: clamp(32px, 4.25vw, 68px);
+  --readout-size: clamp(32px, 4.25vw, 68px);
+  font-size: var(--readout-size);
 }
 .models-reader .measured-run {
   margin-top: clamp(48px, 8svh, 100px);
@@ -449,7 +450,7 @@
     margin: 20px 0 16px;
   }
   .models-reader .config-readout span {
-    font-size: clamp(21px, 6.1vw, 34px);
+    --readout-size: clamp(21px, 6.1vw, 34px);
   }
   .models-reader .config-example {
     padding: 16px 0;
@@ -457,6 +458,7 @@
     gap: 5px;
   }
   .models-reader .config-explain p {
+    min-block-size: 3lh;
     font-size: 15px;
     line-height: 1.4;
   }
@@ -578,7 +580,7 @@
   }
 }
 
-/* One illuminated scale. Total keeps the input/output split visible. */
+/* Keep input and output distinct in the stacked total. */
 .models-reader .film-workshop {
   --gutter: max(6vw, calc(50vw - 550px));
 }
@@ -587,20 +589,12 @@
   padding-bottom: 0;
 }
 .models-reader .measured-run {
-  --glow: color-mix(in srgb, var(--film-pop) 51%, white);
-  --shadow: color-mix(in srgb, var(--film-pop) 14%, #050709);
   --thin: #ffffff42;
-  --film-dim: #ffffff20;
+  --film-dim: #ffffff26;
   position: relative;
   isolation: isolate;
-  color: #fff;
-  background:
-    radial-gradient(
-      ellipse at 0% 120%,
-      color-mix(in srgb, var(--film-pop) 25%, #080b10),
-      transparent 60%
-    ),
-    linear-gradient(108deg, var(--shadow), #08090c);
+  color: white;
+  background: #111;
   margin-inline: calc(-1 * var(--gutter));
   padding: clamp(58px, 9svh, 120px) var(--gutter) clamp(34px, 6svh, 90px);
 }
@@ -608,14 +602,14 @@
 .models-reader .measured-run .run-choice button:is(:hover, [aria-pressed="true"]),
 .models-reader .measured-run .run-bars button:is(:hover, :focus-visible, [aria-pressed="true"]),
 .models-reader .measured-run .run-observation strong {
-  color: var(--glow);
+  color: #fff;
 }
 .models-reader .measured-run .run-note {
-  color: #e1e2e6;
+  color: #ccc;
 }
 .models-reader .measured-run .run-bars button > i > i {
-  background: var(--glow);
-  opacity: 0.64;
+  background: #c9c9c9;
+  opacity: 0.72;
 }
 .models-reader
   .measured-run
@@ -624,16 +618,29 @@
   > i
   > i {
   opacity: 1;
-  box-shadow: 0 0 22px color-mix(in srgb, var(--glow) 30%, transparent);
+  background: white;
 }
 .models-reader .measured-run .run-bars .run-input {
   height: 100%;
   opacity: 1;
-  background: white;
-  border-right: 1px solid var(--shadow);
+  background: #888;
+  border-right: 1px solid #111;
 }
 .models-reader .measured-run[data-metric="combined"] .run-observation strong:first-child {
-  color: white;
+  color: #bcbcbc;
+}
+.models-reader .measured-run .run-choice button {
+  color: #c1c1c1;
+  font-weight: 520;
+}
+.models-reader .measured-run .run-bars button[aria-pressed="true"] {
+  font-weight: 650;
+}
+.models-reader .measured-run .run-bars button[aria-pressed="true"] > i > i:after {
+  background: #fff;
+}
+.models-reader .measured-run :is(button, summary):focus-visible {
+  outline-color: white;
 }
 .models-reader .access-toggle {
   display: none;
@@ -649,9 +656,6 @@
   }
   .models-reader .measured-run .run-note {
     margin-top: 0;
-  }
-  .models-reader .model-evidence .evidence-index > p {
-    display: none;
   }
   .models-reader .film-access .access-toggle {
     display: flex;
