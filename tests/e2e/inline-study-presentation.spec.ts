@@ -73,10 +73,20 @@ for (const theme of ["light", "dark"] as const) {
       .boundingBox();
     const card = await quiz.boundingBox();
     expect(intro && card && intro.y + intro.height <= card.y + 1).toBeTruthy();
-    const question = await quiz.locator("legend").boundingBox();
-    const firstChoice = await quiz.locator("fieldset label").first().boundingBox();
-    expect(question && firstChoice).toBeTruthy();
-    expect(firstChoice!.y - question!.y - question!.height).toBeLessThanOrEqual(16);
+    // Scroll restoration can move the card between Playwright calls. Measure
+    // both bounds in one layout pass so page movement cannot change the gap.
+    const question = quiz.locator("legend");
+    const firstChoice = quiz.locator("fieldset label").first();
+    await expect(question).toBeVisible();
+    await expect(firstChoice).toBeVisible();
+    const gap = await quiz.evaluate((element) => {
+      const legend = element.querySelector("legend");
+      const choice = element.querySelector("fieldset label");
+      if (!legend || !choice) throw new Error("Missing quiz question or first choice");
+      return choice.getBoundingClientRect().top - legend.getBoundingClientRect().bottom;
+    });
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(16);
     const choices = quiz.locator("fieldset label");
     const choiceBoxes = await choices.evaluateAll((elements) =>
       elements.map((element) => ({
