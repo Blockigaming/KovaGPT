@@ -358,7 +358,7 @@ test("legal directory searches real policy entries and navigates to their docume
           .locator(".kova-legal-directory-link")
           .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
         for (const href of hrefs) {
-          const response = await context.request.get(href);
+          const response = await context.request.get(href, { maxRetries: 1 });
           expect(response.ok(), href).toBe(true);
           expect(await response.text(), href).not.toContain("This page isn’t available");
         }
@@ -478,7 +478,7 @@ test("approved Chat showcase aligns cards and inherits both themes at every revi
           await link.focus();
           await expect(link).toBeFocused();
           if (href?.startsWith("/")) {
-            const response = await context.request.get(href);
+            const response = await context.request.get(href, { maxRetries: 1 });
             expect(response.ok(), href).toBe(true);
           }
         }
