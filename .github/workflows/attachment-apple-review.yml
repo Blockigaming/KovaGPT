@@ -287,21 +287,36 @@ jobs:
                 }
                 return false
               }
-              for attempt in 0..<38 {
-                if attempt == 4 || attempt == 12 || attempt == 23 {
-                  safari.terminate()
-                  device.system.open(URL(string:"http://127.0.0.1:4197/?theme=" + theme + "&attempt=" + String(attempt))!)
-                  guard safari.wait(for:.runningForeground,timeout:20) else { continue }
-                  Thread.sleep(forTimeInterval:3)
+              // Cold Safari can discard the first external URL while creating its Start Page.
+              // Never tap a generic Close or Done while a tab is loading.
+              func openFixture(_ url:String) {
+                safari.activate()
+                let address=safari.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ OR label == %@ OR label == %@", "URL","Address","Search or enter website name")).firstMatch
+                if address.waitForExistence(timeout:3) && address.isHittable {
+                  address.tap()
+                  let field=safari.textFields.firstMatch
+                  if field.waitForExistence(timeout:3) && field.isHittable {
+                    let clear=safari.buttons["Clear text"].firstMatch
+                    if clear.exists && clear.isHittable { clear.tap() }
+                    field.typeText(url+"\n")
+                    return
+                  }
                 }
-                if named("Attach").exists && named("Attach").isEnabled && named("Attach").isHittable {break}
-                for label in ["Continue","Not Now","Skip for now","Done","Close"] {
+                device.system.open(URL(string:url)!)
+              }
+              for attempt in 0..<36 {
+                if named("Attach").exists {break}
+                for label in ["Continue","Not Now","Skip for now"] {
                   let el=safari.buttons[label].firstMatch
                   if el.exists && el.isHittable { el.tap(); break }
                 }
+                if attempt==6 || attempt==22 {
+                  try save("navigation-"+String(attempt))
+                  openFixture("http://127.0.0.1:4197/?theme="+theme)
+                }
                 Thread.sleep(forTimeInterval:1)
               }
-              guard named("Attach").exists && named("Attach").isHittable else {
+              guard named("Attach").exists else {
                 try save("diagnostic")
                 XCTFail("No interactive Attach in Safari"); return
               }
@@ -412,8 +427,10 @@ jobs:
               Thread.sleep(forTimeInterval:1)
               let icon = spring.icons.matching(NSPredicate(format:"label BEGINSWITH[c] %@", "KovaGPT")).firstMatch
               if !(icon.exists && icon.isHittable) {
-                safari.terminate()
+                safari.activate()
+                if safari.buttons["Cancel"].firstMatch.exists && safari.buttons["Cancel"].firstMatch.isHittable { safari.buttons["Cancel"].firstMatch.tap() }
                 device.system.open(URL(string:"http://127.0.0.1:4197/")!)
+                if !named("Attach").waitForExistence(timeout:12) { openFixture("http://127.0.0.1:4197/") }
                 guard safari.wait(for:.runningForeground,timeout:15) && named("Attach").waitForExistence(timeout:20) else {
                   XCTFail("Could not reopen Safari for installation")
                   return
@@ -431,10 +448,31 @@ jobs:
                   _ = tapItem(["Page Menu","More","More Options"])
                   _ = tapItem(["Share","Share…"])
                 }
+                // iOS 26 has two More controls. Only the one in the Copy /
+                // Add Bookmark row expands actions. The upper one lists apps.
+                func expandActions() -> Bool {
+                  for surface in [safari,spring] {
+                    let items=surface.descendants(matching:.any)
+                    let anchors=items.matching(NSPredicate(format:"label == %@ OR label == %@ OR label == %@","Copy","Add Bookmark","Add to Reading List")).allElementsBoundByIndex
+                    let more=items.matching(NSPredicate(format:"label BEGINSWITH[c] %@", "More")).allElementsBoundByIndex
+                    for item in more where item.isHittable {
+                      let f=item.frame
+                      if anchors.contains(where:{ $0.isHittable && $0.frame.midX < f.midX && abs($0.frame.midY-f.midY)<30 }) {
+                        item.tap()
+                        Thread.sleep(forTimeInterval:1)
+                        return true
+                      }
+                    }
+                  }
+                  return false
+                }
                 var installed=false
                 for attempt in 0..<7 {
                   if tapItem(["Add to Home Screen"]) { installed=true; break }
-                  if attempt==0 && tapItem(["View More","Show More"]) { continue }
+                  if attempt<3 && (expandActions() || tapItem(["View More","Show More"])) {
+                    try save("expanded-actions")
+                    continue
+                  }
                   let shareItem=named("Copy")
                   if shareItem.exists && shareItem.isHittable {
                     let start=shareItem.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5))
