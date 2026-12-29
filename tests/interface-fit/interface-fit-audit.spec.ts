@@ -375,6 +375,8 @@ if (scope === "public") {
         );
         await page.goto("/apps", { waitUntil: "domcontentloaded" });
         await waitForKovaHydration(page);
+        // Reapply the media preference in the final Firefox document after navigation.
+        if (browserName === "firefox") await page.emulateMedia({ contrast: "more" });
         expect(
           await page.evaluate(() => ({
             contrast: matchMedia("(prefers-contrast: more)").matches,
