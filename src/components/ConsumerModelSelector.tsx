@@ -304,7 +304,11 @@ export function ConsumerModelSelector({
                 }
               >
                 <div className="kova-effort-track" data-slot="effort-track" aria-hidden="true">
-                  <div className="kova-effort-fill" data-slot="effort-fill" />
+                  <div
+                    className="kova-effort-fill"
+                    data-slot="effort-fill"
+                    data-effort={effort.id}
+                  />
                 </div>
                 <div ref={thumbRail} className="kova-effort-stops" aria-hidden="true">
                   {efforts.map((level, index) => (

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { CONSUMER_EFFORTS } from "../../src/lib/consumer-effort-policy.mjs";
 import { CONSUMER_MODELS } from "../../src/lib/consumer-model-selection.mjs";
 import { isModeAllowedForTier } from "../../src/lib/mode-entitlements.mjs";
@@ -13,6 +13,35 @@ const recommended = {
   max: "Kova Xenon 6.1",
   ultra: "Kova Xenon 6.1",
 };
+
+async function checkEffortMotion(menu: Locator, tier: "plus" | "pro") {
+  const page = menu.page();
+  const slider = menu.getByRole("slider", { name: "Response effort" });
+  const fill = menu.locator('[data-slot="effort-fill"]');
+  const style = (property: string) =>
+    fill.evaluate((el, prop) => getComputedStyle(el, "::before").getPropertyValue(prop), property);
+  const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  // Both plans can fill the track. Only Pro's Ultra should keep moving.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await slider.press("End");
+  await expect(slider).toHaveAttribute("aria-valuetext", tier === "pro" ? "Ultra" : "Max");
+  await expect.poll(() => style("animation-name")).toBe("none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const forced = await page.evaluate(() => matchMedia("(forced-colors: active)").matches);
+  if (tier === "pro" && !forced) {
+    await expect.poll(() => style("animation-name")).toBe("kova-ultra-flow");
+    expect(await style("animation-iteration-count")).toBe("infinite");
+    const start = await style("background-position");
+    await expect.poll(() => style("background-position")).not.toBe(start);
+    await slider.press("ArrowLeft");
+    await expect(slider).toHaveAttribute("aria-valuetext", "Max");
+  }
+  await expect.poll(() => style("animation-name")).toBe("none");
+  await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
+  await slider.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", "Lite");
+}
 
 export function registerPickerPlans() {
   for (const tier of ["free", "plus", "pro"] as const) {
@@ -144,6 +173,7 @@ export function registerPickerPlans() {
             await expect(slider).toHaveValue("0");
             await expect(primary).toHaveAttribute("title", baseline);
             await expect(compare).toHaveAttribute("aria-pressed", "false");
+            await checkEffortMotion(menu, tier);
             await page.keyboard.press("Escape");
             await expect(menus).toHaveCount(0);
           }

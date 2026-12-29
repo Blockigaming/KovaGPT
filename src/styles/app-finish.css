@@ -1389,6 +1389,32 @@
   background: #4d82ee;
 }
 
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* Move one complete tile inside the blue fill, behind the stops and thumb. */
+  :root:not([data-kova-motion="reduced"]) .kova-effort-fill[data-effort="ultra"]::before {
+    --ultra-period: 228px;
+    background-image:
+      radial-gradient(ellipse 23% 120% at 40% 118%, #64edffed, transparent),
+      radial-gradient(ellipse 22% 115% at 62% -18%, #b6eaffda, transparent),
+      linear-gradient(
+        112deg,
+        transparent 4%,
+        #295ce7a6 23%,
+        #6dcaff80 49%,
+        #394ee799 78%,
+        transparent 96%
+      );
+    background-size: var(--ultra-period) 100%;
+    animation: kova-ultra-flow 3.6s linear infinite;
+  }
+
+  @keyframes kova-ultra-flow {
+    to {
+      background-position: var(--ultra-period) 0;
+    }
+  }
+}
+
 .kova-consumer-effort [data-slot="effort-tick"] {
   width: 4px;
   height: 4px;
