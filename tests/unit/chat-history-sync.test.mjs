@@ -790,3 +790,55 @@ test("restore repairs only confirmed cloud rows and keeps a pending local edit i
   await assert.rejects(controller(page([row(chat())])).initialize());
   assert.equal(committed, undefined);
 });
+
+test(
+  "browser opens the durable writer during a stalled repair without exposing or replacing damage",
+  { timeout: 5000 },
+  async () => {
+    const stored = await applyChatHistoryPage(await loaded(), page([row(chat())]));
+    stored.records.chat.local.title = "damaged";
+    const disk = structuredClone(stored);
+    const pending = defer();
+    const requests = [];
+    const writer = createChatHistoryController({
+      ownerId: OWNER,
+      backgroundRepair: true,
+      signal: new AbortController().signal,
+      loadDevice: async () => structuredClone(disk),
+      commitDevice: async (previous, next) => {
+        Object.assign(disk.records, structuredClone(next.records));
+        for (const id of Object.keys(previous?.records ?? {}))
+          if (!next.records[id]) delete disk.records[id];
+      },
+      transport: async (request) => {
+        requests.push(request);
+        if (request.method === "POST") {
+          const { id, mutationId } = request.body;
+          return { id, mutationId, revision: 1, syncVersion: 2 };
+        }
+        return pending.promise;
+      },
+    });
+    const init = writer.initialize();
+
+    await init;
+    assert.equal(requests.length, 0);
+    assert.equal(writer.getState().records.chat, undefined);
+    const sync = writer.pump();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(requests[0].cursor, 0);
+    assert.equal(await writer.write([chat("voice")], false), true);
+    assert.equal(disk.records.voice.dirty, true);
+    assert.equal(disk.records.chat.local.title, "damaged");
+    assert.equal(await writer.write([chat("voice"), chat()], false), false);
+    pending.resolve(page([row(chat())]));
+    await sync;
+    assert.equal(disk.records.chat.local.title, "chat");
+    assert.equal(disk.records.voice.local.id, "voice");
+    assert.equal(disk.records.voice.dirty, false);
+    assert.deepEqual(
+      requests.map((r) => r.method),
+      ["GET", "POST"],
+    );
+  },
+);

@@ -300,6 +300,7 @@ export function ChatHistorySyncRuntime() {
       controller = createChatHistoryController({
         ownerId,
         retireArchives: true,
+        backgroundRepair: true,
         signal: writerSignal,
         loadDevice: loadChatHistoryDevice,
         commitDevice: commitChatHistoryDevice,
@@ -455,7 +456,22 @@ export function ChatHistorySyncStatus() {
     setBusy(false);
   }, [user?.id]);
   const working = busy || ["connecting", "saving_device", "syncing"].includes(state.phase);
-  if (!user || state.ownerId !== user.id) return null;
+  if (!user) return null;
+  if (
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("voiceTiming") === "1"
+  ) {
+    const phase = state.ownerId === user.id ? state.phase : "starting";
+    const reason: Record<string, string> = {
+      starting: "Starting account history…",
+      connecting: "Opening saved chats on this device…",
+      other_tab: "Another tab has the chat history lock.",
+      unavailable: "This browser could not open the chat history lock.",
+    };
+    if (reason[phase] && !state.recoveryPhase && !state.migration && !state.conflicts.length)
+      return <small role="status">{reason[phase]}</small>;
+  }
+  if (state.ownerId !== user.id) return null;
   const labels: Record<string, string> = {
     local: "Earlier chat history remains on this device",
     blocked: "Some chat changes could not sync. Check available storage and retry.",

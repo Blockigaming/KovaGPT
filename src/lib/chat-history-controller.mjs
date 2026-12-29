@@ -1,3 +1,4 @@
+import { chatHistoryId } from "./chat-history-policy.mjs";
 import {
   createChatHistoryState,
   restoreChatHistoryState,
@@ -24,6 +25,7 @@ export function createChatHistoryController({
   signal,
   now = Date.now,
   retireArchives = false,
+  backgroundRepair = false,
 }) {
   let state = null,
     stopped = false,
@@ -34,6 +36,7 @@ export function createChatHistoryController({
     nextPullAt = 0,
     failures = 0;
   let pendingLocal = null;
+  let repairs = new Map();
   let localRetryAt = 0;
   let operations = Promise.resolve(),
     cloudCommit = null;
@@ -125,24 +128,31 @@ export function createChatHistoryController({
   // Only replace a broken, acknowledged cache entry after seeing its
   // authoritative revision. Never reset the local outbox or expose raw rows.
   async function recoverCache(stored, failure) {
+    if (!["chat_history_invalid", "chat_history_device_unavailable"].includes(failure.message))
+      throw failure;
     const records = {};
     const missing = new Map();
     if (!stored.epoch || Array.isArray(stored.records)) throw failure;
     await restoreChatHistoryState({ ...stored, records: {} }, ownerId);
     for (const [id, row] of Object.entries(stored.records)) {
+      chatHistoryId(id);
       try {
         const restored = await restoreChatHistoryState(
           { ...stored, records: { [id]: row } },
           ownerId,
         );
         records[id] = restored.records[id];
-      } catch {
+      } catch (error) {
         if (
+          !["chat_history_invalid", "chat_history_device_unavailable"].includes(error.message) ||
           row?.id !== id ||
+          row.local?.id !== id ||
+          typeof row.archived !== "boolean" ||
+          row.request !== null ||
+          row.conflict !== null ||
+          !/^[a-f0-9]{64}$/u.test(row.serverHash) ||
           row.dirty !== false ||
           row.migration !== false ||
-          row.request ||
-          row.conflict ||
           row.failure ||
           !Number.isSafeInteger(row.revision) ||
           row.revision < 1 ||
@@ -154,6 +164,12 @@ export function createChatHistoryController({
       }
     }
     if (!missing.size) throw failure;
+    if (backgroundRepair) {
+      // A null previous snapshot leaves the quarantined rows on disk. Only
+      // the normal validated pull may replace them, never a local edit.
+      repairs = missing;
+      return { ...stored, records, cursor: 0, complete: false };
+    }
     let scan = createChatHistoryState(ownerId, stored.localEpoch);
     for (let i = 0; missing.size && i < 10000; i++) {
       if (!alive()) throw failure;
@@ -189,6 +205,7 @@ export function createChatHistoryController({
   }
   async function initialize() {
     return queue(async () => {
+      repairs = new Map();
       initializationStage = "read";
       summary("connecting");
       const stored = await loadDevice(ownerId);
@@ -253,6 +270,8 @@ export function createChatHistoryController({
     try {
       await queue(async () => {
         if (!state) throw new Error("chat_history_device_unavailable");
+        if (items.some((item) => repairs.has(item.id)))
+          throw new Error("chat_history_device_unavailable");
         summary("saving_device");
         const next = await updateChatHistoryList(
           state,
@@ -320,11 +339,21 @@ export function createChatHistoryController({
           if (dirty || state.epoch !== epoch || state.cursor !== cursor) return;
           cloudCommit = new AbortController();
           try {
+            const pulled = await applyChatHistoryPage(state, page);
+            if (repairs.size) {
+              if (page.epoch !== epoch) throw new Error("chat_history_invalid_response");
+              for (const [id, revision] of repairs) {
+                const entry = pulled.records[id];
+                if ((entry && entry.revision < revision) || (!entry && pulled.complete))
+                  throw new Error("chat_history_invalid_response");
+              }
+            }
             await commit(
-              await normalizeArchives(await applyChatHistoryPage(state, page)),
+              await normalizeArchives(pulled),
               "cloud",
               AbortSignal.any([signal, cloudCommit.signal]),
             );
+            for (const { id } of page.records) repairs.delete(id);
             summary("syncing");
           } finally {
             cloudCommit = null;

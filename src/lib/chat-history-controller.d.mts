@@ -29,6 +29,7 @@ export function createChatHistoryController(options: {
   ownerId: string;
   now?: () => number;
   retireArchives?: boolean;
+  backgroundRepair?: boolean;
   signal: AbortSignal;
   loadDevice(ownerId: string): Promise<ChatHistoryState | null>;
   commitDevice(
