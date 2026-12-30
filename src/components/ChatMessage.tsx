@@ -3,6 +3,7 @@ import { ActivityGroup } from "./ActivityGroup";
 import { segmentReply } from "@/lib/activity-groups.mjs";
 import { LiveThinking } from "./LiveThinking";
 import "./response-action-refinement.css";
+import "./chat-message-timestamps.css";
 import { normalizeResponseFollowups } from "@/lib/response-followups.mjs";
 import { libraryTitleFromResponse } from "@/lib/library-title";
 import { ResponseSourceIcon } from "./ResponseSourceIcon";
@@ -247,6 +248,12 @@ function ChatMessageInner({
   const lifecycleGenerationRef = useRef(0);
   const { isSignedIn } = useUser();
   const timeFormat = useTimeFormatPreference(userKey, principalResolved);
+  const messageTime =
+    typeof message.createdAt === "number" &&
+    Number.isFinite(message.createdAt) &&
+    !Number.isNaN(new Date(message.createdAt).getTime())
+      ? new Date(message.createdAt)
+      : null;
   useEffect(() => {
     lifecycleGenerationRef.current += 1;
     return () => {
@@ -962,6 +969,18 @@ function ChatMessageInner({
       className="kova-message group w-full px-4 py-3 text-base leading-[26px] sm:px-6 lg:px-8"
       aria-label={isUser ? "Your message" : "KovaGPT response"}
     >
+      {messageTime && (
+        <time
+          className="kova-message-timestamp"
+          dateTime={messageTime.toISOString()}
+          aria-label={formatDisplayDateTime(messageTime, timeFormat, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}
+        >
+          {formatDisplayDateTime(messageTime, timeFormat, { hour: "numeric", minute: "2-digit" })}
+        </time>
+      )}
       {isUser ? (
         <div className="mx-auto flex w-full kova-message-reading-column justify-end">
           <div className="kova-user-message-group flex min-w-0 flex-col items-end">

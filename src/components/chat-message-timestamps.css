@@ -1,0 +1,53 @@
+[data-chat-timestamp-transcript] {
+  overflow-x: hidden;
+  overscroll-behavior-x: contain;
+}
+
+.kova-message-timestamp {
+  display: none;
+}
+
+[data-chat-timestamp-transcript][data-timestamps-active] .kova-message[data-message-id] {
+  position: relative;
+  translate: calc(-1 * var(--kova-timestamp-reveal, 0px)) 0;
+  transition: translate 180ms ease-out;
+}
+
+[data-chat-timestamp-transcript][data-timestamps-active][data-timestamps-dragging]
+  .kova-message[data-message-id] {
+  transition: none;
+}
+
+[data-chat-timestamp-transcript][data-timestamps-active] .kova-message-timestamp {
+  display: flex;
+  position: absolute;
+  top: 1rem;
+  left: 100%;
+  width: var(--kova-timestamp-lane, 112px);
+  min-height: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 4px;
+  font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-chat-timestamp-transcript][data-timestamps-active] .kova-message[data-message-id] {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-chat-timestamp-transcript][data-timestamps-active] .kova-message-timestamp {
+    color: CanvasText;
+  }
+}

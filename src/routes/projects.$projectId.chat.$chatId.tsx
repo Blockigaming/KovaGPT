@@ -42,6 +42,7 @@ import {
   consumeChatSse,
 } from "@/lib/chat-sse-client.mjs";
 import { loadDraft, saveDraft, type Message } from "@/lib/chat-store";
+import { installChatTimestampGesture } from "@/lib/chat-timestamp-gesture";
 import { normalizeResponseSources, type ResponseSource } from "@/lib/response-sources";
 import {
   getProjectChat,
@@ -230,6 +231,19 @@ function ProjectChatPage() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages, sending]);
 
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (
+      element &&
+      requestKey &&
+      resolvedRequestKey === requestKey &&
+      !loading &&
+      !loadError &&
+      project
+    )
+      return installChatTimestampGesture(element);
+  }, [requestKey, resolvedRequestKey, loading, loadError, project]);
+
   if (!isLoaded || (isSignedIn && !userKey))
     return (
       <AppShell>
@@ -324,13 +338,14 @@ function ProjectChatPage() {
     }
     const controller = new AbortController();
     abortControllerRef.current = controller;
-    const userMessage: ProjectChatMessage = { role: "user", content: text };
+    const userMessage: ProjectChatMessage = { role: "user", content: text, createdAt: Date.now() };
     const nextHistory = [...messages, userMessage];
     if (followUp === undefined) setComposerAttachments([]);
     setMessages([...nextHistory, { role: "assistant", content: "" }]);
     setSending(true);
 
     let assistant = "";
+    let firstResponseAt: number | undefined;
     let responseCompleted = false;
     let browserRejected = false;
     let assistantSources: ResponseSource[] | undefined;
@@ -338,6 +353,7 @@ function ProjectChatPage() {
     const responseMessage = (): ProjectChatMessage => ({
       role: "assistant",
       content: assistant,
+      ...(firstResponseAt !== undefined ? { createdAt: firstResponseAt } : {}),
       ...(assistantSources ? { sources: assistantSources } : {}),
       ...(assistantFollowups.length ? { followups: assistantFollowups } : {}),
     });
@@ -381,6 +397,7 @@ function ProjectChatPage() {
             assistantSources = normalizeResponseSources(delta.sources);
           }
           if (typeof delta?.content === "string" && delta.content) {
+            firstResponseAt ??= Date.now();
             assistant += delta.content;
           }
           if (isCurrent()) {
@@ -399,7 +416,10 @@ function ProjectChatPage() {
           browserRejected = true;
           const message =
             kind === "browser_limit" ? CLOUD_BROWSER_DAILY_LIMIT_MESSAGE : error.message;
-          if (kind === "browser_limit" || kind === "browser_usage") assistant = message;
+          if (kind === "browser_limit" || kind === "browser_usage") {
+            firstResponseAt ??= Date.now();
+            assistant = message;
+          }
           setBrowserNotice({
             kind,
             message,
@@ -589,7 +609,14 @@ function ProjectChatPage() {
           )}
         </header>
 
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2">
+        <div
+          ref={scrollRef}
+          data-chat-timestamp-transcript=""
+          tabIndex={0}
+          aria-label="Conversation"
+          aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight Escape"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2"
+        >
           {visibleMessages.length === 0 ? (
             <div className="mx-auto max-w-[48rem] px-5 py-12 text-center text-sm text-muted-foreground">
               Start the conversation. Everyone in the project can see it.
@@ -608,6 +635,7 @@ function ProjectChatPage() {
                   id: messageId,
                   role: message.role,
                   content: message.content,
+                  createdAt: message.createdAt,
                   sources: message.sources,
                   followups: message.followups,
                 }}
