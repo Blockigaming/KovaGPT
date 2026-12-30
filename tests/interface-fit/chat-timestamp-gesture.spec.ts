@@ -15,9 +15,44 @@ const messages = [
   },
 ];
 
+// CSS zoom can deliver resize and reading-anchor compensation on later frames,
+// especially on WebKit. Establish a baseline only once the real scrollport and
+// its message layout have stopped changing; do not suppress that compensation.
+async function stableGeometry(transcript: Locator) {
+  return transcript.evaluate(async (root) => {
+    await document.fonts.ready;
+    const read = () => ({
+      vertical: root.scrollTop,
+      documentWidth: document.documentElement.scrollWidth,
+      height: root.clientHeight,
+      scrollHeight: root.scrollHeight,
+      width: root.clientWidth,
+      rows: Array.from(root.querySelectorAll("[data-message-id]"), (row) => {
+        const rect = row.getBoundingClientRect();
+        return [rect.top, rect.height, rect.width];
+      }),
+    });
+    let previous = read();
+    let stable = 0;
+    const deadline = performance.now() + 5_000;
+    while (stable < 5) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const next = read();
+      stable = JSON.stringify(next) === JSON.stringify(previous) ? stable + 1 : 0;
+      previous = next;
+      if (performance.now() > deadline) throw new Error("Transcript layout did not settle");
+    }
+    return previous;
+  });
+}
+
 async function swipe(transcript: Locator, direction: "left" | "right" | "vertical" | "pinch") {
   return transcript.evaluate((root, direction) => {
     const target = root.querySelector('[data-message-id="timestamp-reply"]')!;
+    // Compare within one browser task, so a concurrent resize cannot look like
+    // a scroll caused by the synthetic gesture.
+    const beforeVertical = root.scrollTop;
+    const beforeWidth = document.documentElement.scrollWidth;
     const emit = (
       type: string,
       points: Array<{ identifier: number; clientX: number; clientY: number }>,
@@ -48,6 +83,8 @@ async function swipe(transcript: Locator, direction: "left" | "right" | "vertica
       rootLeft: rootRect.left,
       rootRight: rootRect.right,
       rowRight: row.right,
+      beforeVertical,
+      beforeWidth,
       vertical: root.scrollTop,
       documentWidth: document.documentElement.scrollWidth,
     };
@@ -94,21 +131,21 @@ for (const theme of ["light", "dark"] as const) {
         await page.evaluate((zoom) => {
           document.documentElement.style.zoom = String(zoom);
         }, zoom);
-        const before = await transcript.evaluate((root) => ({
-          vertical: root.scrollTop,
-          documentWidth: document.documentElement.scrollWidth,
-        }));
         await expect(reply.locator("time")).toBeHidden();
+        const before = await stableGeometry(transcript);
         for (const direction of ["right", "vertical", "pinch"] as const) {
           const rejected = await swipe(transcript, direction);
           expect(rejected.active, direction).toBe(false);
           expect(rejected.prevented, direction).toBe(false);
+          expect(rejected.vertical, direction).toBe(rejected.beforeVertical);
           await finishTouch(transcript);
         }
         const revealed = await swipe(transcript, "left");
         expect(revealed.active).toBe(true);
         expect(revealed.prevented).toBe(true);
-        expect(revealed.vertical).toBe(before.vertical);
+        expect(revealed.beforeVertical).toBe(before.vertical);
+        expect(revealed.vertical).toBe(revealed.beforeVertical);
+        expect(revealed.documentWidth).toBeLessThanOrEqual(revealed.beforeWidth + 1);
         expect(revealed.documentWidth).toBeLessThanOrEqual(before.documentWidth + 1);
         expect(revealed.stampLeft).toBeGreaterThanOrEqual(revealed.rootLeft - 1);
         expect(revealed.stampRight).toBeLessThanOrEqual(revealed.rootRight + 2);
@@ -122,9 +159,11 @@ for (const theme of ["light", "dark"] as const) {
         }
         await finishTouch(transcript, "touchcancel");
         await expect(reply.locator("time")).toBeHidden();
+        expect((await stableGeometry(transcript)).vertical).toBe(before.vertical);
 
         const wheel = await transcript.evaluate((root) => {
           const target = root.querySelector('[data-message-id="timestamp-reply"]')!;
+          const beforeVertical = root.scrollTop;
           const event = new WheelEvent("wheel", {
             bubbles: true,
             cancelable: true,
@@ -135,13 +174,16 @@ for (const theme of ["light", "dark"] as const) {
           return {
             active: root.hasAttribute("data-timestamps-active"),
             prevented: event.defaultPrevented,
+            beforeVertical,
             vertical: root.scrollTop,
           };
         });
         expect(wheel.active).toBe(true);
         expect(wheel.prevented).toBe(true);
-        expect(wheel.vertical).toBe(before.vertical);
+        expect(wheel.beforeVertical).toBe(before.vertical);
+        expect(wheel.vertical).toBe(wheel.beforeVertical);
         await expect(transcript).not.toHaveAttribute("data-timestamps-active", "true");
+        expect((await stableGeometry(transcript)).vertical).toBe(before.vertical);
 
         const verticalWheel = await transcript.evaluate((root) => {
           const event = new WheelEvent("wheel", {
