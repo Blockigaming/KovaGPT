@@ -512,6 +512,27 @@ export function verifyMobileTaps(route, state) {
 // Exercise visible native disclosures and record actual browser activation of
 // links. Prevent navigation before it reaches the app or an external target.
 export async function nativeControls(driver, parent = null, capture) {
+  if (parent && driver.identity?.browser === "Chrome") {
+    // Opening a disclosure exposes lazy images and new font runs. Finish
+    // their layout before capturing or scrolling to a nested touch target.
+    await driver.evaluate(async (selector) => {
+      const disclosure = document.querySelector(selector).parentElement;
+      const images = [...disclosure.querySelectorAll("img")].filter(
+        (image) => image.getClientRects().length,
+      );
+      await Promise.all(
+        images.map(async (image) => {
+          image.loading = "eager";
+          await image.decode();
+        }),
+      );
+      await document.fonts.ready;
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))),
+      );
+      return true;
+    }, parent);
+  }
   if (parent) await capture();
   const targets = await driver.evaluate(
     (scope) =>

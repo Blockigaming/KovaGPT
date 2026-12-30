@@ -33,6 +33,20 @@ export async function inspectArtwork() {
       if (!probe.naturalWidth || !probe.naturalHeight)
         throw Error("Invalid source dimensions: " + src);
     }
+    // WebKit may reuse a subsampled decode even for a detached Image.
+    // Decode the actual selected About asset from bytes, independently
+    // of the layout cache. Keep the DOM decode and density checks above/below.
+    if (url.pathname.startsWith("/images/about/") && typeof createImageBitmap === "function") {
+      const response = await fetch(src, { redirect: "error", credentials: "omit" });
+      if (!response.ok) throw Error("Artwork fetch failed " + src);
+      const bitmap = await createImageBitmap(await response.blob());
+      try {
+        if (!bitmap.width || !bitmap.height) throw Error("Invalid bitmap " + src);
+        probe = { naturalWidth: bitmap.width, naturalHeight: bitmap.height };
+      } finally {
+        bitmap.close();
+      }
+    }
     const width = probe.naturalWidth,
       height = probe.naturalHeight;
     const rect = img.getBoundingClientRect();

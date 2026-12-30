@@ -350,3 +350,47 @@ test("All raster sources have reference floors and compiled images preserve thei
   delete build[required];
   assert.throws(() => verifyCompiledImages(sources, build), /Missing public artwork/);
 });
+
+test("About uses decoded source bytes and still rejects an undersized resource", async (t) => {
+  const src = "http://127.0.0.1:4189/images/about/vision.webp";
+  const img = {
+    src,
+    complete: true,
+    naturalWidth: 705,
+    naturalHeight: 529,
+    decode: async () => {},
+    closest: () => null,
+    getClientRects: () => [{}],
+    getBoundingClientRect: () => ({ width: 352.609375, height: 264.453125 }),
+  };
+  let width = 1448,
+    closed = 0;
+  for (const [key, value] of Object.entries({
+    document: { querySelectorAll: () => [img] },
+    location: { pathname: "/fixture" },
+    devicePixelRatio: 2,
+    getComputedStyle: () => ({ objectFit: "cover", imageRendering: "auto", filter: "none" }),
+    fetch: async (url) => {
+      assert.equal(url, src);
+      return { ok: true, blob: async () => new Blob(["test"]) };
+    },
+    createImageBitmap: async () => ({
+      width,
+      height: 1086,
+      close() {
+        closed++;
+      },
+    }),
+  })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+    t.after(() => {
+      if (before) Object.defineProperty(globalThis, key, before);
+      else delete globalThis[key];
+    });
+  }
+  assert.equal((await inspectArtwork())[0].width, 1448);
+  width = 705;
+  await assert.rejects(inspectArtwork(), /Undersized About artwork/);
+  assert.equal(closed, 2);
+});
