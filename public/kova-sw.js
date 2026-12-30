@@ -1,6 +1,6 @@
 /* The worker caches only the public offline page. Auth/API/document responses
  * always use the network and are never copied into a service-worker cache. */
-const OFFLINE_CACHE = "kova-public-offline-v1",
+const OFFLINE_CACHE = "kova-public-offline-v2",
   DB_NAME = "kova-pwa-v1";
 let serial = Promise.resolve();
 const queued = (fn) => {
@@ -198,6 +198,47 @@ self.addEventListener("activate", (event) =>
     }),
   ),
 );
+// Only a bare launch (or our explicit retry) is safe to replay. In particular,
+// never repeat OAuth codes, share tickets, API requests or form submissions.
+async function navigate(request, url) {
+  const retry = url.search === "?kova-retry=1";
+  const launch = url.pathname === "/" && (!url.search || retry);
+  const started = Date.now();
+  for (const delay of launch ? [0, 500, 1500] : [0]) {
+    if (delay) {
+      if (self.navigator.onLine === false || Date.now() - started > 12000) break;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+    if (request.signal.aborted) throw request.signal.reason;
+    try {
+      // Let a slow first response finish. A client timeout can interrupt a cold start.
+      const response = launch ? await fetch(request, { cache: "no-store" }) : await fetch(request);
+      if (!launch || ![408, 502, 503, 504].includes(response.status)) return response;
+      void response.body?.cancel().catch(() => {});
+      if (response.headers.has("Retry-After")) break;
+    } catch (error) {
+      if (request.signal.aborted) throw error;
+    }
+  }
+  // A synthetic response keeps the cache entry's URL out of Safari's navigation
+  // history. Alternate the retry URL so even repeated taps initiate a new load.
+  let html = '<h1>Connect to open KovaGPT</h1><a href="/?kova-retry=1">Try again</a>';
+  try {
+    const cached = await caches.match("/offline.html", { cacheName: OFFLINE_CACHE });
+    if (cached) html = await cached.text();
+  } catch {
+    // The public cache may have been evicted or unavailable.
+  }
+  return new Response(retry ? html.replace('href="/?kova-retry=1"', 'href="/"') : html, {
+    status: 503,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": "default-src 'none'; base-uri 'none'; form-action 'none'",
+    },
+  });
+}
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
@@ -206,13 +247,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (event.request.mode === "navigate" && event.request.method === "GET")
-    event.respondWith(
-      fetch(event.request).catch(
-        async () =>
-          (await caches.match("/offline.html")) ??
-          new Response("You are offline. Connect to open KovaGPT.", { status: 503 }),
-      ),
-    );
+    event.respondWith(navigate(event.request, url));
 });
 self.addEventListener("message", (event) => {
   const port = event.ports?.[0];
