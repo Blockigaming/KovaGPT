@@ -386,6 +386,12 @@ for (const theme of ["light", "dark"] as const)
       await page.goto("/");
       await waitForKovaHydration(page);
       await expect(page.locator(".kw-turn")).toHaveCount(2, { timeout: 20000 });
+      await waitForCommittedChat(
+        page,
+        "Draft a release checklist.",
+        "Composer review chat",
+        "synced",
+      );
       await page.waitForLoadState("networkidle");
       // Route handlers can fulfill requests even while Playwright is offline.
       // Block assets and history explicitly until the first local reply is durable.

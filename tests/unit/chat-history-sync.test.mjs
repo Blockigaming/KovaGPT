@@ -392,12 +392,13 @@ test("durable reload rejects foreign owner, altered body hashes and Temporary sn
   temporary.records.chat.local.temporary = true;
   await assert.rejects(restoreChatHistoryState(temporary, OWNER), /invalid/);
 });
-function controllerHarness(transport, commitDevice = async () => {}) {
+function controllerHarness(transport, commitDevice = async () => {}, isOnline) {
   let clock = Date.now();
   const abort = new AbortController(),
     changes = [],
     statuses = [];
   const controller = createChatHistoryController({
+    isOnline,
     ownerId: OWNER,
     now: () => clock,
     signal: abort.signal,
@@ -675,4 +676,37 @@ test("chats saved with three follow-ups before the two-suggestion limit still re
   assert.equal(restored.records.chat.localHash, localHash);
   // Screens and newly completed replies still offer only two.
   assert.deepEqual(normalizeResponseFollowups(followups), followups.slice(0, 2));
+});
+
+test("offline ticks keep durable writes ready for the first reconnect", async () => {
+  let online = true;
+  const calls = [];
+  const { controller } = controllerHarness(
+    async ({ method, body }) => {
+      calls.push(method);
+      return method === "GET"
+        ? page()
+        : {
+            id: body.id,
+            mutationId: body.mutationId,
+            revision: 1,
+            syncVersion: 1,
+          };
+    },
+    undefined,
+    () => online,
+  );
+  await controller.initialize();
+  await controller.pump();
+  online = false;
+  controller.markDirty();
+  await controller.write([chat()], false);
+  for (let i = 0; i < 6; i++) await controller.pump();
+  assert.deepEqual(calls, ["GET"]);
+  assert.equal(controller.retryDelay, 0);
+  assert.equal(controller.getState().records.chat.dirty, true);
+  online = true;
+  await controller.pump();
+  assert.deepEqual(calls, ["GET", "GET", "POST"]);
+  assert.equal(controller.getState().records.chat.dirty, false);
 });

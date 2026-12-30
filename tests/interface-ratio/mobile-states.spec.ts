@@ -456,6 +456,8 @@ for (const theme of ["light", "dark"] as const) {
     // Hydration can precede the signed-in draft restore. Wait for the account workspace.
     await expect(page.getByRole("group", { name: "Chat tools", exact: true })).toBeVisible();
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+    await input.click();
+    await expect(input).toBeFocused();
     const draft = "An unsent draft that must survive rotation.\n".repeat(8);
     await input.fill(draft);
     await expect(input).toHaveValue(draft);
