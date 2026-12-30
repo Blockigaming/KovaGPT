@@ -81,6 +81,14 @@ test("sidebar and rail stay square while menus remain rounded and usable", async
       return Math.abs(rowBox.y + rowBox.height / 2 - (menuBox.y + menuBox.height / 2));
     })
     .toBeLessThanOrEqual(2);
+  await expect
+    .poll(async () => {
+      const trigger = await options.boundingBox();
+      const menu = await chatMenu.boundingBox();
+      if (!trigger || !menu) return Infinity;
+      return Math.abs(menu.x - trigger.x - trigger.width - 3);
+    })
+    .toBeLessThanOrEqual(1);
   await chatMenu.getByRole("menuitem", { name: "Rename", exact: true }).click();
   const rename = page.getByRole("dialog", { name: "Rename chat" });
   await expect(rename).toBeVisible();
@@ -227,4 +235,66 @@ test("appearance sliders stay reachable on a narrow phone", async ({ page }, inf
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     page.viewportSize()!.width + 1,
   );
+});
+
+test("the chat options menu stays beside its own button without covering it", async ({ page }) => {
+  await fixture(page, "light", true, true, "free", { accountHistory: true });
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  await revealSidebar(page);
+  const trigger = page.getByRole("button", {
+    name: "Options for Composer review chat",
+    exact: true,
+  });
+  const selected = page.locator(".kova-chat-row.is-active").filter({ has: trigger });
+  await expect(selected).toBeVisible();
+  const selectionColor = await selected.evaluate((row) => getComputedStyle(row).backgroundColor);
+  expect(selectionColor).not.toBe("rgba(0, 0, 0, 0)");
+  if (page.viewportSize()!.width >= 1024) await trigger.hover();
+  await trigger.click();
+  const menu = page.locator(".kova-sidebar-chat-menu");
+  await expect(menu.getByRole("menuitem", { name: "Rename", exact: true })).toBeVisible();
+  await expect
+    .poll(async () => {
+      const t = await trigger.boundingBox();
+      const m = await menu.boundingBox();
+      if (!t || !m) return Infinity;
+      const side = await menu.getAttribute("data-side");
+      const gap =
+        side === "top"
+          ? t.y - m.y - m.height
+          : side === "bottom"
+            ? m.y - t.y - t.height
+            : side === "left"
+              ? t.x - m.x - m.width
+              : m.x - t.x - t.width;
+      return Math.abs(gap - 3);
+    })
+    .toBeLessThanOrEqual(1);
+  await expect(menu).toBeInViewport({ ratio: 0.99 });
+  await expect(menu).not.toHaveCSS("box-shadow", "none");
+  await expect(selected).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(trigger).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(selected).toHaveCSS("background-color", selectionColor);
+
+  // Opening another chat’s actions must not select it, shrink its title, or
+  // leave independent hover backgrounds on its title and three-dot button.
+  await revealSidebar(page);
+  const other = page.getByRole("button", { name: "Options for Second review chat", exact: true });
+  const row = page.locator(".kova-chat-row").filter({ has: other });
+  const title = row.locator(".kova-chat-row-main");
+  if (page.viewportSize()!.width >= 1024) await other.hover();
+  await other.click();
+  await expect(menu.getByRole("menuitem", { name: "Rename", exact: true })).toBeVisible();
+  await expect(other).toHaveAttribute("aria-expanded", "true");
+  await expect(title).not.toHaveAttribute("aria-current", "page");
+  await expect(title).toHaveCSS("transform", "none");
+  for (const part of [row, title, other, selected]) {
+    await expect(part).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  }
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(selected).toHaveCSS("background-color", selectionColor);
 });

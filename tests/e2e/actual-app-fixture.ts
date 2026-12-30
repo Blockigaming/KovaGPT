@@ -177,7 +177,14 @@ export async function fixture(
         : name.startsWith("getMyPlanUsage_")
           ? planUsageFixture(tier)
           : name.startsWith("getMyDailyUsage_")
-            ? { chats: 0, images: 0, uploads: 0, resetsAt: "2026-10-17T00:00:00Z" }
+            ? {
+                chats: 0,
+                images: 0,
+                uploads: 0,
+                resetsAt: new Date(
+                  (Math.floor(Date.now() / 86_400_000) + 1) * 86_400_000,
+                ).toISOString(),
+              }
             : name.startsWith("getSubscriptionSummary_")
               ? { effectiveTier: tier, tier }
               : name.startsWith("getChatCustomRules_")

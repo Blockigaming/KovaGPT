@@ -669,7 +669,8 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     padding-inline-start: 1.5em;
   }
 
-  .kova-assistant .kova-assistant-message .prose-chat blockquote {
+  /* Ruled notes keep the same inset as their desktop counterpart. */
+  .kova-assistant .kova-assistant-message .prose-chat blockquote:not(.kova-response-note) {
     padding-inline-start: 1em;
   }
 

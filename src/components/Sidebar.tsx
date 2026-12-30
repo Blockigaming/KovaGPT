@@ -1145,7 +1145,7 @@ export function Sidebar({
   const chatRow = (conversation: Conversation) => (
     <div
       key={conversation.id}
-      className={`kova-chat-row group ${activeId === conversation.id ? "is-active" : ""} ${mobileChatMenuId === conversation.id ? "is-mobile-menu-open" : ""}`}
+      className={`kova-chat-row group ${activeId === conversation.id ? "is-active" : ""} ${heldMenu && mobileChatMenuId === conversation.id ? "is-mobile-menu-open" : ""}`}
     >
       <button
         type="button"
@@ -1295,9 +1295,9 @@ export function Sidebar({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          side={mobileViewport ? "bottom" : "right"}
+          side={mobileViewport ? (heldMenu ? "bottom" : "top") : "right"}
           align={mobileViewport ? "end" : "center"}
-          sideOffset={mobileViewport ? 10 : 14}
+          sideOffset={heldMenu ? 10 : 3}
           collisionPadding={12}
           className="kova-sidebar-chat-menu"
           data-held-chat={(heldMenu && mobileChatMenuId === conversation.id) || undefined}

@@ -8,6 +8,7 @@ const content = [
   "## A second heading",
   "- First list item\n- Second list item",
   "> A quotation that retains its indentation when the viewport changes.",
+  "```email\nHi Sam, please send the revised schedule.\n```",
   '```javascript\nconst example = "' + "long-local-scroll-".repeat(40) + '";\n```',
   "| First | Second | Third | Fourth | Fifth | Sixth |\n| --- | --- | --- | --- | --- | --- |\n| Alpha | Bravo | Charlie | Delta | Echo | Foxtrot |",
 ].join("\n\n");
@@ -19,17 +20,30 @@ async function openResponse(page: Page, theme: "light" | "dark") {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
   await expect(page.getByRole("heading", { name: "A readable response" })).toBeVisible();
+  const prose = page.locator(".kova-assistant-message .prose-chat");
+  const note = prose.locator("blockquote.kova-response-note");
+  await expect(note).toBeVisible();
+  await expect(note).toHaveText(
+    "A quotation that retains its indentation when the viewport changes.",
+  );
+  await expect(note.getByRole("button")).toHaveCount(0);
+  expect(await note.evaluate((el) => getComputedStyle(el, "::before").width)).toBe("4px");
+  const draft = prose.locator('[data-output-kind="text"]');
+  await expect(draft).toHaveCount(1);
+  await expect(draft).toContainText("Hi Sam, please send the revised schedule.");
+  await expect(draft.getByRole("button", { name: "Copy text", exact: true })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
 async function typography(page: Page) {
   return page.locator(".kova-assistant-message .prose-chat").evaluate((root) => {
-    // Kova deliberately renders a quoted output as its own Text content box.
+    // Check the explanation and the copyable draft as separate outputs.
     const selectors = [
       "p",
       "h1",
       "h2",
       "ul",
+      "blockquote.kova-response-note",
       '[data-output-kind="text"] .kova-response-output-content',
       "pre",
       "td",

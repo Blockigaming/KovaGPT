@@ -12,6 +12,7 @@ import {
 } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
+import { ProductLinkLabel } from "./ProductLinkLabel";
 import { ResponseImage } from "./ResponseImage";
 import type { ChatImageActions } from "./ChatImage";
 import type { Components, ExtraProps } from "react-markdown";
@@ -35,9 +36,7 @@ const MEDIA_LINK = /\.(mp3|wav|ogg|oga|m4a|aac|flac|mp4|webm|mov|m4v|ogv)(?:[?#]
 
 declare module "hast" {
   interface ElementData {
-    kovaTextOutput?: string;
     kovaLinkedImage?: boolean;
-    kovaOutputLabel?: string;
     kovaWritingLabel?: string;
     kovaCodeFilename?: string;
     kovaCodeComplete?: boolean;
@@ -420,13 +419,6 @@ function MarkdownPre({ node, children, ...props }: ComponentProps<"pre"> & Extra
   );
 }
 
-function isImageOnlyOutput(node: RootContent): boolean {
-  if (node.type !== "element") return false;
-  if (node.tagName === "img") return true;
-  const content = node.children.filter((child) => child.type !== "text" || child.value.trim());
-  return content.length > 0 && content.every(isImageOnlyOutput);
-}
-
 function markLinkedImages() {
   return (tree: Root) => {
     const visit = (node: Root | Element, linked: boolean) => {
@@ -441,8 +433,8 @@ function markLinkedImages() {
   };
 }
 
-/** Source positions, rather than rendered DOM text, keep Copy exact and exclude controls. */
-function separateTextOutputs(options: { boxLongProse: boolean } = { boxLongProse: true }) {
+/** Read fence metadata from the source so filenames and labels survive streaming. */
+function annotateFences() {
   return (tree: Root, file: { value: unknown }) => {
     const source = String(file.value);
     const visit = (node: Root | Element) => {
@@ -480,20 +472,6 @@ function separateTextOutputs(options: { boxLongProse: boolean } = { boxLongProse
       }
     };
     visit(tree);
-    if (!options.boxLongProse) return;
-    for (const node of tree.children) {
-      if (node.type !== "element" || node.tagName !== "blockquote") continue;
-      if (isImageOnlyOutput(node)) continue;
-      const start = node.position?.start.offset;
-      const end = node.position?.end.offset;
-      if (start !== undefined && end !== undefined) {
-        node.data = {
-          ...node.data,
-          kovaTextOutput: source.slice(start, end).replace(/^ {0,3}>[ \t]?/gm, ""),
-          kovaOutputLabel: "Text",
-        };
-      }
-    }
   };
 }
 
@@ -573,6 +551,13 @@ function MarkdownLink({ node: _node, children, href, ...props }: ComponentProps<
         {children}
       </a>
     );
+  const destination = source?.url ?? href;
+  const label =
+    destination && typeof children === "string" ? (
+      <ProductLinkLabel href={destination}>{children}</ProductLinkLabel>
+    ) : (
+      children
+    );
   return source && /^https?:\/\//iu.test(source.url) ? (
     <span className="kova-inline-reference">
       <a
@@ -583,7 +568,13 @@ function MarkdownLink({ node: _node, children, href, ...props }: ComponentProps<
         aria-label={`Open article: ${source.title} (opens in a new tab)`}
       >
         <span aria-hidden="true">↗</span>
-        <span>{source.domain || children}</span>
+        <span>
+          {source.domain ? (
+            <ProductLinkLabel href={source.url}>{source.domain}</ProductLinkLabel>
+          ) : (
+            label
+          )}
+        </span>
       </a>
       {onSourceClick && (
         <button
@@ -598,7 +589,7 @@ function MarkdownLink({ node: _node, children, href, ...props }: ComponentProps<
     </span>
   ) : (
     <a {...props} href={href} target="_blank" rel="noreferrer noopener">
-      {children}
+      {label}
       <span className="sr-only"> (opens in a new tab)</span>
     </a>
   );
@@ -678,22 +669,11 @@ function MarkdownSpan({
 // callbacks or source metadata refresh so image viewers, errors and focus survive.
 const markdownComponents: Components = {
   pre: MarkdownPre,
-  div: ({ node, children, ...props }) =>
-    typeof node?.data?.kovaTextOutput === "string" ? (
-      <ResponseContentBox text={node.data.kovaTextOutput} label={node.data.kovaOutputLabel}>
-        {children}
-      </ResponseContentBox>
-    ) : (
-      <div {...props}>{children}</div>
-    ),
-  blockquote: ({ node, children, ...props }) =>
-    typeof node?.data?.kovaTextOutput === "string" ? (
-      <ResponseContentBox text={node.data.kovaTextOutput} label={node.data.kovaOutputLabel}>
-        {children}
-      </ResponseContentBox>
-    ) : (
-      <blockquote {...props}>{children}</blockquote>
-    ),
+  blockquote: ({ node: _node, children, ...props }) => (
+    <blockquote {...props} className="kova-response-note">
+      {children}
+    </blockquote>
+  ),
   table: ({ node, children }) => (
     <Suspense fallback={<ResponseTable>{children}</ResponseTable>}>
       <ResponseEnhanced kind="table" model={tableModelFromHast(node)}>
@@ -709,7 +689,6 @@ const markdownComponents: Components = {
 
 export const ResponseMarkdown = memo(function ResponseMarkdown({
   children,
-  boxLongProse = true,
   sources,
   onSourceClick,
   onSaveImage,
@@ -757,7 +736,7 @@ export const ResponseMarkdown = memo(function ResponseMarkdown({
         rehypePlugins={[
           markLinkedImages,
           labelTaskCheckboxes,
-          [separateTextOutputs, { boxLongProse }],
+          annotateFences,
           [rehypeKatex, { trust: false, maxExpand: 300, maxSize: 20, strict: "ignore" }],
         ]}
         components={markdownComponents}

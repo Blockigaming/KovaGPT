@@ -16,6 +16,7 @@ const subscribeDisplayMode = (listener: () => void) => {
 };
 const inDesktopApp = () =>
   window.matchMedia("(display-mode: standalone)").matches ||
+  ("standalone" in navigator && navigator.standalone === true) ||
   /KovaGPTDesktop\//.test(navigator.userAgent);
 
 export function OpenDesktopAppButton() {
