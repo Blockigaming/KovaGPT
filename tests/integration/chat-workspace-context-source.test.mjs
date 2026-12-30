@@ -25,7 +25,10 @@ test("rules and pins are skipped for guests and Temporary Chat", () => {
     contextSource,
     /if \(!args\.userId \|\| !args\.chatId \|\| args\.temporary\) return empty;/,
   );
-  assert.match(chatRoute, /if \(auth && typeof chatId === "string" && chatId && !temporary\)/);
+  assert.match(
+    chatRoute,
+    /if \(\s*\(!preset \|\| preset\.files\) &&\s*auth &&\s*typeof chatId === "string" &&\s*chatId &&\s*!temporary\s*\)/,
+  );
 });
 
 test("pinned sources are re-authorized, not trusted from the pin row", () => {

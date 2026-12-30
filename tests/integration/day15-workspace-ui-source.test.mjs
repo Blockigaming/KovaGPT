@@ -58,7 +58,10 @@ test("the chat route wires branches, rules disclosure, and edit application", ()
   const source = read("src/routes/index.tsx");
   const transcript = read("src/components/ActiveChatTranscript.tsx");
   assert.match(source, /<ActiveChatTranscript/u);
-  assert.match(source, /renderMessage=\{renderTranscriptMessage\}/u);
+  assert.match(
+    source,
+    /renderMessage=\{\(m, i, Component, branch\) =>\s*userKey \? \(\s*<ContextTurn[^>]*owner=\{userKey\}[^>]*message=\{m\}[^>]*>\s*\{renderTranscriptMessage\(m, i, Component, branch\)\}\s*<\/ContextTurn>\s*\) : \(\s*renderTranscriptMessage\(m, i, Component, branch\)\s*\)/u,
+  );
   assert.match(transcript, /useChatBranches/u);
   assert.match(transcript, /<ChatBranchBar/u);
   assert.match(source, /ChatWorkspaceDialog/u);
