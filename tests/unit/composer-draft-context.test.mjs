@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import { isRetiredConnector } from "../../src/integrations/connection-flows.mjs";
 import {
   composerPluginConnection,
   rankConnectedComposerPlugins,
@@ -162,6 +163,40 @@ test("GitHub read requests count once even when saved branches repeat their acti
     rankConnectedComposerPlugins([{ messages: [message] }, { messages: [message] }], ["github"]),
     [{ id: "github", count: 1 }],
   );
+});
+
+test("retired connector handoffs cannot replace a draft, including saved previews", () => {
+  const route = readFileSync(new URL("../../src/routes/index.tsx", import.meta.url), "utf8");
+  const start = route.indexOf("consume<AppChatContextHandoff>");
+  const end = route.indexOf("consume<ConversationWorkflowSkill>", start);
+  assert.ok(start >= 0 && end > start);
+  const { outputText } = ts.transpileModule(route.slice(start, end), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  });
+  let draft = "My unfinished draft";
+  const prepare = vm.runInNewContext(outputText, {
+    consume: (_, callback) => callback,
+    isRetiredConnector,
+    userKey: "owner",
+    setInput: (value) => {
+      draft = value;
+    },
+  });
+  const connector = { id: "salesforce", label: "Salesforce" };
+  for (const connectionExample of [false, true]) {
+    assert.throws(() => prepare({ connector, prompt: "Old example", connectionExample }));
+    assert.equal(draft, "My unfinished draft");
+    assert.equal(
+      typeof prepare({
+        connector: { id: "box", label: "Box" },
+        prompt: "Find a file",
+        connectionExample,
+      }),
+      "function",
+    );
+  }
+  prepare("What is Salesforce?")();
+  assert.equal(draft, "What is Salesforce?");
 });
 
 test("home draft restoration runs before the interactive composer is painted", () => {

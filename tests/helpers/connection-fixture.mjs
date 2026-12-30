@@ -33,7 +33,21 @@ const mocks = {
   "@/utils/plan.functions": `export const getMyPlanTier=async({data})=>({ownerId:data.ownerId,tier:window.testTier??'free'});`,
 
   "@/lib/auth-fetch": `export const authFetch=async(url,init)=>{if(url==="/api/integrations/accounts")return {ok:true,json:async()=>window.otherStatus};if(url==="/api/finances/manage"&&init?.method!=="POST")return {ok:true,json:async()=>({configured:false,planEligible:false,connections:[]})};window.operations.push([url.startsWith("/api/integrations/")?"provider-request":"github-auth",url,init]);if(url.endsWith("/disconnect")){window.otherStatus.accounts=[];return {ok:true,json:async()=>({providerRevoked:false})}}return {ok:false,json:async()=>({})}};export const fetchWithTimeoutAuthenticated=authFetch;`,
-  "@/lib/connected-accounts.functions": `export const searchConnectedAccount=async({data,headers})=>{if(headers?.["X-Kova-Owner"]!==window.testOwner)throw new Error("Owner binding is required");window.operations.push(["provider-read",data]);if(window.readError)return {error:window.readError};return {service:"Outlook",results:[{id:"result-1",title:"Actual fixture result",url:"https://outlook.live.com/mail/result-1",snippet:"Read result from the isolated fixture"}],limited:true}};export const refreshConnectedAccess=async()=>({ok:true});`,
+  "@/lib/connection-check.functions": `export const checkConnectionRead=async({data,headers})=>{if(headers?.["X-Kova-Owner"]!==window.testOwner)throw new Error("Owner binding is required");window.operations.push(["live-check",data]);return window.checkResult??{verified:true}}`,
+  "@/lib/connected-accounts.functions": `
+    export const searchConnectedAccount=async({data,headers})=>{
+      if(headers?.["X-Kova-Owner"]!==window.testOwner) throw new Error("Owner binding is required");
+      window.operations.push(["provider-read",data]);
+      const error=window.readError;
+      if(window.holdRead) {
+        window.holdRead=false;
+        await new Promise(resolve=>{window.releaseRead=resolve});
+      }
+      if(error) return {error};
+      return {service:"Outlook",results:[{id:"result-1",title:"Actual fixture result",url:"https://outlook.live.com/mail/result-1",snippet:"Read result from the isolated fixture"}],limited:true};
+    };
+    export const refreshConnectedAccess=async()=>({ok:true});
+  `,
   "@/lib/connector-write.functions": `
     export const getConnectorWriteAccess=async()=>({enabled:!!window.writeAccess});
     export const setConnectorWriteAccess=async({data})=>{window.operations.push(["write-access",data]);window.writeAccess=data.enabled;return {enabled:data.enabled}};

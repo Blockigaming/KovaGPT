@@ -7,6 +7,8 @@ import type { PendingConfirm } from "@/lib/chat-store";
 import { restoreDialogFocus } from "@/lib/dialog-return-focus";
 
 const TOOL_LABEL: Record<string, { label: string; Icon: typeof Mail }> = {
+  drive_docs_create: { label: "Create blank Google Doc", Icon: FileEdit },
+  drive_docs_append: { label: "Append text to Google Docs", Icon: FileEdit },
   gmail_send: { label: "Send email", Icon: Mail },
   gmail_create_draft: { label: "Save draft", Icon: FileEdit },
   calendar_create_event: { label: "Create event", Icon: Calendar },
@@ -42,6 +44,26 @@ export function ToolConfirmCard({
   const meta = TOOL_LABEL[confirm.tool] ?? { label: confirm.tool, Icon: AlertCircle };
   const Icon = meta.Icon;
   const preview = confirm.argsPreview as Record<string, unknown>;
+  const isAppend = confirm.tool === "drive_docs_append";
+  const isCreate = confirm.tool === "drive_docs_create";
+  const isDocs = isCreate || isAppend;
+  const completeDocPreview =
+    typeof preview.document_title === "string" &&
+    Boolean(preview.document_title.trim()) &&
+    typeof preview.google_account === "string" &&
+    Boolean(preview.google_account.trim()) &&
+    preview.google_account.length <= 320 &&
+    (isCreate ||
+      (typeof preview.document_id === "string" &&
+        /^[A-Za-z0-9_-]{1,256}$/u.test(preview.document_id) &&
+        typeof preview.body_preview === "string" &&
+        Boolean(preview.body_preview.trim())));
+  const createdDoc =
+    isCreate &&
+    confirm.status === "confirmed" &&
+    /^Created a blank Google Doc\. (https:\/\/docs\.google\.com\/document\/d\/[A-Za-z0-9_-]{1,256}\/edit)$/u.exec(
+      confirm.resultText ?? "",
+    )?.[1];
   const reconnectRetry = confirm.status === "failed" && /reconnect/i.test(confirm.resultText ?? "");
   const isTerminal = confirm.status !== "pending" && !reconnectRetry;
 
@@ -54,7 +76,7 @@ export function ToolConfirmCard({
     onUpdate(next);
   };
 
-  const reconcileAmbiguousSend = async (isCurrent: () => boolean) => {
+  const reconcileAmbiguousWrite = async (isCurrent: () => boolean) => {
     try {
       const statusResponse = await authFetch(
         `/api/chat/confirm?action_id=${encodeURIComponent(confirm.actionId)}`,
@@ -70,18 +92,22 @@ export function ToolConfirmCard({
           updateConfirm({
             ...confirm,
             status: "confirmed",
-            resultText: statusJson.result_text || "Email sent.",
+            resultText:
+              statusJson.result_text || (isDocs ? "Google Docs action completed." : "Email sent."),
           });
-          toast.success("Email sent");
+          toast.success(isDocs ? "Google Docs action completed" : "Email sent");
           return;
         }
         if (statusJson.status === "pending") {
+          const retryMessage = isDocs
+            ? "The Google Docs action is still pending. Review it before trying again."
+            : "The send request did not complete. Review the email before trying again.";
           updateConfirm({
             ...confirm,
             status: "pending",
-            resultText: "The send request did not complete. Review the email before trying again.",
+            resultText: retryMessage,
           });
-          toast.error("The send request did not complete. Review the email before trying again.");
+          toast.error(retryMessage);
           return;
         }
         if (statusJson.status === "cancelled" || statusJson.status === "expired") {
@@ -91,7 +117,9 @@ export function ToolConfirmCard({
             resultText:
               statusJson.status === "cancelled"
                 ? "Cancelled."
-                : "This send request expired. Prepare the email again.",
+                : isDocs
+                  ? "This Google Docs request expired. Prepare the action again."
+                  : "This send request expired. Prepare the email again.",
           });
           return;
         }
@@ -101,15 +129,24 @@ export function ToolConfirmCard({
     }
 
     if (!isCurrent()) return;
-    const message =
-      "KovaGPT could not verify whether Gmail sent this email. Check Sent mail before sending again.";
+    const message = isCreate
+      ? "KovaGPT could not verify document creation. Check My Drive before trying again."
+      : isAppend
+        ? "KovaGPT could not verify the edit. Check the Google Doc before trying again."
+        : "KovaGPT could not verify whether Gmail sent this email. Check Sent mail before sending again.";
     updateConfirm({ ...confirm, status: "uncertain", resultText: message });
-    toast.warning("Send result could not be verified", { description: message });
+    toast.warning(
+      isDocs ? "Google Docs action could not be verified" : "Send result could not be verified",
+      {
+        description: message,
+      },
+    );
   };
 
   const decide = async (decision: "confirm" | "cancel", trigger: HTMLButtonElement) => {
     if (!mounted.current || busyRef.current || isTerminal || currentConfirm.current !== confirm)
       return;
+    if (decision === "confirm" && isDocs && !completeDocPreview) return;
     busyRef.current = true;
     const attempt = ++request.current;
     const isCurrent = () =>
@@ -143,11 +180,11 @@ export function ToolConfirmCard({
         const err = json.error || `Failed (${res.status})`;
         if (
           decision === "confirm" &&
-          confirm.tool === "gmail_send" &&
+          (confirm.tool === "gmail_send" || isDocs) &&
           (json.error_code === "completion_persistence_ambiguous" ||
             /could not (?:confirm|verify).*completed/i.test(err))
         ) {
-          await reconcileAmbiguousSend(isCurrent);
+          await reconcileAmbiguousWrite(isCurrent);
           return;
         }
         updateConfirm({ ...confirm, status: "failed", resultText: err });
@@ -162,8 +199,8 @@ export function ToolConfirmCard({
       toast.success(decision === "confirm" ? "Done" : "Cancelled");
     } catch (e) {
       if (!isCurrent()) return;
-      if (decision === "confirm" && confirm.tool === "gmail_send") {
-        await reconcileAmbiguousSend(isCurrent);
+      if (decision === "confirm" && (confirm.tool === "gmail_send" || isDocs)) {
+        await reconcileAmbiguousWrite(isCurrent);
       } else {
         const err = e instanceof Error ? e.message : "Network error";
         updateConfirm({ ...confirm, status: "failed", resultText: err });
@@ -201,6 +238,26 @@ export function ToolConfirmCard({
         </p>
       ) : null}
       <div className="mt-1 text-foreground">{confirm.summary}</div>
+      {isDocs && !completeDocPreview && (
+        <p role="alert">
+          The Google Docs preview is incomplete. Cancel and prepare the action again.
+        </p>
+      )}
+      {isCreate && completeDocPreview && (
+        <p className="mt-2 break-all whitespace-pre-wrap">
+          <bdi>{String(preview.document_title)}</bdi>
+        </p>
+      )}
+      {isAppend && completeDocPreview && (
+        <a
+          className="mt-2 block break-all text-sm underline"
+          href={`https://docs.google.com/document/d/${preview.document_id}/edit`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <bdi>{String(preview.document_title)}</bdi> ({String(preview.document_id)})
+        </a>
+      )}
       {Boolean(
         preview.to || preview.subject || preview.body_preview || preview.start || preview.location,
       ) && (
@@ -226,8 +283,11 @@ export function ToolConfirmCard({
             </div>
           )}
           {typeof preview.body_preview === "string" && (
-            <div className="whitespace-pre-wrap rounded-md bg-background/60 p-2 max-h-32 overflow-y-auto">
-              <span className="font-medium text-foreground">Body: </span>
+            <div className="whitespace-pre-wrap break-words rounded-md bg-background/60 p-2 max-h-32 overflow-y-auto">
+              <span className="font-medium text-foreground">
+                {isAppend ? "Text to append" : "Body: "}
+              </span>
+              {isAppend && <br />}
               {preview.body_preview}
             </div>
           )}
@@ -281,12 +341,18 @@ export function ToolConfirmCard({
             <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
           )}
           <span className="min-w-0 break-words">
-            {confirm.resultText ??
+            {createdDoc ? (
+              <a href={createdDoc} rel="noreferrer" target="_blank" className="underline">
+                Open the new Google Doc
+              </a>
+            ) : (
+              (confirm.resultText ??
               (confirm.status === "confirmed"
                 ? "Done"
                 : confirm.status === "cancelled"
                   ? "Cancelled"
-                  : "Failed")}
+                  : "Failed"))
+            )}
           </span>
         </div>
       )}
@@ -296,7 +362,7 @@ export function ToolConfirmCard({
             variant="default"
             onClick={(event) => void decide("confirm", event.currentTarget)}
             aria-describedby={hasFeedback ? feedbackId : undefined}
-            disabled={!!busy}
+            disabled={!!busy || (isDocs && !completeDocPreview)}
           >
             {busy === "confirm" ? (
               <Loader2 className="animate-spin" aria-hidden="true" />

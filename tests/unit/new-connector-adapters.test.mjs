@@ -363,6 +363,35 @@ test("Tana runs only the documented search tool and uses the initialized session
   assert.equal(result.limited, true);
 });
 
+test("MCP text results stay valid within the serialized chat budget, including escaped and multibyte text", async () => {
+  for (const character of ['"', "\u0000", "明", "a"]) {
+    const mock = mockMcp(TANA_MCP_RESOURCE, "searchItems", "queries", ["meeting"]);
+    const text = character.repeat(2_000);
+    const result = await readConnection(
+      "tana",
+      "meeting",
+      "tana-fixture-token",
+      async (url, init) => {
+        const rpc = init.body && JSON.parse(init.body);
+        if (rpc?.method !== "tools/call") return mock.transport(url, init);
+        return Response.json({
+          jsonrpc: "2.0",
+          id: rpc.id,
+          result: { content: Array.from({ length: 10 }, () => ({ type: "text", text })) },
+        });
+      },
+    );
+    const content = JSON.stringify(result);
+    assert.ok(Buffer.byteLength(content) <= 24_000);
+    assert.deepEqual(JSON.parse(content.slice(0, 24_000)), result);
+    assert.ok(result.results.length > 0);
+    assert.ok(result.results.every((item) => item.snippet === text));
+    assert.equal(result.limited, character !== "a");
+    assert.equal(result.results.length === 10, character === "a");
+    assert.equal(mock.calls.at(-1), "close");
+  }
+});
+
 test("Custom MCP checks the approved URL, unchanged binding and a declared read tool before any call", async () => {
   const entry = {
     id: "fixture",

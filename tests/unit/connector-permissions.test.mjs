@@ -8,6 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 import * as flows from "../../src/integrations/connection-flows.mjs";
 import * as google from "../../src/lib/google-account-policy.mjs";
 import * as providerResponse from "../../src/lib/provider-response.server.mjs";
+import * as oauthTokens from "../../src/integrations/oauth-token-request.server.mjs";
 import * as keyCredential from "../../src/integrations/key-connection-credential.server.mjs";
 import * as salesforceCredential from "../../src/integrations/salesforce-credential.server.mjs";
 import * as accountProvider from "../../src/integrations/account-provider-read.server.mjs";
@@ -34,13 +35,14 @@ function fixture(
   enabled = false,
   ownsAccount = true,
   provider = "microsoft",
-  { scopes, response, credential = "fixture-token" } = {},
+  { scopes, response, credential = "fixture-token", stripeKey = "rk_test_Fixture" } = {},
 ) {
   const requests = [];
   const access = [];
   const row = {
     id: target,
     provider_id: provider,
+    provider_account_id: provider === "stripe" ? "test:acct_Fixture" : null,
     status: "connected",
     account_label: "Fixture",
     granted_scopes: scopes ?? (provider === "linear" ? ["read", scope] : [scope]),
@@ -122,10 +124,10 @@ function fixture(
       configuredOAuthProviders: () => [{ id: provider }],
       configuredKeyProviders: () => [{ id: provider }],
     },
+    "@/integrations/oauth-token-request.server.mjs": oauthTokens,
     "@/integrations/key-connection-credential.server.mjs": keyCredential,
     "@/integrations/account-provider-read.server.mjs": accountProvider,
     "@/integrations/mcp-provider-read.server.mjs": mcpProvider,
-    "@/integrations/salesforce-credential.server.mjs": salesforceCredential,
     "@/lib/connector-write-actions": actions,
     "@/lib/connector-write-requests.server": writeRequests,
     "@/lib/provider-response.server.mjs": providerResponse,
@@ -143,7 +145,7 @@ function fixture(
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const handlers = {};
-  new Function("exports", "require", "fetch", source)(
+  new Function("exports", "require", "fetch", "process", source)(
     handlers,
     (id) => {
       assert.ok(Object.hasOwn(dependencies, id), id);
@@ -157,9 +159,30 @@ function fixture(
         return Response.json({ data: { issueCreate: { success: true, issue: { id: target } } } });
       return new Response(null, { status: 201 });
     },
+    { env: { STRIPE_APPS_OAUTH_API_KEY: stripeKey } },
   );
   return { handlers, requests, access, row };
 }
+
+test("retired Salesforce grants cannot be enabled or used for writes", () => {
+  const { handlers, requests, access } = fixture("api", true, true, "salesforce");
+  const subject = { connector: "salesforce", target };
+  assert.equal(actions.isExtraWriteConnector(subject.connector), false);
+  assert.ok(!actions.EXTRA_WRITE_CONNECTORS.includes(subject.connector));
+  assert.throws(() => handlers.getConnectorWriteAccess(subject), z.ZodError);
+  assert.throws(() => handlers.setConnectorWriteAccess({ subject, enabled: true }), z.ZodError);
+  assert.throws(
+    () =>
+      handlers.runConnectorWriteAction({
+        ...subject,
+        confirmed: true,
+        fields: { title: "Fixture" },
+      }),
+    z.ZodError,
+  );
+  assert.deepEqual(access, []);
+  assert.deepEqual(requests, []);
+});
 
 test("read-only Google consent does not ask for Gmail compose or Calendar event writes", () => {
   for (const connector of ["gmail", "google-calendar"]) {
@@ -226,7 +249,9 @@ test("database keeps connector preference and private submission records server-
       "insert into public.connector_write_preferences(owner_id, connector, target_id) values ($1,'google-drive',$2), ($1,'outlook-calendar',$2), ($1,'linear',$2), ($1,'plaid',$2)",
       [owner, target],
     );
-    for (const connector of actions.EXTRA_WRITE_CONNECTORS)
+    // Existing preferences for retired adapters must remain private too.
+    const storedConnectors = [...actions.EXTRA_WRITE_CONNECTORS, "salesforce"];
+    for (const connector of storedConnectors)
       await db.query(
         "insert into public.connector_write_preferences(owner_id, connector, target_id) values ($1,$2,$3)",
         [owner, connector, target],
@@ -245,7 +270,7 @@ test("database keeps connector preference and private submission records server-
     const preferences = await db.query(
       "select allows_write from public.connector_write_preferences",
     );
-    assert.equal(preferences.rows.length, actions.EXTRA_WRITE_CONNECTORS.length + 4);
+    assert.equal(preferences.rows.length, storedConnectors.length + 4);
     assert.ok(preferences.rows.every(({ allows_write }) => allows_write === false));
     await db.exec("set role authenticated");
     await assert.rejects(
@@ -546,7 +571,9 @@ test("every new directory action builds a bounded request and validates a provid
     ],
   };
   assert.deepEqual(
-    [...actions.EXTRA_WRITE_CONNECTORS].filter((id) => !["custom-mcp", "tana"].includes(id)).sort(),
+    [...actions.EXTRA_WRITE_CONNECTORS, "salesforce"]
+      .filter((id) => !["custom-mcp", "tana"].includes(id))
+      .sort(),
     Object.keys(receipts).sort(),
   );
   for (const [connector, [fields, host, path, status, receipt]] of Object.entries(receipts)) {
@@ -926,4 +953,38 @@ test("Watchlist writes use the existing eToro and Webull credentials without sen
     headers["x-signature"],
     createHmac("sha1", "fixture-secret&").update(encodeURIComponent(signed)).digest("base64"),
   );
+});
+
+test("Stripe blocks write access and confirmed draft requests for a different or invalid mode", async () => {
+  for (const [stripeKey, accountId] of [
+    ["rk_test_Fixture", "live:acct_Fixture"],
+    ["rk_live_Fixture", "test:acct_Fixture"],
+    ["sk_test_Fixture", "live:acct_Fixture"],
+    ["sk_live_Fixture", "test:acct_Fixture"],
+    ["pk_test_Fixture", "test:acct_Fixture"],
+    ["rk_test_Fixture", "test:"],
+    ["rk_test_Fixture", null],
+  ]) {
+    const f = fixture("stripe_apps", true, true, "stripe", { stripeKey });
+    f.row.provider_account_id = accountId;
+    const subject = { connector: "stripe", target };
+    assert.match(
+      (await f.handlers.setConnectorWriteAccess({ subject, enabled: true })).error,
+      /Authorize/,
+    );
+    assert.match(
+      (
+        await f.handlers.runConnectorWriteAction({
+          ...subject,
+          confirmed: true,
+          fields: { destination: "cus_Fixture" },
+        })
+      ).error,
+      /permission/,
+    );
+    assert.equal(f.requests.length, 0);
+    assert.deepEqual(await f.handlers.setConnectorWriteAccess({ subject, enabled: false }), {
+      enabled: false,
+    });
+  }
 });

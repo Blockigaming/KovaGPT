@@ -16,7 +16,6 @@ const websiteBrands = {
   "sharepoint.com": "sharepoint",
   "teams.microsoft.com": "ms-teams",
   "slack.com": "slack",
-  "salesforce.com": "salesforce",
 };
 
 const toolBrandAliases: Readonly<Record<string, string>> = {

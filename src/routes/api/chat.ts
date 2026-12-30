@@ -1961,7 +1961,10 @@ export const Route = createFileRoute("/api/chat")({
             const googleConnectorIds = connectionIntent.connectorIds.filter(
               (id) =>
                 GOOGLE_CHAT_CONNECTORS.includes(id) &&
-                (!customKova || customKova.config.apps.includes(id.replace(/^google-/u, ""))),
+                (!customKova ||
+                  customKova.config.apps.includes(
+                    id === "google-docs" ? "drive" : id.replace(/^google-/u, ""),
+                  )),
             );
             const otherConnectorIds = connectionIntent.connectorIds.filter(
               (id) =>
@@ -2532,6 +2535,7 @@ export const Route = createFileRoute("/api/chat")({
               // one request to prevent runaway loops where the model retries
               // the same call. Returns cached result to the model instead.
               const dedupCache = new Map<string, string>();
+              const preparingActions = new Map<string, Promise<string>>();
               const dedupKey = (name: string, args: Record<string, unknown>) => {
                 try {
                   return `${name}::${JSON.stringify(args, Object.keys(args).sort())}`;
@@ -2873,59 +2877,65 @@ export const Route = createFileRoute("/api/chat")({
                     const publicToolName = connectedLabel ?? tc.function.name.replaceAll("_", " ");
                     const activityId = `tool-${hop}-${toolIndex}`;
                     if (WRITE_TOOL_NAMES.has(tc.function.name)) {
-                      activityStream.emit({
-                        activity_id: activityId,
-                        tool: tc.function.name,
-                        label: "Preparing an action for your review",
-                        status: "running",
-                      });
-                      try {
-                        const staged = await stagePendingAction(
-                          auth!.userId,
-                          tc.function.name,
-                          parsedArgs,
-                          googleBinding,
-                        );
-                        pendingConfirms.push({
-                          id: staged.id,
-                          tool: staged.tool,
-                          summary: staged.summary,
-                          args_preview: staged.args_preview,
-                        });
-                        const activity = {
+                      // Calls in one model response run concurrently. Share the in-flight
+                      // approval as well as the finished result, retaining each call ID.
+                      const pending = preparingActions.get(key);
+                      if (pending)
+                        return { role: "tool", tool_call_id: tc.id, content: await pending };
+                      const prepare = async () => {
+                        activityStream.emit({
                           activity_id: activityId,
                           tool: tc.function.name,
-                          label: "Waiting for your confirmation",
-                          status: "paused" as const,
-                        };
-                        activityEvents.push(activity);
-                        activityStream.emit(activity);
-                        const content = JSON.stringify({
-                          status: "awaiting_user_confirmation",
-                          summary: staged.summary,
-                          instruction:
-                            "The action has been queued and will only run after the user clicks Confirm on the card that will appear below your reply. Write one short natural sentence asking the user to review and confirm. Do NOT claim it has been sent, drafted, created, or deleted yet.",
+                          label: "Preparing an action for your review",
+                          status: "running",
                         });
-                        dedupCache.set(key, content);
-                        return { role: "tool", tool_call_id: tc.id, content };
-                      } catch {
-                        const activity = {
-                          activity_id: activityId,
-                          tool: tc.function.name,
-                          label: "Could not prepare the action",
-                          status: "failed" as const,
-                        };
-                        activityEvents.push(activity);
-                        activityStream.emit(activity);
-                        return {
-                          role: "tool",
-                          tool_call_id: tc.id,
-                          content: JSON.stringify({
+                        try {
+                          const staged = await stagePendingAction(
+                            auth!.userId,
+                            tc.function.name,
+                            parsedArgs,
+                            googleBinding,
+                          );
+                          pendingConfirms.push({
+                            id: staged.id,
+                            tool: staged.tool,
+                            summary: staged.summary,
+                            args_preview: staged.args_preview,
+                          });
+                          const activity = {
+                            activity_id: activityId,
+                            tool: tc.function.name,
+                            label: "Waiting for your confirmation",
+                            status: "paused" as const,
+                          };
+                          activityEvents.push(activity);
+                          activityStream.emit(activity);
+                          const content = JSON.stringify({
+                            status: "awaiting_user_confirmation",
+                            summary: staged.summary,
+                            instruction:
+                              "The action has been queued and will only run after the user clicks Confirm on the card that will appear below your reply. Write one short natural sentence asking the user to review and confirm. Do NOT claim it has been sent, drafted, created, or deleted yet.",
+                          });
+                          dedupCache.set(key, content);
+                          return content;
+                        } catch {
+                          const activity = {
+                            activity_id: activityId,
+                            tool: tc.function.name,
+                            label: "Could not prepare the action",
+                            status: "failed" as const,
+                          };
+                          activityEvents.push(activity);
+                          activityStream.emit(activity);
+                          return JSON.stringify({
                             error: "stage_failed",
                             message: "Unable to prepare the requested action.",
-                          }),
-                        };
-                      }
+                          });
+                        }
+                      };
+                      const result = prepare();
+                      preparingActions.set(key, result);
+                      return { role: "tool", tool_call_id: tc.id, content: await result };
                     }
                     const toolStartedAt = Date.now();
                     activityStream.emit({
@@ -2950,6 +2960,7 @@ export const Route = createFileRoute("/api/chat")({
                             tc.function.name,
                             parsedArgs,
                             googleBinding,
+                            { excludeDocs: connectionIntent.excludedIds.includes("google-docs") },
                           );
                       const failed = Boolean(out && typeof out === "object" && "error" in out);
                       const activity = {

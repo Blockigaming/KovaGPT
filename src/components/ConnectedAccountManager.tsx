@@ -18,6 +18,7 @@ import { searchConnectedAccount, refreshConnectedAccess } from "@/lib/connected-
 import {
   CONNECTION_FLOWS,
   canReadConnection,
+  isRetiredConnector,
   hasConnectionScopes,
   connectionAccounts,
   connectionAuthorizationUrl,
@@ -62,6 +63,23 @@ const KEY_CREDENTIAL_LABELS: Record<string, string> = {
   "custom-mcp": "MCP bearer token",
 };
 
+const MICROSOFT_SEARCH_HINTS: Record<string, string> = {
+  outlook: "Enter a keyword, inbox:recent or inbox:unread",
+  "outlook-calendar": "Enter a title prefix or upcoming",
+  onedrive: "Enter a file name or root:recent",
+  sharepoint: "Enter a site name",
+  "ms-teams": "Enter a team name or teams:joined",
+  "ms-teams-messages": "Enter a phrase from a chat",
+};
+
+type AccountRead = {
+  owner: string;
+  operationId: string;
+  query: string;
+  account: ConnectedAccount;
+  outcome?: ConnectionReadResult | { error: string };
+};
+
 export function ConnectedAccountManager({
   id,
   initiallySearchTeamsMessages = false,
@@ -78,7 +96,16 @@ export function ConnectedAccountManager({
   reload: () => Promise<boolean>;
 }) {
   const owner = useUser().user?.id;
-  const [teamsMessages, setTeamsMessages] = useState(initiallySearchTeamsMessages);
+  // Grants can arrive after this panel opens. Let an explicit choice or typed
+  // query pin the operation so a later status refresh cannot change its target.
+  const [teamsChoice, setTeamsChoice] = useState<boolean | null>(null);
+  const teamsMessages =
+    teamsChoice ??
+    (initiallySearchTeamsMessages ||
+      (id === "ms-teams" &&
+        data !== null &&
+        data.accounts.some((account) => canReadConnection(account, "ms-teams-messages")) &&
+        !data.accounts.some((account) => canReadConnection(account, "ms-teams"))));
   const [hubspotContacts, setHubspotContacts] = useState(false);
   const operationId =
     id === "hubspot" && hubspotContacts
@@ -89,22 +116,122 @@ export function ConnectedAccountManager({
   const flow = CONNECTION_FLOWS[operationId];
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
-  const [recordType, setRecordType] = useState<"accounts" | "contacts" | "opportunities">(
-    "accounts",
-  );
-  const [result, setResult] = useState<ConnectionReadResult | null>(null);
-  const [readError, setReadError] = useState<string | null>(null);
+  const [read, setRead] = useState<AccountRead | null>(null);
   const [disconnect, setDisconnect] = useState<ConnectedAccount | null>(null);
   const active = useRef(true);
   const keyInput = useRef<HTMLInputElement>(null);
   const readAccount = useServerFn(searchConnectedAccount);
   const refreshAccess = useServerFn(refreshConnectedAccess);
+  const linkedPage = id === "notion-private";
+  const readQuery = linkedPage ? "open" : query.trim();
+  // Each status fetch replaces the account objects, even if a provider omits
+  // updated_at. Never carry read evidence across those grant snapshots.
+  const readCurrent = Boolean(
+    read &&
+    !loading &&
+    !error &&
+    owner === read.owner &&
+    operationId === read.operationId &&
+    readQuery === read.query &&
+    data?.accounts.includes(read.account) &&
+    canReadConnection(read.account, operationId),
+  );
+  const outcome = readCurrent ? read?.outcome : undefined;
+  const result = outcome && "results" in outcome ? outcome : null;
+  const readError = outcome && "error" in outcome ? outcome.error : null;
+  useEffect(() => {
+    if (read && !readCurrent) setRead(null);
+  }, [read, readCurrent]);
   useEffect(() => {
     active.current = true;
     return () => {
       active.current = false;
     };
   }, []);
+  // Retired providers can still have stored grants. Only offer removal, even
+  // if a stale deployment reports the provider as configured.
+  const retired = isRetiredConnector(id);
+  const retiredAccounts = retired
+    ? (data?.accounts.filter(
+        (account) =>
+          account.provider_id === id && account.status !== "revoked" && !account.deleted_at,
+      ) ?? [])
+    : [];
+  const disconnectDisabled =
+    busy ||
+    loading ||
+    error ||
+    (retired && !retiredAccounts.some((account) => account.id === disconnect?.id));
+  const remove = async () => {
+    if (!owner || !disconnect || disconnectDisabled) return;
+    setBusy(true);
+    setRead(null);
+    try {
+      const response = await authFetch("/api/integrations/oauth/disconnect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Kova-Owner": owner },
+        body: JSON.stringify({ accountId: disconnect.id }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error("disconnect_failed");
+      if (active.current)
+        toast.success(
+          body.providerRevoked
+            ? "Account disconnected and provider access revoked."
+            : flow?.authentication === "api-key"
+              ? `Key removed from Kova. Revoke it in ${flow.label} to disable the key.`
+              : "Account disconnected locally. Provider revocation may still be pending.",
+        );
+    } catch {
+      if (active.current)
+        toast.error("Disconnect outcome could not be confirmed. Refresh status before retrying.");
+    } finally {
+      if (active.current) {
+        setDisconnect(null);
+        setBusy(false);
+        await reload();
+      }
+    }
+  };
+  const disconnectDialog = (
+    <ConfirmActionDialog
+      open={disconnect !== null}
+      onOpenChange={(open) => !busy && !open && setDisconnect(null)}
+      title="Disconnect account?"
+      description={
+        retired
+          ? "This removes the linked Salesforce account from Kova and cancels its sync jobs. Provider revocation may still be pending."
+          : "This removes this account’s access from Kova and cancels its sync jobs. Other Microsoft services using the same account are affected. Remote provider revocation may remain pending."
+      }
+      confirmLabel="Disconnect"
+      onConfirm={remove}
+      disabled={disconnectDisabled}
+    />
+  );
+  if (retired) {
+    if (!owner || !retiredAccounts.length) return null;
+    return (
+      <section className="spec400-plugin-status-group" aria-label="Retired connections">
+        <h2>Retired connections</h2>
+        <p>Salesforce is no longer available. You can disconnect previously linked accounts.</p>
+        <ul className="mt-3 space-y-3">
+          {retiredAccounts.map((account) => (
+            <li key={account.id} className="flex flex-wrap items-center justify-between gap-3">
+              <span className="break-all">{account.account_label || "Salesforce account"}</span>
+              <Button
+                variant="outline"
+                disabled={busy || loading || error}
+                onClick={() => setDisconnect(account)}
+              >
+                Disconnect
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {disconnectDialog}
+      </section>
+    );
+  }
   if (!flow) return null;
   const accounts = connectionAccounts(data?.accounts ?? [], operationId);
   const writeConnector = isExtraWriteConnector(id) ? id : null;
@@ -121,12 +248,11 @@ export function ConnectedAccountManager({
             ? "issues:create"
             : null;
   const usesApiKey = flow.authentication === "api-key";
-  const linkedPage = id === "notion-private";
-  const readQuery = linkedPage ? "open" : query.trim();
   const configured =
     data?.configuredProviders.some((provider) => provider.id === flow.provider) === true;
   const start = async (existingAccountId?: string, write: boolean | "Mail.Send" = false) => {
     if (busy || loading || error || !configured || !owner) return;
+    setRead(null);
     const permission = write === "Mail.Send" ? write : write ? writeScope : null;
     setBusy(true);
     try {
@@ -167,7 +293,7 @@ export function ConnectedAccountManager({
     ))
       input.value = "";
     setBusy(true);
-    setResult(null);
+    setRead(null);
     try {
       const response = await fetchWithTimeoutAuthenticated(
         "/api/integrations/accounts",
@@ -199,60 +325,38 @@ export function ConnectedAccountManager({
       if (active.current) setBusy(false);
     }
   };
-  const search = async (accountId: string) => {
-    if (busy || !owner || !readQuery) return;
+  const search = async (account: ConnectedAccount) => {
+    if (
+      busy ||
+      loading ||
+      error ||
+      !owner ||
+      !readQuery ||
+      !canReadConnection(account, operationId)
+    )
+      return;
+    const attempt: AccountRead = { owner, operationId, query: readQuery, account };
+    // An edit invalidates the pending attempt even if the user retypes the same query.
+    const finish = (outcome: AccountRead["outcome"]) => {
+      if (active.current)
+        setRead((current) => (current === attempt ? { ...attempt, outcome } : current));
+    };
     setBusy(true);
-    setResult(null);
-    setReadError(null);
+    setRead(attempt);
     try {
       const next = await readAccount({
         data: {
           connectionId: operationId,
-          accountId,
+          accountId: account.id,
           query: readQuery,
-          ...(id === "salesforce" ? { recordType } : {}),
         },
         headers: { "X-Kova-Owner": owner },
       });
-      if (active.current) {
-        if ("error" in next) setReadError(next.error);
-        else setResult(next);
-      }
+      finish(next);
     } catch {
-      if (active.current) setReadError("The connected service could not be read. Try again later.");
+      finish({ error: "The connected service could not be read. Try again later." });
     } finally {
       if (active.current) setBusy(false);
-    }
-  };
-  const remove = async () => {
-    if (!disconnect || busy) return;
-    setBusy(true);
-    setResult(null);
-    try {
-      const response = await authFetch("/api/integrations/oauth/disconnect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accountId: disconnect.id }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error("disconnect_failed");
-      if (active.current)
-        toast.success(
-          body.providerRevoked
-            ? "Account disconnected and provider access revoked."
-            : usesApiKey
-              ? `Key removed from Kova. Revoke it in ${flow.label} to disable the key.`
-              : "Account disconnected locally. Provider revocation may still be pending.",
-        );
-    } catch {
-      if (active.current)
-        toast.error("Disconnect outcome could not be confirmed. Refresh status before retrying.");
-    } finally {
-      if (active.current) {
-        setDisconnect(null);
-        setBusy(false);
-        await reload();
-      }
     }
   };
   return (
@@ -264,9 +368,9 @@ export function ConnectedAccountManager({
           <Select
             value={teamsMessages ? "messages" : "teams"}
             onValueChange={(value) => {
-              setTeamsMessages(value === "messages");
+              setTeamsChoice(value === "messages");
               setQuery("");
-              setResult(null);
+              setRead(null);
             }}
             disabled={busy}
           >
@@ -288,7 +392,7 @@ export function ConnectedAccountManager({
             onValueChange={(value) => {
               setHubspotContacts(value === "contacts");
               setQuery("");
-              setResult(null);
+              setRead(null);
             }}
             disabled={busy}
           >
@@ -413,7 +517,13 @@ export function ConnectedAccountManager({
             }}
             disabled={!configured || loading || error || busy}
           >
-            {busy ? "Working…" : accounts.length ? "Connect or update permissions" : "Connect"}
+            {busy
+              ? "Working…"
+              : !accounts.length
+                ? "Connect"
+                : flow.provider === "microsoft"
+                  ? "Connect another account"
+                  : "Connect or update permissions"}
           </Button>
         )}
         <Button
@@ -421,6 +531,7 @@ export function ConnectedAccountManager({
           onClick={() => {
             void (async () => {
               setBusy(true);
+              setRead(null);
               try {
                 await refreshAccess();
               } catch {
@@ -441,27 +552,6 @@ export function ConnectedAccountManager({
       </div>
       {accounts.length > 0 && (
         <>
-          {id === "salesforce" && (
-            <div className="mt-4 space-y-4">
-              <label htmlFor="salesforce-record-type">Record type</label>
-              <Select
-                value={recordType}
-                onValueChange={(value: "accounts" | "contacts" | "opportunities") => {
-                  setRecordType(value);
-                  setResult(null);
-                }}
-              >
-                <SelectTrigger id="salesforce-record-type" aria-label="Record type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="accounts">Accounts</SelectItem>
-                  <SelectItem value="contacts">Contacts</SelectItem>
-                  <SelectItem value="opportunities">Opportunities</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          )}
           {!linkedPage && (
             <label className="kova-connection-field block mt-4">
               {id === "figma"
@@ -473,8 +563,9 @@ export function ConnectedAccountManager({
                 value={query}
                 maxLength={id === "canva" ? 255 : 300}
                 onChange={(event) => {
+                  if (id === "ms-teams") setTeamsChoice(teamsMessages);
                   setQuery(event.target.value);
-                  setResult(null);
+                  setRead(null);
                 }}
                 placeholder={
                   id === "notion"
@@ -487,7 +578,7 @@ export function ConnectedAccountManager({
                           ? "Enter a meeting title or upcoming"
                           : id === "granola"
                             ? "Enter a note title or recent"
-                            : "Enter a search"
+                            : (MICROSOFT_SEARCH_HINTS[operationId] ?? "Enter a search")
                 }
               />
             </label>
@@ -497,7 +588,8 @@ export function ConnectedAccountManager({
               <li key={account.id} className="rounded-xl border p-3">
                 <p>{account.account_label ?? flow.label}</p>
                 {account.created_at &&
-                  account.status === "connected" &&
+                  configured &&
+                  canReadConnection(account, operationId) &&
                   Number.isFinite(Date.parse(account.created_at)) && (
                     <p>
                       Connected on{" "}
@@ -511,7 +603,10 @@ export function ConnectedAccountManager({
                 <p className="text-sm text-muted-foreground">
                   {canReadConnection(account, operationId)
                     ? "Account authorized. Search to verify access."
-                    : "Reconnect to renew access or grant this service’s read permission."}
+                    : flow.provider === "microsoft" &&
+                        !hasConnectionScopes(account.granted_scopes, flow.scopes)
+                      ? `This account has not granted read access to ${flow.label}.`
+                      : "Reconnect to renew access or grant this service’s read permission."}
                 </p>
                 <div className="flex flex-wrap gap-2 mt-2">
                   {(id === "onedrive" ||
@@ -578,7 +673,7 @@ export function ConnectedAccountManager({
                       !readQuery
                     }
                     onClick={() => {
-                      void search(account.id);
+                      void search(account);
                     }}
                   >
                     {linkedPage
@@ -631,15 +726,7 @@ export function ConnectedAccountManager({
           </ul>
         </div>
       )}
-      <ConfirmActionDialog
-        open={disconnect !== null}
-        onOpenChange={(open) => !busy && !open && setDisconnect(null)}
-        title="Disconnect account?"
-        description="This removes this account’s access from Kova and cancels its sync jobs. Other Microsoft services using the same account are affected. Remote provider revocation may remain pending."
-        confirmLabel="Disconnect"
-        onConfirm={remove}
-        disabled={busy}
-      />
+      {disconnectDialog}
     </section>
   );
 }

@@ -27,7 +27,10 @@ export default function HomePromptAutocomplete({
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, []);
-  const { accounts, snapshot } = useComposerPluginConnections(desktop ? owner : null, desktop);
+  const { accounts, snapshot, paid } = useComposerPluginConnections(
+    desktop ? owner : null,
+    desktop,
+  );
   useEffect(() => {
     if (!desktop || !owner) return;
     const abort = new AbortController();
@@ -62,7 +65,12 @@ export default function HomePromptAutocomplete({
   }, [desktop, owner]);
   const connectedIds = useMemo(() => {
     if (!owner || !desktop) return [];
-    const ids = ["github", "gmail", "google-calendar", "google-drive"].filter(
+    const ids = [
+      "github",
+      "google-calendar",
+      "google-drive",
+      ...(paid ? ["gmail", "google-docs"] : []),
+    ].filter(
       (id) => composerPluginConnection(id, { userId: owner, authLoaded: true, snapshot }).connected,
     );
     if (!accounts.loading && !accounts.error && accounts.data) {
@@ -72,11 +80,13 @@ export default function HomePromptAutocomplete({
           configuredProviders.some((provider) => provider.id === flow.provider) &&
           rows.some((account) => canReadConnection(account, id))
         )
-          ids.push(id);
+          ids.push(
+            id === "notion-private" ? "notion" : id === "ms-teams-messages" ? "ms-teams" : id,
+          );
       }
     }
-    return ids;
-  }, [owner, desktop, accounts.data, accounts.loading, accounts.error, snapshot]);
+    return [...new Set(ids)];
+  }, [owner, desktop, accounts.data, accounts.loading, accounts.error, snapshot, paid]);
   const suggestions = homePromptSuggestions(
     draft,
     owner ? conversations : [],

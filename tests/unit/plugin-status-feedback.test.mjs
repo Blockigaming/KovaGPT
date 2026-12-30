@@ -68,6 +68,12 @@ const googleServiceAccess = compile(
     .getText(file)}; return googleServiceAccess;`,
   {},
 );
+const hasGoogleServiceGrant = compile(
+  `${nodes
+    .find((node) => ts.isFunctionDeclaration(node) && node.name?.text === "hasGoogleServiceGrant")
+    .getText(file)}; return hasGoogleServiceGrant;`,
+  { googleServiceAccess },
+);
 const all = (tree) =>
   !tree || typeof tree !== "object" ? [] : [tree, ...(tree.children ?? []).flatMap(all)];
 const textOf = (tree) =>
@@ -312,7 +318,7 @@ test("pointer activation starting from body moves focus to Google status", () =>
 });
 
 function countFixture(overrides = {}) {
-  const ids = ["google", "gmail", "google-drive", "google-calendar", "github"];
+  const ids = ["google", "gmail", "google-drive", "google-docs", "google-calendar", "github"];
   const deps = {
     React,
     CONNECTION_FLOWS,
@@ -322,6 +328,7 @@ function countFixture(overrides = {}) {
     configuredOf: () => false,
     NATIVE_HEALTH_IDS: new Set(["apple-health", "android-health-connect"]),
     googleServiceAccess,
+    hasGoogleServiceGrant,
     otherConnections: {
       data: { accounts: [], configuredProviders: [] },
       loading: false,
@@ -415,11 +422,26 @@ for (const [name, overrides, expected] of [
 }
 
 test("pending/error counts never re-label stale retained records as current totals", () => {
-  const accounts = [{ id: "account-a", state: "reauthorization_required" }];
+  const accounts = [
+    {
+      id: "account-a",
+      state: "reauthorization_required",
+      has: {
+        gmail: true,
+        gmailWrite: false,
+        calendar: true,
+        calendarWrite: false,
+        drive: true,
+        driveWrite: false,
+      },
+    },
+  ];
   const ready = countFixture({
     visibleGoogleStatus: { connected: false, state: "reauthorization_required", accounts },
   });
-  assert.equal(ready.connectedCount, 4);
+  // The aggregate Google record and the four services its scopes cover.
+  assert.equal(ready.connectedCount, 5);
+  assert.equal(ready.hasConnection("google-docs"), true);
   assert.equal(ready.hasConnection("gmail"), true);
   const pending = countFixture({
     visibleGoogleStatus: ready.visibleGoogleStatus,
@@ -431,6 +453,25 @@ test("pending/error counts never re-label stale retained records as current tota
   });
   assert.equal(failed.connectionCountState, "unavailable");
   assert.equal(failed.hasConnection("gmail"), true);
+});
+
+test("expired Google credentials remain manageable only for previously granted services", () => {
+  for (const [has, services] of [
+    [undefined, []],
+    [{ gmail: true }, ["gmail"]],
+    [{ calendar: true }, ["google-calendar"]],
+    [{ drive: true }, ["google-drive", "google-docs"]],
+    [{ gmail: true, drive: true }, ["gmail", "google-drive", "google-docs"]],
+  ]) {
+    const account = { id: "account-a", connected: false, state: "reauthorization_required", has };
+    const f = countFixture({ visibleGoogleStatus: { ...account, accounts: [account] } });
+    assert.equal(f.connectedCount, 1 + services.length);
+    assert.equal(f.hasConnection("google"), true);
+    for (const id of ["gmail", "google-calendar", "google-drive", "google-docs"]) {
+      assert.equal(f.hasConnection(id), services.includes(id), id);
+      assert.equal(f.stateOf(id), services.includes(id) ? "reauthorize" : "idle", id);
+    }
+  }
 });
 
 test("All retains its catalog result count while Connected is unverified", () => {
@@ -467,7 +508,9 @@ test("verified connected providers report their real total without planned plugi
     },
   });
   assert.equal(f.connectionCountState, "ready");
-  assert.equal(f.connectedCount, 5);
+  assert.equal(f.connectedCount, 6);
+  assert.equal(f.stateOf("google-docs"), "connected");
+  assert.equal(f.hasConnection("google-docs"), true);
   assert.equal(f.stateOf("slack"), "temporarily_unavailable");
   assert.equal(f.hasConnection("slack"), false);
 });

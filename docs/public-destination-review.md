@@ -365,7 +365,6 @@ For every directory addition, include a public guide, route registration and che
 - [ ] SharePoint — `/connections/sharepoint` — Restricted
 - [ ] Microsoft Teams — `/connections/microsoft-teams` — Restricted
 - [ ] Outlook — `/connections/outlook` — Requires configuration
-- [ ] Salesforce — `/connections/salesforce` — Coming soon
 - [ ] Vercel — `/connections/vercel` — Requires configuration
 - [ ] Wix — `/connections/wix` — Requires configuration
 - [ ] Custom MCP connectors — `/connections/custom-mcp` — Coming soon
@@ -387,5 +386,5 @@ For every directory addition, include a public guide, route registration and che
 - [ ] Calendly — `/connections/calendly` — Coming soon
 - [ ] Gamma — `/connections/gamma` — Coming soon
 - [ ] Google Cloud BigQuery — `/connections/google-bigquery` — Coming soon
-- [ ] Google Docs — `/connections/google-docs` — Coming soon
+- [ ] Google Docs — `/connections/google-docs` — Requires configuration
 - [ ] S&P Global — `/connections/sp-global` — Coming soon

@@ -12,7 +12,9 @@ const mocks: Record<string, string> = {
     const body=init.body?JSON.parse(init.body):null;
     if(url==='/api/finances/manage'&&!body){
       window.financeStatusRequests++;
-      return Response.json(window.financeStatus);
+      const response=Response.json(window.financeStatus);
+      if(window.delayStatus)return new Promise(resolve=>window.resolveStatus=()=>resolve(response));
+      return response;
     }
     const ownerHeader=url.startsWith('/api/finances/')?'X-Kova-Owner':'X-Kova-Expected-Owner';
     window.operations.push([url,body,init.headers[ownerHeader]]);
@@ -73,7 +75,7 @@ const bundled = await build({
   ],
 });
 const script = bundled.outputFiles.find((file) => file.path.endsWith(".js"))!.text;
-type StateWindow = Window & {
+type StateWindow = typeof window & {
   operations: unknown[][];
   financeStatusRequests: number;
   finishLink: (token?: string) => void;
@@ -81,20 +83,33 @@ type StateWindow = Window & {
   renderPanels: () => void;
   resolveRead: () => void;
   delayRead: boolean;
+  delayStatus: boolean;
+  resolveStatus: () => void;
+  healthStatus: {
+    configuredProviders: { id: string }[];
+    accounts: { id: string; provider_id: string; status: string; granted_scopes: string[] }[];
+  };
+  financeStatus: {
+    configured: boolean;
+    connections: { id: string; status: string }[];
+  };
 };
-async function boot(
-  page: import("@playwright/test").Page,
-  options: { health?: boolean; configured?: boolean; connection?: boolean } = {},
-) {
+const panelDocument = "<!doctype html><html><head></head><body><div id='root'></div></body></html>";
+type PanelOptions = { health?: boolean; configured?: boolean; connection?: boolean };
+async function boot(page: import("@playwright/test").Page, options: PanelOptions = {}) {
   await page.route("**/*", (route) =>
     route.request().url().startsWith("https://kova-sensitive-fixture.test/")
       ? route.fulfill({
           contentType: "text/html",
-          body: "<!doctype html><html><head></head><body><div id='root'></div></body></html>",
+          body: panelDocument,
         })
       : route.abort(),
   );
   await page.goto("https://kova-sensitive-fixture.test/apps");
+  await mountPanels(page, options);
+}
+
+async function mountPanels(page: import("@playwright/test").Page, options: PanelOptions) {
   await page.evaluate(({ health, configured, connection }) => {
     Object.assign(window, {
       owner: "00000000-0000-4000-8000-000000000001",
@@ -331,7 +346,7 @@ test("native Apple Health updates refresh the chart only during the active conne
     .poll(() =>
       page.evaluate(
         () =>
-          (window as Window & { healthBridgeMessages?: { action: string }[] })
+          (window as typeof window & { healthBridgeMessages?: { action: string }[] })
             .healthBridgeMessages?.[0]?.action,
       ),
     )
@@ -339,7 +354,7 @@ test("native Apple Health updates refresh the chart only during the active conne
   const push = (value: number, current: boolean) =>
     page.evaluate(
       ({ value, current }) => {
-        const { healthBridgeMessages } = window as Window & {
+        const { healthBridgeMessages } = window as typeof window & {
           healthBridgeMessages?: { id: string }[];
         };
         window.dispatchEvent(
@@ -365,7 +380,7 @@ test("native Apple Health updates refresh the chart only during the active conne
   await page.getByText("Manage health connections", { exact: true }).click();
   await expect(region.getByText("Record steps", { exact: true })).toHaveCount(0);
   await page.evaluate(() => {
-    const { healthBridgeMessages: messages } = window as Window & {
+    const { healthBridgeMessages: messages } = window as typeof window & {
       healthBridgeMessages: { id: string }[];
     };
     window.dispatchEvent(
@@ -385,7 +400,7 @@ test("native Apple Health updates refresh the chart only during the active conne
   await region.getByRole("button", { name: "Review on device" }).click();
   await expect(region.getByRole("button", { name: "Waiting for device…" })).toBeDisabled();
   await page.evaluate(() => {
-    const { healthBridgeMessages: messages } = window as Window & {
+    const { healthBridgeMessages: messages } = window as typeof window & {
       healthBridgeMessages: { action: string; id: string; count?: string }[];
     };
     const write = messages.at(-1);
@@ -460,7 +475,7 @@ test("Android Health Connect confirms a native read and clears the dashboard whe
   const emit = (detail: Record<string, unknown>, matches = true) =>
     page.evaluate(
       ({ detail, matches }) => {
-        const commands = (window as Window & { androidHealthCommands: HealthCommand[] })
+        const commands = (window as typeof window & { androidHealthCommands: HealthCommand[] })
           .androidHealthCommands;
         const start = commands.find((command) => command.action === "start");
         if (!start || start.owner !== "00000000-0000-4000-8000-000000000001")
@@ -507,6 +522,82 @@ test("Oura refreshes automatically in the unified health dashboard", async ({ pa
     ],
   ]);
 });
+test("an expired Oura grant does not block a usable account or its selector", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    const state = window as StateWindow;
+    state.healthStatus = {
+      configuredProviders: [{ id: "oura" }],
+      accounts: [
+        {
+          id: "00000000-0000-4000-8000-000000000002",
+          provider_id: "oura",
+          status: "expired",
+          granted_scopes: ["daily"],
+        },
+        {
+          id: "00000000-0000-4000-8000-000000000003",
+          provider_id: "oura",
+          status: "connected",
+          granted_scopes: ["daily"],
+        },
+      ],
+    };
+    state.renderPanels();
+  });
+  await expect(page.getByText("87 score", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Connect Health", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Oura/u }).click();
+  const selector = page.getByRole("combobox", { name: "Oura account" });
+  await expect(selector).toHaveValue("00000000-0000-4000-8000-000000000003");
+  await selector.selectOption({ label: "Account 1" });
+  await expect(page.getByText("87 score", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reconnect Oura" })).toBeVisible();
+  await page.getByRole("button", { name: "Connect Health", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Oura/u }).click();
+  await expect(selector).toBeVisible();
+  expect(await page.evaluate(() => (window as StateWindow).operations)).toEqual([
+    [
+      "/api/health-data/read",
+      { accountId: "00000000-0000-4000-8000-000000000003", mode: "analytics" },
+      "00000000-0000-4000-8000-000000000001",
+    ],
+  ]);
+});
+
+test("bank status refresh clears readings when the source bank needs to reconnect", async ({
+  page,
+}) => {
+  await boot(page, { connection: true });
+  await expect(page.getByText("Fixture checking")).toBeVisible();
+  await page.evaluate(() => {
+    (window as StateWindow).delayStatus = true;
+  });
+  await page.getByRole("button", { name: "Refresh bank status" }).click();
+  await page.evaluate(() => {
+    const state = window as StateWindow;
+    state.delayStatus = false;
+    state.financeStatus.connections[0].status = "expired";
+    state.financeStatus.connections.push({
+      id: "00000000-0000-4000-8000-000000000005",
+      status: "connected",
+    });
+  });
+  await page.getByRole("button", { name: "Refresh bank status" }).click();
+  await expect(page.getByText(/Bank connection 1 · Reconnect required/)).toBeVisible();
+  await page.evaluate(() => (window as StateWindow).resolveStatus());
+  await expect(page.getByText("Fixture checking")).toHaveCount(0);
+  await expect(page.getByText("Fixture coffee")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Recent activity" })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as StateWindow).operations)).toHaveLength(1);
+  await page.getByRole("button", { name: "Refresh balances and transactions" }).nth(1).click();
+  await expect(page.getByText("Fixture checking")).toBeVisible();
+  expect(await page.evaluate(() => (window as StateWindow).operations.at(-1)?.[1])).toEqual({
+    action: "read",
+    connectionId: "00000000-0000-4000-8000-000000000005",
+  });
+});
+
 test("switching account hides a pending bank read", async ({ page }) => {
   await boot(page, { connection: true });
   await expect(page.getByText("Fixture checking")).toBeVisible();
@@ -548,53 +639,85 @@ test("an old Plaid success callback cannot exchange its token after account swit
   ).toBe(false);
 });
 
-test("the Health timeline keeps tracking a touch after pointer capture moves to the chart", async ({
+async function openHealthTimeline(page: import("@playwright/test").Page) {
+  await page.setContent(panelDocument);
+  await mountPanels(page, {});
+  await page.evaluate(() => {
+    const viewport = document.createElement("meta");
+    viewport.name = "viewport";
+    viewport.content = "width=device-width, initial-scale=1";
+    document.head.append(viewport);
+  });
+  await page.addStyleTag({
+    content:
+      'body { overflow-x: hidden; } [data-testid="health-timeline"] { width: 100%; height: 192px; touch-action: pan-y; }',
+  });
+  const chart = page.getByRole("slider", { name: "Steps timeline" });
+  await chart.scrollIntoViewIfNeeded();
+  const bounds = (await chart.boundingBox())!;
+  const start = bounds.x + bounds.width - 10;
+  const end = bounds.x + 50;
+  const y = bounds.y + 45;
+  const reading = page.getByTestId("health-timeline-reading");
+  return { chart, reading, start, end, y, left: bounds.x };
+}
+
+test("the Health timeline tracks touch, pointer capture and keyboard navigation", async ({
   browser,
   browserName,
 }) => {
-  test.skip(browserName !== "chromium", "Chromium touch input");
+  const viewport = { width: 390, height: 844 };
   const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
+    viewport,
+    offline: true,
     hasTouch: true,
-    isMobile: true,
+    isMobile: browserName !== "firefox",
   });
   try {
     const page = await context.newPage();
-    await boot(page);
-    await page.evaluate(() => {
-      const viewport = document.createElement("meta");
-      viewport.name = "viewport";
-      viewport.content = "width=device-width, initial-scale=1";
-      document.head.append(viewport);
-    });
-    await page.addStyleTag({
-      content:
-        'body { overflow-x: hidden; } [data-testid="health-timeline"] { width: 100%; height: 192px; touch-action: pan-y; }',
-    });
-    const chart = page.getByRole("slider", { name: "Steps timeline" });
-    await chart.scrollIntoViewIfNeeded();
-    const bounds = (await chart.boundingBox())!;
-    const cdp = await context.newCDPSession(page);
-    const start = bounds.x + bounds.width - 10;
-    const end = bounds.x + 50;
-    const y = bounds.y + 45;
-    const reading = page.getByTestId("health-timeline-reading");
+    const timeline = await openHealthTimeline(page);
+    const { chart, reading, start, end, y } = timeline;
     await page.touchscreen.tap(start, y);
     await expect(reading).toContainText("2026-11-16");
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: [{ x: start, y }],
-    });
-    for (let step = 1; step <= 6; step++) {
+    if (browserName === "chromium") {
+      const cdp = await context.newCDPSession(page);
       await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchMove",
-        touchPoints: [{ x: start + ((end - start) * step) / 6, y }],
+        type: "touchStart",
+        touchPoints: [{ x: start, y }],
       });
+      for (let step = 1; step <= 6; step++) {
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: start + ((end - start) * step) / 6, y }],
+        });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } else {
+      await page.touchscreen.tap(end, y);
     }
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(reading).toContainText("2026-11-10");
     await chart.press("ArrowRight");
     await expect(reading).toContainText("2026-11-11");
+
+    if (browserName !== "chromium") {
+      // Playwright supports taps but no touch drag on these engines.
+      // Firefox suppresses mouse pointers in a touch-enabled context.
+      const mousePage =
+        browserName === "firefox" ? await browser.newPage({ viewport, offline: true }) : page;
+      try {
+        const drag = mousePage === page ? timeline : await openHealthTimeline(mousePage);
+        await mousePage.mouse.move(drag.start, drag.y);
+        await mousePage.mouse.down();
+        await mousePage.mouse.move(drag.start + (drag.end - drag.start) / 3, drag.y, { steps: 3 });
+        await expect(drag.reading).toContainText("2026-11-14");
+        // Only a captured pointer keeps scrubbing after leaving the chart.
+        await mousePage.mouse.move(drag.left - 5, drag.y);
+        await expect(drag.reading).toContainText("2026-11-10");
+        await mousePage.mouse.up();
+      } finally {
+        if (mousePage !== page) await mousePage.close();
+      }
+    }
   } finally {
     await context.close();
   }

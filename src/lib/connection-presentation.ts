@@ -161,9 +161,9 @@ const providers: Readonly<
     read: "Documents",
     policies: google,
     prompts: [
-      "Turn the project brief I paste here into a one-page outline for Google Docs.",
-      "Help me organize these notes into a Google Docs meeting recap with decisions and owners.",
-      "Draft a feedback checklist I can share with reviewers in Google Docs.",
+      "Find the project brief in Google Docs and show me the matching titles and links.",
+      "Read the Google Doc at [document link] and list the decisions and owners.",
+      "Prepare a blank Google Doc called Project notes and show me the title before creating it.",
     ],
   },
   "google-drive": {
@@ -282,18 +282,6 @@ const providers: Readonly<
       "Find events that start with Operations Review and show their scheduled times.",
       "List calendar events beginning with Interview and put them in date order.",
       "Find events titled Project Kickoff and show the start and end time for each one.",
-    ],
-  },
-  salesforce: {
-    read: "Customer records",
-    policies: {
-      privacy: "https://www.salesforce.com/company/legal/privacy/",
-      terms: "https://www.salesforce.com/company/legal/customer-agreements/",
-    },
-    prompts: [
-      "Find opportunities matching renewal and summarize the records I can access.",
-      "Look for accounts named [company] and help me spot possible duplicates.",
-      "Find contacts matching [name] and list the details available for each match.",
     ],
   },
   "sp-global": {

@@ -3,6 +3,7 @@ import { googleRedirectUri } from "@/lib/google-oauth.server";
 import { financeConfigured } from "@/finances/plaid.server";
 import { CONNECTION_FLOWS } from "./connection-flows.mjs";
 import { approvedMcpServers } from "./approved-mcp-servers.server.mjs";
+import { stripeOAuthKeyMode } from "./oauth-token-request.server.mjs";
 import {
   OAUTH_PROVIDERS,
   configuredKeyProviders,
@@ -22,9 +23,11 @@ type Check = {
   id: string;
   state: SetupState;
   requiredSettings: string[];
+  linkedPageOnly?: boolean;
+  searchRequiredSettings?: string[];
 };
 
-const googleIds = new Set(["gmail", "google-calendar", "google-drive"]);
+const googleIds = new Set(["gmail", "google-calendar", "google-drive", "google-docs"]);
 const hasSetting = (name: string) => Boolean(process.env[name]?.trim());
 const unique = (names: string[]) => [...new Set(names)];
 
@@ -107,8 +110,16 @@ export function connectorDeploymentReadiness(request: Request): Check[] {
     if (googleIds.has(id)) requiredSettings = google;
     else if (id === "github") requiredSettings = github;
     else if (id === "plaid") requiredSettings = plaid;
-    else if (id === "notion" && keyProviders.has("notion-private")) requiredSettings = [];
-    else {
+    else if (id === "notion" && keyProviders.has("notion-private") && !oauth.has("notion")) {
+      const { clientIdEnv, clientSecretEnv } = OAUTH_PROVIDERS.notion;
+      return {
+        id,
+        state: "ready_for_account_verification",
+        requiredSettings: [],
+        linkedPageOnly: true,
+        searchRequiredSettings: [clientIdEnv, clientSecretEnv].filter((name) => !hasSetting(name)),
+      };
+    } else {
       const flow = CONNECTION_FLOWS[id];
       const providerId = flow?.provider ?? id;
       if (flow?.authentication === "api-key") {
@@ -130,8 +141,7 @@ export function connectorDeploymentReadiness(request: Request): Check[] {
           if (!oauthClientId(provider, origin)) requiredSettings.push(provider.clientIdEnv);
           if (
             (provider.tokenClientAuth !== "none" && !hasSetting(provider.clientSecretEnv)) ||
-            (id === "stripe" &&
-              !/^sk_(test|live)_[A-Za-z0-9]+$/u.test(process.env[provider.clientSecretEnv] ?? ""))
+            (provider.id === "stripe" && !stripeOAuthKeyMode(process.env[provider.clientSecretEnv]))
           )
             requiredSettings.push(provider.clientSecretEnv);
           if (id === "tana" && !provider.tokenClientAuth)

@@ -14,7 +14,6 @@ import notionLogo from "../assets/plugins/notion.svg";
 import githubLogo from "../assets/plugins/github.svg";
 import linearLogo from "../assets/plugins/linear.svg";
 import slackLogo from "../assets/plugins/slack.svg";
-import salesforceLogo from "../assets/plugins/salesforce.svg";
 import androidHealthLogo from "../assets/plugins/android-health-connect.png";
 import appleHealthLogo from "../assets/plugins/apple-health.png";
 import boxLogo from "../assets/plugins/box.svg";
@@ -55,7 +54,6 @@ const pluginBrands: Readonly<Record<string, { src: string; accent: string }>> = 
   github: { src: githubLogo, accent: "#000000" },
   linear: { src: linearLogo, accent: "#222326" },
   slack: { src: slackLogo, accent: "#4a154b" },
-  salesforce: { src: salesforceLogo, accent: "#00a1e0" },
   "android-health-connect": { src: androidHealthLogo, accent: "#4285f4" },
   "apple-health": { src: appleHealthLogo, accent: "#ff244e" },
   box: { src: boxLogo, accent: "#0061d5" },
@@ -287,22 +285,29 @@ export const LAUNCH_PLUGIN_REVIEW_CATALOG: readonly PluginReviewEntry[] = [
   entry("slack", [
     proposed("read", "Proposed: search selected Slack conversations; scope unconfirmed"),
   ]),
-  entry("salesforce", [
-    proposed(
-      "read",
-      "Proposed: read selected Salesforce accounts, contacts and opportunities; scope unconfirmed",
-    ),
-    proposed(
-      "write",
-      "Proposed: update selected Salesforce records after review; scope unconfirmed",
-    ),
-  ]),
 ];
 
 const dedicatedConnections: Record<
   string,
   { note: string; permissions: PluginReviewPermission[] }
 > = {
+  "google-docs": {
+    note: "Google Docs uses the selected Google Drive account and requires Plus or Pro.",
+    permissions: [
+      supported(
+        "read",
+        "Search Google Docs by title and read document text with Drive access",
+        "src/lib/google-drive.server.ts",
+        "src/lib/google-tools.server.ts",
+      ),
+      supported(
+        "write",
+        "Create a blank document or append plain text to an eligible single-tab document after confirmation",
+        "src/lib/google-tools.server.ts",
+        "src/lib/google-write-validation.server.mjs",
+      ),
+    ],
+  },
   "outlook-calendar": {
     note: "Outlook Calendar requires a Microsoft grant and an accessible default calendar.",
     permissions: [
@@ -394,7 +399,6 @@ const dedicatedConnections: Record<
 /** Complete approved directory; runtime configuration and grants remain authoritative. */
 export const MASTER_PLUGIN_REVIEW_CATALOG: readonly PluginReviewEntry[] = [
   ...LAUNCH_PLUGIN_REVIEW_CATALOG,
-  entry("google-docs", []),
   ...MASTER_CONNECTOR_IDS.filter(
     (id) => !LAUNCH_PLUGIN_REVIEW_CATALOG.some((item) => item.connector.id === id),
   ).map((id) => {

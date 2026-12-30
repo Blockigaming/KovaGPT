@@ -86,7 +86,7 @@ test("route manifest includes reusable public, publishing, developer, assistant 
       routes.records.some(({ canonicalPath }) => canonicalPath === pattern),
       pattern,
     );
-  assert.equal(routes.reviewedPublicRouteCount, 607);
+  assert.equal(routes.reviewedPublicRouteCount, 606);
 });
 
 test("Maps is noindex and renders the dedicated provider-backed experience", () => {
@@ -169,7 +169,7 @@ test("public catch-all rejects every reserved application and security namespace
   assert.match(catchAll, /await import\("@\/lib\/public-content-expanded"\)/u);
 });
 
-test("all 607 current public routes are reviewed and the sitemap retains 164 substantive routes", async () => {
+test("all 606 current public routes are reviewed and the sitemap retains 164 substantive routes", async () => {
   const review = JSON.parse(read("docs/page-parity/indexable-content-review.json"));
   const developer = JSON.parse(read("docs/release-reconciliation/developer-contract-report.json"));
   assert.equal(review.reviewedRouteCount, 608);
@@ -192,12 +192,13 @@ test("all 607 current public routes are reviewed and the sitemap retains 164 sub
   );
   const { PUBLIC_REVIEW_PATHS, PUBLIC_SITEMAP_ENTRIES } =
     await import("../../src/lib/seo-policy.mjs");
-  assert.equal(PUBLIC_REVIEW_PATHS.length, 607);
+  assert.equal(PUBLIC_REVIEW_PATHS.length, 606);
   assert.equal(PUBLIC_SITEMAP_ENTRIES.length, 164);
-  // The archived review predates the retirement of the standalone Images page.
+  // Preserve the original audit records for pages retired after the review.
+  const retired = new Set(["/images", "/business/plugins/salesforce"]);
   assert.deepEqual(
     new Set(PUBLIC_REVIEW_PATHS),
-    new Set(review.records.map(({ route }) => route).filter((route) => route !== "/images")),
+    new Set(review.records.map(({ route }) => route).filter((route) => !retired.has(route))),
   );
   const indexed = new Set(PUBLIC_SITEMAP_ENTRIES.map(({ path }) => path));
   assert.equal(indexed.has("/images"), false);
@@ -226,7 +227,7 @@ test("release route manifest is generated from all route files and one sitemap s
   assert.equal(manifest.routeFileCount, routeFiles.length);
   assert.equal(manifest.records.length, routeFiles.length);
   assert.equal(manifest.sitemapCount, 164);
-  assert.equal(manifest.reviewedPublicRouteCount, 607);
+  assert.equal(manifest.reviewedPublicRouteCount, 606);
   assert.equal(new Set(manifest.records.map(({ routeFile }) => routeFile)).size, routeFiles.length);
   const { PUBLIC_SITEMAP_ENTRIES } = await import("../../src/lib/seo-policy.mjs");
   const associatedSitemapPaths = new Set(

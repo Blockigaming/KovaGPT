@@ -32,7 +32,6 @@ const palettes: Readonly<Record<string, Palette>> = {
   onedrive: ["#07549a", "#96d7ff", "#072854", "#1962c0", "#68cefb"],
   outlook: ["#005794", "#98d5ff", "#011942", "#035bb5", "#00bdea"],
   "outlook-calendar": ["#1850a6", "#a9c4ff", "#092858", "#335cd4", "#90adb8"],
-  salesforce: ["#005e88", "#96ddff", "#052754", "#1081c3", "#a0e1fd"],
   "sp-global": ["#a60031", "#ffa4c0", "#300718", "#b72149", "#d58489"],
   sharepoint: ["#006259", "#8ae2da", "#042c38", "#007a83", "#45bca2"],
   stripe: ["#4d3ec2", "#bab8ff", "#171456", "#6551e6", "#f584b6"],

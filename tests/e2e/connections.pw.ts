@@ -6,7 +6,7 @@ import { fixture, owner } from "./actual-app-fixture";
 import { usesSidebarDrawer } from "./current-ui";
 import { waitForKovaHydration } from "./hydration";
 
-const ids = [...MASTER_CONNECTOR_IDS, "google-docs"];
+const ids = MASTER_CONNECTOR_IDS;
 type Theme = "light" | "dark";
 
 async function openConnections(
@@ -42,7 +42,11 @@ async function openConnections(
   const unexpected: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
-    if (/^\/api\/(chat\/?$|google\/(auth|select|disconnect)|integrations\/authorize)/.test(path)) {
+    if (
+      /^\/api\/(chat\/?$|google\/(auth|select|disconnect)|github\/auth|integrations\/(authorize|oauth\/(start|disconnect)))/.test(
+        path,
+      )
+    ) {
       unexpected.push(path);
     }
   });
@@ -56,6 +60,13 @@ async function openConnections(
 
 async function checkDetails(page: Page, id: string) {
   const detail = page.locator('article[data-ui-reference="kova.connections.details"]');
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === "/apps" &&
+      url.searchParams.get("plugin") === id &&
+      !url.searchParams.has("panel"),
+  );
+  await expect(detail).toHaveAttribute("data-panel", "details");
   const heading = detail.locator("h1");
   await expect(heading).toBeVisible();
   await expect(detail.locator(".kova-connection-back")).toHaveText("Connections");
@@ -99,6 +110,7 @@ async function checkAccountBubbles(page: Page, hasTouch: boolean) {
   if (!hasTouch) expect(hover).toBe(true);
   const forced = await page.evaluate(() => matchMedia("(forced-colors:active)").matches);
   for (const name of [
+    "Check read access for second@example.test",
     "Permissions for second@example.test",
     "Use second@example.test for new requests",
     "Reconnect second@example.test",
@@ -146,6 +158,9 @@ async function checkDraft(
   theme: Theme,
   tier: "free" | "plus" | "pro",
 ) {
+  // The fixture grants only Drive read access. Docs shares that grant on paid plans.
+  const active = id === "google-drive" || (id === "google-docs" && tier !== "free");
+  await expect(page.locator(".kova-example-note")).toHaveCount(active ? 0 : 1);
   await trigger.click();
   await expect(page).toHaveURL((url) => url.pathname === "/");
   await waitForKovaHydration(page);
@@ -174,11 +189,10 @@ async function checkDraft(
     );
   }
   const send = page.getByTestId("send-button");
-  if (id === "google-drive") {
+  if (active) {
     await expect(send).toBeEnabled();
     await expect(chip).toHaveAttribute("data-preview-only", "false");
-  }
-  if (id !== "google-drive") {
+  } else {
     await expect(chip).toHaveAttribute("data-preview-only", "true");
     await expect(chip).toContainText("Preview");
     await expect(send).toBeDisabled();
@@ -207,7 +221,7 @@ async function checkDraft(
     )
     .toBe(true);
   await input.fill(prompt + " Keep it concise.");
-  if (id !== "google-drive" && theme === "light") {
+  if (!active && theme === "light") {
     await composer.getByRole("button", { name: "Remove preview", exact: true }).click();
   } else {
     await chip.focus();
@@ -248,6 +262,21 @@ for (const theme of ["light", "dark"] as const) {
     expect(unexpected).toEqual([]);
   });
 
+  test("Connection controls open a paid Docs draft through Drive in " + theme, async ({ page }) => {
+    const id = "google-docs";
+    const tier = theme === "light" ? "plus" : "pro";
+    const unexpected = await openConnections(page, theme, tier, id);
+    const { detail, label, prompts } = await checkDetails(page, id);
+    await detail.getByRole("button", { name: "Settings", exact: true }).click();
+    const panel = detail.getByRole("region", { name: "Google connection status" });
+    await expect(panel).toContainText("Google Docs shares Drive permissions");
+    await expect(panel.getByRole("button", { name: /Check read access for/ })).toHaveCount(2);
+    const trigger = panel.getByRole("button", { name: "Use in chat", exact: true });
+    await expect(trigger).toBeEnabled();
+    await checkDraft(page, id, label, prompts[0], trigger, theme, tier);
+    expect(unexpected).toEqual([]);
+  });
+
   // Distribute every provider's draft among the profiles for each browser.
   test("Connection controls open editable Free drafts in " + theme, async ({ page }, info) => {
     const { connectionIndex, connectionTotal } = info.project.metadata;
@@ -257,10 +286,24 @@ for (const theme of ["light", "dark"] as const) {
     for (const [index, id] of assigned.entries()) {
       if (index) await page.goto("/apps?plugin=" + id);
       const { detail, label, prompts, cards } = await checkDetails(page, id);
-      if (id === "google-drive" || id === "oura")
+      if (id === "google-drive" || id === "google-docs" || id === "oura")
         await expect(
           detail.locator('.kova-connection-hero [data-state="connected"]'),
         ).toBeVisible();
+      if (id === "google-docs" || id === "gmail") {
+        await detail.getByRole("button", { name: "Settings", exact: true }).click();
+        await expect(detail.getByText(label + " requires Kova Plus or Pro.")).toBeVisible();
+        const panel = detail.getByRole("region", { name: "Google connection status" });
+        await expect(panel.getByRole("button", { name: "Connect another account" })).toBeDisabled();
+        await expect(
+          panel.getByRole("button", { name: "Reconnect second@example.test" }),
+        ).toBeDisabled();
+        await expect(
+          panel.getByRole("button", { name: /Check read access for|Use in chat/ }),
+        ).toHaveCount(0);
+        await detail.getByRole("button", { name: "View details", exact: true }).click();
+        await expect(detail).toHaveAttribute("data-panel", "details");
+      }
       const trigger = theme === "light" ? cards.nth(2) : detail.locator(".kova-connection-try");
       await checkDraft(page, id, label, prompts[theme === "light" ? 2 : 0], trigger, theme, "free");
     }
@@ -304,7 +347,11 @@ for (const theme of ["light", "dark"] as const) {
     async ({ page }) => {
       test.setTimeout(240_000);
       const unexpected = await openConnections(page, theme, "plus");
+      expect(ids).toHaveLength(37);
+      expect(new Set(ids).size).toBe(37);
+      expect(ids).not.toContain("salesforce");
       await expect(page.locator("[data-plugin-id]")).toHaveCount(ids.length);
+      await expect(page.locator('[data-plugin-id="salesforce"]')).toHaveCount(0);
       const backgrounds = new Set<string>();
       const examples = new Set<string>();
       for (const id of ids) {
@@ -321,7 +368,10 @@ for (const theme of ["light", "dark"] as const) {
           backgrounds.add(image);
           prompts.forEach((text) => examples.add(text));
           if (id === "google-docs") {
-            await expect(detail.locator(".kova-connection-hero")).toContainText("Coming soon");
+            await expect(
+              detail.locator('.kova-connection-hero [data-state="connected"]'),
+            ).toBeVisible();
+            await expect(detail.locator(".kova-connection-hero")).not.toContainText("Coming soon");
             await expect(detail.getByRole("button", { name: "Connect", exact: true })).toHaveCount(
               0,
             );
@@ -342,11 +392,23 @@ for (const theme of ["light", "dark"] as const) {
             );
           await detail.getByRole("button", { name: "View details", exact: true }).click();
           await detail.getByRole("button", { name: "Back to Connections", exact: true }).click();
+          await expect(page).toHaveURL(
+            (url) =>
+              url.pathname === "/apps" &&
+              !url.searchParams.has("plugin") &&
+              !url.searchParams.has("panel"),
+          );
           await expect(link).toBeFocused();
         });
       }
       expect(backgrounds.size).toBe(ids.length);
       expect(examples.size).toBe(ids.length * 3);
+      await page.goto("/apps?plugin=salesforce&panel=settings", { waitUntil: "domcontentloaded" });
+      await waitForKovaHydration(page);
+      await expect(page.locator('[data-ui-reference="kova.connections.directory"]')).toBeVisible();
+      await expect(page.locator("[data-plugin-id]")).toHaveCount(ids.length);
+      await expect(page.locator('[data-plugin-id="salesforce"]')).toHaveCount(0);
+      await expect(page.locator('[data-ui-reference="kova.connections.details"]')).toHaveCount(0);
       expect(unexpected).toEqual([]);
     },
   );

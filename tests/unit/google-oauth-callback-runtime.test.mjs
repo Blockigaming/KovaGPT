@@ -146,3 +146,43 @@ test("Google OAuth cleanup endpoint is opt-in and accepts no caller-selected rec
   assert.equal((await fn("secret")({ request: request() })).status, 200);
   assert.equal(calls, 1);
 });
+
+test("Google callback returns over HTTPS behind the trusted staging proxy only", async () => {
+  const source = readFileSync("src/server.ts", "utf8");
+  const start = source.indexOf("function normalizeStagingIntegrationRequest(");
+  const end = source.indexOf("export default", start);
+  assert.ok(start >= 0 && end > start);
+  const env = { AZURE_ENVIRONMENT: "staging", KOVA_STAGING_PUBLIC_ORIGIN: "https://kova.test" };
+  const normalize = vm.runInNewContext(
+    ts.transpileModule(source.slice(start, end), {
+      compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    }).outputText + "\nnormalizeStagingIntegrationRequest",
+    { URL, Request, process: { env } },
+  );
+  const { request } = await callbackRequest();
+  const forwarded = (headers = {}, url = request.url.replace("https:", "http:")) =>
+    new Request(url, {
+      headers: { cookie: request.headers.get("cookie"), "x-forwarded-proto": "https", ...headers },
+    });
+  const proxied = normalize(forwarded());
+  assert.equal(proxied.url, request.url);
+  let exchanged = false;
+  const result = await handler(async () => {
+    exchanged = true;
+  })({ request: proxied });
+  assert.ok(exchanged);
+  assert.equal(result.headers.get("location"), "https://kova.test/apps?google_connected=1");
+  for (const untrusted of [
+    forwarded({ "x-forwarded-proto": "http" }),
+    forwarded({ "x-forwarded-host": "other.test" }),
+    forwarded({ host: "other.test" }),
+    forwarded({}, "http://other.test/api/google/callback"),
+    forwarded({}, "http://kova.test/api/google/callback/other"),
+    forwarded({}, "http://kova.test/api/google/status"),
+  ]) {
+    assert.equal(normalize(untrusted), untrusted);
+  }
+  env.AZURE_ENVIRONMENT = "production";
+  const production = forwarded();
+  assert.equal(normalize(production), production);
+});

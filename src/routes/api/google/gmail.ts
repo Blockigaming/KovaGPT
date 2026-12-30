@@ -105,15 +105,19 @@ export const Route = createFileRoute("/api/google/gmail")({
             const list = (await listRes.json()) as {
               messages?: { id?: string }[];
             };
-            const ids: string[] = (list.messages ?? []).map((m) => String(m.id ?? ""));
             const messages = await Promise.all(
-              ids.map(async (id) => {
+              (list.messages ?? []).map(async ({ id }) => {
+                if (typeof id !== "string" || !id) throw new Error("Invalid Gmail message ID");
                 const r = await fetch(
-                  `${GMAIL}/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`,
+                  `${GMAIL}/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`,
                   { headers: H },
                 );
-                if (!r.ok) return null;
+                if (!r.ok) {
+                  await r.body?.cancel().catch(() => {});
+                  throw new Error(`Gmail message metadata unavailable (${r.status})`);
+                }
                 const m = (await r.json()) as GmailMessage;
+                if (m.id !== id) throw new Error("Gmail message metadata mismatch");
                 const h = (name: string) =>
                   m.payload?.headers?.find((x) => x.name === name)?.value ?? "";
                 return {
@@ -131,9 +135,9 @@ export const Route = createFileRoute("/api/google/gmail")({
               provider: "gmail",
               action: "search",
               summary: `Searched Gmail for "${q}"`,
-              metadata: { query: q, results: messages.filter(Boolean).length },
+              metadata: { query: q, results: messages.length },
             });
-            return Response.json({ messages: messages.filter(Boolean) });
+            return Response.json({ messages });
           }
 
           if (action === "read") {
