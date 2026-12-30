@@ -235,12 +235,36 @@ jobs:
                   if scale<=0 or abs(b-t-scale*data['h'])>80: continue
                   shell('input','tap',round(l+x*scale),round(t+y*scale))
                   return True
+              # Chromium variants sometimes expose a generic content container.
+              # Locate its actual screen bounds by matching both rendered dimensions.
+              width,height=map(int,re.findall(r'(\d+)x(\d+)',shell('wm','size'))[-1])
+              scale=width/data['w']
+              frames=[]
+              for _,e in screen:
+                  if e.get('package')!=package: continue
+                  l,t,r,b=map(int,re.findall(r'-?\d+',e.get('bounds')))
+                  if l==0 and r==width:
+                      frames.append((abs((b-t)-scale*data['h']),t))
+              if frames and min(frames)[0]<=4*scale:
+                  shell('input','tap',round(x*scale),round(min(frames)[1]+y*scale))
+                  return True
               if name=='Firefox' and data.get('top',0)>0:
                   width=int(re.findall(r'(\d+)x\d+',shell('wm','size'))[-1])
                   scale=width/data['w']
                   shell('input','tap',round(x*scale),round((data['top']+y)*scale))
                   return True
-              return False
+              if not frames or not data.get('h'): return False
+              # Infer content origin from browser toolbar boundaries only if they
+              # fit the measured page and the system navigation inset.
+              boundaries=set()
+              for _,e in screen:
+                  if e.get('package')!=package: continue
+                  l,t,r,b=map(int,re.findall(r'-?\d+',e.get('bounds')))
+                  if r-l>width*0.6: boundaries.update([t,b])
+              starts=[t for t in boundaries if 0<t<height*.3 and any(abs(t+data['h']*scale-b)<5*scale for b in boundaries)]
+              if len(starts)!=1: return False
+              shell('input','tap',round(x*scale),round(starts[0]+y*scale))
+              return True
           def picker_visible(chooser):
               # Exclude permission sheets, system navigation and Kova's shortcuts.
               if any(e.get('package','').endswith('permissioncontroller') for _,e in chooser): return False
@@ -253,8 +277,15 @@ jobs:
                   try: screen=nodes()
                   except (ET.ParseError,subprocess.SubprocessError):
                       time.sleep(1);continue
-                  if any('default browser' in t.lower() for t,e in screen):
+                  # Only cancel the OS role dialog, never back out of browser onboarding.
+                  if any('default browser' in t.lower() and e.get('package','')!=package for t,e in screen):
+
                       shell('input','keyevent','4')
+                      time.sleep(1)
+                      continue
+                  dismiss=next((e for t,e in screen if t.lower().strip() in ('not now','maybe later','no thanks','skip for now','skip','skip setup','continue without an account') and e.get('package')==package),None)
+                  if dismiss is not None:
+                      touch(dismiss)
                       time.sleep(1)
                       continue
                   hit=next((e for txt,e in screen if e.get('package')==package and
@@ -263,11 +294,13 @@ jobs:
                       touch(hit)
                       return
                   if n>=1 and native_point(screen,label): return
-                  if label!='Attach' or observed():
+                  if n in (2,10):
+                      print(name,label,'native views',[(e.get('class'),e.get('resource-id'),e.get('bounds')) for t,e in screen if e.get('package')==package][:18])
+                  if label!='Attach' or observed().get('w',0)>0:
                       time.sleep(0.5)
                       continue
                   for txt,e in screen:
-                      if txt in ['Use without an account','Continue without an account','No thanks','Not now','Skip for now','Skip','Accept & continue','Got it','Continue without signing in','Continue as guest','Maybe later','No, thanks','Close','Start browsing','Set up later','Not now, thanks','Skip intro','Start browsing','No, thanks','Continue','Skip this step','Maybe Later','Skip personalization','Skip setup','Start','No, thank you','Start using Firefox','Continue without account']:
+                      if txt.strip() in ['Use without an account','Continue without an account','No thanks','Not now','Skip for now','Skip','Accept & continue','Got it','Continue without signing in','Continue as guest','Maybe later','No, thanks','Close','Start browsing','Set up later','Not now, thanks','Skip intro','Start browsing','No, thanks','Continue','Skip this step','Maybe Later','Skip personalization','Skip setup','Start','No, thank you','Start using Firefox','Continue without account']:
                           touch(e)
                           break
                   time.sleep(1)
@@ -351,7 +384,7 @@ jobs:
           if [[ -e /dev/kvm && ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(whoami):rw" /dev/kvm; fi
           img="system-images;android-35;google_apis_playstore;x86_64"
           profile=pixel_6
-          if [[ "$DEVICE" == Android-browsers ]]; then img="system-images;android-33;google_apis;x86_64"; fi
+          # Use the tablet-tested ARM64 translation image for Opera on Pixel 6 too.
           if [[ "$DEVICE" == Tablet ]]; then profile=pixel_tablet; fi
           sdkmanager "$img" "platform-tools" "emulator" > "$RUNNER_TEMP/sdk.log" || { tail -20 "$RUNNER_TEMP/sdk.log";exit 1; }
           emulator -accel-check

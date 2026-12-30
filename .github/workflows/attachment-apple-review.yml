@@ -291,18 +291,20 @@ jobs:
               // Never tap a generic Close or Done while a tab is loading.
               func openFixture(_ url:String) {
                 safari.activate()
-                let address=safari.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ OR label == %@ OR label == %@", "URL","Address","Search or enter website name")).firstMatch
-                if address.waitForExistence(timeout:3) && address.isHittable {
-                  address.tap()
-                  let field=safari.textFields.firstMatch
-                  if field.waitForExistence(timeout:3) && field.isHittable {
-                    let clear=safari.buttons["Clear text"].firstMatch
-                    if clear.exists && clear.isHittable { clear.tap() }
-                    field.typeText(url+"\n")
-                    return
-                  }
-                }
                 device.system.open(URL(string:url)!)
+              }
+              func clearTips() {
+                guard safari.state == .runningForeground else {return}
+                let tip=safari.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] %@", "View Bookmarks")).firstMatch
+                if tip.exists {
+                  let dismiss=safari.buttons["Close"].firstMatch
+                  if dismiss.exists && dismiss.isHittable && dismiss.frame.midY > safari.frame.height/2 {
+                    dismiss.tap()
+                  } else {
+                    safari.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.25)).tap()
+                  }
+                  Thread.sleep(forTimeInterval:1)
+                }
               }
               for attempt in 0..<36 {
                 if named("Attach").exists {break}
@@ -310,7 +312,7 @@ jobs:
                   let el=safari.buttons[label].firstMatch
                   if el.exists && el.isHittable { el.tap(); break }
                 }
-                if attempt==6 || attempt==22 {
+                if attempt==12 || attempt==26 {
                   try save("navigation-"+String(attempt))
                   openFixture("http://127.0.0.1:4197/?theme="+theme)
                 }
@@ -327,6 +329,7 @@ jobs:
                   return
                 }
                 Thread.sleep(forTimeInterval:1)
+                clearTips()
                 let initialPlus = named("Attach").frame
                 try save("before")
                 centerTap(named("Attach"))
@@ -422,6 +425,7 @@ jobs:
                   try openPicker(atIcon:true)
                 }
               }
+              clearTips()
               try exercise()
               device.press(.home)
               Thread.sleep(forTimeInterval:1)
@@ -444,9 +448,21 @@ jobs:
                   }
                   return false
                 }
+                clearTips()
+                guard stableComposer() else { try save("unstable-install"); XCTFail("Composer unavailable before sharing"); return }
                 if !tapItem(["Share","Share…"]) {
-                  _ = tapItem(["Page Menu","More","More Options"])
-                  _ = tapItem(["Share","Share…"])
+                  // Compact Safari puts Share in the trailing ellipsis, not the reader menu.
+                  let toolbar=safari.toolbars.buttons.matching(NSPredicate(format:"label BEGINSWITH[c] %@", "More")).firstMatch
+                  if toolbar.exists && toolbar.isHittable { toolbar.tap() }
+                  else if safari.frame.width < 600 {
+                    let address=safari.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ OR label == %@", "URL","Address")).firstMatch
+                    let y=address.exists && address.frame.midY > safari.frame.height/2 ? address.frame.midY : safari.frame.height-62
+                    safari.coordinate(withNormalizedOffset:CGVector(dx:0.875,dy:y/safari.frame.height)).tap()
+                  } else { _ = tapItem(["More","More Options","Page Menu"]) }
+                  Thread.sleep(forTimeInterval:1)
+                  _ = tapItem(["Not Now"])
+                  try save("share-options")
+                  _ = tapItem(["Share","Share…","Share..."])
                 }
                 // iOS 26 has two More controls. Only the one in the Copy /
                 // Add Bookmark row expands actions. The upper one lists apps.
