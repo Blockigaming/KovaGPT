@@ -123,7 +123,9 @@ const WORKING_IDS = new Set<string>([
   "github",
   "plaid",
   "excalidraw",
-  ...Object.keys(CONNECTION_FLOWS),
+  ...MASTER_PLUGIN_REVIEW_CATALOG.map(({ connector }) => connector.id).filter((id) =>
+    Object.hasOwn(CONNECTION_FLOWS, id),
+  ),
 ]);
 
 const CONFIGURED_CONNECTORS = WORKING_IDS;
@@ -2699,6 +2701,18 @@ function AppsPage() {
                     )}
                     {connectionFilter === "all" && (
                       <>
+                        {browsing &&
+                          isSignedIn &&
+                          userKey &&
+                          otherConnections.data?.accounts.some(
+                            (account) => account.provider_id === "salesforce",
+                          ) && (
+                            <ConnectedAccountManager
+                              key={`retired:${principal}:${lifecycleVersion}`}
+                              id="salesforce"
+                              {...otherConnections}
+                            />
+                          )}
                         {browsing && <PublishedConnectorListings />}
                         <section
                           className="kova-directory-categories"

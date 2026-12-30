@@ -62,6 +62,23 @@ const githubContext = (names) => ({
   },
 });
 
+test("retired Salesforce requests never route to unrelated accounts or stale tool bindings", () => {
+  assert.deepEqual(intent("Find my Salesforce files").connectorIds, []);
+  assert.deepEqual(intent("Search Salesforce and Slack").connectorIds, ["slack"]);
+  assert.deepEqual(
+    chatConnectionIntent({ text: "Show my files", connectorIds: ["salesforce"] }).connectorIds,
+    [],
+  );
+  const accounts = [account("old", "salesforce")];
+  const scoped = scopeChatConnectionTools(
+    { ...intent("Search"), connectorIds: ["salesforce"] },
+    null,
+    { accounts, tools: [connectedTool("salesforce", accounts)] },
+  );
+  assert.deepEqual(scoped.tools, []);
+  assert.deepEqual(scoped.connectedContext.accounts, []);
+});
+
 test("ordinary prompts and provider explanations do not discover private connections", () => {
   for (const text of [
     "Hello",
@@ -347,7 +364,8 @@ test("all web chat providers survive selection, ingress and tool scoping", async
   const { MASTER_CONNECTOR_IDS } = await import("../../src/lib/connector-master-list.mjs");
   const dedicated = ["apple-health", "android-health-connect", "plaid", "oura", "excalidraw"];
   const chat = MASTER_CONNECTOR_IDS.filter((id) => !dedicated.includes(id));
-  assert.equal(chat.length, 33);
+  assert.equal(chat.length, 32);
+  assert.ok(!chat.includes("salesforce"));
   const messages = [{ role: "user", content: "Check the selected account." }];
   for (const id of chat) {
     const { connectorIds } = normalizeChatPayload({ messages, connectorIds: [id] });

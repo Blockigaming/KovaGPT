@@ -1,6 +1,6 @@
 import {
   EXTRA_WRITE_ACTIONS,
-  type ExtraWriteConnector,
+  type WriteAdapter,
   type WriteFields,
 } from "./connector-write-actions";
 import { salesforceQueryUrl } from "@/integrations/salesforce-credential.server.mjs";
@@ -47,7 +47,7 @@ function calendlyLink(data: Record<string, unknown>) {
     : undefined;
 }
 
-export function connectorWriteFieldsValid(connector: ExtraWriteConnector, input: WriteFields) {
+export function connectorWriteFieldsValid(connector: WriteAdapter, input: WriteFields) {
   const fields = EXTRA_WRITE_ACTIONS[connector].fields;
   return (
     Object.keys(input).length === fields.length &&
@@ -59,7 +59,7 @@ export function connectorWriteFieldsValid(connector: ExtraWriteConnector, input:
 }
 
 export function connectorWriteRequest(
-  connector: ExtraWriteConnector,
+  connector: WriteAdapter,
   input: WriteFields,
   binding?: {
     notionPageId?: string;

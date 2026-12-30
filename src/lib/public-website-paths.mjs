@@ -35,7 +35,6 @@ export const PUBLIC_WEBSITE_INDEXABLE_PATHS = Object.freeze([
   "/connections/sharepoint",
   "/connections/microsoft-teams",
   "/connections/outlook",
-  "/connections/salesforce",
   "/connections/vercel",
   "/connections/wix",
   "/connections/custom-mcp",

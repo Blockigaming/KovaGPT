@@ -4,23 +4,22 @@ Opening Connections attempts to renew up to three expiring grants already linked
 
 The Connections page exposes work apps when their server configuration is available. Implemented operations are enabled only when the server configuration and the current user's provider consent are valid. Provider registration, credentials, owner consent and a successful real read must all be verified before describing a connection as live.
 
-Google and GitHub use their dedicated connection flows. Microsoft covers Outlook, OneDrive, SharePoint and Teams. Box, Canva, Figma, Calendly, BigQuery, HubSpot, Notion, Linear, Slack and Salesforce use the shared OAuth account lifecycle. Credentials belong in the deployment's server secret manager.
+Google and GitHub use their dedicated connection flows. Microsoft covers Outlook, OneDrive, SharePoint and Teams. Box, Canva, Figma, Calendly, BigQuery, HubSpot, Notion, Linear and Slack use the shared OAuth account lifecycle. Credentials belong in the deployment's server secret manager.
 
-| Provider   | Callback                                                              | Server credentials                                             | Implemented operation                                                                                                                                           |
-| ---------- | --------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Microsoft  | `https://kovagpt.com/api/integrations/oauth/callback/microsoft`       | `MICROSOFT_OAUTH_CLIENT_ID`, `MICROSOFT_OAUTH_CLIENT_SECRET`   | Outlook message search, OneDrive file search, basic calendar event search, accessible SharePoint site search, joined Teams lookup and Teams chat message search |
-| Notion     | `https://kovagpt.com/api/integrations/oauth/callback/notion`          | `NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_CLIENT_SECRET`         | Title search and bounded Markdown reads for shared pages                                                                                                        |
-| Linear     | `https://kovagpt.com/api/integrations/oauth/callback/linear`          | `LINEAR_OAUTH_CLIENT_ID`, `LINEAR_OAUTH_CLIENT_SECRET`         | Issue title search with the `read` scope                                                                                                                        |
-| Slack      | `https://kovagpt.com/api/integrations/oauth/callback/slack`           | `SLACK_OAUTH_CLIENT_ID`, `SLACK_OAUTH_CLIENT_SECRET`           | Message search with the user's `search:read` token                                                                                                              |
-| Gamma      | `https://kovagpt.com/api/integrations/oauth/callback/gamma`           | `GAMMA_OAUTH_CLIENT_ID`, `GAMMA_OAUTH_CLIENT_SECRET`           | Document titles and links in an authorized workspace                                                                                                            |
-| Stripe     | `https://kovagpt.com/api/integrations/oauth/callback/stripe`          | `STRIPE_APPS_OAUTH_CLIENT_ID`, `STRIPE_APPS_OAUTH_API_KEY`     | Recent payment amounts, currencies and statuses                                                                                                                 |
-| Salesforce | `https://kovagpt.com/api/integrations/oauth/callback/salesforce`      | `SALESFORCE_OAUTH_CLIENT_ID`, `SALESFORCE_OAUTH_CLIENT_SECRET` | Name search over an explicitly selected Account, Contact or Opportunity record type                                                                             |
-| Box        | `https://kovagpt.com/api/integrations/oauth/callback/box`             | `BOX_OAUTH_CLIENT_ID`, `BOX_OAUTH_CLIENT_SECRET`               | File metadata search for files the authorized Box user can access                                                                                               |
-| Canva      | `https://kovagpt.com/api/integrations/oauth/callback/canva`           | `CANVA_OAUTH_CLIENT_ID`, `CANVA_OAUTH_CLIENT_SECRET`           | Design metadata search                                                                                                                                          |
-| Figma      | `https://kovagpt.com/api/integrations/oauth/callback/figma`           | `FIGMA_OAUTH_CLIENT_ID`, `FIGMA_OAUTH_CLIENT_SECRET`           | File metadata by design link or file key                                                                                                                        |
-| Calendly   | `https://kovagpt.com/api/integrations/oauth/callback/calendly`        | `CALENDLY_OAUTH_CLIENT_ID`, `CALENDLY_OAUTH_CLIENT_SECRET`     | Upcoming active meeting names and times for the connected user                                                                                                  |
-| BigQuery   | `https://kovagpt.com/api/integrations/oauth/callback/google-bigquery` | `BIGQUERY_OAUTH_CLIENT_ID`, `BIGQUERY_OAUTH_CLIENT_SECRET`     | Dataset names and locations in one authorized Google Cloud project                                                                                              |
-| HubSpot    | `https://kovagpt.com/api/integrations/oauth/callback/hubspot`         | `HUBSPOT_OAUTH_CLIENT_ID`, `HUBSPOT_OAUTH_CLIENT_SECRET`       | Company name and domain search in one authorized HubSpot portal                                                                                                 |
+| Provider  | Callback                                                              | Server credentials                                           | Implemented operation                                                                                                                                           |
+| --------- | --------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Microsoft | `https://kovagpt.com/api/integrations/oauth/callback/microsoft`       | `MICROSOFT_OAUTH_CLIENT_ID`, `MICROSOFT_OAUTH_CLIENT_SECRET` | Outlook message search, OneDrive file search, basic calendar event search, accessible SharePoint site search, joined Teams lookup and Teams chat message search |
+| Notion    | `https://kovagpt.com/api/integrations/oauth/callback/notion`          | `NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_CLIENT_SECRET`       | Title search and bounded Markdown reads for shared pages                                                                                                        |
+| Linear    | `https://kovagpt.com/api/integrations/oauth/callback/linear`          | `LINEAR_OAUTH_CLIENT_ID`, `LINEAR_OAUTH_CLIENT_SECRET`       | Issue title search with the `read` scope                                                                                                                        |
+| Slack     | `https://kovagpt.com/api/integrations/oauth/callback/slack`           | `SLACK_OAUTH_CLIENT_ID`, `SLACK_OAUTH_CLIENT_SECRET`         | Message search with the user's `search:read` token                                                                                                              |
+| Gamma     | `https://kovagpt.com/api/integrations/oauth/callback/gamma`           | `GAMMA_OAUTH_CLIENT_ID`, `GAMMA_OAUTH_CLIENT_SECRET`         | Document titles and links in an authorized workspace                                                                                                            |
+| Stripe    | `https://kovagpt.com/api/integrations/oauth/callback/stripe`          | `STRIPE_APPS_OAUTH_CLIENT_ID`, `STRIPE_APPS_OAUTH_API_KEY`   | Recent payment amounts, currencies and statuses                                                                                                                 |
+| Box       | `https://kovagpt.com/api/integrations/oauth/callback/box`             | `BOX_OAUTH_CLIENT_ID`, `BOX_OAUTH_CLIENT_SECRET`             | File metadata search for files the authorized Box user can access                                                                                               |
+| Canva     | `https://kovagpt.com/api/integrations/oauth/callback/canva`           | `CANVA_OAUTH_CLIENT_ID`, `CANVA_OAUTH_CLIENT_SECRET`         | Design metadata search                                                                                                                                          |
+| Figma     | `https://kovagpt.com/api/integrations/oauth/callback/figma`           | `FIGMA_OAUTH_CLIENT_ID`, `FIGMA_OAUTH_CLIENT_SECRET`         | File metadata by design link or file key                                                                                                                        |
+| Calendly  | `https://kovagpt.com/api/integrations/oauth/callback/calendly`        | `CALENDLY_OAUTH_CLIENT_ID`, `CALENDLY_OAUTH_CLIENT_SECRET`   | Upcoming active meeting names and times for the connected user                                                                                                  |
+| BigQuery  | `https://kovagpt.com/api/integrations/oauth/callback/google-bigquery` | `BIGQUERY_OAUTH_CLIENT_ID`, `BIGQUERY_OAUTH_CLIENT_SECRET`   | Dataset names and locations in one authorized Google Cloud project                                                                                              |
+| HubSpot   | `https://kovagpt.com/api/integrations/oauth/callback/hubspot`         | `HUBSPOT_OAUTH_CLIENT_ID`, `HUBSPOT_OAUTH_CLIENT_SECRET`     | Company name and domain search in one authorized HubSpot portal                                                                                                 |
 
 Provider settings can require administrator consent, workspace installation, public distribution approval, verification or account eligibility. Configuring an app for one workspace does not prove it can be installed by other workspaces.
 
@@ -47,7 +46,7 @@ Google Docs uses the selected Google Drive connection on Plus and Pro. Enable Dr
 
 ## Box, Teams, and Notion acceptance
 
-- **Box** uses a Box OAuth 2.0 Platform App with `root_readonly`. Register its callback above and configure both server secrets. Search for a uniquely named fixture file, then verify token renewal and disconnect. Kova returns file metadata and links.
+- **Box** can be tested with the [free Box Developer plan](https://app.box.com/signup/developer). Avoid the Business trial. Use a Box OAuth 2.0 Platform App with `root_readonly`. Register its callback above and configure both server secrets. Search for a uniquely named fixture file, then verify token renewal and disconnect. Kova returns file metadata and links.
 - **Microsoft Teams** uses a work or school account. Joined team lookup requests `Team.ReadBasic.All`. Choose **Chat messages** under **Teams access** to request delegated `Chat.Read`. Search for a test phrase in a conversation that account can access. Verify that the account cannot search messages after granting only joined-team access.
 - **Notion** uses the pages shared during authorization and the integration's Read content capability. Search by title, then read the page ID returned by the search. For acceptance, verify that sharing a different set of pages changes what Kova can read. A bounded response can omit some content, and the request leaves transcript inclusion off.
 - **Notion linked page** works with the deployment's existing credential vault and a workspace internal integration token. Enable only Read content in Notion and share the intended page with the integration. In Connections → Notion, enter the page ID and token. Kova verifies the page read, then encrypts the token together with the page ID. Select **Read linked page** to verify access again, or use the linked-page tool with the query `open`. Verify that the tool rejects a different page ID and that removing the integration from the page blocks the read. Disconnect deletes the stored credential from Kova. Revoke the integration token in Notion if it should stop working elsewhere.
@@ -62,7 +61,7 @@ Register the exact callbacks above in the providers' developer portals. Canva ne
 
 ## Calendly, BigQuery, and HubSpot acceptance
 
-- **Calendly** requires `users:read` and `scheduled_events:read`. Authorize a test user with a known upcoming meeting and search by its title. Verify that meetings from a different user and canceled meetings are absent, then verify refresh and disconnect. Kova exposes meeting titles and times.
+- **Calendly** uses a separate Sandbox app for staging and requires `users:read` and `scheduled_events:read`. Authorize a test user with a known upcoming meeting and search by its title. Verify that meetings from a different user and canceled meetings are absent, then verify refresh and disconnect. Kova exposes meeting titles and times.
 - **BigQuery** requires a separate Google Cloud OAuth project for this connector so disconnecting its grant is isolated from Gmail, Calendar, and Drive. Enable the BigQuery API in that project and register the callback. Authorize a test user with `bigquery.readonly` and dataset metadata access in a test project. Enter the exact project ID and verify that only permitted dataset metadata appears. Kova does not start jobs, list table rows, or execute SQL.
 - **HubSpot** requires an OAuth app with `crm.objects.companies.read` and an eligible portal. In Connections, select Contacts and authorize the optional `crm.objects.contacts.read` scope to search first or last names. Verify that a company-only grant cannot run a contact search. Verify the portal shown after authorization using a distinct company name, then verify the grant against a second authorized portal. Kova disconnect destroys its stored credential. Remove the installation from HubSpot to revoke provider-side access.
 
@@ -169,29 +168,13 @@ The user chooses files and initiates each download. This adapter exchanges files
 
 [Excalidraw scene file format](https://docs.excalidraw.com/docs/codebase/json-schema)
 
-## Salesforce registration and session renewal
+## Retired Salesforce accounts
 
-Create an External Client App for a new Salesforce registration. Salesforce restricts creation of older Connected Apps beginning with Spring '26. Register the exact callback above and enable authorization-code OAuth with PKCE S256. The adapter uses production `login.salesforce.com` authorization. Sandbox-specific sign-in is not exposed.
-
-Request `openid`, `api` and `refresh_token`. Salesforce uses the same `api` scope for reads and writes and enforces the user's object and field permissions. KovaGPT starts with search access and requires explicit opt-in and review before creating an account record.
-
-The OAuth callback verifies UserInfo before storing the credential. The access token, validated Salesforce query endpoint, organization and user identity are encrypted together. Requests reject arbitrary hosts, redirects, API paths and record types. Query text is escaped as a LIKE literal; object names, fields, order and a ten-record maximum are fixed on the server.
-
-Salesforce session expiration is controlled by the organization. Kova does not invent an expiry when `expires_in` is absent. A rejected API read can claim a refresh once, verify the same organization and user again, persist the renewed encrypted credential, and retry that read once. Disconnect, reconnect, owner changes, workspace changes, configuration removal and Lockdown invalidate an in-flight operation. A failed or uncertain refresh requires reconnecting; it is not replayed.
-
-Disconnection attempts Salesforce's token-revocation endpoint on the validated Salesforce origin. The UI distinguishes confirmed remote revocation from removal of Kova's local credential.
+Salesforce is excluded from the 37 connections. KovaGPT rejects new grants, token renewal, searches and writes. A signed-in owner with an older grant can still disconnect it from the All tab of Connections. Disconnect attempts [provider revocation](https://developer.salesforce.com/docs/platform/mobile-sdk/guide/oauth-revoking-tokens.html). If remote revocation is unconfirmed, remove the application's access in the provider account as well. No existing connection is deleted by the directory change.
 
 ## Acceptance
 
 For each enabled provider, verify owner consent and an actual authorized read through Kova, then exercise denied permissions, expiration and disconnect. A successful protocol test, a configured client ID or a healthy website alone is not provider acceptance.
-
-Official Salesforce references:
-
-- [External Client Apps and OAuth](https://developer.salesforce.com/docs/platform/api-rest/guide/intro-oauth-and-connected-apps.html)
-- [Authorization-code flow and PKCE](https://help.salesforce.com/s/articleView?id=sf.remoteaccess_oauth_web_server_flow.htm&type=5)
-- [UserInfo endpoint](https://help.salesforce.com/s/articleView?id=sf.remoteaccess_using_userinfo_endpoint.htm&type=5)
-- [Refresh flow](https://developer.salesforce.com/docs/platform/mobile-sdk/guide/oauth-refresh-token-flow.html)
-- [Token revocation](https://developer.salesforce.com/docs/platform/mobile-sdk/guide/oauth-revoking-tokens.html)
 
 ## Directory submissions and write access
 
@@ -212,7 +195,6 @@ The directory also supports these reviewed actions when the connected account ha
 | Microsoft Teams       | Send a plain-text message in an existing chat                                        | `ChatMessage.Send` with chat read access on a work or school account   |
 | Meltwater             | Create a saved search from a reviewed Boolean query                                  | API key with saved-search write access                                 |
 | Notion                | Append a paragraph to a shared page or the one page bound to an internal integration | Insert content and access to the page                                  |
-| Salesforce            | Create an Account record                                                             | `api` and permission to create the Account object                      |
 | SharePoint            | Create a list item with a title                                                      | `Sites.ReadWrite.All` and permission to add items to the selected list |
 | Slack                 | Send a message to an existing conversation                                           | `chat:write` for the connected user and access to the conversation     |
 | Vercel                | Create an empty project in the linked team                                           | Team-scoped token with Create Project permission                       |

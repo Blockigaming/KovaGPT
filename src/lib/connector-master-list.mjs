@@ -22,7 +22,6 @@ const requested = [
   ["onedrive", "OneDrive"],
   ["outlook", "Outlook Mail"],
   ["outlook-calendar", "Outlook Calendar"],
-  ["salesforce", "Salesforce"],
   ["sp-global", "S&P Global"],
   ["sharepoint", "SharePoint"],
   ["stripe", "Stripe"],

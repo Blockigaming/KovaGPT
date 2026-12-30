@@ -97,7 +97,7 @@ const profiles: Readonly<Record<string, Profile>> = {
     "HubSpot",
     "Look up company names and domains in an authorized HubSpot portal. With write access you can review a new company record before adding it.",
     "Find the HubSpot company record for a customer domain.",
-    ["salesforce", "granola", "meltwater"],
+    ["mixpanel", "granola", "meltwater"],
   ),
   "hyperframes-heygen": profile(
     "HeyGen",
@@ -122,7 +122,7 @@ const profiles: Readonly<Record<string, Profile>> = {
     "Meltwater",
     "Find saved media searches and open the searches your account can access. With write permission, save a reviewed Boolean query.",
     "Find the saved media search for our product launch.",
-    ["hubspot", "mixpanel", "salesforce"],
+    ["granola", "mixpanel", "sp-global"],
   ),
   "ms-teams": profile(
     "Microsoft",
@@ -135,7 +135,7 @@ const profiles: Readonly<Record<string, Profile>> = {
     "Mixpanel",
     "Find cohorts and view their aggregate counts in an authorized Mixpanel project. Reviewed event imports use the linked project and its configured region.",
     "Find the trial users cohort and show its count.",
-    ["google-bigquery", "hubspot", "stripe"],
+    ["google-bigquery", "meltwater", "stripe"],
   ),
   notion: profile(
     "Notion",
@@ -162,12 +162,6 @@ const profiles: Readonly<Record<string, Profile>> = {
     "Find the time of my next operations review in Outlook.",
     ["outlook", "google-calendar", "calendly"],
   ),
-  salesforce: profile(
-    "Salesforce",
-    "Search accounts, contacts, or opportunities visible to the linked Salesforce role. Choose the record type, or review a new account record if your organization grants write access.",
-    "Find opportunities matching the renewal project.",
-    ["hubspot", "granola", "slack"],
-  ),
   "sp-global": profile(
     "S&P Global",
     "Match a company name to a Capital IQ company and review the industry and country returned by your licensed API access.",
@@ -186,7 +180,7 @@ const profiles: Readonly<Record<string, Profile>> = {
     "Stripe",
     "Check the amounts, currencies, and statuses of recent Stripe charges. With the correct Stripe App permission, create an empty draft invoice for a linked customer.",
     "Look up the status of a specific Stripe charge.",
-    ["plaid", "mixpanel", "hubspot"],
+    ["plaid", "mixpanel", "google-bigquery"],
     "Stripe App authorization",
   ),
   vercel: profile(
@@ -206,7 +200,7 @@ const profiles: Readonly<Record<string, Profile>> = {
     "Wix",
     "View the linked Wix Headless site’s business name and locale. You can review and apply a new public business name with the appropriate permissions.",
     "Check the current business name and locale for my Wix site.",
-    ["vercel", "hubspot", "canva"],
+    ["vercel", "figma", "canva"],
     "Wix Headless app credentials",
   ),
   "custom-mcp": profile(

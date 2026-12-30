@@ -435,6 +435,7 @@ export async function getConnectedToolContext(
     accounts = (data ?? [])
       .filter(
         (account) =>
+          configured.has(account.provider_id) &&
           (!requestedProviders || requestedProviders.has(account.provider_id)) &&
           accountModeMatches(account),
       )
@@ -443,7 +444,7 @@ export async function getConnectedToolContext(
   let refreshes = 0;
   for (let index = 0; index < accounts.length; index += 1) {
     const account = accounts[index];
-    if (refreshes < 3 && configured.has(account.provider_id) && renewalDue(account)) {
+    if (refreshes < 3 && renewalDue(account)) {
       refreshes += 1;
       const renewed = await refreshExpiringConnection(ownerId, account.id, account.updated_at);
       accounts[index] = renewed ? (renewed as BoundAccount) : { ...account, status: "expired" };
@@ -451,9 +452,7 @@ export async function getConnectedToolContext(
   }
   const tools: ToolDef[] = Object.entries(CONNECTION_FLOWS).flatMap(([id, flow]) => {
     if (requested && !requested.has(id)) return [];
-    const allowed = accounts.filter(
-      (account) => configured.has(flow.provider) && canReadConnection(account, id),
-    );
+    const allowed = accounts.filter((account) => canReadConnection(account, id));
     if (!allowed.length) return [];
     return [
       {

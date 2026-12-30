@@ -171,11 +171,11 @@ export async function completeOAuth(input: {
 }) {
   const provider = OAUTH_PROVIDERS[input.providerId];
   const origin = new URL(input.request.url).origin;
-  if (provider.id === "tana") {
-    if (!configuredOAuthProviders(origin).some(({ id }) => id === provider.id))
-      throw new Error("provider_not_configured");
-    if (input.issuer !== TANA_MCP_ISSUER) throw new Error("oauth_issuer_mismatch");
-  }
+  // A provider may be retired or disabled while consent is outstanding.
+  if (!configuredOAuthProviders(origin).some(({ id }) => id === provider.id))
+    throw new Error("provider_not_configured");
+  if (provider.id === "tana" && input.issuer !== TANA_MCP_ISSUER)
+    throw new Error("oauth_issuer_mismatch");
   const db = admin();
   const { data: record } = await db
     .from("integration_oauth_states")

@@ -32,7 +32,6 @@ import {
   runTanaProposal,
   tanaProposalSchema,
 } from "@/integrations/mcp-provider-read.server.mjs";
-import { unpackSalesforceCredential } from "@/integrations/salesforce-credential.server.mjs";
 import type { ConnectionDomainDatabase } from "@/integrations/connection-domain.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -287,21 +286,18 @@ export const runConnectorWriteAction = createServerFn({ method: "POST" })
       }
       const notion =
         connector === "notion-private" ? unpackKeyCredential(connector, access.token) : null;
-      const salesforce =
-        connector === "salesforce" ? unpackSalesforceCredential(access.token) : null;
       const vercel = connector === "vercel" ? unpackKeyCredential(connector, access.token) : null;
       const mixpanel =
         connector === "mixpanel" ? unpackKeyCredential(connector, access.token) : null;
       const webull = connector === "webull" ? unpackKeyCredential(connector, access.token) : null;
       const request = connectorWriteRequest(connector, fields, {
         notionPageId: notion?.pageId,
-        salesforceQuery: salesforce?.query_url,
         vercelTeamId: vercel?.teamId,
         mixpanel: mixpanel ?? undefined,
         webullEnvironment: webull?.environment,
       });
       if (!request) return { error: "Review the action fields and try again." };
-      const apiKey = notion?.apiKey ?? salesforce?.access_token ?? vercel?.apiKey ?? access.token;
+      const apiKey = notion?.apiKey ?? vercel?.apiKey ?? access.token;
       const payload = request.body;
       const formEncoded = payload instanceof URLSearchParams;
       const body = formEncoded ? payload.toString() : JSON.stringify(payload);

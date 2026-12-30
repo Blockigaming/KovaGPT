@@ -18,6 +18,7 @@ import { searchConnectedAccount, refreshConnectedAccess } from "@/lib/connected-
 import {
   CONNECTION_FLOWS,
   canReadConnection,
+  isRetiredConnector,
   hasConnectionScopes,
   connectionAccounts,
   connectionAuthorizationUrl,
@@ -107,9 +108,6 @@ export function ConnectedAccountManager({
   const flow = CONNECTION_FLOWS[operationId];
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
-  const [recordType, setRecordType] = useState<"accounts" | "contacts" | "opportunities">(
-    "accounts",
-  );
   const [result, setResult] = useState<ConnectionReadResult | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [disconnect, setDisconnect] = useState<ConnectedAccount | null>(null);
@@ -123,6 +121,90 @@ export function ConnectedAccountManager({
       active.current = false;
     };
   }, []);
+  // Retired providers can still have stored grants. Only offer removal, even
+  // if a stale deployment reports the provider as configured.
+  const retired = isRetiredConnector(id);
+  const retiredAccounts = retired
+    ? (data?.accounts.filter(
+        (account) =>
+          account.provider_id === id && account.status !== "revoked" && !account.deleted_at,
+      ) ?? [])
+    : [];
+  const disconnectDisabled =
+    busy ||
+    loading ||
+    error ||
+    (retired && !retiredAccounts.some((account) => account.id === disconnect?.id));
+  const remove = async () => {
+    if (!owner || !disconnect || disconnectDisabled) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      const response = await authFetch("/api/integrations/oauth/disconnect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Kova-Owner": owner },
+        body: JSON.stringify({ accountId: disconnect.id }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error("disconnect_failed");
+      if (active.current)
+        toast.success(
+          body.providerRevoked
+            ? "Account disconnected and provider access revoked."
+            : flow?.authentication === "api-key"
+              ? `Key removed from Kova. Revoke it in ${flow.label} to disable the key.`
+              : "Account disconnected locally. Provider revocation may still be pending.",
+        );
+    } catch {
+      if (active.current)
+        toast.error("Disconnect outcome could not be confirmed. Refresh status before retrying.");
+    } finally {
+      if (active.current) {
+        setDisconnect(null);
+        setBusy(false);
+        await reload();
+      }
+    }
+  };
+  const disconnectDialog = (
+    <ConfirmActionDialog
+      open={disconnect !== null}
+      onOpenChange={(open) => !busy && !open && setDisconnect(null)}
+      title="Disconnect account?"
+      description={
+        retired
+          ? "This removes the linked Salesforce account from Kova and cancels its sync jobs. Provider revocation may still be pending."
+          : "This removes this account’s access from Kova and cancels its sync jobs. Other Microsoft services using the same account are affected. Remote provider revocation may remain pending."
+      }
+      confirmLabel="Disconnect"
+      onConfirm={remove}
+      disabled={disconnectDisabled}
+    />
+  );
+  if (retired) {
+    if (!owner || !retiredAccounts.length) return null;
+    return (
+      <section className="spec400-plugin-status-group" aria-label="Retired connections">
+        <h2>Retired connections</h2>
+        <p>Salesforce is no longer available. You can disconnect previously linked accounts.</p>
+        <ul className="mt-3 space-y-3">
+          {retiredAccounts.map((account) => (
+            <li key={account.id} className="flex flex-wrap items-center justify-between gap-3">
+              <span className="break-all">{account.account_label || "Salesforce account"}</span>
+              <Button
+                variant="outline"
+                disabled={busy || loading || error}
+                onClick={() => setDisconnect(account)}
+              >
+                Disconnect
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {disconnectDialog}
+      </section>
+    );
+  }
   if (!flow) return null;
   const accounts = connectionAccounts(data?.accounts ?? [], operationId);
   const writeConnector = isExtraWriteConnector(id) ? id : null;
@@ -228,7 +310,6 @@ export function ConnectedAccountManager({
           connectionId: operationId,
           accountId,
           query: readQuery,
-          ...(id === "salesforce" ? { recordType } : {}),
         },
         headers: { "X-Kova-Owner": owner },
       });
@@ -240,37 +321,6 @@ export function ConnectedAccountManager({
       if (active.current) setReadError("The connected service could not be read. Try again later.");
     } finally {
       if (active.current) setBusy(false);
-    }
-  };
-  const remove = async () => {
-    if (!disconnect || busy) return;
-    setBusy(true);
-    setResult(null);
-    try {
-      const response = await authFetch("/api/integrations/oauth/disconnect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accountId: disconnect.id }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error("disconnect_failed");
-      if (active.current)
-        toast.success(
-          body.providerRevoked
-            ? "Account disconnected and provider access revoked."
-            : usesApiKey
-              ? `Key removed from Kova. Revoke it in ${flow.label} to disable the key.`
-              : "Account disconnected locally. Provider revocation may still be pending.",
-        );
-    } catch {
-      if (active.current)
-        toast.error("Disconnect outcome could not be confirmed. Refresh status before retrying.");
-    } finally {
-      if (active.current) {
-        setDisconnect(null);
-        setBusy(false);
-        await reload();
-      }
     }
   };
   return (
@@ -466,27 +516,6 @@ export function ConnectedAccountManager({
       </div>
       {accounts.length > 0 && (
         <>
-          {id === "salesforce" && (
-            <div className="mt-4 space-y-4">
-              <label htmlFor="salesforce-record-type">Record type</label>
-              <Select
-                value={recordType}
-                onValueChange={(value: "accounts" | "contacts" | "opportunities") => {
-                  setRecordType(value);
-                  setResult(null);
-                }}
-              >
-                <SelectTrigger id="salesforce-record-type" aria-label="Record type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="accounts">Accounts</SelectItem>
-                  <SelectItem value="contacts">Contacts</SelectItem>
-                  <SelectItem value="opportunities">Opportunities</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          )}
           {!linkedPage && (
             <label className="kova-connection-field block mt-4">
               {id === "figma"
@@ -648,15 +677,7 @@ export function ConnectedAccountManager({
           </ul>
         </div>
       )}
-      <ConfirmActionDialog
-        open={disconnect !== null}
-        onOpenChange={(open) => !busy && !open && setDisconnect(null)}
-        title="Disconnect account?"
-        description="This removes this account’s access from Kova and cancels its sync jobs. Other Microsoft services using the same account are affected. Remote provider revocation may remain pending."
-        confirmLabel="Disconnect"
-        onConfirm={remove}
-        disabled={busy}
-      />
+      {disconnectDialog}
     </section>
   );
 }

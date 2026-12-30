@@ -128,7 +128,6 @@ function fixture(
     "@/integrations/key-connection-credential.server.mjs": keyCredential,
     "@/integrations/account-provider-read.server.mjs": accountProvider,
     "@/integrations/mcp-provider-read.server.mjs": mcpProvider,
-    "@/integrations/salesforce-credential.server.mjs": salesforceCredential,
     "@/lib/connector-write-actions": actions,
     "@/lib/connector-write-requests.server": writeRequests,
     "@/lib/provider-response.server.mjs": providerResponse,
@@ -164,6 +163,26 @@ function fixture(
   );
   return { handlers, requests, access, row };
 }
+
+test("retired Salesforce grants cannot be enabled or used for writes", () => {
+  const { handlers, requests, access } = fixture("api", true, true, "salesforce");
+  const subject = { connector: "salesforce", target };
+  assert.equal(actions.isExtraWriteConnector(subject.connector), false);
+  assert.ok(!actions.EXTRA_WRITE_CONNECTORS.includes(subject.connector));
+  assert.throws(() => handlers.getConnectorWriteAccess(subject), z.ZodError);
+  assert.throws(() => handlers.setConnectorWriteAccess({ subject, enabled: true }), z.ZodError);
+  assert.throws(
+    () =>
+      handlers.runConnectorWriteAction({
+        ...subject,
+        confirmed: true,
+        fields: { title: "Fixture" },
+      }),
+    z.ZodError,
+  );
+  assert.deepEqual(access, []);
+  assert.deepEqual(requests, []);
+});
 
 test("read-only Google consent does not ask for Gmail compose or Calendar event writes", () => {
   for (const connector of ["gmail", "google-calendar"]) {
@@ -230,7 +249,9 @@ test("database keeps connector preference and private submission records server-
       "insert into public.connector_write_preferences(owner_id, connector, target_id) values ($1,'google-drive',$2), ($1,'outlook-calendar',$2), ($1,'linear',$2), ($1,'plaid',$2)",
       [owner, target],
     );
-    for (const connector of actions.EXTRA_WRITE_CONNECTORS)
+    // Existing preferences for retired adapters must remain private too.
+    const storedConnectors = [...actions.EXTRA_WRITE_CONNECTORS, "salesforce"];
+    for (const connector of storedConnectors)
       await db.query(
         "insert into public.connector_write_preferences(owner_id, connector, target_id) values ($1,$2,$3)",
         [owner, connector, target],
@@ -249,7 +270,7 @@ test("database keeps connector preference and private submission records server-
     const preferences = await db.query(
       "select allows_write from public.connector_write_preferences",
     );
-    assert.equal(preferences.rows.length, actions.EXTRA_WRITE_CONNECTORS.length + 4);
+    assert.equal(preferences.rows.length, storedConnectors.length + 4);
     assert.ok(preferences.rows.every(({ allows_write }) => allows_write === false));
     await db.exec("set role authenticated");
     await assert.rejects(
@@ -550,7 +571,9 @@ test("every new directory action builds a bounded request and validates a provid
     ],
   };
   assert.deepEqual(
-    [...actions.EXTRA_WRITE_CONNECTORS].filter((id) => !["custom-mcp", "tana"].includes(id)).sort(),
+    [...actions.EXTRA_WRITE_CONNECTORS, "salesforce"]
+      .filter((id) => !["custom-mcp", "tana"].includes(id))
+      .sort(),
     Object.keys(receipts).sort(),
   );
   for (const [connector, [fields, host, path, status, receipt]] of Object.entries(receipts)) {

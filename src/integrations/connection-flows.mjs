@@ -323,9 +323,15 @@ export function hasConnectionScopes(scopes, required) {
   );
 }
 
+// Keep the legacy adapter for bound grant revocation, never for new use.
+export function isRetiredConnector(id) {
+  return id === "salesforce";
+}
+
 // One directory entry may expose several independently authorized operations.
 // Never use one operation's scope to authorize another.
 export function readablePluginOperations(id) {
+  if (isRetiredConnector(id)) return [];
   if (id === "notion") return [id, "notion-private"];
   if (id === "ms-teams") return [id, "ms-teams-messages"];
   if (id === "hubspot") return [id, "hubspot-contacts"];
@@ -375,7 +381,6 @@ export function connectionAuthorizationUrl(provider, value) {
     slack: "https://slack.com/oauth/v2/authorize",
     oura: "https://cloud.ouraring.com/oauth/authorize",
     whoop: "https://api.prod.whoop.com/oauth/oauth2/auth",
-    salesforce: "https://login.salesforce.com/services/oauth2/authorize",
   };
   try {
     const url = new URL(value),

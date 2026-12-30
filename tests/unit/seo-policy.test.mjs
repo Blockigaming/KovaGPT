@@ -26,6 +26,8 @@ test("only intentional public routes are indexable", () => {
     "/settings",
     "/account",
     "/unknown-page",
+    "/connections/salesforce",
+    "/business/plugins/salesforce",
   ]) {
     assert.equal(isPublicIndexableRoute(pathname), false, pathname);
     assert.equal(robotsDirectiveForRoute(pathname), "noindex, nofollow", pathname);
@@ -70,11 +72,12 @@ test("the declaration exposes the followable noindex directive", () => {
 });
 
 test("ecosystem compatibility paths are complete and remain out of the public sitemap", () => {
-  assert.equal(PUBLIC_ECOSYSTEM_PATHS.length, 177);
-  assert.equal(new Set(PUBLIC_ECOSYSTEM_PATHS).size, 177);
+  assert.equal(PUBLIC_ECOSYSTEM_PATHS.includes("/business/plugins/salesforce"), false);
+  assert.equal(PUBLIC_ECOSYSTEM_PATHS.length, 176);
+  assert.equal(new Set(PUBLIC_ECOSYSTEM_PATHS).size, 176);
   assert.equal(
     PUBLIC_ECOSYSTEM_PATHS.filter((path) => path.startsWith("/business/plugins")).length,
-    101,
+    100,
   );
   assert.equal(
     PUBLIC_ECOSYSTEM_PATHS.filter((path) => path.startsWith("/business/partners")).length,

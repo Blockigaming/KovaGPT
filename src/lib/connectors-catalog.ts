@@ -1,4 +1,4 @@
-import { CONNECTION_FLOWS } from "@/integrations/connection-flows.mjs";
+import { CONNECTION_FLOWS, isRetiredConnector } from "@/integrations/connection-flows.mjs";
 
 // Catalog of connectable services shown in Apps and Settings.
 //
@@ -1493,14 +1493,6 @@ export const CONNECTOR_CATALOG: ConnectorItem[] = [
     category: "Productivity",
     status: "planned",
     domain: "make.com",
-  },
-  {
-    id: "salesforce",
-    label: "Salesforce",
-    description: "Reference CRM accounts, contacts, and opportunities.",
-    category: "Productivity",
-    status: "setup_required",
-    domain: "salesforce.com",
   },
   {
     id: "zendesk",
@@ -3103,6 +3095,7 @@ export const GOOGLE_CONNECT_IDS: ReadonlySet<string> = new Set([
 export function connectorConnectFlow(
   item: ConnectorItem,
 ): "google-oauth" | "github-app" | "provider-oauth" | "provider-key" | null {
+  if (isRetiredConnector(item.id)) return null;
   if (item.status !== "live" && item.status !== "setup_required") return null;
   if (GOOGLE_CONNECT_IDS.has(item.id)) return "google-oauth";
   if (item.id === "github") return "github-app";

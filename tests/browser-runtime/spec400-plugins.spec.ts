@@ -235,6 +235,8 @@ test("approved directory keeps all providers and offers Health examples and sear
     await expect(page.locator(`[data-plugin-id="${item.id}"]`)).toHaveCount(1);
   }
   await expect(page.locator('[data-plugin-id="hubspot"]')).toHaveCount(0);
+  await expect(page.locator('[data-plugin-id="salesforce"]')).toHaveCount(0);
+  await expect(page.getByText(/Salesforce/u)).toHaveCount(0);
   const plaid = page.locator('[data-plugin-id="plaid"]');
   await expect(plaid.getByRole("button", { name: "Details Plaid" })).toBeVisible();
   await expect(plaid.getByText("Coming soon")).toHaveCount(0);
@@ -250,7 +252,6 @@ test("approved directory keeps all providers and offers Health examples and sear
     "custom-mcp",
     "gamma",
     "stripe",
-    "salesforce",
   ]) {
     const card = page.locator(`[data-plugin-id="${id}"]`);
     await expect(card.getByText("Coming soon", { exact: true })).toBeVisible();
@@ -1106,39 +1107,51 @@ test("Notion can read a linked page without a public OAuth app", async ({ page }
   ]);
 });
 
-test("Salesforce management sends the selected record type with the owner-bound account", async ({
+test("retired grants can only be disconnected, even on a stale Salesforce detail link", async ({
   page,
 }) => {
-  await boot(page, emptyGoogle, "https://kova-plugins.test/apps", {
+  const account = {
+    id: "11111111-1111-4111-8111-111111111111",
+    provider_id: "salesforce",
+    account_label: "Salesforce fixture",
+    status: "connected",
+    granted_scopes: ["api", "openid", "refresh_token"],
+    token_expires_at: null,
+  };
+  await boot(page, emptyGoogle, "https://kova-plugins.test/apps?plugin=salesforce", {
     configuredProviders: [{ id: "salesforce" }],
     accounts: [
-      {
-        id: "11111111-1111-4111-8111-111111111111",
-        provider_id: "salesforce",
-        account_label: "Salesforce fixture",
-        status: "connected",
-        granted_scopes: ["api", "openid", "refresh_token"],
-        token_expires_at: null,
-      },
+      account,
+      { ...account, id: "revoked", status: "revoked", account_label: "Revoked" },
+      { ...account, id: "deleted", deleted_at: "2026-12-10T00:00:00Z", account_label: "Deleted" },
     ],
   });
-  await page.getByRole("button", { name: "Connected Salesforce", exact: true }).click();
-  const dialog = page.getByRole("article");
-  await dialog.getByRole("combobox", { name: "Record type", exact: true }).click();
-  await page.getByRole("option", { name: "Opportunities", exact: true }).click();
-  await dialog.getByRole("textbox", { name: "Search Salesforce", exact: true }).fill("renewal");
-  await dialog.getByRole("button", { name: "Search this account", exact: true }).click();
-  await expect(
-    dialog.getByRole("link", { name: "Actual fixture result", exact: true }),
-  ).toBeVisible();
-  expect((await page.evaluate(() => (window as FixtureWindow).operations))[0]).toEqual([
-    "provider-read",
-    {
-      connectionId: "salesforce",
-      accountId: "11111111-1111-4111-8111-111111111111",
-      query: "renewal",
-      recordType: "opportunities",
-    },
+  const panel = page.getByRole("region", { name: "Retired connections" });
+  await expect(panel).toBeVisible();
+  await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length);
+  await expect(page.locator('[data-plugin-id="salesforce"]')).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Search Salesforce" })).toHaveCount(0);
+  await expect(panel.getByRole("listitem")).toHaveCount(1);
+  await expect(panel.getByRole("listitem")).toContainText(account.account_label);
+  await expect(panel.getByRole("button")).toHaveCount(1);
+  const disconnect = panel.getByRole("button", { name: "Disconnect", exact: true });
+  const dialog = page.getByRole("alertdialog", { name: "Disconnect account?" });
+  await disconnect.click();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+  await disconnect.click();
+  await dialog.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([
+    [
+      "provider-request",
+      "/api/integrations/oauth/disconnect",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Kova-Owner": "test-owner" },
+        body: JSON.stringify({ accountId: account.id }),
+      },
+    ],
   ]);
 });
 

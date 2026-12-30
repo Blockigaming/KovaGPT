@@ -26,7 +26,7 @@ function compile(file, modules, globals = {}) {
   return exports;
 }
 
-function fixture() {
+function fixture({ legacySalesforce = false } = {}) {
   const profile = {
     active: true,
     organization_id: "00D000000000001",
@@ -157,7 +157,10 @@ function fixture() {
   const providers = compile(
     "src/integrations/oauth-providers.server.ts",
     {
-      "./connection-flows.mjs": connectionFlows,
+      // Exercise legacy adapter handling without enabling this provider in production.
+      "./connection-flows.mjs": legacySalesforce
+        ? { ...connectionFlows, isRetiredConnector: () => false }
+        : connectionFlows,
       "./approved-mcp-servers.server.mjs": approvedMcp,
       "./oauth-token-request.server.mjs": tokenRequests,
       "@/health/oura-metrics.mjs": ouraMetrics,
@@ -294,8 +297,29 @@ test("new work-app callbacks store only a confirmed grant for the bound provider
   }
 });
 
-test("Salesforce OAuth callback encrypts the verified organization binding without a fabricated expiry", async () => {
+test("Salesforce retirement blocks new consent, reconnects and pending callbacks even with credentials", async () => {
   const f = fixture();
+  for (const existingAccountId of [undefined, "account-one"]) {
+    await assert.rejects(
+      f.beginOAuth({ ...callback, ownerId: "owner-one", existingAccountId }),
+      /provider_not_configured/,
+    );
+  }
+  await assert.rejects(f.completeOAuth(callback), /provider_not_configured/);
+  assert.deepEqual(f.state.calls, []);
+  assert.deepEqual(f.state.inserts, []);
+  assert.equal(f.state.oauth.consumed_at, null);
+  assert.equal(
+    connectionFlows.connectionAuthorizationUrl(
+      "salesforce",
+      "https://login.salesforce.com/services/oauth2/authorize",
+    ),
+    null,
+  );
+});
+
+test("legacy Salesforce OAuth callback encrypts the verified organization binding without a fabricated expiry", async () => {
+  const f = fixture({ legacySalesforce: true });
   const result = await f.completeOAuth(callback);
   assert.equal(result.returnPath, "/apps");
   const stored = f.state.account;
@@ -312,9 +336,9 @@ test("Salesforce OAuth callback encrypts the verified organization binding witho
   assert.equal(f.state.calls.length, 2);
 });
 
-test("Salesforce callback rejects unverifiable scope, browser binding and non-Salesforce instance URLs", async () => {
+test("legacy Salesforce callback rejects unverifiable scope, browser binding and non-Salesforce instance URLs", async () => {
   for (const failure of ["scope", "browser", "url", "lockdown"]) {
-    const f = fixture();
+    const f = fixture({ legacySalesforce: true });
     if (failure === "scope") delete f.state.tokens.scope;
     if (failure === "browser") f.state.oauth.nonce_hash = "hash:other-browser";
     if (failure === "url")
@@ -341,7 +365,7 @@ test("an explicit grant without the provider's read scope cannot replace a linke
     ["salesforce", "openid refresh_token"],
     ["slack", "users:read"],
   ]) {
-    const f = fixture();
+    const f = fixture({ legacySalesforce: providerId === "salesforce" });
     f.state.oauth.provider_id = providerId;
     f.state.oauth.requested_scopes = connectionFlows.CONNECTION_FLOWS[providerId].scopes;
     const tokens = {

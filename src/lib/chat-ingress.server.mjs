@@ -2,7 +2,7 @@ import { BoundedJsonError, readBoundedJsonObject } from "./bounded-json.server.m
 import { normalizeWorkflowSkillSelection } from "./workflow-skills-policy.mjs";
 import { parseKovaChatSelection } from "./kova-chat-policy.mjs";
 import { READ_ONLY_PLUGIN_TOOLS } from "./composer-plugin-usage.mjs";
-import { CONNECTION_FLOWS } from "../integrations/connection-flows.mjs";
+import { CONNECTION_FLOWS, isRetiredConnector } from "../integrations/connection-flows.mjs";
 import { consumerModel } from "./consumer-model-selection.mjs";
 
 export const CHAT_BODY_LIMIT_BYTES = 8 * 1024 * 1024;
@@ -41,7 +41,7 @@ const MODE_ALIASES = Object.freeze({
 const MODE_IDS = new Set(["instant", "medium", "thinking", "high", "extra_high", "max", "ultra"]);
 const CONNECTOR_IDS = new Set([
   ...Object.values(READ_ONLY_PLUGIN_TOOLS),
-  ...Object.keys(CONNECTION_FLOWS),
+  ...Object.keys(CONNECTION_FLOWS).filter((id) => !isRetiredConnector(id)),
 ]);
 const CLIENT_TOOLS = new Set(["web_search", "image", "study", "data_analysis", "file_analysis"]);
 const RESPONSE_LENGTHS = new Set(["short", "medium", "long"]);

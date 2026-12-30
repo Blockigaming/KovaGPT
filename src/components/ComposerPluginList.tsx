@@ -2,11 +2,7 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { ChevronRight, Plug, Plus, Search } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  CONNECTOR_CATALOG,
-  connectorConnectFlow,
-  type ConnectorItem,
-} from "@/lib/connectors-catalog";
+import { connectorConnectFlow, type ConnectorItem } from "@/lib/connectors-catalog";
 import { useTier } from "@/hooks/useTier";
 import { useConnectedAccounts } from "@/hooks/use-connected-accounts";
 import {
@@ -16,7 +12,7 @@ import {
 } from "@/integrations/connection-flows.mjs";
 import { getGoogleStatus } from "@/lib/google-client";
 import { getGitHubChatReadAccess, getGitHubManagement } from "@/lib/github.functions";
-import { PLUGIN_BRAND_ASSET_URLS } from "@/lib/plugin-review-catalog";
+import { MASTER_PLUGIN_REVIEW_CATALOG, PLUGIN_BRAND_ASSET_URLS } from "@/lib/plugin-review-catalog";
 import {
   composerPluginConnection,
   rankConnectedComposerPlugins,
@@ -97,9 +93,8 @@ export function ComposerPluginList({
     onNavigate();
   };
   const normalizedQuery = pluginQuery.trim().toLocaleLowerCase();
-  const plugins = CONNECTOR_CATALOG.filter(
+  const plugins = MASTER_PLUGIN_REVIEW_CATALOG.map(({ connector }) => connector).filter(
     (plugin) =>
-      plugin.id !== "google" &&
       connectorConnectFlow(plugin) !== null &&
       (normalizedQuery === "" || plugin.label.toLocaleLowerCase().includes(normalizedQuery)),
   );

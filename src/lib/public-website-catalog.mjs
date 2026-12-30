@@ -430,14 +430,6 @@ const connectionRows = [
     "Find a message by sender and draft a response in chat. Review and send it yourself in Outlook.",
   ],
   [
-    "salesforce",
-    "Salesforce",
-    "Coming soon",
-    "Planned access · Reference CRM accounts, contacts and opportunities.",
-    "A Salesforce connection can require administrator sign-in and explicit app approval. Do not substitute a customer password in a chat prompt.",
-    "Find the opportunities associated with an account before a customer call.",
-  ],
-  [
     "vercel",
     "Vercel",
     "Requires configuration",

@@ -3,6 +3,7 @@ import {
   BIGQUERY_WRITE_SCOPE,
   CONNECTION_FLOWS,
   calendlyUserUri,
+  isRetiredConnector,
   TANA_MCP_AUTHORIZE_ENDPOINT,
   TANA_MCP_HOSTED_CLIENT_ID,
   TANA_MCP_ISSUER,
@@ -399,6 +400,7 @@ export function oauthClientId(provider: OAuthProviderAdapter, redirectOrigin?: s
 export function configuredOAuthProviders(redirectOrigin?: string) {
   if (!credentialVaultConfigured()) return [];
   return Object.values(OAUTH_PROVIDERS).filter((provider) => {
+    if (isRetiredConnector(provider.id)) return false;
     const id = oauthClientId(provider, redirectOrigin);
     const secret = process.env[provider.clientSecretEnv];
     if (!id || (!secret?.trim() && provider.tokenClientAuth !== "none")) return false;

@@ -5,7 +5,7 @@ import {
   getConnectedToolContext,
   runConnectionAccountSearch,
 } from "@/integrations/connected-tools.server";
-import { CONNECTION_FLOWS } from "@/integrations/connection-flows.mjs";
+import { CONNECTION_FLOWS, isRetiredConnector } from "@/integrations/connection-flows.mjs";
 import { logOperationalEvent } from "@/lib/structured-log.server";
 
 const providerReadErrors = new Map([
@@ -62,16 +62,14 @@ export const searchConnectedAccount = createServerFn({ method: "POST" })
       connectionId: z.string().max(40),
       accountId: z.string().uuid(),
       query: z.string().trim().min(1).max(300),
-      recordType: z.enum(["accounts", "contacts", "opportunities"]).optional(),
     }),
   )
   .handler(async ({ data, context }) => {
     const flow = Object.hasOwn(CONNECTION_FLOWS, data.connectionId)
       ? CONNECTION_FLOWS[data.connectionId]
       : undefined;
-    if (!flow) return { error: "This connection is unavailable." };
-    if (data.connectionId === "salesforce" && !data.recordType)
-      return { error: "Choose the Salesforce record type to search." };
+    if (!flow || isRetiredConnector(data.connectionId))
+      return { error: "This connection is unavailable." };
     try {
       const binding = await getConnectedToolContext(context.userId, {
         connectorIds: [data.connectionId],
@@ -83,7 +81,6 @@ export const searchConnectedAccount = createServerFn({ method: "POST" })
         {
           account_id: data.accountId,
           query: data.query,
-          ...(data.connectionId === "salesforce" ? { record_type: data.recordType } : {}),
         },
         binding,
       );

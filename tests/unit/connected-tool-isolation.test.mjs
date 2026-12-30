@@ -259,6 +259,13 @@ test("a directory search only discovers and refreshes the chosen account", async
     return modules[id];
   });
   const params = { connectionId: "outlook", accountId: target.id, query: "fixture" };
+  const retired = await api.searchConnectedAccount({
+    ...params,
+    connectionId: "salesforce",
+    recordType: "contacts",
+  });
+  assert.equal(retired.error, "This connection is unavailable.");
+  assert.equal(f.calls.length, 0);
   const result = await api.searchConnectedAccount(params);
   assert.equal(result.results[0].title, "test result");
   assert.equal(
@@ -1112,6 +1119,35 @@ function salesforceFixture() {
       : Response.json({ access_token: "renewed-token", scope: "api refresh_token openid" });
   return f;
 }
+
+test("retired Salesforce accounts cannot be discovered, refreshed or read through a stale binding", async () => {
+  const f = salesforceFixture();
+  const stale = await f.getConnectedToolContext("owner-a");
+  f.state.configured = false;
+  const context = await f.getConnectedToolContext("owner-a");
+  assert.deepEqual(context.accounts, []);
+  assert.deepEqual(context.tools, []);
+  assert.deepEqual(
+    (await f.getConnectedToolContext("owner-a", { connectorIds: ["salesforce"] })).accounts,
+    [],
+  );
+  await assert.rejects(
+    f.runConnectedTool(
+      "owner-a",
+      "salesforce_search",
+      { account_id: f.state.row.id, query: "name", record_type: "contacts" },
+      stale,
+    ),
+    /connection_changed_or_expired/,
+  );
+  assert.equal(
+    await f.refreshExpiringConnection("owner-a", f.state.row.id, f.state.row.updated_at, true),
+    null,
+  );
+  assert.equal(f.state.decrypts, 0);
+  assert.equal(f.state.reads, 0);
+  assert.equal(f.state.refreshCalls ?? 0, 0);
+});
 
 test("Salesforce chat requires an explicit record type before reading or decrypting", async () => {
   const f = salesforceFixture();

@@ -365,7 +365,6 @@ For every directory addition, include a public guide, route registration and che
 - [ ] SharePoint — `/connections/sharepoint` — Restricted
 - [ ] Microsoft Teams — `/connections/microsoft-teams` — Restricted
 - [ ] Outlook — `/connections/outlook` — Requires configuration
-- [ ] Salesforce — `/connections/salesforce` — Coming soon
 - [ ] Vercel — `/connections/vercel` — Requires configuration
 - [ ] Wix — `/connections/wix` — Requires configuration
 - [ ] Custom MCP connectors — `/connections/custom-mcp` — Coming soon

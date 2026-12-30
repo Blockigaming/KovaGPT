@@ -1,4 +1,4 @@
-import { CONNECTION_FLOWS } from "../integrations/connection-flows.mjs";
+import { CONNECTION_FLOWS, isRetiredConnector } from "../integrations/connection-flows.mjs";
 
 export const GOOGLE_CHAT_CONNECTORS = Object.freeze([
   "gmail",
@@ -12,13 +12,14 @@ const aliases = {
   "ms-teams-messages": "ms-teams",
 };
 const canonical = (id) => aliases[id] ?? id;
+const chatFlows = Object.entries(CONNECTION_FLOWS).filter(([id]) => !isRetiredConnector(id));
 const labels = {
   gmail: "Gmail",
   "google-calendar": "Google Calendar",
   "google-drive": "Google Drive",
   "google-docs": "Google Docs",
   github: "GitHub",
-  ...Object.fromEntries(Object.entries(CONNECTION_FLOWS).map(([id, flow]) => [id, flow.label])),
+  ...Object.fromEntries(chatFlows.map(([id, flow]) => [id, flow.label])),
 };
 const namedServices = [
   ["gmail", /\bgmail\b|mail\.google\.com/iu],
@@ -58,7 +59,6 @@ const namedServices = [
   ["canva", /\bcanva\b/iu],
   ["figma", /\bfigma\b/iu],
   ["box", /\bbox\b|app\.box\.com/iu],
-  ["salesforce", /\bsalesforce\b/iu],
   ["sp-global", /\b(?:s&p\s+global|capital\s+iq)\b/iu],
   ["custom-mcp", /\b(?:custom\s+mcp|mcp\s+(?:server|connection|tool))\b/iu],
 ];
@@ -118,13 +118,17 @@ export function chatToolConnector(name) {
   if (/^drive_docs_(?:search|read|append|create)$/u.test(name)) return "google-docs";
   if (/^drive_(?:search|read_file)$/u.test(name)) return "google-drive";
   if (name === "github_read") return "github";
-  const entry = Object.entries(CONNECTION_FLOWS).find(([, flow]) => flow.tool === name);
+  const entry = chatFlows.find(([, flow]) => flow.tool === name);
   return entry ? canonical(entry[0]) : null;
 }
 
 export function chatConnectorMatches(id, name) {
   return canonical(id) === chatToolConnector(name);
 }
+
+// Do not redirect a retired service request to unrelated connected accounts.
+const requestsRetiredService = (text, selected) =>
+  selected.some(isRetiredConnector) || /\bsalesforce\b/iu.test(text);
 
 function infer(text, selected) {
   if (allOptOut.test(text))
@@ -180,6 +184,7 @@ function infer(text, selected) {
   const alternatives = [];
   if (
     !general &&
+    !requestsRetiredService(text, selected) &&
     (personal || /\bunread\s+(?:mail|emails?|messages)|\b(?:my|our)\s+calendar/iu.test(text))
   ) {
     for (const family of families) {
@@ -213,7 +218,12 @@ export function chatConnectionIntent({ text = "", messages = [], connectorIds = 
   const current = String(text).slice(0, 20_000);
   let result = infer(current, connectorIds);
   let selectionText = current;
-  if (!result.connectorIds.length && !allOptOut.test(current) && current.length <= 240) {
+  if (
+    !result.connectorIds.length &&
+    !allOptOut.test(current) &&
+    !requestsRetiredService(current, connectorIds) &&
+    current.length <= 240
+  ) {
     const previous = messages.slice(0, -1).slice(-12);
     const choices = [current];
     // Carry a bounded chain of source/account questions, never unrelated turns

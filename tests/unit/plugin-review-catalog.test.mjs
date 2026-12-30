@@ -48,10 +48,9 @@ const expected = [
   "github",
   "linear",
   "slack",
-  "salesforce",
 ];
 
-test("launch review includes exactly 12 providers, preserving original catalog identity", () => {
+test("launch review includes exactly 11 providers, preserving original catalog identity", () => {
   assert.deepEqual(
     review.LAUNCH_PLUGIN_REVIEW_CATALOG.map((item) => item.connector.id),
     expected,
@@ -64,12 +63,20 @@ test("launch review includes exactly 12 providers, preserving original catalog i
   assert.equal(original.getConnector("sharepoint").status, "setup_required");
 });
 
-test("master directory contains the 30 requested services and eight retained services exactly once", () => {
-  assert.equal(master.USER_REQUESTED_MASTER_CONNECTORS.length, 30);
-  assert.equal(master.MASTER_CONNECTORS.length, 38);
+test("master directory contains the 29 requested services and eight retained services exactly once", () => {
+  assert.equal(master.USER_REQUESTED_MASTER_CONNECTORS.length, 29);
+  assert.equal(master.MASTER_CONNECTORS.length, 37);
   const ids = review.MASTER_PLUGIN_REVIEW_CATALOG.map((item) => item.connector.id);
   assert.deepEqual([...ids].sort(), [...master.MASTER_CONNECTOR_IDS].sort());
-  assert.equal(new Set(ids).size, 38);
+  assert.equal(new Set(ids).size, 37);
+  assert.equal(review.getPluginReview("salesforce"), undefined);
+  assert.equal(review.getPluginPreviewProvider("salesforce"), undefined);
+  assert.equal(original.getConnector("salesforce"), undefined);
+  for (const status of ["live", "setup_required"]) {
+    assert.equal(original.connectorConnectFlow({ id: "salesforce", status }), null);
+  }
+  assert.equal(master.masterConnectorSearchText("salesforce"), "");
+  assert.equal(review.getPluginReview("box").connector.label, "Box");
   assert.equal(review.getPluginReview("whoop"), undefined);
   assert.equal(review.getPluginReview("hubspot"), undefined);
   assert.equal(original.getConnector("whoop"), undefined);
@@ -107,6 +114,29 @@ test("master directory contains the 30 requested services and eight retained ser
     /requires a signed iPhone app/,
   );
   assert.match(review.getPluginPreviewProvider("plaid").availabilityNote, /Finances/);
+});
+
+test("all 37 listed connections have documented, reachable details and related links", () => {
+  const { getConnectorPageProfile } = load("src/lib/connector-page-profiles.ts", {
+    "@/integrations/connection-flows.mjs": flows,
+    "./plugin-review-catalog": review,
+  });
+  const document = readFileSync("docs/connectors/master-list.md", "utf8");
+  const documented = [...document.matchAll(/^\|[^|]+\|\s*`([a-z0-9-]+)`\s*\|/gmu)].map(
+    ([, id]) => id,
+  );
+  assert.deepEqual(documented.sort(), [...master.MASTER_CONNECTOR_IDS].sort());
+  assert.equal(getConnectorPageProfile("salesforce"), undefined);
+  for (const id of master.MASTER_CONNECTOR_IDS) {
+    const profile = getConnectorPageProfile(id);
+    assert.ok(profile?.overview && profile.read.length, id);
+    for (const related of profile.related) {
+      assert.ok(
+        review.getPluginReview(related),
+        `${id} links to an unavailable connection ${related}`,
+      );
+    }
+  }
 });
 
 test("planned provider permissions are explicitly unconfirmed and carry no invented contracts", () => {
@@ -153,7 +183,6 @@ test("source-backed capabilities name existing local code and never imply grante
     "meltwater",
     "ms-teams",
     "notion",
-    "salesforce",
     "sharepoint",
     "slack",
     "vercel",
@@ -170,7 +199,7 @@ test("source-backed capabilities name existing local code and never imply grante
   assert.equal(review.getPluginPreviewProvider("unknown"), undefined);
 });
 
-test("all 38 connector marks use verified local assets with recorded provenance", () => {
+test("all 37 connector marks use verified local assets with recorded provenance", () => {
   assert.deepEqual(
     Object.keys(review.PLUGIN_BRAND_ASSET_URLS).sort(),
     [...master.MASTER_CONNECTOR_IDS].sort(),

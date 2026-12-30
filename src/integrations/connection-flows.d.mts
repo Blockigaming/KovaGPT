@@ -24,6 +24,7 @@ export function calendlyUserUri(value: unknown): string;
 export const CONNECTION_FLOWS: Record<string, ConnectionFlow>;
 export function normalizeMicrosoftScope(scope: string): string;
 export function hasConnectionScopes(scopes: string[], required: string[]): boolean;
+export function isRetiredConnector(id: string): boolean;
 export function readablePluginOperations(id: string): string[];
 export function connectionAccounts<T extends ConnectedAccount>(accounts: T[], id: string): T[];
 export function canReadConnection(account: ConnectedAccount, id: string, now?: number): boolean;
