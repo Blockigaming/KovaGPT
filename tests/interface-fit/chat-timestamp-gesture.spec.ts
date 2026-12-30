@@ -1,7 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { coreFixture } from "../e2e/core-app-fixture";
 import { waitForKovaHydration } from "../e2e/hydration";
-import { revealContinueWorking } from "../e2e/current-ui";
 
 const sentAt = Date.UTC(2026, 10, 17, 15, 5);
 const replyAt = sentAt + 60_000;
@@ -71,14 +70,13 @@ for (const theme of ["light", "dark"] as const) {
     const transcript = page.locator("[data-chat-timestamp-transcript]");
     const reply = page.locator('[data-message-id="timestamp-reply"]');
     const composer = page.getByRole("textbox", { name: "Message KovaGPT" });
+    // The fixture seeds pending-active chatA before startup. The app restores
+    // that conversation asynchronously after hydration and account resolution.
+    // Wait for the actual message instead of guessing that the empty home is
+    // present while the transcript's lazy component is still mounting.
+    await expect(reply).toBeVisible({ timeout: 30_000 });
+    await expect(transcript).toBeVisible();
     await expect(composer).toBeEditable();
-    if (!(await reply.isVisible())) {
-      const recommendations = await revealContinueWorking(page);
-      await recommendations
-        .getByRole("button", { name: /^(?:Open chat )?Composer review chat(?:$| Updated\b)/ })
-        .click();
-    }
-    await expect(reply).toBeVisible();
     await expect(page.locator('[data-message-id="timestamp-prompt"] time')).toHaveAttribute(
       "datetime",
       new Date(sentAt).toISOString(),
