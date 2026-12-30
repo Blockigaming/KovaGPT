@@ -353,17 +353,12 @@
 .kw-actions > [role="status"] > [aria-hidden] {
   display: none;
 }
-@container connection (width < 346px) {
+@container connection (width < 245px) {
   .kw-actions > [role="status"] > :first-child {
     display: none;
   }
   .kw-actions > [role="status"] > [aria-hidden] {
     display: inline;
-  }
-}
-@container connection (width < 134px) {
-  .kw-actions > [role="status"] > [aria-hidden] > span {
-    display: none;
   }
 }
 .kw-dock .kw-actions button {

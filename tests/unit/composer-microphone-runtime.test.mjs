@@ -114,7 +114,6 @@ function fixture(initial = {}, initialAccount = { isLoaded: true, user: { id: "o
   };
   const modules = {
     // This harness mounts a standalone composer without a home workspace.
-    "./workspace/local": { localTask: () => false },
     "./workspace/store": { useDesk: () => [{ templates: [] }] },
     "./workspace/Dock": { Dock: () => null },
     "./ChatOutputTemplates": { ChatOutputTemplates: "ChatOutputTemplates" },

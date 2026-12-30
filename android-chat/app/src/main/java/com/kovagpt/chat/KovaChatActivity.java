@@ -348,52 +348,11 @@ public final class KovaChatActivity extends FragmentActivity {
         callback.onReceiveValue(safe == null || safe.length == 0 ? null : safe);
     }
 
-    private static native byte[] generateLocal(String file, byte[] request);
-    private final java.util.concurrent.atomic.AtomicBoolean drafting = new java.util.concurrent.atomic.AtomicBoolean();
-
-    private void runDraft(String id, String text, JavaScriptReplyProxy reply) {
-        if (!id.matches("[a-f0-9-]{36}") || !visible || locked) return;
-        if (text.length() > 24576 || !drafting.compareAndSet(false, true)) {
-            reply.postMessage(id + ":");
-            return;
-        }
-        new Thread(() -> {
-            String result = "";
-            try {
-                System.loadLibrary("kova_edge");
-                File file = new File(getNoBackupFilesDir(), "qwen-0f16e5eb.gguf");
-                if (file.length() != 1886997792L) {
-                    File temp = new File(getNoBackupFilesDir(), "qwen.partial");
-                    try (java.io.InputStream in = getAssets().open("qwen.gguf");
-                         java.io.OutputStream out = new java.io.FileOutputStream(temp)) {
-                        byte[] block = new byte[262144];
-                        int size;
-                        while ((size = in.read(block)) != -1) out.write(block, 0, size);
-                    }
-                    if (temp.length() != 1886997792L || !temp.renameTo(file)) throw new IOException();
-                }
-                byte[] bytes = generateLocal(file.getAbsolutePath(), text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                if (bytes != null) result = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
-            } catch (IOException | LinkageError | RuntimeException ignored) {
-                // Never forward a failed local request to a remote provider.
-            } finally {
-                drafting.set(false);
-            }
-            String response = id + ":" + result;
-            runOnUiThread(() -> {
-                if (!isDestroyed() && visible && !locked && KovaDestination.isTrusted(web.getUrl())) reply.postMessage(response);
-            });
-        }, "KovaLocal").start();
-    }
-
     private void handleMessage(String raw, JavaScriptReplyProxy reply) {
         if (raw == null || raw.length() > 40_000) return;
         try {
             JSONObject message = new JSONObject(raw);
             switch (message.optString("action")) {
-                case "local-draft":
-                    runDraft(message.optString("id"), message.optString("text"), reply);
-                    break;
                 case "android-voice-start":
                     String voiceId = message.optString("id");
                     if (visible && !locked && voiceServiceId == null

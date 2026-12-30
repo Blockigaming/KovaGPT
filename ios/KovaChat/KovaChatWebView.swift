@@ -32,7 +32,7 @@ struct KovaChatWebView: UIViewRepresentable {
             coordinator, contentWorld: .page, name: "kovaDictation"
         )
         if !coordinator.carPlay {
-            for name in ["kovaAppleSignIn", "kovaHostedOAuth", "kovaNotifications", "kovaStoreKit", "kovaEdge"] {
+            for name in ["kovaAppleSignIn", "kovaHostedOAuth", "kovaNotifications", "kovaStoreKit"] {
                 configuration.userContentController.addScriptMessageHandler(
                     coordinator, contentWorld: .page, name: name
                 )
@@ -91,7 +91,6 @@ struct KovaChatWebView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
-        web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaEdge", contentWorld: .page)
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaNative")
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaReadAloud", contentWorld: .page)
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaDictation", contentWorld: .page)
@@ -588,25 +587,6 @@ struct KovaChatWebView: UIViewRepresentable {
                   let body = message.body as? [String: Any],
                   let id = body["id"] as? String, UUID(uuidString: id) != nil else {
                 replyHandler(false, nil)
-                return
-            }
-            if message.name == "kovaEdge" {
-                guard !carPlay, unlocked, UIApplication.shared.applicationState == .active,
-                      let text = body["text"] as? String, text.utf8.count <= 24576,
-                      let path = Bundle.main.path(forResource: "qwen", ofType: "gguf") else {
-                    replyHandler(nil, "Local model unavailable")
-                    return
-                }
-                DispatchQueue.global(qos: .userInitiated).async {
-                    let output = kova_generate(path, text).map { String(cString: $0) }
-                    DispatchQueue.main.async { [weak self] in
-                        guard let self, self.unlocked, KovaDestination.isTrusted(self.web?.url), let output else {
-                            replyHandler(nil, "Local drafting failed")
-                            return
-                        }
-                        replyHandler(output, nil)
-                    }
-                }
                 return
             }
             if message.name == "kovaNotifications", !carPlay {

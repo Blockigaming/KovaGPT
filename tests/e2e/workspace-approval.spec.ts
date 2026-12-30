@@ -318,7 +318,7 @@ registerPickerPlans();
 
 for (const theme of ["light", "dark"] as const)
   test(
-    "first native draft works offline and syncs once on reconnect " + theme,
+    "no internet blocks generation and preserves the draft until explicit send " + theme,
     async ({ page, context, browserName }, info) => {
       await fixture(page, theme, true, true, "free", { accountHistory: true });
       const snapshot = (name: string) =>
@@ -328,6 +328,16 @@ for (const theme of ["light", "dark"] as const)
       const calls: string[] = [];
       let cloud = 0;
       const writes: string[][] = [];
+      // Older installed clients can still expose these bridges. Never invoke them.
+      await page.route("**/api/chat", (route) =>
+        route.fulfill({
+          contentType: "text/event-stream",
+          body:
+            "data: " +
+            JSON.stringify({ choices: [{ delta: { content: answer } }] }) +
+            "\n\ndata: [DONE]\n\n",
+        }),
+      );
       await page.exposeFunction("draftOnDevice", (text: string) => {
         calls.push(text);
         return answer;
@@ -394,7 +404,7 @@ for (const theme of ["light", "dark"] as const)
       );
       await page.waitForLoadState("networkidle");
       // Route handlers can fulfill requests even while Playwright is offline.
-      // Block assets and history explicitly until the first local reply is durable.
+      // Block assets and history explicitly until connectivity returns.
       let offline = true;
       await page.route("**/*", (route) =>
         offline ? route.abort("internetdisconnected") : route.fallback(),
@@ -407,7 +417,7 @@ for (const theme of ["light", "dark"] as const)
           .toBeGreaterThan(0);
       }
       const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
-      const hint = page.getByRole("status").filter({ hasText: /^Offline/ });
+      const hint = page.getByRole("status").filter({ hasText: /^No internet/ });
       const tools = page.getByRole("group", { name: "Chat tools", exact: true });
       const compare = tools.getByRole("button", { name: "Compare", exact: true });
       const checkStatus = async (message: string) => {
@@ -442,7 +452,7 @@ for (const theme of ["light", "dark"] as const)
             lines: box.height / parseFloat(getComputedStyle(status).lineHeight),
           };
         });
-        expect(geometry.text).toMatch(/^Offline/);
+        expect(geometry.text).toMatch(/^No internet/);
         expect(geometry.overflow).toBeLessThanOrEqual(1);
         expect(Math.abs(geometry.rightGap)).toBeLessThanOrEqual(1);
         expect(geometry.gap).toBeGreaterThanOrEqual(3);
@@ -450,32 +460,46 @@ for (const theme of ["light", "dark"] as const)
         expect(geometry.lines).toBeCloseTo(1, 1);
       };
       await input.fill("Find the latest headlines.");
-      const required = "Offline. Your draft is preserved. Reconnect to send.";
+      const required = "No internet connection";
       await checkStatus(required);
       await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeDisabled();
       await snapshot("33b-connection-required");
-      await input.fill(prompt);
-      await checkStatus("Offline · Runs on this device");
       const send = page.getByRole("button", { name: "Send message", exact: true });
-      await expect(send).toHaveAttribute("title", "Use on-device model");
-      await snapshot("34-offline-draft");
-      await send.click();
-      await expect(page.locator(".kw-turn").last()).toContainText("On device");
-      await expect(page.locator(".kw-turn").last()).toContainText(answer);
-      await waitForCommittedChat(page, answer);
+      for (const draft of [
+        "Summarize this text: A short report.",
+        "Check the syntax of x = 2",
+        prompt,
+      ]) {
+        await input.fill(draft);
+        await checkStatus(required);
+        await expect(send).toBeDisabled();
+        await expect(send).toHaveAttribute("title", required);
+        await input.press("Enter");
+        // Enter inserts a line break on touch layouts. It must never submit offline.
+        expect([draft, draft + "\n"]).toContain(await input.inputValue());
+        await input.fill(draft);
+        await expect(page.locator(".kw-turn")).toHaveCount(2);
+      }
+      await snapshot("34-no-internet-draft");
       expect(writes).toHaveLength(0);
-      await checkStatus("Offline · Saved chats sync when you reconnect");
-      await snapshot("35-on-device");
+      expect(calls).toHaveLength(0);
+      expect(cloud).toBe(0);
       offline = false;
       await context.setOffline(false);
+      await expect(hint).toHaveCount(0);
+      await expect(input).toHaveValue(prompt);
+      await expect(send).toBeEnabled();
+      expect(cloud).toBe(0);
+      await snapshot("35-reconnected-draft");
+      await send.click();
+      await expect(page.locator(".kw-turn").last()).toContainText(answer);
       await expect.poll(() => writes.at(-1)?.at(-1), { timeout: 30000 }).toContain(answer);
       await waitForCommittedChat(page, answer, undefined, "synced");
       await expect(hint).toHaveCount(0);
       await snapshot("36-reconnected");
       expect(writes).toHaveLength(1);
       expect(writes[0].at(-2)).toBe(prompt);
-      expect(calls).toHaveLength(1);
-      expect(calls[0]).toContain(prompt);
-      expect(cloud).toBe(0);
+      expect(calls).toHaveLength(0);
+      expect(cloud).toBe(1);
     },
   );

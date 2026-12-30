@@ -1,16 +1,9 @@
-import { app, BrowserWindow, dialog, Menu, session, shell, protocol } from "electron";
+import { app, BrowserWindow, dialog, Menu, session, shell, globalShortcut } from "electron";
 import { join } from "node:path";
 import { KOVA_URL, isKovaUrl, isOpenAppLink, externalUrl, WEB_PREFERENCES } from "./policy.mjs";
 
 // The remote page gets no preload, IPC bridge, filesystem, shell, or Node access.
 app.enableSandbox();
-if (typeof protocol !== "undefined")
-  protocol.registerSchemesAsPrivileged([
-    {
-      scheme: "kova-edge",
-      privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
-    },
-  ]);
 app.setName("KovaGPT");
 let mainWindow = null;
 let ready = false;
@@ -146,9 +139,9 @@ else {
       );
     });
     const shortcut =
-      typeof protocol === "undefined"
+      typeof globalShortcut === "undefined"
         ? null
-        : (await import("./edge.mjs")).startEdge(appSession, () => mainWindow);
+        : (await import("./edge.mjs")).startPalette(openApp);
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
         ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),

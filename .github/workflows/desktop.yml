@@ -1,7 +1,7 @@
 name: Desktop app preview
 on:
   pull_request:
-    paths: ["desktop/**", "native/edge/**", ".github/workflows/desktop.yml"]
+    paths: ["desktop/**", "src/components/ChatInput.tsx", ".github/workflows/desktop.yml"]
   workflow_dispatch:
 permissions:
   contents: read

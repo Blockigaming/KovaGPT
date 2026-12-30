@@ -220,17 +220,7 @@
 			isa = PBXBuildFile;
 			fileRef = CA0000000000000000000008;
 		};
-		CA0000000000000000000EDA = {
-            isa = PBXShellScriptBuildPhase;
-            buildActionMask = 2147483647;
-            files = ();
-            name = "Build local drafting engine";
-            outputPaths = ("$(BUILT_PRODUCTS_DIR)/libKovaEdge.a", "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/qwen.gguf");
-            runOnlyForDeploymentPostprocessing = 0;
-            shellPath = /bin/bash;
-            shellScript = "/bin/bash \"$SRCROOT/../native/edge/ios.sh\"";
-        };
-        CA000000000000000000001D = {
+		CA000000000000000000001D = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (CA000000000000000000001C, CA00000000000000000000F9);
@@ -247,8 +237,6 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = KovaChat/Info.plist;
-                SWIFT_OBJC_BRIDGING_HEADER = "KovaChat/Edge.h";
-                OTHER_LDFLAGS = "$(inherited) -lKovaEdge -lc++ -framework Metal -framework MetalKit -framework Accelerate";
 				CODE_SIGN_ENTITLEMENTS = "$(KOVA_APP_ENTITLEMENTS)";
 				KOVA_APP_ENTITLEMENTS = KovaChat/KovaChat.entitlements;
 				KOVA_APNS_ENVIRONMENT = development;
@@ -271,8 +259,6 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = KovaChat/Info.plist;
-                SWIFT_OBJC_BRIDGING_HEADER = "KovaChat/Edge.h";
-                OTHER_LDFLAGS = "$(inherited) -lKovaEdge -lc++ -framework Metal -framework MetalKit -framework Accelerate";
 				CODE_SIGN_ENTITLEMENTS = "$(KOVA_APP_ENTITLEMENTS)";
 				KOVA_APP_ENTITLEMENTS = KovaChat/KovaChat.entitlements;
 				KOVA_APNS_ENVIRONMENT = production;
@@ -298,7 +284,7 @@
 			dependencies = (CA0000000000000000000013);
 			productReference = CA000000000000000000000A;
 			productType = "com.apple.product-type.application";
-			buildPhases = (CA0000000000000000000EDA, CA000000000000000000001A, CA000000000000000000001B, CA000000000000000000001D, CA0000000000000000000015);
+			buildPhases = (CA000000000000000000001A, CA000000000000000000001B, CA000000000000000000001D, CA0000000000000000000015);
 			buildConfigurationList = CA0000000000000000000020;
 		};
 		CA0000000000000000000021 = {

@@ -10,7 +10,10 @@ import {
   validAgent,
 } from "../../src/components/workspace/model.ts";
 import { normalizeChatPayload } from "../../src/lib/chat-ingress.server.mjs";
-import { createChatHistoryPayload } from "../../src/lib/chat-summary-snapshot.mjs";
+import {
+  createChatHistoryPayload,
+  fetchForPrincipal,
+} from "../../src/lib/chat-summary-snapshot.mjs";
 test("compound tag filters honor precedence, parentheses and invalid input", () => {
   const match = filterTags("tag:Python AND NOT (tag:draft OR tag:archived)");
   assert.ok(match([{ name: "python" }]));
@@ -125,5 +128,32 @@ test("legacy chat tags resolve to one label without changing another account", a
   } finally {
     delete globalThis.window;
     delete globalThis.localStorage;
+  }
+});
+
+test("offline chat rejects before session lookup or generation, even on a legacy client", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { onLine: false, userAgent: "KovaGPTDesktop/0.1.0" },
+  });
+  try {
+    for (const owner of [null, "member"]) {
+      await assert.rejects(
+        fetchForPrincipal(
+          owner,
+          "/api/chat",
+          {
+            method: "POST",
+            body: JSON.stringify({ messages: [{ role: "user", content: "Draft a note" }] }),
+          },
+          { fetchImpl: () => assert.fail("Offline transport reached the network") },
+        ),
+        /No internet connection/,
+      );
+    }
+  } finally {
+    if (original) Object.defineProperty(globalThis, "navigator", original);
+    else delete globalThis.navigator;
   }
 });

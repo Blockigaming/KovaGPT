@@ -156,7 +156,7 @@ test("actual service worker caches only public offline content and bounded share
     }),
   ).toBe(400);
   await page.goto(`${origin}/simulated-network-failure`);
-  await expect(page.getByRole("heading", { name: "Connect to open KovaGPT" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No internet connection" })).toBeVisible();
   expect(await page.content()).not.toContain("Private shared note");
 });
 test("device binding is erased on privacy clear and a stale account cannot reinstate it", async ({

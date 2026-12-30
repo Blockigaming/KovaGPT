@@ -2,47 +2,18 @@ import {
   app,
   BrowserWindow,
   dialog,
+  clipboard,
   globalShortcut,
   ipcMain,
   screen,
   systemPreferences,
 } from "electron";
-import { spawn, execFile } from "node:child_process";
+import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 const here = fileURLToPath(new URL("./", import.meta.url));
-const nativeDir = join(process.resourcesPath, "edge");
 const run = promisify(execFile);
-let generating = false;
-async function infer(text) {
-  if (generating || typeof text !== "string" || !text.trim() || Buffer.byteLength(text) > 24576)
-    throw Error("Input unavailable");
-  generating = true;
-  try {
-    return await new Promise((resolve, reject) => {
-      const child = spawn(
-        join(nativeDir, process.platform === "win32" ? "kova_edge.exe" : "kova_edge"),
-        [join(nativeDir, "qwen.gguf")],
-        { windowsHide: true, timeout: 180000, stdio: ["pipe", "pipe", "ignore"] },
-      );
-      let result = "";
-      child.stdout.setEncoding("utf8");
-      child.stdout.on("data", (chunk) => {
-        result += chunk;
-        if (result.length > 262144) child.kill();
-      });
-      child.on("error", reject);
-      child.stdin.on("error", reject);
-      child.on("close", (status) =>
-        status === 0 && result.trim() ? resolve(result) : reject(Error("Local generation failed")),
-      );
-      child.stdin.end(text);
-    });
-  } finally {
-    generating = false;
-  }
-}
 async function selection() {
   const options = { timeout: 4000, maxBuffer: 65536, windowsHide: true };
   if (process.platform === "darwin") {
@@ -75,25 +46,7 @@ end tell`;
   }
   return "";
 }
-export function startEdge(session, current) {
-  const headers = {
-    "Access-Control-Allow-Origin": "https://kovagpt.com",
-    "Cache-Control": "no-store",
-  };
-  session.protocol.handle("kova-edge", async (request) => {
-    if (
-      request.url !== "kova-edge://model/generate" ||
-      request.method !== "POST" ||
-      request.headers.get("origin") !== "https://kovagpt.com" ||
-      !current()?.isFocused()
-    )
-      return new Response(null, { status: 403 });
-    try {
-      return new Response(await infer(await request.text()), { headers });
-    } catch {
-      return new Response(null, { status: 503, headers });
-    }
-  });
+export function startPalette(openApp) {
   let palette,
     enabled = false;
   const hotkey = "CommandOrControl+Shift+Space";
@@ -140,7 +93,11 @@ export function startEdge(session, current) {
       event.senderFrame !== palette?.webContents.mainFrame
     )
       return "";
-    return infer(text);
+    if (typeof text !== "string" || !text.trim() || text.length > 8500) return false;
+    clipboard.writeText(text);
+    palette.close();
+    openApp();
+    return true;
   });
   app.once("will-quit", () => globalShortcut.unregister(hotkey));
   return {
@@ -158,7 +115,7 @@ export function startEdge(session, current) {
         type: "question",
         message: "Use selected text with KovaGPT?",
         detail:
-          "Press Ctrl or Command + Shift + Space to read selected text in the focused app on Windows or Mac. The palette uses the on-device model. No background reading. Avoid sensitive selections.",
+          "Press Ctrl or Command + Shift + Space to read selected text in the focused app on Windows or Mac. Copy a prompt and paste it into chat to review before sending. No background reading. Avoid sensitive selections.",
         buttons: ["Cancel", "Enable shortcut"],
         cancelId: 0,
         defaultId: 0,

@@ -32,7 +32,6 @@ const captureUpgrade = (factory) => (type, props, key) => {
 };
 const closedSurfaces = {
   // This harness mounts a standalone composer without a home workspace.
-  "./workspace/local": { localTask: () => false },
   "./workspace/store": { useDesk: () => [{ templates: [] }] },
   "./workspace/Dock": { Dock: () => null },
   "@/lib/observe-element-width": { observeElementWidth() {} },

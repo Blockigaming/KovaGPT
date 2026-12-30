@@ -442,20 +442,11 @@ export async function fetchForPrincipal(principal, input, init = {}, dependencie
   const signal = init.signal ?? request?.signal ?? dependencies.signal;
   signal?.throwIfAborted();
   if (
-    principal &&
-    raw === "/api/chat" &&
-    typeof init.body === "string" &&
-    typeof window !== "undefined" &&
+    target.pathname === "/api/chat" &&
     typeof navigator !== "undefined" &&
-    (/KovaGPTDesktop\//u.test(navigator.userAgent) ||
-      window.kovaNative ||
-      window.webkit?.messageHandlers?.kovaEdge)
-  ) {
-    const { localReply } = await import("../components/workspace/local.ts");
-    const response = await localReply(init.body, signal);
-    if (response) return response;
-    if (!navigator.onLine) throw Error("This request needs a connection.");
-  }
+    navigator.onLine === false
+  )
+    throw new Error("No internet connection");
   const headers = new Headers(init.headers ?? request?.headers);
   headers.delete("Authorization");
   headers.delete("X-Kova-Owner");

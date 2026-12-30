@@ -222,7 +222,7 @@ async function navigate(request, url) {
   }
   // A synthetic response keeps the cache entry's URL out of Safari's navigation
   // history. Alternate the retry URL so even repeated taps initiate a new load.
-  let html = '<h1>Connect to open KovaGPT</h1><a href="/?kova-retry=1">Try again</a>';
+  let html = '<h1>No internet connection</h1><a href="/?kova-retry=1">Try again</a>';
   try {
     const cached = await caches.match("/offline.html", { cacheName: OFFLINE_CACHE });
     if (cached) html = await cached.text();

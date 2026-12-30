@@ -1967,6 +1967,8 @@ function KovaGPT() {
             : []
           : pluginContexts;
       if (voiceRequest?.signal.aborted) return;
+      // Retry, suggested prompts and shortcuts also enter here, outside the composer.
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       if (!isSignedIn) {
         if (isLoaded) openSignIn();
         return;

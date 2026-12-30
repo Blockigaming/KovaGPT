@@ -8,13 +8,22 @@ ipcRenderer.once("selected", (_, text) => {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") window.close();
   });
+  function showConnection() {
+    status.textContent = navigator.onLine
+      ? "Choose an action to copy the prompt and open chat."
+      : "No internet connection";
+    document.querySelectorAll("form button").forEach((b) => (b.disabled = !navigator.onLine));
+  }
+  window.addEventListener("online", showConnection);
+  window.addEventListener("offline", showConnection);
+  showConnection();
   document.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     const action = e.submitter?.textContent ?? "Rewrite";
-    if (!input.value.trim()) return;
+    if (!navigator.onLine || !input.value.trim()) return;
     const buttons = document.querySelectorAll("form button");
     buttons.forEach((b) => (b.disabled = true));
-    status.textContent = "Working on this device…";
+    status.textContent = "Copying prompt…";
     try {
       const result = await ipcRenderer.invoke(
         "kova-quick",
@@ -23,11 +32,8 @@ ipcRenderer.once("selected", (_, text) => {
           input.value,
       );
       if (!result) throw Error();
-      input.value = result;
-      input.select();
-      status.textContent = "Ready to copy";
     } catch {
-      status.textContent = "Could not run locally. Check the model or shorten the text.";
+      status.textContent = "Could not copy prompt.";
     } finally {
       buttons.forEach((b) => (b.disabled = false));
     }

@@ -1,4 +1,3 @@
-import { localTask, supportsLocalTasks } from "./workspace/local";
 import { Dock, type Workspace, type DockActions } from "./workspace/Dock";
 import { useDesk } from "./workspace/store";
 import { observeElementWidth } from "@/lib/observe-element-width";
@@ -650,53 +649,14 @@ export function ChatInput({
     getOnlineStatusSnapshot,
     getServerOnlineStatusSnapshot,
   );
-  const nativeComposer = Boolean(workspace?.owner && supportsLocalTasks());
-  useEffect(() => {
-    if (!nativeComposer) return;
-    // The first send builds the request profile before choosing a transport.
-    // Preload the request profile and reply controls while the native chat is connected.
-    void Promise.all([
-      import("@/lib/chat-summary-snapshot.mjs"),
-      import("./PersonalitySliders"),
-      import("./workspace/ConversationTools"),
-    ]).catch(() => undefined);
-  }, [nativeComposer]);
-  const localEligible = Boolean(
-    workspace && !attachments.length && !selectedTool && localTask(value),
-  );
-  const offlineHint = localEligible
-    ? "Offline · Runs on this device"
-    : nativeComposer && !value.trim() && !attachments.length && !selectedTool
-      ? workspace?.temporary
-        ? "Offline · Temporary chat"
-        : "Offline · Saved chats sync when you reconnect"
-      : null;
   const [localVoiceMode, setLocalVoiceMode] = useState<"dictate" | "voice" | null>(null);
   const activeVoiceMode = voiceMode === undefined ? localVoiceMode : voiceMode;
   const showWorkspaceTools = workspace && !activeVoiceMode;
-  const offlineMessage = offlineHint ?? "Offline. Your draft is preserved. Reconnect to send.";
+  const offlineMessage = "No internet connection";
   const offlineStatus = !online && (
-    <p
-      role="status"
-      className={offlineHint ? "spec400-composer-hint" : "spec400-connection-status"}
-      title={offlineMessage}
-      aria-label={offlineMessage}
-    >
+    <p role="status" className="spec400-connection-status" aria-label={offlineMessage}>
       <span>{offlineMessage}</span>
-      {showWorkspaceTools && (
-        <span aria-hidden="true">
-          Offline
-          <span>
-            {localEligible
-              ? " · On device"
-              : !offlineHint
-                ? " · Reconnect"
-                : workspace.temporary
-                  ? " · Temporary"
-                  : " · Syncs later"}
-          </span>
-        </span>
-      )}
+      {showWorkspaceTools && <span aria-hidden="true">No internet</span>}
     </p>
   );
   const voiceMountedRef = useRef(true);
@@ -1085,7 +1045,7 @@ export function ChatInput({
     messageCount !== undefined && conversationLimitReached(userTier, messageCount);
   const triggerSubmit = () => {
     if (disabled || submittingRef.current || isStreaming || pasteOffer) return;
-    if (!online && !localEligible) return;
+    if (!online) return;
     if (!value.trim() && !validAttachmentInstruction) return;
     if (conversationFull) return;
     if (
@@ -2178,7 +2138,7 @@ export function ChatInput({
     !conversationFull &&
     !pasteOffer &&
     !disabled &&
-    (online || localEligible) &&
+    online &&
     Boolean(value.trim() || validAttachmentInstruction) &&
     !blockedAttachmentMessage;
 
@@ -3032,9 +2992,7 @@ export function ChatInput({
                         (conversationFull
                           ? conversationLimitMessage(userTier)
                           : !online
-                            ? localEligible
-                              ? "Use on-device model"
-                              : "Reconnect to send"
+                            ? offlineMessage
                             : "Send message"))
                   }
                 >

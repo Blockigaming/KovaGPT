@@ -123,7 +123,7 @@ test("shared composer protects input, attachments, IME submission, and upload an
     /previewAttachment\?\.status === "failed"[\s\S]*?removeAttachment\(index\)[\s\S]*?fileRef\.current\?\.click\(\)[\s\S]*?Choose file again/,
   );
   assert.match(input, /sendOnEnter/);
-  assert.match(input, /Reconnect to send/);
+  assert.match(input, /No internet connection/);
   assert.match(input, /useSyncExternalStore/);
   assert.match(input, /const getOnlineStatusSnapshot = \(\) => navigator\.onLine !== false/);
   assert.match(input, /const getServerOnlineStatusSnapshot = \(\) => true/);
