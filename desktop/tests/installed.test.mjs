@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { installedResolver, isInstalledName, resolveInstalled } from "../computer/installed.mjs";
+import {
+  installedResolver,
+  isInstalledName,
+  resolveInstalled,
+  verifyMacBundle,
+} from "../computer/installed.mjs";
 
 const mac = {
   label: "Visual Studio Code",
@@ -137,6 +142,65 @@ test("macOS refuses renamed built-ins and interpreter bundles", async () => {
     "com.apple.ScriptEditor2",
   ])
     await assert.rejects(fixture({ ...mac, id }).resolve("darwin", mac.label));
+});
+const metadata = {
+  code: 1,
+  stderr:
+    mac.path +
+    ": resource fork, Finder information, or similar detritus not allowed\nIn subcomponent: framework\n",
+};
+test("Finder metadata requires a valid nested signature and macOS assessment", async () => {
+  const calls = [];
+  const signal = new AbortController().signal;
+  await verifyMacBundle(mac.path, signal, async (program, args, options) => {
+    assert.equal(options.signal, signal);
+    calls.push([program, ...args]);
+    if (calls.length === 1) throw metadata;
+  });
+  const verify = ["--verify", "--all-architectures", "-R=anchor apple generic", mac.path];
+  assert.deepEqual(calls, [
+    ["/usr/bin/codesign", "--strict", ...verify],
+    ["/usr/bin/codesign", "--deep", ...verify],
+    ["/usr/sbin/spctl", "--assess", "--type", "execute", mac.path],
+  ]);
+  for (const failAt of [2, 3]) {
+    let count = 0;
+    await assert.rejects(
+      verifyMacBundle(mac.path, signal, async () => {
+        if (++count === 1) throw metadata;
+        if (count === failAt) throw Error("Denied");
+      }),
+      /Denied/,
+    );
+    assert.equal(count, failAt);
+  }
+});
+test("macOS rejects invalid seals, unsigned code, timeouts and cancellation immediately", async () => {
+  for (const error of [
+    { code: 1, stderr: mac.path + ": a sealed resource is missing or invalid" },
+    { code: 1, stderr: mac.path + ": code object is not signed at all" },
+    { ...metadata, code: 2 },
+    { ...metadata, killed: true },
+    { ...metadata, stderr: "Another app" + metadata.stderr },
+  ]) {
+    let calls = 0;
+    await assert.rejects(
+      verifyMacBundle(mac.path, undefined, async () => {
+        calls++;
+        throw error;
+      }),
+      (e) => e === error,
+    );
+    assert.equal(calls, 1);
+  }
+  const stop = new AbortController();
+  await assert.rejects(
+    verifyMacBundle(mac.path, stop.signal, async () => {
+      stop.abort();
+      throw metadata;
+    }),
+    { name: "AbortError" },
+  );
 });
 test("Windows checks package identity, binary and original file metadata", async () => {
   for (const change of [

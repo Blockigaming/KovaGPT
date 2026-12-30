@@ -157,6 +157,9 @@ const windowsQuery = String.raw`
 $ErrorActionPreference = 'Stop'
 $WarningPreference = 'SilentlyContinue'
 $ProgressPreference = 'SilentlyContinue'
+# This process is Windows PowerShell, even when Electron was started by pwsh.
+# Resolve Windows' own desktop modules before any discovery or signature check.
+$env:PSModulePath = $PSHOME + '\Modules'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 function Exact([string]$text) {
   return $text -and $text.Normalize().ToLowerInvariant() -ceq $env:KOVA_APP_NAME
@@ -229,8 +232,9 @@ if ($packaged) {
     $label = $found[$path]
     $id = 'AppPaths.' + [IO.Path]::GetFileName($path)
   }
-  $signature = Get-AuthenticodeSignature -LiteralPath $path
-  if ($signature.Status -ne 'Valid') { throw 'Unverified app' }
+  Import-Module ($PSHOME + '\Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1') -ErrorAction Stop
+  $signature = Microsoft.PowerShell.Security\Get-AuthenticodeSignature -LiteralPath $path
+  if ($signature.Status -ne 'Valid' -or !$signature.SignerCertificate) { throw 'Unverified app' }
   $publisher = $signature.SignerCertificate.Thumbprint
 }
 if ($path -notmatch '^[a-z]:\\[^:]+\.exe$') { throw 'Invalid executable' }
@@ -266,6 +270,29 @@ async function discover(platform, name, signal) {
   return JSON.parse(stdout.trim());
 }
 
+// Some installed applications acquire Finder attributes after signing. Never
+// delete attributes or alter the bundle. Only this specific diagnostic can use
+// the installed-app checks. Both the full signature and Gatekeeper must pass.
+export async function verifyMacBundle(path, signal, check = run) {
+  const options = { signal, timeout: 20000, env: { ...process.env, LC_ALL: "C" } };
+  const args = ["--verify", "--all-architectures", "-R=anchor apple generic", path];
+  try {
+    await check("/usr/bin/codesign", ["--strict", ...args], options);
+  } catch (error) {
+    signal?.throwIfAborted();
+    const diagnostic = String(error.stderr || "").split(/\r?\n/, 1)[0];
+    if (
+      error.killed ||
+      error.code !== 1 ||
+      diagnostic !== path + ": resource fork, Finder information, or similar detritus not allowed"
+    )
+      throw error;
+    await check("/usr/bin/codesign", ["--deep", ...args], options);
+    signal?.throwIfAborted();
+    await check("/usr/sbin/spctl", ["--assess", "--type", "execute", path], options);
+  }
+}
+
 async function fingerprint(platform, row, signal) {
   const mac = platform === "darwin";
   const file = mac ? posix.join(row.path, "Contents/MacOS", row.binary) : row.path;
@@ -286,10 +313,7 @@ async function fingerprint(platform, row, signal) {
     } finally {
       await handle.close();
     }
-    await run("/usr/bin/codesign", ["--verify", "--strict", "-R=anchor apple generic", row.path], {
-      signal,
-      timeout: 15000,
-    });
+    await verifyMacBundle(row.path, signal);
   }
   const st = await stat(file, { bigint: true });
   if (!st.isFile()) throw Error("Unsupported target");

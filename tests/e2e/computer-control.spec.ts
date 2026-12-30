@@ -114,7 +114,7 @@ test("App previews keep requests readable, including Calculator and custom app n
     await expect(demo.getByText("Open " + title + "?", { exact: true })).toBeVisible();
     await demo.getByText("Don’t allow", { exact: true }).click();
     await expect(demo.getByText("Launch declined")).toBeVisible();
-    await demo.getByText("Try another").click();
+    await demo.getByRole("button", { name: "Try another", exact: true }).click();
   }
   for (const icon of await page.locator(".arc button").all()) {
     await icon.click();
@@ -124,7 +124,7 @@ test("App previews keep requests readable, including Calculator and custom app n
   await demo.getByText("Allow once").click();
   await expect(demo.getByText("Launch approved")).toBeVisible();
   await expect(demo.locator("a[href^='kovagpt:'],[data-kova-computer-task]")).toHaveCount(0);
-  await demo.getByText("Try another").click();
+  await demo.getByRole("button", { name: "Try another", exact: true }).click();
   for (const invalid of ["https://example.com", "/usr/bin/example", "App --option"]) {
     await app.fill(invalid);
     await expect(submit).toBeDisabled();
