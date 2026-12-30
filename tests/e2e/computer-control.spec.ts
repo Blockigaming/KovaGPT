@@ -105,8 +105,45 @@ test("Calculator leaves the chat request readable when the laptop demo finishes"
   }
   await expect(demo).toBeVisible();
   const request = await demo.locator(".cc-request").boundingBox();
+  const draft = await demo.locator(".cc-doc").boundingBox();
+  expect(draft).toBeTruthy();
+  expect(request!.x + request!.width).toBeLessThan(draft!.x);
+  await page.getByRole("button", { name: "Open Calculator", exact: true }).click();
+  const appRequest = await demo.locator(".cc-request").boundingBox();
   const calculator = await demo.locator(".cc-calc").boundingBox();
   expect(request).toBeTruthy();
   expect(calculator).toBeTruthy();
-  expect(request!.x + request!.width).toBeLessThan(calculator!.x);
+  expect(appRequest!.x + appRequest!.width).toBeLessThan(calculator!.x);
+});
+test("Computer Control examples separate approvals and keep completed changes after stopping", async ({
+  page,
+}) => {
+  await page.goto("/computer-control");
+  const area = page.locator("#cc-examples");
+  const press = (name: string) => area.getByRole("button", { name, exact: true }).click();
+  await press("Windows");
+  for (const [name, count, expected] of [
+    ["Plan a trip", 1, "Notepad"],
+    ["Prepare a form", 3, "Ready for review"],
+    ["Read a report", 1, "Page 2 of 4"],
+    ["Find a detail", 0, "10:30 AM"],
+    ["Open apps", 2, "Notepad · Open"],
+  ] as const) {
+    await press(name);
+    await press("Continue");
+    for (let i = 0; i < count; i++) await press("Allow once");
+    await expect(area.locator(".cc-sheet")).toContainText(expected);
+    await expect(area.getByText("Result", { exact: true })).toBeVisible();
+    await press("Replay example");
+  }
+  await press("Mac");
+  await expect(area.locator(".cc-sheet")).toContainText("Finder");
+  await press("Prepare a form");
+  await press("Continue");
+  await press("Allow once");
+  await press("Don’t allow");
+  await expect(area.locator(".cc-sheet")).toContainText("Weekly update");
+  await expect(area.locator(".cc-sheet")).toContainText("☐ Wrap");
+  await expect(area.getByText("Stopped", { exact: true })).toBeVisible();
+  await expect(area.locator("a[href^='kovagpt:'],[data-kova-computer-task]")).toHaveCount(0);
 });

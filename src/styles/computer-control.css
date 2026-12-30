@@ -678,3 +678,334 @@
     border: 1px solid ButtonText;
   }
 }
+.cc-product .cc-doc {
+  position: absolute;
+  top: 16%;
+  right: 5%;
+  width: 30%;
+  padding: 1.25em;
+  text-align: left;
+  font-size: 1.61cqw;
+  line-height: 1.65;
+  letter-spacing: -0.015em;
+  color: #25272c;
+  background: #fffdf9;
+  border-radius: 1.35cqw;
+  box-shadow: 0 1em 3em #050d3440;
+  animation: cc-launch 12s infinite;
+}
+.cc-doc small,
+.cc-agenda small {
+  display: block;
+  border-bottom: 1px solid #ddd;
+  color: #62646a;
+  padding-bottom: 0.65em;
+  font-size: 0.8em;
+}
+.cc-doc b,
+.cc-agenda b {
+  display: block;
+  line-height: 1.2;
+  font-size: 1.18em;
+  margin: 1em 0 0.65em;
+}
+.cc-agenda {
+  padding: 1.4em 2em 1.8em;
+  background: #fffdf9;
+  color: #25272c;
+  border: 1px solid #dfdfdf;
+  border-radius: 0.8em;
+  box-shadow: 0 12px 36px #0001;
+  font-size: clamp(0.9rem, 2vh, 1.45rem);
+  line-height: 1.65;
+}
+.cc-approval small {
+  max-width: 24em;
+  font-size: 0.72em;
+  line-height: 1.45;
+  color: var(--cc-muted);
+  text-align: center;
+  text-wrap: balance;
+}
+.computer-guide .cc-approval {
+  max-width: 86%;
+  gap: 0.7em;
+}
+.cc-detail {
+  margin: auto;
+  max-width: 77rem;
+  padding: clamp(4rem, 8vw, 8rem) clamp(1.15rem, 5vw, 4rem);
+  color: var(--cc-ink);
+}
+.computer-guide .cc-detail h2 {
+  font-size: clamp(2.2rem, 4.9vw, 4.5rem);
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+  margin: 0 auto 1.25rem;
+  text-align: center;
+  font-weight: 550;
+}
+.computer-guide .cc-detail p {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--cc-muted);
+  text-wrap: pretty;
+}
+.computer-guide .cc-detail > p {
+  max-width: 35rem;
+  text-align: center;
+  margin: 0 auto;
+  font-size: 1.1rem;
+}
+.cc-picks,
+.cc-choices {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.cc-picks {
+  margin: 2rem auto;
+}
+.cc-hero .cc-picks {
+  margin: 2.1rem 0 0;
+  isolation: isolate;
+}
+.computer-guide .cc-picks button,
+.computer-guide .cc-choices button,
+.computer-guide .cc-text {
+  cursor: pointer;
+  min-height: 44px;
+  border-radius: 3rem;
+  font-size: 0.93rem;
+  font-weight: 550;
+  background: var(--cc-soft);
+  padding: 0.62em 1.15em;
+  color: var(--cc-ink);
+}
+.computer-guide .cc-picks button[aria-pressed="true"],
+.computer-guide .cc-choices button:first-child {
+  background: var(--cc-ink);
+  color: var(--cc-paper);
+}
+.cc-picks button:hover,
+.cc-choices button:hover {
+  box-shadow: 0 0 0 1px var(--cc-muted);
+}
+.cc-work {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  border-radius: 2rem;
+  background: var(--cc-soft);
+}
+.cc-task,
+.cc-visual {
+  min-width: 0;
+  padding: clamp(1.4rem, 4vw, 3.25rem);
+}
+.computer-guide .cc-task h3 {
+  font-size: clamp(1.7rem, 3.2vw, 2.7rem);
+  font-weight: 550;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  margin: 0 0 1.6rem;
+}
+.cc-task blockquote {
+  font-size: 1.08rem;
+  line-height: 1.5;
+  padding: 1rem 1.25rem;
+  background: var(--cc-paper);
+  border-radius: 1.25rem;
+  margin: 0;
+}
+.computer-guide .cc-text {
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  padding: 0.4rem 0.1rem;
+}
+.cc-decision {
+  margin: 1.4rem 0;
+}
+.cc-decision strong {
+  display: block;
+  margin-bottom: 0.4rem;
+}
+.cc-choices {
+  justify-content: flex-start;
+}
+.cc-choices button + button {
+  border: 1px solid var(--cc-line);
+}
+.cc-visual {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 90% 0%, #d1f1ff, transparent 63%),
+    linear-gradient(145deg, #5c8ded, #18388d 70%, #091843);
+}
+.dark .cc-visual {
+  background:
+    radial-gradient(ellipse at 90% 0%, #5878bf, transparent 65%),
+    linear-gradient(140deg, #0a1a38, #153286 66%, #090d21);
+}
+.cc-sheet {
+  width: min(100%, 21rem);
+  padding: 1.6rem;
+  border-radius: 1.2rem;
+  box-shadow: 0 1rem 3rem #060b3040;
+  background: var(--cc-paper);
+  line-height: 1.6;
+  animation: cc-sheet-in 0.42s ease-out;
+}
+@keyframes cc-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.8rem);
+  }
+}
+.cc-sheet small,
+.cc-sheet em {
+  display: block;
+  font-style: normal;
+  color: var(--cc-muted);
+  font-size: 0.85rem;
+}
+.cc-sheet em {
+  border-top: 1px solid var(--cc-line);
+  padding-top: 1rem;
+  margin-top: 1.4rem;
+}
+.cc-sheet h4 {
+  font-size: 1.5rem;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  margin: 1rem 0;
+}
+.cc-sheet b {
+  display: block;
+  margin-top: 0.9rem;
+}
+.cc-field,
+.cc-highlight {
+  padding: 0.7rem 1rem;
+  background: var(--cc-soft);
+  border-radius: 0.7rem;
+  margin-top: 0.7rem;
+}
+.cc-highlight {
+  outline: 2px solid #4285ed;
+}
+.cc-highlight b {
+  margin-top: 0;
+}
+.cc-lines {
+  margin-top: 1rem;
+  height: 5rem;
+  background: repeating-linear-gradient(var(--cc-line) 0 3px, transparent 3px 17px);
+}
+.cc-platform {
+  margin-top: 2rem;
+  text-align: center;
+}
+.cc-platform .cc-picks {
+  margin: 0 auto 0.9rem;
+}
+.cc-faq {
+  max-width: 59rem;
+  padding-top: 2rem;
+}
+.computer-guide .cc-faq h2 {
+  margin-bottom: 2.5rem;
+}
+.cc-faq details {
+  border-bottom: 1px solid var(--cc-line);
+}
+.cc-faq summary {
+  cursor: pointer;
+  font-size: clamp(1.04rem, 1.7vw, 1.27rem);
+  font-weight: 550;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.4rem 0;
+  line-height: 1.4;
+}
+.cc-faq summary::-webkit-details-marker {
+  display: none;
+}
+.cc-faq summary::after {
+  content: "+";
+  font-size: 1.4rem;
+  font-weight: 400;
+}
+.cc-faq details[open] summary::after {
+  content: "−";
+}
+.computer-guide .cc-faq p {
+  margin: 0 0 1.6rem;
+  max-width: 43rem;
+}
+#cc-examples,
+#cc-start {
+  scroll-margin-top: var(--kova-public-header-height, 72px);
+}
+@media (max-width: 48rem) {
+  .cc-work {
+    grid-template-columns: 1fr;
+    border-radius: 1.4rem;
+  }
+  .cc-picks {
+    gap: 0.35rem;
+  }
+  .computer-guide .cc-picks button {
+    font-size: 0.86rem;
+    padding: 0.55rem 0.9rem;
+  }
+  .cc-hero .cc-picks {
+    margin-bottom: 1rem;
+  }
+  .cc-links {
+    gap: 0.5rem 1rem;
+  }
+  .cc-links a {
+    min-height: 44px;
+  }
+  .cc-visual {
+    padding: 1.5rem;
+  }
+  .cc-product .cc-doc {
+    font-size: 1.92cqw;
+    padding: 0.95em;
+  }
+  .cc-product .cc-request {
+    margin-top: 2.8cqw;
+    margin-bottom: 2.7cqw;
+  }
+  .cc-approval small {
+    font-size: 0.86em;
+  }
+  .cc-frame {
+    padding-top: 1.75rem;
+  }
+  .cc-motion {
+    bottom: 1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-sheet {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .cc-picks button,
+  .cc-choices button {
+    border: 1px solid ButtonText;
+  }
+  .cc-picks [aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}
