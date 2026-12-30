@@ -99,8 +99,8 @@ function category(activity) {
     return { kind: "web" };
   if (/image/u.test(tool)) return { kind: "image" };
   if (/code|python|command|shell|exec|run|terminal/u.test(tool)) return { kind: "command" };
-  if (/file|read|document|library|glob|grep/u.test(tool)) return { kind: "files" };
   if (/memory/u.test(tool)) return { kind: "memory" };
+  if (/file|read|document|library|glob|grep/u.test(tool)) return { kind: "files" };
   return { kind: "other" };
 }
 
