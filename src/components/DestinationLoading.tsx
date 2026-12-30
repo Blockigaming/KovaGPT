@@ -180,13 +180,16 @@ function ProjectsLoading({ view }: { view: View }) {
       <WorkspacePageHeader
         icon={FolderKanban}
         title="Projects"
+        reference="claude.projects.header"
         titleId="projects-title"
         description="Keep related chats, files, and instructions together."
         actions={
-          <Button className="kova-project-create" tabIndex={-1}>
-            <Plus className="h-4 w-4" />
-            New project
-          </Button>
+          <div className="kova-project-header-actions flex flex-wrap gap-2">
+            <Button className="kova-project-create" tabIndex={-1} disabled>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New project
+            </Button>
+          </div>
         }
       />
       <div className="kova-project-file-browser kova-project-directory-tools">

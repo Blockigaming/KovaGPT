@@ -24,6 +24,11 @@ const capturePhraseBinding = captureWorkflow.jobs["capture-only"].steps.find(
 assert.equal(capturePhraseBinding, "${{ secrets.KOVA_PRODUCTION_BACKUP_PASSPHRASE_20260926 }}");
 
 function validate(w) {
+  assert.deepEqual(w.concurrency, {
+    group:
+      "${{ github.event_name == 'pull_request' && format('reviewed-private-recovery-pr-{0}', github.event.pull_request.number) || 'reviewed-private-recovery' }}",
+    "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+  });
   assert.deepEqual(w.permissions, { contents: "read", actions: "read" });
   const job = w.jobs["restore-private-recipient"];
   assert.equal(job.environment.name, "production");
@@ -76,12 +81,18 @@ test("PR checks have separate queues and cannot cancel manual restores", () => {
   assert.deepEqual(workflow.concurrency, {
     group:
       "${{ github.event_name == 'pull_request' && format('reviewed-private-recovery-pr-{0}', github.event.pull_request.number) || 'reviewed-private-recovery' }}",
-    "cancel-in-progress": false,
+    "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
   });
 });
 
 test("credential, artifact and dispatch boundary mutations fail", () => {
   const mutations = [
+    (w) => {
+      w.concurrency.group = "reviewed-private-recovery";
+    },
+    (w) => {
+      w.concurrency["cancel-in-progress"] = true;
+    },
     (w) => {
       w.jobs["restore-private-recipient"].steps.find((s) =>
         s.run?.includes("--manifest-sha256"),
@@ -129,5 +140,8 @@ test("synthetic PR checks cannot displace another PR or a manual recovery", () =
     workflow.concurrency.group,
     "${{ github.event_name == 'pull_request' && format('reviewed-private-recovery-pr-{0}', github.event.pull_request.number) || 'reviewed-private-recovery' }}",
   );
-  assert.equal(workflow.concurrency["cancel-in-progress"], false);
+  assert.equal(
+    workflow.concurrency["cancel-in-progress"],
+    "${{ github.event_name == 'pull_request' }}",
+  );
 });

@@ -126,7 +126,7 @@ test("shared interaction styles cover composer, menus, motion, and narrow phones
   assert.match(composer, /const blockedAttachmentMessage = blockedAttachment/);
   assert.match(
     composer,
-    /const canSubmit =\s*!pasteOffer &&\s*!disabled &&\s*\(online \|\| localEligible\) &&\s*Boolean\(value\.trim\(\) \|\| validAttachmentInstruction\) &&\s*!blockedAttachmentMessage;/,
+    /const canSubmit =\s*!conversationFull &&\s*!pasteOffer &&\s*!disabled &&\s*\(online \|\| localEligible\) &&\s*Boolean\(value\.trim\(\) \|\| validAttachmentInstruction\) &&\s*!blockedAttachmentMessage;/,
   );
   const sendButton = openingTag(composer, "button", /aria-label="Send message"/);
   assert.match(sendButton, /disabled=\{!canSubmit\}/);
@@ -149,7 +149,7 @@ test("shared interaction styles cover composer, menus, motion, and narrow phones
   assert.match(submit, /if \(!online && !localEligible\) return;/);
   assert.match(
     composer,
-    /blockedAttachmentMessage\s*\?\?\s*\(!online\s*\? localEligible\s*\? "Use on-device model"\s*: "Reconnect to send"/,
+    /blockedAttachmentMessage\s*\?\?\s*\(conversationFull\s*\? conversationLimitMessage\(userTier\)\s*:\s*!online\s*\? localEligible\s*\? "Use on-device model"\s*: "Reconnect to send"/,
   );
   assert.match(
     composer,

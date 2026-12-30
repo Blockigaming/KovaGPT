@@ -6,4 +6,5 @@ export function responseFences(
   start: number;
   body: string;
   end: number;
+  unclosed?: boolean;
 }>;

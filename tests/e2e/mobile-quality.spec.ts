@@ -241,6 +241,7 @@ test("phone article outlines jump to readable sections below the header", async 
     await waitForKovaHydration(page);
     const outline = page.locator(".public-phone-outline");
     await outline.getByText("On this page", { exact: true }).tap();
+    await expect(outline).toHaveJSProperty("open", true);
     const sectionLink = outline.getByRole("link").first();
     await expect(sectionLink).toBeVisible();
     await sectionLink.tap();

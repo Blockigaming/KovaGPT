@@ -711,6 +711,47 @@ export function formatSubmission(block, submission) {
   return lines.join("\n");
 }
 
+// Render only validated quizzes. Never turn a truncated deck into a shorter quiz
+// or expose answer keys while the stream is still open.
+export function quizPresentation(text, streaming = false) {
+  if (!text.includes("kova-interactive") && !text.trimStart().startsWith("{")) return text;
+  const pending = "Preparing quiz…";
+  const failed = "The quiz didn’t finish. Please retry.";
+  const quiz = /"type"\s*:\s*"quiz"/;
+  const notice = (body) => {
+    if (streaming) return pending;
+    const ref = body.match(/\(ref: req_[a-z0-9-]{1,80}\)/i);
+    return ref ? failed + " " + ref[0] : failed;
+  };
+  if (/^\s*\{\s*"version"\s*:\s*1\s*,\s*"type"\s*:\s*"quiz"/.test(text)) {
+    if (streaming) return pending;
+    try {
+      if (validateInteractiveBlock(JSON.parse(text))) return text;
+    } catch {
+      return notice(text);
+    }
+  }
+  let output = "";
+  let last = 0;
+  for (const { info, start, end, body, unclosed } of responseFences(text, true)) {
+    if (info !== "kova-interactive") continue;
+    if (!quiz.test(body)) {
+      if (!streaming || !unclosed || /"type"\s*:\s*"[^"]+"/.test(body)) continue;
+      return output + text.slice(last, start) + "Preparing interactive content…";
+    }
+    if (!streaming && body.length <= MAX_BLOCK_CHARS && text.length <= MAX_MESSAGE_CHARS) {
+      try {
+        if (!unclosed && validateInteractiveBlock(JSON.parse(body))) continue;
+      } catch {
+        // An interrupted JSON string must never fall through to Markdown.
+      }
+    }
+    output += text.slice(last, start) + notice(body) + "\n";
+    last = end;
+  }
+  return last ? output + text.slice(last) : text;
+}
+
 /** Split text into markdown and validated kova-interactive blocks. Invalid blocks stay text. */
 export function splitInteractiveContent(value) {
   if (typeof value !== "string" || !value) return [];
@@ -745,7 +786,7 @@ const INTERACTIVE_TABLE_EXAMPLE = `table: {"version":1,"type":"table","id":"plan
 // Chat always includes exactly one interactive instruction block. Keep shared
 // chart/widget presentation here instead of repeating it in every schema block.
 const VISUAL_RESPONSE_PRESENTATION =
-  "Put concise, useful ordinary response text before the widget by default; place it between or after when clearer. Avoid filler and widget-only replies unless explicitly requested; never reveal quiz answers before checking.";
+  "Put concise, useful ordinary response text before the widget by default; place it between or after when clearer. Always include a useful sentence outside the fence, even for a single question. Explain the goal or what to do next in the user’s language. Avoid filler and widget-only replies; never reveal quiz answers before checking.";
 
 export const COMPACT_INTERACTIVE_UI_INSTRUCTIONS = `${INTELLIGENT_INTERFACE_NAME}: ${VISUAL_RESPONSE_PRESENTATION} Offer up to four relevant choices; prefer four for clarification. UI adds Other. Omit generic follow-ups and controls on complete simple answers. Use fields or tables only for needed input. Use specific titles. For quiz, practice or topic-question requests, default to one question in an action-only form with four answer choices. Other is automatic. Grade the next reply, then ask the next question. List questions only on request. Emit fenced \`\`\`kova-interactive JSON with exact version-1 shapes:
 ${INTERACTIVE_FORM_EXAMPLES}
