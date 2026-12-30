@@ -24,9 +24,10 @@ export function ActivityGroup({
   const running = rows.some((row) => row.status === "running");
   const live = rows.some((row) => ["running", "queued", "paused"].includes(row.status));
   const open = expanded ?? (defaultOpen || live);
-  const summary = summarizeActivityGroup(rows);
+  const active = rows.find((row) => row.status === "running");
+  const summary = active && defaultOpen ? progressSentence(active) : summarizeActivityGroup(rows);
   const failed = groupFailed(rows);
-  const lead = rows.find((row) => row.status === "running") ?? rows[0];
+  const lead = active ?? rows[0];
   return (
     <details
       className="kova-step-group"
@@ -81,4 +82,22 @@ function groupGlyph(rows: Activity[]) {
   if (kinds.size > 1) return Zap;
   const [kind] = kinds;
   return kind === "command" ? Code2 : kind === "files" ? Search : kind === "web" ? Globe : Zap;
+}
+
+// Describe observed operations only. No model reasoning, queries or speculative next steps.
+function progressSentence(activity: Activity) {
+  switch (activity.tool) {
+    case "gmail_search":
+      return "I’m looking for matching messages in Gmail.";
+    case "gmail_read_message":
+      return "I’m reading the selected Gmail message.";
+    case "github_read":
+      return "I’m checking the connected GitHub repository.";
+    case "search_web":
+      return "I’m looking for sources on the web.";
+    case "memory_read":
+      return "I’m checking saved memory for relevant context.";
+    default:
+      return activity.label;
+  }
 }
