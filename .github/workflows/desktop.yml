@@ -64,6 +64,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Resolve Electron binary
+        id: desktop_runtime
         if: runner.os != 'Linux'
         timeout-minutes: 5
         run: npx --no-install electron --version
@@ -71,6 +72,12 @@ jobs:
         if: runner.os != 'Linux'
         timeout-minutes: 5
         run: npx --no-install electron tests/native-window.mjs
+      - name: Verify editor launch and control installed Chrome offline
+        if: ${{ !cancelled() && runner.os != 'Linux' && steps.desktop_runtime.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          KOVA_TEST_RUNNER: ${{ runner.environment }}
+        run: npx --no-install electron tests/real-app.mjs
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always() && runner.os != 'Linux'
         with:

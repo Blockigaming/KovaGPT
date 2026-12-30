@@ -18,89 +18,417 @@ export const Route = createFileRoute("/computer-control")({
   component: ComputerControlPage,
 });
 
-function Calculator() {
+const catalog = [
+  "Google Chrome",
+  "Slack",
+  "Spotify",
+  "Visual Studio Code",
+  "Figma",
+  "Zoom",
+  "Notion",
+  "Microsoft Excel",
+  "Mail",
+];
+function AppMark({ name }: { name: string }) {
+  const index = catalog.indexOf(name);
   return (
-    <div className="cc-calc">
-      <b>0</b>
-      {"AC ± % ÷ 7 8 9 × 4 5 6 − 1 2 3 + 0 . =".split(" ").map((key) => (
-        <i key={key}>{key}</i>
-      ))}
-    </div>
+    <svg aria-hidden="true" className="cc-icon" viewBox="0 0 100 100" fill="none">
+      <rect
+        width="100"
+        height="100"
+        rx="23"
+        fill={
+          ["#fff", "#fff", "#181818", "#fff", "#171719", "#3589ff", "#fff", "#108354", "#2c9eff"][
+            index
+          ] ?? "#eeeef1"
+        }
+      />
+      {index === 0 ? (
+        <g>
+          <circle cx="50" cy="50" r="40" fill="#f9bb02" />
+          <path d="M15.4 30A40 40 0 0 1 84.6 30H50L32.6 60Z" fill="#eb4335" />
+          <path d="M15.4 30A40 40 0 0 0 50 90L67.4 60H32.6Z" fill="#35a853" />
+          <circle cx="50" cy="50" r="20.7" fill="#fff" />
+          <circle cx="50" cy="50" r="16.4" fill="#4285f4" />
+        </g>
+      ) : index === 1 ? (
+        <g>
+          {["#36c5f0", "#2eb67d", "#ecb22e", "#e01e5a"].map((color, i) => (
+            <g key={color} transform={"rotate(" + 90 * i + " 50 50)"} fill={color}>
+              <rect x="13" y="31" width="35" height="16" rx="8" />
+              <path d="M48 28h-8a8 8 0 1 1 8-8Z" />
+            </g>
+          ))}
+        </g>
+      ) : index === 2 ? (
+        <g stroke="#181818" strokeLinecap="round">
+          <circle cx="50" cy="50" r="41" fill="#1ed760" />
+          <path d="M25 39Q50 30 76 42" strokeWidth="7" />
+          <path d="M28 52Q51 44 72 55" strokeWidth="6" />
+          <path d="M31 64Q49 57 68 66" strokeWidth="5" />
+        </g>
+      ) : index === 3 ? (
+        <g>
+          <path fill="#0066b8" d="M12 33L23 23L68 58V14L88 24V76L68 86Z" />
+          <path fill="#007acc" d="M12 67L68 14L88 24L23 77Z" />
+          <path fill="#1f9cf0" d="M68 14L88 24V76L68 86Z" />
+        </g>
+      ) : index === 4 ? (
+        <g>
+          <path d="M50 14H38a12 12 0 0 0 0 24H50" fill="#f24e1e" />
+          <path d="M50 14h12a12 12 0 0 1 0 24H50" fill="#ff7262" />
+          <path d="M50 38H38a12 12 0 0 0 0 24H50" fill="#a259ff" />
+          <circle cx="62" cy="50" r="12" fill="#1abcfe" />
+          <path d="M50 62H38a12 12 0 1 0 12 12Z" fill="#0acf83" />
+        </g>
+      ) : index === 5 ? (
+        <path fill="white" d="M17 32H50Q61 32 61 44V68H28Q17 68 17 56ZM65 45L82 32V68L65 56Z" />
+      ) : index === 6 ? (
+        <g fill="#121214">
+          <path
+            d="M14 19L68 15L86 27V80L31 86L14 71ZM21 22L32 31L79 27L67 20ZM33 36V80L81 75V32Z"
+            fillRule="evenodd"
+          />
+          <path d="M38 42L50 41L66 61V41L61 40V38L75 37V40L71 42V71L65 72L46 48V70L51 71V73L38 74V71L42 69V45L38 44Z" />
+        </g>
+      ) : index === 7 ? (
+        <g fill="#fff">
+          <path opacity=".34" d="M46 17H85V83H46Z" />
+          <path stroke="white" strokeWidth="2" d="M46 34H85M46 50H85M46 67H85M65 17V83" />
+          <rect x="12" y="26" width="48" height="48" rx="4" fill="#065833" />
+          <path d="M22 35H31L37 45L43 35H51L41 50L51 65H42L36 55L30 65H22L32 50Z" />
+        </g>
+      ) : index === 8 ? (
+        <g fill="#fff">
+          <rect x="12" y="24" width="76" height="52" rx="6" />
+          <path
+            d="M12 26L46 53Q50 56 54 53L88 26M13 74L41 49M87 74L59 49"
+            stroke="#2c9eff"
+            strokeWidth="3"
+          />
+        </g>
+      ) : (
+        <g stroke="#252527" strokeWidth="5">
+          <rect x="19" y="19" width="62" height="62" rx="12" />
+          <path d="M19 37H81" />
+        </g>
+      )}
+    </svg>
   );
 }
-
-function Product({ draft }: { draft: boolean }) {
+function Intro({ paused, pause }: { paused: boolean; pause: () => void }) {
+  const [scene, select] = useState(0);
+  const [quiet, reduce] = useState(true);
+  useEffect(() => {
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => reduce(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    if (quiet || paused) return;
+    const timer = setTimeout(() => select((scene + 1) % 3), 8500);
+    return () => clearTimeout(timer);
+  }, [scene, paused, quiet]);
   return (
-    <div className="cc-product" aria-hidden="true">
-      <div className="cc-lid">
-        <div className="cc-desktop">
-          <div className="cc-wallpaper" />
-          <div className="cc-window">
-            <div className="cc-bar">
-              <NovaLogo decorative className="cc-brand" />
-              KovaGPT<span>•••</span>
-            </div>
-            <div className="cc-request">
-              {draft ? "Use my computer to draft a packing list" : "Open Calculator"}
-            </div>
-            <div className="cc-reply">
-              {draft ? (
-                <svg
-                  width="30"
-                  height="30"
-                  viewBox="0 0 30 30"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                >
-                  <rect x="5" y="3" width="20" height="24" rx="4" />
-                  <path d="M10 10h10M10 15h10M10 20h6" />
-                </svg>
-              ) : (
-                <CalcMark />
-              )}
-              <span>{draft ? "Creating a draft…" : "Opening Calculator…"}</span>
-              <span>{draft ? "Opened a draft." : "Opened Calculator."}</span>
-            </div>
-            <div className="cc-compose">
-              <span>＋</span>Ask KovaGPT<span>↑</span>
-            </div>
-          </div>
-          {draft ? (
-            <div className="cc-doc">
-              <small>Draft.txt</small>
-              <b>Weekend packing list</b>
-              <div>□ Rain shell</div>
-              <div>□ Trail map</div>
-              <div>□ Headlamp</div>
-              <div>□ Water bottle</div>
-              <div>□ Lunch</div>
-            </div>
-          ) : (
-            <Calculator />
-          )}
+    <div className="cc-hero" data-paused={paused}>
+      <div className="cc-heading">
+        <h1>Computer Control</h1>
+        <p>Ask Kova to open apps, read a window or fill in a form on your Mac or Windows PC.</p>
+        <div className="cc-links">
+          <a href="#cc-start">Get started</a>
+          <a href="#cc-examples">
+            Explore tasks{" "}
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              fill="none"
+            >
+              <path d="M8 2V14M3 9L8 14L13 9" />
+            </svg>
+          </a>
         </div>
       </div>
-      <div className="cc-base" />
+      <div
+        className="cc-cinema"
+        data-film={scene}
+        role="region"
+        aria-label="Computer Control examples"
+      >
+        <div className="cc-silk" aria-hidden="true" />
+        <div className="cc-shot" key={scene} aria-hidden="true">
+          <div className="cc-window">
+            <div className="cc-top">
+              <i />
+              <i />
+              <i />
+              <span>{["Calendar", "Draft.txt", "Project settings"][scene]}</span>
+            </div>
+            {scene === 0 ? (
+              <div className="cc-schedule">
+                <div className="cc-month">
+                  <strong>June</strong> <span>2027</span>
+                  <small>Today</small>
+                </div>
+                <div className="cc-week">
+                  {["M", "T", "W", "T", "F", "S", "S"].map((letter, i) => (
+                    <span key={i}>
+                      {letter}
+                      <b>{14 + i}</b>
+                    </span>
+                  ))}
+                </div>
+                <div className="cc-day">
+                  <span>10 AM</span>
+                  <div>
+                    Design review <small>10:00 to 10:45 AM</small>
+                  </div>
+                </div>
+                <div className="cc-day">
+                  <span>11 AM</span>
+                  <div>Team check-in</div>
+                </div>
+                <div className="cc-day">
+                  <span>12 PM</span>
+                  <div />
+                </div>
+              </div>
+            ) : scene === 1 ? (
+              <div className="cc-note">
+                <strong>Launch meeting</strong>
+                <span>Thursday, June 17</span>
+                <p>01 &nbsp; Review the latest designs</p>
+                <p>02 &nbsp; Confirm the release plan</p>
+                <p>03 &nbsp; Assign follow-ups</p>
+              </div>
+            ) : (
+              <div className="cc-plan">
+                <strong>New project</strong>
+                <small>Project name</small>
+                <div>Summer collection</div>
+                <small>Team</small>
+                <div>Design</div>
+                <span>Preview</span>
+              </div>
+            )}
+          </div>
+          <div className="cc-dialog">
+            <div className="cc-dtitle">
+              <NovaLogo decorative className="cc-emblem" />
+              KovaGPT
+            </div>
+            <div className="cc-ask">
+              {
+                ["When’s the design review?", "Draft a meeting agenda.", "Set the team to Design."][
+                  scene
+                ]
+              }
+            </div>
+            <div className="cc-reply">
+              {
+                [
+                  "Today at 10 AM. You have 45 minutes scheduled.",
+                  "Your agenda is open. Use Save As to keep a copy.",
+                  "The Team field now says Design.",
+                ][scene]
+              }
+            </div>
+          </div>
+          <svg
+            className="cc-point"
+            viewBox="0 0 30 34"
+            fill="#151515"
+            stroke="white"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          >
+            <path d="M3 2L26 18L16 19L21 29L15 32L10 22L3 28Z" />
+          </svg>
+        </div>
+        <div className="cc-filmnav">
+          <div role="group" aria-label="Scene">
+            {["Schedule", "Draft", "Form"].map((title, i) => (
+              <button
+                type="button"
+                key={title}
+                aria-pressed={i === scene}
+                onClick={() => select(i)}
+              >
+                {title}
+              </button>
+            ))}
+          </div>
+          <button
+            className="cc-motion"
+            type="button"
+            aria-label={paused ? "Play animation" : "Pause animation"}
+            onClick={pause}
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+              <path d={paused ? "M6 3L21 12 6 21Z" : "M5 4H10V20H5ZM14 4H19V20H14Z"} />
+            </svg>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
 
-function CalcMark() {
+function Launcher() {
+  const [choice, choose] = useState(4);
+  const [custom, edit] = useState("");
+  const [stage, move] = useState(0);
+  const [copied, copy] = useState(false);
+  const [fallback, show] = useState(false);
+  const name = custom.trim() || catalog[choice];
+  const valid =
+    /^[\p{L}\p{N}][\p{L}\p{N}\p{M} .+&’'()_-]{0,79}$/u.test(name) &&
+    !/(?:--|&&|\.exe$|\.app$)/i.test(name);
+  const prompt = "Use my computer to open " + name;
+  const select = (i: number) => {
+    choose(i);
+    edit("");
+    show(false);
+    move(0);
+    copy(false);
+  };
   return (
-    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
-      <rect width="30" height="30" rx="8" fill="#33343a" />
-      <rect x="5" y="4" width="20" height="6" rx="2" fill="#e3e3e6" />
-      {Array.from({ length: 8 }, (_, i) => (
-        <circle
-          key={i}
-          cx={6.6 + (i % 4) * 5.6}
-          cy={15 + Math.floor(i / 4) * 6.5}
-          r="2.15"
-          fill={i % 4 === 3 ? "#ffa435" : "#b5b5bd"}
-        />
-      ))}
-    </svg>
+    <section id="cc-apps" className="cc-detail cc-launch">
+      <div>
+        <h2>Start with an app</h2>
+        <p>
+          Use the name you see in Applications on Mac or Start on Windows. Kova looks for a single
+          verified match and asks before opening a new app.
+        </p>
+        <p>
+          Already have it open? Choose <strong>Share a window</strong> in desktop chat. You can ask
+          about a snapshot even if Kova can’t operate the controls.
+        </p>
+      </div>
+      <div className="cc-trial">
+        <div className="arc" role="group" aria-label="Choose an app">
+          {catalog.map((app, i) => (
+            <button
+              type="button"
+              aria-label={app}
+              title={app}
+              key={app}
+              aria-pressed={name === app}
+              onClick={() => select(i)}
+            >
+              <AppMark name={app} />
+            </button>
+          ))}
+        </div>
+        <div className="demo-wrap">
+          <div className="cc-product">
+            {stage === 0 ? (
+              <form
+                className="try"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (valid) {
+                    move(1);
+                  }
+                }}
+              >
+                <AppMark name={name} />
+                <label>
+                  <span>Open</span>
+                  <input
+                    value={custom}
+                    maxLength={80}
+                    placeholder={catalog[choice]}
+                    aria-label="App name"
+                    autoComplete="off"
+
+                    onChange={(e) => {
+                      edit(e.target.value);
+                      copy(false);
+                    }}
+                  />
+                </label>
+                <button type="submit" disabled={!valid} aria-label="Preview opening this app">
+                  <svg
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    width="22"
+                    height="22"
+                    strokeWidth="2"
+                    fill="none"
+                  >
+                    <path d="M12 21V4M5 11l7-7 7 7" />
+                  </svg>
+                </button>
+              </form>
+            ) : (
+              <div className="decision" aria-live="polite">
+                <AppMark name={name} />
+                <strong>
+                  {stage === 1
+                    ? "Open " + name + "?"
+                    : stage === 2
+                      ? "Launch approved"
+                      : "Launch declined"}
+                </strong>
+                <p>
+                  {stage === 1
+                    ? "Check the app name before you approve. This example stays in your browser."
+                    : stage === 2
+                      ? "On desktop, Kova checks for an exact match. You choose separately whether to share a window."
+                      : "Kova stops here. You can try another app at any time."}
+                </p>
+                {stage === 1 ? (
+                  <div>
+                    <button onClick={() => move(3)}>Don’t allow</button>
+                    <button onClick={() => move(2)}>Allow once</button>
+                  </div>
+                ) : (
+                  <div>
+                    <button
+                      onClick={() => {
+                        move(0);
+
+                        show(false);
+                        copy(false);
+                        edit("");
+                      }}
+                    >
+                      Try another
+                    </button>
+                    <button
+                      onClick={async (e) => {
+                        const button = e.currentTarget;
+                        try {
+                          await navigator.clipboard.writeText(prompt);
+                          if (button.isConnected) copy(true);
+                        } catch {
+                          if (button.isConnected) show(true);
+                        }
+                      }}
+                    >
+                      {copied ? "Copied" : "Copy request"}
+                    </button>
+                  </div>
+                )}
+                {fallback && <code>{prompt}</code>}
+              </div>
+            )}
+          </div>
+          <small>
+            {!valid
+              ? "Enter a display name without a file path or command."
+              : stage === 0
+                ? "Try an app name here. Launches run only in the desktop app."
+                : "Example only. Real requests run in the desktop app."}
+          </small>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -219,11 +547,8 @@ function Examples() {
           : "Select Continue in chat. This task only needs your request, so you can leave window sharing off.";
   return (
     <section id="cc-examples" className="cc-detail" aria-labelledby="examples-title">
-      <h2 id="examples-title">What would you like to do?</h2>
-      <p>
-        Explore a sample task step by step. These examples use fictional data and never access your
-        device.
-      </p>
+      <h2 id="examples-title">Try a desktop task</h2>
+      <p>Choose an example and step through the approvals. Everything here uses sample data.</p>
       <div className="cc-picks" role="group" aria-label="Choose an example">
         {tasks.map((t, i) => (
           <button
@@ -369,11 +694,11 @@ function Examples() {
           ))}
         </div>
         <p>
-          <strong>Supported apps on {windows ? "Windows" : "Mac"}</strong>
+          <strong>Opening apps on {windows ? "Windows" : "Mac"}</strong>
           <br />
           {windows
-            ? "Calculator, Notepad, File Explorer, Paint and Control Panel."
-            : "Calculator, TextEdit, Finder, Calendar, Notes, Preview and System Settings."}
+            ? "Try “Open Microsoft Excel”. Use the full name listed in Start."
+            : "Try “Open Figma”. Use the full name listed in Applications."}
         </p>
       </div>
     </section>
@@ -382,12 +707,20 @@ function Examples() {
 
 const questions = [
   [
+    "Which apps can I use?",
+    "Ask for a desktop app by its exact installed name. If Kova can’t confirm a single supported match, open it yourself and choose Share a window. Kova can read a snapshot even when the app doesn’t offer controls it can operate. Protected windows may prevent capture.",
+  ],
+  [
+    "Can Kova use a website?",
+    "Open the page in your browser on the same computer, then select the browser window in the desktop app. Check which tabs, messages and account details are visible before sharing a snapshot.",
+  ],
+  [
     "What can Kova see?",
     "You choose a window and check its snapshot before sharing. Kova uses that still image to plan the task. If it needs another look, you choose a fresh snapshot within two minutes. Check every image for private information.",
   ],
   [
     "Which actions need approval?",
-    "Ask every time is the default. Custom permissions let you allow, block or review individual app launches, drafts and navigation. Always allow can skip those prompts. Replacing text, toggling checkboxes and pressing buttons such as Preview still require your approval. Window sharing is always your choice.",
+    "Ask every time is the default. Custom permissions let you allow, block or review listed apps, drafts and navigation. Always allow can skip those prompts. Other installed apps always ask before opening. Replacing text, toggling checkboxes and pressing buttons such as Preview still require your approval. Window sharing is always your choice.",
   ],
   [
     "Can I change my mind?",
@@ -417,7 +750,7 @@ const questions = [
 function ControlGuide() {
   return (
     <section className="cc-detail cc-faq" aria-labelledby="cc-faq-title">
-      <h2 id="cc-faq-title">Before you give permission.</h2>
+      <h2 id="cc-faq-title">Common questions</h2>
       {questions.map(([q, a]) => (
         <details key={q}>
           <summary>{q}</summary>
@@ -449,7 +782,7 @@ function Story() {
   useEffect(() => {
     const node = story.current;
     if (!node) return;
-    const product = node.previousElementSibling?.querySelector<HTMLElement>(".cc-product");
+
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     const update = () => {
@@ -457,8 +790,6 @@ function Story() {
       const { top, height } = node.getBoundingClientRect();
       const progress = Math.min(1, Math.max(0, -top / Math.max(1, height - window.innerHeight)));
       setScene(Math.round(progress * 2));
-      const approach = Math.min(1, Math.max(0, window.scrollY / window.innerHeight));
-      product?.style.setProperty("--cc-zoom", String(reduced.matches ? 1 : 1 + approach * 0.24));
       node.style.setProperty("--cc-progress", String(progress));
     };
     const schedule = () => {
@@ -539,61 +870,18 @@ function ComputerControlPage() {
     return () => observer.disconnect();
   }, []);
   const [paused, setPaused] = useState(false);
-  const [draft, setDraft] = useState(true);
+
   const native = device === "desktop";
   return (
     <PublicShell>
       <main id="main-content" tabIndex={-1} className="computer-guide">
-        <div className="cc-hero" data-paused={paused}>
-          <div className="cc-heading">
-            <h1>Computer Control</h1>
-            <p>
-              Turn a chat into a draft, update a form or work through a document on your Mac or
-              Windows PC.
-            </p>
-            <div className="cc-links">
-              <a href="#cc-examples">Explore tasks</a>
-              <a href="#cc-start">Get started</a>
-              <a href="#cc-story">
-                How it works{" "}
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
-                  <path
-                    d="M8 2v12m-5-5 5 5 5-5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </a>
-            </div>
-          </div>
-          <Product key={draft ? "draft" : "app"} draft={draft} />
-          <div className="cc-picks" role="group" aria-label="Laptop demo">
-            <button type="button" aria-pressed={draft} onClick={() => setDraft(true)}>
-              Draft a list
-            </button>
-            <button type="button" aria-pressed={!draft} onClick={() => setDraft(false)}>
-              Open Calculator
-            </button>
-          </div>
-          <button
-            className="cc-motion"
-            type="button"
-            aria-label={paused ? "Play animation" : "Pause animation"}
-            onClick={() => setPaused(!paused)}
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor">
-              <path d={paused ? "M6 3L21 12 6 21Z" : "M5 4H10V20H5ZM14 4H19V20H14Z"} />
-            </svg>
-          </button>
-        </div>
+        <Intro paused={paused} pause={() => setPaused(!paused)} />
+        <Launcher />
         <Story />
         <Examples />
         <ControlGuide />
         <section id="cc-start">
-          <h2>Try Computer Control.</h2>
+          <h2>Start on your computer</h2>
           <p>Sign in to the Mac or Windows app with Plus, Pro or an eligible workspace seat.</p>
           <div className="computer-actions">
             {native && <Link to="/">Open chat</Link>}

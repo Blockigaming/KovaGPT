@@ -191,7 +191,7 @@ function mountComputer(ipc) {
       fields,
       make(
         "small",
-        "Always allow covers app launches, text drafts and navigation. You still choose what to share and approve other button presses.",
+        "Always allow covers listed apps, drafts and navigation. Other apps ask every time. You choose what to share and approve edits and other button presses.",
       ),
       row,
       status,

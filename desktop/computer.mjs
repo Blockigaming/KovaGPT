@@ -5,6 +5,7 @@ import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { isKovaUrl } from "./policy.mjs";
 import { decision, preferences, rules, plan, execute } from "./computer-policy.mjs";
 import { appPath, launch, press } from "./computer/native.mjs";
+import { resolveInstalled } from "./computer/installed.mjs";
 export function bindComputer(win, session) {
   const platform = process.platform;
   const icons = new Map();
@@ -209,6 +210,52 @@ export function bindComputer(win, session) {
       );
       const review = actions.at(-1)?.kind === "review";
       if (review) actions.pop();
+      // Resolve only after the authenticated planning request. The executable,
+      // identity and launch closure never leave this process or survive this turn.
+      if (actions.length === 1 && actions[0].kind === "installed") {
+        const name = actions[0].arg;
+        signal.throwIfAborted();
+        let target;
+        try {
+          target = await resolveInstalled(platform, name, signal);
+        } catch {
+          signal.throwIfAborted();
+          return (
+            "I couldn’t verify a unique app named “" +
+            name +
+            "”. Open it yourself and share its window."
+          );
+        }
+        signal.throwIfAborted();
+        if (!target || target.label.normalize("NFC").toLowerCase() !== name.toLowerCase())
+          return (
+            "I couldn’t find “" +
+            name +
+            "”. Check its installed name or open it yourself and share its window."
+          );
+        const label = target.label;
+        const icon = target.iconPath
+          ? await app
+              .getFileIcon(target.iconPath, { size: "normal" })
+              .then((image) => (image.isEmpty() ? undefined : image.toDataURL()))
+              .catch(() => undefined)
+          : undefined;
+        const approved = await confirmStep(
+          {
+            icon,
+            label,
+            canRemember: false,
+            title: "Open " + label + "?",
+            detail: "Open this installed app once. Kova will ask again next time.",
+          },
+          signal,
+        );
+        signal.throwIfAborted();
+        if (approved !== true) return "Stopped. No app was opened.";
+        wc.send("computer:step", { icon, label, busy: true, title: "Opening " + label + "…" });
+        await target.launch(signal);
+        return (platform === "darwin" ? "Opened " : "Started ") + label + ".";
+      }
       const log = [...history];
       const count = await execute(
         actions,

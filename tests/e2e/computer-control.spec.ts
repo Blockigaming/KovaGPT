@@ -49,15 +49,16 @@ test("Computer Control motion can be paused and the walkthrough works without mo
   const pause = guide.getByRole("button", { name: "Pause animation" });
   if (await pause.isVisible()) {
     await pause.click();
-    await expect(guide.locator(".cc-product .cc-wallpaper")).toHaveCSS(
-      "animation-play-state",
-      "paused",
-    );
+    await expect(guide.locator(".cc-silk")).toHaveCSS("animation-play-state", "paused");
     await guide.getByRole("button", { name: "Play animation" }).click();
-    await expect(guide.locator(".cc-product .cc-wallpaper")).toHaveCSS(
-      "animation-play-state",
-      "running",
-    );
+    await expect(guide.locator(".cc-silk")).toHaveCSS("animation-play-state", "running");
+  }
+  for (const [index, title] of ["Schedule", "Draft", "Form"].entries()) {
+    const cinema = guide.locator(".cc-cinema");
+    await cinema.getByRole("button", { name: title, exact: true }).click();
+    await expect(cinema).toHaveAttribute("data-film", String(index));
+  }
+  if (await guide.locator(".cc-screen").isVisible()) {
     const story = guide.locator("#cc-story");
     for (const step of [0, 1, 2]) {
       await story.evaluate(
@@ -76,7 +77,7 @@ test("Computer Control motion can be paused and the walkthrough works without mo
     }
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(guide.locator(".cc-product .cc-wallpaper")).toHaveCSS("animation-name", "none");
+  await expect(guide.locator(".cc-silk")).toHaveCSS("animation-name", "none");
   await expect(guide.locator(".cc-stage")).toHaveCSS("position", "static");
   for (const heading of ["Ask in chat.", "You decide.", "Watch it open."]) {
     await expect(guide.getByRole("heading", { name: heading })).toBeVisible();
@@ -93,27 +94,41 @@ test("Features opens Computer Control without visiting Download", async ({ page 
   await expect(page).toHaveURL(/\/computer-control(?:[?#].*)?$/);
 });
 
-test("Calculator leaves the chat request readable when the laptop demo finishes", async ({
+test("App previews keep requests readable, including Calculator and custom app names", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/computer-control");
   const demo = page.locator(".cc-product");
-  if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
-    await expect(page.getByRole("heading", { name: "Ask in chat." })).toBeVisible();
-    return;
-  }
   await expect(demo).toBeVisible();
-  const request = await demo.locator(".cc-request").boundingBox();
-  const draft = await demo.locator(".cc-doc").boundingBox();
-  expect(draft).toBeTruthy();
-  expect(request!.x + request!.width).toBeLessThan(draft!.x);
-  await page.getByRole("button", { name: "Open Calculator", exact: true }).click();
-  const appRequest = await demo.locator(".cc-request").boundingBox();
-  const calculator = await demo.locator(".cc-calc").boundingBox();
-  expect(request).toBeTruthy();
-  expect(calculator).toBeTruthy();
-  expect(appRequest!.x + appRequest!.width).toBeLessThan(calculator!.x);
+  const app = demo.getByRole("textbox", { name: "App name" });
+  const submit = demo.getByRole("button", { name: "Preview opening this app" });
+  for (const title of ["Calculator", "TextEdit", "Visual Studio Code", "Affinity Photo"]) {
+    await app.fill(title);
+    const field = await app.boundingBox();
+    const arrow = await submit.boundingBox();
+    expect(field).toBeTruthy();
+    expect(arrow).toBeTruthy();
+    expect(field!.x + field!.width).toBeLessThan(arrow!.x);
+    await submit.click();
+    await expect(demo.getByText("Open " + title + "?", { exact: true })).toBeVisible();
+    await demo.getByText("Don’t allow", { exact: true }).click();
+    await expect(demo.getByText("Launch declined")).toBeVisible();
+    await demo.getByText("Try another").click();
+  }
+  for (const icon of await page.locator(".arc button").all()) {
+    await icon.click();
+    await expect(app).toHaveAttribute("placeholder", (await icon.getAttribute("aria-label"))!);
+  }
+  await submit.click();
+  await demo.getByText("Allow once").click();
+  await expect(demo.getByText("Launch approved")).toBeVisible();
+  await expect(demo.locator("a[href^='kovagpt:'],[data-kova-computer-task]")).toHaveCount(0);
+  await demo.getByText("Try another").click();
+  for (const invalid of ["https://example.com", "/usr/bin/example", "App --option"]) {
+    await app.fill(invalid);
+    await expect(submit).toBeDisabled();
+  }
 });
 test("Computer Control examples separate approvals and keep completed changes after stopping", async ({
   page,

@@ -16,6 +16,7 @@ try {
     "main.mjs",
     "computer.mjs",
     "computer/native.mjs",
+    "computer/installed.mjs",
     "computer/preload.cjs",
     "computer-policy.mjs",
     "policy.mjs",
