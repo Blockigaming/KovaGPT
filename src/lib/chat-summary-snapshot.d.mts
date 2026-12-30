@@ -19,6 +19,7 @@ type Dependencies = {
   signal?: AbortSignal;
   automaticMemory?: boolean;
   contextSummaries?: boolean;
+  onNotes?: (status: "running" | "saved" | "unchanged") => void;
 };
 export function createChatSummarySnapshot(
   messages: Conversation["messages"],
