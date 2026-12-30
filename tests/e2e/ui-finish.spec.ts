@@ -507,15 +507,21 @@ test("the conversation checklist collects sources, outputs and real browser meta
     .poll(() => scrollBody.evaluate((body) => body.scrollHeight - body.clientHeight))
     .toBeGreaterThan(0);
   await scrollBody.evaluate((body) => (body.scrollTop = 0));
+  await expect.poll(() => scrollBody.evaluate((body) => body.scrollTop)).toBe(0);
   const scrollBounds = await scrollBody.asElement().boundingBox();
   expect(scrollBounds).not.toBeNull();
   await page.mouse.move(
     scrollBounds!.x + scrollBounds!.width / 2,
     scrollBounds!.y + scrollBounds!.height / 2,
   );
-  await page.mouse.wheel(0, 1000);
+  // Wrapped source rows change the distance to Memory on narrow screens.
+  const memory = panel.getByText("Memory", { exact: true });
+  const target = await memory.boundingBox();
+  expect(target).not.toBeNull();
+  const delta = target!.y + target!.height / 2 - (scrollBounds!.y + scrollBounds!.height / 2);
+  await page.mouse.wheel(0, Math.max(1, Math.ceil(delta)));
   await expect.poll(() => scrollBody.evaluate((body) => body.scrollTop)).toBeGreaterThan(0);
-  await expect(panel.getByText("Memory", { exact: true })).toBeInViewport();
+  await expect(memory).toBeInViewport();
   await page.setViewportSize(viewport);
   const main = page.locator(".kova-chat-main");
   const shell = page.locator(".kova-assistant");
