@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { NovaLogo } from "@/components/NovaLogo";
 import { PublicShell } from "@/components/public/PublicShell";
 import "@/styles/computer-control.css";
 
@@ -17,29 +18,42 @@ export const Route = createFileRoute("/computer-control")({
   component: ComputerControlPage,
 });
 
-// Deterministic ridgelines keep the server render and hydration identical.
-function ridge(layer: number) {
-  const lines = Array.from({ length: 321 }, (_, i) => {
-    const x = i / 320;
-    const detail = [7, 17, 36, 85, 155].reduce(
-      (total, f, j) => total + (Math.sin(x * f + layer * 7 + j) * 38) / (j + 1) ** 1.45,
-      0,
-    );
-    const y = 547 + layer * 51 - Math.abs(x - 0.52) * 260 + detail;
-    return [i * 5, Math.round(y)].join(",");
-  });
-  return "M0 900 L" + lines.join(" ") + " L1600 900Z";
-}
-const hills = Array.from({ length: 7 }, (_, i) => ridge(i));
-function Horizon() {
+function Calculator() {
   return (
-    <div className="cc-sky" aria-hidden="true">
-      <div className="cc-sun" />
-      <svg viewBox="0 0 1600 900" preserveAspectRatio="none">
-        {hills.map((path, i) => (
-          <path key={i} d={path} fill={`var(--ridge-${i})`} />
-        ))}
-      </svg>
+    <div className="cc-calc">
+      <b>0</b>
+      {"AC ± % ÷ 7 8 9 × 4 5 6 − 1 2 3 + 0 . =".split(" ").map((key) => (
+        <i key={key}>{key}</i>
+      ))}
+    </div>
+  );
+}
+
+function Product() {
+  return (
+    <div className="cc-product" aria-hidden="true">
+      <div className="cc-lid">
+        <div className="cc-desktop">
+          <div className="cc-wallpaper" />
+          <div className="cc-window">
+            <div className="cc-bar">
+              <NovaLogo decorative className="cc-brand" />
+              KovaGPT<span>•••</span>
+            </div>
+            <div className="cc-request">Open Calculator</div>
+            <div className="cc-reply">
+              <CalcMark />
+              <span>Opening Calculator…</span>
+              <span>Opened Calculator.</span>
+            </div>
+            <div className="cc-compose">
+              <span>＋</span>Ask KovaGPT<span>↑</span>
+            </div>
+          </div>
+          <Calculator />
+        </div>
+      </div>
+      <div className="cc-base" />
     </div>
   );
 }
@@ -83,7 +97,7 @@ function Story() {
   useEffect(() => {
     const node = story.current;
     if (!node) return;
-    const hero = node.previousElementSibling;
+    const product = node.previousElementSibling?.querySelector<HTMLElement>(".cc-product");
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     const update = () => {
@@ -91,13 +105,9 @@ function Story() {
       const { top, height } = node.getBoundingClientRect();
       const progress = Math.min(1, Math.max(0, -top / Math.max(1, height - window.innerHeight)));
       setScene(Math.round(progress * 2));
-      if (hero instanceof HTMLElement)
-        hero.style.setProperty(
-          "--cc-drift",
-          reduced.matches
-            ? "0px"
-            : Math.max(0, Math.min(160, (window.innerHeight - top) * 0.2)) + "px",
-        );
+      const approach = Math.min(1, Math.max(0, window.scrollY / window.innerHeight));
+      product?.style.setProperty("--cc-zoom", String(reduced.matches ? 1 : 1 + approach * 0.24));
+      node.style.setProperty("--cc-progress", String(progress));
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -117,22 +127,21 @@ function Story() {
     <div id="cc-story" ref={story} data-scene={scene}>
       <div className="cc-stage">
         <div className="cc-screen" aria-hidden="true">
-          <div className="cc-demo">Desktop demo</div>
+          <div className="cc-demo">
+            <NovaLogo decorative className="cc-brand" />
+            KovaGPT
+          </div>
           <div className="cc-frame">
             <div className="cc-prompt">
               Open Calculator <span>↑</span>
             </div>
             <div className="cc-approval">
               <CalcMark />
-              Open Calculator?<span>Allow once</span>
+              <strong>Open Calculator?</strong>
+              <span>Allow once</span>
             </div>
             <div className="cc-result">
-              <div className="cc-calc">
-                <b>0</b>
-                {"AC ± % ÷ 7 8 9 × 4 5 6 − 1 2 3 + 0 . =".split(" ").map((key) => (
-                  <i key={key}>{key}</i>
-                ))}
-              </div>
+              <Calculator />
               <span>
                 <CalcMark /> Opened Calculator.
               </span>
@@ -179,25 +188,27 @@ function ComputerControlPage() {
     <PublicShell>
       <main id="main-content" tabIndex={-1} className="computer-guide">
         <div className="cc-hero" data-paused={paused}>
-          <Horizon />
           <div className="cc-heading">
             <h1>Computer Control</h1>
-            <p>Ask Kova to open apps, draft text or navigate a window on your Mac or Windows PC.</p>
+            <p>Ask Kova to open apps, draft text and navigate windows on your Mac or Windows PC.</p>
             <div className="cc-links">
               <a href="#cc-start">Get started</a>
               <a href="#cc-story">
-                See how it works <span aria-hidden="true">↓</span>
+                How it works{" "}
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+                  <path
+                    d="M8 2v12m-5-5 5 5 5-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </a>
             </div>
           </div>
-          <div className="cc-sample" aria-hidden="true">
-            <div>Open Calculator</div>
-            <div>
-              <CalcMark />
-              <span>Opening Calculator…</span>
-              <span>Opened Calculator.</span>
-            </div>
-          </div>
+          <Product />
           <button
             className="cc-motion"
             type="button"
@@ -211,7 +222,7 @@ function ComputerControlPage() {
         </div>
         <Story />
         <section id="cc-start">
-          <h2>Start with “Open Calculator.”</h2>
+          <h2>Try Computer Control.</h2>
           <p>Sign in to the Mac or Windows app with Plus, Pro or an eligible workspace seat.</p>
           <div className="computer-actions">
             {native && <Link to="/">Open chat</Link>}
