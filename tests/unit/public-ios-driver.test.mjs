@@ -144,3 +144,24 @@ test("Mac Safari verifies native email field activation with both trusted mouse 
   );
   assert.equal(responses.length, 0);
 });
+
+test("Safari keeps the finger session until the delayed trusted click arrives", async () => {
+  const point = { x: 77, y: 32, reachable: true, hit: "span" };
+  const events = ["pointerdown", "click"].map((type) => ({
+    type,
+    pointer: "touch",
+    trusted: true,
+    onTarget: true,
+  }));
+  const responses = [null, point, point, null, events.slice(0, 1), events];
+  const { driver, commands } = await fixture("iPad", (cmd) => {
+    if (cmd === "POST /execute/sync") return Response.json({ value: responses.shift() });
+  });
+  const receipt = await driver.clickLink("a");
+  assert.deepEqual(receipt.events, events);
+  assert.deepEqual(
+    commands.slice(-3).map(([cmd]) => cmd),
+    ["POST /execute/sync", "POST /execute/sync", "DELETE /actions"],
+  );
+  assert.equal(commands.filter(([cmd]) => cmd === "POST /actions").length, 2);
+});

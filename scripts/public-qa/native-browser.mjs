@@ -257,7 +257,7 @@ export async function createSafariDriver(requested, request) {
     assert.ok(el[key]);
     return "/element/" + el[key];
   };
-  const press = async (payload) => {
+  const press = async (payload, deferRelease = false) => {
     try {
       if (!simulator) return await call("/actions", payload);
       // Do not hold a finger down across a WebDriver round trip. On a
@@ -274,7 +274,24 @@ export async function createSafariDriver(requested, request) {
       await sendFinger([move]);
       await sendFinger(tap);
     } finally {
-      if (simulator && !fatalSession) await call("/actions", null);
+      if (simulator && !deferRelease && !fatalSession) await call("/actions", null);
+    }
+  };
+  // Safari may acknowledge pointerUp before WebKit dispatches the click.
+  // Keep the touch source alive until the trusted-event check has finished.
+  const checkedTouch = async (selector) => {
+    let started = false;
+    try {
+      return await simulatorTap(
+        evaluate,
+        (payload) => {
+          started = true;
+          return press(payload, true);
+        },
+        selector,
+      );
+    } finally {
+      if (started && !fatalSession) await call("/actions", null);
     }
   };
   return {
@@ -332,11 +349,10 @@ export async function createSafariDriver(requested, request) {
               "mouse",
             ),
         }),
-    clickLink: (selector) => (simulator ? simulatorTap : macLinkClick)(evaluate, press, selector),
+    clickLink: (selector) =>
+      simulator ? checkedTouch(selector) : macLinkClick(evaluate, press, selector),
     click: async (selector) =>
-      simulator
-        ? simulatorTap(evaluate, press, selector)
-        : call((await element(selector)) + "/click", {}),
+      simulator ? checkedTouch(selector) : call((await element(selector)) + "/click", {}),
     type: async (selector, text) => call((await element(selector)) + "/value", { text }),
     screenshot: async () => Buffer.from(await call("/screenshot"), "base64"),
     close: async () => {

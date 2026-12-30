@@ -60,11 +60,11 @@ restore_sources() {
   if [[ -n "$apt_override" ]]; then sudo rm -f -- "$apt_override"; fi
   printf '%s\n' "$original_mirrors" | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
 }
-# On hosted WebKit jobs the HTTP Azure mirror can take longer than
+# On hosted WebKit and Firefox jobs the HTTP Azure mirror can take longer than
 # the entire install budget just to download compiler dependencies.
 # Prefer the signed HTTPS Ubuntu archive before starting any downloads.
 primary="$original_mirrors"
-if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted && " $* " == *" webkit "* && "$original_mirrors" == *"http://azure.archive.ubuntu.com/"* ]]; then
+if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted && ( " $* " == *" webkit "* || " $* " == *" firefox "* ) && "$original_mirrors" == *"http://azure.archive.ubuntu.com/"* ]]; then
   wait_for_apt
   trap restore_sources EXIT
   primary="https://archive.ubuntu.com/ubuntu/"

@@ -272,6 +272,23 @@ export async function magnifyPage(driver, target, route, theme, percent) {
       base.visual,
       Math.min(base.height, await driver.evaluate(() => visualViewport.height)),
     );
+    if (target === "Android" && route.startsWith("/connections/")) {
+      // Pinch on the visible connector title instead of magnifying a gap
+      // between sections. Keep the same spread and reverse it for reset.
+      const y = await driver.evaluate(() => {
+        const heading = document.querySelector("main h1");
+        if (!heading) return null;
+        const rect = heading.getBoundingClientRect();
+        const center = Math.round(rect.top + rect.height / 2);
+        return rect.height > 0 &&
+          center > 0 &&
+          center < visualViewport.height &&
+          heading.contains(document.elementFromPoint(rect.left + rect.width / 2, center))
+          ? center
+          : null;
+      });
+      if (y !== null) for (const pair of points) for (const finger of pair) finger.y = y;
+    }
     await pinch(driver, points);
     await until(driver, (r) => r.scale >= 1.25, "Native two-finger zoom");
     await sleep(350);

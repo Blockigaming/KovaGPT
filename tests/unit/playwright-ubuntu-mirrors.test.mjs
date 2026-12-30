@@ -260,37 +260,44 @@ subprocess.run(cmd, check=True, timeout=15)
   }
 });
 
-test("hosted WebKit uses the signed HTTPS archive and restores the original HTTP mirror", () => {
-  const root = mkdtempSync(join(tmpdir(), "kova-webkit-"));
-  try {
-    const original = "http://azure.archive.ubuntu.com/ubuntu/\n";
-    writeFileSync(join(root, "mirrors"), original);
-    const script = readFileSync(helperPath, "utf8")
-      .replaceAll("/etc/apt/apt-mirrors.txt", "./mirrors")
-      .replaceAll("/etc/apt/", "./apt/")
-      .replaceAll("/var/lib/dpkg/", "./")
-      .replaceAll("/var/lib/apt/", "./")
-      .replaceAll("/var/cache/apt/", "./")
-      .replace("source /etc/os-release", "VERSION_CODENAME=noble");
-    writeFileSync(join(root, "install.sh"), 'sudo() { "$@"; }\n' + script);
-    writeFileSync(join(root, "npx"), '#!/bin/sh\ncat mirrors > used\necho "$*" >> calls\n', {
-      mode: 0o755,
-    });
-    execFileSync("bash", ["install.sh", "webkit"], {
-      cwd: root,
-      env: {
-        ...process.env,
-        PATH: root + ":" + process.env.PATH,
-        RUNNER_ENVIRONMENT: "github-hosted",
-      },
-    });
-    assert.equal(readFileSync(join(root, "used"), "utf8"), "https://archive.ubuntu.com/ubuntu/\n");
-    assert.equal(
-      readFileSync(join(root, "calls"), "utf8"),
-      "--no-install playwright install --with-deps webkit\n",
-    );
-    assert.equal(readFileSync(join(root, "mirrors"), "utf8"), original);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+for (const browser of ["webkit", "firefox"])
+  test(
+    "hosted " + browser + " uses the signed HTTPS archive and restores the original HTTP mirror",
+    () => {
+      const root = mkdtempSync(join(tmpdir(), "kova-webkit-"));
+      try {
+        const original = "http://azure.archive.ubuntu.com/ubuntu/\n";
+        writeFileSync(join(root, "mirrors"), original);
+        const script = readFileSync(helperPath, "utf8")
+          .replaceAll("/etc/apt/apt-mirrors.txt", "./mirrors")
+          .replaceAll("/etc/apt/", "./apt/")
+          .replaceAll("/var/lib/dpkg/", "./")
+          .replaceAll("/var/lib/apt/", "./")
+          .replaceAll("/var/cache/apt/", "./")
+          .replace("source /etc/os-release", "VERSION_CODENAME=noble");
+        writeFileSync(join(root, "install.sh"), 'sudo() { "$@"; }\n' + script);
+        writeFileSync(join(root, "npx"), '#!/bin/sh\ncat mirrors > used\necho "$*" >> calls\n', {
+          mode: 0o755,
+        });
+        execFileSync("bash", ["install.sh", browser], {
+          cwd: root,
+          env: {
+            ...process.env,
+            PATH: root + ":" + process.env.PATH,
+            RUNNER_ENVIRONMENT: "github-hosted",
+          },
+        });
+        assert.equal(
+          readFileSync(join(root, "used"), "utf8"),
+          "https://archive.ubuntu.com/ubuntu/\n",
+        );
+        assert.equal(
+          readFileSync(join(root, "calls"), "utf8"),
+          "--no-install playwright install --with-deps " + browser + "\n",
+        );
+        assert.equal(readFileSync(join(root, "mirrors"), "utf8"), original);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
