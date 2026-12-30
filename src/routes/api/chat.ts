@@ -75,6 +75,7 @@ import {
   type ImageSheetKind,
 } from "@/lib/ai/image-prompt-policy.mjs";
 import { activityToSseDelta, createToolActivityEvent } from "@/lib/ai/activity.server";
+import { activityResultCards } from "@/lib/activity-cards.server.mjs";
 import { createLiveActivityResponse } from "@/lib/live-activity-response.server.mjs";
 import { visualizationInstructionsForRequest } from "@/lib/visualization-catalog.mjs";
 import {
@@ -1533,7 +1534,11 @@ export const Route = createFileRoute("/api/chat")({
                       count,
                       durationMs: Date.now() - searchStartedAt,
                     };
-                    activityStream.emit({ ...webActivity, duration_ms: webActivity.durationMs });
+                    activityStream.emit({
+                      ...webActivity,
+                      duration_ms: webActivity.durationMs,
+                      results: result.kovaSources.map(({ title, url }) => ({ title, url })),
+                    });
                     return result;
                   } catch (error) {
                     webActivity = {
@@ -1581,6 +1586,18 @@ export const Route = createFileRoute("/api/chat")({
             let memoryBlock = "";
             const memorySourceRefs: MemorySourceRef[] = [];
             if (auth && personalContext?.rememberAcross === true && usesExistingContext) {
+              // Captures return a JSON receipt. Emitting a live event would commit
+              // the response to SSE before the receipt can be returned.
+              const memoryStep = {
+                activity_id: "memory-context",
+                tool: "memory_read",
+              };
+              if (!capture)
+                activityStream.emit({
+                  ...memoryStep,
+                  status: "running",
+                  label: "Checking saved memory",
+                });
               try {
                 const summary = await preflight.run(
                   "memory_context",
@@ -1590,9 +1607,28 @@ export const Route = createFileRoute("/api/chat")({
                 if (summary) {
                   memoryBlock = formatAccountMemoryBlock(summary.text, true, usesExistingContext);
                   if (memoryBlock && summary.sourceId)
-                    memorySourceRefs.push({ kind: "chat_memory", id: summary.sourceId });
+                    memorySourceRefs.push({
+                      kind: "chat_memory",
+                      id: summary.sourceId,
+                    });
                 }
+                if (!capture)
+                  activityStream.emit({
+                    ...memoryStep,
+                    status: summary === undefined ? "partial" : "done",
+                    label: memoryBlock
+                      ? "Used saved memory"
+                      : summary === undefined
+                        ? "Memory check unavailable"
+                        : "No saved memory used",
+                  });
               } catch (error) {
+                if (!capture)
+                  activityStream.emit({
+                    ...memoryStep,
+                    status: "failed",
+                    label: "Could not check saved memory",
+                  });
                 if (error instanceof ChatPreflightError) throw error;
                 logSafeFailure("warn", "[chat] optional memory context unavailable", logContext, {
                   status: 200,
@@ -1874,6 +1910,14 @@ export const Route = createFileRoute("/api/chat")({
                       (useRichResponseCatalog
                         ? FINAL_CHART_INSTRUCTION
                         : COMPACT_CHART_INSTRUCTION)) +
+                    (trimmedMessages.some(
+                      (m) =>
+                        m.role === "assistant" &&
+                        typeof m.content === "string" &&
+                        m.content.includes("kova-chart"),
+                    ) || /\b(chart|plot|graph|visualization|heatmap)\b/i.test(lastText)
+                      ? '\nFor chart revisions, use the relevant prior chart in this chat and emit a complete updated kova-chart fence. Preserve unrelated values and units. Apply requested filters, sorting, range, data edits, series, colors (hex array), theme ("light" or "dark") and secondaryKey directly. Explain annotations in prose. Never refer to a settings menu. Omit interactiveTools by default. Only for explicitly requested interactive actions, include just the requested names in interactiveTools: filter, palette, series, range (zoom/pan/sync), hierarchy, analysis (trend/forecast/animation/axis), formula, annotation, table (editing), fullscreen, export (CSV/SVG/PNG/PDF), explain. Downloads and fullscreen require the user to click. Never claim a file was saved automatically.\n'
+                      : "") +
                     GENERATIVE_UI_INSTRUCTIONS +
                     "\n\n" +
                     (useRichInteractiveCatalog
@@ -2964,7 +3008,11 @@ export const Route = createFileRoute("/api/chat")({
                         durationMs: Date.now() - toolStartedAt,
                       };
                       activityEvents.push(activity);
-                      activityStream.emit({ ...activity, duration_ms: activity.durationMs });
+                      activityStream.emit({
+                        ...activity,
+                        duration_ms: activity.durationMs,
+                        results: failed ? [] : activityResultCards(tc.function.name, out),
+                      });
                       const content = JSON.stringify(out).slice(0, 24000);
                       dedupCache.set(key, content);
                       return { role: "tool", tool_call_id: tc.id, content };
