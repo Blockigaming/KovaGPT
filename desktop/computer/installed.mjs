@@ -274,10 +274,26 @@ async function discover(platform, name, signal) {
 // delete attributes or alter the bundle. Only this specific diagnostic can use
 // the installed-app checks. Both the full signature and Gatekeeper must pass.
 export async function verifyMacBundle(path, signal, check = run) {
-  const options = { signal, timeout: 20000, env: { ...process.env, LC_ALL: "C" } };
+  const options = { signal, env: { ...process.env, LC_ALL: "C" } };
+  async function verify(program, flags, timeout) {
+    signal?.throwIfAborted();
+    const started = Date.now();
+    try {
+      await check(program, flags, { ...options, timeout });
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (error.killed) {
+        throw new Error(
+          program + " " + flags[0] + " stopped after " + (Date.now() - started) + " ms",
+          { cause: error },
+        );
+      }
+      throw error;
+    }
+  }
   const args = ["--verify", "--all-architectures", "-R=anchor apple generic", path];
   try {
-    await check("/usr/bin/codesign", ["--strict", ...args], options);
+    await verify("/usr/bin/codesign", ["--strict", ...args], 45000);
   } catch (error) {
     signal?.throwIfAborted();
     const diagnostic = String(error.stderr || "").split(/\r?\n/, 1)[0];
@@ -287,9 +303,9 @@ export async function verifyMacBundle(path, signal, check = run) {
       diagnostic !== path + ": resource fork, Finder information, or similar detritus not allowed"
     )
       throw error;
-    await check("/usr/bin/codesign", ["--deep", ...args], options);
-    signal?.throwIfAborted();
-    await check("/usr/sbin/spctl", ["--assess", "--type", "execute", path], options);
+    // A cold recursive check reads every architecture of every nested helper.
+    await verify("/usr/bin/codesign", ["--deep", ...args], 90000);
+    await verify("/usr/sbin/spctl", ["--assess", "--type", "execute", path], 45000);
   }
 }
 

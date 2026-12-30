@@ -176,10 +176,16 @@ document.getElementById("preview").onclick=()=>{
       );
       await once(child, "spawn");
     });
-    const chrome = await resolve(platform, "Google Chrome", AbortSignal.timeout(45000));
+    const verifyMs = mac ? 115000 : 45000;
+    const beforeLookup = Date.now();
+    record("Resolving and verifying installed Chrome");
+    const chrome = await resolve(platform, "Google Chrome", AbortSignal.timeout(verifyMs));
     assert.ok(chrome, "Google Chrome not resolved on the runner");
-    await chrome.launch(AbortSignal.timeout(45000));
+    const beforeLaunch = Date.now();
+    record("Verified Chrome in " + (beforeLaunch - beforeLookup) + " ms. Rechecking before launch");
+    await chrome.launch(AbortSignal.timeout(verifyMs));
     assert.ok(child?.pid);
+    record("Revalidated and started Chrome in " + (Date.now() - beforeLaunch) + " ms");
     const target = await findWindow(dir, token, child.pid);
     record("Signed Google Chrome opened the isolated form in its own process");
     const value = "Review " + randomUUID().slice(0, 8);
@@ -214,6 +220,7 @@ app
   .then(verify)
   .then(() => app.exit(0))
   .catch((error) => {
+    console.error("Failure type", error.name, error.code, error.signal, "killed", error.killed);
     console.error(String(error.stderr || error.message).slice(0, 900));
     if (evidence.checks.length) record("Real app check failed");
     app.exit(1);

@@ -189,7 +189,7 @@ test("macOS rejects invalid seals, unsigned code, timeouts and cancellation imme
         calls++;
         throw error;
       }),
-      (e) => e === error,
+      (e) => (error.killed ? e.cause === error && /--strict stopped/.test(e.message) : e === error),
     );
     assert.equal(calls, 1);
   }
@@ -201,6 +201,21 @@ test("macOS rejects invalid seals, unsigned code, timeouts and cancellation imme
     }),
     { name: "AbortError" },
   );
+});
+test("a cold recursive verification has a separate budget and a timeout cannot launch an app", async () => {
+  const calls = [];
+  await assert.rejects(
+    verifyMacBundle(mac.path, undefined, async (_program, args, options) => {
+      calls.push([args[0], options.timeout]);
+      if (calls.length === 1) throw metadata;
+      throw Object.assign(Error("terminated"), { killed: true });
+    }),
+    /--deep stopped after \d+ ms/,
+  );
+  assert.deepEqual(calls, [
+    ["--strict", 45000],
+    ["--deep", 90000],
+  ]);
 });
 test("Windows checks package identity, binary and original file metadata", async () => {
   for (const change of [
