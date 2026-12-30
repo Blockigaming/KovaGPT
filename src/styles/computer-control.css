@@ -1,0 +1,87 @@
+.computer-guide {
+  width: min(100% - 2.5rem, 40rem);
+  margin: clamp(2rem, 6vw, 5rem) auto;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.computer-guide h1 {
+  font-size: clamp(1.875rem, 6vw, 3.25rem);
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  font-weight: 650;
+  margin: 1.25rem 0 0.85rem;
+}
+.computer-guide > p:first-of-type {
+  font-size: 1.125rem;
+  max-width: 32rem;
+}
+.computer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0.625rem;
+}
+.computer-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 46px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-weight: 600;
+  padding: 0.65rem 1.3rem;
+  text-decoration: none;
+}
+.computer-actions a:first-child {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: transparent;
+}
+.computer-guide a:hover,
+.computer-note a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.computer-guide a:focus-visible {
+  outline: 3px solid Highlight;
+  outline-offset: 4px;
+}
+.computer-guide [role="status"],
+.computer-guide .computer-note {
+  font-size: 0.925rem;
+  color: var(--muted-foreground);
+}
+.computer-guide section {
+  background: var(--muted);
+  padding: clamp(1.125rem, 4vw, 2rem);
+  border-radius: 1.5rem;
+  margin: 2rem 0 1.25rem;
+}
+.computer-guide h2 {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.computer-guide ol {
+  list-style: decimal;
+  padding-inline-start: 1.25rem;
+  margin: 0;
+}
+.computer-guide li {
+  padding-inline-start: 0.375rem;
+}
+.computer-guide li + li,
+.computer-guide .computer-note + .computer-note {
+  margin-top: 0.875rem;
+}
+.computer-guide li::marker {
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  .computer-guide section,
+  .computer-actions a:first-child {
+    border: 1px solid CanvasText;
+  }
+}

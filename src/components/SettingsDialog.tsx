@@ -2495,6 +2495,13 @@ export function SettingsDialog({
                     <div data-kova-computer-settings="" />
                   )}
                 <Link
+                  to="/computer-control"
+                  onClick={closeForNavigation}
+                  className="block rounded-2xl border border-border bg-card/60 p-5 text-sm font-semibold hover:bg-accent"
+                >
+                  Computer Control
+                </Link>
+                <Link
                   to="/trusted-contacts"
                   onClick={closeForNavigation}
                   className="block rounded-2xl border border-border bg-card/60 p-5 text-sm font-semibold hover:bg-accent"
