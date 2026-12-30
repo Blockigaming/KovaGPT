@@ -167,7 +167,8 @@ function normalizeStagingIntegrationRequest(request: Request): Request {
     publicOrigin.origin !== configuredOrigin ||
     target.protocol !== "http:" ||
     target.host !== publicOrigin.host ||
-    !target.pathname.startsWith("/api/integrations/") ||
+    (!target.pathname.startsWith("/api/integrations/") &&
+      target.pathname !== "/api/google/callback") ||
     request.headers.get("x-forwarded-proto") !== "https" ||
     (request.headers.has("host") && request.headers.get("host") !== publicOrigin.host) ||
     (request.headers.has("x-forwarded-host") &&
