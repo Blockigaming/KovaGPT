@@ -1,3 +1,4 @@
+import { styleApprovedTeamInvitation } from "./kova-approved-customer-email-style.mjs";
 import {
   findTeamSubscriptionPrice,
   validateTeamSubscriptionPrice,
@@ -88,6 +89,8 @@ export function renderTeamInvitation({ teamName, email, seat }) {
     to: [email],
     subject: "You're invited to a KovaGPT team",
     text: `You're invited to ${teamName} on KovaGPT with a ${seat} seat.\nSign in or create an account using ${email}, verify your email, and accept at https://kovagpt.com/team\nThe team owner pays for your seat. You will not be charged for accepting.\nIf you weren't expecting this invitation, you can ignore this email.`,
-    html: `<html><body style="margin:0;background:#f4f4f2;font-family:Arial,sans-serif;color:#202020;padding:32px 12px"><div style="max-width:520px;margin:auto;background:#fff;border:1px solid #e5e5e3;border-radius:24px;padding:32px"><p style="font-size:18px;font-weight:600">KovaGPT</p><h1 style="font-size:28px;letter-spacing:-1px">Your team is waiting</h1><p style="line-height:1.7">You've been invited to <strong>${name}</strong> with a ${seat} seat.</p><p style="line-height:1.7">Sign in or create an account using <strong>${escape(email)}</strong>, then verify your email to accept.</p><p style="margin:32px 0"><a href="https://kovagpt.com/team" style="display:inline-block;background:#202020;color:#fff;text-decoration:none;border-radius:999px;padding:14px 24px">View invitation</a></p><p style="font-size:14px;line-height:1.7;color:#666">Your team owner pays for the seat. Accepting won't charge you. If you weren't expecting this invitation, you can ignore it.</p></div></body></html>`,
+    html: styleApprovedTeamInvitation(
+      `<html><body style="margin:0;background:#f4f4f2;font-family:Arial,sans-serif;color:#202020;padding:32px 12px"><div style="max-width:520px;margin:auto;background:#fff;border:1px solid #e5e5e3;border-radius:24px;padding:32px"><p style="font-size:18px;font-weight:600">KovaGPT</p><h1 style="font-size:28px;letter-spacing:-1px">Your team is waiting</h1><p style="line-height:1.7">You've been invited to <strong>${name}</strong> with a ${seat} seat.</p><p style="line-height:1.7">Sign in or create an account using <strong>${escape(email)}</strong>, then verify your email to accept.</p><p style="margin:32px 0"><a href="https://kovagpt.com/team" style="display:inline-block;background:#202020;color:#fff;text-decoration:none;border-radius:999px;padding:14px 24px">View invitation</a></p><p style="font-size:14px;line-height:1.7;color:#666">Your team owner pays for the seat. Accepting won't charge you. If you weren't expecting this invitation, you can ignore it.</p></div></body></html>`,
+    ),
   };
 }

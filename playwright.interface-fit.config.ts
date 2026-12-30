@@ -17,6 +17,7 @@ export default defineConfig({
           "**/interface-fit/interactive-forms-ui.spec.ts",
           "**/interface-fit/chat-timestamp-gesture.spec.ts",
           "**/e2e/sidebar-touch-selection.spec.ts",
+          "**/interface-fit/approved-customer-email-style.spec.ts",
         ]
       : "**/interface-fit/interface-fit-audit.spec.ts",
   timeout: 60_000,
