@@ -49,7 +49,7 @@ function fixture(surface, options = {}) {
       browserKovaAuthMode: () => mode,
     },
     "@/integrations/supabase/client": {
-      supabase: {},
+      supabase: { auth: { signInWithOtp: options.sendLink } },
       resolveLegacyAuthContext: () =>
         assert.fail("native OAuth must not call the web redirect path"),
     },
@@ -105,6 +105,8 @@ function fixture(surface, options = {}) {
       globals: {
         AbortController,
         AbortSignal,
+        setInterval,
+        clearInterval,
         setTimeout,
         clearTimeout,
         requestAnimationFrame: () => 0,
@@ -243,11 +245,12 @@ test("changing the account page mode aborts its native attempt and preserves a l
   x.f.unmount();
 });
 
-test("the dialog's own mode switch cancels the pending native sheet", async () => {
+test("an external dialog mode change cancels the pending native sheet", async () => {
   const x = fixture("dialog", { inline: true });
   await x.f.flush();
   x.button("github").props.onClick();
-  await x.f.click("Create an account");
+  x.props.mode = "sign-up";
+  await x.f.flush();
   assert.equal(x.requests[0].signal.aborted, true);
   x.requests[0].resolve({ status: "signed-in" });
   await x.f.flush();
@@ -255,3 +258,34 @@ test("the dialog's own mode switch cancels the pending native sheet", async () =
   assert.equal(x.button("github").props.disabled, false);
   x.f.unmount();
 });
+
+for (const mode of ["sign-in", "sign-up"]) {
+  test(`Supabase ${mode} entry requests one verified link without an account lookup`, async () => {
+    const sent = [];
+    const x = fixture("dialog", {
+      inline: true,
+      sendLink: async (request) => {
+        sent.push(request);
+        return { error: null };
+      },
+    });
+    try {
+      x.props.mode = mode;
+      await x.f.flush();
+      x.f.find("input", () => true).props.onChange({ target: { value: "Owner@Example.test" } });
+      await x.f.flush();
+      const form = x.f.find("form", () => true);
+      form.props.onSubmit({ preventDefault() {} });
+      form.props.onSubmit({ preventDefault() {} });
+      await x.f.flush();
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].email, "owner@example.test");
+      assert.equal(sent[0].options.shouldCreateUser, true);
+      assert.equal(sent[0].options.emailRedirectTo, "https://kovagpt.com/~oauth/callback");
+      assert.match(text(x.f.find("p", (node) => node.props.role === "status")), /Check/);
+      assert.deepEqual(x.redirects, []);
+    } finally {
+      x.f.unmount();
+    }
+  });
+}

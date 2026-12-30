@@ -267,9 +267,9 @@ body .prose-chat :not(pre) > code {
 body .prose-chat .kova-table-scroll {
   max-width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--kova-radius-output);
-  background: var(--background);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 body .prose-chat .kova-table-scroll table {
   width: 100%;
@@ -290,7 +290,7 @@ body .prose-chat .kova-table-scroll :is(th, td) {
   vertical-align: top;
 }
 body .prose-chat .kova-table-scroll th {
-  background: var(--surface-secondary, var(--muted));
+  background: var(--background);
   color: var(--foreground);
   font-weight: 600;
 }
@@ -618,4 +618,36 @@ body .prose-chat .kova-table-scroll:focus-visible {
     padding-inline: 4px;
     font-size: 12px;
   }
+}
+
+body .prose-chat .kova-inline-reference {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  max-width: min(100%, 16rem);
+  background: var(--muted);
+  border-radius: 999px;
+  font-size: 0.78em;
+  line-height: 1.25;
+}
+body .prose-chat .kova-inline-reference :is(a, button.kova-citation-link) {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+  padding: 2px 6px;
+  gap: 4px;
+  font: inherit;
+  color: var(--foreground);
+  text-decoration: none;
+  border-radius: 999px;
+}
+body .prose-chat .kova-inline-reference a span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body .prose-chat .kova-inline-reference :is(a, button):hover {
+  background: var(--surface-selected);
 }

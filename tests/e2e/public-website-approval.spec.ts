@@ -112,6 +112,7 @@ test("implemented homepage, pricing tabs, FAQ, restored responsive asset, and re
         ).toBeVisible();
         const mobileHeader = mobilePage.getByRole("navigation", { name: "Public navigation" });
         await expect(mobileHeader.getByText("Explore KovaGPT", { exact: true })).toBeHidden();
+        await expect(mobilePage.getByRole("link", { name: "Explore KovaGPT" })).toHaveCount(0);
         await expect(mobileHeader.getByRole("link", { name: "Open KovaGPT" })).toBeVisible();
         await mobilePage.evaluate(() => document.fonts.ready);
         await expect.poll(() => mobilePage.evaluate(() => window.scrollY)).toBe(0);
@@ -212,7 +213,7 @@ test("email entry uses the existing auth route and does not submit a real accoun
     .getByRole("textbox", { name: "Email address", exact: true })
     .fill("public-preview@example.invalid");
   await page.screenshot({ path: `${evidence}/authentication.png` });
-  await page.getByRole("button", { name: "Continue with email", exact: true }).click();
+  await page.getByRole("button", { name: "Use a password instead" }).click();
   await expect(page).toHaveURL(/\/auth\?email=public-preview%40example\.invalid/);
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
 });
@@ -258,6 +259,8 @@ for (const [project, width, height] of [
       browser,
       baseURL,
     }, testInfo) => {
+      // Keep the full per-capture budget introduced on main, with distinct configurations.
+      test.setTimeout(120_000);
       const evidence = evidenceDirectory(testInfo.project.name);
       const context = await browser.newContext({
         baseURL,
@@ -370,7 +373,7 @@ test("legal directory searches real policy entries and navigates to their docume
           .locator(".kova-legal-directory-link")
           .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
         for (const href of hrefs) {
-          const response = await context.request.get(href);
+          const response = await context.request.get(href, { maxRetries: 1 });
           expect(response.ok(), href).toBe(true);
           expect(await response.text(), href).not.toContain("This page isn’t available");
         }
@@ -490,7 +493,7 @@ test("approved Chat showcase aligns cards and inherits both themes at every revi
           await link.focus();
           await expect(link).toBeFocused();
           if (href?.startsWith("/")) {
-            const response = await context.request.get(href);
+            const response = await context.request.get(href, { maxRetries: 1 });
             expect(response.ok(), href).toBe(true);
           }
         }

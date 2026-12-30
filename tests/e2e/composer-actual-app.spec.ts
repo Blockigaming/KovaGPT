@@ -429,6 +429,13 @@ for (const theme of ["light", "dark"] as const) {
       buffer: Buffer.from("Keep this local draft."),
     });
     await expect(page.getByLabel("Remove Keep.txt", { exact: true })).toBeVisible();
+    if (page.viewportSize()!.width >= 1024) {
+      const card = page.getByRole("button", { name: "Inspect Keep.txt", exact: true });
+      const preview = card.locator(".file-attachment-thumbnail");
+      await expect(preview).toBeVisible();
+      const color = await preview.evaluate((el) => getComputedStyle(el).backgroundColor);
+      await expect(card.locator(".spec400-chip-labels")).toHaveCSS("background-color", color);
+    }
     if (page.viewportSize()!.height <= 500) {
       // Routine account reconnection stays silent, including compact landscape.
       await expect(page.getByText("Retry chat sync", { exact: true })).toHaveCount(0);
