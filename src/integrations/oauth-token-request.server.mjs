@@ -1,5 +1,13 @@
 import { calendlyUserUri, TANA_MCP_RESOURCE } from "./connection-flows.mjs";
 
+// Calendly requires the client ID in both grant forms, even with HTTP Basic.
+// https://developer.calendly.com/api-docs/calendly-o-auth/o-auth/post-oauth-refresh-token
+function formClientCredentials(providerId, clientId, clientSecret) {
+  if (providerId === "calendly") return { client_id: clientId };
+  if (providerId === "canva" || providerId === "figma") return {};
+  return { client_id: clientId, client_secret: clientSecret };
+}
+
 // Notion's token endpoint uses HTTP Basic client authentication and a JSON
 // payload, unlike the form-encoded exchanges used by the other adapters.
 // https://developers.notion.com/reference/create-a-token
@@ -41,7 +49,7 @@ export function oauthTokenRequest({
   const basicClientAuth = ["figma", "canva", "calendly"].includes(providerId);
   const body = new URLSearchParams({
     ...fields,
-    ...(basicClientAuth ? {} : { client_id: clientId, client_secret: clientSecret }),
+    ...formClientCredentials(providerId, clientId, clientSecret),
   });
   if (verifier) body.set("code_verifier", verifier);
   return {
@@ -253,7 +261,7 @@ export function oauthRefreshRequest({
     },
     body: new URLSearchParams({
       ...(providerId === "figma" ? {} : { grant_type: "refresh_token" }),
-      ...(basicClientAuth ? {} : { client_id: clientId, client_secret: clientSecret }),
+      ...formClientCredentials(providerId, clientId, clientSecret),
       refresh_token: refreshToken,
       ...(providerId === "whoop" ? { scope: "offline" } : {}),
     }),
