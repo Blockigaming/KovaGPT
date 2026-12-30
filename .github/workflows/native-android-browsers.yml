@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 363e9874235d72e2d96cd45a45e067d32a39c040
+          ref: f3924d89e00d97b54207692a035d8683dcfed610
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -204,9 +204,14 @@ jobs:
           def shell(*args):
               return run('shell',*args).decode(errors='replace').strip()
           def capture(name):
-              image=run('exec-out','screencap','-p')
+              # Avoid blocking the adb stdout pipe while the emulator compresses a full tablet screen.
+              dest=pathlib.Path('shots',name+'.png')
+              remote='/data/local/tmp/kova-'+name+'.png'
+              subprocess.run(['adb','shell','screencap','-p',remote],check=True,timeout=75)
+              subprocess.run(['adb','pull',remote,str(dest)],check=True,timeout=45)
+              image=dest.read_bytes()
               assert image.startswith(b'\x89PNG')
-              pathlib.Path('shots',name+'.png').write_bytes(image)
+              shell('rm','-f',remote)
           def nodes():
               for _ in range(3):
                   shell('rm','-f','/sdcard/tree.xml')
@@ -290,6 +295,13 @@ jobs:
                       continue
                   hit=next((e for txt,e in screen if e.get('package')==package and
                             any(v.strip()==label or v.startswith(label+' ') for v in (txt,e.get('content-desc','')))),None)
+                  # Gecko can publish an accessibility node before the content viewport has settled.
+                  if name=='Firefox' and label in observed().get('points',{}) and observed().get('top',0)>0:
+                      data=observed()
+                      x,y=data['points'][label]
+                      scale=int(re.findall(r'(\d+)x\d+',shell('wm','size'))[-1])/data['w']
+                      shell('input','tap',round(x*scale),round((data['top']+y)*scale))
+                      return
                   if hit is not None:
                       touch(hit)
                       return
@@ -332,7 +344,9 @@ jobs:
                           shell('am','start','-W','-a','android.intent.action.VIEW','-d','http://127.0.0.1:4197/?theme='+theme,'-p',package)
                           time.sleep(2)
                           tap('Attach')
-                      time.sleep(1)
+                      for _ in range(25):
+                          if 'Add from Library' in observed().get('points',{}): break
+                          time.sleep(0.2)
                       capture(prefix+'-menu')
                       tap('Add from Library')
                       time.sleep(2)
@@ -375,7 +389,8 @@ jobs:
                       shell('input','keyevent','4')
                   except Exception as err:
                       print(prefix,'stopped:',type(err).__name__,str(err)[:100])
-                      capture(prefix+'-diagnostic')
+                      try: capture(prefix+'-diagnostic')
+                      except Exception as diag: print('Diagnostic capture failed',type(diag).__name__)
                       failed=True
           sys.exit(int(failed))
           PYTHON

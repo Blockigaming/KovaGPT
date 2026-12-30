@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 363e9874235d72e2d96cd45a45e067d32a39c040
+          ref: f3924d89e00d97b54207692a035d8683dcfed610
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -344,7 +344,13 @@ jobs:
                 XCTAssertTrue(visibleResources().isNull,"Shortcuts still active under the Kova menu")
                 let library = named("Add from Library")
                 if library.waitForExistence(timeout:4) && library.isHittable {
-                  library.tap()
+                  // Use the center of the row, away from the Safari toolbar.
+                  centerTap(library)
+                  let dialog=current.webViews.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] %@", "Choose a saved file")).firstMatch
+                  if !dialog.waitForExistence(timeout:4) && add.exists && add.isHittable && library.exists && library.isHittable {
+                    try save("library-menu-still-open")
+                    centerTap(library)
+                  }
                   let empty = named("No saved files yet.").waitForExistence(timeout:10)
                   Thread.sleep(forTimeInterval:0.8)
                   try save("library")

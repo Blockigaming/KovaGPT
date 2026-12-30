@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 45b4f44aa316ab474f8515f6a0af0fe839cc63a1
+          ref: f3924d89e00d97b54207692a035d8683dcfed610
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
