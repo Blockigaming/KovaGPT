@@ -114,6 +114,7 @@ for (const engine of selected) {
                     arrow.pointerEvents === "none" &&
                     parseFloat(arrow.right) >= 14 &&
                     Math.abs(parseFloat(arrow.top) - bounds.height / 2) < 1 &&
+                    field.textAlign === "center" &&
                     parseFloat(field.paddingRight) >= 36 &&
                     bounds.right <= innerWidth &&
                     bounds.left >= 0

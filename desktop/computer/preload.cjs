@@ -32,7 +32,7 @@ function mountComputer(ipc) {
  div,label{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
  label{justify-content:space-between;gap:8px 16px;padding:6px 0}
  .picker{position:relative;display:inline-flex;max-width:100%;min-width:0}
- .picker select{appearance:none;-webkit-appearance:none;width:100%;min-width:0;line-height:20px;padding:10px 40px 10px 16px;text-overflow:ellipsis}
+ .picker select{appearance:none;-webkit-appearance:none;width:100%;min-width:0;line-height:20px;padding:10px 40px 10px 16px;text-align:center;text-align-last:center;text-overflow:ellipsis}
  .picker:after{content:"";position:absolute;pointer-events:none;right:16px;top:50%;width:8px;height:8px;box-sizing:border-box;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-70%) rotate(45deg)}
  .settings{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;container-type:inline-size}
  .settings small,.settings output{margin:0}
