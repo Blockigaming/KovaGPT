@@ -378,6 +378,18 @@
   background: transparent;
   opacity: 0;
 }
+/* Extend the button through the desktop gutter without moving the dots. */
+@media (width >= 1024px) {
+  .kova-sidebar .kova-chat-options {
+    box-sizing: border-box;
+    width: 40px;
+    min-width: 40px;
+    flex-basis: 40px;
+    margin-right: -8px;
+    border-right: 12px solid transparent;
+    background-clip: padding-box;
+  }
+}
 .kova-sidebar .kova-chat-row:hover .kova-chat-options,
 .kova-sidebar .kova-chat-options:is(:focus-visible, [data-state="open"]) {
   opacity: 1;
@@ -1187,18 +1199,5 @@ body .kova-profile-menu [role="menuitem"]:focus-visible {
 @media (hover: none) {
   .kova-sidebar :is(.kova-chat-options, .kova-chat-quick-pin) {
     opacity: 1;
-  }
-}
-
-/* Extend the button through the desktop gutter without moving the dots. */
-@media (width >= 1024px) {
-  .kova-sidebar .kova-chat-options {
-    box-sizing: border-box;
-    width: 40px;
-    min-width: 40px;
-    flex-basis: 40px;
-    margin-right: -8px;
-    border-right: 12px solid transparent;
-    background-clip: padding-box;
   }
 }

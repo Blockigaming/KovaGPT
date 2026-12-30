@@ -161,6 +161,10 @@ test("199,233: tables remain semantic and actual citations open the source inspe
     ],
     onSourceClick() {},
   });
+  assert.match(
+    citation,
+    /<a[^>]*href="https:\/\/example.com\/source"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/,
+  );
   assert.match(citation, /<button[^>]*aria-label="View source: Example source"/);
 });
 test("safe Markdown rejects script links and SVG data URLs while allowing generated raster images", () => {
