@@ -392,11 +392,13 @@ function AppCard({
 function GitHubManager({
   owner,
   data,
+  loading,
   loadError,
   reload,
 }: {
   owner: string | null;
   data: GitHubManagement | null;
+  loading: boolean;
   loadError: boolean;
   reload: (showError?: boolean) => Promise<boolean>;
 }) {
@@ -408,7 +410,7 @@ function GitHubManager({
   >(null);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<number[]>([]);
-  const busy = busyAction !== null || loadError;
+  const busy = busyAction !== null || loading || loadError;
   useEffect(() => {
     if (!data) return;
     const activeAccountIds = new Set(
@@ -2269,6 +2271,7 @@ function AppsPage() {
                             key={principal ?? "unresolved"}
                             data={visibleGithubData}
                             owner={userKey}
+                            loading={githubLoading}
                             loadError={githubLoadError}
                             reload={refreshGitHub}
                           />

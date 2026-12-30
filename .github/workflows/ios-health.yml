@@ -1,7 +1,15 @@
 name: Apple Health iOS build
 on:
   pull_request:
-    paths: ["ios/**", ".github/workflows/ios-health.yml"]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-health.yml"
+      - "src/health/use-apple-health-live.ts"
+      - "src/components/AppleHealthReport.tsx"
+      - "src/components/HealthConnectionsPanel.tsx"
+      - "src/lib/connector-master-list.mjs"
+      - "tests/browser-runtime/finance-health-connections.spec.ts"
+      - "tests/browser-runtime/spec400-plugins.spec.ts"
   workflow_dispatch:
 permissions:
   contents: read

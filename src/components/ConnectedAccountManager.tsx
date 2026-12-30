@@ -72,6 +72,14 @@ const MICROSOFT_SEARCH_HINTS: Record<string, string> = {
   "ms-teams-messages": "Enter a phrase from a chat",
 };
 
+type AccountRead = {
+  owner: string;
+  operationId: string;
+  query: string;
+  account: ConnectedAccount;
+  outcome?: ConnectionReadResult | { error: string };
+};
+
 export function ConnectedAccountManager({
   id,
   initiallySearchTeamsMessages = false,
@@ -108,13 +116,32 @@ export function ConnectedAccountManager({
   const flow = CONNECTION_FLOWS[operationId];
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
-  const [result, setResult] = useState<ConnectionReadResult | null>(null);
-  const [readError, setReadError] = useState<string | null>(null);
+  const [read, setRead] = useState<AccountRead | null>(null);
   const [disconnect, setDisconnect] = useState<ConnectedAccount | null>(null);
   const active = useRef(true);
   const keyInput = useRef<HTMLInputElement>(null);
   const readAccount = useServerFn(searchConnectedAccount);
   const refreshAccess = useServerFn(refreshConnectedAccess);
+  const linkedPage = id === "notion-private";
+  const readQuery = linkedPage ? "open" : query.trim();
+  // Each status fetch replaces the account objects, even if a provider omits
+  // updated_at. Never carry read evidence across those grant snapshots.
+  const readCurrent = Boolean(
+    read &&
+    !loading &&
+    !error &&
+    owner === read.owner &&
+    operationId === read.operationId &&
+    readQuery === read.query &&
+    data?.accounts.includes(read.account) &&
+    canReadConnection(read.account, operationId),
+  );
+  const outcome = readCurrent ? read?.outcome : undefined;
+  const result = outcome && "results" in outcome ? outcome : null;
+  const readError = outcome && "error" in outcome ? outcome.error : null;
+  useEffect(() => {
+    if (read && !readCurrent) setRead(null);
+  }, [read, readCurrent]);
   useEffect(() => {
     active.current = true;
     return () => {
@@ -138,7 +165,7 @@ export function ConnectedAccountManager({
   const remove = async () => {
     if (!owner || !disconnect || disconnectDisabled) return;
     setBusy(true);
-    setResult(null);
+    setRead(null);
     try {
       const response = await authFetch("/api/integrations/oauth/disconnect", {
         method: "POST",
@@ -221,12 +248,11 @@ export function ConnectedAccountManager({
             ? "issues:create"
             : null;
   const usesApiKey = flow.authentication === "api-key";
-  const linkedPage = id === "notion-private";
-  const readQuery = linkedPage ? "open" : query.trim();
   const configured =
     data?.configuredProviders.some((provider) => provider.id === flow.provider) === true;
   const start = async (existingAccountId?: string, write: boolean | "Mail.Send" = false) => {
     if (busy || loading || error || !configured || !owner) return;
+    setRead(null);
     const permission = write === "Mail.Send" ? write : write ? writeScope : null;
     setBusy(true);
     try {
@@ -267,7 +293,7 @@ export function ConnectedAccountManager({
     ))
       input.value = "";
     setBusy(true);
-    setResult(null);
+    setRead(null);
     try {
       const response = await fetchWithTimeoutAuthenticated(
         "/api/integrations/accounts",
@@ -299,26 +325,36 @@ export function ConnectedAccountManager({
       if (active.current) setBusy(false);
     }
   };
-  const search = async (accountId: string) => {
-    if (busy || !owner || !readQuery) return;
+  const search = async (account: ConnectedAccount) => {
+    if (
+      busy ||
+      loading ||
+      error ||
+      !owner ||
+      !readQuery ||
+      !canReadConnection(account, operationId)
+    )
+      return;
+    const attempt: AccountRead = { owner, operationId, query: readQuery, account };
+    // An edit invalidates the pending attempt even if the user retypes the same query.
+    const finish = (outcome: AccountRead["outcome"]) => {
+      if (active.current)
+        setRead((current) => (current === attempt ? { ...attempt, outcome } : current));
+    };
     setBusy(true);
-    setResult(null);
-    setReadError(null);
+    setRead(attempt);
     try {
       const next = await readAccount({
         data: {
           connectionId: operationId,
-          accountId,
+          accountId: account.id,
           query: readQuery,
         },
         headers: { "X-Kova-Owner": owner },
       });
-      if (active.current) {
-        if ("error" in next) setReadError(next.error);
-        else setResult(next);
-      }
+      finish(next);
     } catch {
-      if (active.current) setReadError("The connected service could not be read. Try again later.");
+      finish({ error: "The connected service could not be read. Try again later." });
     } finally {
       if (active.current) setBusy(false);
     }
@@ -334,8 +370,7 @@ export function ConnectedAccountManager({
             onValueChange={(value) => {
               setTeamsChoice(value === "messages");
               setQuery("");
-              setResult(null);
-              setReadError(null);
+              setRead(null);
             }}
             disabled={busy}
           >
@@ -357,7 +392,7 @@ export function ConnectedAccountManager({
             onValueChange={(value) => {
               setHubspotContacts(value === "contacts");
               setQuery("");
-              setResult(null);
+              setRead(null);
             }}
             disabled={busy}
           >
@@ -496,6 +531,7 @@ export function ConnectedAccountManager({
           onClick={() => {
             void (async () => {
               setBusy(true);
+              setRead(null);
               try {
                 await refreshAccess();
               } catch {
@@ -529,8 +565,7 @@ export function ConnectedAccountManager({
                 onChange={(event) => {
                   if (id === "ms-teams") setTeamsChoice(teamsMessages);
                   setQuery(event.target.value);
-                  setResult(null);
-                  if (flow.provider === "microsoft") setReadError(null);
+                  setRead(null);
                 }}
                 placeholder={
                   id === "notion"
@@ -625,7 +660,7 @@ export function ConnectedAccountManager({
                       !readQuery
                     }
                     onClick={() => {
-                      void search(account.id);
+                      void search(account);
                     }}
                   >
                     {linkedPage

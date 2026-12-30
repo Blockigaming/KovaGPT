@@ -9,6 +9,9 @@ type FixtureWindow = typeof window & {
   operations: unknown[][];
   toasts: string[][];
   readError?: string;
+  otherStatus: FixtureAccountStatus;
+  holdRead?: boolean;
+  releaseRead?: () => void;
 };
 type FixtureProvider = AccountStatus["configuredProviders"][number] & {
   name?: string;
@@ -55,7 +58,20 @@ const mocks: Record<string, string> = {
 
   "@/lib/auth-fetch": `export const authFetch=async(url,init)=>{if(url==="/api/integrations/accounts")return {ok:true,json:async()=>window.otherStatus};if(url==="/api/finances/manage"&&init?.method!=="POST")return {ok:true,json:async()=>({configured:false,planEligible:false,connections:[]})};window.operations.push([url.startsWith("/api/integrations/")?"provider-request":"github-auth",url,init]);if(url.endsWith("/disconnect")){window.otherStatus.accounts=[];return {ok:true,json:async()=>({providerRevoked:false})}}return {ok:false,json:async()=>({})}};export const fetchWithTimeoutAuthenticated=authFetch;`,
   "@/lib/connection-check.functions": `export const checkConnectionRead=async({data,headers})=>{if(headers?.["X-Kova-Owner"]!==window.testOwner)throw new Error("Owner binding is required");window.operations.push(["live-check",data]);return window.checkResult??{verified:true}}`,
-  "@/lib/connected-accounts.functions": `export const searchConnectedAccount=async({data,headers})=>{if(headers?.["X-Kova-Owner"]!==window.testOwner)throw new Error("Owner binding is required");window.operations.push(["provider-read",data]);if(window.readError)return {error:window.readError};return {service:"Outlook",results:[{id:"result-1",title:"Actual fixture result",url:"https://outlook.live.com/mail/result-1",snippet:"Read result from the isolated fixture"}],limited:true}};export const refreshConnectedAccess=async()=>({ok:true});`,
+  "@/lib/connected-accounts.functions": `
+    export const searchConnectedAccount=async({data,headers})=>{
+      if(headers?.["X-Kova-Owner"]!==window.testOwner) throw new Error("Owner binding is required");
+      window.operations.push(["provider-read",data]);
+      const error=window.readError;
+      if(window.holdRead) {
+        window.holdRead=false;
+        await new Promise(resolve=>{window.releaseRead=resolve});
+      }
+      if(error) return {error};
+      return {service:"Outlook",results:[{id:"result-1",title:"Actual fixture result",url:"https://outlook.live.com/mail/result-1",snippet:"Read result from the isolated fixture"}],limited:true};
+    };
+    export const refreshConnectedAccess=async()=>({ok:true});
+  `,
   "@/lib/connector-write.functions": `
     export const getConnectorWriteAccess=async()=>({enabled:!!window.writeAccess});
     export const setConnectorWriteAccess=async({data})=>{window.operations.push(["write-access",data]);window.writeAccess=data.enabled;return {enabled:data.enabled}};
@@ -958,6 +974,115 @@ test("Microsoft account management searches only the explicitly selected authori
   await expect(page.getByRole("alertdialog")).toContainText("Other Microsoft services");
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel", exact: true }).click();
   expect((await page.evaluate(() => (window as FixtureWindow).operations)).length).toBe(1);
+});
+
+async function openOutlookRead(page: import("@playwright/test").Page) {
+  await boot(page, emptyGoogle, undefined, {
+    configuredProviders: [{ id: "microsoft" }],
+    accounts: [
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        provider_id: "microsoft",
+        account_label: "original@example.test",
+        status: "connected",
+        granted_scopes: ["Mail.Read"],
+        token_expires_at: null,
+        updated_at: "2026-12-29T10:00:00Z",
+      },
+    ],
+  });
+  await page.getByRole("button", { name: "Connected Outlook", exact: true }).click();
+  const panel = page.getByRole("article");
+  const query = panel.getByRole("textbox", { name: "Search Outlook", exact: true });
+  await query.fill("original search");
+  return {
+    panel,
+    query,
+    search: panel.getByRole("button", { name: "Search this account", exact: true }),
+    refresh: panel.getByRole("button", { name: "Refresh status", exact: true }),
+    verified: panel.getByText("Read access verified for this request."),
+    result: panel.getByRole("link", { name: "Actual fixture result", exact: true }),
+  };
+}
+
+for (const outcome of ["success", "error"]) {
+  test(`Outlook discards a delayed ${outcome} for an edited search`, async ({ page }) => {
+    const { panel, query, search, verified, result } = await openOutlookRead(page);
+    const message = "The original search was denied.";
+    await page.evaluate(
+      (error) => {
+        const fixture = window as FixtureWindow;
+        fixture.holdRead = true;
+        fixture.readError = error;
+      },
+      outcome === "error" ? message : undefined,
+    );
+    await search.click();
+    await page.waitForFunction(() => typeof (window as FixtureWindow).releaseRead === "function");
+    await query.fill("replacement search");
+    await page.evaluate(() => {
+      const fixture = window as FixtureWindow;
+      fixture.readError = undefined;
+      fixture.releaseRead!();
+    });
+    // The old request has settled before we inspect feedback for the new query.
+    await expect(search).toBeEnabled();
+    await expect(query).toHaveValue("replacement search");
+    await expect(verified).toHaveCount(0);
+    await expect(result).toHaveCount(0);
+    await expect(panel.getByText(message)).toHaveCount(0);
+    await search.click();
+    await expect(verified).toBeVisible();
+    await expect(result).toBeVisible();
+    expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual(
+      ["original search", "replacement search"].map((query) => [
+        "provider-read",
+        { connectionId: "outlook", accountId: "11111111-1111-4111-8111-111111111111", query },
+      ]),
+    );
+  });
+}
+
+test("Outlook refresh clears prior read evidence when a grant changes or disappears", async ({
+  page,
+}) => {
+  const { panel, query, search, refresh, verified, result } = await openOutlookRead(page);
+  await search.click();
+  await expect(result).toBeVisible();
+  await expect(verified).toBeVisible();
+  // A reconnect can replace a grant while retaining the linked account ID.
+  await page.evaluate(() => {
+    const fixture = window as FixtureWindow;
+    const { accounts, configuredProviders } = fixture.otherStatus;
+    fixture.otherStatus = {
+      configuredProviders,
+      accounts: [
+        {
+          ...accounts[0],
+          updated_at: "2026-12-30T10:00:00Z",
+          account_label: "renewed@example.test",
+        },
+      ],
+    };
+  });
+  await refresh.click();
+  await expect(panel.getByText("renewed@example.test", { exact: true })).toBeVisible();
+  await expect(verified).toHaveCount(0);
+  await expect(result).toHaveCount(0);
+  await query.fill("new grant");
+  await search.click();
+  await expect(verified).toBeVisible();
+  await expect(result).toBeVisible();
+  await page.evaluate(() => {
+    const fixture = window as FixtureWindow;
+    fixture.otherStatus = { ...fixture.otherStatus, accounts: [] };
+  });
+  await refresh.click();
+  await expect(query).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await expect(verified).toHaveCount(0);
+  await expect(result).toHaveCount(0);
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toHaveLength(2);
 });
 
 test("Outlook Calendar reuses only a calendar-authorized account and requests read access explicitly", async ({

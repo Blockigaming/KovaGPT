@@ -12,6 +12,9 @@ on:
       - tests/interface-ratio/**
       - src/components/HomeChat*.tsx
       - src/components/ChatInput.tsx
+      - src/components/ConnectedAccountManager.tsx
+      - src/components/ComposerPluginList.tsx
+      - src/routes/apps.tsx
       - src/components/Sidebar.tsx
       - src/components/public/spec400-public.css
       - src/routes/contact-support.css
