@@ -9,7 +9,7 @@ concurrency:
   group: independent-public-844
   cancel-in-progress: true
 env:
-  KOVA_BUILD_SHA: fa9b7b2fdfeb6ca6c565d610a2763c3d0a77bc38
+  KOVA_BUILD_SHA: b6b94d4036233c07fc40164ff621dd27ccf92911
   KOVA_BROWSER_PREVIEW: node
   HOME: /root
 jobs:
