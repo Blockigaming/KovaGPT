@@ -30,7 +30,20 @@ function mountComputer(ipc) {
  p{margin:5px 0 12px;white-space:pre-wrap}
  small{display:block;font-size:.86rem;opacity:.78;line-height:1.45;margin:5px 0 12px}
  div,label{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
- label{justify-content:space-between;padding:6px 0}
+ label{justify-content:space-between;gap:8px 16px;padding:6px 0}
+ .picker{position:relative;display:inline-flex;max-width:100%;min-width:0}
+ .picker select{appearance:none;-webkit-appearance:none;width:100%;min-width:0;line-height:20px;padding:10px 40px 10px 16px;text-overflow:ellipsis}
+ .picker:after{content:"";position:absolute;pointer-events:none;right:16px;top:50%;width:8px;height:8px;box-sizing:border-box;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-70%) rotate(45deg)}
+ .settings{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;container-type:inline-size}
+ .settings small,.settings output{margin:0}
+ .settings strong+small{margin-top:-10px}
+ .settings article:empty{display:none}
+ .settings>label{padding:0}
+ .settings article{margin-block:-6px}
+ .settings article .picker{width:7.5rem}
+ .settings>div{gap:10px}
+ @container (max-width:26rem){.settings>label{display:grid;grid-template-columns:minmax(0,1fr)}.settings>div button{flex:1 1 auto}}
+ @media(forced-colors:active){.picker select{appearance:auto;padding-right:16px}.picker:after{display:none}}
  button,select{border:0;cursor:pointer;font:inherit;font-size:.87rem;font-weight:500;padding:9px 15px;border-radius:24px;color:inherit;background:color-mix(in srgb,currentColor 8%,transparent);max-width:100%}
  option{background:Canvas;color:CanvasText}
  button:hover,select:hover{background:color-mix(in srgb,currentColor 14%,transparent)}
@@ -114,11 +127,14 @@ function mountComputer(ipc) {
         commit(event);
       };
     }
-    label.append(select);
+    const control = make("span", "", "picker");
+    control.append(select);
+    label.append(control);
     return label;
   }
   async function settings(host) {
     const box = card(host);
+    box.className = "settings";
     const { rules, prefs } = await invoke("load");
     let mode = prefs.mode,
       choices = { ...prefs.choices };

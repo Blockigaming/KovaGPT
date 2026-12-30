@@ -102,6 +102,27 @@ for (const engine of selected) {
             const click = (name) => page.getByRole("button", { name, exact: true }).click();
             const settings = page.locator("[data-kova-computer-settings]");
             const mode = settings.locator("select").first();
+            const checkPickers = async () => {
+              const aligned = await settings.locator("select").evaluateAll((controls) =>
+                controls.map((select) => {
+                  const wrapper = select.parentElement;
+                  const arrow = getComputedStyle(wrapper, "::after");
+                  const field = getComputedStyle(select);
+                  const bounds = select.getBoundingClientRect();
+                  return (
+                    wrapper.classList.contains("picker") &&
+                    arrow.pointerEvents === "none" &&
+                    parseFloat(arrow.right) >= 14 &&
+                    Math.abs(parseFloat(arrow.top) - bounds.height / 2) < 1 &&
+                    parseFloat(field.paddingRight) >= 36 &&
+                    bounds.right <= innerWidth &&
+                    bounds.left >= 0
+                  );
+                }),
+              );
+              assert.ok(aligned.length && aligned.every(Boolean));
+            };
+            await checkPickers();
             await mode.focus();
             await mode.evaluate((el) => {
               el.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
@@ -122,6 +143,7 @@ for (const engine of selected) {
                   return document.documentElement.scrollWidth <= innerWidth;
                 }, scale),
               );
+              await checkPickers();
             }
             await click("Save changes");
             await mode.press("End");
