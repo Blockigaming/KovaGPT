@@ -15,7 +15,7 @@ const compiled = ts.transpileModule(
   },
 ).outputText;
 
-function serverWithRoute(fetch, enabled = false) {
+function serverWithRoute(fetch, enabled = false, env = {}) {
   const module = { exports: {} };
   const modules = {
     "./lib/error-page": { renderErrorPage: () => "Fixture error" },
@@ -35,7 +35,7 @@ function serverWithRoute(fetch, enabled = false) {
   vm.runInNewContext(compiled, {
     module,
     exports: module.exports,
-    process: { env: {} },
+    process: { env },
     URL,
     Headers,
     Request,
@@ -47,6 +47,37 @@ function serverWithRoute(fetch, enabled = false) {
     },
   });
   return module.exports.default;
+}
+
+for (const path of [
+  "/api/github/auth",
+  "/api/github/callback?code=fixture&state=browser",
+  "/api/admin/diagnostics",
+]) {
+  test(`trusted staging proxy preserves the public origin for ${path}`, async () => {
+    const env = { AZURE_ENVIRONMENT: "staging", KOVA_STAGING_PUBLIC_ORIGIN: "https://stage.test" };
+    const app = serverWithRoute((request) => new Response(request.url), false, env);
+    const forwarded = async (headers = {}, method = "GET", target = path) => {
+      const request = new Request("http://stage.test" + target, {
+        method,
+        headers: { "x-forwarded-proto": "https", ...headers },
+      });
+      return (await app.fetch(request, {}, {})).text();
+    };
+    assert.equal(await forwarded(), "https://stage.test" + path);
+    for (const headers of [
+      { host: "other.test" },
+      { "x-forwarded-host": "other.test" },
+      { "x-forwarded-proto": "http" },
+    ]) {
+      assert.equal(await forwarded(headers), "http://stage.test" + path);
+    }
+    assert.equal(await forwarded({}, "POST"), "http://stage.test" + path);
+    const sibling = path.split("?")[0] + "/other";
+    assert.equal(await forwarded({}, "GET", sibling), "http://stage.test" + sibling);
+    env.AZURE_ENVIRONMENT = "production";
+    assert.equal(await forwarded(), "http://stage.test" + path);
+  });
 }
 
 test("outer fetch preserves strict email-action guards and intersects every endpoint CSP with its baseline", async () => {
