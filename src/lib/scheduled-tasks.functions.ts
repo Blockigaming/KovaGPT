@@ -217,6 +217,69 @@ export const persistScheduledTask = createServerOnlyFn(
     return readTask(result.admin, result.signal, data.id, userId);
   },
 );
+export const persistChatScheduleEdit = createServerOnlyFn(
+  async (
+    userId: string,
+    edit: { title: string; mutationId: string; clock?: string; patch: Record<string, string> },
+    request: Request,
+  ) => {
+    const { admin, signal } = await access(userId, false, request);
+    // Fetch at most two matches. Never choose by recency or expose another
+    // task's prompt, title or connected context to the model.
+    const matches = await admin
+      .from("scheduled_tasks")
+      .select("id,revision,status,trigger_mode,schedule_local,repeat,timezone")
+      .eq("user_id", userId)
+      .eq("title", edit.title)
+      .limit(2)
+      .abortSignal(signal);
+    if (matches.error) throw safeTaskError(matches.error.code);
+    if (!Array.isArray(matches.data) || matches.data.length !== 1) return null;
+    const task = matches.data[0] as Pick<
+      ScheduledTask,
+      "id" | "revision" | "status" | "trigger_mode" | "schedule_local" | "repeat" | "timezone"
+    >;
+    if (task.trigger_mode !== "time" || !["paused", "scheduled"].includes(task.status)) return null;
+    const patch = { ...edit.patch };
+    if (edit.clock && !patch.localTime)
+      patch.localTime = task.schedule_local.slice(0, 10) + "T" + edit.clock;
+    if (
+      !Object.keys(patch).length ||
+      Object.keys(patch).some((k) => !["repeat", "timezone", "localTime"].includes(k))
+    )
+      return null;
+    const payload = parseTaskPayload(patch, true);
+    // The standard edit operation pauses a task. Do not pause it for a no-op.
+    if (
+      (payload.repeat ?? task.repeat) === task.repeat &&
+      (payload.timezone ?? task.timezone) === task.timezone &&
+      (!payload.localTime || payload.localTime === task.schedule_local.slice(0, 16))
+    )
+      return null;
+    const result = await mutate(
+      userId,
+      "edit",
+      {
+        id: task.id,
+        mutationId: edit.mutationId,
+        expectedRevision: task.revision,
+        payload: { ...payload },
+      },
+      request,
+    );
+    const saved = await readTask(result.admin, result.signal, task.id, userId);
+    if (
+      saved.revision !== task.revision + 1 ||
+      saved.status !== "paused" ||
+      saved.repeat !== (payload.repeat ?? task.repeat) ||
+      saved.timezone !== (payload.timezone ?? task.timezone) ||
+      saved.schedule_local.slice(0, 16) !== (payload.localTime ?? task.schedule_local).slice(0, 16)
+    )
+      throw safeTaskError("40001");
+    return saved;
+  },
+);
+
 export const createScheduledTask = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((value: unknown) => {
