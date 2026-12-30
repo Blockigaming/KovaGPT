@@ -38,3 +38,42 @@ test("Computer Control separates a browser launch from entering a desktop reques
   await expect(launch).toHaveCount(0);
   expect(await guide.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 });
+
+test("Computer Control motion can be paused and the walkthrough works without motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/computer-control");
+  const guide = page.locator("main.computer-guide");
+  await expect(guide.getByRole("status")).not.toBeEmpty();
+  const pause = guide.getByRole("button", { name: "Pause animation" });
+  if (await pause.isVisible()) {
+    await pause.click();
+    await expect(guide.locator(".cc-sky .cc-prism")).toHaveCSS("animation-play-state", "paused");
+    await guide.getByRole("button", { name: "Play animation" }).click();
+    await expect(guide.locator(".cc-sky .cc-prism")).toHaveCSS("animation-play-state", "running");
+    const story = guide.locator("#cc-story");
+    for (const step of [0, 1, 2]) {
+      await story.evaluate(
+        (el, n) =>
+          window.scrollTo({
+            top:
+              scrollY +
+              el.getBoundingClientRect().top +
+              ((el.getBoundingClientRect().height - innerHeight) * n) / 2,
+            behavior: "instant",
+          }),
+        step,
+      );
+      await expect(story).toHaveAttribute("data-scene", String(step));
+      await expect(story.locator(".cc-copy>div").nth(step)).toHaveCSS("opacity", "1");
+    }
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(guide.locator(".cc-sky .cc-prism")).toHaveCSS("animation-name", "none");
+  await expect(guide.locator(".cc-stage")).toHaveCSS("position", "static");
+  for (const heading of ["Ask in chat.", "You decide.", "Watch it open."]) {
+    await expect(guide.getByRole("heading", { name: heading })).toBeVisible();
+  }
+  await expect(guide.locator("[data-kova-computer-task]")).toHaveCount(0);
+});
