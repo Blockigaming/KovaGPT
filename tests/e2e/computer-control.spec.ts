@@ -49,9 +49,9 @@ test("Computer Control motion can be paused and the walkthrough works without mo
   const pause = guide.getByRole("button", { name: "Pause animation" });
   if (await pause.isVisible()) {
     await pause.click();
-    await expect(guide.locator(".cc-sky .cc-prism")).toHaveCSS("animation-play-state", "paused");
+    await expect(guide.locator(".cc-sky .cc-sun")).toHaveCSS("animation-play-state", "paused");
     await guide.getByRole("button", { name: "Play animation" }).click();
-    await expect(guide.locator(".cc-sky .cc-prism")).toHaveCSS("animation-play-state", "running");
+    await expect(guide.locator(".cc-sky .cc-sun")).toHaveCSS("animation-play-state", "running");
     const story = guide.locator("#cc-story");
     for (const step of [0, 1, 2]) {
       await story.evaluate(
@@ -70,10 +70,19 @@ test("Computer Control motion can be paused and the walkthrough works without mo
     }
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(guide.locator(".cc-sky .cc-prism")).toHaveCSS("animation-name", "none");
+  await expect(guide.locator(".cc-sky .cc-sun")).toHaveCSS("animation-name", "none");
   await expect(guide.locator(".cc-stage")).toHaveCSS("position", "static");
   for (const heading of ["Ask in chat.", "You decide.", "Watch it open."]) {
     await expect(guide.getByRole("heading", { name: heading })).toBeVisible();
   }
   await expect(guide.locator("[data-kova-computer-task]")).toHaveCount(0);
+});
+
+test("Features opens Computer Control without visiting Download", async ({ page }) => {
+  await page.goto("/features");
+  const entry = page.getByRole("main").getByRole("link", { name: "Computer Control", exact: true });
+  await expect(entry).toBeVisible();
+  await entry.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Computer Control");
+  await expect(page).toHaveURL(/\/computer-control(?:[?#].*)?$/);
 });

@@ -1,6 +1,9 @@
 // Exercise the installed OS accessibility adapter against an isolated, offline
 // window we own. Never select a user's window or grant OS permissions here.
 import { app, BrowserWindow, nativeTheme, systemPreferences } from "electron";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { join } from "node:path";
 import { press } from "../computer/native.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -72,6 +75,43 @@ async function verify(theme) {
       );
     assert.equal((await read()).dark, theme === "dark");
     const target = { id: win.getMediaSourceId(), name };
+    // Painting can precede Windows UI Automation registration. Probe only the
+    // fixture window, without repeating a write or relaxing any action check.
+    if (process.platform === "win32") {
+      const handle = /^window:(\d+):/.exec(target.id)?.[1];
+      assert.ok(handle);
+      record(theme + " waiting for Project in Windows UI Automation");
+      await promisify(execFile)(
+        join(process.env.SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          String.raw`
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+$ui=[System.Windows.Automation.AutomationElement]
+$root=$ui::FromHandle([IntPtr]([long]$env:KOVA_FIXTURE_HANDLE))
+$edit=[System.Windows.Automation.PropertyCondition]::new($ui::ControlTypeProperty,[System.Windows.Automation.ControlType]::Edit)
+for ($i=0; $i -lt 50; $i++) {
+ if ($root.Current.Name -cne $env:KOVA_FIXTURE_TITLE) { throw 'Fixture changed' }
+ $fields=@($root.FindAll([System.Windows.Automation.TreeScope]::Descendants,$edit) | Where-Object {
+   $_.Current.Name -ceq 'Project' -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen -and !$_.Current.IsPassword
+ })
+ if ($fields.Count -gt 1) { throw 'Multiple Project fields' }
+ if ($fields.Count -eq 1 -and $fields[0].GetCurrentPropertyValue($ui::IsValuePatternAvailableProperty)) { exit 0 }
+ Start-Sleep -Milliseconds 100
+}
+throw 'Project field did not become ready'
+`,
+        ],
+        {
+          windowsHide: true,
+          timeout: 12000,
+          env: { ...process.env, KOVA_FIXTURE_HANDLE: handle, KOVA_FIXTURE_TITLE: name },
+        },
+      );
+    }
     for (const [kind, label, text, check] of [
       ["fill", "Project", "Weekly update", (v) => v.value === "Weekly update"],
       ["toggle", "Wrap", "", (v) => v.checked],
@@ -91,7 +131,7 @@ async function verify(theme) {
           kind,
           label,
           ok: false,
-          error: String(e.stderr || e.message).slice(-450),
+          error: String(e.stderr || e.message).slice(0, 1500),
         });
       }
     }

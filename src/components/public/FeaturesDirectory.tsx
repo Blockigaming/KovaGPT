@@ -195,6 +195,9 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
           <p className="about-lead">
             Discover new ways to think, create and work with intelligence.
           </p>
+          <Link className="public-action" to="/computer-control">
+            Computer Control
+          </Link>
         </section>
         <section className="about-editorial about-vision" aria-labelledby="features-vision">
           <div className="about-editorial-copy">
