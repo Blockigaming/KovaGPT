@@ -310,6 +310,32 @@ test("Excalidraw opens a drawing from Connections and downloads it locally", asy
   expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
 });
 
+for (const gmailWrite of [false, true]) {
+  test(`Free Gmail grants cannot enable writes or start OAuth (write scope ${gmailWrite})`, async ({
+    page,
+  }) => {
+    const has = { ...healthyGoogle.has!, gmailWrite };
+    const google = { ...healthyGoogle, has, accounts: [{ ...healthyGoogle.accounts![0], has }] };
+    await boot(page, google, "https://kova-plugins.test/apps?plugin=gmail");
+    await expect(page.getByText("Gmail requires Kova Plus or Pro.")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Reconnect connected@example.test" }),
+    ).toBeDisabled();
+    await page.getByRole("button", { name: "Permissions for connected@example.test" }).click();
+    const permissions = page.getByRole("dialog", { name: "Permissions", exact: true });
+    await expect(permissions.getByRole("button", { name: "Read only" })).toBeEnabled();
+    await expect(permissions.getByRole("button", { name: "Read and write" })).toBeDisabled();
+    await expect(permissions).toContainText("Gmail write access requires Kova Plus or Pro");
+    expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+    await permissions.getByRole("button", { name: "Read only" }).click();
+    await expect
+      .poll(() => page.evaluate(() => (window as FixtureWindow).operations))
+      .toEqual([
+        ["write-access", { enabled: false, subject: { connector: "gmail", target: "account-1" } }],
+      ]);
+  });
+}
+
 test("Gmail supports locally enforced read and write settings", async ({ page }) => {
   await boot(page, healthyGoogle, undefined, undefined, "plus");
   await page.getByRole("button", { name: "Connected Gmail", exact: true }).click();
@@ -1512,4 +1538,46 @@ test("free Drive access does not enable a paid Docs check", async ({ page }) => 
   await boot(page, healthyGoogle, "https://kova-plugins.test/apps?plugin=google-docs");
   await expect(page.getByRole("article", { name: "Google Docs" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Check read access for/ })).toHaveCount(0);
+});
+
+const notionWorkspace = {
+  id: "notion-workspace-account",
+  provider_id: "notion",
+  status: "connected",
+  granted_scopes: [],
+  account_label: "Notion workspace",
+  token_expires_at: null,
+};
+
+test("a stored workspace grant cannot activate a private-only Notion deployment", async ({
+  page,
+}) => {
+  await boot(page, emptyGoogle, undefined, {
+    configuredProviders: [{ id: "notion-private" }],
+    accounts: [notionWorkspace],
+  });
+  await page.getByRole("button", { name: "Connect Notion", exact: true }).click();
+  const detail = page.getByRole("article", { name: "Notion", exact: true });
+  await expect(detail.getByLabel("Notion page ID", { exact: true })).toBeVisible();
+  await expect(detail.getByRole("textbox", { name: "Search Notion" })).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: "Search this account" })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+});
+
+test("Notion workspace search remains usable when both operations are configured", async ({
+  page,
+}) => {
+  await boot(page, emptyGoogle, undefined, {
+    configuredProviders: [{ id: "notion" }, { id: "notion-private" }],
+    accounts: [notionWorkspace],
+  });
+  await page.getByRole("button", { name: "Connected Notion", exact: true }).click();
+  const detail = page.getByRole("article", { name: "Notion", exact: true });
+  await expect(detail.getByLabel("Notion page ID", { exact: true })).toBeVisible();
+  await detail.getByRole("textbox", { name: "Search Notion", exact: true }).fill("roadmap");
+  await detail.getByRole("button", { name: "Search this account", exact: true }).click();
+  await expect(detail.getByText("Actual fixture result")).toBeVisible();
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([
+    ["provider-read", { connectionId: "notion", accountId: notionWorkspace.id, query: "roadmap" }],
+  ]);
 });

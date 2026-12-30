@@ -1299,6 +1299,11 @@ function AppsPage() {
     access: "read" | "read-write" = "read",
   ) => {
     if (!activityReady || !principal || !userKey || googleBusyRef.current || googleLoading) return;
+    if (
+      (itemId === "gmail" || itemId === "google" || itemId === "google-docs") &&
+      (tierStatus !== "ready" || tier === "free")
+    )
+      return;
     const generation = generationRef.current;
     const requestPrincipal = principal;
     const isCurrent = () =>
@@ -1625,17 +1630,20 @@ function AppsPage() {
     if (CONNECTION_FLOWS[id]) {
       if (otherConnections.loading || providerListPending) return "syncing";
       if (otherConnections.error || !configuredOf(id)) return "temporarily_unavailable";
-      if (
-        id === "notion" &&
-        notionKeyConfigured &&
-        otherConnections.data?.accounts.some((account) =>
-          canReadConnection(account, "notion-private"),
-        )
-      )
-        return "connected";
+      // A linked page and workspace search use independent Notion credentials.
+      // Stored rows for a disabled operation cannot authorize the other one.
+      const linked = otherConnections.data?.accounts ?? [];
+      const candidates =
+        id === "notion"
+          ? linked.filter(
+              (account) =>
+                (notionKeyConfigured && account.provider_id === "notion-private") ||
+                (notionOAuthConfigured && account.provider_id === "notion"),
+            )
+          : connectionAccounts(linked, id);
       // Microsoft shares one account across five independently granted services.
       // A mail-only account is not a failed Teams, SharePoint, Calendar or Files grant.
-      const accounts = connectionAccounts(otherConnections.data?.accounts ?? [], id).filter(
+      const accounts = candidates.filter(
         (account) =>
           account.status !== "revoked" &&
           !account.deleted_at &&
@@ -1651,6 +1659,7 @@ function AppsPage() {
         accounts.some(
           (account) =>
             canReadConnection(account, id) ||
+            (id === "notion" && canReadConnection(account, "notion-private")) ||
             (id === "ms-teams" && canReadConnection(account, "ms-teams-messages")),
         )
       )
@@ -2152,6 +2161,10 @@ function AppsPage() {
                                                   : visibleSelectedApp.id
                                               }
                                               googleDocs={visibleSelectedApp.id === "google-docs"}
+                                              readOnlyByPlan={
+                                                visibleSelectedApp.id === "gmail" &&
+                                                (tierStatus !== "ready" || tier === "free")
+                                              }
                                               target={account.id}
                                               label={account.email || visibleSelectedApp.label}
                                               providerCanWrite={write === true}

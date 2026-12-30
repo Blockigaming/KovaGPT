@@ -1,5 +1,6 @@
 import { observeElementWidth } from "@/lib/observe-element-width";
 import { reconcileMovedChat } from "@/lib/project-chat-move.mjs";
+import { isRetiredConnector } from "@/integrations/connection-flows.mjs";
 import type { HomeChatAction } from "@/lib/home-chat-history-actions";
 import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
 import { useRecentChatLibrary } from "@/hooks/use-recent-chat-library";
@@ -1262,6 +1263,7 @@ function KovaGPT() {
         !("connector" in appContext) ||
         typeof appContext.connector?.id !== "string" ||
         !/^[a-z][a-z0-9-]{0,63}$/.test(appContext.connector.id) ||
+        isRetiredConnector(appContext.connector.id) ||
         typeof appContext.connector?.label !== "string"
       )
         throw new Error();

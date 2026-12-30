@@ -39,6 +39,7 @@ type Props = {
   label: string;
   providerCanWrite: boolean;
   googleDocs?: boolean;
+  readOnlyByPlan?: boolean;
   authorizeWrite?: () => void;
   canSendOutlook?: boolean;
   authorizeOutlookSend?: () => void;
@@ -73,6 +74,7 @@ function PermissionEditor({
   target,
   providerCanWrite,
   googleDocs,
+  readOnlyByPlan = false,
   authorizeWrite,
   canSendOutlook,
   authorizeOutlookSend,
@@ -99,7 +101,7 @@ function PermissionEditor({
   const outlookDraft = useServerFn(createOutlookDraft);
   const outlookSend = useServerFn(sendOutlookMessage);
   const linearIssue = useServerFn(createLinearIssue);
-  const canWrite = providerCanWrite && enabled === true;
+  const canWrite = !readOnlyByPlan && providerCanWrite && enabled === true;
   const extraWrite = isExtraWriteConnector(connector) ? connector : null;
   const kind =
     connector === "onedrive" || connector === "google-drive"
@@ -127,7 +129,7 @@ function PermissionEditor({
   }, [connector, target, owner, load]);
 
   const switchAccess = async (next: boolean) => {
-    if (!owner) return;
+    if (!owner || (next && readOnlyByPlan)) return;
     setBusy(true);
     setNotice("");
     setDraft(null);
@@ -273,7 +275,9 @@ function PermissionEditor({
           type="button"
           variant={canWrite ? "default" : "outline"}
           aria-pressed={canWrite}
-          disabled={busy || enabled === null || (!providerCanWrite && !authorizeWrite)}
+          disabled={
+            busy || enabled === null || readOnlyByPlan || (!providerCanWrite && !authorizeWrite)
+          }
           onClick={() => (providerCanWrite ? void switchAccess(true) : authorizeWrite?.())}
         >
           Read and write
@@ -290,7 +294,12 @@ function PermissionEditor({
             " Ask in chat to create a blank document or append text. Review the title and any text before confirming."}
         </p>
       )}
-      {!providerCanWrite && (
+      {readOnlyByPlan && (
+        <p>
+          Gmail write access requires Kova Plus or Pro. You can still turn off saved write access.
+        </p>
+      )}
+      {!readOnlyByPlan && !providerCanWrite && (
         <p>
           {authorizeWrite
             ? "Authorize write access at the provider, then return here to enable it in KovaGPT."
