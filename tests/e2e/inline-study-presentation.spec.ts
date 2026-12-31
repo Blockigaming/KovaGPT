@@ -205,7 +205,8 @@ for (const theme of ["light", "dark"] as const) {
 
 for (const theme of ["light", "dark"] as const) {
   test(`widget-only guidance and authored text order (${theme})`, async ({ page }, info) => {
-    test.setTimeout(120000);
+    // Each project measures 288 layouts, including forced colors and zoom, with two frames per layout.
+    test.setTimeout(240000);
     const quiz = [
       "```kova-interactive",
       JSON.stringify({
