@@ -43,3 +43,24 @@ for (const name of ["text-warning", "text-success"]) {
     }
   });
 }
+
+test("light red error text reads at WCAG AA on white and on the muted grey surface", () => {
+  const rule = tokens.match(
+    /:where\(:root:not\(\.dark\)\)\s*\.text-destructive\s*\{[^}]*color-mix\(in srgb, var\(--destructive\) (\d+)%, var\(--foreground\)\)/,
+  );
+  assert.ok(rule, "light .text-destructive mixes the foreground into the red");
+  const share = Number(rule[1]) / 100;
+  const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const toGamma = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+  const red = lightToken("destructive").map(toGamma);
+  const foreground = [13 / 255, 13 / 255, 13 / 255];
+  const mixed = red.map((c, i) => toLinear(c * share + foreground[i] * (1 - share)));
+  for (const [label, hex] of [
+    ["white", 255],
+    ["muted grey", 243],
+  ]) {
+    const bg = [hex, hex, hex].map((c) => toLinear(c / 255));
+    const ratio = contrast(mixed, bg);
+    assert.ok(ratio >= 4.5, `red text on ${label} is ${ratio.toFixed(2)}:1, needs 4.5:1`);
+  }
+});

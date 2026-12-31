@@ -272,6 +272,12 @@
 :root.dark .text-destructive {
   color: color-mix(in srgb, var(--destructive) 65%, var(--foreground));
 }
+/* Light theme: plain red text measured 4.32:1 on the light grey muted surface
+   (the Memory load error). 80% red keeps the hue and reaches about 6:1 there.
+   :where() keeps this at single-class weight so the phone ink still wins. */
+:where(:root:not(.dark)) .text-destructive {
+  color: color-mix(in srgb, var(--destructive) 80%, var(--foreground));
+}
 .text-destructive.bg-destructive\/5,
 .text-destructive.bg-destructive\/10 {
   color: color-mix(in srgb, var(--destructive) 80%, var(--foreground));
