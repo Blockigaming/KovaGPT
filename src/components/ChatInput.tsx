@@ -2632,6 +2632,14 @@ export function ChatInput({
                 type="button"
                 className="spec400-selected-tool min-w-0"
                 disabled={isStreaming}
+                onPointerDown={(event) => {
+                  // Blurring the draft can move this button before the click lands.
+                  if (
+                    event.button === 0 &&
+                    document.documentElement.hasAttribute("data-kova-keyboard")
+                  )
+                    event.preventDefault();
+                }}
                 onClick={() => onProjectContext?.(null)}
                 aria-label={`Remove project ${projectContext.name}`}
               >

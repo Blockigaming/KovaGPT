@@ -140,3 +140,56 @@ test("a healthy saved copy keeps its original cursor", async () => {
   assert.equal(h.writer.getState().records.a.local.title, "a");
   assert.deepEqual(h.calls, []);
 });
+
+test("interrupted recovery restarts from zero without publishing or uploading a stale row", async () => {
+  const h = await fixture();
+  const original = structuredClone(h.disk.records.a);
+  await h.writer.initialize();
+  const calls = [];
+  const restarted = createChatHistoryController({
+    ownerId,
+    signal: new AbortController().signal,
+    loadDevice: async () => structuredClone(h.read()),
+    commitDevice: async () => {},
+    transport: async ({ method, cursor }) => {
+      calls.push([method, cursor]);
+      throw new Error("offline");
+    },
+  });
+  await restarted.initialize();
+  await restarted.pump();
+  assert.deepEqual(calls, [["GET", 0]]);
+  assert.equal(restarted.getState().complete, false);
+  assert.equal(restarted.getState().records.a, undefined);
+  assert.deepEqual(h.read().records.a, original);
+});
+
+test("missing cloud epoch or mismatched chat identity blocks repair without a write", async () => {
+  for (const invalid of ["epoch", "id"]) {
+    const h = await fixture();
+    if (invalid === "epoch") h.disk.epoch = null;
+    else h.disk.records.a.local.id = "other";
+    await assert.rejects(h.writer.initialize(), /chat_history_device_unavailable/);
+    assert.deepEqual(h.saved, []);
+    assert.deepEqual(h.calls, []);
+  }
+});
+
+test("a rejected replay preserves both the suspect row and pending draft without uploading", async () => {
+  const h = await fixture({ ...page, ownerId: crypto.randomUUID() });
+  const dirty = await updateChatHistoryList(
+    createChatHistoryState(ownerId),
+    [chat("draft")],
+    false,
+  );
+  h.disk.records.draft = dirty.records.draft;
+  const original = structuredClone(h.disk.records);
+  await h.writer.initialize();
+  await h.writer.pump();
+  assert.deepEqual(
+    h.calls.map((call) => [call.method, call.cursor]),
+    [["GET", 0]],
+  );
+  assert.equal(h.writer.getState().complete, false);
+  assert.deepEqual(h.read().records, original);
+});

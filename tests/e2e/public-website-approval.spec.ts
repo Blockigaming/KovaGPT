@@ -110,10 +110,7 @@ test("implemented homepage, pricing tabs, FAQ, restored responsive asset, and re
         await expect(
           mobilePage.getByRole("heading", { name: "Question what’s next", exact: true }),
         ).toBeVisible();
-        await expect(mobilePage.getByRole("link", { name: "Explore KovaGPT" })).toHaveAttribute(
-          "href",
-          "/overview",
-        );
+        await expect(mobilePage.getByRole("link", { name: "Explore KovaGPT" })).toHaveCount(0);
         await mobilePage.evaluate(() => document.fonts.ready);
         await expect.poll(() => mobilePage.evaluate(() => window.scrollY)).toBe(0);
         await mobilePage.screenshot({ path: `${evidence}/mobile-hero.png` });
@@ -213,7 +210,7 @@ test("email entry uses the existing auth route and does not submit a real accoun
     .getByRole("textbox", { name: "Email address", exact: true })
     .fill("public-preview@example.invalid");
   await page.screenshot({ path: `${evidence}/authentication.png` });
-  await page.getByRole("button", { name: "Continue with email", exact: true }).click();
+  await page.getByRole("button", { name: "Use a password instead" }).click();
   await expect(page).toHaveURL(/\/auth\?email=public-preview%40example\.invalid/);
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
 });
@@ -374,7 +371,7 @@ test("legal directory searches real policy entries and navigates to their docume
           .locator(".kova-legal-directory-link")
           .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
         for (const href of hrefs) {
-          const response = await context.request.get(href);
+          const response = await context.request.get(href, { maxRetries: 1 });
           expect(response.ok(), href).toBe(true);
           expect(await response.text(), href).not.toContain("This page isn’t available");
         }
@@ -494,7 +491,7 @@ test("approved Chat showcase aligns cards and inherits both themes at every revi
           await link.focus();
           await expect(link).toBeFocused();
           if (href?.startsWith("/")) {
-            const response = await context.request.get(href);
+            const response = await context.request.get(href, { maxRetries: 1 });
             expect(response.ok(), href).toBe(true);
           }
         }

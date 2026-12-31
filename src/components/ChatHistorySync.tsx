@@ -141,10 +141,21 @@ export function ChatHistorySyncRuntime() {
           principal: ownerId,
           run: async () => {
             signal.throwIfAborted();
+            const messageId = conversation.messages.at(-1)?.id;
+            const notify = (status: string) =>
+              window.dispatchEvent(
+                new CustomEvent("kova:memory-progress", {
+                  detail: { ownerId, chatId: id, messageId, status },
+                }),
+              );
             const result = await writeMemoryForPrincipal(conversation, ownerId, {
               automaticMemory: true,
               contextSummaries: false,
               signal,
+              onNotes: notify,
+            }).catch((error) => {
+              notify(signal.aborted ? "canceled" : "failed");
+              throw error;
             });
             if (result.memoryUpdated) summarized.set(id, revision);
           },

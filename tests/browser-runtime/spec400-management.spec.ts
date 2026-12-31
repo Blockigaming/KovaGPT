@@ -11,6 +11,7 @@ type TaskBrowserFixture = {
     }) => void;
   }>;
   switchUser: () => void;
+  setTier: (tier: "free" | "plus" | "pro") => void;
   user: string;
 };
 type TaskBrowserWindow = Window & { fixture: TaskBrowserFixture };
@@ -41,7 +42,7 @@ test.beforeAll(async () => {
     stdin: {
       contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{ScheduledTaskEditor}from'./src/components/ScheduledTaskEditor';
  window.fixture={calls:[],pending:[],failCreate:true,user:'${owner}'};
- function Harness(){const[user,setUser]=useState('${owner}');window.fixture.switchUser=()=>{window.fixture.user='${other}';setUser('${other}')};return <ScheduledTaskEditor userKey={user} draft={{title:user==='${owner}'?'Private old draft':'New account draft',prompt:'Saved prompt',localTime:'2027-01-01T09:00',repeat:'daily'}} executionAvailable={true} onClose={()=>{}} onSaved={()=>{}}/>};createRoot(document.getElementById('root')).render(<Harness/>);`,
+ function Harness(){const[tier,setTier]=useState('free');window.fixture.setTier=setTier;const[user,setUser]=useState('${owner}');window.fixture.switchUser=()=>{window.fixture.user='${other}';setUser('${other}')};return <ScheduledTaskEditor tier={tier} userKey={user} draft={{title:user==='${owner}'?'Private old draft':'New account draft',prompt:'Saved prompt',localTime:'2027-01-01T09:00',repeat:'daily'}} executionAvailable={true} onClose={()=>{}} onSaved={()=>{}}/>};createRoot(document.getElementById('root')).render(<Harness/>);`,
       resolveDir: process.cwd(),
       loader: "tsx",
     },
@@ -237,3 +238,58 @@ test("schedule editor keeps desktop width and rounded phone viewport gutters", a
   expect(Math.abs(mobile!.x + mobile!.width / 2 - 160)).toBeLessThan(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+for (const colorScheme of ["dark", "light"] as const) {
+  for (const [width, height] of [
+    [390, 844],
+    [768, 1024],
+    [1440, 900],
+  ]) {
+    test(`interval choices follow plan changes while editing · ${width} · ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme, contrast: "more", reducedMotion: "reduce" });
+      await mount(page);
+      await page.addStyleTag({
+        content: `html{color-scheme:${colorScheme}} body,[data-kova-dialog-surface]{background:Canvas;color:CanvasText}`,
+      });
+      const frequency = page.getByRole("combobox", { name: "Frequency", exact: true });
+      const save = page.getByRole("button", { name: "Save schedule", exact: true });
+      const setTier = async (tier: "free" | "plus" | "pro") =>
+        page.evaluate(
+          (value) => (window as unknown as TaskBrowserWindow).fixture.setTier(value),
+          tier,
+        );
+      for (const [tier, label] of [
+        ["pro", "Every 15 minutes"],
+        ["plus", "Every 30 minutes"],
+        ["free", "Every hour"],
+      ] as const) {
+        await setTier(tier);
+        if (tier !== "pro") {
+          await expect(page.getByRole("alert")).toContainText("Choose a slower frequency");
+          await expect(save).toBeDisabled();
+        }
+        await frequency.click();
+        await page.getByRole("option", { name: label, exact: true }).click();
+        await expect(frequency).toHaveText(label);
+        await expect(
+          page.getByText("Missed intervals are skipped.", { exact: false }),
+        ).toBeVisible();
+        await expect(save).toBeEnabled();
+        await expect(page.getByRole("alert")).toHaveCount(0);
+      }
+      await frequency.click();
+      await expect(page.getByRole("option")).toHaveText([
+        "Once",
+        "Every hour",
+        "Daily",
+        "Weekly",
+        "Monthly",
+      ]);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeVisible();
+    });
+  }
+}
