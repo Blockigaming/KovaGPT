@@ -114,7 +114,7 @@ export function AuthDialog({
   const isSignUp = useKovaAuth && mode === "sign-up";
   const emailValid = isValidEmail(email);
   const enterpriseSignIn =
-    !isSignUp && browserKovaAuthMode() !== "kova" ? (
+    mode !== "sign-up" && browserKovaAuthMode() !== "kova" ? (
       <a
         href="/enterprise-sso"
         className="inline-flex min-h-11 items-center rounded-md px-2 font-medium text-foreground underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"

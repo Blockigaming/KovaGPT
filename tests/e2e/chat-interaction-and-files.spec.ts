@@ -196,7 +196,11 @@ for (const theme of ["light", "dark"] as const) {
       await expect(
         page.getByRole("img", { name: "Interactive 3-D plot: volume-3d" }),
       ).toBeVisible();
-      await file.scrollIntoViewIfNeeded();
+      // Center the file in the transcript. Nearest-edge scrolling can leave the
+      // button behind the composer in short landscape viewports during reflow.
+      await file.evaluate((button) =>
+        button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }),
+      );
       await expect(file).toBeInViewport();
       await file.click();
     }
@@ -312,7 +316,14 @@ for (const theme of ["light", "dark"] as const) {
     const copy = box.getByRole("button", { name: "Copy code", exact: true });
     await expect(copy).toBeVisible();
     await expect(box.locator("pre code")).toBeVisible();
-    const { width, height } = (await copy.boundingBox())!;
+    // Read dimensions directly. Firefox's automation protocol subtracts
+    // fractional viewport coordinates, which can turn 36px into 36.00003px.
+    const { width, height } = await copy.evaluate((button) => {
+      const rect = button.getBoundingClientRect();
+      return { width: rect.width, height: rect.height };
+    });
+    await expect(copy).toHaveCSS("width", hasTouch || viewport.width <= 1024 ? "44px" : "36px");
+    await expect(copy).toHaveCSS("height", hasTouch || viewport.width <= 1024 ? "44px" : "36px");
     expect(width).toBe(height);
     if (hasTouch || !desktop) expect(width).toBeGreaterThanOrEqual(44);
     // Each collapsed chart contains an "Original" palette option. All visible
