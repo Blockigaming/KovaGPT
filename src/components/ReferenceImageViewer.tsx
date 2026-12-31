@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import {
   ChevronDown,
   ChevronLeft,
@@ -112,6 +112,23 @@ export function ReferenceImageViewer({
   const [saved, setSaved] = useState(false);
   const imageRef = useRef<HTMLImageElement>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const input = promptRef.current;
+    if (!input) return;
+    const fit = () => {
+      input.style.height = "auto";
+      input.style.height = `${input.scrollHeight}px`;
+    };
+    fit();
+    let width = input.clientWidth;
+    const resize = new ResizeObserver(() => {
+      if (input.clientWidth === width) return;
+      width = input.clientWidth;
+      fit();
+    });
+    resize.observe(input);
+    return () => resize.disconnect();
+  }, [prompt, image?.src]);
   const controller = useRef<AbortController | null>(null);
   const drawing = useRef(false);
   const sourceId = useRef<{ src: string; id: string } | null>(null);

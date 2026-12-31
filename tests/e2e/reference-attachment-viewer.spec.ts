@@ -156,9 +156,20 @@ for (const theme of ["light", "dark"] as const) {
     await viewer.getByRole("button", { name: "Resize", exact: true }).click();
     await viewer.getByLabel("Output shape").selectOption("3:2");
     await viewer.getByRole("button", { name: "Done", exact: true }).click();
-    await viewer
-      .getByRole("textbox", { name: "Describe edits" })
-      .fill("Keep the subject and remove the background.");
+    const editPrompt = viewer.getByRole("textbox", { name: "Describe edits" });
+    await editPrompt.fill("A short edit");
+    const singleLineHeight = await editPrompt.evaluate((input) => input.clientHeight);
+    await editPrompt.fill("Keep the subject and remove the background.\nPreserve the lighting.");
+    await expect
+      .poll(() => editPrompt.evaluate((input) => input.clientHeight))
+      .toBeGreaterThan(singleLineHeight);
+    await expect
+      .poll(() => editPrompt.evaluate((input) => input.scrollHeight - input.clientHeight))
+      .toBeLessThanOrEqual(1);
+    await editPrompt.fill("Keep the subject and remove the background.");
+    await expect
+      .poll(() => editPrompt.evaluate((input) => input.scrollHeight - input.clientHeight))
+      .toBeLessThanOrEqual(1);
     await page.screenshot({ path: info.outputPath(`image-actions-${theme}.png`) });
     await viewer.getByRole("button", { name: "Create edited image" }).click();
     await expect(viewer.getByRole("img", { name: "Edited image.png" })).toBeVisible();
