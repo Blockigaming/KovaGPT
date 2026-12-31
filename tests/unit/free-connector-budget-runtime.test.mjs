@@ -37,7 +37,7 @@ const seams = {
     "getGenerationTokenHeadroom",
     "hashGuestIp",
   ],
-  "@/lib/scheduled-tasks.functions": ["persistScheduledTask"],
+  "@/lib/scheduled-tasks.functions": ["persistScheduledTask", "persistChatScheduleEdit"],
   "@/lib/runtime-env.server": ["runtimeEnv"],
   "@/integrations/supabase/client.server": ["supabaseAdmin"],
 };
@@ -303,7 +303,10 @@ function fixture(options = {}) {
       enforceQuota: noop,
     },
     "@/lib/account-identity.server.mjs": { readAccountIdentity: noop },
-    "@/lib/scheduled-tasks.functions": { persistScheduledTask: denied },
+    "@/lib/scheduled-tasks.functions": {
+      persistScheduledTask: denied,
+      persistChatScheduleEdit: denied,
+    },
     "@/lib/google-tools.server": {
       getGoogleToolContext: async (_owner, request) => {
         discoveries.push({ provider: "google", request });
