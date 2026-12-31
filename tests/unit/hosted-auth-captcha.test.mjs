@@ -92,7 +92,8 @@ test("hosted password, signup, email, SMS and reset requests pass a challenge, w
   assert.match(page, /signUp\(\{[\s\S]*?captchaToken,/);
   assert.match(page, /signInWithOtp\(\{[\s\S]*?captchaToken,/);
   const dialog = read("src/components/auth/AuthDialog.tsx");
-  assert.match(dialog, /shouldCreateUser: isSignUp/);
+  assert.match(page, /shouldCreateUser: isSignUp/);
+  assert.match(dialog, /signInWithOtp\(\{[\s\S]*?shouldCreateUser: true,\s*captchaToken,/);
   assert.match(
     dialog,
     /verifyOtp\(\{[\s\S]*?email: magicEmail,[\s\S]*?token: emailCode,[\s\S]*?type: "email"/,
