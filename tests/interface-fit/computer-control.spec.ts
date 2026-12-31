@@ -9,8 +9,10 @@ for (const theme of ["dark", "light"] as const) {
     await page.goto("/computer-control");
     const guide = page.locator("main.computer-guide");
     const form = guide.locator(".cc-product");
-    await expect(guide.getByRole("heading", { level: 1 })).toHaveText("Computer Control");
-    await expect(guide.locator(".cc-silk")).toHaveCSS("animation-name", "none");
+    await expect(guide.getByRole("heading", { level: 1 })).toHaveText(
+      "Kova can check dates, draft lists & fill forms on your computer.",
+    );
+    await expect(guide.locator(".cc-guide-decor i").first()).toHaveCSS("animation-name", "none");
     await expect(guide.getByRole("status")).not.toBeEmpty();
     for (const contrast of ["no-preference", "more"] as const) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce", contrast });
@@ -21,6 +23,7 @@ for (const theme of ["dark", "light"] as const) {
         await expect(guide.locator(".cc-cinema")).toBeVisible();
         for (const selector of [
           ".cc-heading",
+          ".cc-flow-grid",
           ".cc-launch",
           ".try",
           ".cc-work",
@@ -88,5 +91,7 @@ test("Features advances one chapter per press and keeps the same artwork on the 
   }
   const entry = page.locator('main a[href="/computer-control"]');
   await entry.click();
-  await expect(page.locator("main.computer-guide h1")).toHaveText("Computer Control");
+  await expect(page.locator("main.computer-guide h1")).toHaveText(
+    "Kova can check dates, draft lists & fill forms on your computer.",
+  );
 });

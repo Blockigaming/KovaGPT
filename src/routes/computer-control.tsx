@@ -116,92 +116,60 @@ function AppMark({ name }: { name: string }) {
     </svg>
   );
 }
-// The plates share a single silhouette. Only their separation and the light move.
-function CursorSculpture() {
-  return (
-    <div className="cc-art" aria-hidden="true">
-      <svg className="cc-object" viewBox="0 0 112 112" fill="none">
-        <defs>
-          <linearGradient id="cc-wing" x1="0" y1="0" x2=".82" y2="1">
-            <stop stopColor="#f5ffff" />
-            <stop offset=".24" stopColor="#70e8ff" />
-            <stop offset=".55" stopColor="#167bff" />
-            <stop offset="1" stopColor="#2810a9" />
-          </linearGradient>
-          <linearGradient id="cc-fold" x1="0" y1=".3" x2="1" y2=".62">
-            <stop stopColor="#11165b" />
-            <stop offset=".38" stopColor="#5242ee" />
-            <stop offset=".74" stopColor="#9872ff" />
-            <stop offset="1" stopColor="#d8eeff" />
-          </linearGradient>
-          <linearGradient id="cc-tail" x2="0" y2="1">
-            <stop stopColor="#289dff" />
-            <stop offset=".5" stopColor="#212bd6" />
-            <stop offset="1" stopColor="#ab8dff" />
-          </linearGradient>
-          <linearGradient id="cc-shine">
-            <stop stopColor="white" stopOpacity="0" />
-            <stop offset=".5" stopColor="white" stopOpacity=".87" />
-            <stop offset="1" stopColor="white" stopOpacity="0" />
-          </linearGradient>
-          <path
-            id="cc-cut"
-            d="M14 22Q10 9 24 14L98 46Q110 52 96 57L72 63L89 81Q93 85 89 89L80 98Q76 102 72 97L55 77L43 98Q37 108 34 96Z"
-          />
-          <clipPath id="cc-mask">
-            <use href="#cc-cut" />
-          </clipPath>
-        </defs>
-        <g className="cc-silk">
-          <use href="#cc-cut" fill="url(#cc-wing)" stroke="#ffffffb0" strokeWidth="1.5" />
-          <g clipPath="url(#cc-mask)">
-            <path d="M13 13L72 63L111 54L81 116L52 79Z" fill="url(#cc-fold)" />
-            <path d="M13 13Q47 67 55 77L34 112Z" fill="url(#cc-tail)" />
-            <path
-              d="M13 13L72 63L98 56M55 77Q35 50 13 13"
-              stroke="#e8ffff"
-              strokeOpacity=".85"
-              strokeWidth="1.15"
-            />
-            <path d="M15 14L71 62L95 51Z" fill="#9fefff" opacity=".32" />
-            <path className="cc-glint" d="M-30 112L22 0H56L4 112Z" fill="url(#cc-shine)" />
-          </g>
-        </g>
+function SceneDecorations({ scene }: { scene: number }) {
+  function drawing(path: string, width = 7, color = "currentColor") {
+    return (
+      <svg viewBox="0 0 100 100">
+        <path
+          d={path}
+          fill="none"
+          stroke={color}
+          strokeWidth={width}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
+    );
+  }
+  return (
+    <div className="cc-guide-decor" aria-hidden="true">
+      {scene === 0 ? (
+        <i className="cc-guide-date">
+          <b>JUN</b>
+          <strong>17</strong>
+        </i>
+      ) : scene === 1 ? (
+        <i className="cc-guide-note">
+          {drawing("M12 35 Q38 9 49 26 T86 26 M14 55 L75 55 M14 76 L57 76", 4)}
+        </i>
+      ) : (
+        <i className="cc-guide-tick">{drawing("M20 52L43 74L83 28", 13, "white")}</i>
+      )}
+      {scene === 0 ? (
+        <i className="cc-guide-time">
+          {drawing("M50 6v3 M94 50h-3 M50 94v-3 M6 50h3 M50 79V50L26 36", 6, "#222")}
+          <span
+            style={{
+              position: "absolute",
+              height: "3.6em",
+              width: ".15em",
+              background: "#ff6200",
+              bottom: "50%",
+              transformOrigin: "bottom",
+              transform: "rotate(62deg)",
+            }}
+          />
+        </i>
+      ) : (
+        <i className={scene === 1 ? "cc-guide-pencil" : "cc-guide-switch"} />
+      )}
+      <i>{drawing("M50 8L49 92M11 56L91 41M21 18L79 83M15 82L82 14", 9)}</i>
+      <i>{drawing("M50 8L49 92M11 56L91 41M21 18L79 83M15 82L82 14", 9)}</i>
+      <i>{drawing("M-36 77Q1 6 8 46T48 54T69 60L138 1", 9)}</i>
+      <i>{drawing("M50 10V90M10 50H90M21 21L79 79M21 79L79 21", 21)}</i>
     </div>
   );
 }
-
-function LightTrails() {
-  return (
-    <svg className="cc-trails" viewBox="0 0 1440 800" preserveAspectRatio="none" fill="none">
-      <defs>
-        <linearGradient id="cc-ribbon">
-          <stop stopColor="#91fdff" />
-          <stop offset=".22" stopColor="#fff" />
-          <stop offset=".43" stopColor="#cae7ff" stopOpacity="0" />
-          <stop offset=".56" stopColor="#cacaff" stopOpacity="0" />
-          <stop offset=".78" stopColor="#f3e4ff" />
-          <stop offset="1" stopColor="#91dfff" />
-        </linearGradient>
-      </defs>
-      {[0, 1].map((layer) => (
-        <g key={layer} className="cc-stream">
-          {Array.from({ length: 16 }, (_, i) => (
-            <path
-              key={i}
-              d={`M-80 ${287 + i * 13} C240 ${690 - i * 6} 402 ${270 + i * 18} 705 382 S1170 ${720 - i * 21} 1520 ${105 + i * 12}`}
-              stroke="url(#cc-ribbon)"
-              strokeWidth={i === 6 ? 2 : 0.9}
-              opacity={0.14 + 0.36 * Math.sin((i * Math.PI) / 16)}
-            />
-          ))}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 function MotionButton({
   paused,
   pause,
@@ -369,98 +337,112 @@ function Intro({ explore }: { explore: (index: number) => void }) {
     return () => clearTimeout(timer);
   }, [scene, paused, quiet, visible]);
 
+  function sceneButton(index: number, label: string) {
+    return (
+      <button
+        type="button"
+        aria-pressed={scene === index}
+        onClick={() => {
+          select(index);
+          setPaused(true);
+        }}
+      >
+        {label}
+      </button>
+    );
+  }
   return (
     <div className="cc-hero" data-paused={paused}>
-      <div className="cc-sky" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <LightTrails />
-      </div>
       <section className="cc-opening">
-        <CursorSculpture />
         <div className="cc-heading">
-          <h1>Computer Control</h1>
-          <p>Ask Kova to open apps, write drafts and fill out forms on your computer.</p>
+          <h1>
+            <span className="cc-guide-line">Kova can {sceneButton(0, "check dates")}, </span>
+            <span className="cc-guide-line">
+              {sceneButton(1, "draft lists")} &amp; {sceneButton(2, "fill forms")}{" "}
+            </span>
+            <span className="cc-guide-line">on your computer.</span>
+          </h1>
           <div className="cc-links">
             <a href="#cc-start">Get started</a>
             <a href="#cc-examples">Try an example</a>
           </div>
-          <div className="cc-system">For macOS and Windows</div>
         </div>
       </section>
-      <div
-        className="cc-cinema"
-        data-film={scene}
-        ref={gallery}
-        role="region"
-        aria-label="Computer Control examples"
-      >
-        <div className="cc-filmnav">
-          <div className="cc-traffic" aria-hidden="true">
-            <i />
-            <i />
-            <i />
+      <div className="cc-guide-stage">
+        <SceneDecorations key={scene} scene={scene} />
+        <div
+          className="cc-cinema"
+          data-film={scene}
+          ref={gallery}
+          role="region"
+          aria-label="Computer Control examples"
+        >
+          <div className="cc-filmnav">
+            <div className="cc-traffic" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </div>
+            <span>Examples</span>
+            <div className="cc-switch" role="group" aria-label="Scene">
+              {scenes.map(({ name }, i) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={scene === i}
+                  onClick={() => {
+                    select(i);
+                    setPaused(true);
+                  }}
+                >
+                  <SceneIcon index={i} />
+                  {name}
+                </button>
+              ))}
+            </div>
+            <MotionButton pause={() => setPaused(!paused)} paused={paused} label="animation" />
           </div>
-          <span>Examples</span>
-          <div className="cc-switch" role="group" aria-label="Scene">
-            {scenes.map(({ name }, i) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={scene === i}
-                onClick={() => {
-                  select(i);
-                  setPaused(true);
-                }}
-              >
-                <SceneIcon index={i} />
-                {name}
-              </button>
+          <div className="cc-films">
+            {scenes.map(({ name, prompt, action, answer, task }, index) => (
+              <div key={name} className="cc-sequence" aria-hidden={scene !== index}>
+                <div className="cc-dialog">
+                  <div className="cc-title">
+                    <NovaLogo decorative className="cc-brand" />
+                    KovaGPT
+                  </div>
+                  <div className="cc-chat">
+                    <div className="cc-chat-question">{prompt}</div>
+                    <div className="cc-observation">
+                      <SceneIcon index={index} />
+                      {action}
+                    </div>
+                    <p>{answer}</p>
+                  </div>
+                  <a
+                    href="#cc-examples"
+                    tabIndex={scene === index ? 0 : -1}
+                    onClick={() => explore(task)}
+                  >
+                    Try this task
+                    <svg
+                      viewBox="0 0 16 16"
+                      width="15"
+                      height="15"
+                      aria-hidden="true"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M2 8h12m-5-5 5 5-5 5" />
+                    </svg>
+                  </a>
+                </div>
+                <SampleWindow index={index} />
+              </div>
             ))}
           </div>
-          <MotionButton pause={() => setPaused(!paused)} paused={paused} label="animation" />
-        </div>
-        <div className="cc-films">
-          {scenes.map(({ name, prompt, action, answer, task }, index) => (
-            <div key={name} className="cc-sequence" aria-hidden={scene !== index}>
-              <div className="cc-dialog">
-                <div className="cc-title">
-                  <NovaLogo decorative className="cc-brand" />
-                  KovaGPT
-                </div>
-                <div className="cc-chat">
-                  <div className="cc-chat-question">{prompt}</div>
-                  <div className="cc-observation">
-                    <SceneIcon index={index} />
-                    {action}
-                  </div>
-                  <p>{answer}</p>
-                </div>
-                <a
-                  href="#cc-examples"
-                  tabIndex={scene === index ? 0 : -1}
-                  onClick={() => explore(task)}
-                >
-                  Try this task
-                  <svg
-                    viewBox="0 0 16 16"
-                    width="15"
-                    height="15"
-                    aria-hidden="true"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M2 8h12m-5-5 5 5-5 5" />
-                  </svg>
-                </a>
-              </div>
-              <SampleWindow index={index} />
-            </div>
-          ))}
         </div>
       </div>
     </div>
@@ -951,95 +933,153 @@ function ControlGuide() {
   );
 }
 
-const chapters = [
-  [
-    "Ask in chat.",
-    "Start a desktop chat with “Use my computer to draft a meeting agenda.” Include the topics you want to cover.",
-  ],
-  [
-    "You decide.",
-    "Continue without sharing a window. Review the proposed text and choose Allow once to create the draft.",
-  ],
-  [
-    "Watch it open.",
-    "Kova opens Draft.txt in TextEdit on Mac or Notepad on Windows. Use Save As to keep a copy.",
-  ],
-];
-
 function Story() {
-  const story = useRef<HTMLDivElement>(null);
-  const [scene, setScene] = useState(0);
+  const story = useRef<HTMLElement>(null);
   useEffect(() => {
-    const node = story.current;
-    if (!node) return;
-
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
+    const el = story.current;
+    const pin = el?.querySelector<HTMLElement>(".cc-guide-pin");
+    if (!el || !pin) return;
+    const articles = Array.from(pin.querySelectorAll("article"));
+    const meters = pin.querySelectorAll<HTMLElement>(".cc-guide-meter i");
+    const main = el.closest("main");
+    const clamp = (value: number) => Math.min(1, Math.max(0, value));
+    const ease = (x: number) => x * x * (3 - 2 * x);
     const update = () => {
-      frame = 0;
-      node.closest("main")?.toggleAttribute("data-cc-scrolled", window.scrollY > 1);
-      const { top, height } = node.getBoundingClientRect();
-      const progress = Math.min(1, Math.max(0, -top / Math.max(1, height - window.innerHeight)));
-      setScene(Math.round(progress * 2));
-      node.style.setProperty("--cc-progress", String(progress));
+      const { top, height } = el.getBoundingClientRect();
+      const travel = height - pin.getBoundingClientRect().height;
+      main?.toggleAttribute("data-cc-scrolled", scrollY > 1);
+      // Pause briefly on each panel. Scrolling backward follows the same path.
+      const progress = clamp(-top / Math.max(1, travel));
+      const position =
+        ease(clamp((progress - 0.085) / 0.315)) + ease(clamp((progress - 0.6) / 0.315));
+      pin.style.setProperty("--pos", String(position));
+      el.dataset.scene = String(Math.round(position));
+      articles.forEach((article, i) => {
+        const distance = clamp(Math.abs(i - position));
+        article.style.setProperty("--opa", String(1 - 0.76 * distance));
+        article.style.setProperty("--sc", String(1 - 0.075 * distance));
+        article.style.setProperty("--lift", distance * 38 + "px");
+        article.dataset.active = String(i === Math.round(position));
+        meters[i].style.setProperty("--fill", String(clamp(1 + position - i)));
+      });
     };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
+    const observer = new ResizeObserver(update);
+    observer.observe(pin);
+    observer.observe(el);
     update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    reduced.addEventListener("change", schedule);
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
     return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      reduced.removeEventListener("change", schedule);
+      observer.disconnect();
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
     };
   }, []);
   return (
-    <div id="cc-story" ref={story} data-scene={scene}>
-      <div className="cc-stage">
-        <div className="cc-screen" aria-hidden="true">
-          <div className="cc-demo">
-            <NovaLogo decorative className="cc-brand" />
-            KovaGPT
-          </div>
-          <div className="cc-frame">
-            <div className="cc-prompt">
-              Use my computer to draft a meeting agenda <span>↑</span>
-            </div>
-            <div className="cc-approval">
-              <strong>Create a text draft?</strong>
-              <small>Review progress, discuss blockers and agree on next steps.</small>
-              <span>Allow once</span>
-            </div>
-            <div className="cc-result">
-              <div className="cc-agenda">
-                <small>Draft.txt</small>
-                <b>Meeting agenda</b>01 Review progress
-                <br />
-                02 Discuss blockers
-                <br />
-                03 Agree on next steps
+    <section id="cc-story" ref={story} className="cc-walkthrough" aria-labelledby="flowTitle">
+      <div className="cc-guide-pin">
+        <h2 id="flowTitle">From a message to a meeting agenda</h2>
+        <div className="cc-flow-grid">
+          <article>
+            <div className="cc-flow-pic" aria-hidden="true">
+              <div className="cc-flow-item cc-flow-paper cc-flow-ask">
+                Use my computer to draft a meeting agenda.<span className="cc-guide-caret"></span>
+                <div className="cc-flow-row">
+                  <span className="cc-flow-circle">+</span>
+                  <span className="cc-flow-end cc-flow-circle send">
+                    <svg
+                      width="58%"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2.3"
+                    >
+                      <path d="M12 20V4M5 11L12 4L19 11" />
+                    </svg>
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-        <div className="cc-copy">
-          {chapters.map(([title, description], i) => (
-            <div key={title} data-current={scene === i}>
-              <small>0{i + 1} / 03</small>
-              <h2>{title}</h2>
-              <p>{description}</p>
+            <div>
+              <h3>Ask in chat</h3>
+              <p>Tell Kova what to draft and which topics to cover in your meeting.</p>
             </div>
-          ))}
+          </article>
+          <article>
+            <div className="cc-flow-pic" aria-hidden="true">
+              <div className="cc-flow-item cc-flow-paper">
+                <div className="cc-flow-bubble">
+                  <svg
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    fill="none"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M12 2L21 6V11Q21 18 12 22Q3 18 3 11V6Z M8 12L11 15L16 9" />
+                  </svg>
+                </div>
+                <strong>Create a text draft?</strong>
+                <div className="cc-flow-small">
+                  Review progress, discuss blockers and agree on next steps.
+                </div>
+                <div className="cc-flow-row">
+                  <span className="cc-flow-end cc-flow-pill">Cancel</span>
+                  <span className="cc-flow-pill cc-guide-ok">Allow once</span>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3>Review the request</h3>
+              <p>
+                Check the proposed text. Choose “Allow once” to create this draft without sharing a
+                window.
+              </p>
+            </div>
+          </article>
+          <article>
+            <div className="cc-flow-pic" aria-hidden="true">
+              <div className="cc-flow-item cc-flow-doc">
+                <div className="cc-flow-paper">
+                  <div className="cc-flow-row cc-flow-file">
+                    <svg
+                      viewBox="0 0 18 22"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      fill="none"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M2 1H10L16 7V21H2Z M10 1V7H16 M5 11H13 M5 15H11" />
+                    </svg>
+                    Draft.txt
+                  </div>
+                  <strong>Meeting agenda</strong>
+                  <div className="cc-flow-line">Review progress</div>
+                  <div className="cc-flow-line">Discuss blockers</div>
+                  <div className="cc-flow-line">Agree on next steps</div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3>Save your draft</h3>
+              <p>
+                Your agenda opens in TextEdit on Mac or Notepad on Windows. Use Save As to keep a
+                copy.
+              </p>
+            </div>
+          </article>
+        </div>
+        <div className="cc-guide-meter" aria-hidden="true">
+          <i />
+          <i />
+          <i />
         </div>
       </div>
-    </div>
+    </section>
   );
 }
-
 function ComputerControlPage() {
   const [device, setDevice] = useState<"loading" | "desktop" | "browser" | "other">("loading");
   const [attempted, setAttempted] = useState(false);

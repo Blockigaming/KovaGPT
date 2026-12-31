@@ -6,7 +6,9 @@ test("Computer Control separates a browser launch from entering a desktop reques
   await page.goto("/download");
   await page.locator('main a[href="/computer-control"]').click();
   const guide = page.locator("main.computer-guide");
-  await expect(guide.getByRole("heading", { level: 1 })).toHaveText("Computer Control");
+  await expect(guide.getByRole("heading", { level: 1 })).toHaveText(
+    "Kova can check dates, draft lists & fill forms on your computer.",
+  );
   await expect(guide.getByRole("status")).toHaveText(/installed desktop app|on that computer/);
   const launch = guide.locator('a[href^="kovagpt:"]');
   const desktop = await page.evaluate(
@@ -47,13 +49,24 @@ test("Computer Control motion can be paused and the walkthrough works without mo
   const guide = page.locator("main.computer-guide");
   await expect(guide.getByRole("status")).not.toBeEmpty();
   const pause = guide.getByRole("button", { name: "Pause animation" });
-  if (await pause.isVisible()) {
+  if (await page.evaluate(() => !matchMedia("(forced-colors: active)").matches)) {
+    await expect(pause).toBeVisible();
     await pause.click();
-    await expect(guide.locator(".cc-silk")).toHaveCSS("animation-play-state", "paused");
-    await expect(guide.locator(".cc-stream").first()).toHaveCSS("animation-play-state", "paused");
+    await expect(guide.locator(".cc-hero")).toHaveAttribute("data-paused", "true");
+    await expect(guide.locator(".cc-pointer").first()).toBeHidden();
+    await expect(guide.locator('.cc-sequence[aria-hidden="false"] .cc-pointer').first()).toHaveCSS(
+      "animation-play-state",
+      "paused",
+    );
     await guide.getByRole("button", { name: "Play animation" }).click();
-    await expect(guide.locator(".cc-silk")).toHaveCSS("animation-play-state", "running");
-    await expect(guide.locator(".cc-stream").first()).toHaveCSS("animation-play-state", "running");
+    await expect(guide.locator(".cc-hero")).toHaveAttribute("data-paused", "false");
+    await expect(
+      guide.locator('.cc-sequence[aria-hidden="false"] .cc-pointer').first(),
+    ).not.toHaveCSS("animation-name", "none");
+    await expect(guide.locator('.cc-sequence[aria-hidden="false"] .cc-pointer').first()).toHaveCSS(
+      "animation-play-state",
+      "running",
+    );
   }
   for (const [index, title] of ["Schedule", "Draft", "Form"].entries()) {
     const cinema = guide.locator(".cc-cinema");
@@ -64,29 +77,52 @@ test("Computer Control motion can be paused and the walkthrough works without mo
       ["Calendar", "Draft.txt", "Project settings"][index],
     );
   }
-  if (await guide.locator(".cc-screen").isVisible()) {
+  const headline = guide.getByRole("heading", { level: 1 });
+  for (const [index, label] of ["check dates", "draft lists", "fill forms"].entries()) {
+    const action = headline.getByRole("button", { name: label });
+    await action.click();
+    await expect(action).toHaveAttribute("aria-pressed", "true");
+    await expect(guide.locator(".cc-cinema")).toHaveAttribute("data-film", String(index));
+    await expect(guide.locator(".cc-guide-decor i")).toHaveCount(6);
+  }
+  await expect(guide.locator("#cc-start")).toHaveCSS("background-image", "none");
+  const pin = guide.locator(".cc-guide-pin");
+  const sticky = await page.evaluate(
+    () =>
+      matchMedia(
+        "(min-height:580px) and (prefers-reduced-motion:no-preference) and (forced-colors:none)",
+      ).matches,
+  );
+  await expect(pin).toHaveCSS("position", sticky ? "sticky" : "static");
+  if (sticky) {
     const story = guide.locator("#cc-story");
-    for (const step of [0, 1, 2]) {
+    for (const step of [0, 1, 2, 1, 0]) {
       await story.evaluate(
         (el, n) =>
           window.scrollTo({
             top:
               scrollY +
               el.getBoundingClientRect().top +
-              ((el.getBoundingClientRect().height - innerHeight) * n) / 2,
+              ((el.getBoundingClientRect().height -
+                el.firstElementChild!.getBoundingClientRect().height) *
+                n) /
+                2,
             behavior: "instant",
           }),
         step,
       );
       await expect(story).toHaveAttribute("data-scene", String(step));
-      await expect(story.locator(".cc-copy>div").nth(step)).toHaveCSS("opacity", "1");
+      await expect(story.locator(".cc-flow-grid article").nth(step)).toHaveCSS("opacity", "1");
     }
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(guide.locator(".cc-silk")).toHaveCSS("animation-name", "none");
-  await expect(guide.locator(".cc-stream").first()).toHaveCSS("animation-name", "none");
-  await expect(guide.locator(".cc-stage")).toHaveCSS("position", "static");
-  for (const heading of ["Ask in chat.", "You decide.", "Watch it open."]) {
+  await expect(guide.locator(".cc-guide-decor i").first()).toHaveCSS("animation-name", "none");
+  await expect(guide.locator('.cc-sequence[aria-hidden="false"] .cc-pointer').first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await expect(pin).toHaveCSS("position", "static");
+  for (const heading of ["Ask in chat", "Review the request", "Save your draft"]) {
     await expect(guide.getByRole("heading", { name: heading })).toBeVisible();
   }
   const cinema = guide.locator(".cc-cinema");
@@ -109,7 +145,9 @@ test("Features opens Computer Control without visiting Download", async ({ page 
   const entry = page.getByRole("main").getByRole("link", { name: "Computer Control", exact: true });
   await expect(entry).toBeVisible();
   await entry.click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Computer Control");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Kova can check dates, draft lists & fill forms on your computer.",
+  );
   await expect(page).toHaveURL(/\/computer-control(?:[?#].*)?$/);
 });
 
@@ -180,4 +218,39 @@ test("Computer Control examples separate approvals and keep completed changes af
   await expect(area.locator(".cc-sheet")).toContainText("☐ Wrap");
   await expect(area.getByText("Stopped", { exact: true })).toBeVisible();
   await expect(area.locator("a[href^='kovagpt:'],[data-kova-computer-task]")).toHaveCount(0);
+});
+
+test("Computer Control launcher keeps nine stable targets when icons lift", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/computer-control");
+  const icons = page.getByRole("group", { name: "Choose an app" }).getByRole("button");
+  await expect(icons).toHaveCount(9);
+  const hover = await page.evaluate(() => matchMedia("(hover:hover) and (pointer:fine)").matches);
+  for (const button of await icons.all()) {
+    const icon = button.locator(".cc-icon");
+    await expect(icon).toBeVisible();
+    if (hover) {
+      await button.scrollIntoViewIfNeeded();
+      const before = await button.evaluate((el: HTMLElement) => [
+        el.offsetLeft,
+        el.offsetTop,
+        el.offsetWidth,
+        el.offsetHeight,
+      ]);
+      await button.hover();
+      await expect(icon).not.toHaveCSS("transform", "none");
+      expect(
+        await button.evaluate((el: HTMLElement) => [
+          el.offsetLeft,
+          el.offsetTop,
+          el.offsetWidth,
+          el.offsetHeight,
+        ]),
+      ).toEqual(before);
+    }
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(icons.last().locator(".cc-icon")).toHaveCSS("transform", "none");
 });
