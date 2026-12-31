@@ -176,7 +176,10 @@ document.getElementById("preview").onclick=()=>{
       );
       await once(child, "spawn");
     });
-    const verifyMs = mac ? 115000 : 45000;
+    // Discovery and the pre-launch recheck each need a fresh deadline.
+    // macOS can spend 45s on strict verification, 90s on nested code and
+    // 120s on Gatekeeper, in addition to resolving the installed bundle.
+    const verifyMs = mac ? 300000 : 45000;
     const beforeLookup = Date.now();
     record("Resolving and verifying installed Chrome");
     const chrome = await resolve(platform, "Google Chrome", AbortSignal.timeout(verifyMs));

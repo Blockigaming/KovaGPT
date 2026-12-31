@@ -217,6 +217,37 @@ test("a cold recursive verification has a separate budget and a timeout cannot l
     ["--deep", 90000],
   ]);
 });
+test("a Gatekeeper timeout on revalidation consumes approval without opening the app", async () => {
+  const calls = [];
+  const signal = new AbortController().signal;
+  let opened = 0;
+  const resolve = installedResolver(
+    async () => [mac],
+    async (_platform, row, active) => {
+      await verifyMacBundle(row.path, active, async (program, args, options) => {
+        assert.equal(options.signal, signal);
+        calls.push([program, args[0], options.timeout]);
+        if (args[0] === "--strict") throw metadata;
+        if (args[0] === "--assess" && calls.length === 6)
+          throw Object.assign(Error("terminated"), { killed: true });
+      });
+      return "unchanged";
+    },
+    async () => {
+      opened++;
+    },
+  );
+  const app = await resolve("darwin", mac.label, signal);
+  await assert.rejects(app.launch(signal), /--assess stopped after \d+ ms/);
+  await assert.rejects(app.launch(signal), /Launch already requested/);
+  const pass = [
+    ["/usr/bin/codesign", "--strict", 45000],
+    ["/usr/bin/codesign", "--deep", 90000],
+    ["/usr/sbin/spctl", "--assess", 120000],
+  ];
+  assert.deepEqual(calls, [...pass, ...pass]);
+  assert.equal(opened, 0);
+});
 test("Windows checks package identity, binary and original file metadata", async () => {
   for (const change of [
     { publisher: null },

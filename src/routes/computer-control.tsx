@@ -120,7 +120,7 @@ function AppMark({ name }: { name: string }) {
 function CursorSculpture() {
   return (
     <div className="cc-art" aria-hidden="true">
-      <svg className="cc-object" viewBox="0 0 600 458" fill="none">
+      <svg className="cc-object" viewBox="65 -12 460 460" fill="none">
         <defs>
           <path
             id="cc-plate"
@@ -254,8 +254,124 @@ function MotionButton({
   );
 }
 
-function Intro({ paused, pause }: { paused: boolean; pause: () => void }) {
+const scenes = [
+  {
+    name: "Schedule",
+    prompt: "When is the design review?",
+    action: "Read the shared calendar",
+    answer: (
+      <>
+        Your design review starts at <strong>10:30 AM</strong> on Thursday. Maya Patel is
+        presenting.
+      </>
+    ),
+    file: "Calendar",
+    task: 3,
+    path: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4m10-4v4M3 10h18M8 15h2",
+  },
+  {
+    name: "Draft",
+    prompt: "Write a packing list for a weekend in the mountains.",
+    action: "Created a text draft",
+    answer: (
+      <>
+        I opened your packing list in a new document. Choose <strong>Save As</strong> to keep a
+        copy.
+      </>
+    ),
+    file: "Draft.txt",
+    task: 0,
+    path: "M5 3h10l4 4v14H5z M14 3v5h5M9 12h6m-6 4h4",
+  },
+  {
+    name: "Form",
+    prompt: "Set the project name to Weekly update, turn on Wrap and preview it.",
+    action: "Updated two fields and opened Preview",
+    answer: (
+      <>
+        The preview is ready. The project is called <strong>Weekly update</strong> and Wrap is on.
+        Nothing has been submitted.
+      </>
+    ),
+    file: "Project settings",
+    task: 1,
+    path: "M3 5h18v14H3zM7 10l2 2 4-4M7 16h10",
+  },
+];
+
+function SceneIcon({ index }: { index: number }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.6"
+      aria-hidden="true"
+    >
+      <path d={scenes[index].path} />
+    </svg>
+  );
+}
+
+function SampleWindow({ index }: { index: number }) {
+  return (
+    <div className="cc-document">
+      <div className="cc-file">
+        <SceneIcon index={index} />
+        {scenes[index].file}
+      </div>
+      {index === 0 ? (
+        <>
+          <div className="cc-date">Thursday, June 17</div>
+          <div className="cc-schedule">
+            <div>
+              9 AM <span>Team check-in</span>
+            </div>
+            <div>
+              10 AM{" "}
+              <span>
+                Design review<small>10:30 to 11:30 AM · Maya Patel</small>
+              </span>
+            </div>
+            <div>11 AM</div>
+            <div>
+              12 PM <span>Lunch</span>
+            </div>
+          </div>
+        </>
+      ) : index === 1 ? (
+        <div className="cc-draft">
+          <div className="cc-date">Weekend packing list</div>
+          <strong>Clothing</strong>Base layers, rain shell, wool socks
+          <strong>Gear</strong>Daypack, headlamp, trail map
+          <strong>Food</strong>Water, trail mix, lunch
+        </div>
+      ) : (
+        <div className="cc-draft">
+          <div className="cc-date">Preview</div>
+          <strong>Project</strong>
+          <span className="cc-field-sample">Weekly update</span>
+          <span className="cc-checkmark">
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+              <rect width="16" height="16" rx="4" fill="#2866e8" />
+              <path d="m4 8 3 3 5-6" stroke="white" strokeWidth="1.65" />
+            </svg>
+            Wrap
+          </span>
+          <small>Ready for review</small>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Intro({ explore }: { explore: (index: number) => void }) {
   const [scene, select] = useState(0);
+  const [paused, setPaused] = useState(false);
   const [quiet, reduce] = useState(true);
   const [visible, setVisible] = useState(false);
   const gallery = useRef<HTMLDivElement>(null);
@@ -264,7 +380,9 @@ function Intro({ paused, pause }: { paused: boolean; pause: () => void }) {
     const update = () => reduce(media.matches);
     update();
     media.addEventListener("change", update);
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
+      threshold: 0.25,
+    });
     if (gallery.current) observer.observe(gallery.current);
     return () => {
       media.removeEventListener("change", update);
@@ -273,54 +391,28 @@ function Intro({ paused, pause }: { paused: boolean; pause: () => void }) {
   }, []);
   useEffect(() => {
     if (quiet || paused || !visible) return;
-    const timer = setTimeout(() => select((scene + 1) % 3), 8500);
+    const timer = setTimeout(() => select((scene + 1) % scenes.length), 9000);
     return () => clearTimeout(timer);
   }, [scene, paused, quiet, visible]);
-  const films = [
-    [
-      "Schedule",
-      "When is the design review?",
-      "Your review starts at 10:30 AM. Maya is on the invite.",
-    ],
-    [
-      "Draft",
-      "Write an agenda for the review.",
-      "I drafted an agenda in your text editor. Use Save As to keep it.",
-    ],
-    [
-      "Form",
-      "Set the team to Design.",
-      "The Team field now says Design. The form is still open for review.",
-    ],
-  ];
+
   return (
     <div className="cc-hero" data-paused={paused}>
+      <div className="cc-sky" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
       <section className="cc-opening">
         <CursorSculpture />
         <div className="cc-heading">
           <h1>Computer Control</h1>
-          <p>Ask Kova to open apps, draft documents and fill in forms on your Mac or Windows PC.</p>
+          <p>Ask Kova to open apps, write drafts and fill out forms on your computer.</p>
           <div className="cc-links">
             <a href="#cc-start">Get started</a>
-            <a href="#cc-examples">
-              Try an example
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path d="M8 2V14M3 9L8 14L13 9" />
-              </svg>
-            </a>
+            <a href="#cc-examples">Try an example</a>
           </div>
+          <div className="cc-system">For macOS and Windows</div>
         </div>
-        <MotionButton pause={pause} paused={paused} label="animation" />
       </section>
       <div
         className="cc-cinema"
@@ -330,77 +422,71 @@ function Intro({ paused, pause }: { paused: boolean; pause: () => void }) {
         aria-label="Computer Control examples"
       >
         <div className="cc-filmnav">
-          <div role="group" aria-label="Scene">
-            {films.map(([title], i) => (
+          <div className="cc-traffic" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </div>
+          <span>Examples</span>
+          <div className="cc-switch" role="group" aria-label="Scene">
+            {scenes.map(({ name }, i) => (
               <button
+                key={name}
                 type="button"
-                key={title}
-                aria-pressed={i === scene}
+                aria-pressed={scene === i}
                 onClick={() => {
                   select(i);
-                  if (!paused && !quiet) pause();
+                  setPaused(true);
                 }}
               >
-                {title}
+                <SceneIcon index={i} />
+                {name}
               </button>
             ))}
           </div>
+          <MotionButton pause={() => setPaused(!paused)} paused={paused} label="animation" />
         </div>
         <div className="cc-films">
-          {films.map(([title, question, answer], index) => (
-            <div className="cc-sequence" key={title} aria-hidden={index !== scene}>
-              <div className="cc-chat">
-                <div className="cc-chat-question">{question}</div>
-                <div className="cc-answer">
+          {scenes.map(({ name, prompt, action, answer, task }, index) => (
+            <div key={name} className="cc-sequence" aria-hidden={scene !== index}>
+              <div className="cc-dialog">
+                <div className="cc-title">
                   <NovaLogo decorative className="cc-brand" />
+                  KovaGPT
+                </div>
+                <div className="cc-chat">
+                  <div className="cc-chat-question">{prompt}</div>
+                  <div className="cc-observation">
+                    <SceneIcon index={index} />
+                    {action}
+                  </div>
                   <p>{answer}</p>
                 </div>
+                <a
+                  href="#cc-examples"
+                  tabIndex={scene === index ? 0 : -1}
+                  onClick={() => explore(task)}
+                >
+                  Try this task
+                  <svg
+                    viewBox="0 0 16 16"
+                    width="15"
+                    height="15"
+                    aria-hidden="true"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M2 8h12m-5-5 5 5-5 5" />
+                  </svg>
+                </a>
               </div>
-              <div className="cc-paper">
-                {index === 0 ? (
-                  <>
-                    <p>Thursday, June 17</p>
-                    <h3>Today</h3>
-                    <div className="cc-event">
-                      9:00 AM <span>Team check-in</span>
-                    </div>
-                    <div className="cc-event">
-                      10:30 AM{" "}
-                      <span>
-                        Design review<small>Maya Patel</small>
-                      </span>
-                    </div>
-                    <div className="cc-event">
-                      1:00 PM <span>Planning session</span>
-                    </div>
-                  </>
-                ) : index === 1 ? (
-                  <>
-                    <p>Draft.txt</p>
-                    <h3>Design review</h3>
-                    <ol>
-                      <li>Walk through the new layout</li>
-                      <li>Collect feedback from the team</li>
-                      <li>Choose a direction for launch</li>
-                    </ol>
-                  </>
-                ) : (
-                  <>
-                    <p>Project settings</p>
-                    <h3>New project</h3>
-                    <div className="cc-entry">
-                      Project name<span>Summer collection</span>
-                    </div>
-                    <div className="cc-entry">
-                      Team<span>Design</span>
-                    </div>
-                  </>
-                )}
-              </div>
+              <SampleWindow index={index} />
             </div>
           ))}
         </div>
-        <MotionButton pause={pause} paused={paused} label="examples" />
       </div>
     </div>
   );
@@ -427,7 +513,7 @@ function Launcher() {
   return (
     <section id="cc-apps" className="cc-detail cc-launch">
       <div>
-        <h2>Start with an app</h2>
+        <h2>Open the apps you use</h2>
         <p>
           Use the name you see in Applications on Mac or Start on Windows. Kova looks for a single
           verified match and asks before opening a new app.
@@ -558,9 +644,9 @@ function Launcher() {
   );
 }
 
-function Examples() {
+function Examples({ initial }: { initial: number }) {
   const [windows, setWindows] = useState(false);
-  const [index, select] = useState(0);
+  const [index, select] = useState(initial);
   const [step, advance] = useState(0);
   const [stopped, stop] = useState(false);
   const [copy, setCopy] = useState("");
@@ -673,8 +759,11 @@ function Examples() {
           : "Select Continue in chat. This task only needs your request, so you can leave window sharing off.";
   return (
     <section id="cc-examples" className="cc-detail" aria-labelledby="examples-title">
-      <h2 id="examples-title">Try a desktop task</h2>
-      <p>Choose an example and step through the approvals. Everything here uses sample data.</p>
+      <h2 id="examples-title">See what Kova can do</h2>
+      <p>
+        Choose a task to see what Kova asks, what you approve and what happens next. These examples
+        use sample data.
+      </p>
       <div className="cc-picks" role="group" aria-label="Choose an example">
         {tasks.map((t, i) => (
           <button
@@ -876,7 +965,7 @@ const questions = [
 function ControlGuide() {
   return (
     <section className="cc-detail cc-faq" aria-labelledby="cc-faq-title">
-      <h2 id="cc-faq-title">Common questions</h2>
+      <h2 id="cc-faq-title">Frequently asked questions</h2>
       {questions.map(([q, a]) => (
         <details key={q}>
           <summary>{q}</summary>
@@ -913,6 +1002,7 @@ function Story() {
     let frame = 0;
     const update = () => {
       frame = 0;
+      node.closest("main")?.toggleAttribute("data-cc-scrolled", window.scrollY > 1);
       const { top, height } = node.getBoundingClientRect();
       const progress = Math.min(1, Math.max(0, -top / Math.max(1, height - window.innerHeight)));
       setScene(Math.round(progress * 2));
@@ -995,19 +1085,23 @@ function ComputerControlPage() {
     update();
     return () => observer.disconnect();
   }, []);
-  const [paused, setPaused] = useState(false);
+  const [example, setExample] = useState({ initial: 0, version: 0 });
 
   const native = device === "desktop";
   return (
     <PublicShell>
       <main id="main-content" tabIndex={-1} className="computer-guide">
-        <Intro paused={paused} pause={() => setPaused(!paused)} />
+        <Intro
+          explore={(initial) =>
+            setExample((current) => ({ initial, version: current.version + 1 }))
+          }
+        />
         <Launcher />
         <Story />
-        <Examples />
+        <Examples initial={example.initial} key={example.version} />
         <ControlGuide />
         <section id="cc-start">
-          <h2>Start on your computer</h2>
+          <h2>Get started with Computer Control</h2>
           <p>Sign in to the Mac or Windows app with Plus, Pro or an eligible workspace seat.</p>
           <div className="computer-actions">
             {native && <Link to="/">Open chat</Link>}

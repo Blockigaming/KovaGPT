@@ -74,7 +74,8 @@ jobs:
         run: npx --no-install electron tests/native-window.mjs
       - name: Verify editor launch and control installed Chrome offline
         if: ${{ !cancelled() && runner.os != 'Linux' && steps.desktop_runtime.outcome == 'success' }}
-        timeout-minutes: 5
+        # Allow two independent macOS verification passes plus the real UI actions.
+        timeout-minutes: ${{ runner.os == 'macOS' && 15 || 5 }}
         env:
           KOVA_TEST_RUNNER: ${{ runner.environment }}
         run: npx --no-install electron tests/real-app.mjs

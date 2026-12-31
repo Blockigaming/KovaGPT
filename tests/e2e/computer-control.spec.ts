@@ -57,6 +57,10 @@ test("Computer Control motion can be paused and the walkthrough works without mo
     const cinema = guide.locator(".cc-cinema");
     await cinema.getByRole("button", { name: title, exact: true }).click();
     await expect(cinema).toHaveAttribute("data-film", String(index));
+    await expect(cinema.getByRole("link", { name: "Try this task" })).toHaveCount(1);
+    await expect(cinema.locator('.cc-sequence[aria-hidden="false"] .cc-file')).toHaveText(
+      ["Calendar", "Draft.txt", "Project settings"][index],
+    );
   }
   if (await guide.locator(".cc-screen").isVisible()) {
     const story = guide.locator("#cc-story");
@@ -81,6 +85,18 @@ test("Computer Control motion can be paused and the walkthrough works without mo
   await expect(guide.locator(".cc-stage")).toHaveCSS("position", "static");
   for (const heading of ["Ask in chat.", "You decide.", "Watch it open."]) {
     await expect(guide.getByRole("heading", { name: heading })).toBeVisible();
+  }
+  const cinema = guide.locator(".cc-cinema");
+  for (const [name, task] of [
+    ["Schedule", "Find a detail"],
+    ["Draft", "Plan a trip"],
+    ["Form", "Prepare a form"],
+  ] as const) {
+    await cinema.getByRole("button", { name, exact: true }).click();
+    await cinema.getByRole("link", { name: "Try this task" }).click();
+    await expect(
+      guide.locator("#cc-examples").getByRole("button", { name: task, exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
   }
   await expect(guide.locator("[data-kova-computer-task]")).toHaveCount(0);
 });

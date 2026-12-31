@@ -305,7 +305,10 @@ export async function verifyMacBundle(path, signal, check = run) {
       throw error;
     // A cold recursive check reads every architecture of every nested helper.
     await verify("/usr/bin/codesign", ["--deep", ...args], 90000);
-    await verify("/usr/sbin/spctl", ["--assess", "--type", "execute", path], 45000);
+    // Gatekeeper performs its own assessment after the recursive check.
+    // On a cold Intel Mac a large signed bundle can take over 45 seconds
+    // in this phase alone. A timeout still rejects the entire launch.
+    await verify("/usr/sbin/spctl", ["--assess", "--type", "execute", path], 120000);
   }
 }
 
