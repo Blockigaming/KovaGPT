@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "generatedAt": "2026-12-20",
   "sourceOfTruth": "src/routes plus src/lib/seo-policy.mjs",
-  "routeFileCount": 236,
+  "routeFileCount": 237,
   "sitemapCount": 164,
   "reviewedPublicRouteCount": 607,
   "classificationCounts": {
@@ -10,7 +10,7 @@
     "dynamic_public": 5,
     "reserved_service": 146,
     "root_shell": 1,
-    "public": 28,
+    "public": 29,
     "application_or_authenticated": 39,
     "reserved_auth_or_callback": 9
   },
@@ -5576,6 +5576,27 @@
       "authorizationBoundary": "signed-out public response",
       "finalDecision": "retain_in_sitemap",
       "evidence": ["src/routes/code-helper.tsx", "docs/page-parity/indexable-content-review.json"]
+    },
+    {
+      "canonicalPath": "/computer-control",
+      "resolvedCanonicalPaths": [],
+      "resolvedPathEvidence": [],
+      "routeFile": "src/routes/computer-control.tsx",
+      "template": false,
+      "classification": "public",
+      "indexingDecision": "noindex_or_not_public",
+      "sitemapIncluded": false,
+      "canonicalUrl": "https://kovagpt.com/computer-control",
+      "contentOwner": "KovaGPT public content registry or explicit route",
+      "contentSource": "repository-owned source",
+      "contentCompleteness": "noindex_until_review",
+      "legalReviewRequired": false,
+      "administratorContentRequired": false,
+      "runtimeResult": "preview_verified",
+      "metadataResult": "pending_review",
+      "authorizationBoundary": "signed-out public response",
+      "finalDecision": "retain_noindex",
+      "evidence": ["src/routes/computer-control.tsx", "tests/e2e/computer-control.spec.ts"]
     },
     {
       "canonicalPath": "/connect",

@@ -120,114 +120,85 @@ function AppMark({ name }: { name: string }) {
 function CursorSculpture() {
   return (
     <div className="cc-art" aria-hidden="true">
-      <svg className="cc-object" viewBox="65 -12 460 460" fill="none">
+      <svg className="cc-object" viewBox="0 0 112 112" fill="none">
         <defs>
+          <linearGradient id="cc-wing" x1="0" y1="0" x2=".82" y2="1">
+            <stop stopColor="#f5ffff" />
+            <stop offset=".24" stopColor="#70e8ff" />
+            <stop offset=".55" stopColor="#167bff" />
+            <stop offset="1" stopColor="#2810a9" />
+          </linearGradient>
+          <linearGradient id="cc-fold" x1="0" y1=".3" x2="1" y2=".62">
+            <stop stopColor="#11165b" />
+            <stop offset=".38" stopColor="#5242ee" />
+            <stop offset=".74" stopColor="#9872ff" />
+            <stop offset="1" stopColor="#d8eeff" />
+          </linearGradient>
+          <linearGradient id="cc-tail" x2="0" y2="1">
+            <stop stopColor="#289dff" />
+            <stop offset=".5" stopColor="#212bd6" />
+            <stop offset="1" stopColor="#ab8dff" />
+          </linearGradient>
+          <linearGradient id="cc-shine">
+            <stop stopColor="white" stopOpacity="0" />
+            <stop offset=".5" stopColor="white" stopOpacity=".87" />
+            <stop offset="1" stopColor="white" stopOpacity="0" />
+          </linearGradient>
           <path
-            id="cc-plate"
-            d="M 179 44 Q 177 31 190 37 L 464 169 Q 480 177 463 182 L 359 211 Q 353 213 357 218 L 424 296 Q 432 305 422 311 L 369 342 Q 361 347 354 339 L 288 260 Q 284 255 280 259 L 213 325 Q 201 336 200 321 Z"
+            id="cc-cut"
+            d="M14 22Q10 9 24 14L98 46Q110 52 96 57L72 63L89 81Q93 85 89 89L80 98Q76 102 72 97L55 77L43 98Q37 108 34 96Z"
           />
-          <linearGradient id="cc-side" x2="1" y2="0.19">
-            <stop stopColor="#fff" />
-            <stop offset=".06" stopColor="#9399aa" />
-            <stop offset=".116" stopColor="#232735" />
-            <stop offset=".13" stopColor="#f4faff" />
-            <stop offset=".19" stopColor="#4a5365" />
-            <stop offset=".32" stopColor="#121722" />
-            <stop offset=".53" stopColor="#e8f0ff" />
-            <stop offset=".56" stopColor="#202130" />
-            <stop offset=".65" stopColor="#707683" />
-            <stop offset=".74" stopColor="#fcffff" />
-            <stop offset=".86" stopColor="#495166" />
-            <stop offset=".9" stopColor="#1d202a" />
-            <stop offset=".96" stopColor="#f3f7ff" />
-            <stop offset="1" stopColor="#5a6274" />
-          </linearGradient>
-          <linearGradient id="cc-front" x1="0.20" y1="0" x2=".63" y2="1">
-            <stop stopColor="#fff" />
-            <stop offset=".12" stopColor="#edf0f3" />
-            <stop offset=".39" stopColor="#b6bdc9" />
-            <stop offset=".56" stopColor="#8f98a8" />
-            <stop offset=".70" stopColor="#d3deed" />
-            <stop offset=".84" stopColor="#f9fbff" />
-            <stop offset=".97" stopColor="#b0b8c6" />
-            <stop offset="1" stopColor="#a5b3c8" />
-          </linearGradient>
-          <linearGradient id="cc-bevel" x1="0" y1=".6" x2="1" y2=".32">
-            <stop stopColor="#838998" />
-            <stop offset=".09" stopColor="#fcffff" />
-            <stop offset=".3" stopColor="#b7bdc9" />
-            <stop offset=".57" stopColor="#ffffff" />
-            <stop offset=".65" stopColor="#707785" />
-            <stop offset=".82" stopColor="#f8fcff" />
-            <stop offset="1" stopColor="#c3c9d0" />
-          </linearGradient>
-          <linearGradient id="cc-sheen" x1="0" y1="1" x2=".85" y2="0">
-            <stop stopColor="#3c5683" stopOpacity=".18" />
-            <stop offset=".28" stopColor="#98bfec" stopOpacity=".3" />
-            <stop offset=".54" stopColor="#fff" stopOpacity="0" />
-            <stop offset=".64" stopColor="#fff" stopOpacity=".6" />
-            <stop offset=".85" stopColor="#ebeeff" stopOpacity=".05" />
-            <stop offset="1" stopColor="#fff" stopOpacity=".75" />
-          </linearGradient>
-          <linearGradient id="cc-glint">
-            <stop stopColor="#fff" stopOpacity="0" />
-            <stop offset=".5" stopColor="#fff" stopOpacity=".65" />
-            <stop offset="1" stopColor="#fff" stopOpacity="0" />
-          </linearGradient>
-          <clipPath id="cc-cut">
-            <use href="#cc-plate" />
+          <clipPath id="cc-mask">
+            <use href="#cc-cut" />
           </clipPath>
         </defs>
-        <g className="cc-silk" strokeLinejoin="round">
-          {Array.from({ length: 8 }, (_, n) => {
-            const i = 7 - n;
-            return (
-              <g
-                key={i}
-                className="cc-layer"
-                style={{ transform: "translate(" + -i * 9 + "px," + i * 6.5 + "px)" }}
-              >
-                <use
-                  href="#cc-plate"
-                  x="-2.5"
-                  y="2.3"
-                  fill="url(#cc-side)"
-                  stroke="#0b101c"
-                  strokeWidth="4"
-                />
-                <use
-                  href="#cc-plate"
-                  x="-2"
-                  y="1.7"
-                  fill="url(#cc-side)"
-                  stroke="url(#cc-side)"
-                  strokeWidth="4"
-                />
-                <use
-                  href="#cc-plate"
-                  fill={i ? "url(#cc-side)" : "url(#cc-front)"}
-                  stroke="url(#cc-bevel)"
-                  strokeWidth="3"
-                />
-                <use
-                  href="#cc-plate"
-                  fill={i ? "#101727" : "url(#cc-sheen)"}
-                  fillOpacity={i ? ".33" : "1"}
-                  stroke="#fff"
-                  strokeOpacity=".55"
-                  strokeWidth=".9"
-                />
-              </g>
-            );
-          })}
-          <g clipPath="url(#cc-cut)">
-            <g transform="skewX(18)">
-              <rect className="cc-glint" x="180" width="150" height="390" fill="url(#cc-glint)" />
-            </g>
+        <g className="cc-silk">
+          <use href="#cc-cut" fill="url(#cc-wing)" stroke="#ffffffb0" strokeWidth="1.5" />
+          <g clipPath="url(#cc-mask)">
+            <path d="M13 13L72 63L111 54L81 116L52 79Z" fill="url(#cc-fold)" />
+            <path d="M13 13Q47 67 55 77L34 112Z" fill="url(#cc-tail)" />
+            <path
+              d="M13 13L72 63L98 56M55 77Q35 50 13 13"
+              stroke="#e8ffff"
+              strokeOpacity=".85"
+              strokeWidth="1.15"
+            />
+            <path d="M15 14L71 62L95 51Z" fill="#9fefff" opacity=".32" />
+            <path className="cc-glint" d="M-30 112L22 0H56L4 112Z" fill="url(#cc-shine)" />
           </g>
         </g>
       </svg>
     </div>
+  );
+}
+
+function LightTrails() {
+  return (
+    <svg className="cc-trails" viewBox="0 0 1440 800" preserveAspectRatio="none" fill="none">
+      <defs>
+        <linearGradient id="cc-ribbon">
+          <stop stopColor="#91fdff" />
+          <stop offset=".22" stopColor="#fff" />
+          <stop offset=".43" stopColor="#cae7ff" stopOpacity="0" />
+          <stop offset=".56" stopColor="#cacaff" stopOpacity="0" />
+          <stop offset=".78" stopColor="#f3e4ff" />
+          <stop offset="1" stopColor="#91dfff" />
+        </linearGradient>
+      </defs>
+      {[0, 1].map((layer) => (
+        <g key={layer} className="cc-stream">
+          {Array.from({ length: 16 }, (_, i) => (
+            <path
+              key={i}
+              d={`M-80 ${287 + i * 13} C240 ${690 - i * 6} 402 ${270 + i * 18} 705 382 S1170 ${720 - i * 21} 1520 ${105 + i * 12}`}
+              stroke="url(#cc-ribbon)"
+              strokeWidth={i === 6 ? 2 : 0.9}
+              opacity={0.14 + 0.36 * Math.sin((i * Math.PI) / 16)}
+            />
+          ))}
+        </g>
+      ))}
+    </svg>
   );
 }
 
@@ -320,6 +291,9 @@ function SceneIcon({ index }: { index: number }) {
 function SampleWindow({ index }: { index: number }) {
   return (
     <div className="cc-document">
+      <svg aria-hidden="true" className="cc-pointer" viewBox="0 0 20 24">
+        <path d="M2 2L18 14L11 15L15 22L11 23L7 16L2 21Z" strokeLinejoin="round" />
+      </svg>
       <div className="cc-file">
         <SceneIcon index={index} />
         {scenes[index].file}
@@ -401,6 +375,7 @@ function Intro({ explore }: { explore: (index: number) => void }) {
         <i />
         <i />
         <i />
+        <LightTrails />
       </div>
       <section className="cc-opening">
         <CursorSculpture />

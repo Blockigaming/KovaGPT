@@ -50,8 +50,10 @@ test("Computer Control motion can be paused and the walkthrough works without mo
   if (await pause.isVisible()) {
     await pause.click();
     await expect(guide.locator(".cc-silk")).toHaveCSS("animation-play-state", "paused");
+    await expect(guide.locator(".cc-stream").first()).toHaveCSS("animation-play-state", "paused");
     await guide.getByRole("button", { name: "Play animation" }).click();
     await expect(guide.locator(".cc-silk")).toHaveCSS("animation-play-state", "running");
+    await expect(guide.locator(".cc-stream").first()).toHaveCSS("animation-play-state", "running");
   }
   for (const [index, title] of ["Schedule", "Draft", "Form"].entries()) {
     const cinema = guide.locator(".cc-cinema");
@@ -82,6 +84,7 @@ test("Computer Control motion can be paused and the walkthrough works without mo
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(guide.locator(".cc-silk")).toHaveCSS("animation-name", "none");
+  await expect(guide.locator(".cc-stream").first()).toHaveCSS("animation-name", "none");
   await expect(guide.locator(".cc-stage")).toHaveCSS("position", "static");
   for (const heading of ["Ask in chat.", "You decide.", "Watch it open."]) {
     await expect(guide.getByRole("heading", { name: heading })).toBeVisible();
