@@ -120,6 +120,24 @@ for (const theme of ["light", "dark"] as const) {
     expect(geometry.introBeforeCard).toBeTruthy();
     expect(geometry.questionGap).toBeLessThanOrEqual(16);
     const choices = quiz.locator("fieldset label");
+    if (!(await page.evaluate(() => matchMedia("(forced-colors: active)").matches))) {
+      const bubbles = await quiz.evaluate((card) => {
+        const surface = getComputedStyle(card).backgroundColor;
+        const answers = Array.from(card.querySelectorAll("[data-study-choice]"));
+        return answers.map((answer) => {
+          const style = getComputedStyle(answer);
+          return {
+            distinct: style.backgroundColor !== surface,
+            radius: parseFloat(style.borderRadius),
+          };
+        });
+      });
+      expect(bubbles.length).toBeGreaterThan(0);
+      for (const bubble of bubbles) {
+        expect(bubble.distinct).toBe(true);
+        expect(bubble.radius).toBeGreaterThanOrEqual(16);
+      }
+    }
     const choiceBoxes = await choices.evaluateAll((elements) =>
       elements.map((element) => ({
         height: element.getBoundingClientRect().height,
