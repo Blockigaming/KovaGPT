@@ -212,6 +212,12 @@ for (const theme of ["light", "dark"] as const) {
       layout: "overview",
     },
     {
+      fromArticle: true,
+      path: "/overview",
+      chunk: /\/assets\/_slug-[A-Za-z0-9_-]{8}\.js(?:\?.*)?$/,
+      layout: "overview",
+    },
+    {
       path: "/legal",
       chunk: /\/assets\/_slug-[A-Za-z0-9_-]{8}\.js(?:\?.*)?$/,
       layout: "public-shell",
@@ -222,27 +228,33 @@ for (const theme of ["light", "dark"] as const) {
       layout: "public-shell",
     },
   ] as const) {
-    test(`${destination.path} keeps its public shell while its real route chunk is held (${theme})`, async ({
+    const fromArticle = "fromArticle" in destination;
+    test(`${destination.path}${fromArticle ? " from changelog" : ""} keeps its public shell while its real route chunk is held (${theme})`, async ({
       page,
     }) => {
       await fixture(page, theme, false);
       const runtimeErrors = captureRuntimeErrors(page);
+      // Mobile hides the overview link. Exercise browser Back into the same
+      // uncached route without loading its chunk before the barrier is set.
+      const compactOverview =
+        destination.path === "/overview" && page.viewportSize()!.width <= 1024;
+      const backToOverview = compactOverview && !fromArticle;
+      if (backToOverview) {
+        await page.addInitScript(() => {
+          if (location.pathname !== "/login") return;
+          history.replaceState(null, "", "/overview");
+          history.pushState(null, "", "/login");
+        });
+      }
       await page.goto("/login", { waitUntil: "domcontentloaded" });
       await waitForKovaHydration(page);
-      // Inline and release suites use different project names for the same viewports.
-      if (
-        destination.path === "/overview" &&
-        (await page.evaluate(
-          () =>
-            matchMedia(
-              "(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
-            ).matches,
-        ))
-      ) {
+      if (compactOverview) {
         const header = page.getByRole("navigation", { name: "Public navigation" });
         await expect(header.getByRole("link", { name: "Open KovaGPT" })).toBeVisible();
         await expect(header.getByRole("link", { name: "Explore KovaGPT" })).toHaveCount(0);
-        // The phone header omits Explore. This article links to /overview without
+      }
+      if (fromArticle) {
+        // This article links to /overview without
         // preloading the shared $slug route that /about would already have loaded.
         await page.goto("/changelog/introducing-kovagpt", { waitUntil: "domcontentloaded" });
         await waitForKovaHydration(page);
@@ -290,7 +302,9 @@ for (const theme of ["light", "dark"] as const) {
       let pendingHeader!: Awaited<ReturnType<typeof box>>;
       let pendingColors!: { shell: string; header: string; border: string };
       try {
-        const link = page.locator(`a[href="${destination.path}"]`).first();
+        const link = (fromArticle ? page.locator("main") : page)
+          .locator(`a[href="${destination.path}"]`)
+          .first();
         if (destination.path !== "/overview") {
           const group = page
             .locator(".kova-footer-nav > div")
@@ -298,8 +312,13 @@ for (const theme of ["light", "dark"] as const) {
           const toggle = group.locator(".kova-footer-group-toggle");
           if (await toggle.isVisible()) await toggle.click();
         }
-        await expect(link).toBeVisible();
-        await link.click();
+        if (backToOverview) {
+          await expect(link).toBeHidden();
+          await page.goBack();
+        } else {
+          await expect(link).toBeVisible();
+          await link.click();
+        }
         await expect.poll(() => requests).toBeGreaterThan(0);
         const pending = page.locator(`[data-kova-loading-destination="${destination.path}"]`);
         await expect(pending).toBeVisible();

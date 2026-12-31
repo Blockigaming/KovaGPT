@@ -141,10 +141,21 @@ export function ChatHistorySyncRuntime() {
           principal: ownerId,
           run: async () => {
             signal.throwIfAborted();
+            const messageId = conversation.messages.at(-1)?.id;
+            const notify = (status: string) =>
+              window.dispatchEvent(
+                new CustomEvent("kova:memory-progress", {
+                  detail: { ownerId, chatId: id, messageId, status },
+                }),
+              );
             const result = await writeMemoryForPrincipal(conversation, ownerId, {
               automaticMemory: true,
               contextSummaries: false,
               signal,
+              onNotes: notify,
+            }).catch((error) => {
+              notify(signal.aborted ? "canceled" : "failed");
+              throw error;
             });
             if (result.memoryUpdated) summarized.set(id, revision);
           },
@@ -486,7 +497,18 @@ export function ChatHistorySyncStatus() {
     rate_limited: "Sync is busy. Your chats are saved here and will retry shortly.",
     offline: "Chats are saved on this device. Reconnecting to your account…",
     device_error:
-      "Chat history could not be saved on this device. Keep this page open and export important drafts.",
+      ((
+        {
+          read: "Could not open chat storage on this device.",
+          archives: "Could not restore archived chats on this device.",
+          restore: "Could not verify a saved chat on this device.",
+          import: "Could not import earlier chats from this device.",
+          write: "Could not write chat history to this device.",
+          publish: "Chat history was saved but could not be displayed.",
+          prepare: "Could not start chat history on this device.",
+        } as Record<string, string>
+      )[state.error ?? ""] ?? "Chat history could not be saved on this device.") +
+      " Keep this page open and export important drafts.",
     unavailable: "Account chat sync is unavailable in this browser.",
     cleared: "Device history was cleared. Reload to resume account sync.",
   };
