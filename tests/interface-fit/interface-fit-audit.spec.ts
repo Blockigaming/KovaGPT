@@ -130,7 +130,7 @@ if (scope === "public") {
   }
 } else {
   for (const theme of ["light", "dark"] as const) {
-    test(`signed-out header keeps sign-in accessible without Explore on phones in ${theme}`, async ({
+    test(`signed-out header keeps sign-in accessible and shows Explore only on wide screens in ${theme}`, async ({
       page,
     }) => {
       const errors = watchErrors(page);
@@ -158,17 +158,16 @@ if (scope === "public") {
             };
             await page.setViewportSize(size);
 
-            // WebKit may reserve scrollbar width inside a 768px viewport.
-            // Check the layout breakpoint the engine actually has available.
-            const phone = await page.evaluate(
+            // The account-entry header uses a compact layout through tablet widths
+            // and in standalone touch apps, regardless of the device's native size.
+            const compact = await page.evaluate(
               () =>
-                !matchMedia("(min-width: 768px)").matches ||
-                (matchMedia("(max-width: 1023px) and (max-height: 500px)").matches &&
-                  matchMedia("(pointer: coarse)").matches),
+                matchMedia("(max-width: 1024px), (display-mode: standalone) and (pointer: coarse)")
+                  .matches,
             );
             await expect(home).toBeVisible();
             await expect(launch).toBeVisible();
-            if (phone) {
+            if (compact) {
               await expect(header.locator(".public-phone-discover")).toBeHidden();
               await expect(explore).toHaveCount(0);
             } else {
