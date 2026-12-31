@@ -13,10 +13,11 @@ with webdriver.Safari() as browser:
     # The app document restricts frame-src to payment providers. Use a
     # static same-origin document as the empty layout host. The app in
     # each frame still receives the live response and all of its policies.
-    browser.get("https://kovagpt.com/robots.txt")
-    assert js("return location.origin") == "https://kovagpt.com"
+    host = "https://kovagpt.com/robots.txt"
+    browser.get(host)
+    wait.until(lambda _: js("return location.href===arguments[0] && document.readyState==='complete'", host))
 
-    def visit(path):
+    def mount(path):
         browser.switch_to.default_content()
         # Safari can bind WebDriver to the initial about:blank document.
         # Inspect the final same-origin document before entering the frame.
@@ -32,19 +33,36 @@ with webdriver.Safari() as browser:
           frame.src=arguments[3];
           document.body.replaceChildren(frame);
         """, theme, width, height, path)
-        def layout():
-            return js("""
-              const w=document.getElementById('release-layout').contentWindow;
-              const root=w.document.documentElement;
+
+    def visit(path):
+        mount(path)
+        observed = None
+        remounted = False
+
+        def matches(_):
+            nonlocal observed, remounted
+            observed = js("""
+              const frame=document.getElementById('release-layout');
+              if (!frame) return ['missing frame', location.href];
+              const w=frame.contentWindow;
+              const root=w?.document?.documentElement;
+              if (!root) return ['loading'];
               return [w.location.pathname, w.innerWidth, root.dataset.kovaHydration,
                       root.classList.contains('dark')];
             """)
+            if observed == ["missing frame", host] and not remounted:
+                remounted = True
+                print("Restoring lost Safari layout frame", path, flush=True)
+                mount(path)
+                return False
+            return observed == expected
+
         expected = ["/" if path in ("/images", "/imagine") else path,
                     width, "ready", theme == "dark"]
         try:
-            wait.until(lambda _: layout() == expected)
+            wait.until(matches)
         except Exception:
-            print("Expected layout", expected, "observed", layout(), flush=True)
+            print("Expected layout", expected, "observed", observed, flush=True)
             raise
         browser.switch_to.frame(browser.find_element(By.ID, "release-layout"))
         assert js("return innerWidth") == width
