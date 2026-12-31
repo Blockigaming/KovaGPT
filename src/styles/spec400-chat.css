@@ -339,15 +339,11 @@
 .spec400-composer :is(.spec400-toolbar-button, .spec400-send-button)[hidden] {
   display: none;
 }
-.spec400-connection-status,
 .spec400-composer-hint {
   font-size: 0.8125rem;
   line-height: 1.125rem;
   color: var(--muted-foreground);
   margin-block: 8px;
-}
-.spec400-connection-status {
-  color: var(--destructive);
 }
 .spec400-context-count {
   min-width: 16px;

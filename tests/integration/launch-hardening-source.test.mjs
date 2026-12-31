@@ -44,7 +44,7 @@ test("unenforced family controls stay hidden and image ingestion is hardened", a
 });
 
 test("commercial surfaces avoid fake success and preserve recoverable work", async () => {
-  const [apps, library, prompt, timeout, projects, help, states] = await Promise.all([
+  const [apps, library, prompt, timeout, projects, help, notifications] = await Promise.all([
     read("src/routes/apps.tsx"),
     read("src/lib/library.functions.ts"),
     read("src/routes/prompt-studio.tsx"),
@@ -53,7 +53,7 @@ test("commercial surfaces avoid fake success and preserve recoverable work", asy
     Promise.all([read("src/routes/help.tsx"), read("src/components/HelpSupportForm.tsx")]).then(
       (sources) => sources.join("\n"),
     ),
-    read("src/components/states.tsx"),
+    read("src/components/ui/sonner.tsx"),
   ]);
   assert.doesNotMatch(apps, /connected and ready/);
   assert.match(apps, /WORKING_IDS/);
@@ -62,5 +62,7 @@ test("commercial surfaces avoid fake success and preserve recoverable work", asy
   assert.match(timeout, /TimeoutError/);
   assert.match(projects, /fetchWithTimeout/);
   assert.match(help, /Your message is still here/);
-  assert.match(states, /Reconnect before retrying unsaved actions/);
+  assert.match(notifications, /useOnline\(\)/);
+  assert.match(notifications, /toast\.error\("No internet connection"/);
+  assert.match(notifications, /toast\.dismiss\(id\)/);
 });

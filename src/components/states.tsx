@@ -1,30 +1,6 @@
 import { Component, type ReactNode } from "react";
-import { AlertCircle, WifiOff, RefreshCw } from "lucide-react";
+import { AlertCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useOnline } from "@/hooks/use-online";
-
-/* ---------- Online / offline ----------
-   Hardened against false positives:
-   - Never renders during initial hydration (avoids SSR/CSR flicker).
-   - Trusts the browser's `offline` event but confirms with a real network
-     probe before showing the banner (some networks/VPNs mis-report).
-   - Debounces the transition so a 1-2s hiccup doesn't push layout down.
-   - Auto-clears on the `online` event and on a successful probe.
-*/
-export function OfflineBanner() {
-  const online = useOnline();
-  if (online) return null;
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="sticky top-0 z-40 w-full bg-amber-500/95 text-amber-50 text-xs font-medium px-4 py-1.5 flex items-center justify-center gap-2 shadow-sm animate-fade-in"
-    >
-      <WifiOff className="w-3.5 h-3.5" />
-      You're offline. Reconnect before retrying unsaved actions.
-    </div>
-  );
-}
 
 /* ---------- Skeletons ---------- */
 export function SkeletonLine({ className = "" }: { className?: string }) {

@@ -1,4 +1,4 @@
-import { useState, useImperativeHandle, type ReactNode, type Ref } from "react";
+import { useState, useImperativeHandle, type Ref } from "react";
 import { Bot, BookOpen, X } from "lucide-react";
 import { toast } from "sonner";
 import type { Conversation } from "@/lib/chat-store";
@@ -14,7 +14,6 @@ export type DockActions = {
 };
 export function Dock({
   workspace: { owner },
-  offlineStatus,
   value,
   change,
   attachments,
@@ -22,7 +21,6 @@ export function Dock({
   send,
 }: {
   workspace: Workspace;
-  offlineStatus: ReactNode;
   value: string;
   change: (s: string) => void;
   attachments: PendingAttachment[];
@@ -96,7 +94,6 @@ export function Dock({
         </small>
       )}
       <div className="kw-bar kw-actions" role="group" aria-label="Chat tools">
-        {offlineStatus}
         <button
           type="button"
           aria-label="Saved prompts"

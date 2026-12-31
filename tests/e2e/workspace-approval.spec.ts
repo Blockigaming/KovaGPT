@@ -417,47 +417,59 @@ for (const theme of ["light", "dark"] as const)
           .toBeGreaterThan(0);
       }
       const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
-      const hint = page.getByRole("status").filter({ hasText: /^No internet/ });
+      const hint = page
+        .locator("[data-sonner-toast]")
+        .filter({ hasText: "No internet connection" });
       const tools = page.getByRole("group", { name: "Chat tools", exact: true });
       const compare = tools.getByRole("button", { name: "Compare", exact: true });
       const checkStatus = async (message: string) => {
         await expect(hint).toHaveCount(1);
-        await expect(hint).toHaveAccessibleName(message);
-        await expect(hint.locator(":scope > span").first()).toHaveText(message);
+        const desktop = page.viewportSize()!.width >= 1024;
+        await expect(hint).toHaveAttribute("data-x-position", desktop ? "right" : "center");
+        await expect(hint).toHaveAttribute("data-y-position", "top");
+        await expect(hint.locator("[data-title]")).toHaveText(message);
+        await expect(hint.getByRole("button", { name: "Close toast" })).toBeVisible();
         await expect(hint).toBeInViewport({ ratio: 1 });
+        await expect(tools).not.toContainText(message);
+        await expect
+          .poll(() =>
+            hint.evaluate((el, desktop) => {
+              const box = el.getBoundingClientRect();
+              return Math.abs(
+                desktop ? innerWidth - box.right - 16 : box.left + box.width / 2 - innerWidth / 2,
+              );
+            }, desktop),
+          )
+          .toBeLessThanOrEqual(2);
         await expect(tools.getByRole("button")).toHaveCount(2);
         await expect(tools.getByRole("button", { name: "Saved prompts" })).toBeVisible();
         await expect(tools.getByRole("button", { name: "Agent studio" })).toBeVisible();
         await expect(compare).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
         const geometry = await tools.evaluate((row) => {
-          const status = row.querySelector<HTMLElement>('[role="status"]')!;
-          const box = status.getBoundingClientRect();
-          const controls = Array.from(row.querySelectorAll("button"), (button) =>
-            button.getBoundingClientRect(),
+          const [first, last] = Array.from(row.querySelectorAll("button"), (b) =>
+            b.getBoundingClientRect(),
           );
           return {
-            text: status.innerText,
-            overflow: Math.max(
-              status.scrollWidth - status.clientWidth,
-              row.scrollWidth - row.clientWidth,
-            ),
-            rightGap: row.getBoundingClientRect().right - controls[1].right,
-            gap: controls[0].left - box.right,
-            offset: Math.max(
-              ...controls.map((control) =>
-                Math.abs(control.y + control.height / 2 - box.y - box.height / 2),
-              ),
-            ),
-            lines: box.height / parseFloat(getComputedStyle(status).lineHeight),
+            overflow: row.scrollWidth - row.clientWidth,
+            rightGap: row.getBoundingClientRect().right - last.right,
+            gap: last.left - first.right,
+            offset: Math.abs(first.y + first.height / 2 - last.y - last.height / 2),
           };
         });
-        expect(geometry.text).toMatch(/^No internet/);
         expect(geometry.overflow).toBeLessThanOrEqual(1);
         expect(Math.abs(geometry.rightGap)).toBeLessThanOrEqual(1);
         expect(geometry.gap).toBeGreaterThanOrEqual(3);
         expect(geometry.offset).toBeLessThanOrEqual(1);
-        expect(geometry.lines).toBeCloseTo(1, 1);
+        expect(await hint.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        expect(
+          await hint
+            .locator("[data-title]")
+            .evaluate(
+              (el) =>
+                el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+            ),
+        ).toBeCloseTo(1, 1);
       };
       await input.fill("Find the latest headlines.");
       const required = "No internet connection";

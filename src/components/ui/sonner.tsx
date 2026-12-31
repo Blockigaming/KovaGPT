@@ -1,4 +1,6 @@
-import { Toaster as Sonner } from "sonner";
+import { useEffect } from "react";
+import { useOnline } from "@/hooks/use-online";
+import { Toaster as Sonner, toast } from "sonner";
 import { useLayout } from "@/hooks/use-mobile";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
@@ -30,6 +32,17 @@ const mobileTopOffset =
 
 const Toaster = ({ style, ...props }: ToasterProps) => {
   const { isDesktop } = useLayout();
+  const online = useOnline();
+  useEffect(() => {
+    if (online) return;
+    const id = toast.error("No internet connection", {
+      id: "kova-no-internet",
+      duration: Infinity,
+    });
+    return () => {
+      toast.dismiss(id);
+    };
+  }, [online]);
   return (
     <Sonner
       className="toaster group"

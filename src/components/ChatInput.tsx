@@ -653,12 +653,6 @@ export function ChatInput({
   const activeVoiceMode = voiceMode === undefined ? localVoiceMode : voiceMode;
   const showWorkspaceTools = workspace && !activeVoiceMode;
   const offlineMessage = "No internet connection";
-  const offlineStatus = !online && (
-    <p role="status" className="spec400-connection-status" aria-label={offlineMessage}>
-      <span>{offlineMessage}</span>
-      {showWorkspaceTools && <span aria-hidden="true">No internet</span>}
-    </p>
-  );
   const voiceMountedRef = useRef(true);
   const voiceModeRef = useRef(activeVoiceMode);
   voiceModeRef.current = activeVoiceMode;
@@ -2545,7 +2539,6 @@ export function ChatInput({
         <Dock
           key={workspace.owner + ":" + workspace.active?.id}
           workspace={workspace}
-          offlineStatus={offlineStatus}
           value={value}
           change={onChange}
           attachments={attachments}
@@ -2556,7 +2549,6 @@ export function ChatInput({
       {typeof requestStatusPanel === "function"
         ? requestStatusPanel(Boolean(value.length || attachments.length || pasteOffer))
         : requestStatusPanel}
-      {!showWorkspaceTools && offlineStatus}
       {templateFormat && !isStreaming && !disabled && !activeVoiceMode && (
         <ChatOutputTemplates
           key={templateFormat}

@@ -1,11 +1,88 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><meta
-    name="robots"
-    content="noindex"
-  /><title>No internet connection</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>No internet connection</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font:
+        14px/20px system-ui,
+        sans-serif;
+      background: #fff;
+      color: #0d0d0d;
+    }
+    main {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      width: 360px;
+      max-width: calc(100% - 48px);
+      padding: 16px;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow:
+        0 4px 24px #0002,
+        0 1px 4px #0001;
+    }
+    svg {
+      flex: none;
+    }
+    h1 {
+      font: inherit;
+      font-weight: 600;
+      margin: 0;
+      flex: 1;
+    }
+    a {
+      color: #fff;
+      background: #0d0d0d;
+      border-radius: 999px;
+      text-decoration: none;
+      font-weight: 500;
+      padding: 6px 14px;
+      white-space: nowrap;
+    }
+    a:hover {
+      opacity: 0.85;
+    }
+    @media (max-width: 1023px) {
+      main {
+        top: calc(80px + env(safe-area-inset-top, 0px));
+        inset-inline: 0;
+        margin-inline: auto;
+      }
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        background: #191919;
+        color: #fff;
+      }
+      main {
+        background: #303030;
+      }
+      a {
+        background: white;
+        color: #171717;
+      }
+    }
+    @media (forced-colors: active) {
+      main,
+      a {
+        border: 1px solid;
+      }
+    }
+  </style>
   <body>
     <main>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd" d="M10 1a9 9 0 1 0 0 18 9 9 0 1 0 0-18Zm-1 4h2v6H9zm0 8h2v2H9z" />
+      </svg>
       <h1>No internet connection</h1>
       <a href="/?kova-retry=1">Try again</a>
     </main>

@@ -17,7 +17,7 @@ const ShareChatDialog = lazy(() =>
 );
 import { WorkspacePageUtilities } from "@/components/WorkspacePageUtilities";
 import { TimersWidget } from "@/components/TimersWidget";
-import { AppErrorBoundary, OfflineBanner } from "@/components/states";
+import { AppErrorBoundary } from "@/components/states";
 import { WorkSyncLoadNotice } from "@/components/SyncRuntimeLoader";
 import { MobileTopBar } from "@/components/MobileTopBar";
 import { installShortcutListener } from "@/lib/shortcuts";
@@ -338,7 +338,6 @@ export function AppShell({
         className="kova-app-content flex-1 min-w-0 flex flex-col overflow-y-auto pb-[env(safe-area-inset-bottom)]"
         data-sidebar={showSidebar ? "open" : "closed"}
       >
-        <OfflineBanner />
         {!hideMobileTopBar && (
           <MobileTopBar
             title={pageTitle}
