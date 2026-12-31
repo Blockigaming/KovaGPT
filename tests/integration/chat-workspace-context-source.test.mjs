@@ -27,7 +27,7 @@ test("rules and pins are skipped for guests and Temporary Chat", () => {
   );
   assert.match(
     chatRoute,
-    /if \(\s*\(!preset \|\| preset\.files\) &&\s*auth &&\s*typeof chatId === "string" &&\s*chatId &&\s*!temporary\s*\)/,
+    /if \(\s*auth &&\s*typeof chatId === "string" &&\s*chatId &&\s*!temporary\s*\)\s*\{\s*const \{ buildChatWorkspaceBlock \}/,
   );
 });
 

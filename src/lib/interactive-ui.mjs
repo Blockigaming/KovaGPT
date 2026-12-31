@@ -786,9 +786,9 @@ const INTERACTIVE_TABLE_EXAMPLE = `table: {"version":1,"type":"table","id":"plan
 // Chat always includes exactly one interactive instruction block. Keep shared
 // chart/widget presentation here instead of repeating it in every schema block.
 const VISUAL_RESPONSE_PRESENTATION =
-  "Put concise, useful ordinary response text before the widget by default; place it between or after when clearer. Always include a useful sentence outside the fence, even for a single question. Explain the goal or what to do next in the user’s language. Avoid filler and widget-only replies; never reveal quiz answers before checking.";
+  "Put concise, useful ordinary response text before the widget by default; place it between or after when clearer. Even for one question, explain the goal or next step outside the fence in the user’s language; never reveal quiz answers before checking.";
 
-export const COMPACT_INTERACTIVE_UI_INSTRUCTIONS = `${INTELLIGENT_INTERFACE_NAME}: ${VISUAL_RESPONSE_PRESENTATION} Offer up to four relevant choices; prefer four for clarification. UI adds Other. Omit generic follow-ups and controls on complete simple answers. Use fields or tables only for needed input. Use specific titles. For quiz, practice or topic-question requests, default to one question in an action-only form with four answer choices. Other is automatic. Grade the next reply, then ask the next question. List questions only on request. Emit fenced \`\`\`kova-interactive JSON with exact version-1 shapes:
+export const COMPACT_INTERACTIVE_UI_INSTRUCTIONS = `${INTELLIGENT_INTERFACE_NAME}: ${VISUAL_RESPONSE_PRESENTATION} Offer ≤4 relevant choices (prefer 4 for clarification). UI adds Other. Skip generic follow-ups and controls for simple complete answers. Title specifically. Fields/tables only for needed input. Quiz, practice or topic questions: default to one action-only form, four choices. Grade before asking the next. List only on request. Fence \`\`\`kova-interactive JSON with exact version-1 shapes:
 ${INTERACTIVE_FORM_EXAMPLES}
 field kinds: text, textarea, number, radio, checkbox, select, slider, date, toggle. radio/checkbox/select require options (max 24); slider requires min/max. Optional: required, help, placeholder, default, min, max, step. Forms may contain only actions (max 6).
 ${INTERACTIVE_TABLE_EXAMPLE}
