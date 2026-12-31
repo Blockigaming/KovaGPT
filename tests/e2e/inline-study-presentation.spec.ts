@@ -120,23 +120,10 @@ for (const theme of ["light", "dark"] as const) {
     expect(geometry.introBeforeCard).toBeTruthy();
     expect(geometry.questionGap).toBeLessThanOrEqual(16);
     const choices = quiz.locator("fieldset label");
-    if (!(await page.evaluate(() => matchMedia("(forced-colors: active)").matches))) {
-      const bubbles = await quiz.evaluate((card) => {
-        const surface = getComputedStyle(card).backgroundColor;
-        const answers = Array.from(card.querySelectorAll("[data-study-choice]"));
-        return answers.map((answer) => {
-          const style = getComputedStyle(answer);
-          return {
-            distinct: style.backgroundColor !== surface,
-            radius: parseFloat(style.borderRadius),
-          };
-        });
-      });
-      expect(bubbles.length).toBeGreaterThan(0);
-      for (const bubble of bubbles) {
-        expect(bubble.distinct).toBe(true);
-        expect(bubble.radius).toBeGreaterThanOrEqual(16);
-      }
+    const forcedColors = await page.evaluate(() => matchMedia("(forced-colors: active)").matches);
+    if (!forcedColors) {
+      await page.mouse.move(0, 0);
+      await expect(choices.first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     }
     const choiceBoxes = await choices.evaluateAll((elements) =>
       elements.map((element) => ({
@@ -156,6 +143,26 @@ for (const theme of ["light", "dark"] as const) {
     await three.press("Space");
     await expect(three).toBeChecked();
     await expectSolidChoice(three);
+    if (!forcedColors) {
+      const selected = quiz.locator("label[data-study-choice]:has(:checked)");
+      await expect(selected).toHaveCSS("outline-style", "none");
+      const contrast = await selected.evaluate((row) => {
+        const ctx = document.createElement("canvas").getContext("2d")!;
+        const sample = (element: Element) => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = getComputedStyle(element).backgroundColor;
+          ctx.fillRect(0, 0, 1, 1);
+          return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+        };
+        const [r, g, b, alpha] = sample(row);
+        const [base] = sample(row.closest('[data-interactive-type="quiz"]')!);
+        return { alpha, spread: Math.max(r, g, b) - Math.min(r, g, b), delta: Math.abs(base - r) };
+      });
+      expect(contrast.alpha).toBe(255);
+      expect(contrast.spread).toBeLessThanOrEqual(5);
+      expect(contrast.delta).toBeGreaterThan(0);
+      expect(contrast.delta).toBeLessThan(40);
+    }
     await quiz.getByRole("button", { name: "Check answer", exact: true }).click();
     const incorrect = quiz.getByText("Incorrect", { exact: true });
     await expect(incorrect).toBeVisible();
