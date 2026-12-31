@@ -183,7 +183,7 @@ subprocess.run(cmd, check=True, timeout=15)
   }
 });
 
-test("Chromium gets time to finish its native install on a slow Ubuntu mirror", () => {
+test("All browser engines get time to finish their native installs on a slow Ubuntu mirror", () => {
   const directory = mkdtempSync(join(tmpdir(), "kova-apt-timeout-"));
   try {
     const script = readFileSync(helperPath, "utf8")
@@ -191,18 +191,19 @@ test("Chromium gets time to finish its native install on a slow Ubuntu mirror", 
       .replace("source /etc/os-release", "VERSION_CODENAME=noble");
     writeFileSync(join(directory, "mirrors"), "https://azure.archive.ubuntu.com/ubuntu/\n");
     writeFileSync(join(directory, "install.sh"), 'timeout() { echo "$@"; }\n' + script);
-    for (const [engine, limit] of [
-      ["chromium", "600s"],
-      ["firefox", "360s"],
-      ["webkit", "360s"],
+    for (const engines of [
+      ["chromium"],
+      ["firefox"],
+      ["webkit"],
+      ["chromium", "firefox", "webkit"],
     ]) {
-      const command = execFileSync("bash", ["install.sh", engine], {
+      const command = execFileSync("bash", ["install.sh", ...engines], {
         cwd: directory,
         encoding: "utf8",
       });
       assert.equal(
         command.trim(),
-        `--signal=TERM --kill-after=10s ${limit} npx --no-install playwright install --with-deps ${engine}`,
+        `--signal=TERM --kill-after=10s 720s npx --no-install playwright install --with-deps ${engines.join(" ")}`,
       );
     }
   } finally {
