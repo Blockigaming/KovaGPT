@@ -45,9 +45,27 @@ only proves compilation; it is not an installable signed iPhone release.
 
 Apple also supports limited personal-device testing with a
 [free Personal Team in Xcode](https://developer.apple.com/help/account/basics/about-your-developer-account/).
-That path has not been validated for this app's Apple sign-in and APNs
-entitlements. Preserve the app identity and capabilities while preparing the
-signed-device acceptance described below.
+Open the same Xcode project, select the **KovaChat Personal Device** scheme, choose
+your iPhone, and set both app and widget targets to your Personal Team in Signing
+& Capabilities. Run the PersonalDevice configuration on your unlocked phone with
+Developer Mode enabled. Do not select the ordinary KovaChat scheme for free
+signing: that scheme retains its full Apple sign-in and APNs entitlements.
+
+PersonalDevice keeps the same bundle identifiers, production origin by default,
+email and hosted Google/GitHub authentication bridge, voice, and widgets. Its
+separate Debug configuration has no paid Apple entitlements and deliberately
+does not expose the Apple sign-in, remote-notification, or StoreKit bridges.
+No Apple payments should be attempted from this test configuration. It is not an
+App Store or TestFlight release. The ordinary Debug and Release configurations
+are unchanged apart from Release archive symbol generation.
+
+The native CI compiles this personal-device configuration unsigned, separately
+archives ordinary Release without signing, and checks the embedded app and
+widget identifiers, versions, deployment target, assets, privacy manifest,
+permission strings, URL scheme, arm64 executables, and matching debug symbols.
+A signed installation to your physical iPhone still requires free provisioning
+on your Mac; an unsigned archive cannot be installed or uploaded to App Store
+Connect. See [the pre-enrollment acceptance checklist](release/ios-pre-enrollment.md).
 [TestFlight and App Store distribution require Apple Developer Program membership](https://developer.apple.com/documentation/xcode/distribution).
 
 ## What the app now connects

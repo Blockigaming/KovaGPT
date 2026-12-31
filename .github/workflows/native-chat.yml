@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "ios/KovaChat*/**"
+      - "ios/KovaStoreKitLocalTests/**"
       - "android-chat/**"
       - "tests/native/**"
       - "src/lib/kova-native.ts"
@@ -24,6 +25,8 @@ jobs:
           "$RUNNER_TEMP/kova-ios-navigation"
           swiftc -D DEBUG ios/KovaChat/KovaDestination.swift ios/KovaChat/KovaVoiceLifetime.swift ios/KovaChat/KovaHostedOAuthPolicy.swift tests/native/ios/main.swift -o "$RUNNER_TEMP/kova-ios-debug-policy"
           "$RUNNER_TEMP/kova-ios-debug-policy"
+          swiftc -D DEBUG -D KOVA_PERSONAL_DEVICE ios/KovaChat/KovaDestination.swift ios/KovaChat/KovaVoiceLifetime.swift ios/KovaChat/KovaHostedOAuthPolicy.swift tests/native/ios/main.swift -o "$RUNNER_TEMP/kova-ios-personal-policy"
+          "$RUNNER_TEMP/kova-ios-personal-policy"
       - name: Build KovaGPT and its WidgetKit extension without signing
         shell: bash
         run: |
@@ -50,6 +53,8 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$RUNNER_TEMP/kova-ios/Build/Products/Debug-iphonesimulator/KovaChat.app"
           xcrun simctl launch "$device" com.kovagpt.chat
+          sleep 8
+          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/kova-native-diagnostics/iphone-launch.png"
       - name: Preserve iOS Debug build diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -110,6 +115,8 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$RUNNER_TEMP/kova-ios-release-simulator/Build/Products/Release-iphonesimulator/KovaChat.app"
           xcrun simctl launch "$device" com.kovagpt.chat
+          sleep 8
+          xcrun simctl io "$device" screenshot "$RUNNER_TEMP/kova-native-diagnostics/ipad-launch.png"
       - name: Preserve iOS Release build diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -121,6 +128,104 @@ jobs:
             ${{ runner.temp }}/kova-ios*/Build/Products/**/Metadata.appintents/**
             ${{ runner.temp }}/kova-ios*/Build/Intermediates.noindex/**/ssu/**
           include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
+  ios-pre-enrollment:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Test the archive audit against invalid bundle fixtures
+        run: python3 -m unittest discover -s tests/native/ios -p 'test_release_bundle.py'
+      - name: Compile the free Personal Team configuration for iPhone
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/kova-pre-enrollment"
+          xcodebuild -project ios/KovaChat.xcodeproj -scheme 'KovaChat Personal Device' \
+            -configuration PersonalDevice -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/kova-personal" CODE_SIGNING_ALLOWED=NO \
+            -showBuildSettings -json > "$RUNNER_TEMP/kova-pre-enrollment/personal-settings.json"
+          python3 - "$RUNNER_TEMP/kova-pre-enrollment/personal-settings.json" <<'PY'
+          import json, sys
+          settings = {item["target"]: item["buildSettings"] for item in json.load(open(sys.argv[1]))}
+          app = settings["KovaChat"]
+          assert app["PRODUCT_BUNDLE_IDENTIFIER"] == "com.kovagpt.chat"
+          assert not app.get("CODE_SIGN_ENTITLEMENTS")
+          assert "DEBUG" in app["SWIFT_ACTIVE_COMPILATION_CONDITIONS"].split()
+          assert "KOVA_PERSONAL_DEVICE" in app["SWIFT_ACTIVE_COMPILATION_CONDITIONS"].split()
+          PY
+          xcodebuild -project ios/KovaChat.xcodeproj -scheme 'KovaChat Personal Device' \
+            -configuration PersonalDevice -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/kova-personal" CODE_SIGNING_ALLOWED=NO \
+            -resultBundlePath "$RUNNER_TEMP/kova-pre-enrollment/personal.xcresult" build \
+            2>&1 | tee "$RUNNER_TEMP/kova-pre-enrollment/personal.log"
+          python3 tests/native/ios/check_release_bundle.py \
+            --app "$RUNNER_TEMP/kova-personal/Build/Products/PersonalDevice-iphoneos/KovaChat.app"
+      - name: Create and audit the unsigned production archive
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/kova-pre-enrollment"
+          xcodebuild -project ios/KovaChat.xcodeproj -scheme KovaChat -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/kova-archive-build" \
+            -archivePath "$RUNNER_TEMP/kova-pre-enrollment/KovaGPT.xcarchive" \
+            -resultBundlePath "$RUNNER_TEMP/kova-pre-enrollment/archive.xcresult" \
+            CODE_SIGNING_ALLOWED=NO archive \
+            2>&1 | tee "$RUNNER_TEMP/kova-pre-enrollment/archive.log"
+          archive="$RUNNER_TEMP/kova-pre-enrollment/KovaGPT.xcarchive"
+          python3 tests/native/ios/check_release_bundle.py --archive "$archive"
+          app="$archive/Products/Applications/KovaChat.app"
+          xcrun lipo "$app/KovaChat" -verify_arch arm64
+          xcrun lipo "$app/PlugIns/KovaChatWidgets.appex/KovaChatWidgets" -verify_arch arm64
+          for product in KovaChat KovaChatWidgets; do
+            if [ "$product" = KovaChat ]; then
+              binary="$app/KovaChat"
+              dsym="$archive/dSYMs/KovaChat.app.dSYM/Contents/Resources/DWARF/KovaChat"
+            else
+              binary="$app/PlugIns/KovaChatWidgets.appex/KovaChatWidgets"
+              dsym="$archive/dSYMs/KovaChatWidgets.appex.dSYM/Contents/Resources/DWARF/KovaChatWidgets"
+            fi
+            binary_uuids="$(xcrun dwarfdump --uuid "$binary" | awk '/^UUID:/ {print $2, $3}' | sort)"
+            dsym_uuids="$(xcrun dwarfdump --uuid "$dsym" | awk '/^UUID:/ {print $2, $3}' | sort)"
+            test -n "$binary_uuids"
+            test -n "$dsym_uuids"
+            test "$binary_uuids" = "$dsym_uuids"
+          done
+      - name: Run actual local StoreKit transactions in the simulator
+        shell: bash
+        # iOS 26.5 Simulator fails to connect SKTestSession to its test server
+        # (FB22237318). The iOS 26.6 runtime contains Apple's fix, but this
+        # runner's Xcode 26.6 still ships the 26.5 SDK/runtime. Use the known
+        # pre-regression 26.2 toolchain/runtime for this test ONLY. The device
+        # archive and all other native builds still use the default Xcode.
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+        run: |
+          test -d "$DEVELOPER_DIR"
+          xcodebuild -version
+          xcrun simctl list runtimes
+          device="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          key = "com.apple.CoreSimulator.SimRuntime.iOS-26-2"
+          for device in runtimes.get(key, []):
+              if device["name"].startswith("iPhone"):
+                  print(device["udid"])
+                  raise SystemExit(0)
+          raise SystemExit("Required iOS 26.2 iPhone simulator is not installed; do not fall back to broken 26.5")
+          ')"
+          xcrun simctl bootstatus "$device" -b
+          xcodebuild -project ios/KovaChat.xcodeproj -scheme 'KovaChat StoreKit Local' \
+            -configuration PersonalDevice -destination "platform=iOS Simulator,id=$device" \
+            -derivedDataPath "$RUNNER_TEMP/kova-storekit-test" -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/kova-pre-enrollment/storekit.xcresult" \
+            CODE_SIGNING_ALLOWED=NO test \
+            2>&1 | tee "$RUNNER_TEMP/kova-pre-enrollment/storekit.log"
+      - name: Preserve unsigned archive and diagnostics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: native-ios-pre-enrollment-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/kova-pre-enrollment
           if-no-files-found: warn
           retention-days: 7
   android:

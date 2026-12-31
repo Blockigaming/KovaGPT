@@ -1,0 +1,63 @@
+{
+  "identifier": "C0A60201",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {},
+  "subscriptionGroups": [
+    {
+      "id": "C0A60101",
+      "localizations": [],
+      "name": "Kova local test plans",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "1.23",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "C0A60301",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Local Xcode testing only; not a real subscription.",
+              "displayName": "Kova Plus test",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.kovagpt.localfixture.plus",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Kova Plus test",
+          "subscriptionGroupID": "C0A60101",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "4.56",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "C0A60302",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Local Xcode testing only; not a real subscription.",
+              "displayName": "Kova Pro test",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.kovagpt.localfixture.pro",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Kova Pro test",
+          "subscriptionGroupID": "C0A60101",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

@@ -1,5 +1,15 @@
 import Foundation
 
+let nativeAccountHandlers = KovaNativeBridgePolicy.accountHandlers(carPlay: false)
+precondition(KovaNativeBridgePolicy.accountHandlers(carPlay: true).isEmpty)
+#if KOVA_PERSONAL_DEVICE
+precondition(KovaNativeBridgePolicy.personalDevice)
+precondition(nativeAccountHandlers == ["kovaHostedOAuth"])
+#else
+precondition(!KovaNativeBridgePolicy.personalDevice)
+precondition(Set(nativeAccountHandlers) == Set(["kovaAppleSignIn", "kovaHostedOAuth", "kovaNotifications", "kovaStoreKit"]))
+#endif
+
 for destination in KovaDestination.allCases {
     precondition(KovaDestination(shortcutURL: destination.shortcutURL) == destination)
     precondition(KovaDestination.isTrusted(destination.url))
