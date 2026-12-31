@@ -116,163 +116,291 @@ function AppMark({ name }: { name: string }) {
     </svg>
   );
 }
+// The plates share a single silhouette. Only their separation and the light move.
+function CursorSculpture() {
+  return (
+    <div className="cc-art" aria-hidden="true">
+      <svg className="cc-object" viewBox="0 0 600 458" fill="none">
+        <defs>
+          <path
+            id="cc-plate"
+            d="M 179 44 Q 177 31 190 37 L 464 169 Q 480 177 463 182 L 359 211 Q 353 213 357 218 L 424 296 Q 432 305 422 311 L 369 342 Q 361 347 354 339 L 288 260 Q 284 255 280 259 L 213 325 Q 201 336 200 321 Z"
+          />
+          <linearGradient id="cc-side" x2="1" y2="0.19">
+            <stop stopColor="#fff" />
+            <stop offset=".06" stopColor="#9399aa" />
+            <stop offset=".116" stopColor="#232735" />
+            <stop offset=".13" stopColor="#f4faff" />
+            <stop offset=".19" stopColor="#4a5365" />
+            <stop offset=".32" stopColor="#121722" />
+            <stop offset=".53" stopColor="#e8f0ff" />
+            <stop offset=".56" stopColor="#202130" />
+            <stop offset=".65" stopColor="#707683" />
+            <stop offset=".74" stopColor="#fcffff" />
+            <stop offset=".86" stopColor="#495166" />
+            <stop offset=".9" stopColor="#1d202a" />
+            <stop offset=".96" stopColor="#f3f7ff" />
+            <stop offset="1" stopColor="#5a6274" />
+          </linearGradient>
+          <linearGradient id="cc-front" x1="0.20" y1="0" x2=".63" y2="1">
+            <stop stopColor="#fff" />
+            <stop offset=".12" stopColor="#edf0f3" />
+            <stop offset=".39" stopColor="#b6bdc9" />
+            <stop offset=".56" stopColor="#8f98a8" />
+            <stop offset=".70" stopColor="#d3deed" />
+            <stop offset=".84" stopColor="#f9fbff" />
+            <stop offset=".97" stopColor="#b0b8c6" />
+            <stop offset="1" stopColor="#a5b3c8" />
+          </linearGradient>
+          <linearGradient id="cc-bevel" x1="0" y1=".6" x2="1" y2=".32">
+            <stop stopColor="#838998" />
+            <stop offset=".09" stopColor="#fcffff" />
+            <stop offset=".3" stopColor="#b7bdc9" />
+            <stop offset=".57" stopColor="#ffffff" />
+            <stop offset=".65" stopColor="#707785" />
+            <stop offset=".82" stopColor="#f8fcff" />
+            <stop offset="1" stopColor="#c3c9d0" />
+          </linearGradient>
+          <linearGradient id="cc-sheen" x1="0" y1="1" x2=".85" y2="0">
+            <stop stopColor="#3c5683" stopOpacity=".18" />
+            <stop offset=".28" stopColor="#98bfec" stopOpacity=".3" />
+            <stop offset=".54" stopColor="#fff" stopOpacity="0" />
+            <stop offset=".64" stopColor="#fff" stopOpacity=".6" />
+            <stop offset=".85" stopColor="#ebeeff" stopOpacity=".05" />
+            <stop offset="1" stopColor="#fff" stopOpacity=".75" />
+          </linearGradient>
+          <linearGradient id="cc-glint">
+            <stop stopColor="#fff" stopOpacity="0" />
+            <stop offset=".5" stopColor="#fff" stopOpacity=".65" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+          <clipPath id="cc-cut">
+            <use href="#cc-plate" />
+          </clipPath>
+        </defs>
+        <g className="cc-silk" strokeLinejoin="round">
+          {Array.from({ length: 8 }, (_, n) => {
+            const i = 7 - n;
+            return (
+              <g
+                key={i}
+                className="cc-layer"
+                style={{ transform: "translate(" + -i * 9 + "px," + i * 6.5 + "px)" }}
+              >
+                <use
+                  href="#cc-plate"
+                  x="-2.5"
+                  y="2.3"
+                  fill="url(#cc-side)"
+                  stroke="#0b101c"
+                  strokeWidth="4"
+                />
+                <use
+                  href="#cc-plate"
+                  x="-2"
+                  y="1.7"
+                  fill="url(#cc-side)"
+                  stroke="url(#cc-side)"
+                  strokeWidth="4"
+                />
+                <use
+                  href="#cc-plate"
+                  fill={i ? "url(#cc-side)" : "url(#cc-front)"}
+                  stroke="url(#cc-bevel)"
+                  strokeWidth="3"
+                />
+                <use
+                  href="#cc-plate"
+                  fill={i ? "#101727" : "url(#cc-sheen)"}
+                  fillOpacity={i ? ".33" : "1"}
+                  stroke="#fff"
+                  strokeOpacity=".55"
+                  strokeWidth=".9"
+                />
+              </g>
+            );
+          })}
+          <g clipPath="url(#cc-cut)">
+            <g transform="skewX(18)">
+              <rect className="cc-glint" x="180" width="150" height="390" fill="url(#cc-glint)" />
+            </g>
+          </g>
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+function MotionButton({
+  paused,
+  pause,
+  label,
+}: {
+  paused: boolean;
+  pause: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      className="cc-motion"
+      onClick={pause}
+      aria-label={(paused ? "Play " : "Pause ") + label}
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+        <path d={paused ? "M6 3L21 12 6 21Z" : "M5 4H10V20H5ZM14 4H19V20H14Z"} />
+      </svg>
+    </button>
+  );
+}
+
 function Intro({ paused, pause }: { paused: boolean; pause: () => void }) {
   const [scene, select] = useState(0);
   const [quiet, reduce] = useState(true);
+  const [visible, setVisible] = useState(false);
+  const gallery = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const media = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
     const update = () => reduce(media.matches);
     update();
     media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    if (gallery.current) observer.observe(gallery.current);
+    return () => {
+      media.removeEventListener("change", update);
+      observer.disconnect();
+    };
   }, []);
   useEffect(() => {
-    if (quiet || paused) return;
+    if (quiet || paused || !visible) return;
     const timer = setTimeout(() => select((scene + 1) % 3), 8500);
     return () => clearTimeout(timer);
-  }, [scene, paused, quiet]);
+  }, [scene, paused, quiet, visible]);
+  const films = [
+    [
+      "Schedule",
+      "When is the design review?",
+      "Your review starts at 10:30 AM. Maya is on the invite.",
+    ],
+    [
+      "Draft",
+      "Write an agenda for the review.",
+      "I drafted an agenda in your text editor. Use Save As to keep it.",
+    ],
+    [
+      "Form",
+      "Set the team to Design.",
+      "The Team field now says Design. The form is still open for review.",
+    ],
+  ];
   return (
     <div className="cc-hero" data-paused={paused}>
-      <div className="cc-heading">
-        <h1>Computer Control</h1>
-        <p>Ask Kova to open apps, read a window or fill in a form on your Mac or Windows PC.</p>
-        <div className="cc-links">
-          <a href="#cc-start">Get started</a>
-          <a href="#cc-examples">
-            Explore tasks{" "}
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              fill="none"
-            >
-              <path d="M8 2V14M3 9L8 14L13 9" />
-            </svg>
-          </a>
+      <section className="cc-opening">
+        <CursorSculpture />
+        <div className="cc-heading">
+          <h1>Computer Control</h1>
+          <p>Ask Kova to open apps, draft documents and fill in forms on your Mac or Windows PC.</p>
+          <div className="cc-links">
+            <a href="#cc-start">Get started</a>
+            <a href="#cc-examples">
+              Try an example
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M8 2V14M3 9L8 14L13 9" />
+              </svg>
+            </a>
+          </div>
         </div>
-      </div>
+        <MotionButton pause={pause} paused={paused} label="animation" />
+      </section>
       <div
         className="cc-cinema"
         data-film={scene}
+        ref={gallery}
         role="region"
         aria-label="Computer Control examples"
       >
-        <div className="cc-silk" aria-hidden="true" />
-        <div className="cc-shot" key={scene} aria-hidden="true">
-          <div className="cc-window">
-            <div className="cc-top">
-              <i />
-              <i />
-              <i />
-              <span>{["Calendar", "Draft.txt", "Project settings"][scene]}</span>
-            </div>
-            {scene === 0 ? (
-              <div className="cc-schedule">
-                <div className="cc-month">
-                  <strong>June</strong> <span>2027</span>
-                  <small>Today</small>
-                </div>
-                <div className="cc-week">
-                  {["M", "T", "W", "T", "F", "S", "S"].map((letter, i) => (
-                    <span key={i}>
-                      {letter}
-                      <b>{14 + i}</b>
-                    </span>
-                  ))}
-                </div>
-                <div className="cc-day">
-                  <span>10 AM</span>
-                  <div>
-                    Design review <small>10:00 to 10:45 AM</small>
-                  </div>
-                </div>
-                <div className="cc-day">
-                  <span>11 AM</span>
-                  <div>Team check-in</div>
-                </div>
-                <div className="cc-day">
-                  <span>12 PM</span>
-                  <div />
-                </div>
-              </div>
-            ) : scene === 1 ? (
-              <div className="cc-note">
-                <strong>Launch meeting</strong>
-                <span>Thursday, June 17</span>
-                <p>01 &nbsp; Review the latest designs</p>
-                <p>02 &nbsp; Confirm the release plan</p>
-                <p>03 &nbsp; Assign follow-ups</p>
-              </div>
-            ) : (
-              <div className="cc-plan">
-                <strong>New project</strong>
-                <small>Project name</small>
-                <div>Summer collection</div>
-                <small>Team</small>
-                <div>Design</div>
-                <span>Preview</span>
-              </div>
-            )}
-          </div>
-          <div className="cc-dialog">
-            <div className="cc-dtitle">
-              <NovaLogo decorative className="cc-emblem" />
-              KovaGPT
-            </div>
-            <div className="cc-ask">
-              {
-                ["When’s the design review?", "Draft a meeting agenda.", "Set the team to Design."][
-                  scene
-                ]
-              }
-            </div>
-            <div className="cc-reply">
-              {
-                [
-                  "Today at 10 AM. You have 45 minutes scheduled.",
-                  "Your agenda is open. Use Save As to keep a copy.",
-                  "The Team field now says Design.",
-                ][scene]
-              }
-            </div>
-          </div>
-          <svg
-            className="cc-point"
-            viewBox="0 0 30 34"
-            fill="#151515"
-            stroke="white"
-            strokeWidth="2.1"
-            strokeLinejoin="round"
-          >
-            <path d="M3 2L26 18L16 19L21 29L15 32L10 22L3 28Z" />
-          </svg>
-        </div>
         <div className="cc-filmnav">
           <div role="group" aria-label="Scene">
-            {["Schedule", "Draft", "Form"].map((title, i) => (
+            {films.map(([title], i) => (
               <button
                 type="button"
                 key={title}
                 aria-pressed={i === scene}
-                onClick={() => select(i)}
+                onClick={() => {
+                  select(i);
+                  if (!paused && !quiet) pause();
+                }}
               >
                 {title}
               </button>
             ))}
           </div>
-          <button
-            className="cc-motion"
-            type="button"
-            aria-label={paused ? "Play animation" : "Pause animation"}
-            onClick={pause}
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-              <path d={paused ? "M6 3L21 12 6 21Z" : "M5 4H10V20H5ZM14 4H19V20H14Z"} />
-            </svg>
-          </button>
         </div>
+        <div className="cc-films">
+          {films.map(([title, question, answer], index) => (
+            <div className="cc-sequence" key={title} aria-hidden={index !== scene}>
+              <div className="cc-chat">
+                <div className="cc-chat-question">{question}</div>
+                <div className="cc-answer">
+                  <NovaLogo decorative className="cc-brand" />
+                  <p>{answer}</p>
+                </div>
+              </div>
+              <div className="cc-paper">
+                {index === 0 ? (
+                  <>
+                    <p>Thursday, June 17</p>
+                    <h3>Today</h3>
+                    <div className="cc-event">
+                      9:00 AM <span>Team check-in</span>
+                    </div>
+                    <div className="cc-event">
+                      10:30 AM{" "}
+                      <span>
+                        Design review<small>Maya Patel</small>
+                      </span>
+                    </div>
+                    <div className="cc-event">
+                      1:00 PM <span>Planning session</span>
+                    </div>
+                  </>
+                ) : index === 1 ? (
+                  <>
+                    <p>Draft.txt</p>
+                    <h3>Design review</h3>
+                    <ol>
+                      <li>Walk through the new layout</li>
+                      <li>Collect feedback from the team</li>
+                      <li>Choose a direction for launch</li>
+                    </ol>
+                  </>
+                ) : (
+                  <>
+                    <p>Project settings</p>
+                    <h3>New project</h3>
+                    <div className="cc-entry">
+                      Project name<span>Summer collection</span>
+                    </div>
+                    <div className="cc-entry">
+                      Team<span>Design</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        <MotionButton pause={pause} paused={paused} label="examples" />
       </div>
     </div>
   );
@@ -345,7 +473,6 @@ function Launcher() {
                     placeholder={catalog[choice]}
                     aria-label="App name"
                     autoComplete="off"
-
                     onChange={(e) => {
                       edit(e.target.value);
                       copy(false);
@@ -392,7 +519,6 @@ function Launcher() {
                     <button
                       onClick={() => {
                         move(0);
-
                         show(false);
                         copy(false);
                         edit("");

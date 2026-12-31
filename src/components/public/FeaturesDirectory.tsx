@@ -43,28 +43,24 @@ const featureStories = [
     title: "Intelligence that moves ideas forward.",
     description: "Explore. Understand. Create. Keep going.",
     category: "All",
-    position: "50% 50%",
   },
   {
     label: "Understand",
     title: "Make the unfamiliar feel clearer.",
     description: "Ask questions, examine ideas and work through the details.",
     category: "Think and learn",
-    position: "0% 50%",
   },
   {
     label: "Create",
     title: "Give your ideas somewhere to grow.",
     description: "Explore images, writing, code and new ways to communicate.",
     category: "Create and communicate",
-    position: "100% 50%",
   },
   {
     label: "Keep going",
     title: "Bring your work together.",
     description: "Keep context, projects and recurring work organized as your ideas develop.",
     category: "Make it your workspace",
-    position: "25% 50%",
   },
 ] as const;
 
@@ -95,7 +91,7 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
     x: number;
     y: number;
   } | null>(null);
-  const lastTouch = useRef<{ target: HTMLButtonElement; time: number } | null>(null);
+  const handledTouch = useRef<HTMLButtonElement | null>(null);
 
   const selectChapter = (index: number) => {
     setStory((current) => {
@@ -108,7 +104,11 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
   // Activate an unmoved touch press directly, without duplicating native clicks.
   const arrowEvents = (delta: number) => ({
     onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
-      if (event.pointerType !== "touch" || !event.isPrimary) return;
+      if (!event.isPrimary) return;
+      // WebKit can label a touch's compatibility click as a mouse click.
+      // A real second press has its own pointerdown, even on a hybrid device.
+      handledTouch.current = null;
+      if (event.pointerType !== "touch") return;
       arrowPress.current = {
         target: event.currentTarget,
         id: event.pointerId,
@@ -130,18 +130,14 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
         Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12
       )
         return;
-      lastTouch.current = { target: event.currentTarget, time: performance.now() };
+      handledTouch.current = event.currentTarget;
       selectChapter(story.index + delta);
     },
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
-      const touch = lastTouch.current;
-      if (
-        event.detail !== 0 &&
-        touch?.target === event.currentTarget &&
-        performance.now() - touch.time < 500 &&
-        (!("pointerType" in event.nativeEvent) || event.nativeEvent.pointerType === "touch")
-      )
+      if (event.detail !== 0 && handledTouch.current === event.currentTarget) {
+        handledTouch.current = null;
         return;
+      }
       selectChapter(story.index + delta);
     },
   });
@@ -232,15 +228,21 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
         </section>
         <section className="about-statement" aria-labelledby="features-statement">
           <div className="about-statement-copy">
-            <div aria-live="polite" aria-atomic="true">
-              <div
-                key={story.index}
-                className="feature-story-content"
-                data-direction={story.direction}
-              >
-                <h2 id="features-statement">{chapter.title}</h2>
-                <p>{chapter.description}</p>
-              </div>
+            <div className="feature-story-stack" aria-live="polite" aria-atomic="true">
+              {featureStories.map((entry, index) => {
+                const active = index === story.index;
+                return (
+                  <div
+                    key={entry.label}
+                    className={active ? "feature-story-content" : undefined}
+                    aria-hidden={!active}
+                    data-direction={active ? story.direction : undefined}
+                  >
+                    <h2 id={active ? "features-statement" : undefined}>{entry.title}</h2>
+                    <p>{entry.description}</p>
+                  </div>
+                );
+              })}
             </div>
             <div className="feature-story-nav" role="group" aria-label="Story navigation">
               <button
@@ -302,7 +304,6 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
             height={400}
             decoding="async"
             draggable={false}
-            style={{ objectPosition: chapter.position }}
             onPointerDown={(event) => {
               if (!event.isPrimary || event.button !== 0) return;
               swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };

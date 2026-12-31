@@ -45,3 +45,48 @@ for (const theme of ["dark", "light"] as const) {
     await expect(guide.locator("[data-kova-computer-task]")).toHaveCount(0);
   });
 }
+
+test("Features advances one chapter per press and keeps the same artwork on the way to Computer Control", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/features");
+  const story = page.locator("main.public-features .about-statement");
+  const art = story.locator("img.feature-story-art");
+  await expect(art).toBeVisible();
+  await art.evaluate((img: HTMLImageElement) => img.decode());
+  await page.evaluate(() => document.fonts.ready);
+  const measure = () =>
+    art.evaluate((img) => {
+      const box = img.getBoundingClientRect();
+      const style = getComputedStyle(img);
+      return {
+        bounds: [box.left + window.scrollX, box.top + window.scrollY, box.width, box.height],
+        position: style.objectPosition,
+        transform: style.transform,
+        opacity: style.opacity,
+        clip: style.clipPath,
+      };
+    });
+  const { bounds: initial, ...appearance } = await measure();
+  const counter = story.locator("[data-chapter-count]");
+  await expect(counter).toHaveText("1 / 4");
+  for (const [label, count] of [
+    ["Next chapter", "2 / 4"],
+    ["Next chapter", "3 / 4"],
+    ["Next chapter", "4 / 4"],
+    ["Previous chapter", "3 / 4"],
+  ] as const) {
+    const arrow = story.getByRole("button", { name: label, exact: true });
+    if (testInfo.project.use.hasTouch) await arrow.tap();
+    else await arrow.click();
+    await expect(counter).toHaveText(count);
+    const { bounds, ...current } = await measure();
+    expect(current).toEqual(appearance);
+    // Firefox rounds the viewport box and scroll position separately.
+    // Allow only subpixel rounding (less than 0.005 CSS pixels).
+    bounds.forEach((value, index) => expect(value).toBeCloseTo(initial[index]!, 2));
+  }
+  const entry = page.locator('main a[href="/computer-control"]');
+  await entry.click();
+  await expect(page.locator("main.computer-guide h1")).toHaveText("Computer Control");
+});
