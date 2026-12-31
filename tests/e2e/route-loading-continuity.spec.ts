@@ -291,6 +291,7 @@ for (const theme of ["light", "dark"] as const) {
           if (await toggle.isVisible()) await toggle.click();
         }
         if (backToOverview) {
+          await expect(link).toBeAttached();
           await expect(link).toBeHidden();
           await page.goBack();
         } else {

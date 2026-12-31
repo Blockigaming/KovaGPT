@@ -9,6 +9,7 @@ on:
       - tests/interface-fit/**
       - tests/e2e/core-app-fixture.ts
       - tests/e2e/sidebar-touch-selection.spec.ts
+      - tests/e2e/reference-attachment-viewer.spec.ts
       - tests/e2e/mobile-spec-matrix.spec.ts
       - tests/e2e/mobile-shell-ui-truth.spec.ts
       - tests/e2e/hydration.ts

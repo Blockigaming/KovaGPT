@@ -39,6 +39,7 @@ export function ChatTextAttachment({
   const [opened, setOpened] = useState<FilePreviewSource | null>(null);
   const open = opened === source;
   const [fullscreen, setFullscreen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const previewOpen = useRef(open);
   previewOpen.current = open;
@@ -79,6 +80,7 @@ export function ChatTextAttachment({
   const openPreview = () => {
     onOpenPane?.();
     setFullscreen(false);
+    setAskOpen(false);
     setOpened(source);
   };
   return (
@@ -108,12 +110,12 @@ export function ChatTextAttachment({
         </button>
       )}
       <Dialog
-        attachmentPreview={fullscreen ? "fullscreen" : true}
+        attachmentPreview={fullscreen ? "workspace-full" : true}
         open={open}
         onOpenChange={(next) => setOpened(next ? source : null)}
       >
         <DialogContent
-          attachmentPreview={fullscreen ? "fullscreen" : true}
+          attachmentPreview={fullscreen ? "workspace-full" : true}
           className="spec400-attachment-preview kova-typed-attachment-preview"
           closeLabel="Close preview"
           onCloseAutoFocus={(event) => {
@@ -127,6 +129,8 @@ export function ChatTextAttachment({
           </DialogHeader>
           <TypedFilePreview
             source={source}
+            referenceLayout
+            onAskDraftFile={onAsk ? () => setAskOpen(true) : undefined}
             scope={attachment.name}
             onDownload={downloadText}
             onCopy={copyText}
@@ -134,8 +138,9 @@ export function ChatTextAttachment({
             fullscreen={fullscreen}
             onToggleFullscreen={() => setFullscreen((value) => !value)}
           />
-          {onAsk && (
+          {onAsk && askOpen && (
             <AttachmentPreviewAsk
+              autoFocus
               onAsk={(prompt) => {
                 if (!onAsk(prompt)) return false;
                 setOpened(null);

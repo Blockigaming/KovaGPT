@@ -819,44 +819,6 @@ function ScheduledTasksLoading() {
     </div>
   );
 }
-function ImagesLoading() {
-  return (
-    <main
-      id="main-content"
-      className="kova-images-content w-full max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-24"
-    >
-      <h1 className="kova-page-title text-[30px] leading-tight font-normal sm:text-[36px]">
-        Images
-      </h1>
-      <div className="mt-5 kova-composer spec400-image-prompt flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2">
-        <SkeletonLine className="h-10 flex-1" />
-        <span className="kova-loading-bar size-9 rounded-full" />
-      </div>
-      <div className="mt-3 flex items-center gap-3 text-sm">
-        Output shape <span className="kova-loading-bar h-9 w-32 rounded-full" />
-      </div>
-      <section className="mt-10">
-        <h2 className="text-xl leading-7 font-semibold tracking-normal">Create an image</h2>
-        <div className="mt-4 flex gap-3 overflow-hidden">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="w-[160px] shrink-0">
-              <div className="aspect-square rounded-xl bg-muted ring-1 ring-border/60" />
-              <SkeletonLine className="mt-2 w-20" />
-            </div>
-          ))}
-        </div>
-      </section>
-      <section className="mt-10">
-        <h2 className="text-xl font-semibold">My images</h2>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="aspect-square rounded-xl bg-muted ring-1 ring-border" />
-          ))}
-        </div>
-      </section>
-    </main>
-  );
-}
 export function NotificationLoadingRows() {
   return (
     <ul
@@ -1009,7 +971,6 @@ export function DestinationLoadingBody({
   }
   if (/^\/projects\/[^/]+$/.test(path)) return <ProjectWorkspaceLoading />;
   if (path === "/apps") return <ConnectionsLoading search={search} />;
-  if (path === "/images") return <ImagesLoading />;
   if (path === "/scheduled-tasks") return <ScheduledTasksLoading />;
   if (path === "/notifications") return <NotificationsLoading />;
   return (

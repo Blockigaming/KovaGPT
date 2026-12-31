@@ -29,6 +29,7 @@ export function HistoricalLibraryAttachment({
   ]);
   const [opened, setOpened] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
   const open = opened === identity;
   const trigger = useRef<HTMLButtonElement>(null);
   const previewOpen = useRef(open);
@@ -63,6 +64,7 @@ export function HistoricalLibraryAttachment({
         onClick={() => {
           onOpenPane?.();
           setFullscreen(false);
+          setAskOpen(false);
           setOpened(identity);
         }}
       >
@@ -75,11 +77,15 @@ export function HistoricalLibraryAttachment({
         <Dialog
           open={open}
           onOpenChange={(next) => setOpened(next ? identity : null)}
-          attachmentPreview={fullscreen ? "fullscreen" : true}
+          attachmentPreview={
+            preview.source?.imageUrl ? "fullscreen" : fullscreen ? "workspace-full" : true
+          }
         >
           <DialogContent
-            attachmentPreview={fullscreen ? "fullscreen" : true}
-            className="spec400-attachment-preview kova-typed-attachment-preview"
+            attachmentPreview={
+              preview.source?.imageUrl ? "fullscreen" : fullscreen ? "workspace-full" : true
+            }
+            className={`spec400-attachment-preview ${preview.source?.imageUrl ? "kova-reference-image-dialog" : "kova-typed-attachment-preview"}`}
             closeLabel="Close preview"
             onCloseAutoFocus={(event) => {
               event.preventDefault();
@@ -93,6 +99,17 @@ export function HistoricalLibraryAttachment({
             {preview.source ? (
               <TypedFilePreview
                 source={preview.source}
+                referenceLayout
+                onAskDraftFile={onAsk ? () => setAskOpen(true) : undefined}
+                libraryReference={
+                  preview.item && ownerId
+                    ? {
+                        owner: ownerId,
+                        id: preview.item.id,
+                        generation: preview.item.content_generation ?? undefined,
+                      }
+                    : undefined
+                }
                 scope={preview.scope}
                 onDownload={preview.download}
                 onClose={() => setOpened(null)}
@@ -123,8 +140,9 @@ export function HistoricalLibraryAttachment({
                 )}
               </div>
             )}
-            {preview.status === "ready" && onAsk && (
+            {preview.status === "ready" && onAsk && askOpen && !preview.source?.imageUrl && (
               <AttachmentPreviewAsk
+                autoFocus
                 onAsk={(prompt) => {
                   if (!onAsk(prompt)) return false;
                   setOpened(null);

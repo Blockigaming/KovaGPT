@@ -16,6 +16,7 @@ export default defineConfig({
           "**/interface-fit/interface-fit-audit.spec.ts",
           "**/interface-fit/interactive-forms-ui.spec.ts",
           "**/e2e/sidebar-touch-selection.spec.ts",
+          "**/e2e/reference-attachment-viewer.spec.ts",
         ]
       : "**/interface-fit/interface-fit-audit.spec.ts",
   timeout: 60_000,

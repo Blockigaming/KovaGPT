@@ -8,7 +8,7 @@
   margin: auto;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 24px;
   padding: 20px;
   color: var(--foreground);

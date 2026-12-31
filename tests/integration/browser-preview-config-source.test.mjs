@@ -111,7 +111,7 @@ test("browser CI uses the Node preview without changing the production preset", 
     /run: npm run test:e2e -- --shard=\$\{\{ matrix\.shard \}\}\/12 --reporter=list,blob --workers=2/,
   );
   // The runner's container setup can take over half an hour. Keep the
-  // original execution budgets independent of the job-level setup allowance.
+  // test-step budgets independent of the job-level setup allowance.
   assert.match(sourceJob, /^    timeout-minutes: 95$/m);
   assert.match(verifyJob, /^    timeout-minutes: 95$/m);
   assert.match(publicJob, /^    timeout-minutes: 90$/m);

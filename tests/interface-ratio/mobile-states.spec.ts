@@ -370,7 +370,18 @@ for (const theme of ["light", "dark"] as const) {
         { length: 24 },
         (_, i) => `Line ${i + 1}: preserve this mobile draft.`,
       ).join("\n");
+      // Hydration alone does not establish account authority or native focus.
+      // Require the real startup focus before insertion, and check the first
+      // input independently of subsequent attachment and viewport changes.
+      await expect(page.locator("dialog.kova-auth-authority-loading[open]")).toHaveCount(0);
+      await expect(input).toBeEnabled();
+      if (!saved) await expect(input).toBeFocused();
+      else await input.click();
+      await expect(input).toBeFocused();
+      await page.keyboard.insertText("First edit");
+      await expect(input).toHaveValue("First edit");
       await input.fill(draft);
+      await expect(input).toHaveValue(draft);
       await page.getByLabel("Choose files", { exact: true }).setInputFiles([
         {
           name: "Mobile draft notes.txt",
@@ -432,11 +443,26 @@ for (const theme of ["light", "dark"] as const) {
       await expect(input).toHaveCSS("overflow-y", "auto");
       const imageChip = page.locator('.spec400-attachment-chip[data-kind="image"]');
       await expect(imageChip.locator("img")).toHaveJSProperty("naturalWidth", 32);
-      await expect(imageChip).toHaveCSS("height", "108px");
+      const compactPhoto = viewport.width <= 1023 && viewport.height <= 500;
+      await expect(imageChip).toHaveCSS("height", compactPhoto ? "64px" : "108px");
       await expect(imageChip).toHaveCSS("width", "108px");
+      const inspectImage = page.getByLabel("Inspect Mobile image.png", { exact: true });
       const removeImage = page.getByLabel("Remove Mobile image.png", { exact: true });
       await removeImage.scrollIntoViewIfNeeded();
       await expectReachable(removeImage, top, top + height);
+      if (compactPhoto) {
+        await expectReachable(inspectImage, top, top + height);
+        const [inspectBox, removeBox] = await Promise.all([
+          inspectImage.boundingBox(),
+          removeImage.boundingBox(),
+        ]);
+        expect(inspectBox).not.toBeNull();
+        expect(removeBox).not.toBeNull();
+        expect(inspectBox!.x + inspectBox!.width).toBeLessThanOrEqual(removeBox!.x + 0.5);
+        expect(Math.min(removeBox!.width, removeBox!.height)).toBeGreaterThanOrEqual(44);
+        await inspectImage.click({ trial: true });
+        await removeImage.click({ trial: true });
+      }
       expect(
         await page.locator("html").evaluate((el) => el.scrollWidth - el.clientWidth),
       ).toBeLessThanOrEqual(1);

@@ -231,9 +231,11 @@ for (const theme of ["light", "dark"] as const)
       await screenshot("csv");
       await table.getByRole("button", { name: "Next rows", exact: true }).click();
       await expect(table.getByRole("cell", { name: "Person 51", exact: true })).toBeVisible();
+      const fileOptions = table.getByLabel("File options", { exact: true });
+      await fileOptions.click();
       await table.getByRole("button", { name: "Zoom in", exact: true }).click();
       await expect(table.getByRole("button", { name: "Reset zoom" })).toHaveText("125%");
-      if (!wide) await table.getByLabel("More options", { exact: true }).click();
+      await fileOptions.click();
       const download = page.waitForEvent("download");
       await table.getByRole("button", { name: "Download file", exact: true }).click();
       const downloaded = await download;
@@ -241,10 +243,15 @@ for (const theme of ["light", "dark"] as const)
       expect(await readFile((await downloaded.path())!, "utf8")).toBe(csv);
       if (wide) {
         await table.getByRole("button", { name: "Expand preview", exact: true }).click();
-        await expect(
-          page.getByRole("dialog", { name: "revenue.csv", exact: true }),
-        ).toHaveAttribute("data-attachment-preview", "full");
-        await page.getByRole("button", { name: "Exit fullscreen preview", exact: true }).click();
+        const expanded = page.getByRole("dialog", { name: "revenue.csv", exact: true });
+        await expect(expanded).toHaveAttribute("data-expanded-preview", "");
+        await expect(expanded).toHaveAttribute("data-attachment-preview", "docked");
+        await expect
+          .poll(async () => (await expanded.boundingBox())!.width)
+          .toBeGreaterThan(box.width);
+        await expanded.getByRole("button", { name: "Exit full view", exact: true }).click();
+        await expect(expanded).not.toHaveAttribute("data-expanded-preview", "");
+        await expect(expanded).toHaveAttribute("data-attachment-preview", "docked");
       }
       await page
         .getByRole("dialog", { name: "revenue.csv", exact: true })
@@ -252,30 +259,71 @@ for (const theme of ["light", "dark"] as const)
         .click();
       await page.getByRole("button", { name: "server.log", exact: true }).click();
       const text = page.getByRole("dialog", { name: "server.log", exact: true });
-      await expect(text.locator(".typed-file-lines li")).toHaveCount(100);
-      await expect(text.locator(".typed-file-lines")).toContainText(
-        "<script>window.__previewExecuted = true</script>",
-      );
+      const continuous = text.locator(".kova-reference-continuous-text");
+      await expect(continuous).toBeVisible();
+      expect((await continuous.textContent())?.split("\n")).toEqual(log.split("\n"));
       await expect(text.locator(".typed-file-stage script, .typed-file-stage img")).toHaveCount(0);
-      await text.getByRole("checkbox", { name: "Wrap lines" }).check();
-      await expect(text.locator(".typed-file-lines")).toHaveAttribute("data-wrap", "true");
+      const textOptions = text.getByLabel("File options", { exact: true });
+      await textOptions.click();
+      const wrap = text.getByRole("checkbox", { name: "Wrap lines" });
+      await wrap.uncheck();
+      await expect(continuous).not.toHaveAttribute("data-wrap", "true");
+      await wrap.check();
+      await expect(continuous).toHaveAttribute("data-wrap", "true");
+      await textOptions.click();
       await screenshot("log");
-      await text.getByRole("button", { name: "Next text" }).click();
-      await expect(text.getByText("Lines 101–200 of 221", { exact: true })).toBeVisible();
+      const scroll = text.locator(".typed-file-stage");
+      await scroll.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      expect(
+        await scroll.evaluate(
+          (element) => element.scrollTop + element.clientHeight >= element.scrollHeight - 2,
+        ),
+      ).toBe(true);
       await text.getByRole("button", { name: "Close preview", exact: true }).click();
       await page.getByRole("button", { name: "wide-image.png", exact: true }).click();
       const image = page.getByRole("dialog", { name: "wide-image.png", exact: true });
       await expect(image.getByRole("img", { name: "wide-image.png", exact: true })).toBeVisible();
-      const ratio = await image
-        .locator(".typed-file-image")
-        .evaluate((element: HTMLImageElement) => ({
-          natural: element.naturalWidth / element.naturalHeight,
-          drawn: element.getBoundingClientRect().width / element.getBoundingClientRect().height,
-          fit: getComputedStyle(element).objectFit,
-        }));
+      const raster = image.locator(".typed-file-image");
+      const ratio = await raster.evaluate((element: HTMLImageElement) => ({
+        natural: element.naturalWidth / element.naturalHeight,
+        fit: getComputedStyle(element).objectFit,
+      }));
       expect(ratio.natural).toBe(2);
-      expect(ratio.drawn).toBeCloseTo(2, 2);
       expect(ratio.fit).toBe("contain");
+      // Measure the actual painted black PNG, not its potentially letterboxed CSS box.
+      const rasterScreenshot = await raster.screenshot();
+      const painted = await page.evaluate(async (base64) => {
+        const screenshot = new Image();
+        screenshot.src = "data:image/png;base64," + base64;
+        await screenshot.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = screenshot.naturalWidth;
+        canvas.height = screenshot.naturalHeight;
+        const ctx = canvas.getContext("2d")!;
+        ctx.drawImage(screenshot, 0, 0);
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let left = canvas.width,
+          top = canvas.height,
+          right = -1,
+          bottom = -1;
+        for (let y = 0; y < canvas.height; y++) {
+          for (let x = 0; x < canvas.width; x++) {
+            const i = (y * canvas.width + x) * 4;
+            if (pixels[i] <= 4 && pixels[i + 1] <= 4 && pixels[i + 2] <= 4) {
+              left = Math.min(left, x);
+              right = Math.max(right, x);
+              top = Math.min(top, y);
+              bottom = Math.max(bottom, y);
+            }
+          }
+        }
+        return { width: right - left + 1, height: bottom - top + 1 };
+      }, rasterScreenshot.toString("base64"));
+      expect(painted.width).toBeGreaterThan(50);
+      expect(painted.height).toBeGreaterThan(25);
+      expect(Math.abs(painted.width - painted.height * 2)).toBeLessThanOrEqual(3);
       await screenshot("image");
       await image.getByRole("button", { name: "Close preview", exact: true }).click();
       await page.getByRole("button", { name: "workflow.excalidraw", exact: true }).click();

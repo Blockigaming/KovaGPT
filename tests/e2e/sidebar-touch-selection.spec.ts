@@ -153,6 +153,35 @@ test("the 1024px rail opens on the first native activation", async ({ page }) =>
   const expand = rail.locator("button.kova-sidebar-toggle");
   const expectOpenRail = async () => {
     await expect(rail).toHaveAttribute("data-state", "open");
+    // Read the rendered geometry and pointer target in the page's own context.
+    // This also catches a rail that is painted but remains covered after hydration.
+    await expect
+      .poll(() =>
+        rail.evaluate((element) => {
+          const button = element.querySelector("button.kova-sidebar-toggle");
+          const box = element.getBoundingClientRect();
+          const target = button?.getBoundingClientRect();
+          const hit = target
+            ? document.elementFromPoint(target.x + target.width / 2, target.y + target.height / 2)
+            : null;
+          return {
+            visible: getComputedStyle(element).visibility === "visible",
+            fullWidth: Math.abs(box.width - 60) <= 0.5,
+            hasHeight: box.height > 0,
+            reachable: !!button && !!hit && button.contains(hit),
+            collapsedWidth: document
+              .querySelector("#kova-primary-navigation")
+              ?.getBoundingClientRect().width,
+          };
+        }),
+      )
+      .toEqual({
+        visible: true,
+        fullWidth: true,
+        hasHeight: true,
+        reachable: true,
+        collapsedWidth: 0,
+      });
     await expect(rail).toBeVisible();
     await expect(rail).not.toHaveAttribute("aria-hidden", "true");
     await expect(rail).toHaveJSProperty("inert", false);
@@ -172,8 +201,27 @@ test("the 1024px rail opens on the first native activation", async ({ page }) =>
     await collapse.click();
     await expect(sidebar).toHaveAttribute("data-state", "closed");
     await expectOpenRail();
+    if (index === 0) {
+      await page.evaluate(() => {
+        const target = document.querySelector<HTMLElement>(
+          '#kova-primary-navigation [aria-label="Collapse sidebar"]',
+        )!;
+        // Reproduce WebKit dropping a successful handoff at the end of the
+        // native activation. Let the real focus controller repair the blur.
+        const loseFocus = (event: FocusEvent) => {
+          if (event.target !== target) return;
+          document.removeEventListener("focusin", loseFocus, true);
+          queueMicrotask(() => {
+            target.blur();
+            target.dataset.testNativeFocusLost = "true";
+          });
+        };
+        document.addEventListener("focusin", loseFocus, true);
+      });
+    }
     await expand.press("Enter");
     await expect(sidebar).toHaveAttribute("data-state", "open");
+    if (index === 0) await expect(collapse).toHaveAttribute("data-test-native-focus-lost", "true");
     await expect(collapse).toBeFocused();
   }
 });
@@ -275,6 +323,7 @@ for (const theme of ["dark", "light"] as const) {
       const dialog = page.getByRole("dialog", { name: "Search chats", exact: true });
       const query = dialog.getByRole("searchbox", { name: "Search chats", exact: true });
       await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveCSS("border-width", "0px");
       await expect(query).toBeFocused();
       await page.keyboard.press("Control+K");
       await expect(query).toBeFocused();

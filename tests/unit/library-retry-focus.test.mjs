@@ -135,3 +135,32 @@ test("later user focus or pointer interaction cancels restoration even if focus 
   assert.match(source, /retryReturnRef.current = null;\s*for \(const controller of requests\)/);
   assert.match(source, /lifecycleGenerationRef.current \+= 1;\s*retryReturnRef.current = null/);
 });
+
+test("leaving Library invalidates an aborted list request", () => {
+  const declaration = nodes.find(
+    (node) =>
+      ts.isVariableDeclaration(node) &&
+      node.name.getText(parsed) === "isCurrent" &&
+      node.initializer?.getText(parsed).includes("loadGenerationRef"),
+  );
+  assert.ok(declaration?.initializer);
+  const controller = new AbortController();
+  const deps = {
+    controller,
+    generation: 1,
+    loadGenerationRef: { current: 1 },
+    principal: "user:a",
+    principalRef: { current: "user:a" },
+    lifecycleGenerationRef: { current: 1 },
+    pageRequests: { current: new Set([controller]) },
+    bulkDeleteRef: { current: null },
+    retryReturnRef: { current: null },
+  };
+  const isCurrent = compile(`return ${declaration.initializer.getText(parsed)};`, deps);
+  const cleanup = compile(`return (${effect("const requests = pageRequests.current")})();`, deps);
+  assert.equal(isCurrent(), true);
+  cleanup();
+  assert.equal(controller.signal.aborted, true);
+  assert.equal(deps.pageRequests.current.size, 0);
+  assert.equal(isCurrent(), false, "an intentional abort must not publish a load error");
+});

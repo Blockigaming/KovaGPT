@@ -2,6 +2,7 @@
 // from startup/runtime code so the settings UI can remain lazy.
 import { DEFAULT_THEME, type ThemeColors, type ThemeMode } from "@/lib/theme";
 import type { TimeFormatPreference } from "@/lib/time-format";
+import type { ImageShape } from "@/lib/multimodal/image-size-policy.mjs";
 import { APPEARANCE_DEFAULTS } from "@/lib/appearance-preferences.mjs";
 
 export type Mood = "neutral" | "friendly" | "professional" | "concise";
@@ -19,6 +20,7 @@ export type Settings = {
   mood: Mood;
   responseLength: "short" | "medium" | "long";
   responseFormat: "automatic" | "plain" | "markdown";
+  imageAspectRatio?: Exclude<ImageShape, "custom">;
   responseTone: "direct" | "formal" | "conversational";
   readingSize: 16 | 18 | 20;
   readingWidth: 680 | 760 | 900;
@@ -64,6 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mood: "neutral",
   responseLength: "medium",
   responseFormat: "automatic",
+  imageAspectRatio: "1:1",
   responseTone: "direct",
   ...APPEARANCE_DEFAULTS,
   timeFormat: "system",

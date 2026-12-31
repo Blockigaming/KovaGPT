@@ -31,16 +31,16 @@ const SheetOverlay = React.forwardRef<
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
 const sheetVariants = cva(
-  "font-[family-name:var(--font-ui)] fixed z-50 min-w-0 max-w-full max-h-screen overflow-y-auto overscroll-contain [overflow-wrap:anywhere] supports-[height:100dvh]:max-h-dvh gap-4 border-border/80 bg-popover p-5 text-popover-foreground shadow-[var(--shadow-floating)] transition ease-out data-[state=closed]:duration-[var(--motion-fast)] data-[state=open]:duration-[var(--motion-menu)] data-[state=open]:animate-in data-[state=closed]:animate-out",
+  "font-[family-name:var(--font-ui)] fixed z-50 min-w-0 max-w-full max-h-screen overflow-y-auto overscroll-contain [overflow-wrap:anywhere] supports-[height:100dvh]:max-h-dvh gap-4 border-0 bg-popover p-5 text-popover-foreground shadow-[var(--shadow-floating)] transition ease-out data-[state=closed]:duration-[var(--motion-fast)] data-[state=open]:duration-[var(--motion-menu)] data-[state=open]:animate-in data-[state=closed]:animate-out",
   {
     variants: {
       side: {
-        top: "inset-x-0 top-0 border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
+        top: "inset-x-0 top-0 data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
         bottom:
-          "left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-[450px] -translate-x-1/2 -translate-y-1/2 rounded-[var(--kova-radius-panel)] border max-h-[calc(100dvh-2rem)] data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-        left: "inset-y-0 left-0 h-full w-[min(88vw,22rem)] border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
+          "left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-[450px] -translate-x-1/2 -translate-y-1/2 rounded-[var(--kova-radius-panel)] max-h-[calc(100dvh-2rem)] data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+        left: "inset-y-0 left-0 h-full w-[min(88vw,22rem)] data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
         right:
-          "inset-y-0 right-0 h-full w-[min(88vw,22rem)] border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
+          "inset-y-0 right-0 h-full w-[min(88vw,22rem)] data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
       },
     },
     defaultVariants: {

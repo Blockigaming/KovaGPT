@@ -374,6 +374,45 @@ function fixture() {
   };
 }
 
+test("failed image generation keeps the submitted prompt and reports the failure without retrying", async () => {
+  const f = fixture();
+  const prompt = "A watercolor landscape";
+  f.type(prompt, [], "image");
+  const pending = f.context.send(prompt, [], "image");
+  await settle();
+  assert.equal(JSON.parse(f.requests[0].args.body).clientTool, "image");
+
+  await f.fail(
+    Object.assign(new Error("Image generation is temporarily unavailable"), {
+      status: 503,
+      retryable: false,
+      category: "model_provider_failure",
+    }),
+  );
+  await pending;
+
+  assert.ok(f.context.conversations[0].messages.some((message) => message.content === prompt));
+  assert.match(f.errors.at(-1)[0], /unavailable/i);
+  assert.equal(f.requests.length, 1);
+  assert.equal(f.timers.length, 0);
+});
+
+test("a completed image request does not clear a newer composer draft", async () => {
+  const f = fixture();
+  f.type("First image", [], "image");
+  const pending = f.context.send("First image", [], "image");
+  await settle();
+  assert.equal(JSON.parse(f.requests[0].args.body).clientTool, "image");
+  f.type("My next prompt", [], "image");
+
+  await f.respond();
+  await pending;
+
+  assert.equal(f.context.input, "My next prompt");
+  assert.equal(f.context.selectedTool, "image");
+  assert.equal(f.requests.length, 1);
+});
+
 test("a signed-in first send keeps its draft until lazy history initialization completes", async () => {
   const f = fixture();
   for (const view of [undefined, { ready: false, writable: false }]) {

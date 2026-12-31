@@ -103,9 +103,12 @@ test("mobile chat restores the reading position after switching conversations", 
     await expect.poll(async () => (await imageViewer.boundingBox())?.width).toBe(viewport.width);
     await expect.poll(async () => (await imageViewer.boundingBox())?.height).toBe(viewport.height);
   }
-  const zoom = imageViewer.getByRole("button", { name: "Zoom image" });
-  const close = imageViewer.getByRole("button", { name: "Close", exact: true });
-  const [zoomBox, closeBox] = await Promise.all([zoom.boundingBox(), close.boundingBox()]);
+  const zoom = imageViewer.getByLabel("Image zoom");
+  const close = imageViewer.getByRole("button", { name: "Close image preview", exact: true });
+  const [zoomBox, closeBox] = await Promise.all([
+    zoom.locator("..").boundingBox(),
+    close.boundingBox(),
+  ]);
   expect(Math.min(zoomBox!.width, zoomBox!.height)).toBeGreaterThanOrEqual(44);
   expect(Math.min(closeBox!.width, closeBox!.height)).toBeGreaterThanOrEqual(44);
   const controlGap = Math.max(

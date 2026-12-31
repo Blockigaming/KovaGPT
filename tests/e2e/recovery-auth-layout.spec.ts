@@ -139,6 +139,37 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("heading", { name: "Kova's memory", exact: true })).toBeVisible();
     await expect(page.getByText("Search memories", { exact: true })).toHaveCount(0);
     await expect(page.getByText("How memory is used", { exact: true })).toBeVisible();
+    const header = page.locator(".kova-memory-page .kova-page-header");
+    const title = header.getByRole("heading", { name: "Memory", level: 1, exact: true });
+    const icon = header.locator(".kova-page-icon");
+    const originalViewport = page.viewportSize()!;
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect(icon).toBeVisible();
+      await expect(title).toBeVisible();
+      const geometry = await header.evaluate((element) => {
+        const headerBox = element.getBoundingClientRect();
+        const titleBox = element.querySelector("h1")!.getBoundingClientRect();
+        const iconBox = element.querySelector(".kova-page-icon")!.getBoundingClientRect();
+        return {
+          headingInset: Math.abs(titleBox.left - headerBox.left),
+          trailingGap: iconBox.left - titleBox.right,
+          rowOverlap:
+            Math.min(titleBox.bottom, iconBox.bottom) - Math.max(titleBox.top, iconBox.top),
+          iconOverflow: iconBox.right - headerBox.right,
+        };
+      });
+      expect(geometry.headingInset).toBeLessThanOrEqual(1);
+      expect(geometry.trailingGap).toBeGreaterThanOrEqual(0);
+      expect(geometry.rowOverlap).toBeGreaterThan(0);
+      expect(geometry.iconOverflow).toBeLessThanOrEqual(1);
+      await capture(page, info, `memory-heading-${theme}-${viewport.width}`);
+    }
+    await page.setViewportSize(originalViewport);
     await capture(page, info, `memory-${theme}`);
     await editor.fill("I prefer concise answers. My project is a weather app.");
     await expect.poll(() => writes).toBe(1);

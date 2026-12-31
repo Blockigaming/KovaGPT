@@ -228,6 +228,15 @@ export function ComposerProjectPicker({
         }
         onCloseAutoFocus={(event) => {
           event.preventDefault();
+          const focused = document.activeElement;
+          if (
+            focused?.isConnected &&
+            focused !== document.body &&
+            event.target instanceof HTMLElement &&
+            !event.target.contains(focused)
+          ) {
+            return;
+          }
           restoreDialogFocus(returnFocusTarget, returnFocusUrl, navigationPending.current);
         }}
       >

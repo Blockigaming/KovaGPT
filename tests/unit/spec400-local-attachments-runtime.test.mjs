@@ -134,6 +134,7 @@ function fixture(
     "./ChatOutputTemplates": { ChatOutputTemplates: "ChatOutputTemplates" },
     "@/lib/chat-output-templates": { chatOutputTypes },
     "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },
+    "./ReferenceImageViewer": { ReferenceImageViewer: "ReferenceImageViewer" },
     "./AttachmentPreviewMobile": Object.fromEntries(
       ["AttachmentPreviewAsk", "AttachmentPreviewFileInfo", "AttachmentPreviewMobileHeader"].map(
         (name) => [name, () => null],
@@ -498,9 +499,10 @@ test("explicit file selection preserves auto-save and images show a thumbnail be
   assert.equal(thumbnail.props.decoding, "async");
   image.button("Inspect large-image.png").onClick({ currentTarget: {} });
   await image.flush();
-  const viewer = image.nodes().find((node) => node.props.source?.imageUrl);
-  assert.equal(viewer.props.source.imageUrl, "data:image/png;base64,existing-payload");
-  assert.equal(viewer.props.source.name, "large-image.png");
+  const viewer = image.nodes().find((node) => node.type === "ReferenceImageViewer");
+  assert.equal(viewer.props.initial, "data:image/png;base64,existing-payload");
+  assert.equal(viewer.props.images[0].src, "data:image/png;base64,existing-payload");
+  assert.equal(viewer.props.images[0].name, "large-image.png");
 });
 
 test("ordinary short rich text remains native plain-text input and is not converted", async () => {

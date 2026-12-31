@@ -546,21 +546,6 @@
     {
       "selector": "main h2",
       "index": 0,
-      "width": 179.46875,
-      "height": 26,
-      "font": "20px",
-      "line": "26px",
-      "weight": "600",
-      "family": "ui-sans-serif, system-ui, sans-serif",
-      "padding": "0px",
-      "gap": "normal",
-      "radius": "0px",
-      "display": "block",
-      "columns": "none"
-    },
-    {
-      "selector": "main h2",
-      "index": 1,
       "width": 1056,
       "height": 26,
       "font": "20px",

@@ -194,7 +194,7 @@
     display: block;
     max-width: calc(100% - 16px);
     overflow: hidden;
-    border: 1px solid var(--border-strong);
+    border: 0;
     border-radius: var(--kova-radius-compact);
     background: var(--surface-secondary);
     color: var(--foreground);

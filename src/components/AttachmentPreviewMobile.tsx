@@ -68,9 +68,11 @@ export function AttachmentPreviewFileInfo({ name, size }: { name: string; size?:
 export function AttachmentPreviewAsk({
   onAsk,
   placeholder = "Ask KovaGPT",
+  autoFocus = false,
 }: {
   onAsk: (prompt: string) => boolean;
   placeholder?: string;
+  autoFocus?: boolean;
 }) {
   const [prompt, setPrompt] = useState("");
   return (
@@ -83,6 +85,7 @@ export function AttachmentPreviewAsk({
     >
       <input
         aria-label={placeholder}
+        autoFocus={autoFocus}
         placeholder={placeholder}
         value={prompt}
         onChange={(event) => setPrompt(event.target.value)}

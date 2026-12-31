@@ -2,11 +2,12 @@ import { expect, test } from "@playwright/test";
 import { png } from "../helpers/image-fixture.mjs";
 import { fixture } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
-import { usesSidebarDrawer } from "./current-ui";
+import { revealSidebar, usesSidebarDrawer } from "./current-ui";
 
 test("chat attachments open in the workspace preview without downloading", async ({ page }) => {
   await fixture(page, "dark", true, true, "free", {
     preserveStorageOnReload: true,
+    accountHistory: true,
     savedMessages: [
       {
         id: "preview-attachments",
@@ -22,8 +23,21 @@ test("chat attachments open in the workspace preview without downloading", async
       },
     ],
   });
+  const accountHistoryLoaded = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/chat/history" &&
+      new URL(response.url()).searchParams.get("cursor") === "1" &&
+      response.ok(),
+  );
   await page.goto("/");
   await waitForKovaHydration(page);
+  await accountHistoryLoaded;
+  if (!(await page.locator('[data-message-id="preview-attachments"]').isVisible())) {
+    const navigation = await revealSidebar(page);
+    await navigation
+      .getByRole("button", { name: "Open chat Composer review chat", exact: true })
+      .click();
+  }
   const message = page.locator('[data-message-id="preview-attachments"]');
   const openText = message.getByRole("button", { name: "review.txt", exact: true });
   const openImage = message.locator("[data-chat-image] > img");
@@ -64,12 +78,10 @@ test("chat attachments open in the workspace preview without downloading", async
   await expect(
     textPreview.getByText("Chemical bonding study notes.").filter({ visible: true }),
   ).toBeVisible();
-  if (!wide) {
-    await expect(textPreview.getByRole("textbox", { name: "Ask KovaGPT" })).toBeVisible();
-    await textPreview.getByLabel("More options").click();
-  }
+  await textPreview.getByLabel("File options").click();
   await expect(textPreview.getByRole("button", { name: "Copy text" })).toBeVisible();
-  await expect(textPreview.getByRole("button", { name: "Download text" })).toBeVisible();
+  await textPreview.getByLabel("File options").click();
+  await expect(textPreview.getByRole("button", { name: "Download file" })).toBeVisible();
   if (wide) {
     const divider = page.getByRole("separator", {
       name: "Resize conversation and attachment preview",
@@ -83,23 +95,22 @@ test("chat attachments open in the workspace preview without downloading", async
     await expect
       .poll(async () => (await textPreview.boundingBox())!.width)
       .toBeLessThan(previousWidth);
-    await expect(sidebar).toHaveAttribute("data-sidebar", sidebarState);
+    await expect(sidebar).toHaveAttribute(
+      "data-sidebar",
+      page.viewportSize()!.width < 1200 ? "closed" : sidebarState,
+    );
   }
   await page.keyboard.press("Escape");
   await expect(textPreview).toBeHidden();
   await expect(openText).toBeFocused();
+  await expect(sidebar).toHaveAttribute("data-sidebar", sidebarState);
 
   await openImage.click();
   const imagePreview = await checkGeometry("Image preview", false);
   await expect(imagePreview.getByRole("img")).toBeVisible();
   await expect(imagePreview.getByRole("button", { name: "Download image" })).toBeVisible();
-  if (wide) {
-    await expect(imagePreview.getByText("Image", { exact: true })).toBeVisible();
-    await imagePreview.getByRole("button", { name: "Open in side panel" }).click();
-    await expect(imagePreview).toHaveAttribute("data-attachment-preview", "docked");
-  }
-  await imagePreview
-    .getByRole("button", { name: wide ? "Close image preview" : "Close preview" })
-    .click();
+  await imagePreview.getByLabel("Image zoom").selectOption("150");
+  await expect(imagePreview.getByLabel("Image zoom")).toHaveValue("150");
+  await imagePreview.getByRole("button", { name: "Close image preview" }).click();
   await expect(imagePreview).toBeHidden();
 });
