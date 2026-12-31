@@ -51,6 +51,15 @@ test("GitHub actions are busy-gated and report request failures", () => {
   assert.doesNotMatch(apps, /disconnect\([^)]*\)\.then\(reload\)/);
 });
 
+test("the directory and both GitHub sign-in paths use the active user ID", () => {
+  assert.match(apps, /useConnectedAccounts\(userKey, Boolean\(isLoaded && isSignedIn\)\)/);
+  const owners = Array.from(
+    apps.matchAll(/authFetch\("\/api\/github\/auth", \{\s*headers: \{ "X-Kova-Owner": (\w+) \}/g),
+    (match) => match[1],
+  );
+  assert.deepEqual(owners, ["owner", "userKey"]);
+});
+
 test("GitHub OAuth navigation accepts only the provider authorization endpoint", () => {
   assert.match(apps, /url\.protocol !== "https:"/);
   assert.match(apps, /url\.hostname !== "github\.com"/);
