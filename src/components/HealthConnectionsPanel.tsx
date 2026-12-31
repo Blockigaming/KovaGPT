@@ -306,6 +306,11 @@ function OuraConnections({
             );
           })}
         </div>
+        <p className="text-xs text-muted-foreground">
+          Use WHOOP on iPhone? Turn on Apple Health sharing in the WHOOP app, then connect Apple
+          Health in the Kova Health app. Your sleep and resting heart rate appear here
+          automatically.
+        </p>
         {message && (
           <p role="status" className="text-sm text-muted-foreground">
             {message}

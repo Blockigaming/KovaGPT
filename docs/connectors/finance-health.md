@@ -41,6 +41,8 @@ Each account completes its own consent flow. Users can withhold a requested scop
 
 The Oura dashboard loads automatically after OAuth approval when its tab is visible. It checks for new cloud data every five minutes while open and shows the latest successful check. Oura's ring and phone determine when data arrives in the cloud. Daily analytics cover up to 90 days, with a shorter window for high-volume heart-rate samples. Data is reduced to approved daily values in memory. Neither connector stores readings or adds them to chat or search. Reads revalidate account ownership, credentials, session, configuration, and Lockdown Mode before returning results. Reconnect existing accounts to review newly offered permissions.
 
+WHOOP can also reach Kova without a direct WHOOP connection. When the owner enables Apple Health sharing in the WHOOP iPhone app, the Kova Health app's live Apple Health connection reads WHOOP's sleep and resting heart rate records with every other source. Nothing is copied or pasted, and the readings stay on the device.
+
 WHOOP's v2 revocation endpoint is supported. Oura disconnection removes local credentials and clearly reports that remote revocation still needs the provider's account settings.
 
 ## Apple Health
