@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
+import { normalizeChatPayload } from "../../src/lib/chat-ingress.server.mjs";
 
 const route = readFileSync("src/routes/api/chat.ts", "utf8");
 const start = route.indexOf('let projectBlock = "";');
@@ -28,7 +29,6 @@ const runContext = new AsyncFunction(
   "ChatPreflightError",
   "logSafeFailure",
   "logContext",
-  "preset",
   `${contextCode}\nreturn projectBlock;`,
 );
 
@@ -107,6 +107,11 @@ function fixture({ member = true, rpcError = null } = {}) {
     id = PROJECT,
     preset = undefined,
   } = {}) {
+    if (preset !== undefined)
+      normalizeChatPayload({
+        messages: [{ role: "user", content: "Read this project" }],
+        workspace: { agent: preset },
+      });
     return runContext(
       auth ? { authProvider, userId: OWNER, supabaseUser: user, supabaseAdmin: admin } : null,
       context,
@@ -118,7 +123,6 @@ function fixture({ member = true, rpcError = null } = {}) {
       class ChatPreflightError extends Error {},
       () => {},
       {},
-      preset,
     );
   }
   return { run, calls };
@@ -163,6 +167,8 @@ test("guests, disabled existing context and malformed project IDs perform no pro
 
 test("an agent denied file access never starts project retrieval", async () => {
   const { run, calls } = fixture();
-  assert.equal(await run({ preset: { files: false } }), "");
+  // Removed presets fail at ingress before the project context stage.
+  for (const files of [false, true])
+    await assert.rejects(run({ preset: { files } }), { code: "invalid_workspace" });
   assert.deepEqual(calls, []);
 });

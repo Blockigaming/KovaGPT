@@ -152,7 +152,7 @@ function fixture(options = {}) {
                   title: "Private fixture",
                   text: '<img src=x onerror="injectedBrowser=true"> Safe account page',
                   view: "current-page-view",
-                  nodes: [
+                  nodes: options.controls ?? [
                     {
                       id: targetId,
                       label: "Password",
@@ -386,4 +386,54 @@ test("repeated clicks do not duplicate a command and owner clear rejects a delay
     nodes(f.tree).some((node) => node.type === "section"),
     false,
   );
+});
+
+test("website sign-in offers only enabled methods from the current private view", async () => {
+  const controls = [
+    {
+      id: targetId,
+      label: "Authenticator code",
+      kind: "input",
+      inputType: "text",
+      editable: true,
+      disabled: false,
+    },
+    {
+      id: "66666666-6666-4666-8666-666666666666",
+      label: "Use a passkey",
+      kind: "button",
+      inputType: "button",
+      editable: false,
+      disabled: false,
+    },
+    {
+      id: "77777777-7777-4777-8777-777777777777",
+      label: "Email code",
+      kind: "button",
+      inputType: "button",
+      editable: false,
+      disabled: true,
+    },
+    {
+      id: "88888888-8888-4888-8888-888888888888",
+      label: "Delete account",
+      kind: "button",
+      inputType: "button",
+      editable: false,
+      disabled: false,
+    },
+  ];
+  const f = fixture({ controls });
+  await f.flush();
+  await f.click("Open browser controls");
+  await f.click("Read current page");
+  const picker = f.find("section", (node) => node.props["aria-label"] === "Sign-in methods");
+  assert.match(text(picker), /Use a passkey/);
+  assert.doesNotMatch(text(picker), /Email code|Delete account/);
+  assert.equal(f.find("private-entry-card", () => true).props.code, true);
+  assert.equal(f.commands.length, 1);
+  await f.click("Use a passkey");
+  assert.equal(f.commands[1].operation, "click");
+  assert.equal(f.commands[1].target, controls[1].id);
+  assert.equal(f.commands[1].view, "current-page-view");
 });

@@ -465,7 +465,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     // Hydration can precede the signed-in draft restore. Wait for the account workspace.
-    await expect(page.getByRole("group", { name: "Chat tools", exact: true })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Chat resources", exact: true })).toBeVisible();
     const input = await readyComposer(page);
     await input.click();
     await expect(input).toBeFocused();

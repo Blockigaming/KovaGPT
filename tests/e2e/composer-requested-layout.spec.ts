@@ -502,15 +502,14 @@ test("slash commands are selectable by keyboard and show the account model menu"
   await input.fill("/");
   const commands = page.getByRole("group", { name: "Chat commands", exact: true });
   const options = commands.getByRole("button");
-  await expect(options).toHaveCount(7);
+  await expect(options).toHaveCount(5);
+  await expect(commands.getByText(/Review code|Write a brief/)).toHaveCount(0);
   await expect(options.locator("span")).toHaveText([
     "Dictate",
     "Feedback",
     "Model",
     "Study",
     "Work in a project",
-    "Review code",
-    "Write a brief",
   ]);
   await input.fill("/model");
   await input.press("Enter");

@@ -356,16 +356,6 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     background: transparent;
   }
 
-  /* The native landscape greeting is centered above both tool rows. Reserve
-     the 34px tools and 4px gap before the signed-in composer mounts. */
-  @media (width >= 768px) {
-    .kova-home-composer-placeholder::before {
-      content: "";
-      flex: none;
-      height: 38px;
-    }
-  }
-
   /* Reserve the same resource row before and after account readiness. */
   .kova-assistant .kova-home-composer-placeholder .kova-startup-resource-tray {
     display: flex;

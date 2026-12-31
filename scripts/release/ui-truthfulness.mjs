@@ -95,6 +95,8 @@ export function auditUiTruthfulness() {
     );
 
   const stateSources = [
+    "src/hooks/use-online.ts",
+    "src/components/ui/sonner.tsx",
     "src/components/OperationalState.tsx",
     "src/components/states.tsx",
     "src/components/CollaborationStatus.tsx",

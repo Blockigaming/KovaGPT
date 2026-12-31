@@ -2430,7 +2430,7 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 }
 .prose-chat [data-interactive-type="quiz"] label[data-study-choice] {
   background-color: transparent;
-  border-radius: 8px;
+  border-radius: 999px;
 }
 @media (hover: hover) {
   .prose-chat [data-interactive-type="quiz"] label[data-study-choice]:has(:enabled):hover {
@@ -2454,7 +2454,72 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 .prose-chat [data-interactive-type] label[data-study-choice] {
   align-items: flex-start;
   line-height: 1.5rem;
-  padding-block: 0.625rem;
+  padding-block: 0.5rem;
+  margin-inline: -10px;
+  padding-inline: 10px;
+  border-radius: 999px;
+}
+/* Keep the outside ten pixels tappable while centering two compact choices. */
+@media (max-width: 639px) {
+  .prose-chat
+    [data-interactive-type="quiz"]
+    fieldset:has(> label[data-study-choice]:nth-of-type(2):last-child)
+    > label[data-study-choice] {
+    min-height: 44px;
+    padding-block: 5px;
+    background-clip: padding-box;
+    border-block: solid transparent;
+    border-block-width: 10px 0;
+    border-radius: 17px;
+  }
+  .prose-chat
+    [data-interactive-type="quiz"]
+    fieldset:has(> label[data-study-choice]:nth-of-type(2):last-child)
+    > label:last-of-type {
+    border-block-width: 0 10px;
+  }
+}
+.prose-chat [data-interactive-type] select:not([multiple]) {
+  appearance: none;
+  padding-inline-end: 42px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%23454545' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 18px 18px;
+  background-position: right 14px center;
+  border-radius: 16px;
+}
+.dark .prose-chat [data-interactive-type] select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%23ebebeb' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.prose-chat [data-interactive-type] select:not([multiple]):dir(rtl) {
+  background-position: left 14px center;
+}
+@media (forced-colors: active) {
+  .prose-chat [data-interactive-type] select:not([multiple]) {
+    appearance: auto;
+    background-image: none !important;
+    padding-inline-end: 12px;
+  }
+}
+.prose-chat [data-interactive-type] button[role="combobox"] {
+  padding-inline-end: 14px;
+}
+.prose-chat [data-interactive-type] button[role="combobox"] > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.prose-chat
+  :is([data-interactive-type], .kova-chart-workbench)
+  :is(button, summary, label:has(input[type="radio"]), label:has(input[type="checkbox"])) {
+  border-radius: 999px;
+}
+.prose-chat .recharts-default-tooltip {
+  border-radius: 16px !important;
+}
+.prose-chat svg rect.recharts-tooltip-cursor {
+  rx: 8px;
+  ry: 8px;
 }
 /* Outrank the shared input reset. Center on the first line, even when the answer wraps. */
 .prose-chat label[data-study-choice] > input:is([type="radio"], [type="checkbox"]) {

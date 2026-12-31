@@ -6,8 +6,29 @@ import { loadUiModule } from "../helpers/ui-state-harness.mjs";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 let mobile = false;
+let online = true;
+let cleanup;
+const notifications = [];
+
 const { Toaster } = loadUiModule("src/components/ui/sonner.tsx", {
-  sonner: { Toaster: "Sonner" },
+  react: {
+    useEffect(effect) {
+      cleanup = effect();
+    },
+  },
+  "@/hooks/use-online": { useOnline: () => online },
+  sonner: {
+    Toaster: "Sonner",
+    toast: {
+      error(message, options) {
+        notifications.push(message);
+        return options.id;
+      },
+      dismiss(id) {
+        notifications.push(id);
+      },
+    },
+  },
   "@/hooks/use-mobile": { useLayout: () => ({ isDesktop: !mobile }) },
 });
 const styles = postcss.parse(read("src/styles/visual-tokens.css"));
@@ -81,4 +102,16 @@ test("caller styles merge without discarding palette bindings and normal toast b
   assert.equal(props.position, "top-right");
   assert.equal(props.closeButton, true);
   assert.equal(props.visibleToasts, 4);
+});
+
+test("offline connection toast is dismissed on reconnect", () => {
+  online = false;
+  try {
+    Toaster({});
+    assert.equal(notifications.at(-1), "No internet connection");
+    cleanup();
+    assert.equal(notifications.at(-1), "kova-no-internet");
+  } finally {
+    online = true;
+  }
 });
