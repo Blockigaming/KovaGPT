@@ -327,7 +327,7 @@ test("Homepage cover crops must fit their actual decoded source on both axes", (
 
 test("All raster sources have reference floors and compiled images preserve their exact bytes", async () => {
   const sources = await sourceImages();
-  assert.equal(Object.keys(sources).length, 70);
+  assert.equal(Object.keys(sources).length, 72);
   const build = { ...sources };
   const extra = "assets/portrait-mode.jpg";
   delete build[extra];

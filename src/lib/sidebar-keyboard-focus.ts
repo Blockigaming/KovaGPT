@@ -48,8 +48,8 @@ export function focusReopenedSidebar(
         cancel();
         // WebKit can blur the newly focused button as the old rail becomes
         // inert during the same commit. Only restore a lost, neutral focus.
-        if (attempts === 1) {
-          queueMicrotask(() => {
+        if (!disposed) {
+          const restore = () => {
             if (
               !disposed &&
               neutral(document.activeElement) &&
@@ -60,6 +60,21 @@ export function focusReopenedSidebar(
             ) {
               target.focus({ preventScroll: true });
             }
+          };
+          queueMicrotask(() => {
+            if (disposed) return;
+            restore();
+            // The rail can become inert during the following paint. Stop
+            // immediately if the user moves focus or starts another action.
+            if (disposed || document.activeElement !== target) return;
+            document.addEventListener("pointerdown", cancel, true);
+            document.addEventListener("keydown", cancel, true);
+            document.addEventListener("focusin", focusMoved, true);
+            frame = requestAnimationFrame(() => {
+              frame = null;
+              cancel();
+              restore();
+            });
           });
         }
         return;

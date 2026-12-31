@@ -167,3 +167,15 @@ test("same-commit WebKit blur restores only neutral focus", async () => {
   await Promise.resolve();
   assert.equal(closed.document.activeElement, closed.html);
 });
+
+test("WebKit paint-time blur restores focus unless new input intervenes", async () => {
+  for (const input of [null, "pointerdown", "keydown"]) {
+    const f = fixture({ initiallyReady: true });
+    await Promise.resolve();
+    if (input) f.dispatch(input);
+    f.document.activeElement = f.html;
+    f.tick();
+    assert.equal(f.document.activeElement, input ? f.html : f.target);
+    assert.equal(f.frames.size, 0);
+  }
+});
