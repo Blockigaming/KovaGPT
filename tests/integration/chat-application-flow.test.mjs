@@ -37,7 +37,7 @@ import {
 // and provider HTTP are fixtures. No network or real credentials are available.
 const mocks = {
   "@tanstack/react-router": ["createFileRoute"],
-  "@/lib/scheduled-tasks.functions": ["persistScheduledTask"],
+  "@/lib/scheduled-tasks.functions": ["persistScheduledTask", "persistChatScheduleEdit"],
   "@/lib/api-auth.server": [
     "optionalUser",
     "assertNotBanned",
@@ -184,6 +184,9 @@ function fixture({
     "@/lib/scheduled-tasks.functions": {
       persistScheduledTask: () => {
         throw new Error("Unexpected scheduled-task write");
+      },
+      persistChatScheduleEdit: () => {
+        throw new Error("Unexpected scheduled-task edit");
       },
     },
     "@/lib/api-auth.server": {

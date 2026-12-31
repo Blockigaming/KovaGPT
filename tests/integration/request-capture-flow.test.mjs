@@ -21,7 +21,7 @@ import {
 // Every provider, accounting, quota and connected-tool seam is observed/denied.
 const MOCKS = {
   "@tanstack/react-router": ["createFileRoute"],
-  "@/lib/scheduled-tasks.functions": ["persistScheduledTask"],
+  "@/lib/scheduled-tasks.functions": ["persistScheduledTask", "persistChatScheduleEdit"],
   "@/lib/api-auth.server": [
     "optionalUser",
     "assertNotBanned",
@@ -244,6 +244,9 @@ async function makeFixture(options = {}) {
     "@/lib/scheduled-tasks.functions": {
       persistScheduledTask: () => {
         throw new Error("Unexpected scheduled-task write");
+      },
+      persistChatScheduleEdit: () => {
+        throw new Error("Unexpected scheduled-task edit");
       },
     },
     "@/lib/api-auth.server": {
