@@ -26,9 +26,9 @@ async function verifyConversationShell(
     await expect(
       page.getByRole("button", { name: "Continue with email", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Create an account", exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create an account", exact: true })).toHaveCount(
+      0,
+    );
     await expect(page.locator("textarea:visible")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Type with voice", exact: true })).toHaveCount(0);
   }
@@ -210,9 +210,9 @@ test.describe("ChatGPT-like Kova conversation shell", () => {
     await expect(
       page.getByRole("button", { name: "Continue with email", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Create an account", exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create an account", exact: true })).toHaveCount(
+      0,
+    );
     await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toHaveCount(
       0,
     );
