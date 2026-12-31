@@ -182,3 +182,30 @@ subprocess.run(cmd, check=True, timeout=15)
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("Chromium gets time to finish its native install on a slow Ubuntu mirror", () => {
+  const directory = mkdtempSync(join(tmpdir(), "kova-apt-timeout-"));
+  try {
+    const script = readFileSync(helperPath, "utf8")
+      .replaceAll("/etc/apt/apt-mirrors.txt", "./mirrors")
+      .replace("source /etc/os-release", "VERSION_CODENAME=noble");
+    writeFileSync(join(directory, "mirrors"), "https://azure.archive.ubuntu.com/ubuntu/\n");
+    writeFileSync(join(directory, "install.sh"), 'timeout() { echo "$@"; }\n' + script);
+    for (const [engine, limit] of [
+      ["chromium", "600s"],
+      ["firefox", "360s"],
+      ["webkit", "360s"],
+    ]) {
+      const command = execFileSync("bash", ["install.sh", engine], {
+        cwd: directory,
+        encoding: "utf8",
+      });
+      assert.equal(
+        command.trim(),
+        `--signal=TERM --kill-after=10s ${limit} npx --no-install playwright install --with-deps ${engine}`,
+      );
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

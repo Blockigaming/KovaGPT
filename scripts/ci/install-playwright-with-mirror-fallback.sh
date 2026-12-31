@@ -25,7 +25,13 @@ fi
 # an alternate official mirror is attempted only when that real install fails.
 # Avoid curl HEAD probes: they can reject valid APT endpoints on cloud runners.
 original_mirrors="$(cat /etc/apt/apt-mirrors.txt)"
-if timeout --signal=TERM --kill-after=10s 360s \
+# On a slow hosted mirror, Chromium's native packages were still downloading
+# after eight minutes. Give apt time to finish before checking locks for fallback.
+first_attempt=360s
+if [[ "$1" == chromium ]]; then
+  first_attempt=600s
+fi
+if timeout --signal=TERM --kill-after=10s "$first_attempt" \
     npx --no-install playwright install --with-deps "$@"; then
   exit 0
 fi
