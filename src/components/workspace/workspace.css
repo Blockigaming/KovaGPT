@@ -72,8 +72,7 @@
   min-height: 90px;
   resize: vertical;
 }
-.kw small,
-.kw-dock {
+.kw small {
   font-size: 12px;
   color: var(--muted-foreground);
 }
@@ -240,8 +239,7 @@
 .kw-panel header {
   min-height: 36px;
 }
-.kw-panel :is(input:not([type="checkbox"]), textarea, select):focus-visible,
-.kw-fields input:focus-visible {
+.kw-panel :is(input:not([type="checkbox"]), textarea, select):focus-visible {
   outline: 2px solid color-mix(in srgb, var(--foreground) 72%, transparent);
   outline-offset: -1px;
 }
@@ -328,82 +326,6 @@
   box-shadow: var(--kova-overlay-shadow);
   font-size: 13px;
 }
-.kw-dock {
-  width: 100%;
-  max-width: 100%;
-  margin: 0 auto 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.kw-dock > .kw-actions {
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-  gap: 5px;
-  width: 100%;
-}
-.kw-dock .kw-actions button {
-  font-size: 13px;
-  white-space: nowrap;
-  flex: none;
-  border-radius: 999px;
-  min-height: 34px;
-  gap: 7px;
-  font-weight: 500;
-  color: var(--muted-foreground);
-  padding: 6px 11px;
-}
-.kw-dock .kw-actions button span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.kw-dock .kw-actions svg:not(.kw-board svg) {
-  width: 17px;
-  height: 17px;
-}
-.kw-fields {
-  display: flex;
-  align-items: safe flex-end;
-  gap: 8px;
-  padding: 0 4px 6px;
-  max-height: 32dvh;
-  overflow: auto;
-  color: var(--foreground);
-}
-.kw-variables {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr));
-  gap: 10px;
-}
-.kw-fields label {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-.kw-fields label span {
-  padding-inline: 4px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-  color: var(--muted-foreground);
-}
-.kw-fields label span::first-letter {
-  text-transform: uppercase;
-}
-.kw-fields label input:not([type="checkbox"]) {
-  background: var(--muted);
-  font-size: 14px;
-  border: 1px solid transparent;
-  border-radius: 13px;
-  min-height: 42px;
-  padding: 8px 12px;
-}
-.kw-fields button.kw-dismiss {
-  margin-bottom: 3px;
-  color: var(--muted-foreground);
-}
 .kw-graph .kw-bar {
   gap: 3px;
 }
@@ -422,39 +344,12 @@
 .kw-graph .kw-board article button:last-child {
   color: var(--muted-foreground);
 }
-@container chat-composer (max-width:520px) {
-  .kw-dock > .kw-actions {
-    gap: 4px;
-  }
-  .kw-dock .kw-actions button {
-    min-height: 40px;
-    padding: 6px 9px;
-  }
-  .kw-dock .kw-actions button span {
-    display: none;
-  }
-  .kw-dock .kw-actions button {
-    width: 40px;
-  }
-  .kw-dock .kw-actions svg:not(.kw-board svg) {
-    width: 19px;
-    height: 19px;
-  }
-}
-/* The phone picker covers this row. Keep its space so the composer stays still. */
-@media (width < 768px) {
-  body:has(.kova-consumer-model-menu[data-state="open"]) .kw-dock > .kw-actions {
-    opacity: 0;
-    pointer-events: none;
-  }
-}
 @media (max-width: 700px), (pointer: coarse) {
   .kw-panel > div {
     padding: 16px;
     gap: 12px;
   }
-  .kw-panel :is(input, textarea, select),
-  .kw-fields label input:not([type="checkbox"]) {
+  .kw-panel :is(input, textarea, select) {
     font-size: 16px;
   }
   .kw-panel header button {
@@ -467,21 +362,6 @@
   .kw-tabs button {
     padding-inline: 12px;
     min-height: 38px;
-  }
-  .kw-variables {
-    grid-template-columns: repeat(auto-fit, minmax(min(83px, 100%), 1fr));
-    gap: 7px;
-  }
-  .kw-fields {
-    padding-inline: 0;
-    gap: 3px;
-  }
-  .kw-fields label input:not([type="checkbox"]) {
-    padding: 8px 6px;
-  }
-  .kw-dock {
-    gap: 4px;
-    margin-bottom: 4px;
   }
 }
 @media (max-width: 360px) {
@@ -497,31 +377,6 @@
   }
   .kw-panel > div {
     padding: 12px;
-  }
-}
-@container chat-composer (max-width: 350px) {
-  .kw-dock .kw-variables {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .kw-variables label:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-}
-@media (width < 1024px) and (max-height: 500px) {
-  .kova-assistant .spec400-composer-dock:has(.kw-fields) {
-    max-block-size: min(100%, max(60%, 14rem));
-  }
-  .kova-assistant
-    .spec400-chat-input[data-composer-surface="conversation"]
-    .kw-dock:has(.kw-fields)
-    ~ .spec400-composer {
-    min-block-size: calc(var(--composer-action-size) + 48px);
-  }
-  .kw-dock .kw-fields {
-    align-items: flex-start;
-  }
-  .kw-fields button.kw-dismiss {
-    margin-top: 21px;
   }
 }
 @media (forced-colors: active) {

@@ -2485,3 +2485,27 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 .kova-assistant:has(.kova-empty-chat) [data-chat-notice-region] [data-chat-history-migration] {
   display: none;
 }
+
+/* Standalone widgets own one surface, including their generated introduction. */
+.prose-chat[data-widget-reply] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: clamp(16px, 2vw, 20px);
+  border-radius: 24px;
+  background-color: var(--muted);
+}
+.prose-chat[data-widget-reply] > p[data-widget-intro] {
+  margin-block: 0 12px;
+}
+.prose-chat[data-widget-reply] :is([data-interactive-type], .kova-chart) {
+  background: transparent;
+  padding: 0;
+  margin-block: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.prose-chat:not([data-widget-reply]) [data-interactive-type] {
+  background-color: var(--muted);
+  border-radius: 24px;
+}

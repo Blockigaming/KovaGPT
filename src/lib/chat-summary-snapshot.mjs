@@ -474,17 +474,15 @@ export async function createChatHistoryPayload(messages, memoryStartIndex = 0, o
   let workspace;
   if (options.previous && options.principal) {
     const { readDesk } = await import("../components/workspace/store.ts");
-    const { prune, agentName } = await import("../components/workspace/model.ts");
+    const { prune } = await import("../components/workspace/model.ts");
     const desk = readDesk(options.principal);
-    const name = agentName(messages.at(-1)?.content ?? "");
-    const agent = desk.agents.find((a) => a.name.toLowerCase() === name);
     const hidden = desk.excluded[options.chatId] ?? [];
     const { kept, offset, pruned } = prune(options.previous, hidden, memoryStartIndex);
     if (pruned) {
       messages = [...kept.map(({ role, content }) => ({ role, content })), messages.at(-1)];
       memoryStartIndex = offset;
     }
-    if (agent || pruned) workspace = { agent, pruned };
+    if (pruned) workspace = { pruned };
   }
   const historyOffset = Math.max(0, messages.length - 100);
   const payload = { messages: messages.slice(historyOffset), historyOffset, memoryStartIndex };

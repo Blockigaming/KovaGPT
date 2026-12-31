@@ -60,7 +60,9 @@ test("mention and permissions are explicit, bounded and cannot authorize files b
   assert.equal(agentName("Ask @Editor now"), "editor");
   assert.ok(validAgent(agent));
   const messages = [{ role: "user", content: "@editor review this" }];
-  assert.deepEqual(normalizeChatPayload({ messages, workspace: { agent } }).workspace.agent, agent);
+  assert.throws(() => normalizeChatPayload({ messages, workspace: { agent } }), {
+    code: "invalid_workspace",
+  });
   for (const patch of [
     { files: 1 },
     { code: "true" },
@@ -95,7 +97,8 @@ test("outgoing payload strips excluded messages before building summaries and is
     assert.equal(payload.messages.length, 18);
     assert.equal(payload.memoryStartIndex, 8);
     assert.ok(!JSON.stringify(payload).includes("discarded"));
-    assert.equal(payload.workspace.agent.name, "editor");
+    assert.deepEqual(payload.workspace, { pruned: true });
+    assert.equal(payload.messages.at(-1).content, "@editor check this");
     assert.equal(payload.summaryProof, undefined);
     const other = await createChatHistoryPayload(messages, 9, {
       previous,

@@ -3308,11 +3308,6 @@ function KovaGPT() {
   };
   const composer = (
     <ChatInput
-      workspace={
-        userKey && principalReady
-          ? { active: active ?? undefined, owner: userKey, temporary: tempChat }
-          : undefined
-      }
       activityComposerRef={showEmptyChat ? undefined : activityComposerRef}
       value={principalReady ? input : ""}
       onChange={setInput}

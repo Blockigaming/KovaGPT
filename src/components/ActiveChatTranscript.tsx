@@ -102,7 +102,7 @@ export function ActiveChatTranscript({
     const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
     const near = distance < 120;
     nearBottomRef.current = near;
-    setAwayFromLatest(!near);
+    setAwayFromLatest(distance > 2);
   }, [scrollRef, nearBottomRef]);
 
   const activeMessageCount = active.messages.length;
@@ -284,6 +284,11 @@ export function ActiveChatTranscript({
             updateNearBottom();
           }}
         >
+          <span className="kova-jump-dots" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
           <ArrowDown aria-hidden="true" />
         </button>
       )}

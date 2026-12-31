@@ -50,7 +50,6 @@ export type NormalizedChatPayload = {
   workspace?: {
     side?: boolean;
     pruned?: boolean;
-    agent?: import("../components/workspace/model").Persona;
   };
   hostedModel?: import("./consumer-model-selection.mjs").ConsumerModelId;
   kovaModel?: {

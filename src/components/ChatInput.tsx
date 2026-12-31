@@ -1,5 +1,3 @@
-import { Dock, type Workspace, type DockActions } from "./workspace/Dock";
-import { useDesk } from "./workspace/store";
 import { observeElementWidth } from "@/lib/observe-element-width";
 import HomeAutocompleteHost from "@/components/HomeAutocompleteHost";
 import { ChatOutputTemplates } from "./ChatOutputTemplates";
@@ -257,7 +255,6 @@ export type ChatActivityComposer = {
 let handledHomeStartupFocus = false;
 
 export function ChatInput({
-  workspace,
   activityComposerRef,
   value,
   onChange,
@@ -315,7 +312,6 @@ export function ChatInput({
   activityComposerRef?: Ref<ChatActivityComposer>;
   value: string;
   onChange: (v: string) => void;
-  workspace?: Workspace;
   onSubmit: (tool?: ComposerToolId | null) => void | Promise<unknown>;
   onAskAttachment?: (prompt: string, attachment: PendingAttachment) => boolean;
   onStop: () => void;
@@ -571,31 +567,12 @@ export function ChatInput({
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const slashListRef = useRef<HTMLDivElement>(null);
   const dictationTriggerRef = useRef<HTMLButtonElement>(null);
-  const dock = useRef<DockActions>(null);
-  const [desk] = useDesk(workspace?.owner);
   const slashQuery = /^\/([\w -]*)$/iu.exec(value)?.[1]?.toLowerCase();
   const slashMatches =
     slashQuery === undefined
       ? []
-      : [
-          ...SLASH_COMMANDS,
-          ...(workspace
-            ? desk.templates
-                .slice()
-                .sort((a, b) => a.category.localeCompare(b.category))
-                .filter((t) =>
-                  (t.name + " " + t.category + " " + t.body).toLowerCase().includes(slashQuery),
-                )
-                .map((t) => ({
-                  id: "template:" + t.id,
-                  label: t.name,
-                  description: t.category,
-                  icon: BookOpen,
-                }))
-            : []),
-        ].filter(
+      : SLASH_COMMANDS.filter(
           (command) =>
-            command.id.startsWith("template:") ||
             command.id.startsWith(slashQuery) ||
             command.label.toLowerCase().replaceAll(" ", "-").startsWith(slashQuery),
         );
@@ -651,7 +628,6 @@ export function ChatInput({
   );
   const [localVoiceMode, setLocalVoiceMode] = useState<"dictate" | "voice" | null>(null);
   const activeVoiceMode = voiceMode === undefined ? localVoiceMode : voiceMode;
-  const showWorkspaceTools = workspace && !activeVoiceMode;
   const offlineMessage = "No internet connection";
   const voiceMountedRef = useRef(true);
   const voiceModeRef = useRef(activeVoiceMode);
@@ -913,11 +889,11 @@ export function ChatInput({
   // When the landscape keyboard reorders media below the editor, reset the
   // scroll position once. Leave subsequent manual attachment scrolling alone.
   useEffect(() => {
-    const content = composerAnchorRef.current?.querySelector<HTMLElement>(
+    const content = composerAnchorRef.current?.querySelector?.<HTMLElement>(
       ".spec400-composer-content",
     );
     const shell = content?.closest(".kova-assistant");
-    if (!content || !shell || !showWorkspaceTools) return;
+    if (!content || !shell || activeVoiceMode) return;
     const reveal = () => {
       if (
         shell.getAttribute("data-keyboard-open") === "true" &&
@@ -932,7 +908,7 @@ export function ChatInput({
     observer.observe(shell, { attributes: true, attributeFilter: ["data-keyboard-open"] });
     reveal();
     return () => observer.disconnect();
-  }, [showWorkspaceTools]);
+  }, [activeVoiceMode]);
 
   // Track on-screen keyboard on mobile so the composer floats above it.
   useEffect(() => {
@@ -1053,7 +1029,6 @@ export function ChatInput({
       return;
     }
     if (!requireAnalysisInput()) return;
-    if (dock.current?.intercept(selectedToolRef.current)) return;
     submittingRef.current = true;
     setUploadAnnouncement("Sending message…");
     try {
@@ -1138,12 +1113,6 @@ export function ChatInput({
   };
 
   const selectSlashCommand = (command: string, trigger: HTMLElement | null) => {
-    if (command.startsWith("template:")) {
-      const t = desk.templates.find((t) => t.id === command.slice(9));
-      if (t) dock.current?.template(t);
-      setSlashDismissed(true);
-      return;
-    }
     if (command === "model") {
       setSlashModels(true);
       requestAnimationFrame(() => slashListRef.current?.querySelector("button")?.focus());
@@ -2535,17 +2504,6 @@ export function ChatInput({
       onDrop={handleDrop}
       onDragOver={handleDragOver}
     >
-      {showWorkspaceTools && (
-        <Dock
-          key={workspace.owner + ":" + workspace.active?.id}
-          workspace={workspace}
-          value={value}
-          change={onChange}
-          attachments={attachments}
-          actions={dock}
-          send={triggerSubmit}
-        />
-      )}
       {typeof requestStatusPanel === "function"
         ? requestStatusPanel(Boolean(value.length || attachments.length || pasteOffer))
         : requestStatusPanel}

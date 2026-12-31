@@ -89,11 +89,14 @@ for (const theme of ["light", "dark"] as const) {
     await waitForKovaHydration(page);
     const response = page.locator('[data-message-id="quiz-response"]');
     const quiz = response.locator('[data-interactive-type="quiz"]');
+    const surface = response
+      .locator("[data-widget-reply]")
+      .or(response.locator('.prose-chat:not([data-widget-reply]) [data-interactive-type="quiz"]'));
     await expect(quiz).toBeVisible();
     for (const side of ["top", "right", "bottom", "left"])
-      await expect(quiz).toHaveCSS(`border-${side}-width`, "0px");
+      await expect(surface).toHaveCSS(`border-${side}-width`, "0px");
     expect(
-      parseFloat(await quiz.evaluate((element) => getComputedStyle(element).borderRadius)),
+      parseFloat(await surface.evaluate((element) => getComputedStyle(element).borderRadius)),
     ).toBeGreaterThan(0);
     const intro = response.getByText(
       "Try these two questions. Check each answer when you are ready.",
@@ -155,7 +158,9 @@ for (const theme of ["light", "dark"] as const) {
           return Array.from(ctx.getImageData(0, 0, 1, 1).data);
         };
         const [r, g, b, alpha] = sample(row);
-        const [base] = sample(row.closest('[data-interactive-type="quiz"]')!);
+        const [base] = sample(
+          row.closest("[data-widget-reply]") ?? row.closest('[data-interactive-type="quiz"]')!,
+        );
         return { alpha, spread: Math.max(r, g, b) - Math.min(r, g, b), delta: Math.abs(base - r) };
       });
       expect(contrast.alpha).toBe(255);
@@ -271,6 +276,27 @@ for (const theme of ["light", "dark"] as const) {
     await expect(interrupted).toContainText("req_123-ab");
     await expect(interrupted).not.toContainText("Louisiana Purchase");
     await expect(interrupted.locator("pre, code, [data-interactive-type]")).toHaveCount(0);
+    const scroll = page.locator('[data-chat-transcript="true"]');
+    await page.mouse.move(0, 0);
+    await scroll.evaluate((el) => el.scrollTo({ top: 0, behavior: "instant" }));
+    const jump = page.getByRole("button", { name: "Scroll to latest message" });
+    if (await scroll.evaluate((el) => el.scrollHeight > el.clientHeight + 2)) {
+      await expect(jump).toBeVisible();
+      const desktop = await page.evaluate(
+        () => matchMedia("(width >= 1024px) and (hover: hover) and (pointer: fine)").matches,
+      );
+      const dots = jump.locator(".kova-jump-dots");
+      const arrow = jump.locator("svg");
+      await expect(dots).toBeVisible({ visible: desktop });
+      await expect(arrow).toBeVisible({ visible: !desktop });
+      if (desktop) {
+        await jump.hover();
+        await expect(arrow).toBeVisible();
+        await expect(dots).toBeHidden();
+      }
+      await jump.click();
+      await expect(jump).toHaveCount(0);
+    }
     const mixed = page.locator('[data-message-id="mixed-reply"]');
     await expect(mixed.locator("[data-widget-intro]")).toHaveCount(0);
     await expect(page.locator('[data-message-id="bare-plot"] [data-widget-intro]')).toContainText(
@@ -292,6 +318,11 @@ for (const theme of ["light", "dark"] as const) {
     await expect(response.locator("[data-widget-intro]")).toContainText("Try this question");
     const card = response.locator('[data-interactive-type="quiz"]');
     await expect(card).toBeVisible();
+    await expect(response.locator("[data-widget-reply] [data-widget-intro]")).toBeVisible();
+    await expect(response.locator("[data-widget-reply] [data-interactive-type]")).toHaveCSS(
+      "background-color",
+      "rgba(0, 0, 0, 0)",
+    );
     await response.screenshot({ path: info.outputPath("american-history.png") });
     for (const width of [
       320, 360, 375, 390, 412, 430, 568, 667, 768, 820, 844, 1024, 1180, 1280, 1366, 1440, 1728,

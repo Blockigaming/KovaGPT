@@ -40,7 +40,7 @@ for (const theme of ["light", "dark"] as const)
     const close = () => btn("Close panel").click();
     await expect(page.locator(".kw-turn")).toHaveCount(2);
     await expect(page.locator(".kw-meter, .kw-usage, .kw-turn-actions, .kw-pair")).toHaveCount(0);
-    await expect(page.locator(".kw-dock")).not.toContainText(/128,000|tokens|estimate/i);
+    await expect(page.locator(".kw-dock")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Exclude from context/ })).toHaveCount(0);
     await snap("01-chat");
     await btn("Conversation canvas").focus();
@@ -115,76 +115,18 @@ for (const theme of ["light", "dark"] as const)
     await expect(page.getByRole("group", { name: "Chat commands" })).toBeVisible();
     await snap("11-slash");
     await input.fill("/review");
-    await snap("12-search");
-    await page.getByRole("button", { name: /Review code.*Engineering/ }).click();
-    await snap("13-fields");
-    for (const [name, text] of [
-      ["role", "developer"],
-      ["language", "Python"],
-      ["focus_area", "correctness"],
-    ])
-      await page.locator(".kw-fields").getByLabel(name).fill(text);
-    await expect(input).toHaveValue(
-      "Act as a developer and review this Python snippet for correctness.",
-    );
-    const bounds = await page.evaluate(() => {
-      const get = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-      return {
-        buttons: get(".kw-actions").bottom,
-        fields: get(".kw-fields").top,
-        bottom: get(".kw-fields").bottom,
-        composer: get(".spec400-composer").top,
-      };
-    });
-    expect(bounds.buttons).toBeLessThanOrEqual(bounds.fields + 1);
-    expect(bounds.bottom).toBeLessThanOrEqual(bounds.composer + 1);
-    await expect(page.locator(".kw-fields input")).toHaveCount(3);
+    await expect(page.getByRole("button", { name: /Review code.*Engineering/ })).toHaveCount(0);
+    await expect(input).toHaveValue("/review");
+    await input.fill("@editor");
+    await expect(btn("@editor")).toHaveCount(0);
+    await expect(input).toHaveValue("@editor");
+    await expect(page.locator(".kw-fields")).toHaveCount(0);
     const inside = await page.evaluate(() => {
       const composer = document.querySelector(".spec400-composer")!.getBoundingClientRect();
       const send = document.querySelector('[data-testid="send-button"]')!.getBoundingClientRect();
       return send.bottom <= composer.bottom + 1 && send.right <= composer.right + 1;
     });
     expect(inside).toBe(true);
-    await snap("14-filled");
-    await input.fill("");
-    await btn("Saved prompts").click();
-    await snap("15-prompts");
-    await page.getByLabel("Prompt name").fill("Release note");
-    await page.getByLabel("Category", { exact: true }).fill("Product");
-    await page
-      .getByLabel("Template", { exact: true })
-      .fill("Describe {{feature}} for {{audience}}.");
-    await snap("15b-new-template");
-    await btn("Save prompt").click();
-    await snap("15c-saved-template");
-    await btn("Edit").first().click();
-    await snap("16-edit");
-    await close();
-    await btn("Agent studio").click();
-    await snap("17-studio");
-    await page.getByLabel("Agent name").fill("editor");
-    await page.getByLabel("Instructions", { exact: true }).fill("Review copy for clarity.");
-    await page.getByLabel("Preferred output schema").fill("Findings and suggested edits");
-    await page.getByLabel("Read files", { exact: true }).check();
-    await page.getByLabel("Web search", { exact: true }).check();
-    await snap("18-permissions");
-    await page.getByLabel("Code execution").check();
-    await page.getByLabel("Reference file", { exact: true }).setInputFiles({
-      name: "guide.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("Use short sentences and concrete examples."),
-    });
-    await expect(page.getByLabel("Reference knowledge")).toHaveValue(/concrete examples/);
-    await btn("Save agent").scrollIntoViewIfNeeded();
-    await snap("18b-knowledge");
-    await btn("Save agent").click();
-    await expect(btn("@editor")).toBeVisible();
-    await snap("19-saved");
-    await close();
-    await input.fill("@ed");
-    await snap("20-mention");
-    await btn("@editor").click();
-    await snap("21-agent");
     await input.fill("What checks should I run before publishing?");
     const primary = page.getByTestId("model-selector-trigger");
     await expect(primary).toHaveCount(1);
@@ -216,15 +158,9 @@ for (const theme of ["light", "dark"] as const)
     await expect(input).toHaveValue("What checks should I run before publishing?");
     expect(requests).toHaveLength(2);
     const toolbar = page.getByRole("group", { name: "Chat tools", exact: true });
-    await expect(toolbar.getByRole("button")).toHaveCount(2);
-    for (const name of ["Saved prompts", "Agent studio"]) {
-      const action = toolbar.getByRole("button", { name });
-      await action.hover();
-      await snap("22-" + name);
-      await action.click();
-      await close();
-      await expect(input).toHaveValue("What checks should I run before publishing?");
-    }
+    await expect(toolbar).toHaveCount(0);
+    await expect(btn("Saved prompts")).toHaveCount(0);
+    await expect(btn("Agent studio")).toHaveCount(0);
     expect(requests).toHaveLength(2);
     await input.fill("");
     await revealSidebar(page);
@@ -430,7 +366,7 @@ for (const theme of ["light", "dark"] as const)
         await expect(hint.locator("[data-title]")).toHaveText(message);
         await expect(hint.getByRole("button", { name: "Close toast" })).toBeVisible();
         await expect(hint).toBeInViewport({ ratio: 1 });
-        await expect(tools).not.toContainText(message);
+        await expect(tools).toHaveCount(0);
         await expect
           .poll(() =>
             hint.evaluate((el, desktop) => {
@@ -441,26 +377,12 @@ for (const theme of ["light", "dark"] as const)
             }, desktop),
           )
           .toBeLessThanOrEqual(2);
-        await expect(tools.getByRole("button")).toHaveCount(2);
-        await expect(tools.getByRole("button", { name: "Saved prompts" })).toBeVisible();
-        await expect(tools.getByRole("button", { name: "Agent studio" })).toBeVisible();
         await expect(compare).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
-        const geometry = await tools.evaluate((row) => {
-          const [first, last] = Array.from(row.querySelectorAll("button"), (b) =>
-            b.getBoundingClientRect(),
-          );
-          return {
-            overflow: row.scrollWidth - row.clientWidth,
-            rightGap: row.getBoundingClientRect().right - last.right,
-            gap: last.left - first.right,
-            offset: Math.abs(first.y + first.height / 2 - last.y - last.height / 2),
-          };
-        });
-        expect(geometry.overflow).toBeLessThanOrEqual(1);
-        expect(Math.abs(geometry.rightGap)).toBeLessThanOrEqual(1);
-        expect(geometry.gap).toBeGreaterThanOrEqual(3);
-        expect(geometry.offset).toBeLessThanOrEqual(1);
+        await expect(page.locator(".kw-dock")).toHaveCount(0);
+        expect(
+          await input.evaluate((el) => el.getBoundingClientRect().right <= innerWidth + 1),
+        ).toBeTruthy();
         expect(await hint.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
         expect(
           await hint

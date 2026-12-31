@@ -36,20 +36,7 @@ export function empty(): Desk {
     locations: {},
     order: [],
     tags: {},
-    templates: [
-      {
-        id: "review",
-        category: "Engineering",
-        name: "Review code",
-        body: "Act as a {{role}} and review this {{language}} snippet for {{focus_area}}.",
-      },
-      {
-        id: "brief",
-        category: "Writing",
-        name: "Write a brief",
-        body: "Write a brief on {{topic}} for {{audience}}.",
-      },
-    ],
+    templates: [],
     agents: [],
     excluded: {},
     threads: {},

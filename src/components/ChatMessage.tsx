@@ -1095,6 +1095,7 @@ function ChatMessageInner({
             <div
               ref={bodyRef}
               className="prose-chat"
+              data-widget-reply={intro ? "" : undefined}
               data-waiting-for-response={waitingForFirstToken || undefined}
               data-voice-reveal={voiceRevealing && !waitingForFirstToken ? true : undefined}
             >
