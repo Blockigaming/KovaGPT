@@ -1,5 +1,9 @@
 import {
   chatScheduledTaskTool,
+  chatEditTaskTool,
+  chatEditInstructions,
+  isChatTaskEdit,
+  editChatScheduledTask,
   chatScheduleInstructions,
   createChatScheduledTask,
   scheduledTaskRequestText,
@@ -897,6 +901,7 @@ export const Route = createFileRoute("/api/chat")({
               !currentAttachments.length
                 ? scheduledTaskRequestText(messages, lastText)
                 : null;
+            const editingSchedule = !!scheduleRequest && isChatTaskEdit(scheduleRequest);
             const explicitBrowser =
               !scheduleRequest &&
               !clientTool &&
@@ -1904,7 +1909,9 @@ export const Route = createFileRoute("/api/chat")({
                         : "") +
                     "\nUse Markdown bold sparingly for important terms and key results in written answers.\n" +
                     (FILE_OUTPUT_REQUEST.test(lastText) ? FILE_OUTPUT_INSTRUCTION : "") +
-                    (scheduleRequest ? chatScheduleInstructions + "\n" : "") +
+                    (scheduleRequest
+                      ? (editingSchedule ? chatEditInstructions : chatScheduleInstructions) + "\n"
+                      : "") +
                     "\n\n" +
                     (visualizationInstructionsForRequest(lastText) ||
                       (useRichResponseCatalog
@@ -2080,7 +2087,7 @@ export const Route = createFileRoute("/api/chat")({
             }
             connectedContext = scopedConnections.connectedContext;
             const availableTools = scheduleRequest
-              ? [chatScheduledTaskTool]
+              ? [editingSchedule ? chatEditTaskTool : chatScheduledTaskTool]
               : scopedConnections.tools;
             const googleBinding = googleContext?.binding ?? undefined;
             let enableTools = availableTools.length > 0;
@@ -2105,7 +2112,7 @@ export const Route = createFileRoute("/api/chat")({
                   {
                     role: "system",
                     content:
-                      chatScheduleInstructions +
+                      (editingSchedule ? chatEditInstructions : chatScheduleInstructions) +
                       `\nCurrent instant: ${new Date().toISOString()}.` +
                       `\nApp time zone: ${timezone ?? "unknown, ask the user"}.`,
                   },
@@ -2584,6 +2591,7 @@ export const Route = createFileRoute("/api/chat")({
                 }
               };
 
+              let editAttempt: ReturnType<typeof editChatScheduledTask> | undefined;
               let scheduledTaskAttempt: ReturnType<typeof createChatScheduledTask> | undefined;
               for (let hop = 0; hop < MAX_TOOL_HOPS; hop++) {
                 if (request.signal.aborted) {
@@ -2868,7 +2876,27 @@ export const Route = createFileRoute("/api/chat")({
                     } catch {
                       /* keep empty */
                     }
-                    if (tc.function.name === chatScheduledTaskTool.function.name && auth) {
+                    if (
+                      tc.function.name === chatEditTaskTool.function.name &&
+                      auth &&
+                      editingSchedule &&
+                      scheduleRequest
+                    ) {
+                      editAttempt ??= editChatScheduledTask({
+                        request,
+                        userId: auth.userId,
+                        turnId: idempotencyKey,
+                        text: scheduleRequest,
+                      });
+                      const result = await editAttempt;
+                      return { role: "tool", tool_call_id: tc.id, content: JSON.stringify(result) };
+                    }
+                    if (
+                      tc.function.name === chatScheduledTaskTool.function.name &&
+                      auth &&
+                      scheduleRequest &&
+                      !editingSchedule
+                    ) {
                       if (!scheduledTaskAttempt) {
                         scheduledTaskAttempt = createChatScheduledTask({
                           request,

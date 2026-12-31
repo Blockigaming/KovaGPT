@@ -7,8 +7,11 @@ export const TASK_REPEATS: readonly [
   "weekly",
   "monthly",
 ];
-export type TaskRepeat = (typeof TASK_REPEATS)[number];
-export const TASK_REPEAT_LABEL: Readonly<Record<TaskRepeat, string>>;
+export type TaskRepeat = (typeof TASK_REPEATS)[number] | `minutes_${string}`;
+export function minimumTaskMinutes(tier: string): number;
+export function customTaskMinutes(value: unknown): number | null;
+export function taskRepeatLabel(repeat: TaskRepeat): string;
+export const TASK_REPEAT_LABEL: Readonly<Record<(typeof TASK_REPEATS)[number], string>>;
 export const TASK_FREQUENCY_ERROR: string;
 export function taskRepeatAllowed(tier: string, repeat: string): boolean;
 export type TaskProvider = "gmail" | "slack" | "github";

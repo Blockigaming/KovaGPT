@@ -287,6 +287,7 @@ for (const colorScheme of ["dark", "light"] as const) {
         "Daily",
         "Weekly",
         "Monthly",
+        "Custom interval",
       ]);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toBeVisible();

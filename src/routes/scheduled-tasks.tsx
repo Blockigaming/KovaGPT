@@ -1,4 +1,4 @@
-import { TASK_REPEAT_LABEL } from "@/lib/scheduled-task-policy.mjs";
+import { taskRepeatLabel } from "@/lib/scheduled-task-policy.mjs";
 import {
   ScheduledTaskLoadingRows,
   ScheduledTaskLoadingContent,
@@ -483,8 +483,7 @@ function ScheduledTasksPage() {
     setTitle(draft.title);
     setPrompt(draft.prompt);
     setRepeat(draft.repeat);
-    const date = new Date(draft.runAt);
-    setWhen(new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16));
+    setWhen(draft.localTime);
     openTaskEditor("new", "settings", null);
   };
   const editorFocusOrigin = editorReturnRef.current;
@@ -1187,12 +1186,12 @@ function ScheduledTasksPage() {
                           <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-1.5 mt-1">
                             <Clock className="w-3.5 h-3.5" />
                             {t.next_run_at
-                              ? `Next ${formatDisplayDateTime(t.next_run_at, timeFormat)}`
-                              : `Originally ${formatDisplayDateTime(t.run_at, timeFormat)}`}{" "}
+                              ? `Next ${formatDisplayDateTime(t.next_run_at, timeFormat, { timeZone: t.timezone })}`
+                              : `Originally ${formatDisplayDateTime(t.run_at, timeFormat, { timeZone: t.timezone })}`}{" "}
                             ·{" "}
                             {t.trigger_mode === "event"
                               ? "Matching connected events"
-                              : TASK_REPEAT_LABEL[t.repeat]}{" "}
+                              : taskRepeatLabel(t.repeat)}{" "}
                             · Schedule zone: {t.timezone}
                             <span className="ml-1 px-1.5 py-0.5 rounded bg-accent/60">
                               {t.status}

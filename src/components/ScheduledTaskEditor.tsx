@@ -1,5 +1,7 @@
 import {
   TASK_REPEAT_LABEL,
+  minimumTaskMinutes,
+  taskRepeatLabel,
   TASK_REPEATS,
   taskRepeatAllowed,
 } from "@/lib/scheduled-task-policy.mjs";
@@ -103,7 +105,7 @@ function ScheduledTaskEditorBody({
     task?.schedule_local?.slice(0, 16) ??
       (draft?.localTime || undefined) ??
       (draft?.run_at
-        ? new Date(Date.parse(draft.run_at) - new Date().getTimezoneOffset() * 60000)
+        ? new Date(Date.parse(draft.run_at) - new Date(draft.run_at).getTimezoneOffset() * 60000)
             .toISOString()
             .slice(0, 16)
         : (() => {
@@ -643,14 +645,23 @@ function ScheduledTaskEditorBody({
                 <label className="block text-sm">
                   Frequency
                   <Select
-                    value={repeat}
+                    value={repeat.startsWith("minutes_") ? "custom" : repeat}
                     disabled={busy || Boolean(pending.current) || task?.status === "running"}
-                    onValueChange={(value) => setRepeat(value as ScheduledTask["repeat"])}
+                    onValueChange={(value) =>
+                      setRepeat(
+                        value === "custom"
+                          ? `minutes_${minimumTaskMinutes(tier)}`
+                          : (value as ScheduledTask["repeat"]),
+                      )
+                    }
                   >
                     <SelectTrigger aria-label="Frequency" className={control}>
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent
+                      nativeScroll
+                      style={{ maxHeight: "var(--radix-select-content-available-height)" }}
+                    >
                       {TASK_REPEATS.filter(
                         (value) => taskRepeatAllowed(tier, value) || value === repeat,
                       ).map((value) => (
@@ -662,9 +673,31 @@ function ScheduledTaskEditorBody({
                           {TASK_REPEAT_LABEL[value]}
                         </SelectItem>
                       ))}
+                      <SelectItem value="custom">Custom interval</SelectItem>
                     </SelectContent>
                   </Select>
                 </label>
+                {repeat.startsWith("minutes_") && (
+                  <label className="block text-sm">
+                    Repeat every (minutes)
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      step={1}
+                      min={minimumTaskMinutes(tier)}
+                      max={999999999}
+                      aria-label="Repeat every (minutes)"
+                      aria-invalid={!taskRepeatAllowed(tier, repeat)}
+                      disabled={busy || Boolean(pending.current) || task?.status === "running"}
+                      value={repeat.slice(8)}
+                      onChange={(event) => setRepeat(`minutes_${event.target.value}`)}
+                    />
+                    <span className="text-muted-foreground">
+                      Minimum {minimumTaskMinutes(tier)} minutes. Count from the start time you
+                      choose.
+                    </span>
+                  </label>
+                )}
                 {blockedFrequency && (
                   <p role="alert">Choose a slower frequency for your current plan.</p>
                 )}
@@ -726,6 +759,7 @@ function ScheduledTaskEditorBody({
                       {...validationProps("time")}
                       className={control}
                       type="time"
+                      step={60}
                       value={localClock.slice(0, 5)}
                       onChange={(event) => setLocalTime(`${localDate}T${event.target.value}`)}
                     />
@@ -737,10 +771,11 @@ function ScheduledTaskEditorBody({
                     Clock changes and month-end rules
                   </summary>
                   <p>
-                    Recurrence keeps this local time. A missing spring clock time advances by the
-                    clock gap; a repeated autumn clock time uses the later occurrence. Monthly tasks
-                    use the original day, or the last day of a shorter month.
+                    Intervals count elapsed minutes. Calendar schedules keep this local time. A
+                    missing spring clock time advances by the clock gap. A repeated autumn clock
+                    time uses the later occurrence.
                   </p>
+                  <p>Monthly tasks use the original day or the last day of a shorter month.</p>
                 </details>
               </>
             )}
@@ -788,10 +823,11 @@ function ScheduledTaskEditorBody({
             <p className="spec400-supporting">
               {mode === "event"
                 ? "Runs when the selected connected-event filters match."
-                : `${TASK_REPEAT_LABEL[repeat]} starting at ${localClock.slice(0, 5) || "a time you choose"} (${timezone || "choose a timezone"}).`}
+                : `${taskRepeatLabel(repeat)} starting at ${localClock.slice(0, 5) || "a time you choose"} (${timezone || "choose a timezone"}).`}
             </p>
             {mode === "time" &&
-              ["hourly", "every_30_minutes", "every_15_minutes"].includes(repeat) && (
+              (repeat.startsWith("minutes_") ||
+                ["hourly", "every_30_minutes", "every_15_minutes"].includes(repeat)) && (
                 <p className="spec400-supporting">
                   Runs use your account allowance. Daily limits are shared across tasks. Missed
                   intervals are skipped.

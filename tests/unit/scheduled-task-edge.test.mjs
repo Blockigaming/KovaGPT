@@ -69,7 +69,12 @@ test("the built edge worker gates requests and executes due tasks via OpenAI wit
       return Response.json({
         status: "completed",
         output: [{ type: "message", content: [{ type: "output_text", text: "Done" }] }],
-        usage: { input_tokens: 32, output_tokens: 4 },
+        usage: {
+          input_tokens: 32,
+          output_tokens: 4,
+          input_tokens_details: { cached_tokens: 12 },
+          output_tokens_details: { reasoning_tokens: 2 },
+        },
       });
     }
     if (target.origin !== db) throw new Error("unexpected network request");
@@ -91,7 +96,10 @@ test("the built edge worker gates requests and executes due tasks via OpenAI wit
   await import(pathToFileURL(join(dir, "index.js")).href);
   const tick = (key = secret, method = "POST") =>
     serve(
-      new Request("https://example.invalid/", { method, headers: { "x-kova-task-secret": key } }),
+      new Request("https://example.invalid/", {
+        method,
+        headers: { "x-kova-task-secret": key },
+      }),
     );
   assert.equal((await tick()).status, 503);
   process.env.SCHEDULED_TASK_SECRET = secret;
@@ -107,15 +115,29 @@ test("the built edge worker gates requests and executes due tasks via OpenAI wit
   assert.equal((await tick()).status, 503);
   process.env.OPENAI_API_KEY = token;
   assert.equal(calls.length, 0);
-  assert.deepEqual(await (await tick()).json(), { ok: true, claimed: 0, complete: 0, failed: 0 });
+  assert.deepEqual(await (await tick()).json(), {
+    ok: true,
+    claimed: 0,
+    complete: 0,
+    failed: 0,
+  });
   const openai = "https://api.openai.com/v1/responses";
   const paid = () => calls.filter((x) => x.url === openai);
   assert.equal(paid().length, 0);
+  assert.ok(
+    !calls.some(
+      (c) => c.url.endsWith("/acquire_ai_generation") || c.url.endsWith("/finalize_ai_generation"),
+    ),
+  );
   due = true;
   for (const [tier, repeat] of [
     ["free", "hourly"],
     ["plus", "every_30_minutes"],
     ["pro", "every_15_minutes"],
+    ["free", "minutes_67"],
+    ["plus", "minutes_30"],
+    ["plus", "minutes_37"],
+    ["pro", "minutes_17"],
   ]) {
     plan = tier;
     task.id = randomUUID();
@@ -127,6 +149,11 @@ test("the built edge worker gates requests and executes due tasks via OpenAI wit
     assert.equal(paid()[0].auth, "Bearer " + token);
     assert.equal(paid()[0].body.store, false);
     assert.equal(calls.find((c) => c.url.endsWith("/acquire_ai_generation")).body.p_plan, plan);
+    const charges = calls.filter((c) => c.url.endsWith("/finalize_ai_generation"));
+    assert.equal(charges.length, 1);
+    const { p_input, p_output, p_cached, p_reasoning, p_actual_cost } = charges[0].body;
+    assert.deepEqual([p_input, p_output, p_cached, p_reasoning], [32, 4, 12, 2]);
+    assert.ok(Number.isFinite(p_actual_cost) && p_actual_cost > 0);
     assert.equal(calls.at(-2).body.p_status, "completed");
     assert.equal(calls.at(-1).body.p_result, "Done");
     assert.ok(calls.every((c) => c.url.startsWith(db + "/") || c.url === openai));
