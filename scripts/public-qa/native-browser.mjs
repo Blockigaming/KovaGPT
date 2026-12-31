@@ -272,7 +272,9 @@ export async function createSafariDriver(requested, request) {
       );
       const sendFinger = (actions) => call("/actions", { actions: [{ ...finger, actions }] });
       await sendFinger([move]);
-      await sendFinger(tap);
+      // Keep WebDriver in the native input loop through the delayed iOS
+      // compatibility click before issuing any script commands.
+      await sendFinger(deferRelease ? [...tap, { type: "pause", duration: 350 }] : tap);
     } finally {
       if (simulator && !deferRelease && !fatalSession) await call("/actions", null);
     }
@@ -587,6 +589,11 @@ export async function nativeControls(driver, parent = null, capture) {
       selector,
     );
     if (href !== null) {
+      if (parent && driver.identity?.browser === "Chrome") {
+        // Flush the compositor after scrolling a nested disclosure. Layout
+        // hit tests can settle before Android presents the scrolled frame.
+        await driver.screenshot();
+      }
       results.push(await interceptLink(driver, selector, href));
     } else {
       if (open) results.push(...(await nativeControls(driver, selector, capture)));

@@ -34,8 +34,10 @@ export function nativeLayoutWidth({ width, layout }) {
   return measured;
 }
 
-function headerLinks(route, mobile) {
-  if (route === "/") return ["/", "/overview"];
+function headerLinks(route, width) {
+  // The account-entry discovery link uses an inclusive 1024px breakpoint.
+  if (route === "/") return width <= 1024 ? ["/"] : ["/", "/overview"];
+  const mobile = width < 1024;
   // The compact header has a persistent launcher and another link in the menu.
   return mobile ? ["/", ...header] : header;
 }
@@ -43,7 +45,7 @@ function headerLinks(route, mobile) {
 export function verifyNavigationLinks(navigation, route, width) {
   assert.ok(width > 0);
   for (const [key, expected] of [
-    ["header", headerLinks(route, width < 1024)],
+    ["header", headerLinks(route, width)],
     ["footer", footer],
   ]) {
     assert.deepEqual(
@@ -128,10 +130,20 @@ async function inspectLinks(driver, scope, expected) {
 export async function nativeHeader(driver, route, layoutWidth) {
   assert.ok(layoutWidth > 0);
   const home = route === "/";
+  if (home) {
+    const discovery = await driver.evaluate(() => {
+      const links = document.querySelectorAll(".public-website-header .public-phone-discover");
+      return Array.from(links, (link) => ({
+        path: link.getAttribute("href"),
+        hidden: getComputedStyle(link).display === "none",
+      }));
+    });
+    assert.deepEqual(discovery, [{ path: "/overview", hidden: layoutWidth <= 1024 }]);
+  }
   return inspectLinks(
     driver,
     home ? ".public-website-header a:not(.public-home-launch)" : ".kova-public-header a[href]",
-    headerLinks(route, layoutWidth < 1024),
+    headerLinks(route, layoutWidth),
   );
 }
 

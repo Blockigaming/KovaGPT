@@ -275,19 +275,35 @@ export async function magnifyPage(driver, target, route, theme, percent) {
     if (target === "Android" && route.startsWith("/connections/")) {
       // Pinch on the visible connector title instead of magnifying a gap
       // between sections. Keep the same spread and reverse it for reset.
-      const y = await driver.evaluate(() => {
+      const anchor = await driver.evaluate(() => {
         const heading = document.querySelector("main h1");
         if (!heading) return null;
-        const rect = heading.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(heading);
+        const rect = Array.from(range.getClientRects()).find(
+          (line) => line.width > 0 && line.top >= 0 && line.bottom <= visualViewport.height,
+        );
+        if (!rect) return null;
         const center = Math.round(rect.top + rect.height / 2);
         return rect.height > 0 &&
           center > 0 &&
           center < visualViewport.height &&
           heading.contains(document.elementFromPoint(rect.left + rect.width / 2, center))
-          ? center
+          ? { x: Math.round(rect.left + rect.width / 2), y: center }
           : null;
       });
-      if (y !== null) for (const pair of points) for (const finger of pair) finger.y = y;
+      if (anchor) {
+        const [left, right] = points.at(-1);
+        const offset = Math.max(
+          1 - left.x,
+          Math.min(Math.floor(base.visual) - right.x - 1, anchor.x - Math.round(base.visual / 2)),
+        );
+        for (const pair of points)
+          for (const finger of pair) {
+            finger.x += offset;
+            finger.y = anchor.y;
+          }
+      }
     }
     await pinch(driver, points);
     await until(driver, (r) => r.scale >= 1.25, "Native two-finger zoom");

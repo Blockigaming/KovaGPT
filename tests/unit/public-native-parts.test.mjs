@@ -59,7 +59,7 @@ function sample(route, theme, percent, pointer) {
     review: { checked: artwork.length, shortfalls: [] },
     navigation: {
       header: (route === "/"
-        ? ["/", "/overview"]
+        ? ["/"]
         : [
             "/",
             "/",
@@ -361,6 +361,11 @@ function safariFixture(profile, part) {
     themes.map((theme) => {
       const state = sample(route, theme, 100, "mouse");
       const dimensions = { width, height, theme, framed: true };
+      if (width > 1024 && route === "/")
+        state.navigation.header.push({
+          ...state.navigation.header[0],
+          href: "http://127.0.0.1:4189/overview",
+        });
       if (width >= 1024 && route !== "/") state.navigation.header.shift();
       if (width >= 768) Object.assign(state.navigation, { compact: false, toggles: [] });
       Object.assign(state, dimensions, {
@@ -558,4 +563,17 @@ test("Safari profile shards and their verifier are mandatory alongside the nativ
     dispatch,
     /if .*KOVA_SAFARI_PROFILE.*\n.*NATIVE_TARGET.*Mac.*\n\s+node scripts\/public-qa\/native-safari-profiles.mjs/,
   );
+});
+
+test("homepage discovery is hidden through 1024px and requires trusted activation above it", async () => {
+  const { verifyNavigationLinks } = await import("../../scripts/public-qa/native-navigation.mjs");
+  const { navigation } = sample("/", "light", 100, "touch");
+  verifyNavigationLinks(navigation, "/", 1024);
+  assert.throws(() => verifyNavigationLinks(navigation, "/", 1025));
+  const link = { ...navigation.header[0], href: "http://127.0.0.1:4189/overview" };
+  navigation.header.push(link);
+  verifyNavigationLinks(navigation, "/", 1025);
+  assert.throws(() => verifyNavigationLinks(navigation, "/", 1024));
+  link.trusted = false;
+  assert.throws(() => verifyNavigationLinks(navigation, "/", 1025));
 });
