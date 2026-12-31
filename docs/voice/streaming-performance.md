@@ -124,7 +124,7 @@ The browser keeps timing measurements in memory. They contain no transcript, aud
 - `speechModel` records the recognized model returned by the speech server for that generated segment. Account settings alone do not establish the model used.
 - `interrupt` measures how long playback takes to stop after the user starts speaking over Kova.
 
-For an isolated staging check, open `/?voiceTiming=1` before starting Voice. Read the server model and generated playback estimate on each turn. A missing endpoint, unsupported sink, or fallback without a measured onset leaves the generated estimate unavailable. Count these turns separately. Never treat an unavailable estimate as a pass. Compare with real speaker and microphone recordings before accepting live responsiveness.
+For an isolated staging check, read `window.__kovaVoiceLatency.currentTurn()` in the browser console after each reply. The server model and generated playback estimate stay out of the composer, even with older timing links. A missing endpoint, unsupported sink, or fallback without a measured onset leaves the generated estimate unavailable. Count these turns separately. Never treat an unavailable estimate as a pass. Compare with real speaker and microphone recordings before accepting live responsiveness.
 
 Use `window.__kovaVoiceLatency.summary().firstGenerated` for count, p50 and p95 across measured turns. Check individual results for misses. The benchmark script uses simulated model and synthesis delays.
 

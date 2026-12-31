@@ -298,3 +298,72 @@ test("pass 4: unaccepted terms are not a refusal of turn prediction, and a rejec
   r.sockets[1].emit({ message_type: "committed_transcript", text: "Still here" });
   assert.equal(await next, "Still here");
 });
+
+test("speech during token fetch and handshake is delivered once in order with the original timestamp", async () => {
+  const r = load();
+  let grant;
+  const token = new Promise((resolve) => {
+    grant = resolve;
+  });
+  const timings = [];
+  const turn = r.listen(options({ getToken: () => token, onCommitted: (t) => timings.push(t) }));
+  await settle();
+  const speak = (sample) =>
+    r.nodes[0].port.onmessage({ data: new Int16Array(1600).fill(sample).buffer });
+  assert.equal(r.sockets.length, 0);
+  speak(4000);
+  grant("single-use");
+  await settle();
+  const socket = r.sockets[0];
+  assert.equal(socket.url.searchParams.get("end_of_turn_silence_ms"), "200");
+  r.tick(100);
+  speak(6000);
+  r.tick(300);
+  assert.deepEqual(socket.sent, []);
+  socket.emit({ message_type: "session_started" });
+  await settle();
+  speak(0);
+  socket.emit({ message_type: "committed_transcript", text: "What time is it?" });
+  assert.equal(await turn, "What time is it?");
+  assert.deepEqual(
+    socket.sent.map((m) => Buffer.from(m.audio_base_64, "base64").readInt16LE(0)),
+    [4000, 6000, 0],
+  );
+  assert.equal(timings[0].committedAt - timings[0].lastSpeechAt, 300);
+  assert.equal(r.nodes[0].port.onmessage, null);
+});
+
+test("a refused handshake keeps the original capture and buffered audio for the single fallback", async () => {
+  const r = load();
+  const turn = r.listen(options());
+  await settle();
+  r.nodes[0].port.onmessage({ data: new Int16Array(1600).fill(8000).buffer });
+  r.sockets[0].emit({ message_type: "invalid_request", error: "unsupported" });
+  await settle();
+  assert.equal(r.nodes.length, 1);
+  assert.equal(r.sockets[0].sent.length, 0);
+  const fallback = r.sockets[1];
+  assert.equal(fallback.url.searchParams.has("end_of_turn_silence_ms"), false);
+  fallback.emit({ message_type: "session_started" });
+  await settle();
+  assert.equal(fallback.sent.length, 1);
+  fallback.emit({ message_type: "committed_transcript", text: "Hello" });
+  assert.equal(await turn, "Hello");
+});
+
+test("stop during startup discards audio and an oversized backlog never sends a partial question", async () => {
+  for (const cancel of [true, false]) {
+    const r = load();
+    const controller = new AbortController();
+    const turn = r.listen(options({ signal: controller.signal }));
+    await settle();
+    for (let i = 0; i < (cancel ? 1 : 81); i++)
+      r.nodes[0].port.onmessage({ data: new Int16Array(1600).fill(8000).buffer });
+    if (cancel) controller.abort();
+    r.sockets[0].emit({ message_type: "session_started" });
+    await assert.rejects(turn, cancel ? /abort/i : /repeat your question/);
+    assert.equal(r.sockets[0].sent.length, 0);
+    assert.ok(r.sockets[0].closed);
+    assert.ok(r.contexts[0].closed);
+  }
+});

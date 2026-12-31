@@ -891,13 +891,24 @@ for (const theme of ["light", "dark"] as const) {
         expect(turn.speechModel).toBe(expectedModel);
         expect(turn.firstGenerated).toBeGreaterThanOrEqual(turn.firstAudioBytes);
         expect(turn.firstGenerated).toBeLessThan(500);
-        const timing = page
-          .locator("#kova-inline-voice small")
-          .filter({ hasText: "Generated playback estimate" });
-        await expect(timing).toContainText(`Server model ${expectedModel} ·`);
-        await expect(timing).toContainText(
-          `Generated playback estimate ${Math.round(turn.firstGenerated)} ms`,
-        );
+        // Old QA links must never inject developer output above the composer.
+        const assertCleanComposer = async (generated: number) => {
+          const timing = await page.evaluate(() =>
+            (
+              window as unknown as {
+                __kovaVoiceLatency: { currentTurn(): Record<string, unknown> };
+              }
+            ).__kovaVoiceLatency.currentTurn(),
+          );
+          expect(timing.speechModel).toBe(expectedModel);
+          expect(timing.firstGenerated).toBe(generated);
+          const inline = page.locator("#kova-inline-voice");
+          await expect(inline.locator("small")).toHaveCount(0);
+          await expect(inline).not.toContainText(
+            /Server model|Generated playback|Audio data|\d+ ms/,
+          );
+        };
+        await assertCleanComposer(turn.firstGenerated);
         const firstShares = await voice.shares("starter");
         expect(firstShares).toHaveLength(1);
         expect(firstShares[0].browser).toBeLessThan(200);
@@ -933,9 +944,7 @@ for (const theme of ["light", "dark"] as const) {
         expect(directShares).toHaveLength(1);
         expect(directShares[0].total).toBeLessThan(500);
         expect(directShares[0].browser).toBeLessThan(200);
-        await expect(timing).toContainText(
-          `Generated playback estimate ${Math.round(next.firstGenerated)} ms`,
-        );
+        await assertCleanComposer(next.firstGenerated);
         await noHorizontalOverflow(page);
       });
     }

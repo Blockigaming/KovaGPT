@@ -197,3 +197,41 @@ test("a recorded opening is the start of the stored, shown and spoken reply, nev
     { provider: "openai", modelId: "fixture-model" },
   );
 });
+
+test("a short voice reply starts synthesis at stop without waiting for usage or duplicating on DONE", async () => {
+  for (const opening of [undefined, { id: "starter-03", text: "In short," }]) {
+    const segments = [];
+    let source;
+    const input = new ReadableStream({
+      start(c) {
+        source = c;
+      },
+    });
+    const encode = (s) => new TextEncoder().encode(s);
+    let finished = false;
+    const reply = relayEligibleVoiceChat(input, {
+      policy,
+      identity,
+      opening,
+      emit(frame) {
+        const part = JSON.parse(frame.slice(6)).choices[0].delta;
+        if (part.kind === "voice_segment") segments.push(part.text);
+      },
+    }).then((receipt) => {
+      finished = true;
+      return receipt;
+    });
+    source.enqueue(
+      encode(delta("Blue.") + 'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n'),
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    const early = segments.slice();
+    const premature = finished;
+    source.enqueue(encode("data: [DONE]\n\n"));
+    source.close();
+    assert.ok(await reply);
+    assert.equal(premature, false);
+    assert.deepEqual(early, [opening ? "In short, Blue." : "Blue."]);
+    assert.deepEqual(segments, early);
+  }
+});

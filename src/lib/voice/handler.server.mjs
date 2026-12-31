@@ -58,11 +58,16 @@ export function createVoiceHandler({
         );
       if (!auth.emailVerified)
         return Response.json({ error: "email_verification_required" }, { status: 403 });
-      const banned = await assertNotBanned(auth);
+      // These are independent reads after authentication. Nothing is reserved
+      // or sent to ElevenLabs until all three checks have passed.
+      const [banned, feature, tier] = await Promise.all([
+        assertNotBanned(auth),
+        assertFeatureEnabled(auth, "voice"),
+        getCallerTier(auth),
+      ]);
       if (banned) return banned;
-      const feature = await assertFeatureEnabled(auth, "voice");
       if (feature) return feature;
-      const tier = await getCallerTier(auth);
+      request.signal.throwIfAborted();
       const config = voiceConfiguration(env, tier);
       if (request.method === "GET")
         return Response.json(publicVoiceConfiguration(config), {

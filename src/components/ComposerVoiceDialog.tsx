@@ -71,43 +71,8 @@ if (typeof window !== "undefined")
     // summary("direct" | "search" | "starter" | "wait") reports one question type.
     summary: (kind?: string) => latencyTracker.summary(kind),
     records: () => latencyTracker.records(),
+    currentTurn: () => latencyTracker.currentTurn(),
   };
-
-function VoiceTiming() {
-  const [line, setLine] = useState("");
-  useLayoutEffect(() => {
-    if (
-      !window.location?.search ||
-      new URLSearchParams(window.location.search).get("voiceTiming") !== "1"
-    )
-      return;
-    const update = () => {
-      const t = latencyTracker.currentTurn();
-      const metric = (label: string, n?: number) =>
-        n === undefined ? null : label + " " + Math.round(n) + " ms";
-      setLine(
-        [
-          t.speechModel && "Server model " + t.speechModel,
-          metric("Transcript", t.endpoint),
-          metric("Text", t.firstSegment),
-          metric("Audio data", t.firstAudioBytes),
-          metric("Generated playback estimate", t.firstGenerated),
-          t.endpoint === undefined &&
-            t.firstSegment !== undefined &&
-            "Speech end unavailable. Times start at transcript commit.",
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      );
-    };
-    update();
-    const id = window.setInterval(update, 250);
-    return () => window.clearInterval(id);
-  }, []);
-  return line ? (
-    <small style={{ flexBasis: "100%", minWidth: 0, overflowWrap: "anywhere" }}>{line}</small>
-  ) : null;
-}
 
 function safeLocalStorage(): Storage | null {
   try {
@@ -2094,7 +2059,6 @@ export function ComposerVoiceDialog({
                   : "Voice is unavailable right now.");
     return (
       <div id="kova-inline-voice" className="kova-inline-voice" data-phase={phase}>
-        <VoiceTiming />
         {/* One continuous glow for the whole active session: connecting, listening,
             thinking, searching and speaking. Hidden only when paused or on error. */}
         {!error && (startingVoice || phase !== "idle") && (
@@ -2105,11 +2069,7 @@ export function ComposerVoiceDialog({
             aria-hidden="true"
           />
         )}
-        <span
-          role="status"
-          aria-live="polite"
-          className={error || historyPending ? undefined : "sr-only"}
-        >
+        <span role="status" aria-live="polite" className={error ? undefined : "sr-only"}>
           {liveStatus}
         </span>
         {ready && phase === "recording" && !realtimeListening && !handsFreeListening && (

@@ -2402,12 +2402,17 @@ for (const reason of [
     await f.flush();
     const status = f.nodes().find((node) => node.props?.role === "status");
     assert.match(text(status), /Waiting for chat history before sending/);
-    assert.equal(status.props.className, undefined);
+    assert.equal(status.props.className, "sr-only");
+    assert.equal(status.props["aria-live"], "polite");
     f.voiceSubmissions[0].reject(new Error(reason));
     await f.flush();
     assert.equal(f.voiceSubmissions.length, 1);
     if (reason.endsWith("_before_send")) {
       assert.match(f.text(), /hasn’t been sent/);
+      assert.equal(
+        f.nodes().find((node) => node.props?.role === "status").props.className,
+        undefined,
+      );
       await f.click("Retry sending");
       assert.equal(f.voiceSubmissions.length, 2);
       assert.equal(f.voiceSubmissions[1].value, "Keep these words");

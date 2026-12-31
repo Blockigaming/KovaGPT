@@ -616,3 +616,27 @@ test("transcription separates access, input and connection failures without leak
     );
   }
 });
+
+test("independent Voice checks overlap but quota and generation stay behind the last check", async () => {
+  let release;
+  const block = new Promise((resolve) => {
+    release = resolve;
+  });
+  const { run, events } = handler({
+    assertNotBanned: async () => {
+      events.push("ban");
+      return block;
+    },
+    getCallerTier: async () => {
+      events.push("tier");
+      return "plus";
+    },
+  });
+  const result = run(authenticatedRequest());
+  await new Promise((resolve) => setImmediate(resolve));
+  const pending = events.slice();
+  release(new Response(null, { status: 403 }));
+  assert.equal((await result).status, 403);
+  assert.deepEqual(pending, ["auth", "ban", "feature", "tier"]);
+  assert.deepEqual(events, pending);
+});

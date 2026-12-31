@@ -83,6 +83,17 @@ export async function relayEligibleVoiceChat(
     headEvent = null;
     if (text) relay(withContent(event, text));
   };
+  const hasAnswer = () =>
+    opening
+      ? /[\p{L}\p{N}]/u.test(content.slice(opening.text.length + 1))
+      : Boolean(content.trim());
+  // A short sentence may have no trailing space. Release its signed audio
+  // segment at the model's stop event, before usage metadata and [DONE].
+  // The saved reply still needs the full, successful stream.
+  const flushAnswer = () => {
+    if (!tooLong && !nonStopFinish && hasAnswer() && !signal?.aborted)
+      emitSegments(segmenter.flush());
+  };
   if (opening && !signal?.aborted)
     relay({ choices: [{ index: 0, delta: { role: "assistant", content: opening.text + " " } }] });
   await consumeChatSse(stream, {
@@ -96,19 +107,17 @@ export async function relayEligibleVoiceChat(
         const finished = Boolean(event.choices[0].finish_reason);
         releaseHead(finished);
         if (finished) relay(withContent(event, ""));
-        return;
+      } else {
+        if (head !== null && event.choices?.[0]?.finish_reason) releaseHead(true);
+        relay(event);
       }
-      if (head !== null && event.choices?.[0]?.finish_reason) releaseHead(true);
-      relay(event);
+      if (event.choices?.[0]?.finish_reason === "stop") flushAnswer();
     },
   });
   releaseHead(true);
   // With an opening, the reply must say something after it: an empty answer, or
   // one that only repeated the opening, is not a finished reply.
-  const answered = opening
-    ? /[\p{L}\p{N}]/u.test(content.slice(opening.text.length + 1))
-    : Boolean(content.trim());
-  if (!tooLong && !nonStopFinish && answered && !signal?.aborted) emitSegments(segmenter.flush());
-  if (tooLong || nonStopFinish || !answered || signal?.aborted) return null;
+  if (tooLong || nonStopFinish || !hasAnswer() || signal?.aborted) return null;
+  flushAnswer();
   return issueVoiceModelReceipt(policy, { ...identity, content });
 }

@@ -921,8 +921,8 @@ export const Route = createFileRoute("/api/chat")({
               (clientTool === "image" || detectImageIntent(lastText));
 
             // Detect the owner account - gets highest tier with no quotas.
-            let isOwner = false;
-            if (auth) {
+            const readOwner = async () => {
+              if (!auth) return false;
               try {
                 const ownerLookup = await preflight.run(
                   "owner_lookup",
@@ -930,18 +930,23 @@ export const Route = createFileRoute("/api/chat")({
                   { required: false },
                 );
                 const email = ownerLookup?.email?.toLowerCase();
-                if (email === OWNER_EMAIL) isOwner = true;
+                return email === OWNER_EMAIL;
               } catch (error) {
                 if (error instanceof ChatPreflightError) throw error;
-                // ignore; treat as non-owner
+                return false;
               }
-            }
+            };
+            // On a spoken turn these two independent reads share the same
+            // authenticated principal. Keep quota and model access behind both.
+            const readBan = () => preflight.run("ban_check", () => assertNotBanned(auth));
+            const [isOwner, banned] = ingress.voice
+              ? await Promise.all([readOwner(), readBan()])
+              : ([await readOwner(), await readBan()] as const);
+            if (banned) return banned;
 
             // Banned-user + maintenance + tier checks for signed-in callers.
             let callerTier: "free" | "plus" | "pro" = "free";
             if (auth) {
-              const banned = await preflight.run("ban_check", () => assertNotBanned(auth));
-              if (banned) return banned;
               callerTier = isOwner
                 ? "pro"
                 : await preflight.run("plan_entitlement", () => getCallerTier(auth));
@@ -1636,6 +1641,33 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
 
+            // Chat-scoped workspace context: per-chat rules and pinned files.
+            // Read server-side from owner-scoped rows so a client cannot inject
+            // rules text or pin a file it does not own. Skipped for guests and
+            // for Temporary Chat.
+            const readWorkspace = async () => {
+              if (auth && typeof chatId === "string" && chatId && !temporary) {
+                const { buildChatWorkspaceBlock } =
+                  await import("@/lib/chat-workspace-context.server");
+                const workspace = await preflight.run(
+                  "chat_workspace",
+                  () =>
+                    buildChatWorkspaceBlock(auth.supabaseAdmin, {
+                      userId: auth.userId,
+                      chatId,
+                      temporary: Boolean(temporary),
+                    }),
+                  { required: false },
+                );
+                return workspace?.block ?? "";
+              }
+              return "";
+            };
+            // Voice can fetch chat rules alongside memory and summaries.
+            // Always await the original result before constructing the prompt.
+            const voiceWorkspace = voiceFast && !projectId ? readWorkspace() : null;
+            void voiceWorkspace?.catch(() => {});
+
             // All personalized chats receive the same owner-editable account
             // summary, without keyword retrieval or per-note truncation.
             // Non-personalized temporary chats and disabled memory never read it.
@@ -1865,26 +1897,7 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
 
-            // Chat-scoped workspace context: per-chat rules and pinned files.
-            // Read server-side from owner-scoped rows so a client cannot inject
-            // rules text or pin a file it does not own. Skipped for guests and
-            // for Temporary Chat.
-            let chatWorkspaceBlock = "";
-            if (auth && typeof chatId === "string" && chatId && !temporary) {
-              const { buildChatWorkspaceBlock } =
-                await import("@/lib/chat-workspace-context.server");
-              const workspace = await preflight.run(
-                "chat_workspace",
-                () =>
-                  buildChatWorkspaceBlock(auth.supabaseAdmin, {
-                    userId: auth.userId,
-                    chatId,
-                    temporary: Boolean(temporary),
-                  }),
-                { required: false },
-              );
-              chatWorkspaceBlock = workspace?.block ?? "";
-            }
+            const chatWorkspaceBlock = await (voiceWorkspace ?? readWorkspace());
 
             const toolInstruction =
               clientTool === "web_search"
