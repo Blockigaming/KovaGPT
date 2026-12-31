@@ -25,6 +25,7 @@ const bundled = await build({
         const entry = VISUALIZATION_CATALOG.find(item => item.id === id);
         const input = visualizationFixture(entry);
         input.title = entry.name;
+        if (offset !== "") input.interactiveTools = ["table", "export"];
         if (id === 276) {
           input.description = "A two-set Venn diagram: set A overlaps set B. The shaded overlap means membership in both sets; no area encodes a count.";
           input.data = [
@@ -348,8 +349,11 @@ if (process.env.KOVA_CATALOG_ACTIONS === "1") {
         const { errors } = await boot(page, theme, true, offset);
         let nextExport = 0;
         for (const panel of await page.locator(".gallery-case").all()) {
-          const summary = panel.locator(".kova-chart-options > summary");
-          await summary.click();
+          const toggle = panel.getByRole("button", { name: /^(Show|Hide) data table$/ });
+          await expect(toggle).toHaveAttribute("aria-expanded", "false");
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+          await expect(panel.locator(".kova-chart-data-table table")).toBeVisible();
           // Chromium throttles bursts of automatic downloads. Pace the sweep
           // while still requiring a real, nonempty CSV from every chart.
           if (page.context().browser()?.browserType().name() === "chromium") {
@@ -365,8 +369,9 @@ if (process.env.KOVA_CATALOG_ACTIONS === "1") {
           expect(download.suggestedFilename()).toMatch(/\.csv$/i);
           const bytes = await readFile((await download.path())!);
           expect(bytes.length).toBeGreaterThan(0);
-          await summary.click();
-          await expect(panel.locator(".kova-chart-options")).not.toHaveAttribute("open", "");
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "false");
+          await expect(panel.locator(".kova-chart-data-table")).toHaveCount(0);
         }
         expect(errors).toEqual([]);
       });

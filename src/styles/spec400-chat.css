@@ -2514,9 +2514,6 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   :is(button, summary, label:has(input[type="radio"]), label:has(input[type="checkbox"])) {
   border-radius: 999px;
 }
-.prose-chat .recharts-default-tooltip {
-  border-radius: 16px !important;
-}
 .prose-chat svg rect.recharts-tooltip-cursor {
   rx: 8px;
   ry: 8px;

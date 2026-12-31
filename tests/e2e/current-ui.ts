@@ -81,12 +81,12 @@ export async function revealSidebar(page: Page) {
           .first();
     // Wait for the correct opener or a restored open preference, rather than
     // clicking a transient mobile header or a not-yet-mounted desktop toolbar.
-    await expect
-      .poll(async () => {
-        const state = await sidebar.getAttribute("data-state");
-        return state === "open" || (await trigger.isVisible());
-      })
-      .toBe(true);
+    // Let Playwright follow DOM replacements as WebKit swaps the startup rail
+    // for the signed-in rail. Sample both possible outcomes in one locator.
+    const restored = page.locator('#kova-primary-navigation[data-state="open"]');
+    await expect(trigger.or(restored).filter({ visible: true }).first()).toBeVisible({
+      timeout: 15_000,
+    });
     try {
       if ((await sidebar.getAttribute("data-state")) === "closed") {
         if (useRail) {
