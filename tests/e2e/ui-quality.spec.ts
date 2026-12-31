@@ -282,9 +282,9 @@ for (const theme of ["light", "dark"] as const) {
     await expect(
       page.getByRole("button", { name: "Continue with email", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Create an account", exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create an account", exact: true })).toHaveCount(
+      0,
+    );
     await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toHaveCount(
       0,
     );
@@ -306,7 +306,14 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.locator("#public-github-status")).toContainText("unavailable on this site");
     const enterpriseSignIn = page.getByRole("link", { name: "Sign in with Enterprise SSO" });
     await expect(enterpriseSignIn).toHaveAttribute("href", "/enterprise-sso");
-    await expect(enterpriseSignIn).toHaveCSS("color", "rgb(237, 237, 237)");
+    // The account entry link follows the theme's foreground, including the phone override.
+    const expectedColor =
+      theme === "dark"
+        ? "rgb(255, 255, 255)"
+        : testInfo.project.name === "phone-390x844"
+          ? "rgb(17, 17, 17)"
+          : "rgb(13, 13, 13)";
+    await expect(enterpriseSignIn).toHaveCSS("color", expectedColor);
     await expect(page).toHaveScreenshot(`account-entry-${theme}.png`, {
       animations: "disabled",
       caret: "hide",
