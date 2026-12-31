@@ -2408,6 +2408,17 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 .prose-chat [data-interactive-type] p[aria-live="polite"] {
   margin-block: 0;
 }
+/* Cards already space their rows. Avoid stacking Markdown margins on grid gaps. */
+.prose-chat [data-interactive-type] :is(header, [role="status"]) > p,
+.prose-chat [data-interactive-type] > div.grid > p {
+  margin-block: 0;
+}
+.prose-chat [data-interactive-type] > header > p + h3 {
+  margin-block-start: 4px;
+}
+.prose-chat [data-interactive-type] :is(legend, [role="status"]) {
+  line-height: 1.5;
+}
 .prose-chat [data-interactive-type] legend {
   padding-inline: 0;
 }
@@ -2425,7 +2436,7 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 .prose-chat [data-interactive-type] label[data-study-choice] {
   align-items: flex-start;
   line-height: 1.5rem;
-  padding-block: 0.5rem;
+  padding-block: 0.625rem;
 }
 /* Outrank the shared input reset. Center on the first line, even when the answer wraps. */
 .prose-chat label[data-study-choice] > input:is([type="radio"], [type="checkbox"]) {
@@ -2448,7 +2459,7 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
 }
 @media (min-width: 640px) {
   .prose-chat [data-interactive-type] label[data-study-choice] {
-    padding-block: 0.25rem;
+    padding-block: 0.375rem;
   }
 }
 

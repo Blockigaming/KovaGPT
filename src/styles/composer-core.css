@@ -269,7 +269,40 @@
 }
 
 .kova-drawing-dialog {
-  gap: 12px;
+  gap: clamp(12px, 2vh, 16px);
+}
+.kova-drawing-dialog .kova-drawing-actions {
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (width < 640px) {
+  .kova-drawing-dialog .kova-drawing-toolbar {
+    justify-content: space-between;
+    row-gap: 8px;
+  }
+  .kova-drawing-dialog .kova-drawing-size {
+    flex: 1 0 100%;
+  }
+  .kova-drawing-dialog .kova-drawing-size input {
+    flex: 1;
+    min-width: 0;
+  }
+  .kova-drawing-dialog .kova-drawing-colors {
+    justify-content: center;
+  }
+  .kova-drawing-dialog .kova-drawing-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kova-drawing-dialog .kova-drawing-actions .kova-drawing-attach {
+    grid-column: 1 / -1;
+  }
+  .kova-drawing-dialog .kova-drawing-actions button {
+    height: auto;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 .kova-drawing-toolbar {
   display: flex;
