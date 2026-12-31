@@ -14,6 +14,7 @@ export function validateMonthlyIntroCoupon(
   coupon: Stripe.Coupon | Stripe.DeletedCoupon,
   couponId: string,
   environment: Environment,
+  options?: { now?: number; price?: Stripe.Price },
 ): Stripe.Coupon;
 export function resolvePolicyCustomer(options: {
   stripe: Stripe;

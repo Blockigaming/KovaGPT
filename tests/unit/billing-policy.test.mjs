@@ -207,7 +207,7 @@ function fixture({
   return { input, stripe, supabase, db, calls, sessions };
 }
 
-test("both monthly paid tiers retain their Price and use 50%-once, never new trial fields", async () => {
+test("both monthly paid tiers retain their Price and use one configured coupon, never new trial fields", async () => {
   for (const tier of [plan, { lookupKey: "pro_monthly", livePriceId: "price_Pro" }]) {
     const f = fixture();
     f.input.plan = tier;
@@ -218,6 +218,7 @@ test("both monthly paid tiers retain their Price and use 50%-once, never new tri
     const request = f.calls.find((call) => call.method === "checkout.create").params;
     assert.deepEqual(request.line_items, [{ price: tier.livePriceId, quantity: 1 }]);
     assert.deepEqual(request.discounts, [{ coupon: "intro50" }]);
+    assert.ok(request.discounts.length <= 1);
     assert.deepEqual(request.subscription_data, { metadata: { userId } });
     assert.equal("trial_period_days" in request.subscription_data, false);
     assert.equal("trial_end" in request.subscription_data, false);
@@ -228,24 +229,83 @@ test("both monthly paid tiers retain their Price and use 50%-once, never new tri
   }
 });
 
-test("renewal is a once-duration Stripe contract, not a local price rewrite or subscription update", () => {
-  assert.equal(validateMonthlyIntroCoupon(coupon, coupon.id, "live", now).duration, "once");
+test("one configured coupon accepts approved terms and rejects unusable or ambiguous ones", () => {
+  const priced = { ...price, currency: "usd", product: "prod_Plus" };
+  const check = (terms, target = priced) =>
+    validateMonthlyIntroCoupon({ ...coupon, ...terms }, coupon.id, "live", { now, price: target });
+  assert.equal(check({}).duration, "once");
   assert.equal(validateMonthlyIntroPrice(price, plan, "live").unit_amount, 2000);
-  for (const invalid of [
-    { duration: "forever" },
-    { duration: "repeating" },
+  const soon = Math.floor(now / 1000) + 3600;
+  for (const approved of [
     { percent_off: 100 },
-    { amount_off: 500 },
-    { applies_to: { products: ["prod_OnlyOne"] } },
-    { valid: false },
-    { redeem_by: Math.floor(now / 1000) + 365 * 24 * 60 * 60 },
+    { duration: "forever" },
+    { duration: "repeating", duration_in_months: 3 },
+    { percent_off: null, amount_off: 500, currency: "usd" },
+    { applies_to: { products: ["prod_Plus"] } },
+    { currency_options: { usd: {} } },
+    { redeem_by: soon },
     { max_redemptions: 999, times_redeemed: 1 },
-  ]) {
-    assert.throws(
-      () => validateMonthlyIntroCoupon({ ...coupon, ...invalid }, coupon.id, "live", now),
-      /coupon_invalid/u,
-    );
-  }
+  ])
+    assert.equal(check(approved).id, coupon.id, JSON.stringify(approved));
+  for (const invalid of [
+    { id: "other" },
+    { valid: false },
+    { deleted: true },
+    { livemode: false },
+    { percent_off: null },
+    { percent_off: 0 },
+    { percent_off: 101 },
+    { amount_off: 500, currency: "usd" },
+    { percent_off: null, amount_off: 500, currency: "eur" },
+    { percent_off: null, amount_off: 0, currency: "usd" },
+    { duration: "yearly" },
+    { duration: "repeating" },
+    { duration: "repeating", duration_in_months: 0 },
+    { applies_to: { products: ["prod_Other"] } },
+    { applies_to: { products: ["prod_Plus", "prod_Other"] } },
+    { currency_options: { eur: {} } },
+    { redeem_by: Math.floor(now / 1000) },
+    { max_redemptions: 5, times_redeemed: 5 },
+  ])
+    assert.throws(() => check(invalid), /coupon_invalid/u, JSON.stringify(invalid));
+});
+
+test("checkout checks the coupon against the selected plan before any claim or session", async () => {
+  const f = fixture();
+  const requested = [];
+  f.stripe.coupons.retrieve = async (id, params) => {
+    requested.push([id, params]);
+    return { ...coupon, applies_to: { products: ["prod_Other"] } };
+  };
+  await assert.rejects(createMonthlyIntroCheckout(f.input), /coupon_invalid/u);
+  assert.deepEqual(requested, [["intro50", { expand: ["applies_to", "currency_options"] }]]);
+  assert.equal(
+    f.db.calls.some((call) => call.name === "kova_policy_claim_checkout"),
+    false,
+  );
+  assert.equal(f.sessions.size, 0);
+});
+
+test("an account without the introduction resumes its open checkout instead of replacing it", async () => {
+  const f = fixture({ redeemed: true });
+  const first = await createMonthlyIntroCheckout(f.input);
+  const second = await createMonthlyIntroCheckout(f.input);
+  assert.equal(second.id, first.id);
+  assert.equal(f.calls.filter((call) => call.method === "checkout.create").length, 1);
+  assert.equal(f.calls.filter((call) => call.method === "checkout.expire").length, 0);
+});
+
+test("changing the configured coupon expires the unpaid checkout before creating another", async () => {
+  const f = fixture();
+  await createMonthlyIntroCheckout(f.input);
+  f.stripe.coupons.retrieve = async () => ({ ...coupon, id: "spring25", percent_off: 25 });
+  await createMonthlyIntroCheckout({ ...f.input, couponId: "spring25" });
+  const created = f.calls.filter((call) => call.method === "checkout.create");
+  assert.deepEqual(
+    created.map((call) => call.params.discounts),
+    [[{ coupon: "intro50" }], [{ coupon: "spring25" }]],
+  );
+  assert.equal(f.calls.filter((call) => call.method === "checkout.expire").length, 1);
 });
 
 test("yearly, quarterly, inactive, wrong environment and zero-valued prices fail closed", () => {
