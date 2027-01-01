@@ -60,7 +60,7 @@ export const searchConnectedAccount = createServerFn({ method: "POST" })
       return { error: "Choose the Salesforce record type to search." };
     try {
       const binding = await getConnectedToolContext(context.userId);
-      return await runConnectionAccountSearch(
+      const result = await runConnectionAccountSearch(
         context.userId,
         flow.tool,
         {
@@ -70,6 +70,8 @@ export const searchConnectedAccount = createServerFn({ method: "POST" })
         },
         binding,
       );
+      if (!("results" in result)) throw new Error("invalid_connection_search_result");
+      return result;
     } catch (error) {
       const code = error instanceof Error ? error.message : "";
       const message = providerReadErrors.get(code);

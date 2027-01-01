@@ -103,10 +103,13 @@ const allOptOut =
 const validIds = new Set([...Object.keys(labels)]);
 
 export function chatToolConnector(name) {
-  if (/^gmail_(?:search|read_message|create_draft|send)$/u.test(name)) return "gmail";
-  if (/^calendar_(?:list_events|create_event)$/u.test(name)) return "google-calendar";
+  if (/^gmail_(?:search|read_message|create_draft|send|set_read_status)$/u.test(name))
+    return "gmail";
+  if (/^calendar_(?:list_events|create_event|rename_event|reschedule_event)$/u.test(name))
+    return "google-calendar";
   if (/^drive_(?:search|read_file)$/u.test(name)) return "google-drive";
   if (name === "github_read") return "github";
+  if (name === "outlook_read_message") return "outlook";
   const entry = Object.entries(CONNECTION_FLOWS).find(([, flow]) => flow.tool === name);
   return entry ? canonical(entry[0]) : null;
 }

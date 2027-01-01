@@ -111,6 +111,32 @@ test("source opt-outs override former selection and do not affect separately req
   assert.deepEqual(intent("Don't check my calendar; read my Gmail inbox").connectorIds, ["gmail"]);
 });
 
+test("mail and calendar actions stay scoped to the requested service", () => {
+  const google = [
+    "gmail_set_read_status",
+    "calendar_rename_event",
+    "calendar_reschedule_event",
+  ].map(googleTool);
+  const names = (text, connected = null) =>
+    scopeChatConnectionTools(intent(text), { tools: google }, connected).tools.map(
+      (tool) => tool.function.name,
+    );
+  assert.deepEqual(names("Mark that email in my Gmail as read"), ["gmail_set_read_status"]);
+  assert.deepEqual(names("Move my Google Calendar meeting"), [
+    "calendar_rename_event",
+    "calendar_reschedule_event",
+  ]);
+  const accounts = [account("outlook-a")];
+  const search = connectedTool("outlook", accounts);
+  const read = { ...search, function: { ...search.function, name: "outlook_read_message" } };
+  const outlook = { accounts, tools: [read, search] };
+  assert.deepEqual(names("Read my Outlook email", outlook), [
+    "outlook_read_message",
+    CONNECTION_FLOWS.outlook.tool,
+  ]);
+  assert.deepEqual(names("Read my Notion page", outlook), []);
+});
+
 test("generic mail asks which eligible provider before exposing either tool", () => {
   const accounts = [account("outlook-a")];
   const scoped = scopeChatConnectionTools(

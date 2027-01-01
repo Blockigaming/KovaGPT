@@ -47,6 +47,12 @@ const mocks = {
   ],
   "@/lib/account-identity.server.mjs": ["readAccountIdentity"],
   "@/integrations/connected-tools.server": ["getConnectedToolContext", "runConnectedTool"],
+  "@/integrations/sensitive-chat-reads.server": [
+    "readSensitiveChatSnapshot",
+    "sensitiveChatConfigured",
+    "sensitiveChatProvider",
+    "sensitiveChatTool",
+  ],
   "@/lib/google-tools.server": [
     "getGoogleToolContext",
     "TOOL_ACTIVITY",
@@ -197,6 +203,16 @@ function fixture({
       enforceQuota: noop,
     },
     "@/lib/account-identity.server.mjs": { readAccountIdentity: async () => null },
+    "@/integrations/sensitive-chat-reads.server": {
+      sensitiveChatProvider: (text) => (text.startsWith("/finances ") ? "finances" : undefined),
+      sensitiveChatConfigured: () => false,
+      sensitiveChatTool: () => {
+        throw Error("Unexpected sensitive connector tool");
+      },
+      readSensitiveChatSnapshot: () => {
+        throw Error("Unexpected sensitive connector read");
+      },
+    },
     "@/integrations/connected-tools.server": {
       getConnectedToolContext: noop,
       runConnectedTool: () => {
@@ -831,6 +847,14 @@ test("chat completion waits for the previous generation reservation to settle", 
 test("session rejection stops the application before usage/provider work", async () => {
   const f = fixture({ denied: true });
   assert.equal((await f.post()).status, 401);
+  assert.deepEqual(f.calls, ["session"]);
+});
+
+test("a bank-data command outside a Temporary Chat stops before any read, usage or provider work", async () => {
+  const f = fixture({ prompt: "/finances What did I spend?" });
+  const response = await f.post();
+  assert.equal(response.status, 403);
+  assert.match((await response.json()).error, /signed-in Temporary Chat/);
   assert.deepEqual(f.calls, ["session"]);
 });
 

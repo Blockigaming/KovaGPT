@@ -5,7 +5,7 @@ import ts from "typescript";
 
 const source = readFileSync("src/routes/api/chat.ts", "utf8");
 const start = source.indexOf("            const selectedHostedTool =");
-const end = source.indexOf("            // Detect image-generation intent", start);
+const end = source.indexOf("            // Health and bank data are read only", start);
 assert.ok(start > 0 && end > start);
 // Execute the exact production early-return block. Parsing and authentication
 // precede it; quota, model routing, provider calls and files are never real here.
@@ -117,6 +117,7 @@ test("explicit analysis keeps image-intent heuristics and automatic web search f
     "clientTool",
     "detectImageIntent",
     "scheduleRequest",
+    "sensitiveProvider",
     `${source.slice(imageStart, imageEnd)} return isImageRequest;`,
   );
   let imageDetections = 0;
@@ -148,8 +149,12 @@ test("explicit analysis keeps image-intent heuristics and automatic web search f
     ),
     false,
   );
+  assert.equal(
+    imageSelection(false, false, "Create an image", {}, undefined, () => true, null, "oura"),
+    false,
+  );
   assert.match(
     source,
-    /if \(\s*!scheduleRequest &&\s*!explicitHostedTool &&\s*!lockdownBlocksNetwork &&/,
+    /if \(\s*!sensitiveProvider &&\s*!scheduleRequest &&\s*!explicitHostedTool &&\s*!lockdownBlocksNetwork &&/,
   );
 });

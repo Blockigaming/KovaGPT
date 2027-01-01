@@ -47,6 +47,12 @@ import {
 } from "@/lib/google-tools.server";
 import { getConnectedToolContext, runConnectedTool } from "@/integrations/connected-tools.server";
 import {
+  readSensitiveChatSnapshot,
+  sensitiveChatConfigured,
+  sensitiveChatProvider,
+  sensitiveChatTool,
+} from "@/integrations/sensitive-chat-reads.server";
+import {
   chatCompletions,
   getAiProviderConfig,
   imageGenerations,
@@ -883,6 +889,33 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
 
+            // Health and bank data are read only for an explicit command in a
+            // signed-in Temporary Chat, with no other tool, file, app or website
+            // in the same turn. Reject before any search or provider request.
+            const sensitiveProvider = sensitiveChatProvider(lastText);
+            if (
+              sensitiveProvider &&
+              (!auth ||
+                !temporary ||
+                capture ||
+                clientTool ||
+                explicitHostedTool ||
+                connectorId ||
+                ingress.kova ||
+                ingress.skill ||
+                currentAttachments.length > 0 ||
+                requestsChatBrowser(lastText) ||
+                !sensitiveChatConfigured(sensitiveProvider))
+            ) {
+              return Response.json(
+                {
+                  error:
+                    "Linked data access requires an enabled connector in a signed-in Temporary Chat without attachments.",
+                },
+                { status: 403, headers: { "Cache-Control": "no-store" } },
+              );
+            }
+
             // Detect image-generation intent on the latest user message
             const scheduleRequest =
               auth?.emailVerified &&
@@ -903,6 +936,7 @@ export const Route = createFileRoute("/api/chat")({
               !explicitHostedTool &&
               requestsChatBrowser(lastText);
             let isImageRequest =
+              !sensitiveProvider &&
               !scheduleRequest &&
               !explicitBrowser &&
               !explicitHostedTool &&
@@ -1482,6 +1516,7 @@ export const Route = createFileRoute("/api/chat")({
                 }
               | undefined;
             if (
+              !sensitiveProvider &&
               !scheduleRequest &&
               !explicitHostedTool &&
               !lockdownBlocksNetwork &&
@@ -2015,7 +2050,9 @@ export const Route = createFileRoute("/api/chat")({
                     { function: { name: CONNECTION_FLOWS[id]?.tool ?? "github_read" } },
                   ]).length > 0),
             );
+            const sensitiveTool = sensitiveProvider ? sensitiveChatTool(sensitiveProvider) : null;
             const googleContext =
+              !sensitiveTool &&
               !scheduleRequest &&
               !explicitBrowser &&
               !selectedHostedTool &&
@@ -2036,6 +2073,7 @@ export const Route = createFileRoute("/api/chat")({
                   )) ?? null)
                 : null;
             let connectedContext =
+              !sensitiveTool &&
               !scheduleRequest &&
               !explicitBrowser &&
               !selectedHostedTool &&
@@ -2081,7 +2119,9 @@ export const Route = createFileRoute("/api/chat")({
             connectedContext = scopedConnections.connectedContext;
             const availableTools = scheduleRequest
               ? [chatScheduledTaskTool]
-              : scopedConnections.tools;
+              : sensitiveTool
+                ? [sensitiveTool]
+                : scopedConnections.tools;
             const googleBinding = googleContext?.binding ?? undefined;
             let enableTools = availableTools.length > 0;
 
@@ -2432,6 +2472,7 @@ export const Route = createFileRoute("/api/chat")({
               );
             }
 
+            let sensitiveRead: ReturnType<typeof readSensitiveChatSnapshot> | undefined;
             // Reserve the model allowance before Kova visits the site. The manual
             // browser endpoint uses the separate Browserbase time reservation.
             let browserActivity: ReturnType<typeof createToolActivityEvent> | undefined;
@@ -2912,8 +2953,13 @@ export const Route = createFileRoute("/api/chat")({
                       };
                     }
                     const connectedLabel =
+                      (sensitiveTool?.function.name === tc.function.name
+                        ? { oura: "Oura", finances: "Finances" }[sensitiveProvider!]
+                        : undefined) ??
+                      (tc.function.name === "outlook_read_message" ? "Outlook" : undefined) ??
                       Object.values(CONNECTION_FLOWS).find((flow) => flow.tool === tc.function.name)
-                        ?.label ?? (tc.function.name.startsWith("github_") ? "GitHub" : undefined);
+                        ?.label ??
+                      (tc.function.name.startsWith("github_") ? "GitHub" : undefined);
                     const publicToolName = connectedLabel ?? tc.function.name.replaceAll("_", " ");
                     const activityId = `tool-${hop}-${toolIndex}`;
                     if (WRITE_TOOL_NAMES.has(tc.function.name)) {
@@ -2980,21 +3026,27 @@ export const Route = createFileRoute("/api/chat")({
                       status: "running",
                     });
                     try {
-                      const out = connectedContext?.tools.some(
-                        (tool) => tool.function.name === tc.function.name,
-                      )
-                        ? await runConnectedTool(
-                            auth!.userId,
-                            tc.function.name,
-                            parsedArgs,
-                            connectedContext,
-                          )
-                        : await runGoogleTool(
-                            auth!.userId,
-                            tc.function.name,
-                            parsedArgs,
-                            googleBinding,
-                          );
+                      const out =
+                        sensitiveProvider && sensitiveTool?.function.name === tc.function.name
+                          ? await (sensitiveRead ??= readSensitiveChatSnapshot(
+                              auth!,
+                              sensitiveProvider,
+                            ))
+                          : connectedContext?.tools.some(
+                                (tool) => tool.function.name === tc.function.name,
+                              )
+                            ? await runConnectedTool(
+                                auth!.userId,
+                                tc.function.name,
+                                parsedArgs,
+                                connectedContext,
+                              )
+                            : await runGoogleTool(
+                                auth!.userId,
+                                tc.function.name,
+                                parsedArgs,
+                                googleBinding,
+                              );
                       const failed = Boolean(out && typeof out === "object" && "error" in out);
                       const activity = {
                         activity_id: activityId,
