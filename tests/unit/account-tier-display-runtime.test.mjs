@@ -72,3 +72,19 @@ test("sidebar shows real email and a neutral placeholder rather than invented in
   assert.match(source, /tierStatus === "ready"/);
   assert.doesNotMatch(source, /displayName.charAt|email\?\.split/);
 });
+
+test("returning online checks the plan again without a tab switch", async () => {
+  const f = fixture();
+  f.requests[0].reject(new Error("offline"));
+  await settle();
+  assert.equal(f.render().status, "unavailable");
+  f.window.dispatchEvent(new Event("online"));
+  await settle();
+  f.requests[1].resolve({ ownerId: "owner-a", tier: "plus" });
+  await settle();
+  assert.equal(f.render().tier, "plus");
+  f.h.unmount();
+  f.window.dispatchEvent(new Event("online"));
+  await settle();
+  assert.equal(f.requests.length, 2);
+});
