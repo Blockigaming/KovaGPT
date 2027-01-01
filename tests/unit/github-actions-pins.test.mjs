@@ -49,6 +49,24 @@ const approvedActions = new Map([
       runtime: "node24",
     },
   ],
+  [
+    "docker/setup-buildx-action",
+    {
+      release: "v4.4.1",
+      sha: "f87e5991a6d7451dcb8d9637bfbc97413f497069",
+      major: "v4",
+      runtime: "node24",
+    },
+  ],
+  [
+    "docker/build-push-action",
+    {
+      release: "v7.4.0",
+      sha: "c3c9e263c25d99ce0380d002d59b67737d91b0dc",
+      major: "v7",
+      runtime: "node24",
+    },
+  ],
 ]);
 
 const actionReference = /^\s*(?:-\s*)?uses:\s+([^@\s]+)@([^\s#]+)(?:\s+#\s+(v\d+))?\s*$/u;

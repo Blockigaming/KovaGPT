@@ -164,9 +164,6 @@
       box-shadow 150ms;
   }
 
-  [data-public-shell]:has(.kova-service-status)
-    .kova-public-header
-    :is(a:not(.kova-public-launch), button:not(:disabled)):hover,
   .kova-service-status .kova-status-link:hover,
   .kova-service-status .kova-status-action:not(.kova-status-primary):hover {
     background: var(--muted);

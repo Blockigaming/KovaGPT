@@ -2670,11 +2670,14 @@ export function ChatInput({
                 type="button"
                 className="spec400-selected-tool min-w-0"
                 disabled={isStreaming}
-                // Keep the keyboard layout stable until the click removes the chip.
                 onPointerDown={(event) => {
-                  if (event.button === 0 && ref.current && document.activeElement === ref.current) {
+                  // Blurring the draft can move this button before the click lands.
+                  if (
+                    event.button === 0 &&
+                    (document.activeElement === ref.current ||
+                      document.documentElement.hasAttribute("data-kova-keyboard"))
+                  )
                     event.preventDefault();
-                  }
                 }}
                 onClick={() => onProjectContext?.(null)}
                 aria-label={`Remove project ${projectContext.name}`}
