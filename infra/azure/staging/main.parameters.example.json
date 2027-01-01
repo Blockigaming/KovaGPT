@@ -60,7 +60,7 @@
       "value": 0
     },
     "maxReplicas": {
-      "value": 2
+      "value": 1
     },
     "logRetentionDays": {
       "value": 30
