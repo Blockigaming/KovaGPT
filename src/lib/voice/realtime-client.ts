@@ -4,7 +4,8 @@ import { createVoiceSilenceGate } from "./speech-pause.mjs";
 const REALTIME_URL = "wss://api.elevenlabs.io/v1/speech-to-text/realtime";
 
 const PCM_BYTES_PER_MS = (16_000 * 2) / 1_000;
-const MAX_PENDING_BYTES = 8_000 * PCM_BYTES_PER_MS;
+const MAX_PENDING_MS = 8_000;
+const MAX_PENDING_BYTES = MAX_PENDING_MS * PCM_BYTES_PER_MS;
 const MAX_RECORDED_MS = 59_000;
 const AUDIO_START_TIMEOUT_MS = 5_000;
 
@@ -72,18 +73,108 @@ export function prepareVoiceCapture() {
     const context = new AudioContext();
     audio = context;
     void context.resume().catch(() => undefined);
+    let loaded = false;
     const ready = context.audioWorklet.addModule("/worklets/voice-pcm.js").then(
-      () => true,
+      () => {
+        loaded = true;
+        return true;
+      },
       () => false,
     );
     return {
       context,
       ready,
+      get loaded() {
+        return loaded;
+      },
       dispose: () => void context.close().catch(() => undefined),
     };
   } catch {
     void audio?.close().catch(() => undefined);
     return undefined;
+  }
+}
+
+// If a cold worklet download outlasts microphone permission, take the new
+// samples from a rolling time-domain window until the processor can attach.
+// No output is connected: microphone audio must never play over the speakers.
+async function captureWhileLoading(
+  audio: AudioContext,
+  source: MediaStreamAudioSourceNode,
+  microphone: MediaStreamTrack,
+  ready: Promise<boolean>,
+  signal: AbortSignal,
+) {
+  const analyser = audio.createAnalyser();
+  analyser.fftSize = 32768;
+  const samples = new Float32Array(analyser.fftSize);
+  const prefix: Float32Array[] = [];
+  const sampleClock = () => Math.round(audio.currentTime * audio.sampleRate);
+  let previous = sampleClock();
+  const start = previous;
+  const startedAt = performance.now();
+  signal.throwIfAborted();
+  source.connect(analyser);
+  const read = () => {
+    const now = sampleClock();
+    const count = now - previous;
+    previous = now;
+    if (
+      count > samples.length ||
+      now - start > (audio.sampleRate * MAX_PENDING_MS) / 1000 ||
+      performance.now() - startedAt > MAX_PENDING_MS
+    )
+      throw new VoiceStartupRejected(
+        "Voice took too long to connect. Please repeat your question.",
+      );
+    if (!microphone.enabled) {
+      prefix.length = 0;
+      return;
+    }
+    if (count <= 0) return;
+    analyser.getFloatTimeDomainData(samples);
+    prefix.push(samples.slice(-count));
+  };
+  // A stalled module must not leave the analyser attached after Stop or
+  // retain audio beyond the same limit as the transport's pending queue.
+  let fail!: (error: unknown) => void;
+  const failed = new Promise<never>((_, reject) => {
+    fail = reject;
+  });
+  const cancel = () => {
+    prefix.length = 0;
+    stop();
+    fail(signal.reason);
+  };
+  // Poll well before the previous samples roll out, including 96/192 kHz inputs.
+  const timer = setInterval(
+    () => {
+      try {
+        read();
+      } catch (error) {
+        fail(error);
+      }
+    },
+    (samples.length * 250) / audio.sampleRate,
+  );
+  const stop = () => {
+    clearInterval(timer);
+    signal.removeEventListener("abort", cancel);
+    try {
+      source.disconnect(analyser);
+    } catch {
+      // Closing the context on abort can already have disconnected its graph.
+    }
+  };
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    const loaded = await Promise.race([ready, failed]);
+    signal.throwIfAborted();
+    if (!loaded) throw new Error("This browser could not load live audio.");
+    read();
+    return prefix;
+  } finally {
+    if (!signal.aborted) stop();
   }
 }
 
@@ -154,17 +245,30 @@ export async function listenForVoiceTurn({
     let receive: ((data: ArrayBuffer, level: number) => void) | undefined;
     let overflow = false;
     const beginCapture = async () => {
-      if (!(await ready)) throw new Error("This browser could not load live audio.");
+      const prefix = processor?.loaded
+        ? []
+        : await captureWhileLoading(audio, source, microphone, ready, signal);
       signal.throwIfAborted();
       if (closed) return;
+      const prefixEnd = performance.now();
+      let prefixMs =
+        (prefix.reduce((sum, samples) => sum + samples.length, 0) * 1000) / audio.sampleRate;
       const node = new AudioWorkletNode(audio, "kova-voice-pcm", {
-        processorOptions: { inputRate: audio.sampleRate, frameMs: 40 },
+        processorOptions: { inputRate: audio.sampleRate, frameMs: 40, prefix },
       });
       capture = node;
 
       node.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
-        if (signal.aborted || !microphone.enabled || closed || !data.byteLength || overflow) return;
-
+        if (signal.aborted || closed || !data.byteLength || overflow) return;
+        // The prefix can arrive in a burst. Its timestamps belong to the input
+        // timeline, including the last frame that straddles the live handoff.
+        const now = performance.now();
+        const frameEnd =
+          prefixMs > 0
+            ? Math.min(now, prefixEnd - prefixMs + data.byteLength / PCM_BYTES_PER_MS)
+            : now;
+        prefixMs = Math.max(0, prefixMs - data.byteLength / PCM_BYTES_PER_MS);
+        if (!microphone.enabled) return;
         const pcm = new Int16Array(data);
         let energy = 0;
         let block = 0;
@@ -183,7 +287,7 @@ export async function listenForVoiceTurn({
         // A chunk arrives when it ends, so count back from arrival to the
         // last loud block; timing from arrival would flatter every answer.
         if (lastLoudEnd >= 0)
-          lastSpeechAt = performance.now() - ((pcm.length - lastLoudEnd) / 16_000) * 1000;
+          lastSpeechAt = frameEnd - ((pcm.length - lastLoudEnd) / 16_000) * 1000;
         onLevel?.(level);
         if (receive) return receive(data, level);
         // At most eight seconds of 16-bit mono audio. Never send a clipped

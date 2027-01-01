@@ -80,6 +80,7 @@ async function installVoice(
     switchVoice?: boolean;
     truncatedTurbo?: boolean;
     holdFirstToken?: Promise<void>;
+    holdFirstProcessor?: boolean;
   } = {},
 ) {
   const modelId =
@@ -103,7 +104,12 @@ async function installVoice(
   const starterLoads: string[] = [];
 
   // A controllable microphone: silence until the test "speaks".
-  await page.addInitScript(() => {
+  await page.addInitScript((holdFirstProcessor: boolean) => {
+    let releaseProcessor!: () => void;
+    let processorWaiting = false;
+    const processorGate = new Promise<void>((resolve) => {
+      releaseProcessor = resolve;
+    });
     const state: { context?: AudioContext; gain?: GainNode } = {};
     // Every AudioContext the page makes, so a failed run can show which one
     // never started.
@@ -117,6 +123,19 @@ async function installVoice(
       constructor(options?: AudioContextOptions) {
         super(options);
         contexts.push(this);
+        // AudioWorklet module loads bypass page.route in some browsers.
+        // Delay only the real microphone module. The browser still loads and
+        // executes the shipped worklet when this question has finished.
+        if (holdFirstProcessor && this.audioWorklet) {
+          const load = this.audioWorklet.addModule.bind(this.audioWorklet);
+          this.audioWorklet.addModule = async (url, options) => {
+            if (String(url).includes("/worklets/voice-pcm.js") && !processorWaiting) {
+              processorWaiting = true;
+              await processorGate;
+            }
+            return load(url, options);
+          };
+        }
         note(`context ${contexts.length} ${this.sampleRate} ${this.state}`);
         this.addEventListener("statechange", () =>
           note(`context ${contexts.indexOf(this) + 1} ${this.state}`),
@@ -169,6 +188,27 @@ async function installVoice(
         }),
         state: () =>
           state.context ? `${state.context.sampleRate} ${state.context.state}` : "none",
+        // Cold virtual devices can report "running" before the render clock
+        // advances. Schedule the full test question on the microphone clock.
+        // The token stays blocked throughout, even on the slowest device.
+        async firstQuestion() {
+          if (holdFirstProcessor && !processorWaiting)
+            throw new Error("Missing delayed audio processor");
+          const { gain } = ensure();
+          const inputs = localGains.length ? localGains : [gain];
+          const ends = inputs.map((input) => {
+            const start = input.context.currentTime;
+            input.gain.setValueAtTime(0.5, start);
+            input.gain.setValueAtTime(0, start + 0.48);
+            return { clock: input.context, end: start + 0.72 };
+          });
+          const deadline = performance.now() + 5000;
+          while (ends.some(({ clock, end }) => clock.currentTime < end)) {
+            if (performance.now() >= deadline) throw new Error("The test microphone clock stalled");
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+          releaseProcessor();
+        },
         speak(level: number) {
           const { gain, context } = ensure();
           gain.gain.setValueAtTime(level, context.currentTime);
@@ -232,7 +272,7 @@ async function installVoice(
         value: fakeGetUserMedia,
       });
     }
-  });
+  }, options.holdFirstProcessor === true);
 
   // When each chat and speech request was sent and answered, on the page's own
   // clock. The simulated services answer at once, but how fast the browser's
@@ -756,57 +796,57 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByTestId("voice-button")).toHaveAttribute("aria-label", "Voice");
     });
 
-    test("the first question survives a delayed token and is answered exactly once", async ({
-      page,
-    }) => {
-      await fixture(page, theme);
-      let release!: () => void;
-      const holdFirstToken = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      const voice = await installVoice(page, { holdFirstToken });
-      await page.goto("/");
-      await waitForKovaHydration(page);
-      voice.reply({ text: "Forty two." });
-      await page.getByTestId("voice-button").click();
-      try {
-        await expect.poll(() => voice.startup.tokenRequests, { timeout: 15_000 }).toBe(1);
-        // Finish speaking entirely before the token or provider session exists.
-        await page.evaluate(async () => {
-          const mic = (
-            window as unknown as {
-              __kovaTestMic: { speak(level: number): void };
-            }
-          ).__kovaTestMic;
-          mic.speak(0.5);
-          await new Promise((resolve) => setTimeout(resolve, 480));
-          mic.speak(0);
-          await new Promise((resolve) => setTimeout(resolve, 240));
+    for (const holdFirstProcessor of [false, true]) {
+      const delay = holdFirstProcessor ? "a delayed token and audio processor" : "a delayed token";
+      test(`the first question survives ${delay} and is answered exactly once`, async ({
+        page,
+      }) => {
+        await fixture(page, theme);
+        let release!: () => void;
+        const holdFirstToken = new Promise<void>((resolve) => {
+          release = resolve;
         });
-        expect(voice.sockets).toHaveLength(0);
-        expect(voice.chats).toHaveLength(0);
-      } finally {
-        release();
-      }
-      await expect
-        .poll(() => voice.startup.silentAfterSpeech, { timeout: 15_000 })
-        .toBeGreaterThanOrEqual(2);
-      expect(voice.startup.invalidFrames).toBe(0);
-      expect(voice.startup.loudFrames).toBeGreaterThanOrEqual(6);
-      expect(voice.sockets).toHaveLength(1);
-      const text = "What is six times seven?";
-      voice.sockets[0].ws.send(JSON.stringify({ message_type: "committed_transcript", text }));
-      await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
-      await expect(voice.status).toHaveText("Listening…");
-      expect(voice.chats).toHaveLength(1);
-      expect(voice.chats[0].text).toContain(text);
-      expect(voice.speech).toHaveLength(1);
-      expect(voice.speech[0].body).toMatchObject({ mode: "live-segment", text: "Forty two." });
-      const records = await voice.latency();
-      const turn = Object.assign({}, ...records);
-      expect(turn.endpoint).toBeGreaterThan(0);
-      expect(turn.firstGenerated).toBeGreaterThanOrEqual(turn.endpoint);
-    });
+        const voice = await installVoice(page, { holdFirstToken, holdFirstProcessor });
+        await page.goto("/");
+        await waitForKovaHydration(page);
+        voice.reply({ text: "Forty two." });
+        await page.getByTestId("voice-button").click();
+        try {
+          await expect.poll(() => voice.startup.tokenRequests, { timeout: 15_000 }).toBe(1);
+          // Finish speaking entirely before the token or provider session exists.
+          await page.evaluate(async () => {
+            const mic = (
+              window as unknown as {
+                __kovaTestMic: { firstQuestion(): Promise<void> };
+              }
+            ).__kovaTestMic;
+            await mic.firstQuestion();
+          });
+          expect(voice.sockets).toHaveLength(0);
+          expect(voice.chats).toHaveLength(0);
+        } finally {
+          release();
+        }
+        await expect
+          .poll(() => voice.startup.silentAfterSpeech, { timeout: 15_000 })
+          .toBeGreaterThanOrEqual(2);
+        expect(voice.startup.invalidFrames).toBe(0);
+        expect(voice.startup.loudFrames).toBeGreaterThanOrEqual(6);
+        expect(voice.sockets).toHaveLength(1);
+        const text = "What is six times seven?";
+        voice.sockets[0].ws.send(JSON.stringify({ message_type: "committed_transcript", text }));
+        await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
+        await expect(voice.status).toHaveText("Listening…");
+        expect(voice.chats).toHaveLength(1);
+        expect(voice.chats[0].text).toContain(text);
+        expect(voice.speech).toHaveLength(1);
+        expect(voice.speech[0].body).toMatchObject({ mode: "live-segment", text: "Forty two." });
+        const records = await voice.latency();
+        const turn = Object.assign({}, ...records);
+        expect(turn.endpoint).toBeGreaterThan(0);
+        expect(turn.firstGenerated).toBeGreaterThanOrEqual(turn.endpoint);
+      });
+    }
 
     test("simple questions are answered directly with no filler, and it listens again", async ({
       page,

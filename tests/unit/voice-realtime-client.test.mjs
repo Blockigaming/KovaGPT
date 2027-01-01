@@ -10,7 +10,7 @@ const source = ts.transpileModule(readFileSync("src/lib/voice/realtime-client.ts
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 
-function load({ deviceRate = null, audioNeverStarts = false } = {}) {
+function load({ deviceRate = null, audioNeverStarts = false, cold = false } = {}) {
   const sockets = [];
   const contexts = [];
   let clock = 1000;
@@ -35,6 +35,10 @@ function load({ deviceRate = null, audioNeverStarts = false } = {}) {
     }
   }
   const nodes = [];
+  const moduleLoad = Promise.withResolvers();
+  const intervals = new Set();
+  const analysers = [];
+  let audioMs = 0;
   let microphoneRequests = 0;
   const track = {
     enabled: true,
@@ -56,7 +60,13 @@ function load({ deviceRate = null, audioNeverStarts = false } = {}) {
     Promise,
     Error,
     Int16Array,
+    Float32Array,
     Uint8Array,
+    setInterval(callback) {
+      intervals.add(callback);
+      return callback;
+    },
+    clearInterval: (callback) => intervals.delete(callback),
     JSON,
     Math,
     String,
@@ -91,7 +101,7 @@ function load({ deviceRate = null, audioNeverStarts = false } = {}) {
         this.sampleRate = options?.sampleRate ?? deviceRate ?? 48000;
         this.destination = {};
         this.closed = false;
-        this.audioWorklet = { addModule: async () => undefined };
+        this.audioWorklet = { addModule: () => (cold ? moduleLoad.promise : Promise.resolve()) };
         contexts.push(this);
       }
       resume() {
@@ -101,10 +111,33 @@ function load({ deviceRate = null, audioNeverStarts = false } = {}) {
         this.closed = true;
         return Promise.resolve();
       }
+      get currentTime() {
+        return audioMs / 1000;
+      }
+      createAnalyser() {
+        const analyser = {
+          disconnected: false,
+          getFloatTimeDomainData: (samples) => {
+            const end = Math.round(this.sampleRate * this.currentTime);
+            for (let i = 0; i < samples.length; i++) {
+              const t = (end - samples.length + i) / this.sampleRate;
+              // A short "word" immediately on permission, then silence.
+              samples[i] = t >= 0 && t < 0.34 ? 0.5 * Math.sin(2 * Math.PI * 220 * t) : 0;
+            }
+          },
+        };
+        analysers.push(analyser);
+        return analyser;
+      }
       createMediaStreamSource() {
         if (deviceRate && this.sampleRate !== deviceRate)
           throw new Error("Connecting AudioNodes from AudioContexts with different sample-rate");
-        return { connect: (next) => next };
+        return {
+          connect: (next) => next,
+          disconnect: (node) => {
+            node.disconnected = true;
+          },
+        };
       }
     },
   };
@@ -118,6 +151,14 @@ function load({ deviceRate = null, audioNeverStarts = false } = {}) {
     nodes,
     contexts,
     tick: (ms) => (clock += ms),
+    advanceAudio(ms) {
+      audioMs += ms;
+      clock += ms;
+      for (const callback of intervals) callback();
+    },
+    loadProcessor: moduleLoad.resolve,
+    intervals,
+    analysers,
   };
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -400,6 +441,7 @@ test("preparing the processor avoids a cold microphone start without opening the
   const turn = r.listen(options({ prepared }));
   await settle();
   assert.equal(r.contexts.length, 1, "the prepared audio context is reused");
+  assert.equal(r.analysers.length, 0, "a warm start connects directly to the worklet");
   assert.equal(r.microphoneRequests(), 1);
   frame(r, 8100);
   r.sockets[0].emit({ message_type: "session_started" });
@@ -537,4 +579,122 @@ test("an explicit model rejection can negotiate once, with no third path after a
   await assert.rejects(turn, { name: "VoiceStartupRejected" });
   assert.equal(r.sockets.length, 2);
   assert.ok(r.sockets.every((socket) => socket.sent.length === 0));
+});
+
+test("a cold worklet preserves the entire first sound and its original end time", async () => {
+  for (const ms of [500, 900]) {
+    const r = load({ cold: true, deviceRate: 48000 });
+    const timings = [];
+    const turn = r.listen(options({ onCommitted: (t) => timings.push(t) }));
+    await settle();
+    assert.equal(r.intervals.size, 1);
+    assert.equal(r.nodes.length, 0);
+    for (let elapsed = 0; elapsed < ms; elapsed += 100) r.advanceAudio(100);
+    r.loadProcessor();
+    await settle();
+    assert.equal(r.intervals.size, 0);
+    assert.ok(r.analysers[0].disconnected);
+    assert.equal(r.microphoneRequests(), 1);
+    const node = r.nodes[0];
+    const prefix = node.options.processorOptions.prefix;
+    assert.equal(
+      prefix.reduce((sum, block) => sum + block.length, 0),
+      48 * ms,
+    );
+    // Run the checked-in processor to include the resampling and 40 ms framing.
+    let Processor;
+    const frames = [];
+    vm.runInNewContext(readFileSync("public/worklets/voice-pcm.js", "utf8"), {
+      AudioWorkletProcessor: class {
+        constructor() {
+          this.port = { postMessage: (data) => frames.push(data) };
+        }
+      },
+      registerProcessor: (_name, ctor) => {
+        Processor = ctor;
+      },
+      Float32Array,
+      Int16Array,
+    });
+    const worklet = new Processor(node.options);
+    worklet.process([[new Float32Array(960)]]);
+    assert.equal(frames.length, (ms + 20) / 40);
+    r.tick(60);
+    for (const data of frames) node.port.onmessage({ data });
+    const socket = r.sockets[0];
+    assert.equal(socket.sent.length, 0);
+    socket.emit({ message_type: "session_started" });
+    await settle();
+    assert.equal(socket.sent.length, frames.length);
+    const audible = socket.sent.filter((frame) => {
+      const bytes = Buffer.from(frame.audio_base_64, "base64");
+      return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2).some(
+        (v) => Math.abs(v) > 3000,
+      );
+    });
+    assert.equal(audible.length, 9);
+    r.tick(100);
+    socket.emit({ message_type: "committed_transcript", text: "Hello" });
+    assert.equal(await turn, "Hello");
+    assert.equal(timings[0].lastSpeechAt, 1340);
+    assert.equal(timings[0].committedAt - timings[0].lastSpeechAt, ms + 160 - 340);
+  }
+});
+
+test("cold capture respects mute, stop and the rolling window's bounds", async () => {
+  for (const scenario of ["mute", "stop", "overrun", "limit"]) {
+    const r = load({ cold: true });
+    const controller = new AbortController();
+    const turn = r.listen(options({ signal: controller.signal }));
+    await settle();
+    if (scenario === "mute") r.track.enabled = false;
+    if (scenario === "overrun") r.advanceAudio(800);
+    else for (let i = 0; i < (scenario === "limit" ? 81 : 4); i++) r.advanceAudio(100);
+    if (scenario === "stop") {
+      controller.abort();
+      assert.equal(r.intervals.size, 0);
+      assert.ok(r.analysers[0].disconnected);
+    }
+    // Leave addModule unresolved for Stop and both bounds.
+    if (scenario === "mute") {
+      r.loadProcessor();
+      await settle();
+      assert.equal(r.nodes[0].options.processorOptions.prefix.length, 0);
+      controller.abort();
+    }
+    await assert.rejects(
+      turn,
+      scenario === "mute" || scenario === "stop" ? /abort/i : /repeat your question/,
+    );
+    assert.equal(r.intervals.size, 0);
+    assert.ok(r.analysers[0].disconnected);
+    assert.ok(r.sockets.every((socket) => socket.sent.length === 0));
+    assert.ok(r.track.stopped);
+  }
+});
+
+test("cold capture cleans up when a stalled device or failed snapshot never reaches the worklet", async () => {
+  for (const scenario of ["stalled", "unreadable"]) {
+    const r = load({ cold: true });
+    const turn = r.listen(options());
+    await settle();
+    if (scenario === "unreadable")
+      r.analysers[0].getFloatTimeDomainData = () => {
+        throw new Error("device unavailable");
+      };
+    else r.tick(8100);
+    r.advanceAudio(scenario === "unreadable" ? 100 : 0);
+    await assert.rejects(
+      turn,
+      scenario === "stalled" ? /repeat your question/ : /device unavailable/,
+    );
+    assert.equal(r.intervals.size, 0);
+    assert.ok(r.analysers[0].disconnected);
+    assert.ok(r.track.stopped);
+    assert.equal(r.sockets.length, 0);
+    assert.equal(r.nodes.length, 0);
+    r.loadProcessor();
+    await settle();
+    assert.equal(r.nodes.length, 0, "late worklet cannot restart capture");
+  }
 });

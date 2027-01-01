@@ -19,6 +19,9 @@ class VoicePcmProcessor extends AudioWorkletProcessor {
     this.sum = 0;
     this.count = 0;
     this.position = 0;
+    // Preload on the same resampling clock as the first live input, so
+    // partial PCM frames and fractional sample positions survive the join.
+    for (const samples of options?.processorOptions?.prefix ?? []) this.ingest(samples);
   }
 
   push(sample) {
@@ -31,13 +34,10 @@ class VoicePcmProcessor extends AudioWorkletProcessor {
     }
   }
 
-  process(inputs) {
-    // Firefox hands an input with no channels for silent audio. Send it as
-    // silence so speech-to-text keeps time and can hear the pause end a turn.
-    const channel = inputs[0]?.[0] ?? SILENCE;
+  ingest(channel) {
     if (this.ratio === 1) {
       for (const sample of channel) this.push(sample);
-      return true;
+      return;
     }
     for (const sample of channel) {
       this.sum += sample;
@@ -50,6 +50,12 @@ class VoicePcmProcessor extends AudioWorkletProcessor {
         this.position -= this.ratio;
       }
     }
+  }
+
+  process(inputs) {
+    // Firefox hands an input with no channels for silent audio. Send it as
+    // silence so speech-to-text keeps time and can hear the pause end a turn.
+    this.ingest(inputs[0]?.[0] ?? SILENCE);
     return true;
   }
 }

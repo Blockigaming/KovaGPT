@@ -267,8 +267,11 @@ download lost to the network is tried again on a later turn.
 ### First turn
 
 The browser prepares the audio processor while the account capability check runs. Only after
-authorization can it request the microphone. It collects 40 ms frames while waiting for the
-token and the transcription session, retaining up to eight seconds in memory. A connection
+authorization can it request the microphone. If the processor is still downloading when the
+microphone opens, a temporary audio analyser keeps the incoming samples in memory. The processor
+resamples them in order before continuing with live input. The browser keeps the original
+speech timing when those samples arrive together. While waiting for the token and transcription
+session, it buffers 40 ms frames for up to eight seconds. A connection
 failure before the session starts can hand the same frames to recorded transcription. The
 microphone stays open until the question ends, and the browser can still stream the signed
 answer. This slower recovery path requires a silence interval and cannot meet a 500 ms
@@ -289,9 +292,11 @@ until a time, because a line that changes every minute would stop that reuse.
 
 ### Measuring
 
-Every time counts from when the user stopped talking: the end of the last loud 10 ms of microphone
-audio, not the moment that audio chunk reached the page (up to 40 ms later with the live processor). Audible times count
-to when the sound leaves the speaker: Web Audio playback adds its scheduling lead and the device's output latency (base latency where the browser does not report output latency). `window.__kovaVoiceLatency.summary()` reports all turns; `summary("direct" | "starter" | "search" |
-"wait")` reports one question type. Additional per-turn stages: `endpoint` (last speech to commit),
-`firstSegment`, `firstAudioBytes`, `opening`, `continuation` and `openingGap`. The chat route logs
+The clock starts at the end of the last loud 10 ms of microphone audio. Web Audio estimates
+when a sample will play by including the scheduling lead and the reported output latency.
+It uses base latency when the browser omits output latency. This estimate cannot establish
+when sound physically left the speaker. `window.__kovaVoiceLatency.summary()` reports all
+turns. Pass `"direct"`, `"starter"`, `"search"` or `"wait"` to filter by question type.
+Per-turn stages include `endpoint` (last speech to commit), `firstSegment`, `firstAudioBytes`,
+`opening`, `continuation` and `openingGap`. The chat route logs
 `[chat] preflight stage` durations, which show where server time goes before the model starts.

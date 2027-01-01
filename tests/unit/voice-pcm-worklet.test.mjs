@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const source = readFileSync("public/worklets/voice-pcm.js", "utf8");
 
-function processor(inputRate, frameMs) {
+function processor(inputRate, frameMs, prefix) {
   let Processor;
   const context = {
     Number,
@@ -25,7 +25,9 @@ function processor(inputRate, frameMs) {
     },
   };
   vm.runInNewContext(source, context);
-  return new Processor(inputRate ? { processorOptions: { inputRate, frameMs } } : undefined);
+  return new Processor(
+    inputRate ? { processorOptions: { inputRate, frameMs, prefix } } : undefined,
+  );
 }
 
 function feed(node, rate, seconds, frequency, amplitude) {
@@ -97,5 +99,22 @@ for (const rate of [16000, 44100, 48000]) {
     assert.ok(live.port.posted.length >= 49);
     assert.ok(live.port.posted.every((chunk) => chunk.length === 640));
     assert.deepEqual(samples(live), samples(original));
+  });
+}
+
+for (const rate of [16000, 44100, 48000]) {
+  test(`a partial cold-start frame joins live speech sample-for-sample at ${rate} Hz`, () => {
+    const input = Float32Array.from(
+      { length: rate },
+      (_, i) => 0.4 * Math.sin((2 * Math.PI * 270 * i) / rate),
+    );
+    const boundary = Math.round(rate * 0.513);
+    const reference = processor(rate, 40);
+    reference.process([[input]]);
+    const cold = processor(rate, 40, [input.slice(0, 1237), input.slice(1237, boundary)]);
+    cold.process([[input.slice(boundary)]]);
+    assert.deepEqual(cold.port.posted, reference.port.posted);
+    assert.deepEqual(cold.buffer, reference.buffer);
+    assert.equal(cold.offset, reference.offset);
   });
 }
