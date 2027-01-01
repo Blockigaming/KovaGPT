@@ -44,6 +44,34 @@ export function renderActivityRow(activity: Activity, nested: boolean, key: stri
       </li>
     );
   const tool = activity.tool.toLowerCase();
+  const cards = (
+    activity as unknown as Record<symbol, { title: string; url: string; subtitle?: string }[]>
+  )[Symbol.for("kova.liveResults")];
+  const web = tool === "search_web";
+  const results =
+    activity.status === "done" && Array.isArray(cards)
+      ? cards.flatMap((card) => {
+          if (typeof card?.url !== "string" || typeof card.title !== "string") return [];
+          try {
+            const url = new URL(card.url);
+            if (
+              url.username ||
+              url.password ||
+              !(url.protocol === "https:" || (web && url.protocol === "http:"))
+            )
+              return [];
+            if (
+              !web &&
+              !(tool === "github_read" && url.hostname === "github.com") &&
+              !(tool.startsWith("gmail_") && url.hostname === "mail.google.com")
+            )
+              return [];
+            return [{ ...card, domain: url.hostname.replace(/^www\./, "") }];
+          } catch {
+            return [];
+          }
+        })
+      : [];
   const Icon =
     tool.includes("gmail") || tool.includes("email")
       ? Mail
@@ -76,6 +104,7 @@ export function renderActivityRow(activity: Activity, nested: boolean, key: stri
       key={key}
       className="kova-activity-row"
       data-status={activity.status}
+      data-results={results.length || undefined}
       data-nested={nested || undefined}
     >
       <ResponseSourceIcon
@@ -90,6 +119,31 @@ export function renderActivityRow(activity: Activity, nested: boolean, key: stri
         {activity.browser?.hostname && (
           <span className="ml-2 text-xs text-muted-foreground" title="Observed browser website">
             {activity.browser.hostname}
+          </span>
+        )}
+        {results.length > 0 && (
+          <span
+            className="kova-live-results"
+            data-web={web}
+            role="group"
+            aria-label={web ? "Web sources" : "Connected results"}
+          >
+            {results.map(({ url, title, domain, subtitle }, index) => (
+              <a
+                key={url + index}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={title}
+                aria-label={`Open ${title} (opens in a new tab)`}
+              >
+                <ResponseSourceIcon hostname={domain} className="kova-result-icon" />
+                <span>
+                  <span>{web ? domain : title}</span>
+                  {!web && subtitle && <small>{subtitle}</small>}
+                </span>
+              </a>
+            ))}
           </span>
         )}
         {activity.detail && <span className="kova-activity-detail">{activity.detail}</span>}

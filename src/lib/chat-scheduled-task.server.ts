@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { parseTaskPayload } from "@/lib/scheduled-task-policy.mjs";
+import {
+  parseTaskPayload,
+  TASK_REPEATS,
+  TASK_FREQUENCY_ERROR,
+} from "@/lib/scheduled-task-policy.mjs";
 import { persistScheduledTask } from "@/lib/scheduled-tasks.functions";
 import { taskCreatedReceiptFromResult } from "@/lib/task-created-receipt.mjs";
 
@@ -8,7 +12,7 @@ const politePrefix = /^(?:(?:please|hey kova[,!]?|can you|could you|would you|i 
 const scheduleCommand =
   /^(?:remind me\b|(?:set(?: up)?|create|add|make)\s+(?:(?:a|an|my|new)\s+)*(?:scheduled task|recurring (?:task|reminder)|reminder|automation)\b|schedule\s+(?!(?:a|my|the)\s+(?:call|meeting|appointment)\b))/i;
 const recurringCommand =
-  /^(?:every\s+[^\n]{1,80}?(?:,\s*|\s+)(?:remind me|send me|give me|check|tell me)\b|(?:check|tell me|give me|send me|notify me|summarize|research)\b[^\n]{0,1000}\bevery\s+(?:day|morning|evening|night|week|month|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)/i;
+  /^(?:every\s+[^\n]{1,80}?(?:,\s*|\s+)(?:remind me|send me|give me|check|tell me)\b|(?:check|tell me|give me|send me|notify me|summarize|research)\b[^\n]{0,1000}\bevery\s+(?:hour|(?:15|30|60)\s*(?:m|mins?|minutes?)|day|morning|evening|night|week|month|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)/i;
 
 export function requestsScheduledTask(text: string) {
   const command = text.trim().replace(politePrefix, "");
@@ -60,7 +64,7 @@ export const chatScheduledTaskTool = {
           type: "string",
           description: "IANA time zone requested by the user or supplied by the app.",
         },
-        repeat: { type: "string", enum: ["none", "daily", "weekly", "monthly"] },
+        repeat: { type: "string", enum: [...TASK_REPEATS] },
       },
       required: ["title", "prompt", "localTime", "timezone", "repeat"],
     },
@@ -68,7 +72,7 @@ export const chatScheduledTaskTool = {
 };
 
 export const chatScheduleInstructions =
-  "The latest user text requests a future task. Use create_scheduled_task for one clearly authorized, private task or reminder when the instructions, local date and time, time zone, and cadence are known. Ask a brief question for missing details. Do not assume a time of day. A named weekday recurring schedule is weekly. Scheduled output appears inside KovaGPT. If the user needs external delivery or an unavailable cadence, explain the available options. Never say a task was created unless the tool returns status created.";
+  "The latest user text requests a future task. Use create_scheduled_task for one clearly authorized, private task or reminder when the instructions, local date and time, time zone, and cadence are known. Ask a brief question for missing details. Do not assume a time of day. A named weekday recurring schedule is weekly. Use hourly on any plan, every_30_minutes on Plus or Pro, and every_15_minutes on Pro. A faster schedule uses more account allowance. Never change the requested interval without asking. Scheduled output appears inside KovaGPT. If the user needs external delivery or an unavailable cadence, explain the available options. Never say a task was created unless the tool returns status created.";
 
 const scheduleArgs = z
   .object({
@@ -76,7 +80,7 @@ const scheduleArgs = z
     prompt: z.string(),
     localTime: z.string(),
     timezone: z.string(),
-    repeat: z.enum(["none", "daily", "weekly", "monthly"]),
+    repeat: z.enum([...TASK_REPEATS]),
   })
   .strict();
 
@@ -127,6 +131,8 @@ export async function createChatScheduledTask(input: {
         repeat: task.repeat,
       };
   } catch (error) {
+    if (error instanceof Error && error.message === TASK_FREQUENCY_ERROR)
+      return { status: "not-created" as const, reason: TASK_FREQUENCY_ERROR };
     if (
       error instanceof Error &&
       error.message === "Background execution is not ready. Your task was not started."

@@ -68,16 +68,18 @@ const shared = {
 };
 
 test("empty chat history reports one accurate state without duplicate guest copy", () => {
-  for (const [isLoaded, signedIn, expected, chatsSyncing = false] of [
+  for (const [isLoaded, signedIn, expected, chatsSyncing = false, historyDeferred = false] of [
     [false, false, "Loading chats…"],
     [true, false, "Log in to view saved chats."],
     [true, true, "No saved chats yet."],
     // Saved chats still syncing from the server are not an empty history.
     [true, true, "Loading chats…", true],
+    [true, true, "Loading chats…", false, true],
   ]) {
     const tree = compile(`return (${emptyState});`, {
       t: (value) => value,
-      savedConversations: [],
+      savedConversations: historyDeferred ? [{ id: "saved" }] : [],
+      historyDeferred,
       isLoaded,
       signedIn,
       chatsSyncing,
@@ -88,6 +90,7 @@ test("empty chat history reports one accurate state without duplicate guest copy
     compile(`return (${emptyState});`, {
       t: (value) => value,
       savedConversations: [{ id: "saved" }],
+      historyDeferred: false,
       isLoaded: true,
       signedIn: true,
     }),

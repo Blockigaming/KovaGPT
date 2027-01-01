@@ -12,6 +12,7 @@ export function createLiveActivityResponse(
     duration_ms?: number;
     parent_id?: string;
     hostname?: string;
+    results?: { title: string; url: string; subtitle?: string }[];
   }) => void;
   run: (execute: () => Promise<Response>) => Promise<Response>;
 };

@@ -42,7 +42,7 @@ for (const theme of ["light", "dark"] as const) {
     const login = page.getByRole("button", { name: "Continue with email", exact: true });
     const signup = page.getByRole("button", { name: "Create an account", exact: true });
     await expectMinimumTouchTarget(login);
-    await expectMinimumTouchTarget(signup);
+    await expect(signup).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
@@ -51,14 +51,10 @@ for (const theme of ["light", "dark"] as const) {
     await expect(skip).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(page.locator("#main-content")).toBeFocused();
-    await signup.focus();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Log in", exact: true }).click();
-    await expect(signup).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log in", exact: true })).toHaveCount(0);
     const email = page.getByRole("textbox", { name: "Email address", exact: true });
     await email.fill("accessibility@example.test");
-    await login.focus();
+    await page.getByRole("button", { name: "Use a password instead" }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/auth\?email=accessibility%40example\.test/);
     await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
