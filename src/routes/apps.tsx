@@ -914,7 +914,11 @@ function AppsPage() {
   const userKey = user?.id ?? null;
   const workflowSkillsAvailable = user?.primaryEmailAddress?.verification?.status === "verified";
   const principal = isLoaded ? browserStoragePrincipal(userKey) : null;
-  const otherConnections = useConnectedAccounts(principal, Boolean(isLoaded && isSignedIn));
+  const otherConnections = useConnectedAccounts(
+    principal,
+    Boolean(isLoaded && isSignedIn),
+    userKey,
+  );
   const refreshOtherConnections = otherConnections.reload;
   const activityKey = isLoaded ? principalScopedStorageKey("kova-app-activity", userKey) : null;
   const principalRef = useRef(principal);
@@ -1489,10 +1493,15 @@ function AppsPage() {
     otherConnections.data?.configuredProviders.some(({ id }) => id === "notion-private") === true;
   const notionOAuthConfigured =
     otherConnections.data?.configuredProviders.some(({ id }) => id === "notion") === true;
+  const readinessOf = (id: string) =>
+    otherConnections.data?.readiness?.find((check) => check.id === id)?.state;
   // Until the provider list arrives, these connections are still being checked, not "Coming soon".
   const providerListPending =
     Boolean(isLoaded && isSignedIn) && !otherConnections.data && !otherConnections.error;
   const configuredOf = (id: string) => {
+    const readiness = readinessOf(id);
+    if (readiness === "deployment_setup_required" || readiness === "adapter_unavailable")
+      return false;
     if (id === "github") return visibleGithubData?.configured !== false;
     if (providerListPending && (id === "notion" || id === "oura" || CONNECTION_FLOWS[id]))
       return true;
@@ -1513,7 +1522,12 @@ function AppsPage() {
   };
 
   const stateOf = (id: string): ConnState => {
-    if (id === "plaid") return "available";
+    if (id === "plaid") {
+      if (otherConnections.loading && isSignedIn) return "syncing";
+      if (otherConnections.error || readinessOf(id) === "deployment_setup_required")
+        return "temporarily_unavailable";
+      return "available";
+    }
     if (id === "excalidraw") return "local_files";
     if (NATIVE_HEALTH_IDS.has(id)) return "native_app";
     if (!isSignedIn) return "idle";
@@ -1909,7 +1923,13 @@ function AppsPage() {
                         </>
                       )}
                     </section>
-                    {configuredOf(visibleSelectedApp.id) && (
+                    {(configuredOf(visibleSelectedApp.id) ||
+                      (isSignedIn &&
+                        (CONNECTION_FLOWS[visibleSelectedApp.id] ||
+                          visibleSelectedApp.id === "oura" ||
+                          visibleSelectedApp.id === "plaid" ||
+                          isGoogleId(visibleSelectedApp.id) ||
+                          visibleSelectedApp.id === "github"))) && (
                       <section
                         className="kova-connection-account"
                         aria-labelledby="connection-account-title"
@@ -1917,6 +1937,11 @@ function AppsPage() {
                         <h2 id="connection-account-title">
                           <Settings aria-hidden="true" /> Connector setup
                         </h2>
+                        {readinessOf(visibleSelectedApp.id) === "deployment_setup_required" && (
+                          <p role="status" className="spec400-plugin-notice">
+                            Administrator setup is required before authorization.
+                          </p>
+                        )}
                         {["gmail", "google-docs"].includes(visibleSelectedApp.id) &&
                           tierStatus === "ready" &&
                           tier === "free" && (

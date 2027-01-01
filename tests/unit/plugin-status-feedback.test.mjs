@@ -494,8 +494,10 @@ test("provider-backed connections read as being checked, not Coming soon, before
     otherConnections: { data: null, loading: false, error: false },
   });
   assert.equal(loading.providerListPending, true);
+  const readinessOf = compile(`return (${variable("readinessOf").getText(file)});`, loading);
   const configuredOf = compile(`return (${variable("configuredOf").getText(file)});`, {
     ...loading,
+    readinessOf,
     notionKeyConfigured: false,
     notionOAuthConfigured: false,
     CONFIGURED_CONNECTORS: new Set(),
@@ -503,6 +505,7 @@ test("provider-backed connections read as being checked, not Coming soon, before
   const stateOf = compile(`return (${variable("stateOf").getText(file)});`, {
     ...loading,
     configuredOf,
+    readinessOf,
     notionKeyConfigured: false,
   });
   for (const id of ["slack", "notion", "oura"]) {
@@ -513,6 +516,7 @@ test("provider-backed connections read as being checked, not Coming soon, before
   assert.equal(loaded.providerListPending, false);
   const loadedConfiguredOf = compile(`return (${variable("configuredOf").getText(file)});`, {
     ...loaded,
+    readinessOf: compile(`return (${variable("readinessOf").getText(file)});`, loaded),
     notionKeyConfigured: false,
     notionOAuthConfigured: false,
     CONFIGURED_CONNECTORS: new Set(),

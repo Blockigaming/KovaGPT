@@ -14,7 +14,7 @@ import { ConfirmActionDialog } from "@/components/ConfirmActionDialog";
 import { ConnectorWriteControls } from "@/components/ConnectorWriteControls";
 import { EXTRA_WRITE_ACTIONS, isExtraWriteConnector } from "@/lib/connector-write-actions";
 import { useUser } from "@/components/auth/ClerkSafe";
-import { searchConnectedAccount, refreshConnectedAccess } from "@/lib/connected-accounts.functions";
+import { searchConnectedAccount } from "@/lib/connected-accounts.functions";
 import {
   CONNECTION_FLOWS,
   canReadConnection,
@@ -98,7 +98,6 @@ export function ConnectedAccountManager({
   const active = useRef(true);
   const keyInput = useRef<HTMLInputElement>(null);
   const readAccount = useServerFn(searchConnectedAccount);
-  const refreshAccess = useServerFn(refreshConnectedAccess);
   useEffect(() => {
     active.current = true;
     return () => {
@@ -217,6 +216,7 @@ export function ConnectedAccountManager({
       if (active.current) {
         if ("error" in next) setReadError(next.error);
         else setResult(next);
+        await reload();
       }
     } catch {
       if (active.current) setReadError("The connected service could not be read. Try again later.");
@@ -225,13 +225,13 @@ export function ConnectedAccountManager({
     }
   };
   const remove = async () => {
-    if (!disconnect || busy) return;
+    if (!disconnect || busy || !owner) return;
     setBusy(true);
     setResult(null);
     try {
       const response = await authFetch("/api/integrations/oauth/disconnect", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Kova-Owner": owner ?? "" },
         body: JSON.stringify({ accountId: disconnect.id }),
       });
       const body = await response.json();
@@ -327,110 +327,109 @@ export function ConnectedAccountManager({
         <p role="status">Connection setup is incomplete in this deployment.</p>
       )}
       <div className="flex flex-wrap gap-2 mt-3">
-        {usesApiKey ? (
-          configured && (
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void linkApiKey(event.currentTarget);
-              }}
-            >
-              {KEY_CONNECTION_FIELDS[id]?.map(({ field, label, secret, optional }) => (
-                <label key={field} className="kova-connection-field">
-                  {label}
+        {usesApiKey
+          ? configured && (
+              <form
+                className="flex flex-wrap items-end gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void linkApiKey(event.currentTarget);
+                }}
+              >
+                {KEY_CONNECTION_FIELDS[id]?.map(({ field, label, secret, optional }) => (
+                  <label key={field} className="kova-connection-field">
+                    {label}
+                    <Input
+                      data-credential-field={field}
+                      type={secret ? "password" : "text"}
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      required={!optional}
+                      maxLength={secret ? 512 : 200}
+                      disabled={busy || loading || error}
+                    />
+                  </label>
+                ))}
+                {id === "mixpanel" && (
+                  <label className="kova-connection-field flex flex-col">
+                    Data region
+                    <select
+                      className="h-9 rounded-lg border border-input bg-background px-2"
+                      data-credential-field="region"
+                      required
+                      defaultValue=""
+                      disabled={busy || loading || error}
+                    >
+                      <option value="" disabled>
+                        Choose a region
+                      </option>
+                      <option value="us">United States</option>
+                      <option value="eu">European Union</option>
+                      <option value="in">India</option>
+                    </select>
+                  </label>
+                )}
+                {id === "webull" && (
+                  <label className="kova-connection-field flex flex-col">
+                    OpenAPI environment
+                    <select
+                      className="h-9 rounded-lg border border-input bg-background px-2"
+                      data-credential-field="environment"
+                      required
+                      defaultValue=""
+                      disabled={busy || loading || error}
+                    >
+                      <option value="" disabled>
+                        Choose an environment
+                      </option>
+                      <option value="production">Production</option>
+                      <option value="sandbox">Sandbox</option>
+                    </select>
+                  </label>
+                )}
+                <label className="kova-connection-field">
+                  {KEY_CREDENTIAL_LABELS[id] ?? `${flow.label} API key`}
                   <Input
-                    data-credential-field={field}
-                    type={secret ? "password" : "text"}
+                    ref={keyInput}
+                    type="password"
                     autoComplete="off"
                     autoCapitalize="none"
                     spellCheck={false}
-                    required={!optional}
-                    maxLength={secret ? 512 : 200}
+                    required
+                    maxLength={512}
                     disabled={busy || loading || error}
                   />
                 </label>
-              ))}
-              {id === "mixpanel" && (
-                <label className="kova-connection-field flex flex-col">
-                  Data region
-                  <select
-                    className="h-9 rounded-lg border border-input bg-background px-2"
-                    data-credential-field="region"
-                    required
-                    defaultValue=""
-                    disabled={busy || loading || error}
-                  >
-                    <option value="" disabled>
-                      Choose a region
-                    </option>
-                    <option value="us">United States</option>
-                    <option value="eu">European Union</option>
-                    <option value="in">India</option>
-                  </select>
-                </label>
-              )}
-              {id === "webull" && (
-                <label className="kova-connection-field flex flex-col">
-                  OpenAPI environment
-                  <select
-                    className="h-9 rounded-lg border border-input bg-background px-2"
-                    data-credential-field="environment"
-                    required
-                    defaultValue=""
-                    disabled={busy || loading || error}
-                  >
-                    <option value="" disabled>
-                      Choose an environment
-                    </option>
-                    <option value="production">Production</option>
-                    <option value="sandbox">Sandbox</option>
-                  </select>
-                </label>
-              )}
-              <label className="kova-connection-field">
-                {KEY_CREDENTIAL_LABELS[id] ?? `${flow.label} API key`}
-                <Input
-                  ref={keyInput}
-                  type="password"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  required
-                  maxLength={512}
-                  disabled={busy || loading || error}
-                />
-              </label>
-              <Button type="submit" disabled={busy || loading || error}>
-                {busy ? "Working…" : accounts.length ? "Save credentials" : `Connect ${flow.label}`}
+                <Button type="submit" disabled={busy || loading || error}>
+                  {busy
+                    ? "Working…"
+                    : accounts.length
+                      ? "Save credentials"
+                      : `Connect ${flow.label}`}
+                </Button>
+              </form>
+            )
+          : configured && (
+              <Button
+                onClick={() => {
+                  void start();
+                }}
+                disabled={!configured || loading || error || busy}
+              >
+                {busy ? "Working…" : accounts.length ? "Connect or update permissions" : "Connect"}
               </Button>
-            </form>
-          )
-        ) : (
-          <Button
-            onClick={() => {
-              void start();
-            }}
-            disabled={!configured || loading || error || busy}
-          >
-            {busy ? "Working…" : accounts.length ? "Connect or update permissions" : "Connect"}
-          </Button>
-        )}
+            )}
         <Button
           variant="outline"
           onClick={() => {
             void (async () => {
               setBusy(true);
               try {
-                await refreshAccess();
-              } catch {
-                if (active.current)
-                  toast.error("Could not renew access. Refresh or reconnect the account.");
+                if (!(await reload()) && active.current)
+                  toast.error("Could not refresh account status. Try again shortly.");
               } finally {
-                if (active.current) {
-                  await reload();
-                  setBusy(false);
-                }
+                if (active.current) setBusy(false);
               }
             })();
           }}
@@ -562,6 +561,7 @@ export function ConnectedAccountManager({
                       busy ||
                       loading ||
                       error ||
+                      !configured ||
                       !canReadConnection(account, operationId) ||
                       !readQuery
                     }
