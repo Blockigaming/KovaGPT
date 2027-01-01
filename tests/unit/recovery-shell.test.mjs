@@ -16,13 +16,18 @@ test("principal transitions invalidate pending retry callbacks and dismiss accou
     "retryableFailedResponsesRef.current.clear();",
     "updateRequestNotice(null);",
     "toast.dismiss();",
-    "abortRef.current?.abort();",
+    "abortAllGenerations();",
     "clearRetryTimer(retryTimerRef);",
   ]) {
     const next = effect.indexOf(statement, previous + 1);
     assert.ok(next > previous, `${statement} must remain in the principal-change reset`);
     previous = next;
   }
+  assert.match(
+    s,
+    /for \(const target of inFlightTargets.current.values\(\)\) target.controller.abort\(\)/,
+  );
+  assert.match(s, /inFlightTargets.current.clear\(\)/);
   assert.match(read("src/routes/__root.tsx"), /toast.dismiss\(\)/);
 });
 test("chat search has a touch reachable sidebar entry", () => {

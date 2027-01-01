@@ -349,7 +349,7 @@ export function AppShell({
         {!utilitiesInHeader && !hideUtilities ? (
           <div className="kova-workspace-utilities flex shrink-0 justify-end">{utilities}</div>
         ) : null}
-        {!sidebarOpen && !user && (
+        {sidebarReady && isLoaded && !sidebarOpen && !user && (
           <button
             type="button"
             onClick={(event) => {

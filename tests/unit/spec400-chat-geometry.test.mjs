@@ -140,7 +140,7 @@ test("spec400 retries retain the user message and use a distinct guarded attempt
   for (const guard of [
     "!isCurrentRetryScope()",
     "activeIdRef.current !== nextConvId",
-    "inFlightRef.current",
+    "hasActiveGeneration()",
     "retryTimerRef.current !== null",
     "retryActionEpochRef.current.get(nextConvId)",
   ])

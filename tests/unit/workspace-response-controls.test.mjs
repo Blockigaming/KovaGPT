@@ -39,17 +39,17 @@ function fixture({ current = true, quickAnswer = false } = {}) {
   const controller = new AbortController();
   const skipThinkingRef = { current: null };
   const retryGenerationRef = { current: 1 };
-  const inFlightRef = { current: true };
+  const inFlightTargets = { current: new Map([["chat", { assistantMessageId: "reply" }]]) };
   const calls = [];
   const dependencies = {
     controller,
     skipThinkingRef,
     retryGenerationRef,
-    inFlightRef,
+    inFlightTargets,
+    refreshStreamingIds() {},
     quickAnswer,
     voiceRequest: undefined,
     isCurrentRequest: () => current,
-    inFlightTargetRef: { current: { assistantMessageId: "reply" } },
     assistantMsg: { id: "reply" },
     USER_STOP_REASON: "user_stop",
     send: (...args) => calls.push(args),
@@ -61,7 +61,7 @@ function fixture({ current = true, quickAnswer = false } = {}) {
     newId: () => "new-attempt",
   };
   new Function(...Object.keys(dependencies), compiled)(...Object.values(dependencies));
-  return { controller, skipThinkingRef, retryGenerationRef, inFlightRef, calls };
+  return { controller, skipThinkingRef, retryGenerationRef, inFlightTargets, calls };
 }
 test("Skip aborts the old attempt and explicitly requests the original prompt in faster mode", () => {
   const f = fixture();
@@ -73,6 +73,7 @@ test("Skip aborts the old attempt and explicitly requests the original prompt in
   assert.equal(f.calls[0][6], "new-attempt");
   assert.equal(f.calls[0][9], true);
   assert.equal(f.skipThinkingRef.current, null);
+  assert.equal(f.inFlightTargets.current.size, 0);
 });
 test("Skip cannot restart a stale account request or a second quick attempt", () => {
   const stale = fixture({ current: false });

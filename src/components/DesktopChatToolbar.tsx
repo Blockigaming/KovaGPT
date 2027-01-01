@@ -43,19 +43,19 @@ export default function DesktopChatToolbar({
 }) {
   return (
     <header className="kova-topbar kova-desktop-topbar relative hidden h-[48px] items-center gap-1 px-4 lg:flex">
-      <div
-        hidden={sidebarOpen || Boolean(isSignedIn)}
-        className="flex items-center gap-1 mr-2 shrink-0"
-      >
-        <button
-          onClick={onOpenSidebar}
-          className="kova-topbar-button kova-sidebar-toggle shrink-0 rounded-xl p-2 transition"
-          aria-label="Open sidebar"
-          title="Open sidebar"
-        >
-          <PanelLeft className="w-5 h-5" />
-        </button>
-      </div>
+      {isLoaded && !sidebarOpen && !isSignedIn && (
+        <div className="flex items-center gap-1 mr-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenSidebar}
+            className="kova-topbar-button kova-sidebar-toggle shrink-0 rounded-xl p-2 transition"
+            aria-label="Open sidebar"
+            title="Open sidebar"
+          >
+            <PanelLeft className="w-5 h-5" />
+          </button>
+        </div>
+      )}
 
       <div className="flex items-center min-w-0 flex-1 relative">
         <div className="spec400-chat-title">

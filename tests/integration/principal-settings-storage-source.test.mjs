@@ -127,7 +127,8 @@ test("account, memory, and local-device deletion keep their storage scopes disti
     settings,
     /<WorkspaceDefaults userKey=\{userKey\} principalResolved=\{isLoaded\} \/>/,
   );
-  assert.match(settings, /<LocationControlsUnavailable \/>/);
+  assert.match(settings, /checked=\{settings.locationEnabled === true\}/);
+  assert.match(settings, /Device location is not requested/);
   assert.doesNotMatch(settings, /LOCATION_KEY_BASE|navigator\.geolocation|getCurrentPosition/);
   assert.doesNotMatch(
     settings,

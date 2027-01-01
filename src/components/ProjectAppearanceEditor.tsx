@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { projectAppearance, type ProjectAppearance } from "@/lib/project-appearance";
+import { Folder } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -154,9 +155,11 @@ export function ProjectIcon({ appearance }: { appearance?: ProjectAppearance }) 
   const value = projectAppearance(appearance);
   return value.logo ? (
     <img src={value.logo} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
-  ) : (
-    <span className="text-2xl" aria-hidden="true">
-      {value.emoji || "📁"}
+  ) : value.emoji ? (
+    <span className="text-2xl leading-none" aria-hidden="true">
+      {value.emoji}
     </span>
+  ) : (
+    <Folder aria-hidden="true" className="h-6 w-6" />
   );
 }

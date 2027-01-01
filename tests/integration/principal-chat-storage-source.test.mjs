@@ -19,7 +19,11 @@ test("home chat and shared shell hide stale account state before loading the nex
     /const conversations = principalReady \? conversationState\.items : EMPTY_CONVERSATIONS/,
   );
   assert.match(home, /storagePrincipalRef\.current !== storagePrincipal/);
-  assert.match(home, /abortRef\.current\?\.abort\(\)/);
+  assert.match(home, /abortAllGenerations\(\)/);
+  assert.match(
+    home,
+    /for \(const target of inFlightTargets.current.values\(\)\) target.controller.abort\(\)/,
+  );
   assert.match(home, /loadConversations\(userKey\)/);
   assert.match(home, /saveConversations\(\s*userKey,/);
 
