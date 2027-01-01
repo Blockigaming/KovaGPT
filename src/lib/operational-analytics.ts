@@ -42,12 +42,9 @@ export function queueOperationalEvent(event: PlatformEvent) {
 
 const keepaliveFetch: typeof fetch = (input, init) => fetch(input, { ...init, keepalive: true });
 
-/**
- * Sends queued events. Pass `keepalive` when the page is going away (pagehide):
- * the browser then finishes the request after unload instead of cancelling it,
- * which WebKit otherwise reports as a page error on every reload.
- */
-export async function flushOperationalEvents({ keepalive = false }: { keepalive?: boolean } = {}) {
+// A timer can send the batch just before navigation. Once that request starts,
+// pagehide cannot retroactively mark it as keepalive.
+export async function flushOperationalEvents() {
   if (timer) window.clearTimeout(timer);
   timer = undefined;
   const events = queue.splice(0, 20);
@@ -55,7 +52,7 @@ export async function flushOperationalEvents({ keepalive = false }: { keepalive?
   try {
     await submitOperationalEvents({
       data: { events },
-      ...(keepalive ? { fetch: keepaliveFetch } : {}),
+      fetch: keepaliveFetch,
     });
   } catch {
     // Analytics is deliberately failure-safe and never blocks the primary action.

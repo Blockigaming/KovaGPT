@@ -33,7 +33,7 @@ test.describe("core shell and chat experience", () => {
     }
   });
 
-  test("active chat error and retry surfaces remain reachable", async ({ page }, testInfo) => {
+  test("active chat shows one inline failure with no Retry button", async ({ page }, testInfo) => {
     await page.route("**/api/chat", async (route) => {
       await route.fulfill({
         status: 503,
@@ -57,9 +57,9 @@ test.describe("core shell and chat experience", () => {
       const shortcuts = (await textbox.getAttribute("aria-keyshortcuts")) ?? "";
       await textbox.press(shortcuts.startsWith("Enter ") ? "Enter" : "Control+Enter");
     }
-    await expect(
-      page.getByText(/Provider unavailable|AI provider had a hiccup|Tap retry/i).first(),
-    ).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByRole("button", { name: /retry/i }).first()).toBeVisible();
+    const failure = page.getByText(/KovaGPT couldn't finish this response/);
+    await expect(failure).toBeVisible();
+    await expect(failure).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /retry/i })).toHaveCount(0);
   });
 });

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import * as responseFiles from "../../src/lib/response-files.mjs";
 import {
   REVIEW_OWNER,
   REVIEW_OUTPUT_CHAT_ID,
@@ -29,6 +30,7 @@ const imageUrls = load("../../src/lib/safe-image-url.ts", { "./safe-url.ts": url
 const { conversationOutputs } = load("../../src/lib/conversation-outputs.ts", {
   "../components/artifact-utils": artifacts,
   "./safe-image-url": imageUrls,
+  "./response-files.mjs": responseFiles,
 });
 
 test("default review chats stay unchanged and output-free until the explicit scenario is selected", () => {

@@ -1,20 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CHAT_HISTORY_LIMITS } from "../../src/lib/chat-history-policy.mjs";
 import {
-  CONVERSATION_MESSAGE_LIMITS,
-  conversationLimitReached,
-  conversationMessageLimit,
+  conversationTextTokens,
+  conversationTokenLimit,
+  conversationTokens,
 } from "../../src/lib/conversation-limits.mjs";
 
-test("Pro allows the longest conversations, Plus the middle, Free the shortest", () => {
-  assert.ok(CONVERSATION_MESSAGE_LIMITS.free < CONVERSATION_MESSAGE_LIMITS.plus);
-  assert.ok(CONVERSATION_MESSAGE_LIMITS.plus < CONVERSATION_MESSAGE_LIMITS.pro);
-  assert.ok(CONVERSATION_MESSAGE_LIMITS.pro <= CHAT_HISTORY_LIMITS.messages);
+test("conversation ceilings follow the plan and response mode", () => {
+  assert.equal(conversationTokenLimit("free", false), 27_000);
+  assert.equal(conversationTokenLimit("free", true), 27_000);
+  assert.equal(conversationTokenLimit("plus", false), 54_000);
+  assert.equal(conversationTokenLimit("plus", true), 256_000);
+  assert.equal(conversationTokenLimit("pro", false), 128_000);
+  assert.equal(conversationTokenLimit("pro", true), 400_000);
+  assert.equal(conversationTokenLimit("constructor", true), 27_000);
 });
 
-test("the limit blocks only once a conversation is full", () => {
-  assert.equal(conversationLimitReached("free", CONVERSATION_MESSAGE_LIMITS.free - 1), false);
-  assert.equal(conversationLimitReached("free", CONVERSATION_MESSAGE_LIMITS.free), true);
-  assert.equal(conversationMessageLimit("unknown"), CONVERSATION_MESSAGE_LIMITS.free);
+test("transcript counts sum text from both participants and account for UTF-8", () => {
+  assert.equal(conversationTokens([]), 0);
+  assert.equal(conversationTextTokens("😀"), 2);
+  assert.equal(conversationTokens([{ content: "abcdef" }, { content: "😀" }]), 4);
 });

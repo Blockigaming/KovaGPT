@@ -58,3 +58,7 @@ artifacts/ui-parity/computed-styles/*
 # Local Python verification caches
 __pycache__/
 *.pyc
+
+# Pinned browser segmentation assets restored by the build.
+/public/segmentation/ort-1.31.1/
+/public/segmentation/u2netp-309c8469.onnx

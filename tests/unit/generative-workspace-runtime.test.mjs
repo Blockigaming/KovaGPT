@@ -4,7 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 import { splitGenerativeContent } from "../../src/lib/generative-ui.mjs";
-import { extractResponseFiles } from "../../src/lib/response-files.mjs";
+import * as responseFiles from "../../src/lib/response-files.mjs";
 import { loadUiModule } from "../helpers/ui-state-harness.mjs";
 
 // Execute the route's actual callbacks/effect and the message's actual widget
@@ -45,8 +45,10 @@ const autoWorkspace = find(
     ts.isCallExpression(node) &&
     node.expression.getText(route) === "useEffect" &&
     node.arguments[0]?.getText(route).includes("pendingCanvasRef.current") &&
-    node.arguments[0]?.getText(route).includes("splitGenerativeContent"),
-).arguments[0].getText(route);
+    node.arguments[0]?.getText(route).includes("completedReplyResult"),
+)
+  .arguments[0].getText(route)
+  .replace('import("@/lib/response-completion")', "completionModule");
 function widgetAttribute(root, name, includes) {
   const canvas = find(
     root,
@@ -106,16 +108,14 @@ function fixture() {
   const { sameNextPromptScope } = loadUiModule("src/lib/chat-send-next.ts", {});
   const context = {
     sameNextPromptScope,
-    splitGenerativeContent,
-    latestFileResult: (message) => {
-      const file = extractResponseFiles(message.content)
-        .filter((candidate) => candidate.complete)
-        .at(-1);
-      return file
-        ? { title: file.name, canvasSourceKey: `${message.id}:file:${file.name}`, file }
-        : null;
-    },
-    notifyResponseReady: () => {},
+    completionModule: Promise.resolve(
+      loadUiModule("src/lib/response-completion.ts", {
+        "@/lib/generative-ui.mjs": { splitGenerativeContent },
+        "@/lib/response-files.mjs": responseFiles,
+        "@/lib/response-file-result": loadUiModule("src/lib/response-file-result.ts", {}),
+      }),
+    ),
+    canvasReplyRef: { current: undefined },
     wideResultRef: { current: true },
     storagePrincipal: "owner-a",
     activeId: "chat-a",
@@ -147,9 +147,12 @@ function fixture() {
   context.openResultRef = { current: context.openResult };
   context.onOpenResult = context.openResult;
   context.onOpenCanvas = context.bindRouteCanvasOpener();
-  const run = (changes = {}) => {
+  const run = async (changes = {}) => {
     Object.assign(context, changes);
+    context.canvasReplyRef.current =
+      context.principalReady && !context.isStreaming ? context.active?.messages.at(-1) : undefined;
     context.runAutoWorkspace();
+    await Promise.resolve();
   };
   const stream = (latest = assistant()) =>
     run({ isStreaming: true, active: { id: context.activeId, messages: [latest] } });
@@ -214,12 +217,12 @@ test("fragment editors have a separate source identity and never inherit a widge
   assert.equal(descriptor.messageId, null);
 });
 
-test("only a newly completed assistant response opens its first validated widget once", () => {
+test("only a newly completed assistant response opens its first validated widget once", async () => {
   const f = fixture();
   const latest = assistant(`Here is the board.\n${fence(board())}\n${fence(board("Later"))}`);
-  f.stream(latest);
+  await f.stream(latest);
   assert.equal(f.opens.length, 0, "streaming must keep the conversation layout");
-  f.complete();
+  await f.complete();
   assert.equal(f.opens.length, 1);
   const firstWidgetIndex = splitGenerativeContent(latest.content).findIndex(
     (part) => part.kind === "widget",
@@ -230,48 +233,48 @@ test("only a newly completed assistant response opens its first validated widget
   assert.equal(f.context.tab, "result");
   assert.equal(f.context.pendingCanvasRef.current, null);
   assert.equal(f.focusSchedules.length, 1);
-  f.run();
+  await f.run();
   assert.equal(f.opens.length, 1, "subsequent renders cannot reopen a completed response");
 });
 
-test("historical replies and invalid or unfinished widget payloads do not shift layout", () => {
+test("historical replies and invalid or unfinished widget payloads do not shift layout", async () => {
   const f = fixture();
-  f.run();
+  await f.run();
   assert.equal(f.opens.length, 0, "loading existing history is not a new completion");
   for (const content of [
     "Plain answer",
     '```kova-ui\n{"version":1',
     fence({ version: 1, type: "iframe", title: "Invalid" }),
   ]) {
-    f.stream(assistant(content));
-    f.complete();
+    await f.stream(assistant(content));
+    await f.complete();
     assert.equal(f.opens.length, 0);
     assert.equal(f.context.pendingCanvasRef.current, null);
   }
 });
 
 for (const generationStatus of ["failed", "stopped"]) {
-  test(`${generationStatus} partial responses never shift layout even with a valid complete widget`, () => {
+  test(`${generationStatus} partial responses never shift layout even with a valid complete widget`, async () => {
     const f = fixture();
     const latest = assistant();
-    f.stream(latest);
-    f.complete({ ...latest, generationStatus });
+    await f.stream(latest);
+    await f.complete({ ...latest, generationStatus });
     assert.equal(f.opens.length, 0);
     assert.equal(f.context.tab, "conversation");
     assert.equal(f.context.pendingCanvasRef.current, null);
-    f.complete(latest);
+    await f.complete(latest);
     assert.equal(f.opens.length, 0, "clearing a marker cannot replay the consumed completion");
   });
 }
 
-test("an existing workspace or applied conversation draft prevents automatic replacement", () => {
+test("an existing workspace or applied conversation draft prevents automatic replacement", async () => {
   for (const existing of ["workspace", "draft"]) {
     const f = fixture();
     const preserved = { title: "My existing result", initialContent: "Keep my edit" };
     if (existing === "workspace") f.context.resultRef.current = preserved;
     else f.context.resultDraftsRef.current.set("owner-a:chat-a", preserved);
-    f.stream();
-    f.complete();
+    await f.stream();
+    await f.complete();
     assert.equal(f.opens.length, 0, existing);
     assert.equal(
       existing === "workspace"
@@ -282,42 +285,75 @@ test("an existing workspace or applied conversation draft prevents automatic rep
   }
 });
 
-test("a completion from a different account or conversation cannot shift the current workspace", () => {
+test("a completion from a different account or conversation cannot shift the current workspace", async () => {
   for (const changes of [{ storagePrincipal: "owner-b" }, { activeId: "chat-b" }]) {
     const f = fixture();
-    f.stream();
-    f.complete(undefined, changes);
+    await f.stream();
+    await f.complete(undefined, changes);
     assert.equal(f.opens.length, 0);
     assert.equal(f.context.pendingCanvasRef.current, null);
   }
 });
 
-test("a replaced latest message, user message, or unavailable principal cannot trigger a layout shift", () => {
+test("a replaced latest message, user message, or unavailable principal cannot trigger a layout shift", async () => {
   for (const [latest, changes] of [
     [assistant(undefined, "assistant-other"), {}],
     [{ ...assistant(), role: "user" }, {}],
     [assistant(), { principalReady: false }],
   ]) {
     const f = fixture();
-    f.stream();
-    f.complete(latest, changes);
+    await f.stream();
+    await f.complete(latest, changes);
     assert.equal(f.opens.length, 0);
     assert.equal(f.context.pendingCanvasRef.current, null);
   }
 });
 
-test("automatic opening still respects the live route mount and prompt-scope guards", () => {
+test("automatic opening still respects the live route mount and prompt-scope guards", async () => {
   for (const guard of ["unmounted", "stale-scope"]) {
     const f = fixture();
-    f.stream();
+    await f.stream();
     if (guard === "unmounted") f.context.nextPromptMountedRef.current = false;
     else
       f.context.nextPromptScopeRef.current = {
         ...f.context.nextPromptScopeRef.current,
         lifetime: 2,
       };
-    f.complete();
+    await f.complete();
     assert.equal(f.opens.length, 0, guard);
     assert.equal(f.context.tab, "conversation");
   }
+});
+
+test("a history refresh during lazy Canvas loading keeps the same completed reply eligible", async () => {
+  const f = fixture();
+  const module = await f.context.completionModule;
+  let resolve;
+  f.context.completionModule = new Promise((done) => {
+    resolve = done;
+  });
+  await f.stream();
+  await f.complete();
+  assert.equal(f.opens.length, 0);
+  const latest = { ...f.context.active.messages.at(-1) };
+  await f.run({ active: { ...f.context.active, messages: [latest] } });
+  resolve(module);
+  await f.run();
+  assert.equal(f.opens.length, 1);
+  assert.equal(f.opens[0].widget.title, "Project");
+});
+
+test("a lazy completion cannot open after a newer reply replaces it", async () => {
+  const f = fixture();
+  const module = await f.context.completionModule;
+  let resolve;
+  f.context.completionModule = new Promise((done) => {
+    resolve = done;
+  });
+  await f.stream();
+  await f.complete();
+  await f.run({ active: { ...f.context.active, messages: [assistant(undefined, "newer")] } });
+  resolve(module);
+  await f.run();
+  assert.equal(f.opens.length, 0);
 });

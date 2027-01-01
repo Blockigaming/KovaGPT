@@ -322,7 +322,7 @@
   padding: 8px 14px;
   min-height: 38px;
   border-radius: 999px;
-  color: var(--muted-foreground);
+  color: var(--foreground);
   font-size: 13px;
   transition:
     background 0.15s,
@@ -338,7 +338,7 @@
   background: var(--accent);
 }
 .kova-composer-tray-action:disabled {
-  opacity: 0.45;
+  opacity: 0.72;
 }
 .kova-composer-tray-preferences {
   margin-left: auto;
@@ -1587,12 +1587,15 @@
 /* A chosen accent is used as text on the page, so each mode gets a version
    adjusted to read at 4.5:1 (set by applyReadingPreferences). */
 :root {
-  --kova-default-reading-accent: #245eaf;
-  --kova-reading-accent: var(--kova-reading-accent-light, var(--kova-default-reading-accent));
+  --kova-reading-accent: var(--kova-reading-accent-light, #245eaf);
 }
 :root.dark {
-  --kova-default-reading-accent: #7cc4ff;
-  --kova-reading-accent: var(--kova-reading-accent-dark, var(--kova-default-reading-accent));
+  --kova-reading-accent: var(--kova-reading-accent-dark, #7cc4ff);
+}
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  :root.dark {
+    --kova-reading-accent: var(--kova-reading-accent-phone-dark, #7cc4ff);
+  }
 }
 /* With a chosen accent, accent-colored text, icons and links use a version
    that reads at 4.5:1 on gray rows and accent-tinted chips (a yellow accent
@@ -1619,6 +1622,9 @@
 @media (min-width: 1024px) {
   .kova-assistant .kova-desktop-recent-work button {
     background: var(--assistant-canvas);
+  }
+  .kova-assistant .kova-empty-composer .kova-composer-tray {
+    background: var(--composer-tray-background);
   }
   .kova-assistant .kova-desktop-recent-work button:hover {
     background: var(--accent);

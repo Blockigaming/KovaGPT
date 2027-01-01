@@ -2,20 +2,30 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID }
 import type { RealtimeClient, RealtimeChannel } from "@supabase/supabase-js";
 import {
   cloudBrowserId,
-  parseCloudBrowserControl,
-  type CloudBrowserControl,
+  parseCloudBrowserRelayAction,
+  type CloudBrowserRelayAction,
   type CloudBrowserFrame,
 } from "./cloud-browser-control.ts";
+import type { BrowserActivityMetadata } from "./browser-activity-contract.mjs";
+
+export type BrowserResumeEvidence = {
+  browser: BrowserActivityMetadata;
+  title: string;
+  content: string;
+  links?: { id: string; label: string }[];
+  controls?: { id: string; label: string }[];
+};
 
 type Command = {
   id: string;
   expiresAt: number;
   ownerId: string;
   requestId: string;
-  action: CloudBrowserControl;
+  action: CloudBrowserRelayAction;
 };
 export type BrowserControlResult =
   | { frame: CloudBrowserFrame | null }
+  | { evidence: BrowserResumeEvidence }
   | { error: { code: string; message: string; status: number } };
 
 const COMMAND_MS = 2500;
@@ -36,7 +46,7 @@ export class ChatBrowserRelay {
     findHandler: (
       ownerId: string,
       requestId: string,
-    ) => ((action: CloudBrowserControl) => Promise<BrowserControlResult>) | undefined,
+    ) => ((action: CloudBrowserRelayAction) => Promise<BrowserControlResult>) | undefined,
   ) {
     // Only server replicas know this 256-bit topic and the separate encryption
     // key. The transport uses the publishable key and only carries ciphertext.
@@ -54,7 +64,7 @@ export class ChatBrowserRelay {
       if (!handler) return;
       for (const [id, expiry] of this.#seen) if (expiry <= now) this.#seen.delete(id);
       if (this.#seen.has(command.id)) return;
-      const action = parseCloudBrowserControl(command.action);
+      const action = parseCloudBrowserRelayAction(command.action);
       if (!action) return;
       this.#seen.set(command.id, command.expiresAt);
       void handler(action)
@@ -74,7 +84,7 @@ export class ChatBrowserRelay {
     void this.#ready.catch(() => undefined);
   }
 
-  async forward(ownerId: string, requestId: string, action: CloudBrowserControl) {
+  async forward(ownerId: string, requestId: string, action: CloudBrowserRelayAction) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const id = randomUUID();
     const deadline = Date.now() + RESPONSE_MS;

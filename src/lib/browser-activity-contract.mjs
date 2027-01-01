@@ -35,6 +35,7 @@ export function normalizeBrowserActivity(value) {
     value.expiresAt <= value.observedAt + 900000
       ? { expiresAt: value.expiresAt }
       : {}),
+    ...(value.requiresSignIn === true ? { requiresSignIn: true } : {}),
     ...(hostname ? { hostname } : {}),
     ...(previewPath ? { previewPath } : {}),
   };

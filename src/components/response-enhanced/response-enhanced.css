@@ -25,14 +25,6 @@
   --kova-code-inserted: #2f7d32;
   --kova-code-deleted: #c62828;
 }
-.kova-code-tools {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px;
-  margin-bottom: 4px;
-}
-.kova-code-tools button,
 .kova-table-tools button,
 .kova-diagram-tools button {
   display: inline-flex;
@@ -47,18 +39,15 @@
   font-size: 12px;
   cursor: pointer;
 }
-.kova-code-tools button:hover,
 .kova-table-tools button:hover,
 .kova-diagram-tools button:hover {
   background: color-mix(in oklab, var(--foreground) 8%, transparent);
   color: var(--foreground);
 }
-.kova-code-tools button[aria-pressed="true"],
 .kova-diagram-tools button[aria-pressed="true"] {
   border-color: color-mix(in oklab, var(--border) 90%, transparent);
   color: var(--foreground);
 }
-.kova-code-tools svg,
 .kova-table-tools svg,
 .kova-diagram-tools svg {
   width: 14px;
@@ -257,9 +246,7 @@
 /* ---------- Diagrams ---------- */
 .kova-diagram {
   margin: 12px 0;
-  padding: 10px;
-  border: 1px solid color-mix(in oklab, var(--border) 85%, transparent);
-  border-radius: 12px;
+  min-width: 0;
 }
 .kova-diagram-tools {
   display: flex;
@@ -311,7 +298,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kova-code-tools button,
   .kova-table-tools button,
   .kova-diagram-tools button {
     transition: none;

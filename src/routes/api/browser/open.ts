@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { assertNotBanned, getCallerTier, requireVerifiedUser } from "@/lib/api-auth.server";
 import { isCrossSiteMutation } from "@/lib/auth-security.mjs";
+import { azureStagingMutationOrigin } from "@/lib/azure-direct-origin.server.mjs";
 import { readBoundedJsonObject } from "@/lib/bounded-json.server.mjs";
 import { openManualChatBrowser } from "@/lib/chat-browser.server";
 import { chatBrowserDestination } from "@/lib/chat-browser-policy.mjs";
@@ -12,7 +13,8 @@ const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
 export async function handleManualBrowserOpen(request: Request) {
-  if (isCrossSiteMutation(request)) return json({ error: "Request is not allowed." }, 403);
+  if (isCrossSiteMutation(request, azureStagingMutationOrigin(request)))
+    return json({ error: "Request is not allowed." }, 403);
   const caller = await requireVerifiedUser(request);
   if (caller instanceof Response) return caller;
   if (request.headers.get("x-kova-owner") !== caller.userId)

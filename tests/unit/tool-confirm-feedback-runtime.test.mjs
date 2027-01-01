@@ -428,7 +428,10 @@ test("the chat update path targets the exact action and does not modify the sepa
   const source = readFileSync("src/routes/index.tsx", "utf8");
   const update = source.slice(
     source.indexOf("onUpdatePendingConfirm={(messageId, next)"),
-    source.indexOf("onFollowUp={", source.indexOf("onUpdatePendingConfirm={(messageId, next)")),
+    source.indexOf(
+      "onOpenAttachmentPane={",
+      source.indexOf("onUpdatePendingConfirm={(messageId, next)"),
+    ),
   );
   assert.match(update, /if \(c\.id !== active\.id\) return c/);
   assert.match(update, /msg\.id !== messageId/);

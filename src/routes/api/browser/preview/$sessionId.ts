@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireVerifiedUser } from "@/lib/api-auth.server";
 import { isCrossSiteMutation } from "@/lib/auth-security.mjs";
+import { azureStagingMutationOrigin } from "@/lib/azure-direct-origin.server.mjs";
 import { readBoundedJsonObject } from "@/lib/bounded-json.server.mjs";
 import { ChatPreflightError } from "@/lib/chat-preflight.server.mjs";
 import { controlChatBrowser, readChatBrowserPreview } from "@/lib/chat-browser.server";
@@ -27,7 +28,8 @@ export const Route = createFileRoute("/api/browser/preview/$sessionId")({
         });
       },
       POST: async ({ request, params }) => {
-        if (isCrossSiteMutation(request)) return new Response(null, { status: 403, headers });
+        if (isCrossSiteMutation(request, azureStagingMutationOrigin(request)))
+          return new Response(null, { status: 403, headers });
         const caller = await requireVerifiedUser(request);
         if (caller instanceof Response) return caller;
         if (

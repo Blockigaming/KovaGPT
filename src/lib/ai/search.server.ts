@@ -146,6 +146,7 @@ export async function searchWeb(
     limit?: number;
     signal?: AbortSignal;
     requestId?: string;
+    onStart?: () => void;
     researchMode?: string;
     timeoutMs?: number;
   } = {},
@@ -161,6 +162,7 @@ export async function searchWeb(
           searchWeb(perspective, {
             wantsNews: index === 0 && opts.wantsNews,
             limit: plan.perQueryLimit,
+            onStart: index === 0 ? opts.onStart : undefined,
             signal: opts.signal,
             requestId: opts.requestId,
             timeoutMs,
@@ -253,6 +255,8 @@ export async function searchWeb(
         throw new Error(
           budget.status === "limited" ? "search_budget_exhausted" : "search_budget_unavailable",
         );
+      controller.signal.throwIfAborted();
+      opts.onStart?.();
       if (controller.signal.aborted) throw controller.signal.reason;
       const result = await openAiServices().search(safeQuery, {
         signal: controller.signal,
@@ -273,6 +277,8 @@ export async function searchWeb(
       };
     }
     if (!apiKey) throw new Error("search_not_configured");
+    controller.signal.throwIfAborted();
+    opts.onStart?.();
     const requests = [
       firecrawlSearch(apiKey, safeQuery, { limit: opts.limit ?? 5, signal: controller.signal }),
     ];

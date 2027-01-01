@@ -37,7 +37,10 @@ test("provider fails closed for missing credentials and the Kova generation kill
 test("server owns entitlement, context, tools, abort, and output ceilings", () => {
   assert.match(chat, /getCallerTier\(auth\)/);
   assert.match(chat, /messages\.slice\(-HISTORY_TURNS\)/);
-  assert.match(chat, /MAX_TOOL_CALLS_TOTAL = 16/);
+  assert.match(chat, /const browserLinkLimit = callerTier === "free" \? 1 : 3/);
+  assert.match(chat, /MAX_TOOL_CALLS_TOTAL = followBrowserLinks \? browserLinkLimit : 16/);
+  assert.match(chat, /totalToolCalls \+ msg\.tool_calls\.length > MAX_TOOL_CALLS_TOTAL/);
+  assert.match(chat, /followBrowserLinks && msg\.tool_calls\.length !== 1/);
   assert.match(chat, /signal: request\.signal/);
   assert.match(chat, /max_completion_tokens:\s*Math\.min\(\s*modelForPolicy/);
   assert.match(catalog, /instant:[\s\S]{0,150}?maxOutput:\s*1_200/);

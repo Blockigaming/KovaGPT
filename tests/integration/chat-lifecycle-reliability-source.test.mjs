@@ -45,13 +45,14 @@ test("optional chat enrichment stages fail open behind explicit short bounds", (
     "project_retrieval",
     "chat_workspace",
     "connector_tools",
+    "other_connector_tools",
   ]) {
     const stageMatch = new RegExp(`preflight\\.run\\(\\s*"${stage}"`, "u").exec(chatRoute);
     assert.ok(stageMatch, `${stage} must be bounded`);
     const stageAt = stageMatch.index;
     const nextStageAt = chatRoute.indexOf("preflight.run(", stageAt + stageMatch[0].length);
     const stageCall = chatRoute.slice(stageAt, nextStageAt === -1 ? chatRoute.length : nextStageAt);
-    assert.match(stageCall, /\{ required: false(?:, timeoutMs: [\d_]+)? \}/u);
+    assert.match(stageCall, /\{\s*required: false(?:,\s*timeoutMs: [\d_]+)?,?\s*\}/u);
   }
   assert.match(chatRoute, /\[chat\] preflight stage/u);
 });
@@ -59,7 +60,7 @@ test("optional chat enrichment stages fail open behind explicit short bounds", (
 test("explicit search requires a completed bounded search instead of an ordinary reply", () => {
   assert.match(
     chatRoute,
-    /preflight\.run\("web_search", search, \{\s*required: true,\s*timeoutMs: 20_000,\s*\}\)/u,
+    /preflight\.run\("web_search", search, \{\s*required: true,\s*timeoutMs: 20_000,?\s*\}\)/u,
   );
   assert.match(
     chatRoute,

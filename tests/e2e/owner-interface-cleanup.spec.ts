@@ -1,4 +1,9 @@
-import { confirmChatDeletionIfDrawer, revealContinueWorking, revealSidebar } from "./current-ui";
+import {
+  confirmChatDeletionIfDrawer,
+  expectTaskToolbar,
+  revealContinueWorking,
+  revealSidebar,
+} from "./current-ui";
 import { test, expect, type Page } from "@playwright/test";
 import { coreFixture } from "./core-app-fixture";
 import { functionNames } from "./actual-app-fixture";
@@ -89,6 +94,7 @@ test("Scheduled task editor is compact and consistently rounded", async ({ page 
         : Infinity;
     })
     .toBeLessThanOrEqual(1);
+  await expectTaskToolbar(page);
   await create.click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(

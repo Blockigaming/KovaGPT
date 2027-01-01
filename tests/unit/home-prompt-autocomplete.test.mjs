@@ -41,6 +41,19 @@ test("empty and sensitive drafts stay quiet and unconnected apps are not suggest
   assert.deepEqual(homePromptSuggestions("unrelated text", history), []);
 });
 
+test("literal completions and completed new topics preserve the typed draft", () => {
+  assert.ok(homePromptSuggestions("Create a practice qu").includes("Create a practice quiz"));
+  const request = "explain thermal inertia";
+  assert.ok(homePromptSuggestions(request).includes(request + " and include specific examples"));
+  assert.ok(homePromptSuggestions(request).every((suggestion) => suggestion.startsWith(request)));
+  assert.deepEqual(homePromptSuggestions(request + " and"), []);
+  const custom = "explain thermal inertia.";
+  const suggestions = homePromptSuggestions(custom);
+  assert.equal(suggestions.length, 3);
+  assert.ok(suggestions.every((suggestion) => suggestion.startsWith(custom + " ")));
+  assert.deepEqual(homePromptSuggestions("explain my password"), []);
+});
+
 test("long drafts and matching final phrases preserve the entire draft verbatim", () => {
   const draft = "Explain the background first, then how to rev";
   assert.equal(homePromptSuggestions(draft, history)[0], draft + "iew a project");

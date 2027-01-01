@@ -8,6 +8,7 @@ export default defineConfig({
     "route-loading-continuity.spec.ts",
     "activity-feed.spec.ts",
     "inline-study-presentation.spec.ts",
+    "chat-interaction-and-files.spec.ts",
     "chart-workbench.spec.ts",
     "connections-loading-continuity.spec.ts",
     "browser-file-preview-handoff.spec.ts",
