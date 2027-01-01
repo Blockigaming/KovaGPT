@@ -282,3 +282,21 @@ test("a temporarily unresolved account is not acknowledged as a completed memory
   assert.equal(posted, false);
   assert.notEqual(result.memoryUpdated, true);
 });
+
+test("memory progress follows the write receipt and never starts on temporary chats", async () => {
+  for (const saved of [true, false]) {
+    const events = [];
+    const options = {
+      ...dependencies(null),
+      automaticMemory: true,
+      contextSummaries: false,
+      onNotes: (value) => events.push(value),
+      fetchImpl: async () => Response.json({ saved }),
+    };
+    const chat = { id: chatId, messages: history.slice(0, 2) };
+    await writeMemoryForPrincipal({ ...chat, temporary: true }, id, options);
+    assert.deepEqual(events, []);
+    await writeMemoryForPrincipal(chat, id, options);
+    assert.deepEqual(events, ["running", saved ? "saved" : "unchanged"]);
+  }
+});

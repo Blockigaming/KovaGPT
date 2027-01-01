@@ -34,6 +34,7 @@ const AUDITED_PUBLIC_PATHS = new Set([
 const AUDITED_PUBLIC_ASSETS = new Set([
   "/og/code.jpg",
   "/og/home.jpg",
+  "/og/kova-share-v2.jpg",
   "/og/images.jpg",
   "/og/writer.jpg",
 ]);

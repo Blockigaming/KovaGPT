@@ -573,15 +573,29 @@ function MarkdownLink({ node: _node, children, href, ...props }: ComponentProps<
         {children}
       </a>
     );
-  return source && onSourceClick ? (
-    <button
-      type="button"
-      className="kova-citation-link"
-      onClick={(event) => onSourceClick(source.id, event.currentTarget)}
-      aria-label={`View source: ${source.title}`}
-    >
-      {children}
-    </button>
+  return source && /^https?:\/\//iu.test(source.url) ? (
+    <span className="kova-inline-reference">
+      <a
+        href={source.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={source.title}
+        aria-label={`Open article: ${source.title} (opens in a new tab)`}
+      >
+        <span aria-hidden="true">↗</span>
+        <span>{source.domain || children}</span>
+      </a>
+      {onSourceClick && (
+        <button
+          type="button"
+          className="kova-citation-link"
+          onClick={(event) => onSourceClick(source.id, event.currentTarget)}
+          aria-label={`View source: ${source.title}`}
+        >
+          <span aria-hidden="true">ⓘ</span>
+        </button>
+      )}
+    </span>
   ) : (
     <a {...props} href={href} target="_blank" rel="noreferrer noopener">
       {children}
