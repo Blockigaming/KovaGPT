@@ -571,6 +571,8 @@ async function providerFetch(
   images?: { image: ProviderImageInput; mask?: ProviderImageInput },
   acceptanceScope?: GenerationAcceptanceScope,
 ): Promise<Response> {
+  if (env("KOVA_NATIVE_AI_CONSENT_ENABLED") === "true")
+    await (await import("@/lib/native-ai-consent.server")).assertNativeAIProviderConsent();
   // A qualification host never executes a provider call, even if another
   // ingress reaches this seam or generation configuration was cached earlier.
   const captureMode = env("KOVA_REQUEST_CAPTURE_ENABLED");
@@ -744,6 +746,8 @@ export async function chatCompletions(
 ): Promise<Response> {
   const stream = body.stream === true;
   if (isKovaHostedModelId(body.model)) {
+    if (env("KOVA_NATIVE_AI_CONSENT_ENABLED") === "true")
+      await (await import("@/lib/native-ai-consent.server")).assertNativeAIProviderConsent();
     // Owner-approved OpenAI backing; aliases and plan checks remain Kova-owned.
     // Existing generation kill switch and capabilities remain authoritative.
     const unavailable = providerUnavailableEnvelope(stream ? "streaming" : "chat");

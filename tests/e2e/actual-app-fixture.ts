@@ -105,6 +105,10 @@ export async function fixture(
     { theme, owner, saved, chatA, chatB, conversations },
   );
   await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
+  // The real endpoint answers 404 until the native consent flag is activated.
+  await page.route("**/api/account/native-ai-consent", (route) =>
+    route.fulfill({ status: 404, json: { error: "Not available" } }),
+  );
   // Normal account reviews have matching account copies of the seeded chats.
   // Leave the default legacy-device fixture unchanged for migration/recovery tests.
   await page.route("**/api/chat/history**", (route) => {

@@ -30,6 +30,7 @@ export function searchWorkspace(input: {
   semanticAllowed: boolean;
 }): Promise<WorkspaceSearchResult>;
 export function processWorkspaceSearchJobs(input: {
+  authorizeJob?: (jobId: string) => Promise<boolean>;
   rpc: Rpc;
   embed: Embed;
   model: string;

@@ -150,6 +150,8 @@ export async function searchWeb(
     timeoutMs?: number;
   } = {},
 ): Promise<SearchResponse> {
+  if (runtimeEnv("KOVA_NATIVE_AI_CONSENT_ENABLED") === "true")
+    await (await import("@/lib/native-ai-consent.server")).assertNativeAIProviderConsent();
   if (opts.researchMode) {
     const plan = webResearchPlan(opts.researchMode, query);
     const timeoutMs = opts.timeoutMs ?? plan.timeoutMs;
