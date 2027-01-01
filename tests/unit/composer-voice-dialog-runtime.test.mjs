@@ -675,6 +675,7 @@ test("recording submits authenticated multipart and inserts dictation directly i
   assert.equal(call.init.method, "POST");
   assert.equal(call.init.headers["X-Kova-Voice-Owner"], "owner-a");
   assert.equal(call.init.body.get("action"), "stt");
+  assert.equal(call.init.priority, "high");
   assert.ok(call.init.body.get("audio") instanceof Blob);
   assert.equal(call.init.body.get("audio").name, "recording.wav");
   assert.equal(call.init.body.get("audio").type, "audio/wav");
@@ -1384,6 +1385,7 @@ test("empty-composer Voice begins exactly once after the authorized ElevenLabs c
   const f = fixture({ mode: "voice", autoStartVoice: true });
   assert.equal(f.requests[0].url, "/api/voice");
   assert.match(f.text(), /Starting Voice…/);
+  assert.equal(f.requests[0].init.priority, "high");
   assert.doesNotMatch(f.text(), /Checking voice|Ready to talk|Latest saved reply/);
   assert.equal(f.microphoneRequests.length, 0, "No microphone access before server authorization");
   await f.ready();
@@ -1422,6 +1424,7 @@ test("the waveform starts recorded ElevenLabs Voice when realtime cannot connect
   await f.ready({ ...configured, realtime: true });
   const realtime = await waitForRequest(f, 2);
   assert.deepEqual(JSON.parse(realtime.init.body), { action: "realtime" });
+  assert.equal(realtime.init.priority, "high");
   realtime.resolve(Response.json({ token: "fixture-token" }));
   await f.flush();
   assert.equal(f.microphoneRequests.length, 1);

@@ -115,25 +115,63 @@ async function captureWhileLoading(
   const startedAt = performance.now();
   signal.throwIfAborted();
   source.connect(analyser);
+  // One analyser only holds 683 ms at 48 kHz. A long render can starve the
+  // JS timer even while the audio thread is healthy. Keep older windows on
+  // that thread, never in the output path. The overlap absorbs clock movement
+  // while the snapshots are read. Limit the graph to 8 s at up to 192 kHz.
+  const stride = samples.length - 2048;
+  const windows = [analyser];
+  const delays: DelayNode[] = [];
+  const historySamples = (Math.min(audio.sampleRate, 192_000) * MAX_PENDING_MS) / 1000;
+  if (typeof audio.createDelay === "function") {
+    while (windows.length * stride < historySamples) {
+      try {
+        const delaySeconds = stride / audio.sampleRate;
+        const delay = audio.createDelay(delaySeconds);
+        delay.delayTime.value = delaySeconds;
+        const older = audio.createAnalyser();
+        older.fftSize = samples.length;
+        delay.connect(older);
+        (delays.at(-1) ?? source).connect(delay);
+        delays.push(delay);
+        windows.push(older);
+      } catch {
+        // A browser with limited audio nodes can still use the windows it
+        // created. Reject a gap if the available history is ever exceeded.
+        break;
+      }
+    }
+  }
+  const lostAudio = () =>
+    new VoiceStartupRejected("Voice took too long to connect. Please repeat your question.");
   const read = () => {
     const now = sampleClock();
     const count = now - previous;
     previous = now;
     if (
-      count > samples.length ||
+      count > samples.length + delays.length * stride ||
       now - start > (audio.sampleRate * MAX_PENDING_MS) / 1000 ||
       performance.now() - startedAt > MAX_PENDING_MS
     )
-      throw new VoiceStartupRejected(
-        "Voice took too long to connect. Please repeat your question.",
-      );
+      throw lostAudio();
     if (!microphone.enabled) {
       prefix.length = 0;
       return;
     }
     if (count <= 0) return;
-    analyser.getFloatTimeDomainData(samples);
-    prefix.push(samples.slice(-count));
+    const block = new Float32Array(count);
+    let remaining = count;
+    for (const tap of windows) {
+      const end = samples.length - Math.max(0, sampleClock() - now);
+      const take = remaining <= end ? remaining : stride;
+      if (take > end) throw lostAudio();
+      tap.getFloatTimeDomainData(samples);
+      remaining -= take;
+      block.set(samples.subarray(end - take, end), remaining);
+      if (!remaining) break;
+    }
+    if (remaining) throw lostAudio();
+    prefix.push(block);
   };
   // A stalled module must not leave the analyser attached after Stop or
   // retain audio beyond the same limit as the transport's pending queue.
@@ -162,6 +200,8 @@ async function captureWhileLoading(
     signal.removeEventListener("abort", cancel);
     try {
       source.disconnect(analyser);
+      if (delays.length) source.disconnect(delays[0]);
+      for (const delay of delays) delay.disconnect();
     } catch {
       // Closing the context on abort can already have disconnected its graph.
     }

@@ -27,6 +27,7 @@ async function sha256Hex(text) {
 
 const REASONING_MODES = ["thinking", "high", "extra_high", "max", "ultra"];
 const RECEIPT = /^[A-Za-z0-9_-]{1,1800}\.[A-Za-z0-9_-]{43}$/u;
+const validDigest = (value) => typeof value === "string" && /^[a-f0-9]{64}$/u.test(value);
 
 /** Validate a stream delta; returns the signed segment it carries, else null. */
 export function parseVoiceSegment(delta) {
@@ -52,6 +53,7 @@ export function parseVoiceSegment(delta) {
     index: delta.index,
     text: delta.text,
     receipt: delta.receipt,
+    ...(validDigest(delta.contentSha256) ? { contentSha256: delta.contentSha256 } : {}),
   };
 }
 
@@ -470,18 +472,21 @@ export function createStreamingVoicePlayback({
           if (!opening.committed) opening = null;
         }
         if (match && opening?.entry.id === match.entry.id && streamsOpening) {
-          // This sentence has had its one short wait for the recording.
+          // Use a verified in-memory recording or send every signed word
+          // immediately. Only legacy caches lack a synchronous lookup.
           item.starterTried = true;
           let timerId;
           try {
             const clip =
               opening.ready ??
-              (await Promise.race([
-                opening.clip,
-                new Promise((resolve) => {
-                  timerId = setTimer(() => resolve(null), 180);
-                }),
-              ]));
+              (ackCache?.peekStarter
+                ? ackCache.peekStarter(voiceId, match.entry)
+                : await Promise.race([
+                    opening.clip,
+                    new Promise((resolve) => {
+                      timerId = setTimer(() => resolve(null), 180);
+                    }),
+                  ]));
             // A later turn may have started while the recording loaded: only
             // this turn's own opening may be used or forgotten here.
             const sameTurn = controller === epoch && Boolean(opening);
@@ -523,13 +528,15 @@ export function createStreamingVoicePlayback({
         if (candidate && voiceId && ackCache?.getStarter) {
           let timerId;
           try {
-            const clip = await Promise.race([
-              ackCache.getStarter(voiceId, candidate.entry),
-              new Promise((resolve) => {
-                timerId = setTimer(() => resolve(null), 180);
-              }),
-            ]);
-            if (clip && live && controller === epoch && !wroteAnything) {
+            const clip = ackCache.peekStarter
+              ? ackCache.peekStarter(voiceId, candidate.entry)
+              : await Promise.race([
+                  ackCache.getStarter(voiceId, candidate.entry),
+                  new Promise((resolve) => {
+                    timerId = setTimer(() => resolve(null), 180);
+                  }),
+                ]);
+            if (clip && live && controller === epoch && !wroteAnything && !preferLiveSpeech(clip)) {
               item.starter = { entry: candidate.entry, clip };
               if (streamsOpening) prepareOpening(clip);
               // An answer that happens to open with a recorded phrase streams the
@@ -558,13 +565,18 @@ export function createStreamingVoicePlayback({
           mode: "live-segment",
           segmentIndex: item.index,
           text: item.text,
-          contentSha256: await sha256Hex(item.text),
+          // The server verifies the exact text hash and signed receipt again.
+          // Older chat streams still need a browser-computed digest.
+          contentSha256: validDigest(item.contentSha256)
+            ? item.contentSha256
+            : await sha256Hex(item.text),
           segmentReceipt: item.receipt,
           ...(voiceId ? { voiceId } : {}),
         };
         if (!live || controller !== epoch) throw new Error("speech_unavailable");
         return fetchImpl("/api/speech", {
           method: "POST",
+          priority: item.index === 0 ? "high" : "auto",
           credentials: "same-origin",
           cache: "no-store",
           headers: {
@@ -744,6 +756,7 @@ export function createStreamingVoicePlayback({
         },
       });
       startedAt = now();
+      ackCache?.deferPrefetchUntil?.(firstAudio);
       arm();
     },
     /**
@@ -805,14 +818,23 @@ export function createStreamingVoicePlayback({
       if (live && timer && !receivedAudioBytes) arm();
     },
     /** One signed segment from the chat stream; speaks as soon as bytes arrive. */
-    segment({ chatId, messageId, index, text, receipt }) {
+    segment({ chatId, messageId, index, text, receipt, contentSha256 }) {
       if (!live || closed) return;
       if (!realDispatched) {
         realDispatched = true;
         tracker?.stage("firstSegment");
         if (timer && !receivedAudioBytes) arm();
       }
-      const item = { chatId, messageId, index, text, receipt, response: null, reader: null };
+      const item = {
+        chatId,
+        messageId,
+        index,
+        text,
+        receipt,
+        contentSha256,
+        response: null,
+        reader: null,
+      };
       segments[index] = item;
       queue.push(item);
       launch();

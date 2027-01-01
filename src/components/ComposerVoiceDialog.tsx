@@ -544,6 +544,7 @@ export function ComposerVoiceDialog({
         try {
           const requestCapabilities = () =>
             authFetch("/api/voice", {
+              priority: "high",
               signal: controller.signal,
               headers: { "X-Kova-Voice-Owner": scope.userId },
             });
@@ -1385,6 +1386,7 @@ export function ComposerVoiceDialog({
       body.append("action", "stt");
       body.append("audio", new File([audio], "recording.wav", { type: "audio/wav" }));
       const response = await authFetch("/api/voice", {
+        priority: "high",
         method: "POST",
         signal: controller.signal,
         headers: { "X-Kova-Voice-Owner": scope.userId },
@@ -1595,6 +1597,7 @@ export function ComposerVoiceDialog({
       let startedListening = false;
       let recordedFallback = false;
       let fallbackAllowed = true;
+      let resumePrefetch: (() => void) | undefined;
       try {
         const transferred = inheritedStream;
         inheritedStream = null;
@@ -1615,6 +1618,7 @@ export function ComposerVoiceDialog({
           ...(transferred ? { stream: transferred } : {}),
           getToken: async () => {
             const response = await authFetch("/api/voice", {
+              priority: "high",
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
@@ -1635,7 +1639,17 @@ export function ComposerVoiceDialog({
             return token;
           },
           onMicrophone: watchMicrophone,
-          onLevel: updateGlow,
+          onLevel: (level) => {
+            // Leave the connection free for the transcript, chat and speech as
+            // soon as the user speaks. Playback holds its own gate until audio.
+            if (level >= 0.02 && !resumePrefetch) {
+              const pending = new Promise<void>((resolve) => {
+                resumePrefetch = resolve;
+              });
+              ackCache.deferPrefetchUntil(pending);
+            }
+            updateGlow(level);
+          },
           onCommitted: (timing) => latencyTracker.speechHeard(timing),
           onListening: () => {
             startedListening = true;
@@ -1684,6 +1698,7 @@ export function ComposerVoiceDialog({
         // The waveform button starts both ElevenLabs modes. If realtime never
         // began listening, continue the same requested turn with recorded STT.
       } finally {
+        resumePrefetch?.();
         finishRequest(controller);
       }
     }

@@ -148,7 +148,12 @@ test("relay emits signed segments before the stream ends and still issues the wh
     segments.map((s) => s.index),
     segments.map((_, i) => i),
   );
-  for (const seg of segments)
+  for (const seg of segments) {
+    assert.equal(seg.contentSha256, digest(seg.text));
+    assert.equal(
+      seg.receipt,
+      issueVoiceSegmentReceipt(policy, { ...identity, index: seg.index, text: seg.text }),
+    );
     assert.ok(
       verifyVoiceSegmentReceipt(policy, seg.receipt, {
         ownerId: owner,
@@ -158,6 +163,7 @@ test("relay emits signed segments before the stream ends and still issues the wh
         text: seg.text,
       }),
     );
+  }
   assert.equal(
     verifyVoiceModelReceipt(policy, receipt, {
       ownerId: owner,
@@ -286,6 +292,10 @@ test("signed Turbo recovery speaks only the continuation of the exact recorded o
 test("tampered text, replayed segments, forged receipts and an exhausted quota never reach the provider", async () => {
   const f = fixture();
   const good = segmentBody(0, "Sure, here is the plan.");
+  const mismatched = await f.handler(post({ ...good, contentSha256: digest("other words") }));
+  assert.equal(mismatched.status, 400);
+  assert.equal(f.calls.provider.length, 0);
+  assert.equal(f.calls.quota, 0);
   const tampered = await f.handler(
     post({ ...good, text: "Something else.", contentSha256: digest("Something else.") }),
   );

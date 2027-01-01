@@ -170,7 +170,7 @@ const MAX_SEGMENT_INDEX = 63;
  * payload is bound to the owner, chat, reply, segment index and exact text, and
  * uses a distinct version so it can never be accepted as a whole-reply receipt.
  */
-export function issueVoiceSegmentReceipt(
+export function issueSignedVoiceSegment(
   policy,
   { ownerId, chatId, messageId, index, text, provider, modelId, cue } = {},
 ) {
@@ -196,7 +196,16 @@ export function issueVoiceSegmentReceipt(
     h: contentDigest(text),
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
-  return `${encoded}.${signature(policy.secret, encoded).toString("base64url")}`;
+  // Reuse the digest already bound to these exact words. The speech endpoint
+  // independently checks both the text and signed receipt before spending quota.
+  return {
+    receipt: `${encoded}.${signature(policy.secret, encoded).toString("base64url")}`,
+    contentSha256: payload.h,
+  };
+}
+
+export function issueVoiceSegmentReceipt(policy, segment) {
+  return issueSignedVoiceSegment(policy, segment)?.receipt ?? null;
 }
 
 /** Verify a segment's exact owner, chat, reply, index and text before voice spending. */

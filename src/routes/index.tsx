@@ -2303,6 +2303,7 @@ function KovaGPT() {
           {
             principal: userKey,
             chatId: nextConvId,
+            voice: Boolean(voiceRequest),
             temporary: tempChat,
             memoryEnabled: settings.rememberAcross,
             signal: controller.signal,
@@ -2311,6 +2312,7 @@ function KovaGPT() {
 
         const resp = await authFetch("/api/chat", {
           method: "POST",
+          ...(voiceRequest ? { priority: "high" as const } : {}),
           headers: chatRequestHeaders(
             requestId ? `${userMsg.id}:${assistantMsg.id}` : userMsg.id,
             assistantMsg.id,

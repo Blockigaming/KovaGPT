@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import {
   createAckCache,
@@ -225,6 +226,40 @@ test("each request carries the exact signed segment and a matching digest, never
     "text",
     "voiceId",
   ]);
+});
+
+test("a signed segment with a valid server digest dispatches immediately without a WebCrypto round trip", async (t) => {
+  const text = "Here's the answer.";
+  const contentSha256 = createHash("sha256").update(text).digest("hex");
+  const delta = { ...seg(0, text), kind: "voice_segment", receipt: "a." + "b".repeat(43) };
+  const digest = t.mock.method(crypto.subtle, "digest");
+  const h = harness();
+  h.playback.begin();
+  const segment = parseVoiceSegment({ ...delta, contentSha256 });
+  assert.equal(segment.contentSha256, contentSha256);
+  h.playback.segment(segment);
+  assert.equal(digest.mock.callCount(), 0);
+  assert.equal(h.requests.length, 1, "fetch started in the segment callback");
+  assert.equal(h.requests[0].contentSha256, contentSha256);
+  assert.equal(h.requests[0].segmentReceipt, delta.receipt);
+  assert.equal(await h.playback.waitForFirstAudio(), true);
+  h.playback.stop();
+  for (const supplied of [
+    undefined,
+    "abc",
+    "0".repeat(65),
+    contentSha256.toUpperCase(),
+    [contentSha256],
+  ]) {
+    const legacy = parseVoiceSegment({ ...delta, contentSha256: supplied });
+    assert.equal(Object.hasOwn(legacy, "contentSha256"), false);
+    h.playback.begin();
+    h.playback.segment(legacy);
+    assert.equal(await h.playback.waitForFirstAudio(), true);
+    assert.equal(h.requests.at(-1).contentSha256, contentSha256);
+    h.playback.stop();
+  }
+  assert.equal(digest.mock.callCount(), 5);
 });
 
 test("a denied segment surfaces its code and silences everything", async () => {

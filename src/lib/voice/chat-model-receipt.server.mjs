@@ -2,7 +2,7 @@ import { audioCue } from "./audio-tags.server.mjs";
 import { consumeChatSse } from "../chat-sse-client.mjs";
 import {
   issueVoiceModelReceipt,
-  issueVoiceSegmentReceipt,
+  issueSignedVoiceSegment,
 } from "./openai-model-eligibility.server.mjs";
 import { continueOpening } from "./opening-plan.mjs";
 import { createSpeechSegmenter } from "./speech-segmenter.mjs";
@@ -25,13 +25,13 @@ export async function relayEligibleVoiceChat(
   // generating. Each is bound to this exact reply, index and text.
   const emitSegments = (segments) => {
     for (const text of segments) {
-      const receipt = issueVoiceSegmentReceipt(policy, {
+      const signed = issueSignedVoiceSegment(policy, {
         ...identity,
         cue: segmentIndex === 0 && !opening ? audioCue(performancePrompt, text) : "",
         index: segmentIndex,
         text,
       });
-      if (!receipt) continue;
+      if (!signed) continue;
       // Same envelope as every other chat SSE extension event (see sseEvent in chat.ts).
       const delta = {
         role: "assistant",
@@ -40,7 +40,8 @@ export async function relayEligibleVoiceChat(
         messageId: identity.messageId,
         index: segmentIndex,
         text,
-        receipt,
+        receipt: signed.receipt,
+        contentSha256: signed.contentSha256,
       };
       emit(`data: ${JSON.stringify({ choices: [{ index: 0, delta }] })}\n\n`);
       segmentIndex++;

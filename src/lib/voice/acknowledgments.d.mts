@@ -1,3 +1,10 @@
+type StarterClip = {
+  bytes: Uint8Array;
+  durationMs: number;
+  text: string;
+  modelId: string;
+  voiceFingerprint: string;
+};
 type AckKind = "search" | "reasoning" | "generic";
 export const ACK_KINDS: Readonly<Record<AckKind, { id: string; text: string }>>;
 export const ACK_VARIANTS: Readonly<Record<AckKind, readonly { id: string; text: string }[]>>;
@@ -30,16 +37,9 @@ export function createAckCache(options?: {
   server(voice: { voiceId?: string; modelId: string; fingerprint: string }): void;
   hasStarter(voiceId: string, entry: { id: string; text: string }): boolean;
   starterReady(voiceId: string, entry: { id: string; text: string }): boolean;
-  getStarter(
-    voiceId: string,
-    entry: { id: string; text: string },
-  ): Promise<{
-    bytes: Uint8Array;
-    durationMs: number;
-    text: string;
-    modelId: string;
-    voiceFingerprint: string;
-  } | null>;
+  peekStarter(voiceId: string, entry: { id: string; text: string }): StarterClip | null;
+  getStarter(voiceId: string, entry: { id: string; text: string }): Promise<StarterClip | null>;
+  deferPrefetchUntil(ready: Promise<unknown>): void;
   warm(voiceId: string): Promise<unknown>;
   prefetchStarters(
     voiceId: string,

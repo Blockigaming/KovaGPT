@@ -479,6 +479,10 @@ export async function fetchForPrincipal(principal, input, init = {}, dependencie
 export async function createChatHistoryPayload(messages, memoryStartIndex = 0, options = {}) {
   const historyOffset = Math.max(0, messages.length - 100);
   const payload = { messages: messages.slice(historyOffset), historyOffset, memoryStartIndex };
+  // With the complete prefix in the request, acceptChatSummary verifies
+  // its digest on the server. Voice can skip a separate descriptor round trip.
+  // Truncated history still needs the client's proof of the missing prefix.
+  if (options.voice === true && historyOffset === 0) return payload;
   // A proof needs at least four messages before the twelve-message recent window.
   if (
     messages.length - memoryStartIndex < 16 ||

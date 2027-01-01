@@ -63,6 +63,7 @@ export function createChatHistoryPayload(
   messages: Array<Pick<import("./chat-store.ts").Message, "role" | "content" | "attachments">>,
   memoryStartIndex?: number,
   options?: Dependencies & {
+    voice?: boolean;
     temporary?: boolean;
     memoryEnabled?: boolean;
     principal?: string | null;

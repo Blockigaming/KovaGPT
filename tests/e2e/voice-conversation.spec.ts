@@ -382,6 +382,7 @@ async function installVoice(
         messageId: call.messageId,
         index,
         text: sentence.trim(),
+        contentSha256: sha256(sentence.trim()),
         receipt: RECEIPT,
       });
     });

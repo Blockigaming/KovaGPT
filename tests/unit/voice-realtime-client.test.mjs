@@ -10,7 +10,13 @@ const source = ts.transpileModule(readFileSync("src/lib/voice/realtime-client.ts
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 
-function load({ deviceRate = null, audioNeverStarts = false, cold = false } = {}) {
+function load({
+  deviceRate = null,
+  audioNeverStarts = false,
+  cold = false,
+  history = false,
+  tone,
+} = {}) {
   const sockets = [];
   const contexts = [];
   let clock = 1000;
@@ -38,6 +44,7 @@ function load({ deviceRate = null, audioNeverStarts = false, cold = false } = {}
   const moduleLoad = Promise.withResolvers();
   const intervals = new Set();
   const analysers = [];
+  const delays = [];
   let audioMs = 0;
   let microphoneRequests = 0;
   const track = {
@@ -102,6 +109,26 @@ function load({ deviceRate = null, audioNeverStarts = false, cold = false } = {}
         this.destination = {};
         this.closed = false;
         this.audioWorklet = { addModule: () => (cold ? moduleLoad.promise : Promise.resolve()) };
+        if (history) {
+          this.createDelay = () => {
+            const delay = {
+              delayTime: { value: 0 },
+              disconnected: false,
+              outputs: [],
+              connect(next) {
+                next.parent = this;
+                this.outputs.push(next);
+                return next;
+              },
+              disconnect() {
+                this.disconnected = true;
+                for (const next of this.outputs) next.disconnected = true;
+              },
+            };
+            delays.push(delay);
+            return delay;
+          };
+        }
         contexts.push(this);
       }
       resume() {
@@ -118,11 +145,17 @@ function load({ deviceRate = null, audioNeverStarts = false, cold = false } = {}
         const analyser = {
           disconnected: false,
           getFloatTimeDomainData: (samples) => {
-            const end = Math.round(this.sampleRate * this.currentTime);
+            let end = Math.round(this.sampleRate * this.currentTime);
+            for (let tap = analyser.parent; tap; tap = tap.parent)
+              end -= Math.round(this.sampleRate * tap.delayTime.value);
             for (let i = 0; i < samples.length; i++) {
               const t = (end - samples.length + i) / this.sampleRate;
               // A short "word" immediately on permission, then silence.
-              samples[i] = t >= 0 && t < 0.34 ? 0.5 * Math.sin(2 * Math.PI * 220 * t) : 0;
+              samples[i] = tone
+                ? tone(t)
+                : t >= 0 && t < 0.34
+                  ? 0.5 * Math.sin(2 * Math.PI * 220 * t)
+                  : 0;
             }
           },
         };
@@ -159,6 +192,7 @@ function load({ deviceRate = null, audioNeverStarts = false, cold = false } = {}
     loadProcessor: moduleLoad.resolve,
     intervals,
     analysers,
+    delays,
   };
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -696,5 +730,61 @@ test("cold capture cleans up when a stalled device or failed snapshot never reac
     r.loadProcessor();
     await settle();
     assert.equal(r.nodes.length, 0, "late worklet cannot restart capture");
+  }
+});
+
+test("cold audio survives missed JS snapshots in order, without clipping or duplicating the prefix", async () => {
+  const tone = (t) => (t < 0 || t > 2.2 ? 0 : Math.sin(2 * Math.PI * 311 * t) * (0.4 + t / 8));
+  for (const deviceRate of [16000, 44100, 48000, 96000]) {
+    const r = load({ cold: true, deviceRate, history: true, tone });
+    const controller = new AbortController();
+    const turn = r.listen(options({ signal: controller.signal }));
+    await settle();
+    // A single callback is delayed for two seconds during the first word.
+    r.advanceAudio(2000);
+    r.advanceAudio(250);
+    r.loadProcessor();
+    await settle();
+    const prefix = r.nodes[0].options.processorOptions.prefix;
+    assert.equal(prefix.length, 2);
+    assert.equal(prefix[0].length, deviceRate * 2);
+    assert.equal(prefix[1].length, deviceRate / 4);
+    let index = 0;
+    for (const block of prefix)
+      assert.ok(
+        block.every((sample) => sample === Math.fround(tone(index++ / deviceRate))),
+        "unchanged sample sequence at " + deviceRate,
+      );
+    assert.ok(r.intervals.size === 0);
+    assert.ok(r.analysers.every((tap) => tap.disconnected));
+    assert.ok(r.delays.length > 0 && r.delays.every((delay) => delay.disconnected));
+    controller.abort();
+    await assert.rejects(turn, /abort/iu);
+  }
+});
+
+test("a stalled main thread cannot exceed eight seconds, transmit muted history, or revive a stopped turn", async () => {
+  for (const scenario of ["limit", "mute", "cancel", "full"]) {
+    const r = load({ cold: true, deviceRate: 48000, history: true });
+    const controller = new AbortController();
+    const turn = r.listen(options({ signal: controller.signal }));
+    await settle();
+    if (scenario === "mute") r.track.enabled = false;
+    r.advanceAudio(scenario === "limit" ? 8001 : 8000);
+    if (scenario === "mute" || scenario === "full") {
+      r.loadProcessor();
+      await settle();
+      const prefix = r.nodes[0].options.processorOptions.prefix;
+      assert.equal(
+        prefix.reduce((sum, v) => sum + v.length, 0),
+        scenario === "full" ? 384000 : 0,
+      );
+    }
+    if (scenario !== "limit") controller.abort();
+    await assert.rejects(turn, scenario === "limit" ? /repeat your question/ : /abort/iu);
+    assert.equal(r.intervals.size, 0);
+    assert.ok(r.analysers.every((node) => node.disconnected));
+    assert.ok(r.delays.every((node) => node.disconnected));
+    assert.ok(r.sockets.every((socket) => socket.sent.length === 0));
   }
 });

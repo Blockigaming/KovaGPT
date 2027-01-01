@@ -17,6 +17,7 @@ export type VoiceSegmentEvent = {
   index: number;
   text: string;
   receipt: string;
+  contentSha256?: string;
 };
 
 /** Live signals from the chat stream used to start speech early and cover real delays. */

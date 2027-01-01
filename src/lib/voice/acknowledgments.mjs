@@ -177,7 +177,8 @@ export function createAckCache({
   // They are not offered again on this page, since every pick would fall back
   // to synthesizing the whole first sentence. A download lost to the network
   // is not remembered, so the next turn tries it again.
-  const readyStarters = new Set();
+  const readyStarters = new Map();
+  const awaitingSpeech = new Set();
   const unusableStarters = new Set();
   const openingBanks = new Map();
   const openingRoot = (voiceId) => {
@@ -195,7 +196,7 @@ export function createAckCache({
   const readInventory = async (url, maximum) => {
     let body;
     try {
-      const response = await fetchImpl(url, { credentials: "same-origin" });
+      const response = await fetchImpl(url, { credentials: "same-origin", priority: "low" });
       if (!response.ok) return response.status >= 500 ? RETRY : null;
       body = await response.text();
     } catch {
@@ -284,7 +285,7 @@ export function createAckCache({
         let response;
         let bytes;
         try {
-          response = await fetchImpl(url, { credentials: "same-origin" });
+          response = await fetchImpl(url, { credentials: "same-origin", priority: "low" });
           if (!response.ok && response.status >= 500) throw new Error("server unavailable");
           if (
             !response.ok ||
@@ -357,8 +358,16 @@ export function createAckCache({
     starterReady(voiceId, entry) {
       return this.hasStarter(voiceId, entry) && readyStarters.has(starterUrl(voiceId, entry));
     },
+    // The live player can use only recordings already downloaded and verified
+    // for this exact voice and model. Never enqueue a download from that path.
+    peekStarter(voiceId, entry) {
+      if (!this.hasStarter(voiceId, entry)) return null;
+      return readyStarters.get(starterUrl(voiceId, entry)) ?? null;
+    },
     async getStarter(voiceId, entry) {
       if (!useManifest || !SAFE_ID.test(voiceId ?? "")) return null;
+      const ready = this.peekStarter(voiceId, entry);
+      if (ready) return ready;
       if (
         !RESPONSE_STARTERS.some(
           (candidate) => candidate.id === entry?.id && candidate.text === entry.text,
@@ -381,7 +390,7 @@ export function createAckCache({
           let response;
           let bytes;
           try {
-            response = await fetchImpl(url, { credentials: "same-origin" });
+            response = await fetchImpl(url, { credentials: "same-origin", priority: "low" });
             if (!response.ok && response.status >= 500) throw new Error("server unavailable");
             if (
               !response.ok ||
@@ -400,14 +409,15 @@ export function createAckCache({
             .map((byte) => byte.toString(16).padStart(2, "0"))
             .join("");
           if (hash !== meta.sha256) return unusable();
-          readyStarters.add(url);
-          return {
+          const clip = {
             bytes,
             durationMs: meta.durationMs,
             text: entry.text,
             modelId: meta.modelId,
             voiceFingerprint: meta.voiceFingerprint,
           };
+          readyStarters.set(url, clip);
+          return clip;
         })().catch(() => null);
         clips.set(url, request);
       }
@@ -438,11 +448,21 @@ export function createAckCache({
       }
       return null;
     },
+    // Existing downloads can finish. First audio, failure or cancellation
+    // releases this turn without unblocking a newer one sharing the cache.
+    deferPrefetchUntil(ready) {
+      awaitingSpeech.add(ready);
+      const release = () => awaitingSpeech.delete(ready);
+      void ready.then(release, release);
+    },
     /** Download the given recorded openings in the background, two at a time. */
     async prefetchStarters(voiceId, entries) {
       const queue = [...entries];
       const worker = async () => {
-        while (queue.length) await this.getStarter(voiceId, queue.shift()).catch(() => null);
+        while (queue.length) {
+          while (awaitingSpeech.size) await Promise.allSettled(awaitingSpeech);
+          if (queue.length) await this.getStarter(voiceId, queue.shift()).catch(() => null);
+        }
       };
       await Promise.all([worker(), worker()]);
     },

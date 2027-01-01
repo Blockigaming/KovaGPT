@@ -90,6 +90,49 @@ test("short chats skip the memory descriptor lookup until a summary proof can fi
   assert.equal(lookups, 1);
 });
 
+test("Voice skips only redundant descriptors and the server still verifies the exact history", async () => {
+  for (const [length, start] of [
+    [16, 0],
+    [59, 3],
+    [100, 2],
+    [101, 1],
+  ]) {
+    const turns = history.slice(0, length);
+    turns[length - 1] = { role: "user", content: "What did I ask?" };
+    const row = completed(await createChatSummarySnapshot(turns, start));
+    let sessions = 0;
+    let lookups = 0;
+    const options = {
+      principal: id,
+      chatId,
+      memoryEnabled: true,
+      voice: true,
+      getSession: async () => {
+        sessions++;
+        return { data: { session } };
+      },
+      fetchImpl: async () => {
+        lookups++;
+        return Response.json({ enabled: true, descriptor: row });
+      },
+    };
+    const build = async (messages) =>
+      normalizeChatPayload(await createChatHistoryPayload(messages, start, options));
+    const payload = await build(turns);
+    assert.equal(lookups, length > 100 ? 1 : 0);
+    if (length <= 100) assert.equal(sessions, 0);
+    assert.equal(Boolean(payload.summaryProof), length > 100);
+    assert.equal(payload.memoryStartIndex, start);
+    assert.deepEqual(payload.messages, turns.slice(-100));
+    const accept = (request) =>
+      acceptChatSummary(row, { ...request, temporary: false, memoryEnabled: true });
+    assert.ok(accept(payload));
+    const edited = structuredClone(turns);
+    edited[start].content = "Edited since the summary was created";
+    assert.equal(accept(await build(edited)), null);
+  }
+});
+
 test("a 1201-message archive catches up through bounded increments without truncating local history", async () => {
   const before = structuredClone(history);
   let descriptor = null;
