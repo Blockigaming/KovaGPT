@@ -1274,25 +1274,13 @@ export function Sidebar({
           <button
             type="button"
             className="kova-chat-options"
-            onPointerDown={(event) => {
-              // In a narrow drawer the menu can cover its trigger. Wait for click so
-              // releasing the opening press cannot select an action underneath it.
-              if (mobileViewport && event.button === 0 && !event.ctrlKey) event.preventDefault();
-            }}
-            onClick={(event) => {
-              if (!mobileViewport || event.ctrlKey || event.button !== 0) return;
-              heldChatRef.current = null;
-              setMobileChatMenuId((current) =>
-                current === conversation.id ? null : conversation.id,
-              );
-            }}
             ref={(element) => {
               if (element) chatOptionsRefs.current.set(conversation.id, element);
               else chatOptionsRefs.current.delete(conversation.id);
             }}
             aria-label={`Options for ${conversationDisplayTitle(conversation)}`}
             onPointerDown={(event) => {
-              if (!mobileViewport) return;
+              if (!mobileViewport || event.button !== 0 || event.ctrlKey) return;
               // On phones the menu can open over this button. Opening on press
               // would let the release land on whichever item is under the
               // finger, so the menu opens on click instead.
@@ -1301,7 +1289,9 @@ export function Sidebar({
             }}
             onClick={(event) => {
               // Keyboard opening stays with the menu's own Enter and Space handling.
-              if (!mobileViewport || event.detail === 0) return;
+              if (!mobileViewport || event.detail === 0 || event.ctrlKey || event.button !== 0)
+                return;
+              heldChatRef.current = null;
               setMobileChatMenuId(
                 chatMenuOpenAtPressRef.current === conversation.id ? null : conversation.id,
               );
