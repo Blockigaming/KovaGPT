@@ -1,3 +1,4 @@
+import { TASK_REPEAT_LABEL } from "@/lib/scheduled-task-policy.mjs";
 import {
   ScheduledTaskLoadingRows,
   ScheduledTaskLoadingContent,
@@ -25,6 +26,7 @@ import {
 } from "@/lib/management-list-preferences.mjs";
 import { useServerFn } from "@tanstack/react-start";
 import { useUser } from "@/components/auth/ClerkSafe";
+import { TASK_SLOT_LIMITS } from "@/lib/capability-registry";
 import { useTier } from "@/hooks/useTier";
 import { useTimeFormatPreference } from "@/hooks/use-time-format-preference";
 import { formatDisplayDateTime } from "@/lib/time-format";
@@ -133,7 +135,7 @@ function ScheduledTasksPage() {
   const activeTaskCount = tasks.filter((task) =>
     ["scheduled", "running", "paused"].includes(task.status),
   ).length;
-  const taskPlanLimit = tier === "pro" ? null : tier === "plus" ? 5 : 2;
+  const taskPlanLimit = TASK_SLOT_LIMITS[tier];
 
   const [loading, setLoading] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -189,7 +191,7 @@ function ScheduledTasksPage() {
   const [title, setTitle] = useState("");
   const [prompt, setPrompt] = useState("");
   const [when, setWhen] = useState("");
-  const [repeat, setRepeat] = useState<"none" | "daily" | "weekly" | "monthly">("daily");
+  const [repeat, setRepeat] = useState<ScheduledTask["repeat"]>("daily");
 
   const list = useServerFn(listScheduledTasks);
   const update = useServerFn(updateScheduledTask);
@@ -831,6 +833,7 @@ function ScheduledTasksPage() {
                 </div>
               ) : null}
               <AutomationBuilder
+                tier={tierStatus === "ready" ? tier : "free"}
                 timeFormat={timeFormat}
                 open={executionAvailable && builderOpen}
                 onOpenChange={setBuilderOpen}
@@ -847,6 +850,7 @@ function ScheduledTasksPage() {
               )}
               {editor && userKey && (
                 <ScheduledTaskEditor
+                  tier={tierStatus === "ready" ? tier : "free"}
                   key={`${principal}:${editor === "new" ? "new" : editor.id + ":" + editor.revision}`}
                   userKey={userKey}
                   initialSection={editorSection}
@@ -1188,9 +1192,7 @@ function ScheduledTasksPage() {
                             ·{" "}
                             {t.trigger_mode === "event"
                               ? "Matching connected events"
-                              : t.repeat === "none"
-                                ? "Once"
-                                : t.repeat}{" "}
+                              : TASK_REPEAT_LABEL[t.repeat]}{" "}
                             · Schedule zone: {t.timezone}
                             <span className="ml-1 px-1.5 py-0.5 rounded bg-accent/60">
                               {t.status}
