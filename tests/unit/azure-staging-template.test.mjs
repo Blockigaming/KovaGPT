@@ -10,7 +10,7 @@ test("low-cost staging template passes the fail-closed validator", () => {
     browserConfigIsBuildVerified: true,
     containerAppApi: "2025-01-01",
     generationEnabled: false,
-    maxReplicas: 2,
+    maxReplicas: 1,
     scaleToZero: true,
     imageUsesDigest: true,
     zeroLovable: true,
@@ -79,7 +79,7 @@ test("runtime configuration cannot pretend to change the compiled browser backen
 test("template establishes cost containment and honest staging defaults", async () => {
   const template = await readFile("infra/azure/staging/main.bicep", "utf8");
   assert.match(template, /param minReplicas int = 0/u);
-  assert.match(template, /param maxReplicas int = 2/u);
+  assert.match(template, /param maxReplicas int = 1/u);
   assert.match(template, /param monthlyBudgetAmount int = 25/u);
   assert.match(template, /resource budget[\s\S]*if \(deployBudget\)/u);
   assert.match(template, /AI_GENERATION_ENABLED[\s\S]*generationEnabled \? 'true' : 'false'/u);

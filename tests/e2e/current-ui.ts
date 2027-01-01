@@ -76,7 +76,15 @@ export async function revealSidebar(page: Page) {
       })
       .filter({ visible: true })
       .first();
-    const opener = async () => (!drawer && (await rail.isVisible()) ? rail : fallback);
+    // At the exact breakpoint WebKit can miss the opener in a role query
+    // during hydration. Match the native rail regression and check its name
+    // and role separately before activating the same button.
+    const useRail = viewport?.width === 1024 && new URL(page.url()).pathname === "/";
+    const nativeRail = page.locator(
+      'nav[data-kova-core-rail][data-state="open"] button.kova-sidebar-toggle',
+    );
+    const opener = async () =>
+      useRail ? nativeRail : !drawer && (await rail.isVisible()) ? rail : fallback;
     // Wait for the correct opener or a restored open preference, rather than
     // clicking a transient mobile header or a not-yet-mounted desktop toolbar.
     await expect
@@ -89,8 +97,13 @@ export async function revealSidebar(page: Page) {
       .toBe(true);
     try {
       if ((await sidebar.getAttribute("data-state")) === "closed") {
-        const button = await opener();
-        await button.click({ timeout: 5_000 });
+        const trigger = await opener();
+        if (useRail) {
+          await expect(trigger).toHaveRole("button");
+          await expect(trigger).toHaveAccessibleName("Expand sidebar");
+          await expect(trigger).toBeEnabled();
+        }
+        await trigger.click({ timeout: 5_000 });
       }
     } catch (error) {
       // A returning profile can open its saved sidebar while the click waits.
