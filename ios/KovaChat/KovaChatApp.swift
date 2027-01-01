@@ -48,9 +48,24 @@ struct KovaChatApp: App {
     }
 }
 
+enum KovaNativeAppearance: String {
+    case dark, light, system
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .dark: return .dark
+        case .light: return .light
+        case .system: return nil
+        }
+    }
+}
+
 private struct KovaChatWindow: View {
     let request: KovaLaunch.Request
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var systemColorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @AppStorage("kova.native-appearance") private var appearance = KovaNativeAppearance.dark
     @AppStorage("kova.device-lock") private var lockEnabled = false
     @State private var unlocked = !UserDefaults.standard.bool(forKey: "kova.device-lock")
     @State private var verifying = false
@@ -62,7 +77,8 @@ private struct KovaChatWindow: View {
         ZStack {
             KovaChatWebView(
                 request: request, unlocked: unlocked, retryID: retryID,
-                changeLock: changeLock, reportNavigation: { navigationState = $0 }
+                changeLock: changeLock, reportNavigation: { navigationState = $0 },
+                reportAppearance: { if appearance != $0 { appearance = $0 } }
             )
                 .accessibilityHidden(!unlocked || scenePhase != .active || navigationState != .ready)
                 .opacity(unlocked && scenePhase == .active && navigationState == .ready ? 1 : 0)
@@ -111,7 +127,8 @@ private struct KovaChatWindow: View {
                 .padding(24)
             }
         }
-        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+        .background(windowSurface.ignoresSafeArea())
+        .preferredColorScheme(appearance.colorScheme)
         .onChange(of: scenePhase) { _, phase in
             if phase == .background && lockEnabled { unlocked = false }
         }
@@ -123,6 +140,13 @@ private struct KovaChatWindow: View {
         } message: {
             Text(error ?? "")
         }
+    }
+
+    private var windowSurface: Color {
+        let dark = appearance == .dark || (appearance == .system && systemColorScheme == .dark)
+        // Match the web surface's published phone/regular dark theme colors.
+        let value: Double = horizontalSizeClass == .compact ? 17.0 / 255 : 25.0 / 255
+        return dark ? Color(red: value, green: value, blue: value) : .white
     }
 
     private func changeLock() {

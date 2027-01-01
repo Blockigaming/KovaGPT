@@ -10,10 +10,12 @@ struct KovaChatWebView: UIViewRepresentable {
     let retryID: UUID?
     let changeLock: () -> Void
     let reportNavigation: (KovaNavigationState) -> Void
+    let reportAppearance: (KovaNativeAppearance) -> Void
 
     func makeCoordinator() -> Coordinator {
         let coordinator = Coordinator(changeLock: changeLock)
         coordinator.reportNavigation = reportNavigation
+        coordinator.reportAppearance = reportAppearance
         return coordinator
     }
 
@@ -31,12 +33,10 @@ struct KovaChatWebView: UIViewRepresentable {
         configuration.userContentController.addScriptMessageHandler(
             coordinator, contentWorld: .page, name: "kovaDictation"
         )
-        if !coordinator.carPlay {
-            for name in ["kovaAppleSignIn", "kovaHostedOAuth", "kovaNotifications", "kovaStoreKit"] {
-                configuration.userContentController.addScriptMessageHandler(
-                    coordinator, contentWorld: .page, name: name
-                )
-            }
+        for name in KovaNativeBridgePolicy.accountHandlers(carPlay: coordinator.carPlay) {
+            configuration.userContentController.addScriptMessageHandler(
+                coordinator, contentWorld: .page, name: name
+            )
         }
         let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: configuration)
         web.navigationDelegate = coordinator
@@ -44,6 +44,8 @@ struct KovaChatWebView: UIViewRepresentable {
         web.allowsBackForwardNavigationGestures = true
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.isOpaque = false
+        web.backgroundColor = .clear
+        web.scrollView.backgroundColor = .clear
         coordinator.web = web
         coordinator.storeKit.onTransaction = { [weak coordinator] value in
             guard let coordinator, coordinator.unlocked, let web = coordinator.web,
@@ -61,6 +63,7 @@ struct KovaChatWebView: UIViewRepresentable {
         let wasUnlocked = coordinator.unlocked
         coordinator.changeLock = changeLock
         coordinator.reportNavigation = reportNavigation
+        coordinator.reportAppearance = reportAppearance
         if !unlocked && coordinator.unlocked {
             coordinator.appleSignIn.cancel()
             coordinator.resetHostedOAuth()
@@ -94,10 +97,9 @@ struct KovaChatWebView: UIViewRepresentable {
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaNative")
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaReadAloud", contentWorld: .page)
         web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaDictation", contentWorld: .page)
-        web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaAppleSignIn", contentWorld: .page)
-        web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaHostedOAuth", contentWorld: .page)
-        web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaNotifications", contentWorld: .page)
-        web.configuration.userContentController.removeScriptMessageHandler(forName: "kovaStoreKit", contentWorld: .page)
+        for name in KovaNativeBridgePolicy.accountHandlers(carPlay: coordinator.carPlay) {
+            web.configuration.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
+        }
         coordinator.stop()
     }
 
@@ -107,6 +109,7 @@ struct KovaChatWebView: UIViewRepresentable {
         var request: UUID?
         var retryID: UUID?
         var reportNavigation: ((KovaNavigationState) -> Void)?
+        var reportAppearance: ((KovaNativeAppearance) -> Void)?
         private var navigationState: KovaNavigationState = .loading
         private var activeNavigation: WKNavigation?
         private var recoveryURL = KovaDestination.chat.url
@@ -890,6 +893,10 @@ struct KovaChatWebView: UIViewRepresentable {
                 if let id = value["id"] { beginBackgroundReply(id) }
             case "voice-reply-end":
                 if let id = value["id"], id == backgroundReplyID { endBackgroundReply() }
+            case "appearance":
+                if let raw = value["mode"], let appearance = KovaNativeAppearance(rawValue: raw) {
+                    reportAppearance?(appearance)
+                }
             case "haptic": UISelectionFeedbackGenerator().selectionChanged()
             case "device-lock": changeLock()
             case "share":

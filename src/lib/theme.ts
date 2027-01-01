@@ -2,6 +2,8 @@
 // :root (light) and .dark (dark). This module only flips the .dark class
 // on <html> based on user preference or system setting.
 
+import { nativeKovaPlatform, sendNativeKovaMessage } from "./kova-native";
+
 export type ThemeMode = "light" | "dark" | "system";
 
 export const DEFAULT_THEME_COLOR = "#191919";
@@ -25,6 +27,10 @@ export function applyThemeMode(mode: ThemeMode) {
   // Drop the pre-paint CSSOM override in the same task as the class update, so
   // later light/dark changes use the original stylesheet without a bright frame.
   (window as Window & { __kovaRestoreThemeSelectors?: () => void }).__kovaRestoreThemeSelectors?.();
+  // Native safe areas, status text and system sheets follow the selected
+  // preference, not merely the currently resolved web color. "system" must
+  // restore the device appearance instead of pinning the prior override.
+  if (nativeKovaPlatform() === "ios") sendNativeKovaMessage({ action: "appearance", mode });
   try {
     localStorage.setItem(STORAGE_KEY, mode);
   } catch {

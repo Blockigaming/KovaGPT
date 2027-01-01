@@ -55,6 +55,8 @@ const EARLY_THEME_BOOTSTRAP = String.raw`(() => {
   try {
     if (/\bKovaGPTApp\//.test(navigator.userAgent))
       document.documentElement.setAttribute("data-kova-surface", "app");
+    if (/\bKovaGPTNative\/(?:iOS|CarPlay)\b/.test(navigator.userAgent))
+      document.documentElement.setAttribute("data-kova-ios", "true");
   } catch {}
   // Device-only navigation preference applies before an SSR sidebar can paint.
   // Hydrated startup surfaces switch to useSidebarPreference's current state.

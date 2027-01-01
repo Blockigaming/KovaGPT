@@ -5,6 +5,7 @@ import { NovaLogo } from "@/components/NovaLogo";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { PublicFooter } from "@/components/PublicFooter";
 import { PublicPlans } from "./PublicPlans";
+import { useIOSApp } from "@/hooks/use-ios-app";
 
 export const WEBSITE_FAQ = [
   [
@@ -104,6 +105,24 @@ export function PublicWebsiteHome({
   pending?: boolean;
 }) {
   const [open, setOpen] = useState(true);
+  const isIOSApp = useIOSApp();
+  if (isIOSApp) {
+    return (
+      <div className="public-website kova-ios-account-entry" data-kova-native-account-entry>
+        <main id="main-content" tabIndex={-1} aria-busy={pending || undefined}>
+          <div className="kova-ios-account-heading">
+            <NovaLogo decorative className="kova-ios-account-mark" />
+            <h1>Welcome to KovaGPT</h1>
+            <p>Continue with your KovaGPT account.</p>
+          </div>
+          <AuthDialog open={open} mode={mode} onOpenChange={setOpen} inline />
+          <p className="kova-ios-account-support">
+            <Link to="/contact-support">Need help signing in?</Link>
+          </p>
+        </main>
+      </div>
+    );
+  }
   return (
     <PublicWebsiteLayout>
       <main id="main-content" tabIndex={-1} aria-busy={pending || undefined}>
