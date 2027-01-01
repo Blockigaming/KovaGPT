@@ -74,6 +74,7 @@ function fixture({
       DialogDescription: "description",
       DialogTitle: "title",
     },
+    "@/components/KovaNotificationSurface": { publishKovaNotice: () => {} },
     "@/components/ui/input": { Input: "input" },
     "@/components/ui/button": { Button: "button" },
     "@/assets/plugins/github.svg": { default: "github.svg" },

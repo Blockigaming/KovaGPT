@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { installAuthenticatedFixture } from "./authenticated-fixture";
+import { resolveFixtureFunctionName } from "./server-function-fixture";
 import { waitForKovaHydration } from "./hydration";
 import { openCurrentSettings } from "./current-ui";
 
@@ -29,6 +30,13 @@ test.beforeEach(async ({ page }, testInfo) => {
 });
 
 test("navigation opens, contains its controls, and dismisses predictably", async ({ page }) => {
+  // This scenario measures both toolbar actions on an eligible account.
+  await page.route("**/_serverFn/**", (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
+    if (!resolveFixtureFunctionName(id)?.startsWith("getFreeOfferEligibility_"))
+      return route.fallback();
+    return route.fulfill({ json: { result: { eligible: true }, context: {} } });
+  });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
   if (page.viewportSize()!.width <= 599) {

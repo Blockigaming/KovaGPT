@@ -12,5 +12,8 @@ test("Team, Sites, Checkout and Download name themselves in the browser tab", ()
 });
 
 test("Team says 1 additional seat, not 1 additional seats", () => {
-  assert.match(read("team.tsx"), /standard \+ premium - 1 === 1 \? "seat" : "seats"/);
+  assert.match(
+    read("../components/TeamWorkspacePage.tsx"),
+    /standard \+ premium - 1 === 1 \? "seat" : "seats"/,
+  );
 });

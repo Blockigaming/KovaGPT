@@ -1,3 +1,4 @@
+import { publishKovaNotice } from "@/components/KovaNotificationSurface";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { authFetch, fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
@@ -145,9 +146,21 @@ export function ConnectedAccountManager({
       const body = await response.json();
       const url = connectionAuthorizationUrl(flow.provider, body.url);
       if (!response.ok || !url) throw new Error("connection_start_failed");
-      if (active.current) window.location.assign(url);
+      if (active.current) {
+        publishKovaNotice({
+          id: "connection_started",
+          title: "Opening secure connection",
+          message: "Finish authorization with the provider to connect your account.",
+        });
+        window.location.assign(url);
+      }
     } catch {
-      if (active.current) toast.error("Could not start this connection. Refresh and try again.");
+      if (active.current)
+        publishKovaNotice({
+          id: "connection_failed",
+          title: "Connection could not start",
+          message: "Refresh and try again.",
+        });
     } finally {
       if (active.current) setBusy(false);
     }
@@ -237,16 +250,25 @@ export function ConnectedAccountManager({
       const body = await response.json();
       if (!response.ok) throw new Error("disconnect_failed");
       if (active.current)
-        toast.success(
-          body.providerRevoked
-            ? "Account disconnected and provider access revoked."
+        publishKovaNotice({
+          id: "connection_disconnected",
+          title: body.providerRevoked
+            ? "Connection removed and access revoked"
+            : "Connection removed locally",
+          message: body.providerRevoked
+            ? undefined
             : usesApiKey
-              ? `Key removed from Kova. Revoke it in ${flow.label} to disable the key.`
-              : "Account disconnected locally. Provider revocation may still be pending.",
-        );
+              ? `Revoke the key in ${flow.label} to disable it.`
+              : "Provider revocation may still be pending.",
+          confirmed: true,
+        });
     } catch {
       if (active.current)
-        toast.error("Disconnect outcome could not be confirmed. Refresh status before retrying.");
+        publishKovaNotice({
+          id: "connection_failed",
+          title: "Disconnect not confirmed",
+          message: "Check the current connection status before retrying.",
+        });
     } finally {
       if (active.current) {
         setDisconnect(null);
@@ -327,95 +349,99 @@ export function ConnectedAccountManager({
         <p role="status">Connection setup is incomplete in this deployment.</p>
       )}
       <div className="flex flex-wrap gap-2 mt-3">
-        {usesApiKey ? (
-          configured && (
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void linkApiKey(event.currentTarget);
-              }}
-            >
-              {KEY_CONNECTION_FIELDS[id]?.map(({ field, label, secret, optional }) => (
-                <label key={field} className="kova-connection-field">
-                  {label}
+        {usesApiKey
+          ? configured && (
+              <form
+                className="flex flex-wrap items-end gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void linkApiKey(event.currentTarget);
+                }}
+              >
+                {KEY_CONNECTION_FIELDS[id]?.map(({ field, label, secret, optional }) => (
+                  <label key={field} className="kova-connection-field">
+                    {label}
+                    <Input
+                      data-credential-field={field}
+                      type={secret ? "password" : "text"}
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      required={!optional}
+                      maxLength={secret ? 512 : 200}
+                      disabled={busy || loading || error}
+                    />
+                  </label>
+                ))}
+                {id === "mixpanel" && (
+                  <label className="kova-connection-field flex flex-col">
+                    Data region
+                    <select
+                      className="h-9 rounded-lg border border-input bg-background px-2"
+                      data-credential-field="region"
+                      required
+                      defaultValue=""
+                      disabled={busy || loading || error}
+                    >
+                      <option value="" disabled>
+                        Choose a region
+                      </option>
+                      <option value="us">United States</option>
+                      <option value="eu">European Union</option>
+                      <option value="in">India</option>
+                    </select>
+                  </label>
+                )}
+                {id === "webull" && (
+                  <label className="kova-connection-field flex flex-col">
+                    OpenAPI environment
+                    <select
+                      className="h-9 rounded-lg border border-input bg-background px-2"
+                      data-credential-field="environment"
+                      required
+                      defaultValue=""
+                      disabled={busy || loading || error}
+                    >
+                      <option value="" disabled>
+                        Choose an environment
+                      </option>
+                      <option value="production">Production</option>
+                      <option value="sandbox">Sandbox</option>
+                    </select>
+                  </label>
+                )}
+                <label className="kova-connection-field">
+                  {KEY_CREDENTIAL_LABELS[id] ?? `${flow.label} API key`}
                   <Input
-                    data-credential-field={field}
-                    type={secret ? "password" : "text"}
+                    ref={keyInput}
+                    type="password"
                     autoComplete="off"
                     autoCapitalize="none"
                     spellCheck={false}
-                    required={!optional}
-                    maxLength={secret ? 512 : 200}
+                    required
+                    maxLength={512}
                     disabled={busy || loading || error}
                   />
                 </label>
-              ))}
-              {id === "mixpanel" && (
-                <label className="kova-connection-field flex flex-col">
-                  Data region
-                  <select
-                    className="h-9 rounded-lg border border-input bg-background px-2"
-                    data-credential-field="region"
-                    required
-                    defaultValue=""
-                    disabled={busy || loading || error}
-                  >
-                    <option value="" disabled>
-                      Choose a region
-                    </option>
-                    <option value="us">United States</option>
-                    <option value="eu">European Union</option>
-                    <option value="in">India</option>
-                  </select>
-                </label>
-              )}
-              {id === "webull" && (
-                <label className="kova-connection-field flex flex-col">
-                  OpenAPI environment
-                  <select
-                    className="h-9 rounded-lg border border-input bg-background px-2"
-                    data-credential-field="environment"
-                    required
-                    defaultValue=""
-                    disabled={busy || loading || error}
-                  >
-                    <option value="" disabled>
-                      Choose an environment
-                    </option>
-                    <option value="production">Production</option>
-                    <option value="sandbox">Sandbox</option>
-                  </select>
-                </label>
-              )}
-              <label className="kova-connection-field">
-                {KEY_CREDENTIAL_LABELS[id] ?? `${flow.label} API key`}
-                <Input
-                  ref={keyInput}
-                  type="password"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  required
-                  maxLength={512}
-                  disabled={busy || loading || error}
-                />
-              </label>
-              <Button type="submit" disabled={busy || loading || error}>
-                {busy ? "Working…" : accounts.length ? "Save credentials" : `Connect ${flow.label}`}
+                <Button type="submit" disabled={busy || loading || error}>
+                  {busy
+                    ? "Working…"
+                    : accounts.length
+                      ? "Save credentials"
+                      : `Connect ${flow.label}`}
+                </Button>
+              </form>
+            )
+          : configured && (
+              <Button
+                onClick={() => {
+                  void start();
+                }}
+                disabled={!configured || loading || error || busy}
+              >
+                {busy ? "Working…" : accounts.length ? "Connect or update permissions" : "Connect"}
               </Button>
-            </form>
-          )
-        ) : (
-          <Button
-            onClick={() => {
-              void start();
-            }}
-            disabled={!configured || loading || error || busy}
-          >
-            {busy ? "Working…" : accounts.length ? "Connect or update permissions" : "Connect"}
-          </Button>
-        )}
+            )}
         <Button
           variant="outline"
           onClick={() => {
@@ -425,7 +451,11 @@ export function ConnectedAccountManager({
                 await refreshAccess();
               } catch {
                 if (active.current)
-                  toast.error("Could not renew access. Refresh or reconnect the account.");
+                  publishKovaNotice({
+                    id: "connection_failed",
+                    title: "Connection renewal failed",
+                    message: "Refresh or reconnect the account.",
+                  });
               } finally {
                 if (active.current) {
                   await reload();
@@ -619,6 +649,7 @@ export function ConnectedAccountManager({
         </div>
       )}
       <ConfirmActionDialog
+        noticeId="disconnect_confirm"
         open={disconnect !== null}
         onOpenChange={(open) => !busy && !open && setDisconnect(null)}
         title="Disconnect account?"

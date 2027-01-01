@@ -76,7 +76,7 @@ test("the built edge worker gates requests and executes due tasks via OpenAI wit
     const responses = {
       scheduled_task_heartbeat: true,
       recover_expired_scheduled_task_leases: 0,
-      claim_due_scheduled_tasks: due ? [task] : [],
+      claim_due_scheduled_tasks_with_reminders: due ? [task] : [],
       begin_scheduled_task_run: { task, plan, connectionGrants: [] },
       read_scheduled_task_saved_context: [],
       subscriptions: [],
