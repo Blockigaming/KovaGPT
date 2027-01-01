@@ -4,6 +4,12 @@ import test from "node:test";
 import ts from "typescript";
 import { createHash } from "node:crypto";
 const slot = Symbol.for("kova.developer-ingress-test");
+
+// Keep the default clock inside the sample pricing and registry approval window.
+test.beforeEach((t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-10-01T00:00:00Z") });
+});
+
 async function fixture(options = {}) {
   const version = {
     id: "11111111-1111-4111-8111-111111111111",
@@ -170,6 +176,16 @@ async function fixture(options = {}) {
     input: { model: "kova-fast", input: "hello", max_output_tokens: 100 },
   };
 }
+test("pricing expires at the exact cutoff before any provider call", async (t) => {
+  const f = await fixture();
+  t.mock.timers.setTime(Date.parse(f.state.version.expires_at));
+  await assert.rejects(
+    f.module.developerQuote(f.identity, "responses", f.input),
+    /pricing_version_unapproved/,
+  );
+  assert.equal(f.state.calls.length, 0);
+});
+
 test("a signed quote binds exact input and scopes before any billable provider call", async () => {
   const f = await fixture();
   const quote = await f.module.developerQuote(f.identity, "responses", f.input);
