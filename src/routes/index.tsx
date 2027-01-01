@@ -1,4 +1,5 @@
 import { observeElementWidth } from "@/lib/observe-element-width";
+import { reconcileMovedChat } from "@/lib/project-chat-move.mjs";
 import type { HomeChatAction } from "@/lib/home-chat-history-actions";
 import { SIDEBAR_DRAWER_QUERY } from "@/lib/sidebar-viewport";
 import { useRecentChatLibrary } from "@/hooks/use-recent-chat-library";
@@ -241,29 +242,17 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "KovaGPT" },
-      {
-        name: "description",
-        content:
-          "KovaGPT - a multimodal AI assistant for chat, code, research, and image generation.",
-      },
+      { name: "description", content: "Your AI assistant for everything." },
       { property: "og:title", content: "KovaGPT" },
-      {
-        property: "og:description",
-        content:
-          "KovaGPT - a multimodal AI assistant for chat, code, research, and image generation.",
-      },
+      { property: "og:description", content: "Your AI assistant for everything." },
       { property: "og:url", content: "https://kovagpt.com/" },
-      { property: "og:image", content: "https://kovagpt.com/og/home.jpg" },
+      { property: "og:image", content: "https://kovagpt.com/og/kova-share-v2.jpg" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "KovaGPT" },
-      {
-        name: "twitter:description",
-        content:
-          "KovaGPT - a multimodal AI assistant for chat, code, research, and image generation.",
-      },
-      { name: "twitter:image", content: "https://kovagpt.com/og/home.jpg" },
+      { name: "twitter:description", content: "Your AI assistant for everything." },
+      { name: "twitter:image", content: "https://kovagpt.com/og/kova-share-v2.jpg" },
     ],
     links: [{ rel: "canonical", href: "https://kovagpt.com/" }],
   }),
@@ -3509,9 +3498,7 @@ function KovaGPT() {
         onMoved={(source) => {
           // Storage has already committed the move. Preserve drafts and any newer edits.
           setConversationState((previous) =>
-            previous.principal === storagePrincipal
-              ? { ...previous, items: previous.items.filter((item) => item !== source) }
-              : previous,
+            reconcileMovedChat(previous, storagePrincipal, source),
           );
         }}
         onArchived={(id) => {
@@ -3590,7 +3577,7 @@ function KovaGPT() {
 
         {tempChat && chatStarted ? (
           <p
-            className="mx-auto my-2 max-w-3xl px-4 text-center text-xs text-muted-foreground"
+            className="mx-auto my-2 max-w-3xl px-4 text-center text-xs text-muted-foreground lg:hidden"
             role="status"
           >
             Temporary chat. Start a new chat to change this setting.

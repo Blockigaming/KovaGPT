@@ -78,6 +78,14 @@ export default function DesktopChatToolbar({
         ) : null}
       </div>
 
+      {tempChat && chatStarted && (
+        <p
+          role="status"
+          className="kova-temporary-status m-0 max-w-[45%] shrink-0 text-center text-xs text-muted-foreground"
+        >
+          Temporary chat. Start a new chat to change this setting.
+        </p>
+      )}
       <div className="ml-auto flex items-center gap-2 shrink-0">
         {freeOfferButton}
         {actions}

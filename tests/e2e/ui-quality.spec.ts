@@ -284,9 +284,9 @@ for (const theme of ["light", "dark"] as const) {
     await expect(
       page.getByRole("button", { name: "Continue with email", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Create an account", exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create an account", exact: true })).toHaveCount(
+      0,
+    );
     await expect(page.getByRole("textbox", { name: "Message KovaGPT", exact: true })).toHaveCount(
       0,
     );

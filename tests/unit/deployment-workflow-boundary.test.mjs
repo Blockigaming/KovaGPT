@@ -14,6 +14,10 @@ test("staging candidate builds can publish only to the existing private package 
   assert.match(workflow, /head\.repo\.full_name == github\.repository/u);
   assert.match(workflow, /github\.event\.label\.name == 'build-staging-image'/u);
   assert.match(workflow, /environment: staging/u);
+  assert.ok(
+    workflow.includes("group: ghcr-staging-candidate-${{ github.event.pull_request.number }}"),
+  );
+  assert.match(workflow, /cancel-in-progress: true/u);
   assert.match(workflow, /persist-credentials: false/u);
   assert.match(workflow, /prepare-verified-build-context\.sh/u);
   assert.match(workflow, /KOVA_FORBIDDEN_SUPABASE_PROJECT_REFS="\$PRODUCTION_PROJECT_REF"/u);

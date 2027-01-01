@@ -654,8 +654,12 @@ for (const surface of ["empty", "conversation"] as const) {
     await expectStableToolbar();
     if (desktop) {
       expect(layout.gapBelowPhotos).toBeGreaterThanOrEqual(8);
-      await expect(send).toHaveCSS("width", "36px");
-      await expect(send).toHaveCSS("height", "36px");
+      const touchLayout = await page.evaluate(
+        () => window.matchMedia("(width >= 1024px) and (pointer: coarse)").matches,
+      );
+      const sendSize = touchLayout ? "44px" : "36px";
+      await expect(send).toHaveCSS("width", sendSize);
+      await expect(send).toHaveCSS("height", sendSize);
       await expect
         .poll(() =>
           send.evaluate((button) => {
