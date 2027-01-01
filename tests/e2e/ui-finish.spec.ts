@@ -42,9 +42,16 @@ test("Free has a blue Thinking toggle and Voice switches to Send in a quiet comp
   const files = await composerResourceTrigger(page, "Files");
   await expect(files).toBeVisible();
   await files.click();
-  await expect(page.getByRole("dialog", { name: "Choose files", exact: true })).toBeVisible();
+  const chooser = page.getByRole("dialog", { name: "Choose files", exact: true });
+  await expect(chooser).toBeVisible();
   await page.keyboard.press("Escape");
+  // Wait for the closing popover to return focus before editing the draft.
+  await expect(chooser).toBeHidden();
+  await expect(files).toBeFocused();
+  await expect(input).toHaveValue("A draft ready for review");
   await input.fill("");
+  await expect(input).toHaveValue("");
+  await expect(page.getByTestId("send-button")).toBeHidden();
   await expect(page.getByTestId("voice-button")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({
