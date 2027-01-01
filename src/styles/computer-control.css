@@ -1398,12 +1398,13 @@
 }
 .computer-guide .cc-hero .cc-heading h1 {
   font-size: min(6.28cqw, 110px);
-  font-weight: 620;
+  font-weight: 600;
   letter-spacing: -0.063em;
   line-height: 1.055;
   max-width: none;
   margin: 0 auto;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .cc-guide-line {
   display: block;
@@ -1416,6 +1417,9 @@
   animation-delay: 0.2s;
 }
 .cc-guide-line button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   position: relative;
   font: inherit;
   letter-spacing: inherit;
@@ -1766,7 +1770,7 @@
 }
 .computer-guide .cc-walkthrough h2 {
   font-size: clamp(36px, 4.25vw, 62px);
-  font-weight: 550;
+  font-weight: 600;
   line-height: 1.06;
   letter-spacing: -0.055em;
   text-align: left;
@@ -1785,7 +1789,7 @@
   font-size: clamp(21px, 2vw, 29px);
   line-height: 1.15;
   letter-spacing: -0.04em;
-  font-weight: 580;
+  font-weight: 600;
 }
 .computer-guide .cc-flow-grid p {
   font-size: clamp(16px, 1.25vw, 18px);
@@ -1889,7 +1893,7 @@
   background: #f2f2f2;
   border-radius: 9cqw;
   font-size: 3.5cqw;
-  font-weight: 550;
+  font-weight: 600;
 }
 .cc-flow-pill.cc-guide-ok {
   background: #161617;
@@ -2293,7 +2297,6 @@
       .cc-flow-pill,
       .cc-guide-decor i,
       .cc-traffic i,
-      .feature-artwork,
       .try button,
       .decision button,
       .cc-text,
@@ -2364,10 +2367,6 @@
     .feature-story-arrow:hover
     .lucide-chevron-right {
     translate: 3px 0;
-  }
-  :where([data-public-shell]:has(.computer-guide, .public-features, .download-review))
-    .feature-artwork:hover {
-    scale: 1.015;
   }
   :where([data-public-shell]:has(.computer-guide, .public-features, .download-review))
     .cc-guide-decor
@@ -2486,8 +2485,7 @@
       .cc-flow-item,
       .kova-logo,
       svg,
-      .cc-guide-decor i,
-      .feature-artwork
+      .cc-guide-decor i
     ) {
     transition: none !important;
     animation: none !important;
