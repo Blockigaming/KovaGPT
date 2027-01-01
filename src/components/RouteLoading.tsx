@@ -22,6 +22,21 @@ const destinationTitles: Record<string, string> = {
   notifications: "Notifications",
   maps: "Maps",
   settings: "Settings",
+  files: "Files",
+  goals: "Goals",
+  work: "Work",
+  sites: "Sites",
+  organization: "Organization",
+  "prompt-studio": "Prompt Studio",
+  "audit-log": "Activity",
+  study: "Study",
+  brain: "Kova Brain",
+  translate: "Translate",
+  writing: "Writing",
+  write: "Writing editor",
+  inbox: "Inbox",
+  finances: "Finances",
+  summary: "Summary",
 };
 
 export function RouteLoading({
@@ -50,7 +65,8 @@ export function RouteLoading({
   if (destinationPath === "/contact-support") return <ContactSupportLoading />;
   const section = destinationPath.split("/")[1];
   const title = destinationTitles[section] ?? "KovaGPT";
-  const privateDestination = requiresAppAccount(pathname) || destinationPath === "/inbox";
+  const privateDestination =
+    requiresAppAccount(pathname) || destinationPath === "/inbox" || destinationPath === "/finances";
   const body = (
     <div
       className="kova-destination-loading"
@@ -82,7 +98,9 @@ export function RouteLoading({
               <main
                 id="main-content"
                 className={`${publicLayout === "overview" ? "public-overview " : ""}min-h-[calc(100dvh-4rem)] flex-1`}
-              />
+              >
+                <DestinationLoadingBody pathname={destinationPath} search={search} />
+              </main>
             </PublicShell>
           </div>
         </div>

@@ -232,17 +232,12 @@ for (const { width, height, textSize } of typographyCases) {
           const chartArea = layout.firstElementChild!;
           const legendBounds = element.getBoundingClientRect();
           const chartBounds = chartArea.getBoundingClientRect();
-          return {
-            beside: legendBounds.left >= chartBounds.right && legendBounds.top < chartBounds.bottom,
-            wide: layout.getBoundingClientRect().width >= 600,
-          };
+          return (
+            legendBounds.top >= chartBounds.bottom - 1 &&
+            chartBounds.width >= layout.getBoundingClientRect().width - 1
+          );
         });
-      await expect
-        .poll(async () => {
-          const position = await legendPosition();
-          return position.beside === position.wide;
-        })
-        .toBe(true);
+      await expect.poll(legendPosition).toBe(true);
       await expect(chart.getByRole("button")).toHaveCount(0);
       await expect(chart.getByRole("combobox")).toHaveCount(0);
       await expect(chart.getByRole("table")).toHaveCount(1);
