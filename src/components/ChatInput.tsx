@@ -2636,7 +2636,8 @@ export function ChatInput({
                   // Blurring the draft can move this button before the click lands.
                   if (
                     event.button === 0 &&
-                    document.documentElement.hasAttribute("data-kova-keyboard")
+                    (document.activeElement === ref.current ||
+                      document.documentElement.hasAttribute("data-kova-keyboard"))
                   )
                     event.preventDefault();
                 }}
