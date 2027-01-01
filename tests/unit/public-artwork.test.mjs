@@ -225,6 +225,26 @@ test("Each Overview painting must be present, aligned to its own cell and within
   }
   const rows = await inspectArtwork();
   assert.equal(artworkSummary(rows, "/overview").checked, 8);
+  // WebKit can report the 3x rendered width instead of the atlas width.
+  let decodes = 0;
+  let bitmapWidth = 1536;
+  const beforeBitmap = Object.getOwnPropertyDescriptor(globalThis, "createImageBitmap");
+  try {
+    t.mock.method(globalThis, "fetch", async () => new Response("atlas"));
+    globalThis.createImageBitmap = async () => {
+      decodes++;
+      return { width: bitmapWidth, height: 1024, close() {} };
+    };
+    nodes[0].naturalWidth = 1530;
+    assert.equal((await inspectArtwork()).length, 8);
+    assert.equal(decodes, 1);
+    bitmapWidth = 1530;
+    await assert.rejects(inspectArtwork(), /Overview artwork models/);
+  } finally {
+    if (beforeBitmap) Object.defineProperty(globalThis, "createImageBitmap", beforeBitmap);
+    else delete globalThis.createImageBitmap;
+    nodes[0].naturalWidth = 1536;
+  }
   const reduced = structuredClone(rows);
   Object.assign(reduced[0], {
     width: 1024,

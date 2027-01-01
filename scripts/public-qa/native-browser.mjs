@@ -274,7 +274,9 @@ export async function createSafariDriver(requested, request) {
       await sendFinger([move]);
       // Keep WebDriver in the native input loop through the delayed iOS
       // compatibility click before issuing any script commands.
-      await sendFinger(deferRelease ? [...tap, { type: "pause", duration: 350 }] : tap);
+      // A held touch can become a long press on a loaded simulator. For
+      // checked controls send consecutive down/up ticks, then wait after release.
+      await sendFinger(deferRelease ? [tap[0], tap[2], { type: "pause", duration: 350 }] : tap);
     } finally {
       if (simulator && !deferRelease && !fatalSession) await call("/actions", null);
     }

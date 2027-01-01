@@ -159,6 +159,12 @@ test("Safari keeps the finger session until the delayed trusted click arrives", 
   });
   const receipt = await driver.clickLink("a");
   assert.deepEqual(receipt.events, events);
+  const presses = commands.filter(([cmd]) => cmd === "POST /actions");
+  assert.deepEqual(presses[1][1].actions[0].actions, [
+    { type: "pointerDown", button: 0 },
+    { type: "pointerUp", button: 0 },
+    { type: "pause", duration: 350 },
+  ]);
   assert.deepEqual(
     commands.slice(-3).map(([cmd]) => cmd),
     ["POST /execute/sync", "POST /execute/sync", "DELETE /actions"],
