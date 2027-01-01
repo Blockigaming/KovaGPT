@@ -199,7 +199,23 @@ export function extraChartFits(spec: ChartSpec): boolean {
   }
 }
 
+const CHART_TOOLS = [
+  "filter",
+  "palette",
+  "series",
+  "range",
+  "hierarchy",
+  "analysis",
+  "formula",
+  "annotation",
+  "table",
+  "fullscreen",
+  "export",
+  "explain",
+] as const;
 export type ChartSpec = {
+  interactiveTools?: (typeof CHART_TOOLS)[number][];
+  theme?: "light" | "dark";
   type: ChartType;
   catalogId?: number;
   visualization?: string;
@@ -411,6 +427,11 @@ export function parseChartSpec(raw: string): ChartSpec | null {
           object.keys.length > 24 ||
           new Set(object.keys).size !== object.keys.length ||
           object.keys.some((key) => typeof key !== "string" || !key.trim() || key.length > 120))) ||
+      (object.theme !== undefined && object.theme !== "light" && object.theme !== "dark") ||
+      (object.interactiveTools !== undefined &&
+        (!Array.isArray(object.interactiveTools) ||
+          object.interactiveTools.length > CHART_TOOLS.length ||
+          object.interactiveTools.some((tool) => !CHART_TOOLS.includes(tool)))) ||
       (object.colors !== undefined &&
         (!Array.isArray(object.colors) ||
           object.colors.some(

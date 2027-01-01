@@ -88,7 +88,7 @@ for (const [label, colors, expected] of [
   });
 }
 
-test("small multiples retain accessible values with borderless panels and collapsed chart options", () => {
+test("small multiples retain accessible values with borderless panels without chart controls", () => {
   const html = render({
     type: "small-multiples",
     xKey: "month",
@@ -111,6 +111,13 @@ test("small multiples retain accessible values with borderless panels and collap
   const figure = html.match(/<figure\b[\s\S]*?<\/figure>/)?.[0];
   assert.ok(figure);
   assert.doesNotMatch(figure, /<button\b|<select\b/);
-  assert.match(html, /<details class="kova-chart-options"><summary/);
-  assert.doesNotMatch(html, /<details[^>]*class="kova-chart-options"[^>]*\bopen/);
+  assert.doesNotMatch(html, /Chart options|kova-chart-option-panel|<details/);
+});
+test("chart revisions can change appearance and request only an export", () => {
+  const base = { type: "bar", data: [{ name: "Apple", value: 3 }] };
+  const html = render({ ...base, theme: "dark", interactiveTools: ["export"] });
+  assert.match(html, /data-chart-theme="dark"/);
+  assert.match(html, /Export CSV/);
+  assert.doesNotMatch(html, /Chart options|Filter data|Show data table/);
+  assert.throws(() => render({ ...base, interactiveTools: ["unknown"] }), /Invalid chart fixture/);
 });

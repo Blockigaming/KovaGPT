@@ -17,11 +17,15 @@ const menus = Object.fromEntries(
     Symbol(name),
   ]),
 );
-const { MessageActivityList } = loadUiModule("src/components/MessageActivityList.tsx", {
-  "lucide-react": icons,
-  "./ResponseSourceIcon": { ResponseSourceIcon: "response-source-icon" },
-  "@/lib/activity-groups.mjs": activityGroups,
-});
+const { MessageActivityList } = loadUiModule(
+  "src/components/MessageActivityList.tsx",
+  {
+    "lucide-react": icons,
+    "./ResponseSourceIcon": { ResponseSourceIcon: "response-source-icon" },
+    "@/lib/activity-groups.mjs": activityGroups,
+  },
+  { URL },
+);
 const { PromptMessage } = loadUiModule("src/components/PromptMessage.tsx", {
   "@/components/LinkPreviewChip": { LinkPreviewChip: () => null },
   "@/lib/link-preview.mjs": linkPreview,
@@ -166,5 +170,47 @@ test("edit and branch remain context menu actions and edit also has a mobile sho
   assert.match(
     css,
     /@media \(width < 1024px\), \(pointer: coarse\) and \(hover: none\)[\s\S]*?\.kova-prompt-edit-mobile\s*\{\s*display: inline-flex/,
+  );
+});
+
+test("source cards follow their operation and reject foreign or unsafe destinations", () => {
+  const results = Symbol.for("kova.liveResults");
+  const tree = MessageActivityList({
+    activities: [
+      {
+        tool: "gmail_search",
+        status: "done",
+        label: "Searched Gmail",
+        [results]: [
+          { title: "Notice", url: "https://mail.google.com/mail/u/0/#all/abc" },
+          { title: "Fake", url: "https://example.org/" },
+        ],
+      },
+      {
+        tool: "github_read",
+        status: "done",
+        label: "Checked GitHub",
+        [results]: [{ title: "Launch", url: "https://github.com/org/app/pull/2" }],
+      },
+      {
+        tool: "search_web",
+        status: "done",
+        label: "Searched websites",
+        [results]: [
+          { title: "Article", url: "https://journal.example/article/1" },
+          { title: "bad", url: "javascript:bad" },
+        ],
+      },
+      { tool: "image_generation", status: "running", label: "Creating image" },
+    ],
+  });
+  assert.equal(rows(tree).length, 4);
+  assert.deepEqual(
+    [...elements(tree, (node) => node.type === "a")].map((item) => item.props.href),
+    [
+      "https://mail.google.com/mail/u/0/#all/abc",
+      "https://github.com/org/app/pull/2",
+      "https://journal.example/article/1",
+    ],
   );
 });

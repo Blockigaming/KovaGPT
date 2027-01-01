@@ -46,24 +46,32 @@
   border-radius: 2px;
 }
 
-@container (min-width: 600px) {
-  .kova-chart-layout:has(> .kova-chart-legend):not([data-compact-legend]) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 120px);
-    align-items: center;
-  }
-
-  .kova-chart-layout:has(> .kova-chart-legend):not([data-compact-legend]) .kova-chart-legend {
-    display: grid;
-    max-height: 16rem;
-  }
+.kova-chart .recharts-rectangle.recharts-tooltip-cursor {
+  fill: var(--background);
+  fill-opacity: 0.55;
 }
-
 .kova-chart .recharts-default-tooltip {
-  color: var(--popover-foreground) !important;
-  background: var(--popover) !important;
+  color: var(--foreground) !important;
+  background: var(--background) !important;
   border: 0 !important;
-  border-radius: 8px;
+  border-radius: 12px !important;
+  padding: 6px 10px !important;
   box-shadow: var(--shadow-floating);
+  font-size: 13px;
+  line-height: 1.35;
+  max-width: min(70cqw, 20rem);
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+.kova-chart .recharts-default-tooltip :is(p, ul, li) {
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: inherit !important;
+  color: inherit !important;
+  list-style: none;
+}
+.kova-chart .recharts-tooltip-label:empty {
+  display: none;
 }
 
 /* The application resets text-field appearance globally. Native plot sliders
