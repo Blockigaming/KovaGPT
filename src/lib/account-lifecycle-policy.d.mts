@@ -16,6 +16,11 @@ export function scheduleAccountPolicyDeletion(
   admin: unknown,
   userId: string,
 ): Promise<AccountPolicyState>;
+export function requestImmediateAccountPolicyDeletion(
+  admin: unknown,
+  userId: string,
+  authenticatedAt: string,
+): Promise<AccountPolicyState>;
 export function recoverAccountPolicy(admin: unknown, userId: string): Promise<AccountPolicyState>;
 export function renewAccountFinalization(
   admin: unknown,

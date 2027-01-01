@@ -5,15 +5,18 @@ export type AccountDeletionStatus = {
   state: "active" | "scheduled" | "finalizing" | "deleted";
   scheduledAt: string | null;
   recoverUntil: string | null;
+  immediateDeletionAvailable?: true;
 };
 
 /** Browser state is descriptive only; the server decides the recovery deadline. */
 export function parseAccountDeletionStatus(value: unknown): AccountDeletionStatus | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Partial<AccountDeletionStatus>;
+  const availability: { immediateDeletionAvailable?: true } =
+    row.immediateDeletionAvailable === true ? { immediateDeletionAvailable: true } : {};
   if (row.state === "active" || row.state === "deleted") {
     return row.scheduledAt === null && row.recoverUntil === null
-      ? { state: row.state, scheduledAt: null, recoverUntil: null }
+      ? { state: row.state, scheduledAt: null, recoverUntil: null, ...availability }
       : null;
   }
   if (row.state !== "scheduled" && row.state !== "finalizing") return null;
@@ -32,13 +35,18 @@ export function parseAccountDeletionStatus(value: unknown): AccountDeletionStatu
     recoverUntil - scheduledAt !== 30 * 24 * 60 * 60 * 1000
   )
     return null;
-  return { state: row.state, scheduledAt: row.scheduledAt, recoverUntil: row.recoverUntil };
+  return {
+    state: row.state,
+    scheduledAt: row.scheduledAt,
+    recoverUntil: row.recoverUntil,
+    ...availability,
+  };
 }
 
 /** Deletion/status always carry the exact captured principal, including after auth switches. */
 export async function requestAccountDeletion(
   ownerId: string,
-  method: "GET" | "DELETE" | "PATCH",
+  method: "GET" | "DELETE" | "PATCH" | "POST",
   signal?: AbortSignal,
 ): Promise<Response> {
   const bounded = AbortSignal.any([AbortSignal.timeout(15_000), ...(signal ? [signal] : [])]);
@@ -66,6 +74,7 @@ export async function requestAccountDeletion(
       },
       ...(method === "DELETE" ? { body: JSON.stringify({ confirmation: "DELETE" }) } : {}),
       ...(method === "PATCH" ? { body: JSON.stringify({ action: "recover" }) } : {}),
+      ...(method === "POST" ? { body: JSON.stringify({ confirmation: "DELETE NOW" }) } : {}),
     });
     const bytes = await readResponseBytesBounded(response, 4096, {
       signal: bounded,
