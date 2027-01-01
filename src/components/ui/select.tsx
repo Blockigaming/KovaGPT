@@ -83,6 +83,13 @@ const SelectContent = React.forwardRef<
         collisionPadding={collisionPadding}
         {...(position === "popper" ? { updatePositionStrategy: "always" as const } : {})}
         {...contentProps}
+        onFocusCapture={(event) => {
+          contentProps.onFocusCapture?.(event);
+          // The opening keystroke lands on the trigger before this portal exists.
+          if (event.target.matches(":focus-visible")) {
+            event.currentTarget.dataset.keyboardNavigation = "true";
+          }
+        }}
         onKeyDownCapture={(event) => {
           contentProps.onKeyDownCapture?.(event);
           if (["Home", "End", "ArrowUp", "ArrowDown"].includes(event.key)) {

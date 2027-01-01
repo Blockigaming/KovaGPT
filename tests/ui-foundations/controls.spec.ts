@@ -144,6 +144,9 @@ for (const viewport of viewports) {
             exact: true,
           });
           await expect(initial).toBeFocused();
+          // Opening the menu can itself scroll the selected item past a stationary mouse.
+          await initial.dispatchEvent("pointerout", { pointerType: "mouse", bubbles: true });
+          await expect(initial).toBeFocused();
           await page.keyboard.press("End");
           // Radix schedules keyboard focus; await the actual target, not a timer.
           await expect(

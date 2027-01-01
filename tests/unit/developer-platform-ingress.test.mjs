@@ -5,13 +5,14 @@ import ts from "typescript";
 import { createHash } from "node:crypto";
 const slot = Symbol.for("kova.developer-ingress-test");
 async function fixture(options = {}) {
+  const expiresAt = new Date(Date.now() + 86_400_000).toISOString();
   const version = {
     id: "11111111-1111-4111-8111-111111111111",
     status: "approved",
     approved_by: "owner",
     approved_at: "2026-01-01",
     effective_at: "2026-01-01",
-    expires_at: "2027-01-01",
+    expires_at: expiresAt,
     currency: "USD",
     public_price_configuration: {
       registryIds: [
@@ -54,7 +55,7 @@ async function fixture(options = {}) {
       currency: "USD",
       verification_status: "approved",
       effective_at: "2026-01-01",
-      expires_at: "2027-01-01",
+      expires_at: expiresAt,
       active: true,
     }),
   );

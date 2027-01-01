@@ -133,6 +133,13 @@ with start_safari() as browser:
               document.body.replaceChildren(frame);
               return frame;
             """, path)
+            # Stay in the parent until Safari replaces the initial about:blank
+            # document. Switching earlier can leave WebDriver in a discarded frame.
+            wait.until(lambda _: js("""
+              const doc = arguments[0].contentDocument;
+              return doc && doc.URL !== 'about:blank' &&
+                doc.documentElement.dataset.kovaHydration === 'ready';
+            """, frame))
             browser.switch_to.frame(frame)
             wait.until(lambda _: js("""
               return document.documentElement.dataset.kovaHydration === 'ready' &&
