@@ -19,6 +19,7 @@ import {
   type TranscriptReadingAnchor,
 } from "@/lib/chat-reading-anchor";
 import { createChatNoticeLayoutController } from "@/lib/chat-notice-layout";
+import { installChatTimestampGesture } from "@/lib/chat-timestamp-gesture";
 
 type ReadingController = ReturnType<typeof createTranscriptReadingAnchorController>;
 export type TranscriptMessageRenderer = (
@@ -110,6 +111,10 @@ export function ActiveChatTranscript({
   lastConversation.current = active;
 
   const hasTranscript = Boolean(activeMessageCount);
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (hasTranscript && element) return installChatTimestampGesture(element);
+  }, [hasTranscript, scrollRef, transcriptScope]);
   useLayoutEffect(() => {
     const element = scrollRef.current;
     if (!hasTranscript || !element) return;
@@ -211,6 +216,8 @@ export function ActiveChatTranscript({
         ref={scrollRef}
         data-chat-transcript="true"
         tabIndex={-1}
+        data-chat-timestamp-transcript=""
+        aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight Escape"
         onScroll={updateNearBottom}
         className="kova-conversation-scroll flex-1 overflow-y-auto overscroll-contain pb-5 pt-4 lg:pb-8 lg:pt-6"
         aria-label="Conversation"
