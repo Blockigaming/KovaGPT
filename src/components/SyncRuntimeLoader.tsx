@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { createSyncModuleLoader, type SyncModuleLoader } from "@/lib/sync-module-loader.mjs";
+import { afterFirstPaint } from "@/lib/after-first-paint.mjs";
 
 // Only code loading is shared. Each loaded runtime retains its authenticated
 // owner lifetime, persistence rules and fail-closed writer checks.
@@ -20,9 +21,13 @@ function useModule<Module extends object>(loader: SyncModuleLoader<Module>) {
     loader.getSnapshot,
     loader.getServerSnapshot,
   );
-  useEffect(() => {
-    void loader.start();
-  }, [loader]);
+  useEffect(
+    () =>
+      afterFirstPaint(window, () => {
+        void loader.start();
+      }),
+    [loader],
+  );
   return state;
 }
 

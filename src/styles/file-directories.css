@@ -221,7 +221,16 @@
   line-height: 20px;
   font-weight: 500;
 }
+.kova-core-page.kova-file-directory .kova-file-grid .kova-file-card {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.kova-core-page.kova-file-directory .kova-file-card-footer .kova-file-metadata {
+  overflow-wrap: anywhere;
+}
 .kova-core-page.kova-file-directory .kova-file-card-footer {
+  margin-top: auto;
   display: flex;
   align-items: center;
   gap: var(--space-2);
