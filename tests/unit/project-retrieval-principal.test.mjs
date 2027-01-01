@@ -5,7 +5,7 @@ import test from "node:test";
 
 const route = readFileSync("src/routes/api/chat.ts", "utf8");
 const start = route.indexOf('let projectBlock = "";');
-const end = route.indexOf("// Chat-scoped workspace context:", start);
+const end = route.indexOf("const chatWorkspaceBlock = await", start);
 assert.ok(start >= 0 && end > start, "The actual project context boundary must be available");
 const projectContext = route
   .slice(start, end)
