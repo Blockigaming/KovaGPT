@@ -35,7 +35,19 @@ export function useLibraryAttachmentAutoSave(enabled: boolean, principal: string
     () =>
       createLibraryAttachmentAutoSaver({
         getScope: () => (mounted.current ? scope.current : endedScope.current),
-        saveImage,
+        saveImage: async (args) => {
+          const originalScope = scope.current;
+          const result = await saveImage(args);
+          if (
+            result?.id &&
+            mounted.current &&
+            scope.current === originalScope &&
+            /^Drawing-[a-f0-9]{8}\.png$/i.test(args.data.title)
+          ) {
+            toast.success("Drawing saved to Library");
+          }
+          return result;
+        },
         saveText,
         saveDocument: async (file, attachment, originalScope) =>
           (await import("@/lib/library-original-client")).saveOriginalLibraryAttachment(

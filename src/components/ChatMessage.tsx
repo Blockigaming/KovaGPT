@@ -24,7 +24,7 @@ import { prepareChatImageAttachment } from "@/lib/chat-image-actions";
 import type { ResultDescriptor } from "./ArtifactEditor";
 import { splitGenerativeContent, type GenerativeWidget } from "@/lib/generative-ui.mjs";
 import { GenerativeCanvas } from "./generative-ui/GenerativeCanvas";
-import { splitInteractiveContent } from "@/lib/interactive-ui.mjs";
+import { quizPresentation, splitInteractiveContent } from "@/lib/interactive-ui.mjs";
 import { InteractiveBlock } from "./interactive-ui/InteractiveBlock";
 import {
   Bookmark,
@@ -71,6 +71,7 @@ import { useTimeFormatPreference } from "@/hooks/use-time-format-preference";
 import { formatDisplayDateTime } from "@/lib/time-format";
 import { normalizeSourceRetrievedAt } from "@/lib/response-source-time.mjs";
 import type { Message } from "@/lib/chat-store";
+import { widgetIntro } from "./widget-intro";
 import { extractCharts } from "./chat-chart-utils";
 import { extractEmailFromMessage, openEmailCompose } from "./message-action-utils";
 import {
@@ -223,12 +224,23 @@ function ChatMessageInner({
   const voiceRevealing = Boolean(reveal);
   const streaming = generating || voiceRevealing;
   const words = reveal ? (originalMessage.content.match(/\S+\s*/gu) ?? []) : [];
-  const message = reveal
+  const revealedMessage = reveal
     ? {
         ...originalMessage,
         content: words.slice(0, Math.ceil(words.length * reveal.fraction)).join(""),
       }
     : originalMessage;
+  const visibleContent = useMemo(
+    () =>
+      revealedMessage.role === "assistant"
+        ? quizPresentation(revealedMessage.content, Boolean(streaming))
+        : revealedMessage.content,
+    [revealedMessage.role, revealedMessage.content, streaming],
+  );
+  const message =
+    visibleContent === revealedMessage.content
+      ? revealedMessage
+      : { ...revealedMessage, content: visibleContent };
   const principal = principalResolved ? browserStoragePrincipal(userKey) : null;
   const principalRef = useRef(principal);
   principalRef.current = principal;
@@ -569,6 +581,7 @@ function ChatMessageInner({
     () => (isUser || streaming ? [] : splitGenerativeContent(cleanedResponse)),
     [cleanedResponse, isUser, streaming],
   );
+  const intro = useMemo(() => widgetIntro(canvasParts), [canvasParts]);
   const hasWidget = canvasParts.some((part) => part.kind === "widget");
   // Steps recorded with their position show between the paragraphs they happened around.
   const replySegments = useMemo(
@@ -1069,6 +1082,7 @@ function ChatMessageInner({
               {!isUser && message.voiceAcknowledgment && (
                 <p data-voice-acknowledgment>{message.voiceAcknowledgment}</p>
               )}
+              {intro && <p data-widget-intro>{intro}</p>}
               {message.pendingImage && !message.content ? (
                 <ChatLoadingIndicator label="Generating image" />
               ) : waitingForFirstToken && !replySegments ? (

@@ -83,6 +83,20 @@ const SelectContent = React.forwardRef<
         collisionPadding={collisionPadding}
         {...(position === "popper" ? { updatePositionStrategy: "always" as const } : {})}
         {...contentProps}
+        onKeyDownCapture={(event) => {
+          contentProps.onKeyDownCapture?.(event);
+          if (["Home", "End", "ArrowUp", "ArrowDown"].includes(event.key)) {
+            event.currentTarget.dataset.keyboardNavigation = "true";
+          }
+        }}
+        onPointerMoveCapture={(event) => {
+          contentProps.onPointerMoveCapture?.(event);
+          delete event.currentTarget.dataset.keyboardNavigation;
+        }}
+        onPointerDownCapture={(event) => {
+          contentProps.onPointerDownCapture?.(event);
+          delete event.currentTarget.dataset.keyboardNavigation;
+        }}
       >
         {!nativeScroll && <SelectScrollUpButton />}
         <SelectPrimitive.Viewport
@@ -129,6 +143,14 @@ const SelectItem = React.forwardRef<
       className,
     )}
     {...props}
+    onPointerLeave={(event) => {
+      props.onPointerLeave?.(event);
+      // Scrolling to a keyboard target can move an option out from under a
+      // stationary mouse. Don't let Radix move focus back to the listbox.
+      if (event.currentTarget.closest('[role="listbox"][data-keyboard-navigation="true"]')) {
+        event.preventDefault();
+      }
+    }}
   >
     <span className="absolute right-2 flex h-3.5 w-3.5 items-center justify-center">
       <SelectPrimitive.ItemIndicator>

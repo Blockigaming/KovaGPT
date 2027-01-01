@@ -676,3 +676,46 @@ test("chats saved with three follow-ups before the two-suggestion limit still re
   // Screens and newly completed replies still offer only two.
   assert.deepEqual(normalizeResponseFollowups(followups), followups.slice(0, 2));
 });
+
+test("a previously saved large generated image does not block unrelated chats or get replayed as text", async () => {
+  const { chatRequestMessages } = await import("../../src/lib/chat-store.ts");
+  for (const label of ["generated image", "Animation sprite sheet", "Sticker pack sprite sheet"]) {
+    const item = chat("image-chat");
+    const content = "![" + label + "](data:image/png;base64," + "AAAA".repeat(95000) + ")\nCaption";
+    const image = { id: "img", role: "assistant", content, requestedTool: "image" };
+    item.messages.push(image);
+    const state = await seedChatHistory(createChatHistoryState(OWNER), [chat(), item], []);
+    const restored = await restoreChatHistoryState(structuredClone(state), OWNER);
+    assert.deepEqual(restored.records.chat.local, chat());
+    const messages = restored.records[item.id].local.messages;
+    assert.equal(messages[1].content, content);
+    assert.equal(restored.records[item.id].localHash, state.records[item.id].localHash);
+    const request = chatRequestMessages(messages, {
+      id: "next",
+      role: "user",
+      content: "continue",
+    });
+    assert.equal(request[1].content, "[" + label + "]\nCaption");
+    assert.equal(request[2].content, "continue");
+    const fromCloud = await applyChatHistoryPage(await loaded(), page([row(item)]));
+    assert.equal(fromCloud.records[item.id].local.messages[1].content, content);
+    const changed = structuredClone(state);
+    changed.records[item.id].local.messages[1].content += "changed";
+    await assert.rejects(
+      restoreChatHistoryState(changed, OWNER),
+      /chat_history_device_unavailable/,
+    );
+    for (const invalid of [
+      { ...image, role: "user" },
+      { ...image, content: content.replace(")", "") },
+      { ...image, content: content.replace(label, "ordinary attachment") },
+      { ...image, content: content + "x".repeat(300001) },
+      { ...image, content: content.replace("AAAA", "AAAA".repeat(1050000)) },
+    ]) {
+      assert.throws(
+        () => normalizeChatHistory({ ...item, messages: [invalid] }, OWNER),
+        /chat_history_invalid|chat_history_too_large/,
+      );
+    }
+  }
+});

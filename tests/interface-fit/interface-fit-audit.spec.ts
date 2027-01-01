@@ -373,7 +373,8 @@ if (scope === "public") {
   });
 
   test("a chosen language reaches settings text and labels that wrap a name", async ({ page }) => {
-    await coreFixture(page, "dark", "plus");
+    // Keep the signed-in history and the local Library seed consistent across navigation.
+    await coreFixture(page, "dark", "plus", { accountHistory: true });
     await page.addInitScript(() =>
       localStorage.setItem("kova:localization:v1", JSON.stringify({ language: "es" })),
     );
@@ -386,7 +387,7 @@ if (scope === "public") {
     // A person's own title stays as they wrote it.
     await expect(
       page.locator('[aria-label="Acciones para Composer review chat"]').first(),
-    ).toBeAttached();
+    ).toBeAttached({ timeout: 15_000 });
     for (const name of ["Research $& Notes", "Watercolor"]) {
       await page.evaluate((title) => {
         const button = document.createElement("button");

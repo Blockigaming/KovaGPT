@@ -5,6 +5,7 @@ import {
   validateFormValues,
   initialFormValues,
   formatSubmission,
+  quizPresentation,
   splitInteractiveContent,
 } from "../../src/lib/interactive-ui.mjs";
 
@@ -263,4 +264,39 @@ test("response maps normalize named coordinates and reject network and out-of-ra
     validateInteractiveBlock({ ...block, places: [...block.places, ...block.places] }),
     null,
   );
+});
+
+test("a cut-off fifth quiz card never exposes JSON or answers", () => {
+  const card = {
+    front: "Which spacecraft flew past Pluto?",
+    options: [
+      { value: "a", label: "Voyager 2" },
+      { value: "b", label: "New Horizons" },
+    ],
+    answer: "b",
+    hint: "Launched in 2006",
+    back: "New Horizons flew past Pluto on July 14, 2015.",
+  };
+  const body = JSON.stringify({
+    version: 1,
+    type: "quiz",
+    id: "space-quiz",
+    title: "Space Quiz",
+    cards: Array.from({ length: 5 }, () => card),
+  });
+  const prefix = "Try this.\n\n```kova-interactive\n";
+  const partial = body.slice(0, body.lastIndexOf(" July"));
+  const interrupted = partial + "\n\n_The connection dropped. (ref: req_123-ab)_";
+  for (const source of [interrupted, prefix + interrupted, prefix + partial + "\n```"]) {
+    assert.doesNotMatch(quizPresentation(source), /New Horizons|answer|cards|kova-interactive/);
+    assert.match(quizPresentation(source), /retry/i);
+  }
+  assert.match(quizPresentation(prefix + interrupted), /^Try this\.[\s\S]*req_123-ab/);
+  assert.match(quizPresentation(prefix + partial, true), /Preparing quiz/);
+  const complete = prefix + body + "\n```";
+  assert.equal(quizPresentation(complete), complete);
+  assert.equal(splitInteractiveContent(complete)[1].block.cards.length, 5);
+  const example = "````markdown\n" + complete + "\n````";
+  assert.equal(quizPresentation(example), example);
+  assert.equal(quizPresentation("Normal text"), "Normal text");
 });

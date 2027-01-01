@@ -2382,6 +2382,16 @@ function KovaGPT() {
           throw Object.assign(new Error("KovaGPT returned an empty response. Try again."), {
             retryable: true,
           });
+        if (!waitingForConfirmation && assembledReply.includes('"quiz"')) {
+          const { quizPresentation } = await import("@/lib/interactive-ui.mjs");
+          controller.signal.throwIfAborted();
+          if (quizPresentation(assembledReply) !== assembledReply) {
+            throw Object.assign(new Error("The quiz didn’t finish. Please retry."), {
+              retryable: true,
+              category: "incomplete_quiz",
+            });
+          }
+        }
         requestSucceeded = !controller.signal.aborted && !waitingForConfirmation;
         if (requestSucceeded) {
           const reply = completedChatReply(assembledReply, Boolean(voiceRequest));
