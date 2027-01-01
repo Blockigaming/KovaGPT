@@ -1,3 +1,29 @@
+export const TASK_REPEATS = Object.freeze([
+  "none",
+  "hourly",
+  "every_30_minutes",
+  "every_15_minutes",
+  "daily",
+  "weekly",
+  "monthly",
+]);
+export const TASK_REPEAT_LABEL = Object.freeze({
+  none: "Once",
+  hourly: "Every hour",
+  every_30_minutes: "Every 30 minutes",
+  every_15_minutes: "Every 15 minutes",
+  daily: "Daily",
+  weekly: "Weekly",
+  monthly: "Monthly",
+});
+export function taskRepeatAllowed(tier, repeat) {
+  if (!TASK_REPEATS.includes(repeat) || !["free", "plus", "pro"].includes(tier)) return false;
+  if (repeat === "every_15_minutes") return tier === "pro";
+  if (repeat === "every_30_minutes") return tier === "plus" || tier === "pro";
+  return true;
+}
+export const TASK_FREQUENCY_ERROR =
+  "Choose a frequency your plan supports. Free allows hourly runs, Plus every 30 minutes, and Pro every 15 minutes.";
 export const TASK_CONTEXT_MAX_CHARS = 24_000;
 export const TASK_PROVIDERS = Object.freeze(["gmail", "slack", "github"]);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -186,7 +212,7 @@ export function parseTaskPayload(value, partial = false) {
   if (value.timezone !== undefined || !partial) result.timezone = taskTimezone(value.timezone);
   if (value.repeat !== undefined || !partial) {
     result.repeat = value.repeat ?? "none";
-    if (!["none", "daily", "weekly", "monthly"].includes(result.repeat)) fail();
+    if (!TASK_REPEATS.includes(result.repeat)) fail();
   }
   if (value.triggerMode !== undefined || !partial) {
     result.triggerMode = value.triggerMode ?? "time";

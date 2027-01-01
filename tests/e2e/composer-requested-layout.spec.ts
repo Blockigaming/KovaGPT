@@ -2,33 +2,48 @@ import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { fixture, functionNames, owner } from "./actual-app-fixture";
 import { waitForKovaHydration } from "./hydration";
-import { composerResourceTrigger, openComposerAddMenu, usesSidebarDrawer } from "./current-ui";
+import {
+  composerResourceTrigger,
+  openComposerAddMenu,
+  usesSidebarDrawer,
+} from "./current-ui";
 
 async function start(page: Parameters<typeof fixture>[0], empty = false) {
   await fixture(page, "dark", true);
   if (empty)
     await page.route("**/_serverFn/**", (route) => {
       const name =
-        functionNames.get(new URL(route.request().url()).pathname.split("/").at(-1)!) ?? "";
+        functionNames.get(
+          new URL(route.request().url()).pathname.split("/").at(-1)!,
+        ) ?? "";
       return name.startsWith("listProjects_")
         ? route.fulfill({ json: { result: [], context: {} } })
         : route.fallback();
     });
   await page.goto("/");
   await waitForKovaHydration(page);
-  await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeEnabled();
+  await expect(
+    page.getByRole("textbox", { name: "Message KovaGPT" }),
+  ).toBeEnabled();
 }
 
-async function openResource(page: Parameters<typeof fixture>[0], name: "Choose project" | "Files") {
+async function openResource(
+  page: Parameters<typeof fixture>[0],
+  name: "Choose project" | "Files",
+) {
   const trigger = await composerResourceTrigger(page, name);
   const inAttachMenu = await trigger.evaluate(
     (element) => !!element.closest(".spec400-attach-menu"),
   );
   await trigger.click();
-  return inAttachMenu ? page.getByRole("button", { name: "Attach", exact: true }) : trigger;
+  return inAttachMenu
+    ? page.getByRole("button", { name: "Attach", exact: true })
+    : trigger;
 }
 
-test("bottom composer keeps controls clear of the rounded edges", async ({ page }) => {
+test("bottom composer keeps controls clear of the rounded edges", async ({
+  page,
+}) => {
   await fixture(page, "dark", true, false, "plus");
   await page.route("**/api/chat", (route) =>
     route.fulfill({
@@ -38,19 +53,31 @@ test("bottom composer keeps controls clear of the rounded edges", async ({ page 
   );
   await page.goto("/");
   await waitForKovaHydration(page);
-  await page.getByRole("textbox", { name: "Message KovaGPT" }).fill("Open a conversation");
+  await page
+    .getByRole("textbox", { name: "Message KovaGPT" })
+    .fill("Open a conversation");
   await page.getByTestId("send-button").click();
-  await expect(page.getByText("Ready to check composer spacing.")).toBeVisible();
-  const frame = page.locator('[data-composer-surface="conversation"] .spec400-composer');
+  await expect(
+    page.getByText("Ready to check composer spacing."),
+  ).toBeVisible();
+  const frame = page.locator(
+    '[data-composer-surface="conversation"] .spec400-composer',
+  );
   const input = frame.getByRole("textbox", { name: "Message KovaGPT" });
   await expect(input).toBeVisible();
 
-  for (const draft of ["", "A short draft", "First line\nSecond line\nThird line"]) {
+  for (const draft of [
+    "",
+    "A short draft",
+    "First line\nSecond line\nThird line",
+  ]) {
     if (draft) await input.fill(draft);
     const geometry = await frame.evaluate((surface) => {
       const frame = surface.getBoundingClientRect();
       const controls = [
-        ...surface.querySelectorAll<HTMLElement>("textarea, .spec400-composer-toolbar button"),
+        ...surface.querySelectorAll<HTMLElement>(
+          "textarea, .spec400-composer-toolbar button",
+        ),
       ];
       const visible = controls
         .map((control) => control.getBoundingClientRect())
@@ -90,7 +117,9 @@ test("bottom composer keeps controls clear of the rounded edges", async ({ page 
   }
 });
 
-test("requested: topbar, prompt insets and exact attachment actions", async ({ page }, info) => {
+test("requested: topbar, prompt insets and exact attachment actions", async ({
+  page,
+}, info) => {
   await start(page);
   const input = page.getByRole("textbox", { name: "Message KovaGPT" });
   await expect(input).toHaveAttribute("placeholder", "Work with KovaGPT");
@@ -100,18 +129,24 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
     const text = input.getBoundingClientRect();
     const frame = surface.getBoundingClientRect();
     return {
-      x: text.x - frame.x + Number.parseFloat(getComputedStyle(input).paddingLeft),
+      x:
+        text.x -
+        frame.x +
+        Number.parseFloat(getComputedStyle(input).paddingLeft),
       y: text.y - frame.y,
     };
   });
   const phoneComposer = await page.evaluate(
     () =>
-      matchMedia("(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)")
-        .matches,
+      matchMedia(
+        "(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
+      ).matches,
   );
   const insetComposer = await page.evaluate(
     () =>
-      matchMedia("(768px <= width < 1024px) and (height > 500px) and (pointer: coarse)").matches,
+      matchMedia(
+        "(768px <= width < 1024px) and (height > 500px) and (pointer: coarse)",
+      ).matches,
   );
   if (phoneComposer) expect(inset.x).toBeCloseTo(19, 0);
   else {
@@ -124,21 +159,30 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
     // the actual header, not its Suspense placeholder or a transient absence.
     const header = page.locator("header.kova-desktop-topbar");
     await expect(header).toBeVisible();
-    await expect(page.getByRole("button", { name: "Open desktop app", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Open desktop app", exact: true }),
+    ).toBeVisible();
     await expect
       .poll(async () => (await header.boundingBox())?.y ?? Infinity)
       .toBeLessThanOrEqual(1);
   }
   await expect(
-    page.locator(".kova-composer-tray").getByRole("button", { name: /^(Context|Options)$/ }),
+    page
+      .locator(".kova-composer-tray")
+      .getByRole("button", { name: /^(Context|Options)$/ }),
   ).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath("requested-home.png"), animations: "disabled" });
+  await page.screenshot({
+    path: info.outputPath("requested-home.png"),
+    animations: "disabled",
+  });
   const menu = await openComposerAddMenu(page);
   const mobile = page.viewportSize()!.width < 1024;
   const buttons = menu.locator(".kova-composer-quick-menu > button");
   await expect(buttons).toHaveCount(9);
   await expect(menu.locator(".kova-composer-plugin")).toHaveCount(0);
-  await expect(buttons.last().locator("small")).toHaveText("Explain with a more visual approach");
+  await expect(buttons.last().locator("small")).toHaveText(
+    "Explain with a more visual approach",
+  );
   for (const [index, name] of [
     "Add photos & files",
     "Add from Library",
@@ -165,12 +209,19 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
     await expect
       .poll(async () => {
         const box = await menu.boundingBox();
-        return box ? Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2) : Infinity;
+        return box
+          ? Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)
+          : Infinity;
       })
       .toBeLessThan(2);
   }
-  await expect(menu.getByRole("button", { name: /set a goal/i })).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath("requested-menu.png"), animations: "disabled" });
+  await expect(menu.getByRole("button", { name: /set a goal/i })).toHaveCount(
+    0,
+  );
+  await page.screenshot({
+    path: info.outputPath("requested-menu.png"),
+    animations: "disabled",
+  });
 });
 
 test("requested: project and file pickers contain no sample records or plugin picker", async ({
@@ -178,18 +229,26 @@ test("requested: project and file pickers contain no sample records or plugin pi
 }) => {
   await start(page, true);
   await openResource(page, "Choose project");
-  const projects = page.getByRole("dialog", { name: "Choose project", exact: true });
-  await expect(projects.getByRole("button", { name: "New project" })).toBeVisible();
+  const projects = page.getByRole("dialog", {
+    name: "Choose project",
+    exact: true,
+  });
+  await expect(
+    projects.getByRole("button", { name: "New project" }),
+  ).toBeVisible();
   await expect(projects.getByText("No active projects found.")).toHaveCount(0);
   await expect(projects.getByRole("list")).toHaveCount(0);
   if (await page.evaluate(() => matchMedia("(hover: hover)").matches)) {
     const createProject = projects.getByRole("button", { name: "New project" });
     await createProject.hover();
-    await expect(createProject).toHaveCSS("background-color", "rgb(58, 58, 58)");
+    await expect(createProject).toHaveCSS(
+      "background-color",
+      "rgb(58, 58, 58)",
+    );
   }
-  await expect(projects.getByRole("button", { name: "Review project", exact: true })).toHaveCount(
-    0,
-  );
+  await expect(
+    projects.getByRole("button", { name: "Review project", exact: true }),
+  ).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(projects).toBeHidden();
   await openResource(page, "Files");
@@ -198,16 +257,22 @@ test("requested: project and file pickers contain no sample records or plugin pi
   await expect(files.locator(".kova-composer-library button")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(files).toBeHidden();
-  await expect(page.getByRole("button", { name: "Plugins", exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Plugins", exact: true }),
+  ).toHaveCount(0);
   const menu = await openComposerAddMenu(page);
-  await expect(menu.getByRole("button", { name: "Connect plugins", exact: true })).toHaveCount(0);
+  await expect(
+    menu.getByRole("button", { name: "Connect plugins", exact: true }),
+  ).toHaveCount(0);
 });
 
 test("opening Choose project uses the prefetched list", async ({ page }) => {
   await fixture(page, "dark", true);
   let requests = 0;
   await page.route("**/_serverFn/**", async (route) => {
-    const name = functionNames.get(new URL(route.request().url()).pathname.split("/").at(-1)!);
+    const name = functionNames.get(
+      new URL(route.request().url()).pathname.split("/").at(-1)!,
+    );
     if (!name?.startsWith("listProjects_")) return route.fallback();
     requests++;
     await route.fulfill({
@@ -229,7 +294,10 @@ test("opening Choose project uses the prefetched list", async ({ page }) => {
   await waitForKovaHydration(page);
   await expect.poll(() => requests).toBe(1);
   const trigger = await openResource(page, "Choose project");
-  const picker = page.getByRole("dialog", { name: "Choose project", exact: true });
+  const picker = page.getByRole("dialog", {
+    name: "Choose project",
+    exact: true,
+  });
   await expect(
     picker.getByRole("button", { name: "Add project Prefetched project" }),
   ).toBeVisible();
@@ -237,10 +305,15 @@ test("opening Choose project uses the prefetched list", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await expect.poll(() => requests).toBe(2);
-  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  const input = page.getByRole("textbox", {
+    name: "Message KovaGPT",
+    exact: true,
+  });
   await input.fill("Keep this project draft");
   await openResource(page, "Choose project");
-  await picker.getByRole("button", { name: "Add project Prefetched project" }).click();
+  await picker
+    .getByRole("button", { name: "Add project Prefetched project" })
+    .click();
   await expect(input).toHaveValue("Keep this project draft");
   await expect(
     page.getByRole("button", { name: "Remove project Prefetched project" }),
@@ -251,19 +324,33 @@ test("selected project stays removable through resource row and keyboard changes
   page,
 }) => {
   await start(page);
-  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  const input = page.getByRole("textbox", {
+    name: "Message KovaGPT",
+    exact: true,
+  });
   await input.fill("Keep this project draft");
   await openResource(page, "Choose project");
-  const picker = page.getByRole("dialog", { name: "Choose project", exact: true });
-  await picker.getByRole("button", { name: "Add project Review project" }).click();
+  const picker = page.getByRole("dialog", {
+    name: "Choose project",
+    exact: true,
+  });
+  await picker
+    .getByRole("button", { name: "Add project Review project" })
+    .click();
   await expect(picker).toBeHidden();
-  const removeProject = page.getByRole("button", { name: "Remove project Review project" });
-  const resources = page.getByRole("group", { name: "Chat resources", exact: true });
+  const removeProject = page.getByRole("button", {
+    name: "Remove project Review project",
+  });
+  const resources = page.getByRole("group", {
+    name: "Chat resources",
+    exact: true,
+  });
   await expect(removeProject).toBeVisible();
   const phoneLayout = await page.evaluate(
     () =>
-      matchMedia("(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)")
-        .matches,
+      matchMedia(
+        "(width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse)",
+      ).matches,
   );
   if (phoneLayout) {
     const target = (await removeProject.boundingBox())!;
@@ -272,7 +359,9 @@ test("selected project stays removable through resource row and keyboard changes
     await page.getByLabel("Choose files", { exact: true }).setInputFiles({
       name: "Project keyboard notes.txt",
       mimeType: "text/plain",
-      buffer: Buffer.from("Keep this attachment while changing project context."),
+      buffer: Buffer.from(
+        "Keep this attachment while changing project context.",
+      ),
     });
     const attachment = page.getByRole("button", {
       name: "Remove Project keyboard notes.txt",
@@ -292,7 +381,10 @@ test("selected project stays removable through resource row and keyboard changes
       visual.dispatchEvent(new Event("scroll"));
       return original;
     });
-    await expect(page.locator(".kova-assistant")).toHaveAttribute("data-keyboard-open", "true");
+    await expect(page.locator(".kova-assistant")).toHaveAttribute(
+      "data-keyboard-open",
+      "true",
+    );
     await expect(resources).toBeHidden();
     await expect(removeProject).toBeVisible();
     const visibleViewport = await page.evaluate(() => ({
@@ -301,7 +393,11 @@ test("selected project stays removable through resource row and keyboard changes
       width: visualViewport!.width,
       height: visualViewport!.height,
     }));
-    for (const control of [input, removeProject, page.getByTestId("send-button")]) {
+    for (const control of [
+      input,
+      removeProject,
+      page.getByTestId("send-button"),
+    ]) {
       const box = (await control.boundingBox())!;
       if (control !== input) {
         expect(box.width).toBeGreaterThanOrEqual(44);
@@ -309,7 +405,9 @@ test("selected project stays removable through resource row and keyboard changes
       }
       expect(box.x).toBeGreaterThanOrEqual(visibleViewport.x - 1);
       expect(box.y).toBeGreaterThanOrEqual(visibleViewport.y - 1);
-      expect(box.x + box.width).toBeLessThanOrEqual(visibleViewport.x + visibleViewport.width + 1);
+      expect(box.x + box.width).toBeLessThanOrEqual(
+        visibleViewport.x + visibleViewport.width + 1,
+      );
       expect(box.y + box.height).toBeLessThanOrEqual(
         visibleViewport.y + visibleViewport.height + 1,
       );
@@ -319,7 +417,10 @@ test("selected project stays removable through resource row and keyboard changes
     await removeProject.click({ delay: 150 });
     await expect(removeProject).toHaveCount(0);
     await expect(input).toBeFocused();
-    await expect(page.locator(".kova-assistant")).toHaveAttribute("data-keyboard-open", "true");
+    await expect(page.locator(".kova-assistant")).toHaveAttribute(
+      "data-keyboard-open",
+      "true",
+    );
     await expect(attachment).toBeVisible();
     await expect(input).toHaveValue("Keep this project draft");
     await page.evaluate(({ height, offsetTop }) => {
@@ -341,7 +442,9 @@ test("selected project stays removable through resource row and keyboard changes
   }
 
   await openResource(page, "Choose project");
-  await picker.getByRole("button", { name: "Add project Review project" }).click();
+  await picker
+    .getByRole("button", { name: "Add project Review project" })
+    .click();
   await page.route("**/api/chat", (route) =>
     route.fulfill({
       contentType: "text/event-stream",
@@ -349,7 +452,9 @@ test("selected project stays removable through resource row and keyboard changes
     }),
   );
   await page.getByTestId("send-button").click();
-  await expect(page.getByText("Project context retained.", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Project context retained.", { exact: true }),
+  ).toBeVisible();
   await expect(resources).toBeHidden();
   await expect(removeProject).toBeVisible();
   await removeProject.click();
@@ -370,16 +475,24 @@ test("requested: connection requests submit from ordinary text without choosing 
   });
   await page.goto("/");
   await waitForKovaHydration(page);
-  await expect(page.getByRole("button", { name: "Plugins", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "Selected plugins" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Plugins", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("group", { name: "Selected plugins" }),
+  ).toHaveCount(0);
   const input = page.getByRole("textbox", { name: "Message KovaGPT" });
   await input.fill("Find the release pull requests in GitHub.");
   await page.getByTestId("send-button").click();
   await expect(
-    page.getByText("The connected search request reached the planner.", { exact: true }),
+    page.getByText("The connected search request reached the planner.", {
+      exact: true,
+    }),
   ).toBeVisible();
   expect(sent?.connectorIds).toEqual([]);
-  expect(JSON.stringify(sent?.messages)).toContain("Find the release pull requests in GitHub.");
+  expect(JSON.stringify(sent?.messages)).toContain(
+    "Find the release pull requests in GitHub.",
+  );
 });
 
 test("requested: drawing supports history, discard, PNG attachments and Excalidraw file exchange", async ({
@@ -393,7 +506,9 @@ test("requested: drawing supports history, discard, PNG attachments and Excalidr
   const dialog = page.getByRole("dialog", { name: "Drawing", exact: true });
   const canvas = dialog.getByLabel("Drawing canvas");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Attach drawing", exact: true })).toBeDisabled();
+  await expect(
+    dialog.getByRole("button", { name: "Attach drawing", exact: true }),
+  ).toBeDisabled();
   await canvas.evaluate(
     () =>
       new Promise<void>((resolve) =>
@@ -401,7 +516,8 @@ test("requested: drawing supports history, discard, PNG attachments and Excalidr
       ),
   );
   const box = (await canvas.boundingBox())!;
-  const png = () => canvas.evaluate((node) => (node as HTMLCanvasElement).toDataURL());
+  const png = () =>
+    canvas.evaluate((node) => (node as HTMLCanvasElement).toDataURL());
   const blank = await png();
   if (page.viewportSize()!.width < 1024) {
     const touch = await page.context().newCDPSession(page);
@@ -416,19 +532,26 @@ test("requested: drawing supports history, discard, PNG attachments and Excalidr
         ],
       });
     }
-    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
     await touch.detach();
   } else {
     await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.4);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.6, { steps: 12 });
+    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.6, {
+      steps: 12,
+    });
     await page.mouse.up();
   }
   const drawn = await png();
   expect(drawn).not.toBe(blank);
   await dialog.getByRole("button", { name: "Undo", exact: true }).click();
   expect(await png()).not.toBe(drawn);
-  await expect(dialog.getByRole("button", { name: "Attach drawing", exact: true })).toBeDisabled();
+  await expect(
+    dialog.getByRole("button", { name: "Attach drawing", exact: true }),
+  ).toBeDisabled();
   await dialog.getByRole("button", { name: "Redo", exact: true }).click();
   expect(await png()).toBe(drawn);
   const [download] = await Promise.all([
@@ -441,22 +564,35 @@ test("requested: drawing supports history, discard, PNG attachments and Excalidr
   expect(JSON.parse(scene.toString())).toMatchObject({
     type: "excalidraw",
     version: 2,
-    elements: [{ type: "freedraw", isDeleted: false, points: expect.any(Array) }],
+    elements: [
+      { type: "freedraw", isDeleted: false, points: expect.any(Array) },
+    ],
   });
   await dialog.getByRole("button", { name: "Eraser", exact: true }).click();
-  await expect(dialog.getByRole("button", { name: "Eraser", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(
+    dialog.getByRole("button", { name: "Eraser", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  const discard = page.getByRole("alertdialog", { name: "Discard changes?", exact: true });
+  const discard = page.getByRole("alertdialog", {
+    name: "Discard changes?",
+    exact: true,
+  });
   await expect(discard).toBeVisible();
-  await discard.getByRole("button", { name: "Keep editing", exact: true }).click();
+  await discard
+    .getByRole("button", { name: "Keep editing", exact: true })
+    .click();
   expect(await png()).toBe(drawn);
-  await page.screenshot({ path: info.outputPath("requested-drawing.png"), animations: "disabled" });
-  await dialog.getByRole("button", { name: "Attach drawing", exact: true }).click();
+  await page.screenshot({
+    path: info.outputPath("requested-drawing.png"),
+    animations: "disabled",
+  });
+  await dialog
+    .getByRole("button", { name: "Attach drawing", exact: true })
+    .click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("button", { name: /^Inspect Drawing-.*\.png$/ })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /^Inspect Drawing-.*\.png$/ }),
+  ).toBeVisible();
   await expect(input).toHaveValue("Review this drawing");
   await expect(input).toBeFocused();
   await page.getByLabel("Choose files", { exact: true }).setInputFiles({
@@ -474,12 +610,13 @@ test("desktop app control opens installation options directly when browser insta
 }) => {
   test.skip(page.viewportSize()!.width < 1024, "Desktop control");
   await start(page);
-  await page.getByRole("button", { name: "Open desktop app", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Open desktop app", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/download$/);
-  await expect(page.getByRole("link", { name: "Open installed native app" })).toHaveAttribute(
-    "href",
-    "kovagpt://open",
-  );
+  await expect(
+    page.getByRole("link", { name: "Open installed native app" }),
+  ).toHaveAttribute("href", "kovagpt://open");
 });
 
 test("slash commands are selectable by keyboard and show the account model menu", async ({
@@ -488,22 +625,37 @@ test("slash commands are selectable by keyboard and show the account model menu"
   await start(page);
   const input = page.getByRole("textbox", { name: "Message KovaGPT" });
   await input.fill("/");
-  const commands = page.getByRole("group", { name: "Chat commands", exact: true });
+  const commands = page.getByRole("group", {
+    name: "Chat commands",
+    exact: true,
+  });
   await expect(commands.getByRole("button")).toHaveCount(5);
   await input.fill("/model");
   await input.press("Enter");
-  const models = page.getByRole("group", { name: "Choose Kova model", exact: true });
-  await expect(models.getByRole("button")).toHaveText(["KovaGPT Chat", "KovaGPT Thinking 4.2"]);
-  await models.getByRole("button", { name: "KovaGPT Thinking 4.2", exact: true }).click();
+  const models = page.getByRole("group", {
+    name: "Choose Kova model",
+    exact: true,
+  });
+  await expect(models.getByRole("button")).toHaveText([
+    "KovaGPT Chat",
+    "KovaGPT Thinking 4.2",
+  ]);
+  await models
+    .getByRole("button", { name: "KovaGPT Thinking 4.2", exact: true })
+    .click();
   await expect(input).toHaveValue("");
   await expect(input).toBeFocused();
   await input.fill("/study");
   await input.press("Enter");
   await expect(input).toHaveValue("");
-  await expect(page.getByRole("button", { name: /remove study/i })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /remove study/i }),
+  ).toBeVisible();
 });
 
-test("empty chat starts Voice inline and keeps the composer visible", async ({ page }) => {
+test("empty chat starts Voice inline and keeps the composer visible", async ({
+  page,
+}) => {
   await start(page);
   let release: () => void = () => {};
   const connecting = new Promise<void>((resolve) => {
@@ -513,7 +665,12 @@ test("empty chat starts Voice inline and keeps the composer visible", async ({ p
     await connecting;
     await route
       .fulfill({
-        json: { configured: false, conversation: false, stt: false, voices: [] },
+        json: {
+          configured: false,
+          conversation: false,
+          stt: false,
+          voices: [],
+        },
       })
       .catch(() => undefined);
   });
@@ -524,8 +681,12 @@ test("empty chat starts Voice inline and keeps the composer visible", async ({ p
     const voice = page.locator("#kova-inline-voice");
     await expect(voice.getByRole("status")).toHaveText("Starting Voice…");
     await expect(page.locator(".kova-empty-chat")).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeVisible();
-    await expect(page.getByRole("dialog", { name: "Voice", exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("textbox", { name: "Message KovaGPT" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("dialog", { name: "Voice", exact: true }),
+    ).toHaveCount(0);
     await expect(page.locator("[data-chat-transcript-loading]")).toHaveCount(0);
     await expect(page.getByText("Original", { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Stop voice", exact: true }).click();
