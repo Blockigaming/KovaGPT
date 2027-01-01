@@ -576,6 +576,29 @@ function ChatMessageInner({
     [hasWidget, isUser, message.activities, message.content],
   );
   const [expandSteps, setExpandSteps] = useState(false);
+  const [notes, setNotes] = useState<{ scope: string; label: string } | null>(null);
+  useEffect(() => {
+    if (isUser || temporary || !principalResolved || !userKey || !chatId) return;
+    const onMemory = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (
+        detail?.ownerId !== userKey ||
+        detail.chatId !== chatId ||
+        detail.messageId !== message.id
+      )
+        return;
+      const labels: Record<string, string> = {
+        running: "Updating memory…",
+        saved: "Updated memory",
+        failed: "Memory update failed",
+      };
+      setNotes(
+        labels[detail.status] ? { scope: sourcesContextKey, label: labels[detail.status] } : null,
+      );
+    };
+    window.addEventListener("kova:memory-progress", onMemory);
+    return () => window.removeEventListener("kova:memory-progress", onMemory);
+  }, [chatId, userKey, temporary, isUser, principalResolved, message.id, sourcesContextKey]);
   // Validated kova-interactive blocks render as native controls; everything else
   // (including malformed or still-streaming blocks) stays ordinary markdown.
   const submitInteractive = onFollowUp ?? undefined;
@@ -1008,7 +1031,9 @@ function ChatMessageInner({
                 </p>
               )
             ) : null}
-            {streaming && !message.pendingImage && !replySegments ? (
+            {streaming && message.pendingImage && !message.content ? (
+              <MessageActivityList activities={message.activities} collapsible={false} />
+            ) : streaming && !message.pendingImage && !replySegments ? (
               <LiveThinking startedAt={message.createdAt} activities={message.activities} />
             ) : null}
             {message.activities
@@ -1023,6 +1048,11 @@ function ChatMessageInner({
               ) : (
                 <MessageActivityList activities={message.activities} />
               ))}
+            {notes?.scope === sourcesContextKey && (
+              <p role="status" className="kova-activity-row">
+                {notes.label}
+              </p>
+            )}
             {message.pendingConfirms?.map((confirm) => (
               <ToolConfirmCard
                 key={confirm.actionId}
@@ -1092,7 +1122,7 @@ function ChatMessageInner({
                           <ActivityGroup
                             key={`g${segment.at}:${expandSteps}`}
                             activities={segment.activities}
-                            defaultOpen={expandSteps}
+                            defaultOpen={streaming || expandSteps}
                           />
                         ) : segment.text.trim() ? (
                           <div key={`t${index}`}>

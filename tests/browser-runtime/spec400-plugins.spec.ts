@@ -29,13 +29,14 @@ const mocks: Record<string, string> = {
       dispatchEvent(new PopStateEvent("popstate"));
       return Promise.resolve();
     },[]);
+    export const CatchBoundary=({children})=>children;
     export const createFileRoute = () => (route) => route;
     export const Link = ({ to, ...props }) => <a href={to} {...props} />;
   `,
   "@tanstack/react-start": `export const useServerFn=fn=>fn;export const createClientOnlyFn=fn=>fn;`,
   "@/components/AppShell": `export const AppShell=({children})=>children;`,
   "@/components/WorkspacePageHeader": `export const WorkspacePageHeader=({title,titleId,description,actions})=><header className="kova-page-header"><h1 id={titleId}>{title}</h1><p>{description}</p>{actions}</header>;`,
-  "@/components/auth/ClerkSafe": `export const useUser=()=>({isLoaded:true,isSignedIn:!!window.testOwner,user:window.testOwner?{id:window.testOwner,primaryEmailAddress:{emailAddress:"owner@example.test",verification:{status:"verified"}}}:null});export const SignInButton=({children})=>children;`,
+  "@/components/auth/ClerkSafe": `export const useUser=()=>({isLoaded:true,isSignedIn:!!window.testOwner,user:window.testOwner?{id:window.testOwner,primaryEmailAddress:{emailAddress:"owner@example.test",verification:{status:"verified"}}}:null});export const useClerkSafe=()=>({openSignIn(){throw new Error('Unexpected sign-in in connector fixture')}});export const SignInButton=({children})=>children;`,
   "@/components/WorkflowSkillsPanel": `export const WorkflowSkillsPanel=()=>null;`,
   "@/integrations/supabase/client": `export const getSupabaseClientConfigStatus=()=>({configured:false});export const supabase={auth:{resend:async()=>({error:null})}};`,
   "@/utils/plan.functions": `export const getMyPlanTier=async({data})=>({ownerId:data.ownerId,tier:window.testTier??'free'});`,

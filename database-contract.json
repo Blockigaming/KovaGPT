@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "marker": "20260803120000-v1",
-  "migrationCount": 243,
+  "migrationCount": 244,
   "sourceInventoryLimitations": "Literal policy and direct table SELECT/ALL statement order only; verify effective grants, conditional SQL, inherited privileges and RLS against the replayed database catalog.",
   "tables": [
     "account_audit_entries",
@@ -849,6 +849,7 @@
     "mutate_workflow_skill",
     "next_scheduled_task_occurrence",
     "next_task_occurrence",
+    "next_task_occurrence",
     "next_work_execution_dispatch",
     "next_work_execution_dispatch",
     "next_work_execution_dispatch",
@@ -1051,6 +1052,9 @@
     "site_principal_current",
     "start_developer_checkout",
     "sync_project_invitation_notice",
+    "task_daily_limit",
+    "task_repeat_allowed",
+    "task_runs_today",
     "team_verified_email",
     "touch_updated_at",
     "track_account_export_artifact_lifetime",
@@ -1337,10 +1341,12 @@
     "prompt_versions_prompt_created_idx",
     "safety_reports_target_idx",
     "scheduled_task_copies_recipient",
+    "scheduled_task_deleted_usage",
     "scheduled_task_event_inbox_due",
     "scheduled_task_events_due",
     "scheduled_task_gmail_email",
     "scheduled_task_grants_user",
+    "scheduled_task_runs_account_day",
     "scheduled_tasks_user_idx",
     "shared_chats_owner_idx",
     "shared_chats_recipient_email_idx",
@@ -2363,6 +2369,8 @@
     "execute on function kova_private.scheduled_task_connection_current(uuid,text,text,text,text,text[]) to service_role",
     "execute on function kova_private.scheduled_task_reader_is_active() to authenticated",
     "execute on function kova_private.site_authorized_session(uuid,uuid,text) to service_role",
+    "execute on function kova_private.task_repeat_allowed(text,text),kova_private.task_daily_limit(text,integer) to service_role",
+    "execute on function kova_private.task_runs_today(uuid) to service_role",
     "execute on function kova_private.team_verified_email(uuid) to service_role",
     "execute on function kova_private.track_account_export_artifact_lifetime() to service_role",
     "execute on function kova_private.validate_scheduled_task_context(uuid,jsonb,jsonb) to service_role",
@@ -3081,6 +3089,8 @@
     "all on function kova_private.scheduled_task_reader_is_active()\n  from public,anon,authenticated,service_role",
     "all on function kova_private.site_authorized_session(uuid,uuid,text) from public,anon,authenticated",
     "all on function kova_private.sync_project_invitation_notice() from public, anon, authenticated",
+    "all on function kova_private.task_repeat_allowed(text,text),kova_private.task_daily_limit(text,integer) from public,anon,authenticated",
+    "all on function kova_private.task_runs_today(uuid) from public,anon,authenticated",
     "all on function kova_private.team_verified_email(uuid) from public,anon,authenticated",
     "all on function kova_private.track_account_export_artifact_lifetime()\n  from public, anon, authenticated",
     "all on function kova_private.validate_scheduled_task_context(uuid,jsonb,jsonb) from public,anon,authenticated",
@@ -4091,5 +4101,5 @@
     { "table": "public.writing_documents", "role": "authenticated", "granted": true },
     { "table": "public.writing_documents", "role": "service_role", "granted": true }
   ],
-  "sha256": "d35f069ddfbc1c30097bc31904051fc796f32e2c9ae47cb2dcfc06c60132c1b8"
+  "sha256": "dda93352f7d4617b4bfe4ebad89783ef0ede7bdc6fe4e220c827d74874e6f9b6"
 }

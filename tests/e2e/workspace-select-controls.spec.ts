@@ -166,10 +166,12 @@ for (const theme of ["light", "dark"] as const) {
   test(`Settings menus keep response and workspace preferences in ${theme}`, async ({
     page,
   }, info) => {
+    // Two hydrated page loads surround the keyboard, menu, focus and persistence checks.
+    test.setTimeout(60_000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await coreFixture(page, theme, "free", { preserveStorageOnReload: true });
-    await page.goto("/settings/responses");
+    await page.goto("/settings/responses", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     const settings = page.locator(".kova-settings-dialog");
     const format = settings.getByRole("combobox", { name: "Format", exact: true });
@@ -232,7 +234,7 @@ for (const theme of ["light", "dark"] as const) {
     });
     await page.keyboard.press("Escape");
     await expect(artifact).toBeFocused();
-    await page.goto("/settings/responses");
+    await page.goto("/settings/responses", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     await expect(format).toContainText("Plain text");
     await expect(tone).toContainText("Formal");

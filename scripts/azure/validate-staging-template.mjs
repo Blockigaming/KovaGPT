@@ -42,7 +42,9 @@ export function validateAzureStagingTemplate({
 
   requireMatch(template, /param generationEnabled bool = false/u, "generation must default off");
   requireMatch(template, /param minReplicas int = 0/u, "staging must scale to zero by default");
-  requireMatch(template, /param maxReplicas int = 2/u, "staging scale-out must be bounded");
+  requireMatch(template, /param maxReplicas int = 1/u, "staging scale-out must be bounded");
+  requireMatch(template, /cpu: json\('0\.25'\)/u, "staging must use quarter-core compute");
+  requireMatch(template, /memory: '0\.5Gi'/u, "staging must use half-GiB memory");
   requireMatch(template, /allowInsecure: false/u, "public ingress must be HTTPS-only");
   requireMatch(template, /activeRevisionsMode: 'Single'/u, "staging must use single revision mode");
   requireMatch(template, /targetPort: 3000/u, "web target port must match the container");
@@ -151,7 +153,7 @@ export function validateAzureStagingTemplate({
 
   assert.equal(values.generationEnabled?.value, false, "example generation must remain disabled");
   assert.equal(values.minReplicas?.value, 0, "example must scale to zero");
-  assert.equal(values.maxReplicas?.value, 2, "example max replicas must remain bounded");
+  assert.equal(values.maxReplicas?.value, 1, "example max replicas must remain bounded");
   assert.equal(values.deployBudget?.value, false, "example budget requires explicit enablement");
   assert.match(
     values.imageReference?.value ?? "",

@@ -1,4 +1,10 @@
 import { publishKovaNotice } from "@/components/KovaNotificationSurface";
+import {
+  TASK_REPEAT_LABEL,
+  TASK_REPEATS,
+  taskRepeatAllowed,
+} from "@/lib/scheduled-task-policy.mjs";
+import type { BillingTier } from "@/lib/billing-plans";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -72,6 +78,7 @@ type ScheduledTaskEditorProps = {
   userKey: string;
   executionAvailable: boolean;
   initialSection?: "settings" | "history";
+  tier?: BillingTier;
   timeFormat?: TimeFormatPreference;
   onClose: () => void;
   onCloseAutoFocus?: (event: Event) => void;
@@ -87,6 +94,7 @@ function ScheduledTaskEditorBody({
   userKey,
   executionAvailable,
   initialSection = "settings",
+  tier = "free",
   timeFormat = "system",
   onClose,
   onCloseAutoFocus,
@@ -411,6 +419,7 @@ function ScheduledTaskEditorBody({
       }
     }
   }
+  const blockedFrequency = mode === "time" && !taskRepeatAllowed(tier, repeat);
   function save(submitter?: HTMLElement | null) {
     if (pending.current) {
       void send(pending.current, submitter);
@@ -420,6 +429,7 @@ function ScheduledTaskEditorBody({
       busyRef.current ||
       task?.status === "running" ||
       (!task && !executionAvailable) ||
+      blockedFrequency ||
       (mode === "event" && !triggers.length)
     )
       return;
@@ -682,13 +692,23 @@ function ScheduledTaskEditorBody({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">Once</SelectItem>
-                      <SelectItem value="daily">Daily</SelectItem>
-                      <SelectItem value="weekly">Weekly</SelectItem>
-                      <SelectItem value="monthly">Monthly</SelectItem>
+                      {TASK_REPEATS.filter(
+                        (value) => taskRepeatAllowed(tier, value) || value === repeat,
+                      ).map((value) => (
+                        <SelectItem
+                          key={value}
+                          value={value}
+                          disabled={!taskRepeatAllowed(tier, value)}
+                        >
+                          {TASK_REPEAT_LABEL[value]}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </label>
+                {blockedFrequency && (
+                  <p role="alert">Choose a slower frequency for your current plan.</p>
+                )}
                 {repeat === "weekly" && (
                   <label className="block text-sm">
                     Weekday
@@ -809,8 +829,15 @@ function ScheduledTaskEditorBody({
             <p className="spec400-supporting">
               {mode === "event"
                 ? "Runs when the selected connected-event filters match."
-                : `${repeat === "none" ? "Once" : repeat.charAt(0).toUpperCase() + repeat.slice(1)} at ${localClock.slice(0, 5) || "a time you choose"} (${timezone || "choose a timezone"}).`}
+                : `${TASK_REPEAT_LABEL[repeat]} starting at ${localClock.slice(0, 5) || "a time you choose"} (${timezone || "choose a timezone"}).`}
             </p>
+            {mode === "time" &&
+              ["hourly", "every_30_minutes", "every_15_minutes"].includes(repeat) && (
+                <p className="spec400-supporting">
+                  Runs use your account allowance. Daily limits are shared across tasks. Missed
+                  intervals are skipped.
+                </p>
+              )}
             <label className="flex items-start gap-2 text-sm">
               <input
                 className="kova-native-check"
@@ -939,6 +966,7 @@ function ScheduledTaskEditorBody({
                 Boolean(pending.current) ||
                 task?.status === "running" ||
                 (!task && !executionAvailable) ||
+                blockedFrequency ||
                 (mode === "event" && !triggers.length)
               }
             >
