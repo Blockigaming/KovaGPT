@@ -1,10 +1,11 @@
+import * as passwordPolicy from "../../src/lib/new-password.mjs";
 import * as authRetry from "../../src/lib/auth-retry-delay.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { reactFixture } from "../helpers/kova-react-fixture.mjs";
 
 const email = "synthetic@example.invalid";
-const password = "synthetic-long-password";
+const password = "Synthetic-long-password1";
 const response = (payload = {}, ok = true) => ({
   ok,
   headers: new Headers(),
@@ -40,6 +41,8 @@ function fixture(options = {}) {
   };
   const f = reactFixture("src/routes/auth.tsx", (exports) => exports.Route.component, {
     modules: {
+      "@/components/PasswordRequirements": { PasswordRequirements: "password-requirements" },
+      "@/lib/new-password.mjs": passwordPolicy,
       sonner: {
         toast: {
           error(message, settings) {

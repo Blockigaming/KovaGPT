@@ -9,8 +9,8 @@ import {
 import { authDatabase, passwordAccount, owner, other } from "../helpers/kova-auth-database.mjs";
 import * as crypto from "../../src/lib/kova-auth-crypto.server.mjs";
 
-const currentPassword = "test-only original password";
-const newPassword = "test-only replacement password";
+const currentPassword = "Test-only original password1";
+const newPassword = "Test-only replacement password1";
 const passwordHash = await crypto.hashKovaPassword(currentPassword);
 const credentialId = "30000000-0000-4000-8000-000000000003";
 const factorId = "40000000-0000-4000-8000-000000000004";
@@ -325,7 +325,7 @@ test("real HTTP/store/PostgreSQL password change rejects the old password and bo
       (
         await f.handleKovaPasswordChange(
           authRequest(
-            { currentPassword, newPassword: "another safe password" },
+            { currentPassword, newPassword: "Another safe password1" },
             {
               token: nextToken,
               headers: { "X-Kova-Session": (await response.json()).session.sessionId },

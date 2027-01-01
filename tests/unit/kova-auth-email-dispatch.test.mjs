@@ -70,7 +70,7 @@ async function fixture() {
             },
             body: JSON.stringify({
               email: "fixture@example.test",
-              password: "a synthetic strong password",
+              password: "A synthetic strong password1",
             }),
           },
         ),

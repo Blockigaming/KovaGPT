@@ -109,7 +109,7 @@ export function AuthDialog({
     return () => window.removeEventListener("pageshow", restore);
   }, []);
 
-  const isSignUp = mode === "sign-up";
+  const isSignUp = useKovaAuth && mode === "sign-up";
   const emailValid = isValidEmail(email);
   // Preserve an explicit existing-account path during adoption. This never
   // runs as a fallback after an owned sign-in fails.
@@ -165,6 +165,15 @@ export function AuthDialog({
       toast.error("Please enter a valid email address.");
       return;
     }
+    if (!useKovaAuth) {
+      void requestMagicLink(false);
+      return;
+    }
+    continueWithPassword();
+  };
+
+  const continueWithPassword = () => {
+    if (!emailValid || submittingRef.current) return;
     rememberPostAuthRedirect();
     const returnTo = peekPostAuthRedirect();
     onOpenChange(false);
@@ -172,7 +181,7 @@ export function AuthDialog({
       to: "/auth",
       search: {
         email: email.trim().toLowerCase(),
-        mode,
+        mode: isSignUp ? "sign-up" : "sign-in",
         ...(isPublicThinkingAuthReturn(returnTo) ? { returnTo } : {}),
       },
     });
@@ -280,7 +289,10 @@ export function AuthDialog({
       rememberPostAuthRedirect();
       const { data, error } = await context.auth.signInWithOAuth({
         provider: "github",
-        options: { redirectTo: getOAuthRedirectUri(), skipBrowserRedirect: true },
+        options: {
+          redirectTo: getOAuthRedirectUri(),
+          skipBrowserRedirect: true,
+        },
       });
       context.assertCurrent();
       if (error) throw error;
@@ -311,7 +323,10 @@ export function AuthDialog({
         rememberPostAuthRedirect();
         const { error } = await supabase.auth.signInWithOtp({
           email: email.trim().toLowerCase(),
-          options: { emailRedirectTo: getEmailAuthRedirectUri() },
+          options: {
+            shouldCreateUser: true,
+            emailRedirectTo: getEmailAuthRedirectUri(),
+          },
         });
         if (error) throw error;
         setStep("magic-sent");
@@ -330,6 +345,36 @@ export function AuthDialog({
   );
 
   if (inline) {
+    if (step === "magic-sent") {
+      return (
+        <div className="public-sign-in">
+          <p id="public-sign-in-email" tabIndex={-1} role="status" className="break-words">
+            Check {email} for a link to continue. If you’re new, confirm your email to finish
+            creating your account.
+          </p>
+          <button
+            type="button"
+            className="public-primary"
+            disabled={loading || cooldown > 0}
+            onClick={() => void requestMagicLink(true)}
+          >
+            {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend the link"}
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              setEmail("");
+              setEmailTouched(false);
+              setCooldown(0);
+              setStep("identify");
+            }}
+          >
+            Use a different email
+          </button>
+        </div>
+      );
+    }
     const showOwnedGoogle = !showHostedGoogle || googleAvailable;
     const googlePending = !useKovaAuth && !providers.resolved && !providers.error;
     const githubPending =
@@ -438,6 +483,7 @@ export function AuthDialog({
             maxLength={320}
             placeholder="Enter your email"
             value={email}
+            readOnly={loading}
             onChange={(event) => setEmail(event.target.value)}
             onBlur={() => setEmailTouched(true)}
             aria-invalid={emailTouched && !emailValid}
@@ -448,20 +494,31 @@ export function AuthDialog({
               Enter a valid email address.
             </p>
           )}
-          <button className="public-primary" type="submit" disabled={loading}>
-            Continue with email
+          <button className="public-primary" type="submit" disabled={loading || cooldown > 0}>
+            {loadingMethod === "email"
+              ? "Sending…"
+              : cooldown > 0
+                ? `Retry in ${cooldown}s`
+                : "Continue with email"}
           </button>
+          {!useKovaAuth && emailValid && (
+            <button type="button" onClick={continueWithPassword} disabled={loading}>
+              Use a password instead
+            </button>
+          )}
         </form>
         <p className="public-auth-legal">
           By continuing, you agree to KovaGPT’s <Link to="/terms">Terms of Service</Link> and
           acknowledge its <Link to="/privacy">Privacy Policy</Link>.
         </p>
-        <p className="public-auth-switch">
-          {isSignUp ? "Already have an account?" : "New to KovaGPT?"}{" "}
-          <button type="button" onClick={() => setMode(isSignUp ? "sign-in" : "sign-up")}>
-            {isSignUp ? "Log in" : "Create an account"}
-          </button>
-        </p>
+        {useKovaAuth && (
+          <p className="public-auth-switch">
+            {isSignUp ? "Already have an account?" : "New to KovaGPT?"}{" "}
+            <button type="button" onClick={() => setMode(isSignUp ? "sign-in" : "sign-up")}>
+              {isSignUp ? "Log in" : "Create an account"}
+            </button>
+          </p>
+        )}
       </div>
     );
   }
@@ -557,7 +614,7 @@ export function AuthDialog({
                 </div>
                 <Button
                   type="submit"
-                  disabled={loading || !emailValid}
+                  disabled={loading || !emailValid || cooldown > 0}
                   className="w-full h-12 rounded-full px-5 text-base font-medium"
                 >
                   Continue
@@ -660,11 +717,11 @@ export function AuthDialog({
               {!useKovaAuth ? (
                 <button
                   type="button"
-                  onClick={() => void requestMagicLink(false)}
+                  onClick={continueWithPassword}
                   disabled={loading || !emailValid}
                   className="w-full h-12 rounded-full border border-border bg-background hover:bg-accent transition flex items-center justify-center gap-2 px-4 text-base font-medium disabled:opacity-60"
                 >
-                  Email me a sign-in link
+                  Use a password instead
                 </button>
               ) : null}
             </>
@@ -696,7 +753,7 @@ export function AuthDialog({
         </div>
 
         {/* Footer toggle */}
-        {step !== "magic-sent" && (
+        {useKovaAuth && step !== "magic-sent" && (
           <div className="mt-6 text-center text-sm text-muted-foreground">
             {isSignUp ? (
               <>

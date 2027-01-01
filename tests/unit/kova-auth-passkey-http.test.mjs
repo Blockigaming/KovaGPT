@@ -19,7 +19,7 @@ import {
 } from "../helpers/kova-passkey-http.mjs";
 import { hashKovaPassword } from "../../src/lib/kova-auth-crypto.server.mjs";
 
-const password = "synthetic current password only";
+const password = "Synthetic current password only1";
 const passwordHash = await hashKovaPassword(password);
 async function account(db, id = owner, token = "s".repeat(43)) {
   return passwordAccount(db, { id, token, passwordHash });

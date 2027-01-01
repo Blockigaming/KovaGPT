@@ -1,3 +1,4 @@
+import * as passwordPolicy from "../../src/lib/new-password.mjs";
 import * as authRetry from "../../src/lib/auth-retry-delay.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -25,6 +26,8 @@ function fixture() {
   let cursor = 0;
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
+    "@/components/PasswordRequirements": { PasswordRequirements: "password-requirements" },
+    "@/lib/new-password.mjs": passwordPolicy,
     "@/lib/breached-password.mjs": { BREACHED_PASSWORD_MESSAGE: "breached" },
     "@/lib/breached-password-client": {
       checkPasswordAgainstBreaches: async () => ({ status: "clear", count: 0 }),
@@ -125,7 +128,7 @@ test("a short entered password validates on blur and a corrected password clears
   assert.equal(view.password().props["aria-invalid"], true);
   view.password().props.onChange({ target: { value: "" } });
   assert.equal(view.password().props["aria-invalid"], true);
-  view.password().props.onChange({ target: { value: "synthetic-long-password" } });
+  view.password().props.onChange({ target: { value: "Synthetic-long-password1" } });
   assert.equal(view.password().props["aria-invalid"], false);
 });
 

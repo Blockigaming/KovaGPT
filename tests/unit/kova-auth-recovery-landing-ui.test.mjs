@@ -1,3 +1,4 @@
+import * as passwordPolicy from "../../src/lib/new-password.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { reactFixture } from "../helpers/kova-react-fixture.mjs";
@@ -47,6 +48,8 @@ function fixture({
   };
   const f = reactFixture("src/routes/reset-password.tsx", (e) => e.Route.component, {
     modules: {
+      "@/components/PasswordRequirements": { PasswordRequirements: "password-requirements" },
+      "@/lib/new-password.mjs": passwordPolicy,
       "@tanstack/react-router": {
         createFileRoute: () => (config) => config,
         useNavigate: () => (to) => redirects.push(to),
@@ -140,11 +143,11 @@ test("Supabase recovery waits for authorization and updates only the recovered a
   await f.flush();
   assert.equal(f.calls.filter((v) => v === "callback").length, 1);
   assert.equal(f.url().search, "");
-  await f.input("new-pw", "a secure test password");
-  await f.input("confirm-pw", "a secure test password");
+  await f.input("new-pw", "A secure test password1");
+  await f.input("confirm-pw", "A secure test password1");
   await f.submit();
   assert.deepEqual(JSON.parse(JSON.stringify(f.calls.filter(Array.isArray))), [
-    ["update", { password: "a secure test password" }],
+    ["update", { password: "A secure test password1" }],
     ["signOut", { scope: "others" }],
   ]);
   assert.ok(f.messages.some(([kind]) => kind === "success"));
@@ -163,8 +166,8 @@ test("recovery does not change a different session owner or invalidated authorit
   for (const changed of [false, true]) {
     const f = fixture({ sessionOwner: changed ? "different-user" : owner });
     await f.flush();
-    await f.input("new-pw", "a secure test password");
-    await f.input("confirm-pw", "a secure test password");
+    await f.input("new-pw", "A secure test password1");
+    await f.input("confirm-pw", "A secure test password1");
     if (!changed) f.invalidate();
     await f.submit();
     assert.ok(!f.calls.some(Array.isArray));
@@ -175,8 +178,8 @@ test("recovery does not change a different session owner or invalidated authorit
 test("Supabase update errors do not claim success or revoke other sessions", async () => {
   const f = fixture({ updateError: new Error("provider_failure") });
   await f.flush();
-  await f.input("new-pw", "a secure test password");
-  await f.input("confirm-pw", "a secure test password");
+  await f.input("new-pw", "A secure test password1");
+  await f.input("confirm-pw", "A secure test password1");
   await f.submit();
   assert.equal(f.calls.filter(Array.isArray).length, 1);
   assert.ok(!f.messages.some(([kind]) => kind === "success"));
@@ -187,8 +190,8 @@ test("pending reset mutation is not duplicated and cannot redirect after unmount
   const gate = defer();
   const f = fixture({ updateDelay: gate.promise });
   await f.flush();
-  await f.input("new-pw", "a secure test password");
-  await f.input("confirm-pw", "a secure test password");
+  await f.input("new-pw", "A secure test password1");
+  await f.input("confirm-pw", "A secure test password1");
   const first = f.submit();
   const second = f.submit();
   while (!f.calls.some(Array.isArray)) await new Promise((r) => setImmediate(r));

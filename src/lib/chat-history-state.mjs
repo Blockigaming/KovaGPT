@@ -41,7 +41,7 @@ function checkCapacity(records) {
   }
 }
 /** Validate durable cache content before it can render or become an upload. */
-export async function restoreChatHistoryState(stored, ownerId) {
+export async function restoreChatHistoryState(stored, ownerId, { recoverSynced = false } = {}) {
   if (
     !stored ||
     stored.ownerId !== ownerId ||
@@ -55,6 +55,7 @@ export async function restoreChatHistoryState(stored, ownerId) {
   chatHistoryUuid(stored.localEpoch);
   if (stored.epoch !== null) chatHistoryUuid(stored.epoch);
   checkCapacity(stored.records);
+  let replay = false;
   const records = {};
   for (const [id, row] of Object.entries(stored.records)) {
     chatHistoryId(id);
@@ -68,10 +69,36 @@ export async function restoreChatHistoryState(stored, ownerId) {
       (row.serverHash !== null && !/^[a-f0-9]{64}$/u.test(row.serverHash))
     )
       throw new Error("chat_history_device_unavailable");
-    const local = row.local === null ? null : normalizeChatHistory(row.local, ownerId);
+    // Only the lock holder may restart sync. A suspect cached copy stays in
+    // IndexedDB until the normal owner-checked pull replaces it. Never treat
+    // a draft, a pending mutation, or an ambiguous record as a disposable copy.
+    const replayable =
+      recoverSynced &&
+      stored.epoch !== null &&
+      row.revision > 0 &&
+      row.local?.id === id &&
+      !row.dirty &&
+      !row.migration &&
+      row.request === null &&
+      row.conflict === null &&
+      !row.failure &&
+      typeof row.serverHash === "string" &&
+      row.localHash === row.serverHash;
+    let local;
+    try {
+      local = row.local === null ? null : normalizeChatHistory(row.local, ownerId);
+    } catch (error) {
+      if (!replayable || error.message !== "chat_history_invalid") throw error;
+      replay = true;
+      continue;
+    }
     if (local && local.id !== id) throw new Error("chat_history_device_unavailable");
     const localHash = await chatHistoryHash(local, row.archived);
-    if (localHash !== row.localHash) throw new Error("chat_history_device_unavailable");
+    if (localHash !== row.localHash) {
+      if (!replayable) throw new Error("chat_history_device_unavailable");
+      replay = true;
+      continue;
+    }
     let request = null,
       conflict = null;
     if (row.request) {
@@ -108,7 +135,7 @@ export async function restoreChatHistoryState(stored, ownerId) {
     }
     records[id] = { ...row, local, request, conflict };
   }
-  return { ...stored, complete: false, records };
+  return { ...stored, cursor: replay ? 0 : stored.cursor, complete: false, records };
 }
 export function visibleChatHistory(state, archived = false) {
   return Object.values(state.records)

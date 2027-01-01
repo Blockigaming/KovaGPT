@@ -377,12 +377,12 @@ test("actual signup HTTP, password crypto and SQL preserve the first pending cre
       },
     });
     const request = (password) => authRequest({ email, password }, { path: "/api/auth/signup" });
-    assert.equal((await h.handleKovaSignup(request("the-first-password-test"))).status, 202);
+    assert.equal((await h.handleKovaSignup(request("The-first-password-test"))).status, 202);
     const first = await scalar(db, "select secret_hash from kova_private.auth_credentials");
-    assert.equal((await h.handleKovaSignup(request("a-different-password-test"))).status, 202);
+    assert.equal((await h.handleKovaSignup(request("A-different-password-test"))).status, 202);
     assert.equal(await scalar(db, "select secret_hash from kova_private.auth_credentials"), first);
-    assert.equal(await verifyKovaPassword("the-first-password-test", first), true);
-    assert.equal(await verifyKovaPassword("a-different-password-test", first), false);
+    assert.equal(await verifyKovaPassword("The-first-password-test", first), true);
+    assert.equal(await verifyKovaPassword("A-different-password-test", first), false);
     assert.equal(await scalar(db, "select count(*)::int from auth.users"), 1);
     assert.equal(await scalar(db, "select count(*)::int from auth.identities"), 0);
     assert.equal(
@@ -456,7 +456,7 @@ test("real recovery HTTP, crypto, store and PostgreSQL finish without an Auth SD
         }
       },
     });
-    const password = "a-new-owned-password-test";
+    const password = "A-new-owned-password-test1";
     const response = await h.handleKovaRecoveryReset(
       authRequest({ token, password }, { path: "/api/auth/recovery/reset" }),
     );

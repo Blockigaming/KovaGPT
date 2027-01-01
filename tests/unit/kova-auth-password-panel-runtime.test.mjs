@@ -1,3 +1,4 @@
+import * as passwordPolicy from "../../src/lib/new-password.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -59,6 +60,8 @@ function fixture(options = {}) {
     },
   };
   const modules = {
+    "@/components/PasswordRequirements": { PasswordRequirements: "password-requirements" },
+    "@/lib/new-password.mjs": passwordPolicy,
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "lucide-react": {},
@@ -144,8 +147,8 @@ function fixture(options = {}) {
 async function fill(
   f,
   {
-    current = "test original password",
-    next = "test replacement password",
+    current = "Test original password1",
+    next = "Test replacement password1",
     confirmation = next,
   } = {},
 ) {
@@ -176,7 +179,7 @@ test("password form submits only the current/new values, clears them and invalid
   assert.deepEqual(request, [
     "POST",
     "/api/auth/password",
-    { currentPassword: "test original password", newPassword: "test replacement password" },
+    { currentPassword: "Test original password1", newPassword: "Test replacement password1" },
   ]);
   assert.ok(f.calls.some(([method]) => method === "clear-cache"));
   assert.equal(f.messages.at(-1)[0], "success");
@@ -193,7 +196,7 @@ test("mismatched, reused, short and oversized new passwords never reach the endp
   for (const data of [
     { confirmation: "does not match" },
     { next: "short" },
-    { next: "test original password" },
+    { next: "Test original password1" },
     { next: "\u{1f642}".repeat(300) },
   ]) {
     const f = fixture();
