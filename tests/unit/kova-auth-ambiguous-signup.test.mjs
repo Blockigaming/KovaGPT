@@ -90,7 +90,7 @@ function harness(db, kind, response, options = {}) {
     kind === "password"
       ? h.handleKovaSignup(
           authRequest(
-            { email: "owner@example.test", password: "a valid password fixture" },
+            { email: "owner@example.test", password: "A valid password fixture1" },
             { path: "/api/auth/signup" },
           ),
         )

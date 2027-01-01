@@ -1,9 +1,10 @@
+import * as passwordPolicy from "../../src/lib/new-password.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { reactFixture } from "../helpers/kova-react-fixture.mjs";
 import { classifyKovaRecoveryResetResponse } from "../../src/lib/kova-recovery-result.mjs";
 
-const password = "fixture-new-password";
+const password = "Fixture-new-password1";
 const confirmedPrincipal = {
   accountId: "12345678-1234-1234-1234-123456789abc",
   sessionId: "23456789-1234-1234-1234-123456789abc",
@@ -72,6 +73,8 @@ async function page(transport) {
   };
   const f = reactFixture("src/routes/reset-password.tsx", (e) => e.Route.component, {
     modules: {
+      "@/components/PasswordRequirements": { PasswordRequirements: "password-requirements" },
+      "@/lib/new-password.mjs": passwordPolicy,
       "@tanstack/react-router": {
         createFileRoute: () => (route) => route,
         useNavigate: () => (path) => navigation.push(path),

@@ -1,3 +1,5 @@
+import { PasswordRequirements } from "@/components/PasswordRequirements";
+import { meetsPasswordRules } from "@/lib/new-password.mjs";
 import { createFileRoute, redirect, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Eye, EyeOff, Loader2 } from "lucide-react";
@@ -259,7 +261,11 @@ function AuthPage() {
   const emailValid = isValidEmail(email);
   const hasMfaChallenge = Boolean(mfaChallengeToken) || search.googleMfa === true;
   const showEmailError = editingEmail && emailTouched && !emailValid;
-  const showPasswordError = passwordTouched && password.length < minimumPasswordLength;
+  const showPasswordError =
+    passwordTouched &&
+    (isSignUp
+      ? !meetsPasswordRules(password, minimumPasswordLength)
+      : password.length < minimumPasswordLength);
 
   useEffect(() => {
     const restore = (event: PageTransitionEvent) => {
@@ -302,6 +308,10 @@ function AuthPage() {
         undefined,
         "password",
       );
+      return;
+    }
+    if (isSignUp && !meetsPasswordRules(password, minimumPasswordLength)) {
+      showAuthError("Meet all password requirements below.", undefined, "password");
       return;
     }
     if (!guard()) return;
@@ -905,15 +915,23 @@ function AuthPage() {
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-              <p
-                id="kova-auth-page-password-requirement"
-                className={cn(
-                  "px-1 text-xs",
-                  showPasswordError ? "text-destructive" : "text-muted-foreground",
-                )}
-              >
-                Use at least {minimumPasswordLength} characters.
-              </p>
+              {isSignUp ? (
+                <PasswordRequirements
+                  id="kova-auth-page-password-requirement"
+                  value={password}
+                  min={minimumPasswordLength}
+                />
+              ) : (
+                <p
+                  id="kova-auth-page-password-requirement"
+                  className={cn(
+                    "px-1 text-xs",
+                    showPasswordError ? "text-destructive" : "text-muted-foreground",
+                  )}
+                >
+                  Use at least {minimumPasswordLength} characters.
+                </p>
+              )}
             </div>
 
             {!isSignUp ? (

@@ -1,3 +1,4 @@
+import * as passwordPolicy from "../../src/lib/new-password.mjs";
 import { validateHostedGitHubLoginRedirect } from "../../src/lib/hosted-github-login-redirect.mjs";
 import assert from "node:assert/strict";
 import { authRetryDelay } from "../../src/lib/auth-retry-delay.mjs";
@@ -34,6 +35,8 @@ function panel(options = {}) {
   };
   const f = reactFixture("src/components/KovaPasskeyPanel.tsx", (exp) => exp.KovaPasskeyPanel, {
     modules: {
+      "@/components/PasswordRequirements": { PasswordRequirements: "password-requirements" },
+      "@/lib/new-password.mjs": passwordPolicy,
       "@/components/auth/ClerkSafe": {
         useUser: () => ({ user: { id: options.displayedAccount ?? "owner" } }),
       },
@@ -234,6 +237,8 @@ function loginSurface(dialog, options = {}) {
   const events = [];
   const owned = options.owned !== false;
   const modules = {
+    "@/components/PasswordRequirements": { PasswordRequirements: "password-requirements" },
+    "@/lib/new-password.mjs": passwordPolicy,
     "@/lib/hosted-github-login-redirect.mjs": { validateHostedGitHubLoginRedirect },
     "@/integrations/supabase/config": {
       SUPABASE_BROWSER_CONFIG: { url: "https://fixture.supabase.co" },

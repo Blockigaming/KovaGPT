@@ -299,8 +299,8 @@ test("signup and reset classify hash capacity/infrastructure as 503 before mutat
     new RangeError("fixture-invalid"),
   ]) {
     for (const [handler, body] of [
-      ["handleKovaSignup", { email, password: "long-password-fixture" }],
-      ["handleKovaRecoveryReset", { token: "T".repeat(43), password: "long-password-fixture" }],
+      ["handleKovaSignup", { email, password: "Long-password-fixture1" }],
+      ["handleKovaRecoveryReset", { token: "T".repeat(43), password: "Long-password-fixture1" }],
     ]) {
       const app = harness({
         crypto: {
@@ -329,13 +329,13 @@ test("signup writes Argon2id through existing transaction and preserves email ex
           : undefined,
   });
   const response = await app.handleKovaSignup(
-    request({ email, password: "long-password-fixture" }),
+    request({ email, password: "Long-password-fixture1" }),
   );
   assert.equal(response.status, 202);
   const args = app.calls.find(([name]) => name === "kova_auth_create_password_account")[1];
   assert.match(args.p_password_hash, /^\$argon2id\$/);
   assert.equal(
-    await passwordCrypto.verifyKovaPassword("long-password-fixture", args.p_password_hash),
+    await passwordCrypto.verifyKovaPassword("Long-password-fixture1", args.p_password_hash),
     true,
   );
   assert.ok(
@@ -360,7 +360,7 @@ test("password change and legacy MFA adoption map hash failures to 503 without m
     assert.equal(
       (
         await change.handleKovaPasswordChange(
-          request({ currentPassword: password, newPassword: "long-password-fixture" }),
+          request({ currentPassword: password, newPassword: "Long-password-fixture1" }),
         )
       ).status,
       503,
@@ -376,7 +376,7 @@ test("password change and legacy MFA adoption map hash failures to 503 without m
     });
     const response = await adopt.handleKovaMfaEnroll(
       request(
-        { legacyMigration: true, newPassword: "long-password-fixture" },
+        { legacyMigration: true, newPassword: "Long-password-fixture1" },
         { Authorization: `Bearer ${"A".repeat(16)}.${"B".repeat(16)}.${"C".repeat(16)}` },
       ),
     );
@@ -449,18 +449,18 @@ test("default signup writes legacy until explicit Argon rollout; invalid writer 
         : undefined;
   const legacy = harness({ writeAlgorithm: null, rpc: signupRpc });
   assert.equal(
-    (await legacy.handleKovaSignup(request({ email, password: "long-password-fixture" }))).status,
+    (await legacy.handleKovaSignup(request({ email, password: "Long-password-fixture1" }))).status,
     202,
   );
   const args = legacy.calls.find(([name]) => name === "kova_auth_create_password_account")[1];
   assert.match(args.p_password_hash, /^scrypt-v1\$/);
   assert.equal(
-    await passwordCrypto.verifyKovaPassword("long-password-fixture", args.p_password_hash),
+    await passwordCrypto.verifyKovaPassword("Long-password-fixture1", args.p_password_hash),
     true,
   );
   const invalid = harness({ writeAlgorithm: "unsupported-fixture-mode", rpc: signupRpc });
   assert.equal(
-    (await invalid.handleKovaSignup(request({ email, password: "long-password-fixture" }))).status,
+    (await invalid.handleKovaSignup(request({ email, password: "Long-password-fixture1" }))).status,
     503,
   );
   assert.equal(invalid.calls.length, 0);

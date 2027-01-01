@@ -1,3 +1,5 @@
+import { PasswordRequirements } from "@/components/PasswordRequirements";
+import { meetsPasswordRules } from "@/lib/new-password.mjs";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -123,6 +125,10 @@ function ResetPassword() {
     const minimumLength = 6;
     if (password.length < minimumLength) {
       toast.error(`Password must be at least ${minimumLength} characters.`);
+      return;
+    }
+    if (!meetsPasswordRules(password, minimumLength)) {
+      toast.error("Meet all password requirements below.");
       return;
     }
     if (password !== confirm) {
@@ -270,10 +276,11 @@ function ResetPassword() {
                 {submitNotice}
               </p>
             )}
-            <div className="space-y-1.5">
+            <div className="space-y-3">
               <Label htmlFor="new-pw">New password</Label>
               <Input
                 id="new-pw"
+                aria-describedby="reset-password-rules"
                 type="password"
                 autoComplete="new-password"
                 disabled={loading}
@@ -283,8 +290,9 @@ function ResetPassword() {
                 maxLength={1024}
                 required
               />
+              <PasswordRequirements id="reset-password-rules" value={password} />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-3">
               <Label htmlFor="confirm-pw">Confirm password</Label>
               <Input
                 id="confirm-pw"

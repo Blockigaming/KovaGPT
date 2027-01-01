@@ -10,7 +10,7 @@ import {
 } from "../helpers/kova-auth-database.mjs";
 import * as crypto from "../../src/lib/kova-auth-crypto.server.mjs";
 
-const currentPassword = "test-only current primary password";
+const currentPassword = "Test-only current primary password1";
 const passwordHash = await crypto.hashKovaPassword(currentPassword);
 const key = randomBytes(32);
 const fixtureEnv = {

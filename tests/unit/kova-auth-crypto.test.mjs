@@ -52,7 +52,7 @@ test("password verification enforces the UTF-8 maximum without imposing the new-
   assert.equal(await verifyKovaPassword("wrong", legacyHash), false);
   await assert.rejects(() => hashKovaPassword(legacyPassword), /12 or more/u);
 
-  const atLimit = "\u{1f600}".repeat(256);
+  const atLimit = "Abc1" + "\u{1f600}".repeat(255);
   assert.equal(Buffer.byteLength(atLimit, "utf8"), 1024);
   const atLimitHash = await hashKovaPassword(atLimit, ARGON_WRITES);
   assert.equal(await verifyKovaPassword(atLimit, atLimitHash), true);
@@ -82,7 +82,7 @@ test("password writes default to legacy until Argon2id is explicitly qualified",
     "scrypt-v1",
   );
   assert.equal(kovaPasswordHashWriteAlgorithm(ARGON_WRITES), "argon2id");
-  const password = "nonsecret-password-fixture";
+  const password = "Nonsecret-password-fixture1";
   const defaultHash = await hashKovaPassword(password, {});
   const explicitHash = await hashKovaPassword(password, {
     KOVA_AUTH_PASSWORD_HASH_WRITE: "scrypt-v1",
@@ -100,7 +100,7 @@ test("unknown password writer configuration fails closed with a sanitized infras
     const env = { KOVA_AUTH_PASSWORD_HASH_WRITE: configured };
     assert.throws(() => kovaPasswordHashWriteAlgorithm(env), KovaPasswordInfrastructureError);
     await assert.rejects(
-      () => hashKovaPassword("nonsecret-password-fixture", env),
+      () => hashKovaPassword("Nonsecret-password-fixture1", env),
       (error) =>
         error instanceof KovaPasswordInfrastructureError &&
         error.code === "kova_password_infrastructure" &&
@@ -116,16 +116,19 @@ test("opaque tokens, normalized emails, and Argon2id passwords fail closed", asy
   assert.match(token, /^[A-Za-z0-9_-]{43}$/u);
   assert.match(digestKovaToken(token), /^[a-f0-9]{64}$/u);
 
-  const passwordHash = await hashKovaPassword("correct horse battery staple", ARGON_WRITES);
+  const passwordHash = await hashKovaPassword("Correct horse battery staple1", ARGON_WRITES);
   assert.match(passwordHash, /^\$argon2id\$v=19\$m=19456,p=1,t=2\$/u);
-  assert.equal(await verifyKovaPassword("correct horse battery staple", passwordHash), true);
+  assert.equal(await verifyKovaPassword("Correct horse battery staple1", passwordHash), true);
   assert.equal(await verifyKovaPassword("wrong password", passwordHash), false);
-  assert.equal(await verifyKovaPassword("correct horse battery staple", `${passwordHash}x`), false);
+  assert.equal(
+    await verifyKovaPassword("Correct horse battery staple1", `${passwordHash}x`),
+    false,
+  );
   await assert.rejects(() => hashKovaPassword("too-short"), /12 or more/u);
 });
 
 test("Argon2id writes use independent salts and legacy rehash preserves existing password lengths", async () => {
-  const password = "nonsecret-password-fixture";
+  const password = "Nonsecret-password-fixture1";
   const first = await hashKovaPassword(password, ARGON_WRITES);
   const second = await hashKovaPassword(password, ARGON_WRITES);
   assert.notEqual(first, second);
@@ -152,7 +155,7 @@ test("Argon2id writes use independent salts and legacy rehash preserves existing
 });
 
 test("password verification rejects unsupported costs, algorithms and noncanonical encodings before KDF", async () => {
-  const password = "nonsecret-password-fixture";
+  const password = "Nonsecret-password-fixture1";
   const encoded = await hashKovaPassword(password, ARGON_WRITES);
   const parts = encoded.split("$");
   const malformed = [

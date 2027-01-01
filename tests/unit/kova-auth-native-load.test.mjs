@@ -42,7 +42,7 @@ import {
   KovaPasswordInfrastructureError,
 } from ${JSON.stringify(cryptoModule.href)};
 const marker = ${JSON.stringify(marker)};
-const password = "nonsecret-password-fixture";
+const password = "Nonsecret-password-fixture1";
 assert.equal(existsSync(marker), false);
 const legacy = await hashKovaPassword(password, {});
 assert.match(legacy, /^scrypt-v1\\$32768\\$8\\$1\\$/u);

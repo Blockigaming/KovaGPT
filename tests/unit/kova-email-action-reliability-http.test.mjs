@@ -203,7 +203,7 @@ const verificationPost = (form = `token=${actionToken}`) =>
     },
     body: form,
   });
-const resetRequest = () => request({ token: actionToken, password: "long-password-fixture" });
+const resetRequest = () => request({ token: actionToken, password: "Long-password-fixture1" });
 const recoveryRpc = (override) => (name, args) => {
   const custom = override?.(name, args);
   if (custom !== undefined) return custom;
@@ -337,7 +337,7 @@ test("recovery rejects malformed input and missing or consumed proof without a s
   assert.equal(
     (
       await bad.handleKovaRecoveryReset(
-        request({ token: "bad", password: "long-password-fixture" }),
+        request({ token: "bad", password: "Long-password-fixture1" }),
       )
     ).status,
     400,

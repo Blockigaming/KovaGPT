@@ -1,3 +1,4 @@
+import * as passwordPolicy from "../../src/lib/new-password.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { reactFixture, text } from "../helpers/kova-react-fixture.mjs";
@@ -15,6 +16,8 @@ function fixture(surface, options = {}) {
       requests.push({ provider, signal, resolve, reject });
     });
   const modules = {
+    "@/components/PasswordRequirements": { PasswordRequirements: "password-requirements" },
+    "@/lib/new-password.mjs": passwordPolicy,
     "@tanstack/react-router": {
       createFileRoute: () => (config) => config,
       redirect() {},

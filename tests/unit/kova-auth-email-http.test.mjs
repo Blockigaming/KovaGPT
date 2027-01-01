@@ -9,7 +9,7 @@ const cases = [
   {
     handler: "handleKovaSignup",
     path: "/api/auth/signup",
-    body: { email, password: "a synthetic strong password" },
+    body: { email, password: "A synthetic strong password1" },
     rpc: "kova_auth_create_password_account",
     label: "kova-auth-verification",
     action: "Verify email",
