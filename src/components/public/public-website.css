@@ -1764,3 +1764,14 @@ html:not(.dark)
     margin-inline: auto;
   }
 }
+
+/* Keep desktop discovery, including when a phone launches in standalone mode. */
+@media (max-width: 1024px), (display-mode: standalone) and (pointer: coarse) {
+  .public-website[data-kova-account-entry] .public-website-header nav {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .public-website[data-kova-account-entry] .public-phone-discover {
+    display: none;
+  }
+}

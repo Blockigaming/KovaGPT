@@ -13,6 +13,9 @@ on:
       - src/components/HomeChat*.tsx
       - src/components/ChatInput.tsx
       - src/components/Sidebar.tsx
+      - src/components/public/spec400-public.css
+      - src/routes/contact-support.css
+      - src/routes/contact-support.tsx
       - src/components/ChatHistorySync.tsx
       - src/components/SettingsDialog.tsx
       - src/components/auth/ClerkSafe.tsx

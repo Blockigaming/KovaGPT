@@ -221,7 +221,7 @@ test("signed-out visitors must log in before chat or model access", async ({ pag
   await expect(
     page.getByRole("button", { name: "Continue with email", exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Create an account", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create an account", exact: true })).toHaveCount(0);
 });
 
 test.describe("short desktop model picker", () => {

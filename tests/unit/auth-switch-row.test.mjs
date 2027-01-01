@@ -36,3 +36,11 @@ test("the sign-in dialog footer toggles use the same pattern", () => {
   assert.equal(dialog.match(/before:inset-y-2\.5 before:-z-10 before:rounded-lg/g)?.length, 2);
   assert.doesNotMatch(dialog, /rounded-full px-4 font-medium text-foreground underline/);
 });
+
+test("Supabase uses verified email entry without a public account lookup", () => {
+  assert.match(dialog, /if \(!useKovaAuth\) \{\s*void requestMagicLink\(false\)/);
+  assert.match(dialog, /shouldCreateUser: true/);
+  assert.match(dialog, /useKovaAuth && \(\s*<p className="public-auth-switch"/);
+  assert.match(dialog, /useKovaAuth && step !== "magic-sent"/);
+  assert.match(dialog, /Use a password instead/);
+});

@@ -1,3 +1,4 @@
+import { PagePlaceholder } from "@/components/PagePlaceholder";
 import {
   Folder,
   FolderKanban,
@@ -1011,8 +1012,9 @@ export function DestinationLoadingBody({
   if (path === "/images") return <ImagesLoading />;
   if (path === "/scheduled-tasks") return <ScheduledTasksLoading />;
   if (path === "/notifications") return <NotificationsLoading />;
-  // Never guess another page's content. Uncatalogued routes keep a quiet
-  // theme-correct canvas until their own actual layout is available.
-  // The route and account dialog can render this together. Only the page owns the landmark.
-  return <div aria-hidden="true" className="min-h-dvh w-full bg-background" />;
+  return (
+    <div aria-hidden="true">
+      <PagePlaceholder path={path} />
+    </div>
+  );
 }
