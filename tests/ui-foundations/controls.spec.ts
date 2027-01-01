@@ -237,3 +237,26 @@ test("mobile sheet isolates background, respects a nested Escape, and resets can
   await expect(page.getByTestId("trigger")).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("No action taken");
 });
+
+test("select keeps keyboard focus across pointer exit during scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto("/?surface=select");
+  await page.evaluate(() => {
+    document.documentElement.dataset.largeText = "true";
+  });
+  const trigger = page.getByTestId("trigger");
+  await trigger.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("option", { name: "Choose an example project" })).toBeFocused();
+  await page.keyboard.press("End");
+  const last = page.getByRole("option", { name: "Final project", exact: true });
+  await expect(last).toBeFocused();
+  // Reproduce the boundary event sent when scrolling moves the option
+  // away from a stationary mouse, independent of browser frame timing.
+  await last.dispatchEvent("pointerout", { pointerType: "mouse", bubbles: true });
+  await expect(last).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toHaveText("final");
+  await expect(trigger).toBeFocused();
+});

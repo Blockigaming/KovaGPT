@@ -112,6 +112,16 @@ test("guest auth dialog visual baseline", async ({ page }, testInfo) => {
   });
   await expect(dialog).toBeVisible();
   await expect(email).toBeFocused();
+  // The dialog makes the header inert, so check its rendered links directly.
+  const header = page.locator(".public-website-header");
+  await expect(header.locator(".public-home-launch")).toBeVisible();
+  const explore = header.locator(".public-phone-discover");
+  if (testInfo.project.name === "phone-390x844") {
+    await expect(explore).toBeHidden();
+  } else {
+    await expect(explore).toBeVisible();
+    await expect(explore).toHaveAttribute("href", "/overview");
+  }
   await expect(googleButton).toBeEnabled({ timeout: 15_000 });
   await expect(googleButton).toHaveAttribute("aria-busy", "false");
   await expect(googleButton.locator(".animate-spin")).toHaveCount(0);

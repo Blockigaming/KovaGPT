@@ -3,7 +3,7 @@ import { principalScopedStorageKey, safeBrowserStorage } from "@/lib/principal-b
 export const VOICE_PREFERENCE_KEY = "kova-voice-selection-v1";
 export type VoiceChoice = { id: string; label: string; available: boolean };
 export function readVoiceChoices(value: unknown): VoiceChoice[] {
-  if (!Array.isArray(value) || value.length > 32) return [];
+  if (!Array.isArray(value) || value.length > 256) return [];
   const choices: VoiceChoice[] = [];
   const ids = new Set<string>();
   for (const choice of value) {

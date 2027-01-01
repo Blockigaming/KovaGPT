@@ -60,7 +60,7 @@ test("Temporary Chat enforces clean or personalized context without new memory",
   )[1];
   assert.match(
     profileBuilder,
-    /^.*?\{\s*if \(cleanTemporaryChat\) return \{ user: webSearch === undefined \? undefined : \{ webSearch \} \};/,
+    /^.*?\{\s*if \(cleanTemporaryChat\)\s*return \{\s*\.\.\.\(voice \? \{ voice: true \} : \{\}\),\s*user: webSearch === undefined \? undefined : \{ webSearch \},\s*\};/,
   );
   assert.match(chatApi, /temporaryContext === "personalized"/);
   assert.match(chatApi, /const personalContext = usesExistingContext \? user : undefined/);

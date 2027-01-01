@@ -19,7 +19,7 @@
     "test:browser": "playwright test --config=playwright.browser.config.ts",
     "test:api": "node --test tests/api/*.test.mjs",
     "test:integration": "node --test tests/integration/*.test.mjs",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/ci/browser-tests.mjs",
     "test:e2e:production": "playwright test --config=playwright.production.config.ts",
     "test:e2e:install": "playwright install --with-deps chromium",
     "test:a11y": "npm run test:a11y:source && npm run test:a11y:browser",
@@ -198,7 +198,7 @@
   "pnpm": {
     "overrides": {
       "entities": "4.5.0",
-      "js-yaml": "4.3.2",
+      "js-yaml": "4.3.3",
       "sharp": "0.35.5"
     }
   },
@@ -206,11 +206,11 @@
     "nanoid": "3.3.18",
     "undici": "8.12.2",
     "fast-uri": "3.1.9",
-    "js-yaml": "4.3.2",
+    "js-yaml": "4.3.3",
     "sharp": "0.35.5",
     "picomatch": "$picomatch",
     "katex": "0.19.1",
-    "ws": "8.23.0",
+    "ws": "8.23.4",
     "domutils": "4.1.2"
   }
 }

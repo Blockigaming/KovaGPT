@@ -43,6 +43,7 @@ async function fixture(response = page) {
     calls = [];
   const writer = createChatHistoryController({
     ownerId,
+    backgroundRepair: true,
     signal: new AbortController().signal,
     loadDevice: async () => structuredClone(disk),
     commitDevice: async (prev, next) => {
@@ -148,6 +149,7 @@ test("interrupted recovery restarts from zero without publishing or uploading a 
   const calls = [];
   const restarted = createChatHistoryController({
     ownerId,
+    backgroundRepair: true,
     signal: new AbortController().signal,
     loadDevice: async () => structuredClone(h.read()),
     commitDevice: async () => {},
@@ -193,3 +195,24 @@ test("a rejected replay preserves both the suspect row and pending draft without
   assert.equal(h.writer.getState().complete, false);
   assert.deepEqual(h.read().records, original);
 });
+
+for (const [name, response] of [
+  ["a stale cloud revision", page],
+  ["a different epoch", { ...page, epoch: crypto.randomUUID() }],
+  ["a missing row", { ...page, records: [], nextCursor: 0, currentVersion: 0 }],
+]) {
+  test("repair does not replace a newer device snapshot with " + name, async () => {
+    const h = await fixture(response);
+    h.disk.records.a.revision = 2;
+    const original = structuredClone(h.disk.records.a);
+    await h.writer.initialize();
+    await h.writer.pump();
+    assert.equal(h.writer.getState().complete, false);
+    assert.equal(h.writer.getState().records.a, undefined);
+    assert.deepEqual(h.read().records.a, original);
+    assert.deepEqual(
+      h.calls.map((req) => req.method),
+      ["GET"],
+    );
+  });
+}

@@ -212,6 +212,12 @@ for (const theme of ["light", "dark"] as const) {
       layout: "overview",
     },
     {
+      fromArticle: true,
+      path: "/overview",
+      chunk: /\/assets\/_slug-[A-Za-z0-9_-]{8}\.js(?:\?.*)?$/,
+      layout: "overview",
+    },
+    {
       path: "/legal",
       chunk: /\/assets\/_slug-[A-Za-z0-9_-]{8}\.js(?:\?.*)?$/,
       layout: "public-shell",
@@ -222,14 +228,17 @@ for (const theme of ["light", "dark"] as const) {
       layout: "public-shell",
     },
   ] as const) {
-    test(`${destination.path} keeps its public shell while its real route chunk is held (${theme})`, async ({
+    const fromArticle = "fromArticle" in destination;
+    test(`${destination.path}${fromArticle ? " from changelog" : ""} keeps its public shell while its real route chunk is held (${theme})`, async ({
       page,
     }) => {
       await fixture(page, theme, false);
       const runtimeErrors = captureRuntimeErrors(page);
       // Mobile hides the overview link. Exercise browser Back into the same
       // uncached route without loading its chunk before the barrier is set.
-      const backToOverview = destination.path === "/overview" && page.viewportSize()!.width <= 1024;
+      const compactOverview =
+        destination.path === "/overview" && page.viewportSize()!.width <= 1024;
+      const backToOverview = compactOverview && !fromArticle;
       if (backToOverview) {
         await page.addInitScript(() => {
           if (location.pathname !== "/login") return;
@@ -239,6 +248,17 @@ for (const theme of ["light", "dark"] as const) {
       }
       await page.goto("/login", { waitUntil: "domcontentloaded" });
       await waitForKovaHydration(page);
+      if (compactOverview) {
+        const header = page.getByRole("navigation", { name: "Public navigation" });
+        await expect(header.getByRole("link", { name: "Open KovaGPT" })).toBeVisible();
+        await expect(header.getByRole("link", { name: "Explore KovaGPT" })).toHaveCount(0);
+      }
+      if (fromArticle) {
+        // This article links to /overview without
+        // preloading the shared $slug route that /about would already have loaded.
+        await page.goto("/changelog/introducing-kovagpt", { waitUntil: "domcontentloaded" });
+        await waitForKovaHydration(page);
+      }
       const held = barrier();
       let requests = 0;
       const handler = async (route: Route) => {
@@ -282,7 +302,9 @@ for (const theme of ["light", "dark"] as const) {
       let pendingHeader!: Awaited<ReturnType<typeof box>>;
       let pendingColors!: { shell: string; header: string; border: string };
       try {
-        const link = page.locator(`a[href="${destination.path}"]`).first();
+        const link = (fromArticle ? page.locator("main") : page)
+          .locator(`a[href="${destination.path}"]`)
+          .first();
         if (destination.path !== "/overview") {
           const group = page
             .locator(".kova-footer-nav > div")
@@ -294,6 +316,7 @@ for (const theme of ["light", "dark"] as const) {
           await expect(link).toBeHidden();
           await page.goBack();
         } else {
+          await expect(link).toBeVisible();
           await link.click();
         }
         await expect.poll(() => requests).toBeGreaterThan(0);
@@ -317,9 +340,10 @@ for (const theme of ["light", "dark"] as const) {
         if (destination.layout === "overview") expect(pendingColors.border).toBe("0px");
       } finally {
         held.release();
-        await page.unroute(destination.chunk, handler);
+        if (!page.isClosed()) await page.unroute(destination.chunk, handler);
       }
       await expect(page.locator("[data-kova-loading-destination]")).toHaveCount(0);
+      await expect(page).toHaveURL(destination.path);
       await expect(page.locator("main#main-content h1")).toBeVisible();
       const readyHeader = page.locator("[data-public-shell] .kova-public-header");
       sameBox(pendingHeader, await box(readyHeader), "public navigation");

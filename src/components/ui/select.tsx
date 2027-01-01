@@ -129,6 +129,13 @@ const SelectItem = React.forwardRef<
       className,
     )}
     {...props}
+    onPointerLeave={(event) => {
+      props.onPointerLeave?.(event);
+      // Scrolling to a keyboard-selected option can move it out from under
+      // a stationary pointer. Keep Radix from moving focus to the listbox
+      // before Enter. Real pointer movement still focuses the hovered item.
+      if (event.currentTarget.matches(":focus-visible")) event.preventDefault();
+    }}
   >
     <span className="absolute right-2 flex h-3.5 w-3.5 items-center justify-center">
       <SelectPrimitive.ItemIndicator>

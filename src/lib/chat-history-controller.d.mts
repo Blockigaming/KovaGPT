@@ -29,6 +29,7 @@ export function createChatHistoryController(options: {
   ownerId: string;
   now?: () => number;
   retireArchives?: boolean;
+  backgroundRepair?: boolean;
   signal: AbortSignal;
   loadDevice(ownerId: string): Promise<ChatHistoryState | null>;
   commitDevice(
@@ -58,6 +59,8 @@ export function createChatHistoryController(options: {
   pump(): Promise<void>;
   getState(): ChatHistoryState | null;
   readonly dirty: boolean;
+  readonly initializationStage:
+    "read" | "restore" | "import" | "archives" | "write" | "publish" | null;
   readonly retryDelay: number;
   migrate(): Promise<void>;
   resolve(id: string, choice: "cloud" | "keep"): Promise<void>;

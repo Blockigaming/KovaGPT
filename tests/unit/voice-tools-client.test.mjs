@@ -38,6 +38,29 @@ test("audio capability reads are owner-bound and malformed catalogs fail closed"
       /unreadable/,
     );
 });
+test("Audio Tools accepts the complete Pro catalog up to the server limit", async () => {
+  const catalog = (count) => ({
+    ...configured,
+    voices: Array.from({ length: count }, (_, index) => ({
+      id: "voice-" + index,
+      label: "Voice " + index,
+      available: true,
+    })),
+    defaultVoiceId: "voice-0",
+  });
+  for (const count of [33, 256]) {
+    const body = catalog(count);
+    const result = await loadVoiceTools("owner-one", {
+      fetchImpl: async () => Response.json(body),
+    });
+    assert.deepEqual(result.voices, body.voices);
+    assert.equal(result.defaultVoiceId, "voice-0");
+  }
+  await assert.rejects(
+    loadVoiceTools("owner-one", { fetchImpl: async () => Response.json(catalog(257)) }),
+    /unreadable/,
+  );
+});
 test("standalone speech uses the configured opaque voice and returns actual audio bytes without retries", async () => {
   const calls = [];
   const result = await submitVoiceTool(

@@ -161,3 +161,123 @@ test("approved hosted Kova model streams get provider-bound receipts only after 
     "An OpenAI-only policy cannot authorize hosted-model speech",
   );
 });
+
+test("a recorded opening is the start of the stored, shown and spoken reply, never repeated", async () => {
+  const emitted = [];
+  const receipt = await relayEligibleVoiceChat(
+    stream([
+      delta("So basically, The United "),
+      delta("States began in 1776."),
+      "data: [DONE]\n\n",
+    ]),
+    {
+      policy,
+      identity,
+      emit: (frame) => emitted.push(frame),
+      opening: { id: "starter-01", text: "So, basically," },
+    },
+  );
+  const content = emitted
+    .map((frame) => JSON.parse(frame.slice("data: ".length)).choices[0].delta)
+    .filter((d) => d.kind !== "voice_segment")
+    .map((d) => d.content ?? "")
+    .join("");
+  assert.equal(content, "So, basically, the United States began in 1776.");
+  const segments = emitted
+    .map((frame) => JSON.parse(frame.slice("data: ".length)).choices[0].delta)
+    .filter((d) => d.kind === "voice_segment");
+  assert.ok(segments[0].text.startsWith("So, basically, the United States"));
+  assert.deepEqual(
+    verifyVoiceModelReceipt(policy, receipt, {
+      ownerId: identity.ownerId,
+      chatId: identity.chatId,
+      messageId: identity.messageId,
+      content,
+    }),
+    { provider: "openai", modelId: "fixture-model" },
+  );
+});
+
+test("a short voice reply starts synthesis at stop without waiting for usage or duplicating on DONE", async () => {
+  for (const opening of [undefined, { id: "starter-03", text: "In short," }]) {
+    const segments = [];
+    let source;
+    const input = new ReadableStream({
+      start(c) {
+        source = c;
+      },
+    });
+    const encode = (s) => new TextEncoder().encode(s);
+    let finished = false;
+    const reply = relayEligibleVoiceChat(input, {
+      policy,
+      identity,
+      opening,
+      emit(frame) {
+        const part = JSON.parse(frame.slice(6)).choices[0].delta;
+        if (part.kind === "voice_segment") segments.push(part.text);
+      },
+    }).then((receipt) => {
+      finished = true;
+      return receipt;
+    });
+    source.enqueue(
+      encode(delta("Blue.") + 'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n'),
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    const early = segments.slice();
+    const premature = finished;
+    source.enqueue(encode("data: [DONE]\n\n"));
+    source.close();
+    assert.ok(await reply);
+    assert.equal(premature, false);
+    assert.deepEqual(early, [opening ? "In short, Blue." : "Blue."]);
+    assert.deepEqual(segments, early);
+  }
+});
+
+test("a short generated sentence after a long recorded opener is signed before the next sentence", async () => {
+  const opening = { id: "starter-49", text: "The easiest way to explain it is" };
+  for (const prefix of [[], ["The easiest ", "way to explain it ", "is,", " "]]) {
+    const source = new TransformStream();
+    const writer = source.writable.getWriter();
+    const segments = [];
+    const reply = relayEligibleVoiceChat(source.readable, {
+      identity,
+      policy,
+      opening,
+      emit(frame) {
+        const part = JSON.parse(frame.slice(6)).choices[0].delta;
+        if (part.kind === "voice_segment") segments.push(part);
+      },
+    });
+    const send = (text) => writer.write(new TextEncoder().encode(text));
+    for (const token of [...prefix, "I", "t", " floats. "]) await send(delta(token));
+    await new Promise((resolve) => setImmediate(resolve));
+    const early = segments.slice();
+    await send(delta("Air keeps it up.") + "data: [DONE]\n\n");
+    const receipt = await reply;
+    const expected = opening.text + " it floats.";
+    assert.deepEqual(
+      early.map((segment) => segment.text),
+      [expected],
+    );
+    assert.ok(
+      verifyVoiceSegmentReceipt(policy, early[0].receipt, {
+        ...identity,
+        index: 0,
+        text: expected,
+      }),
+    );
+    assert.deepEqual(
+      segments.map((segment) => segment.text),
+      [expected, "Air keeps it up."],
+    );
+    assert.ok(
+      verifyVoiceModelReceipt(policy, receipt, {
+        ...identity,
+        content: expected + " Air keeps it up.",
+      }),
+    );
+  }
+});

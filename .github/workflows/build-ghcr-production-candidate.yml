@@ -49,6 +49,8 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Verify complete published ElevenLabs recording banks
+        run: node scripts/voice/verify-recording-bank.mjs
       - name: Validate browser inputs and preserve exact source archive
         shell: bash
         run: |

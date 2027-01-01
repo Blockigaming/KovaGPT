@@ -4,16 +4,35 @@ export const TTS_MODEL_IDS = Object.freeze([
   "eleven_multilingual_v2",
   "eleven_v4",
 ]);
-// Models the live streaming path may use. Separate from catalog models so enabling
-// one never changes what a configured catalog voice can select.
-export const STREAM_TTS_MODEL_IDS = Object.freeze(["eleven_flash_v2_5", "eleven_v4_turbo"]);
+// Historical models remain valid recording metadata. New synthesis is plan-owned.
+export const STREAM_TTS_MODEL_IDS = Object.freeze([
+  "eleven_flash_v2_5",
+  "eleven_v4",
+  "eleven_v4_turbo",
+]);
+export function planSpeechModel(tier) {
+  return tier === "plus" || tier === "pro" ? "eleven_v4_turbo" : "eleven_v4";
+}
 const PLANS = new Set(["free", "plus", "pro"]);
 // Product rule for which catalog voices each plan may use, keyed by catalog ID.
-// Free: Jessica only. Plus: Jarnathan, Jessica and Lauren. Pro: every voice.
+// Free: the five named voices. Plus: those five and ten more. Pro: every voice.
 // An entry's own allowedPlans can only narrow this further, never widen it.
+const FREE_VOICES = Object.freeze(["jessica", "roger", "charlie", "river", "alice"]);
 export const VOICE_IDS_BY_PLAN = Object.freeze({
-  free: Object.freeze(["jessica"]),
-  plus: Object.freeze(["jarnathan", "jessica", "lauren"]),
+  free: FREE_VOICES,
+  plus: Object.freeze([
+    ...FREE_VOICES,
+    "jarnathan",
+    "lauren",
+    "sarah",
+    "laura",
+    "george",
+    "callum",
+    "harry",
+    "liam",
+    "matilda",
+    "daniel",
+  ]),
   pro: null,
 });
 export function planIncludesVoice(tier, catalogId) {
@@ -28,9 +47,9 @@ export function readVoiceCatalog(env, tier) {
   let entries;
   if (raw !== undefined) {
     try {
-      if (raw.length > 32768) throw new Error("oversize");
+      if (raw.length > 100000) throw new Error("oversize");
       entries = JSON.parse(raw);
-      if (!Array.isArray(entries) || entries.length < 1 || entries.length > 32)
+      if (!Array.isArray(entries) || entries.length < 1 || entries.length > 256)
         throw new Error("invalid");
       const ids = new Set();
       entries = entries.map((entry) => {

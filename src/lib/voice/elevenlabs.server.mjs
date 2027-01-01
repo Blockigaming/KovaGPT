@@ -1,6 +1,12 @@
 // Server-only ElevenLabs transport. Never import this module from browser code.
 // Provider documentation: https://elevenlabs.io/docs/api-reference
-import { readVoiceCatalog, publicVoiceCatalog, TTS_MODEL_IDS } from "./catalog.server.mjs";
+import { createHash } from "node:crypto";
+import {
+  readVoiceCatalog,
+  publicVoiceCatalog,
+  planSpeechModel,
+  TTS_MODEL_IDS,
+} from "./catalog.server.mjs";
 import { inspectVoicePcm, MAX_PCM_WAV_BYTES } from "../voice-pcm.mjs";
 import { voiceModelPolicy } from "./openai-model-eligibility.server.mjs";
 export const MAX_AUDIO_BYTES = MAX_PCM_WAV_BYTES;
@@ -37,10 +43,11 @@ export function voiceConfiguration(env, tier = "free") {
   const audioEnabled = env("KOVA_VOICE_AUDIO_ENABLED") === "true";
   const stt = configured && audioEnabled;
   const modelPolicy = voiceModelPolicy(env);
+  const conversation = stt && output && env("KOVA_SPEECH_ENABLED") === "true" && modelPolicy.valid;
   return {
     apiKey,
     voiceId,
-    modelId: selectedVoice?.modelId ?? "eleven_multilingual_v2",
+    modelId: planSpeechModel(tier),
     catalog,
     dailyLimit: tier === "free" ? Math.max(1, Math.floor(configuredLimit / 2)) : configuredLimit,
     configured,
@@ -50,7 +57,23 @@ export function voiceConfiguration(env, tier = "free") {
     // Voice conversations use STT, chat, and saved-message /api/speech output.
     // This signals only known configuration gates, never provider readiness.
     realtime: env("KOVA_VOICE_REALTIME_ENABLED") === "true",
-    conversation: stt && output && env("KOVA_SPEECH_ENABLED") === "true" && modelPolicy.valid,
+    conversation,
+    // What live replies are spoken with: the model, and a one-way hash of each
+    // usable voice (the same hash every live audio reply already carries). The
+    // browser uses it to know a recorded opening matches before the first reply.
+    ...(conversation
+      ? {
+          speech: {
+            modelId: planSpeechModel(tier),
+            voices: catalog.entries
+              .filter((entry) => entry.available)
+              .map((entry) => ({
+                id: entry.id,
+                fingerprint: createHash("sha256").update(entry.providerVoiceId).digest("hex"),
+              })),
+          },
+        }
+      : {}),
   };
 }
 export function publicVoiceConfiguration(config) {
@@ -66,6 +89,7 @@ export function publicVoiceConfiguration(config) {
     ...(config.realtime ? { realtime: true } : {}),
     voices: publicVoiceCatalog(config.catalog),
     defaultVoiceId: config.catalog.defaultVoiceId,
+    ...(config.speech ? { speech: config.speech } : {}),
   };
 }
 export function voiceErrorResponse(error) {
@@ -171,7 +195,11 @@ export async function executeVoice(
   config,
   { fetchImpl = fetch, signal, timeoutMs = 45000 } = {},
 ) {
-  if (input.action === "tts" && !TTS_MODEL_IDS.includes(config.modelId))
+  if (
+    input.action === "tts" &&
+    config.modelId !== "eleven_v4_turbo" &&
+    !TTS_MODEL_IDS.includes(config.modelId)
+  )
     throw new VoiceError("voice_not_configured", 503);
   if (!config[input.action]) throw new VoiceError("voice_not_configured", 503);
   const controller = new AbortController();
@@ -216,6 +244,10 @@ export async function executeVoice(
     });
     if (!upstream.ok) {
       void upstream.body?.cancel().catch(() => {});
+      if (input.action === "stt") {
+        if ([401, 403].includes(upstream.status)) throw new VoiceError("voice_stt_access", 502);
+        if ([400, 415, 422].includes(upstream.status)) throw new VoiceError("voice_stt_audio", 502);
+      }
       throw new VoiceError(
         upstream.status === 429 ? "voice_provider_rate_limited" : "voice_provider_unavailable",
         upstream.status === 429 ? 429 : 502,
@@ -262,6 +294,7 @@ export async function executeVoice(
     if (timedOut) throw new VoiceError("voice_timeout", 504);
     if (signal?.aborted) throw new VoiceError("voice_cancelled", 499);
     if (error instanceof VoiceError) throw error;
+    if (input.action === "stt") throw new VoiceError("voice_stt_connection", 502);
     throw new VoiceError("voice_provider_unavailable", 502);
   } finally {
     clearTimeout(timer);

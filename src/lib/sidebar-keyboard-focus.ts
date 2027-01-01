@@ -8,6 +8,7 @@ export function focusReopenedSidebar(
   let attempts = 0;
   let frame: number | null = null;
   let cancelled = false;
+  let intended: HTMLElement | null = null;
   const neutral = (element: Element | null) =>
     !element || element === document.body || element === document.documentElement;
 
@@ -22,7 +23,8 @@ export function focusReopenedSidebar(
 
   function focusMoved(event: FocusEvent) {
     const target = event.target;
-    if (target instanceof Element && !neutral(target) && target !== trigger) cancel();
+    if (target instanceof Element && !neutral(target) && target !== trigger && target !== intended)
+      cancel();
   }
 
   function focus() {
@@ -30,11 +32,18 @@ export function focusReopenedSidebar(
     if (cancelled) return;
     const active = document.activeElement;
     const expired = performance.now() >= deadline || attempts >= 60;
-    if (expired || (!neutral(active) && active !== trigger)) {
+    if (expired || (!neutral(active) && active !== trigger && active !== intended)) {
       cancel();
       return;
     }
     attempts += 1;
+    // WebKit can drop focus to the body several frames after keyup while the
+    // rail becomes inert. Watch through the existing bounded handoff window.
+    // Never refocus a stable control or interrupt subsequent user input.
+    if (intended && active === intended) {
+      frame = requestAnimationFrame(focus);
+      return;
+    }
     const target = getTarget();
     if (
       target?.isConnected &&
@@ -42,11 +51,8 @@ export function focusReopenedSidebar(
       target.getClientRects().length > 0 &&
       getComputedStyle(target).visibility === "visible"
     ) {
+      intended = target;
       target.focus({ preventScroll: true });
-      if (document.activeElement === target) {
-        cancel();
-        return;
-      }
     }
     if (!cancelled) frame = requestAnimationFrame(focus);
   }

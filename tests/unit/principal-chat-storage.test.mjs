@@ -12,6 +12,8 @@ import {
   loadDraft,
   loadPendingActive,
   markAssistantStopped,
+  recordVoiceAcknowledgment,
+  applyMessageEdit,
   pendingActiveStorageKey,
   saveArchivedConversations,
   saveConversations,
@@ -381,4 +383,22 @@ test("temporary conversion reports storage failure without changing the private 
   } finally {
     storage.setItem = setItem;
   }
+});
+
+test("spoken feedback stays on its signed assistant reply and is cleared by edits", () => {
+  const user = { id: "u", role: "user", content: "Help" };
+  const reply = { id: "a", role: "assistant", content: "Answer", voiceModelReceipt: "signed" };
+  const chats = ["one", "two"].map((id) => ({ id, messages: [user, reply] }));
+  const heard = recordVoiceAcknowledgment(chats, "one", "a", "Checking");
+  assert.equal(heard[1], chats[1]);
+  assert.equal(heard[0].messages[0], user);
+  assert.deepEqual(heard[0].messages[1], { ...reply, voiceAcknowledgment: "Checking" });
+  assert.deepEqual(recordVoiceAcknowledgment(heard, "one", "a", "Again"), heard);
+  assert.deepEqual(recordVoiceAcknowledgment(heard, "one", "u", "Wrong"), heard);
+  const edited = applyMessageEdit(heard, "one", "a", "Revised");
+  assert.equal(edited[0].messages[1].content, "Revised");
+  assert.equal(edited[0].messages[1].voiceModelReceipt, undefined);
+  assert.equal(edited[0].messages[1].voiceAcknowledgment, undefined);
+  assert.equal(edited[1], chats[1]);
+  assert.equal(reply.content, "Answer");
 });

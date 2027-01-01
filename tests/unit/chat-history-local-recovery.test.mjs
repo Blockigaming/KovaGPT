@@ -134,3 +134,31 @@ test("manual retry recovers an autosave after a native IndexedDB connection fail
   assert.equal(h.controller.getState().records.chat.local.messages[0].content, "keep me");
   assert.ok(h.statuses.some((s) => s.deviceSaved && s.phase === "pending"));
 });
+
+test("startup acknowledges durable recovery only after a successful device commit", async () => {
+  let blocked = true;
+  const { controller, statuses } = harness(async () => {
+    if (blocked) throw new DOMException("Interrupted", "InvalidStateError");
+  });
+  await assert.rejects(controller.initialize(), /Interrupted/);
+  assert.equal(
+    statuses.some((s) => s.deviceSaved),
+    false,
+  );
+  assert.ok(!controller.getState());
+  blocked = false;
+  await controller.initialize();
+  assert.equal(statuses.at(-1).deviceSaved, true);
+});
+
+test("failed initialization exposes only its stage and clears it on recovery", async () => {
+  let fail = true;
+  const { controller } = harness(async () => {
+    if (fail) throw new Error("private draft");
+  });
+  await assert.rejects(controller.initialize(), /private draft/);
+  assert.equal(controller.initializationStage, "write");
+  fail = false;
+  await controller.initialize();
+  assert.equal(controller.initializationStage, null);
+});

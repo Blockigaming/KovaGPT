@@ -40,8 +40,19 @@ function checkCapacity(records) {
     if (bytes > 150 * 1024 * 1024) throw new Error("chat_history_device_capacity");
   }
 }
+// The snapshot captured for a retry can predate the current draft. Validate
+// each independently, including the original shape written by older clients.
+async function restorePayload(raw, archived, storedHash, ownerId, id) {
+  const payload = raw === null ? null : normalizeChatHistory(raw, ownerId);
+  if (payload && payload.id !== id) throw new Error("chat_history_device_unavailable");
+  const hash = await chatHistoryHash(payload, archived);
+  if (hash !== storedHash && (await chatHistoryHash(raw, archived)) !== storedHash)
+    throw new Error("chat_history_device_unavailable");
+  return { payload, hash };
+}
+
 /** Validate durable cache content before it can render or become an upload. */
-export async function restoreChatHistoryState(stored, ownerId, { recoverSynced = false } = {}) {
+export async function restoreChatHistoryState(stored, ownerId) {
   if (
     !stored ||
     stored.ownerId !== ownerId ||
@@ -55,7 +66,6 @@ export async function restoreChatHistoryState(stored, ownerId, { recoverSynced =
   chatHistoryUuid(stored.localEpoch);
   if (stored.epoch !== null) chatHistoryUuid(stored.epoch);
   checkCapacity(stored.records);
-  let replay = false;
   const records = {};
   for (const [id, row] of Object.entries(stored.records)) {
     chatHistoryId(id);
@@ -69,36 +79,13 @@ export async function restoreChatHistoryState(stored, ownerId, { recoverSynced =
       (row.serverHash !== null && !/^[a-f0-9]{64}$/u.test(row.serverHash))
     )
       throw new Error("chat_history_device_unavailable");
-    // Only the lock holder may restart sync. A suspect cached copy stays in
-    // IndexedDB until the normal owner-checked pull replaces it. Never treat
-    // a draft, a pending mutation, or an ambiguous record as a disposable copy.
-    const replayable =
-      recoverSynced &&
-      stored.epoch !== null &&
-      row.revision > 0 &&
-      row.local?.id === id &&
-      !row.dirty &&
-      !row.migration &&
-      row.request === null &&
-      row.conflict === null &&
-      !row.failure &&
-      typeof row.serverHash === "string" &&
-      row.localHash === row.serverHash;
-    let local;
-    try {
-      local = row.local === null ? null : normalizeChatHistory(row.local, ownerId);
-    } catch (error) {
-      if (!replayable || error.message !== "chat_history_invalid") throw error;
-      replay = true;
-      continue;
-    }
-    if (local && local.id !== id) throw new Error("chat_history_device_unavailable");
-    const localHash = await chatHistoryHash(local, row.archived);
-    if (localHash !== row.localHash) {
-      if (!replayable) throw new Error("chat_history_device_unavailable");
-      replay = true;
-      continue;
-    }
+    const { payload: local, hash: localHash } = await restorePayload(
+      row.local,
+      row.archived,
+      row.localHash,
+      ownerId,
+      id,
+    );
     let request = null,
       conflict = null;
     if (row.request) {
@@ -112,13 +99,15 @@ export async function restoreChatHistoryState(stored, ownerId, { recoverSynced =
         typeof request.archived !== "boolean"
       )
         throw new Error("chat_history_device_unavailable");
-      request.payload =
-        request.payload === null ? null : normalizeChatHistory(request.payload, ownerId);
-      if (
-        (request.payload && request.payload.id !== id) ||
-        request.hash !== (await chatHistoryHash(request.payload, request.archived))
-      )
-        throw new Error("chat_history_device_unavailable");
+      const restored = await restorePayload(
+        request.payload,
+        request.archived,
+        request.hash,
+        ownerId,
+        id,
+      );
+      request.payload = restored.payload;
+      request.hash = restored.hash;
     }
     if (row.conflict) {
       conflict = {
@@ -133,9 +122,16 @@ export async function restoreChatHistoryState(stored, ownerId, { recoverSynced =
       )
         throw new Error("chat_history_device_unavailable");
     }
-    records[id] = { ...row, local, request, conflict };
+    records[id] = {
+      ...row,
+      local,
+      localHash,
+      serverHash: row.serverHash === row.localHash ? localHash : row.serverHash,
+      request,
+      conflict,
+    };
   }
-  return { ...stored, cursor: replay ? 0 : stored.cursor, complete: false, records };
+  return { ...stored, complete: false, records };
 }
 export function visibleChatHistory(state, archived = false) {
   return Object.values(state.records)

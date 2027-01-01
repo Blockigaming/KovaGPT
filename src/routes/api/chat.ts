@@ -154,6 +154,16 @@ import {
   voiceModelPolicy,
 } from "@/lib/voice/openai-model-eligibility.server.mjs";
 import { relayEligibleVoiceChat } from "@/lib/voice/chat-model-receipt.server.mjs";
+import { openingFromId, openingInstruction } from "@/lib/voice/opening-plan.mjs";
+import {
+  fixedReplySse,
+  VOICE_AUTO_RESEARCH_TIMEOUT_MS,
+  voiceClockAnswer,
+  voiceNeedsConnectorTools,
+  voiceShouldResearch,
+  voiceTimeContext,
+  voiceNeedsTimeContext,
+} from "@/lib/voice/fast-path.mjs";
 import {
   RequestCaptureError,
   readRequestCapturePlan,
@@ -749,6 +759,35 @@ export const Route = createFileRoute("/api/chat")({
               ),
             ];
             const connectorId = selectedConnectorIds[0];
+            const readOwner = async () => {
+              if (!auth) return false;
+              try {
+                const ownerLookup = await preflight.run(
+                  "owner_lookup",
+                  () => readAccountIdentity(auth.supabaseAdmin, auth.userId),
+                  { required: false },
+                );
+                const email = ownerLookup?.email?.toLowerCase();
+                return email === OWNER_EMAIL;
+              } catch (error) {
+                if (error instanceof ChatPreflightError) throw error;
+                return false;
+              }
+            };
+            const readBan = () => preflight.run("ban_check", () => assertNotBanned(auth));
+            const readLockdown = () =>
+              preflight.run(
+                "lockdown",
+                () => readLockdownMode(auth.supabaseAdmin, auth.userId),
+                // An unavailable result must still block network access.
+                { required: false },
+              );
+            // All three are read-only checks on the already authenticated
+            // principal. Keep tools, context, quota and generation behind them.
+            const voiceAccess =
+              ingress.voice && !clientTool && !capture
+                ? await Promise.all([readOwner(), readBan(), readLockdown()])
+                : null;
             // Lockdown Mode is a server-enforced account boundary. Explicit
             // network tools fail with a truthful policy response; implicit web
             // enrichment fails closed while ordinary local/model chat remains
@@ -757,11 +796,7 @@ export const Route = createFileRoute("/api/chat")({
             let lockdownBlocksNetwork = false;
             if (auth) {
               try {
-                const lockdownResult = await preflight.run(
-                  "lockdown",
-                  () => readLockdownMode(auth.supabaseAdmin, auth.userId),
-                  { required: false },
-                );
+                const lockdownResult = voiceAccess ? voiceAccess[2] : await readLockdown();
                 if (typeof lockdownResult !== "boolean") {
                   lockdownBlocksNetwork = true;
                   if (explicitLockdownCapability) {
@@ -811,7 +846,7 @@ export const Route = createFileRoute("/api/chat")({
             const personalContext = usesExistingContext ? user : undefined;
             const voiceStyle =
               auth && ingress.voice && !temporary
-                ? "\n\nThis reply will be spoken aloud. Answer directly in natural speech. Start with a short, substantive complete sentence when possible. Do not start with filler, a restatement of the question, or an unnecessary preamble. Use natural transitions only when they serve the answer. For sourced findings, an opening such as 'According to [actual source], ...' is appropriate only when that source is present in the supplied evidence and supports the statement. Never invent or leave an attribution unfinished. For comparisons, explanations, calculations, or uncertainty, choose a grammatical connective that fits the actual content, rather than appending a stock phrase. Preserve accuracy and all requested details. Follow the user context responseLength preference: short is one to three sentences, medium gives a little explanation, and long gives a fuller spoken answer. Avoid tables, lists, headings, and Markdown formatting unless the user explicitly needs them."
+                ? "\n\nThis reply will be spoken aloud. Answer directly in natural speech. When accurate, give the answer or a concrete finding in a complete first sentence of two to six words. End that sentence with punctuation, then expand as needed. Do not start with filler, a restatement of the question, or an unnecessary preamble. Use natural transitions only when they serve the answer. For sourced findings, an opening such as 'According to [actual source], ...' is appropriate only when that source is present in the supplied evidence and supports the statement. Never invent or leave an attribution unfinished. For comparisons, explanations, calculations, or uncertainty, choose a grammatical connective that fits the actual content, rather than appending a stock phrase. Preserve accuracy and all requested details. Follow the user context responseLength preference: short is one to three sentences, medium gives a little explanation, and long gives a fuller spoken answer. Avoid tables, lists, headings, and Markdown formatting unless the user explicitly needs them."
                 : "";
             const personalityBlock =
               usesExistingContext && personality
@@ -910,31 +945,33 @@ export const Route = createFileRoute("/api/chat")({
               (!lastUser?.attachments || lastUser.attachments.length === 0) &&
               (clientTool === "image" || detectImageIntent(lastText));
 
-            // Detect the owner account - gets highest tier with no quotas.
-            let isOwner = false;
-            if (auth) {
-              try {
-                const ownerLookup = await preflight.run(
-                  "owner_lookup",
-                  () => readAccountIdentity(auth.supabaseAdmin, auth.userId),
-                  { required: false },
-                );
-                const email = ownerLookup?.email?.toLowerCase();
-                if (email === OWNER_EMAIL) isOwner = true;
-              } catch (error) {
-                if (error instanceof ChatPreflightError) throw error;
-                // ignore; treat as non-owner
-              }
-            }
+            // Detect the owner account and enforce the ban check for every plan.
+            const [isOwner, banned] =
+              voiceAccess ??
+              (ingress.voice
+                ? await Promise.all([readOwner(), readBan()])
+                : ([await readOwner(), await readBan()] as const));
+            if (banned) return banned;
 
             // Banned-user + maintenance + tier checks for signed-in callers.
+            const readChatFeature = () =>
+              preflight.run("chat_feature", () => assertFeatureEnabled(auth, "chat"));
+            // The chat maintenance flag is independent of billing. Check it
+            // alongside entitlement for ordinary non-owner voice turns only.
+            const voiceFeature =
+              voiceAccess && !isOwner && !isImageRequest && !ingress.kova && !ingress.skill
+                ? readChatFeature()
+                : null;
             let callerTier: "free" | "plus" | "pro" = "free";
             if (auth) {
-              const banned = await preflight.run("ban_check", () => assertNotBanned(auth));
-              if (banned) return banned;
               callerTier = isOwner
                 ? "pro"
-                : await preflight.run("plan_entitlement", () => getCallerTier(auth));
+                : (
+                    await Promise.all([
+                      preflight.run("plan_entitlement", () => getCallerTier(auth)),
+                      voiceFeature,
+                    ])
+                  )[0];
             }
 
             const selectedHostedModel = consumerModel(ingress.hostedModel);
@@ -1167,9 +1204,7 @@ export const Route = createFileRoute("/api/chat")({
 
             // Every chat requires an account; each plan has an authoritative daily allowance.
             if (auth && !isOwner) {
-              const maint = await preflight.run("chat_feature", () =>
-                assertFeatureEnabled(auth, "chat"),
-              );
+              const maint = await (voiceFeature ?? readChatFeature());
               if (maint) return maint;
               // Research authorization can be slow. Recheck selected context
               // after it and before quota so a revoked skill cannot consume a
@@ -1192,7 +1227,26 @@ export const Route = createFileRoute("/api/chat")({
             const allowed = isOwner || isModeAllowedForTier(callerTier, requested.id);
             // Guests always receive the basic instant agent, even if a custom
             // client attempts to submit a higher mode directly to the API.
-            const m = !auth ? getMode("instant") : allowed ? requested : getMode("auto");
+            // Live Voice must start answering within a conversational window. Higher
+            // efforts add native reasoning and sequential review passes before the
+            // first token, so a spoken turn uses the Lite effort of the selected
+            // model. Plan, model, quota and voice admission are unchanged.
+            const voiceFast = Boolean(
+              auth && ingress.voice === true && !customKova && !clientTool && !workflowSkill,
+            );
+            const m = !auth
+              ? getMode("instant")
+              : voiceFast
+                ? getMode("instant")
+                : allowed
+                  ? requested
+                  : getMode("auto");
+            // The user's own current time or date is answered from the server clock
+            // in the browser-reported time zone: no model call, search or reasoning.
+            const voiceClockReply =
+              voiceFast && uploadedAttachments.length === 0
+                ? voiceClockAnswer(lastText, { timeZone: timezone })
+                : null;
             const MAX_ATTACHMENTS_PER_REQUEST = 2;
             // Quotas apply to files submitted in this turn, not attachments in
             // older conversation history. This also keeps edit/regenerate from
@@ -1393,6 +1447,21 @@ export const Route = createFileRoute("/api/chat")({
                 { status: 403, headers: { "Cache-Control": "no-store" } },
               );
             }
+            // A prerecorded opening the browser chose for this spoken answer. Honored
+            // only when this reply will be relayed as signed voice segments, so the
+            // opening the user hears and the text the model continues always match.
+            const voiceOpening =
+              voiceFast &&
+              !voiceClockReply &&
+              !temporary &&
+              chatId &&
+              request.headers.get("x-kova-assistant-message-id") &&
+              eligibleVoiceModel(voiceModelPolicy(runtimeEnv), {
+                provider: isKovaHostedModelId(model) ? "openai" : getAiProviderConfig().provider,
+                modelId: freeChatModel?.foundation ?? (HOSTED_MODEL_MAP[model] || model),
+              })
+                ? openingFromId(request.headers.get("x-kova-voice-opening"), lastText)
+                : null;
             let browserUrl: URL | undefined;
             if (explicitBrowser) {
               if (!auth?.emailVerified) {
@@ -1469,6 +1538,13 @@ export const Route = createFileRoute("/api/chat")({
             const explicitWebSearch =
               !searchOptOut && (clientTool === "web_search" || inferredWebSearch);
             const researchPlan = webResearchPlan(m.id, lastText);
+            // Optional research must not hold a spoken answer for long. A search the
+            // user asked for keeps its normal limit; a waiting clip covers it.
+            if (voiceFast && !explicitWebSearch)
+              researchPlan.timeoutMs = Math.min(
+                researchPlan.timeoutMs,
+                VOICE_AUTO_RESEARCH_TIMEOUT_MS,
+              );
             let webBlock = "";
             let webSources: KovaSource[] = [];
             let webActivity:
@@ -1487,6 +1563,7 @@ export const Route = createFileRoute("/api/chat")({
               !lockdownBlocksNetwork &&
               (!customKova || customKova.allows("web")) &&
               lastText &&
+              !voiceClockReply &&
               !hasImages &&
               !explicitBrowser &&
               !searchOptOut
@@ -1498,7 +1575,11 @@ export const Route = createFileRoute("/api/chat")({
                   !clientTool &&
                   !currentAttachments.length &&
                   !workflowSkill &&
-                  shouldRunWebSearch(lastText, personalContext?.webSearch))
+                  // A spoken turn skips research on settled topics, by the
+                  // same rule the browser planned its opening with.
+                  (voiceFast
+                    ? voiceShouldResearch(lastText, personalContext?.webSearch)
+                    : shouldRunWebSearch(lastText, personalContext?.webSearch)))
               ) {
                 const search = async (signal: AbortSignal) => {
                   await assertSelectedContextsCurrent(signal);
@@ -1580,6 +1661,76 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
 
+            // Chat-scoped workspace context: per-chat rules and pinned files.
+            // Read server-side from owner-scoped rows so a client cannot inject
+            // rules text or pin a file it does not own. Skipped for guests and
+            // for Temporary Chat.
+            const readWorkspace = async () => {
+              if (auth && typeof chatId === "string" && chatId && !temporary) {
+                const { buildChatWorkspaceBlock } =
+                  await import("@/lib/chat-workspace-context.server");
+                const workspace = await preflight.run(
+                  "chat_workspace",
+                  () =>
+                    buildChatWorkspaceBlock(auth.supabaseAdmin, {
+                      userId: auth.userId,
+                      chatId,
+                      temporary: Boolean(temporary),
+                    }),
+                  { required: false },
+                );
+                return workspace?.block ?? "";
+              }
+              return "";
+            };
+            // Voice can fetch chat rules alongside memory and summaries.
+            // Always await the original result before constructing the prompt.
+            const voiceWorkspace = voiceFast && !projectId ? readWorkspace() : null;
+            void voiceWorkspace?.catch(() => {});
+
+            // Same-chat summaries have a separate opt-in deployment gate. Never
+            // read Temporary turns or pre-conversion history; older clients
+            // without an explicit privacy boundary retain the recent-turn path.
+            let conversationSummary:
+              import("@/lib/chat-summary-policy.server.mjs").SummaryContext | null = null;
+            const readConversationSummary = async () => {
+              if (
+                auth &&
+                chatId &&
+                !temporary &&
+                memoryStartIndex !== undefined &&
+                personalContext?.rememberAcross === true
+              ) {
+                const { buildChatSummaryContext } = await import("@/lib/chat-summary.server");
+                return (
+                  (await preflight.run(
+                    "conversation_summary",
+                    (signal) =>
+                      buildChatSummaryContext(
+                        auth.supabaseAdmin,
+                        {
+                          userId: auth.userId,
+                          chatId,
+                          messages,
+                          memoryStartIndex,
+                          historyOffset,
+                          summaryProof,
+                          temporary: Boolean(temporary),
+                          memoryEnabled: personalContext.rememberAcross === true,
+                        },
+                        signal,
+                      ),
+                    { required: false },
+                  )) ?? null
+                );
+              }
+              return null;
+            };
+            // These independent reads share no mutable state. The summary
+            // is still consumed after account memory to preserve source order.
+            const voiceSummary = voiceFast ? readConversationSummary() : null;
+            void voiceSummary?.catch(() => {});
+
             // All personalized chats receive the same owner-editable account
             // summary, without keyword retrieval or per-note truncation.
             // Non-personalized temporary chats and disabled memory never read it.
@@ -1638,45 +1789,12 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
 
-            // Same-chat summaries have a separate opt-in deployment gate. Never
-            // read Temporary turns or pre-conversion history; older clients
-            // without an explicit privacy boundary retain the recent-turn path.
-            let conversationSummary:
-              import("@/lib/chat-summary-policy.server.mjs").SummaryContext | null = null;
-            if (
-              auth &&
-              chatId &&
-              !temporary &&
-              memoryStartIndex !== undefined &&
-              personalContext?.rememberAcross === true
-            ) {
-              const { buildChatSummaryContext } = await import("@/lib/chat-summary.server");
-              conversationSummary =
-                (await preflight.run(
-                  "conversation_summary",
-                  (signal) =>
-                    buildChatSummaryContext(
-                      auth.supabaseAdmin,
-                      {
-                        userId: auth.userId,
-                        chatId,
-                        messages,
-                        memoryStartIndex,
-                        historyOffset,
-                        summaryProof,
-                        temporary: Boolean(temporary),
-                        memoryEnabled: personalContext.rememberAcross === true,
-                      },
-                      signal,
-                    ),
-                  { required: false },
-                )) ?? null;
-              if (conversationSummary) {
-                memorySourceRefs.push({
-                  kind: "conversation_summary",
-                  id: conversationSummary.source.id,
-                });
-              }
+            conversationSummary = await (voiceSummary ?? readConversationSummary());
+            if (conversationSummary) {
+              memorySourceRefs.push({
+                kind: "conversation_summary",
+                id: conversationSummary.source.id,
+              });
             }
 
             // Project workspace context: only for signed-in members of `projectId`.
@@ -1809,26 +1927,7 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
 
-            // Chat-scoped workspace context: per-chat rules and pinned files.
-            // Read server-side from owner-scoped rows so a client cannot inject
-            // rules text or pin a file it does not own. Skipped for guests and
-            // for Temporary Chat.
-            let chatWorkspaceBlock = "";
-            if (auth && typeof chatId === "string" && chatId && !temporary) {
-              const { buildChatWorkspaceBlock } =
-                await import("@/lib/chat-workspace-context.server");
-              const workspace = await preflight.run(
-                "chat_workspace",
-                () =>
-                  buildChatWorkspaceBlock(auth.supabaseAdmin, {
-                    userId: auth.userId,
-                    chatId,
-                    temporary: Boolean(temporary),
-                  }),
-                { required: false },
-              );
-              chatWorkspaceBlock = workspace?.block ?? "";
-            }
+            const chatWorkspaceBlock = await (voiceWorkspace ?? readWorkspace());
 
             const toolInstruction =
               clientTool === "web_search"
@@ -1943,6 +2042,10 @@ export const Route = createFileRoute("/api/chat")({
                       ? `\n\nELITE AGENT MODE (Plus/Pro): You are operating as an elite agent for this user. When the request involves the live web, act decisively - use the web search block as evidence, check corroboration and dates, cite specific sources by name (not numbers), extract concrete details (prices, dates, versions, quotes), and complete multi-step research or comparisons in one reply. If live evidence is missing, stale or unavailable, disclose that limitation instead of claiming verification.`
                       : "") +
                     `\n\nPUNCTUATION RULE (STRICT): NEVER output the characters "\u2013" (en dash) or "\u2014" (em dash) under any circumstances. If tempted, use a comma, a period, parentheses, or a regular hyphen "-" instead. This rule overrides style, formatting, and quotation preservation.` +
+                    // Per-turn voice lines come after every stable block, so the
+                    // provider can reuse its cached copy of the prompt before them.
+                    (voiceOpening ? openingInstruction(voiceOpening) : "") +
+                    (voiceFast && voiceNeedsTimeContext(lastText) ? voiceTimeContext() : "") +
                     buildCurrentDateInstruction(timezone, locale) +
                     modelIdentityInstructions +
                     browserEvidenceReservation +
@@ -2024,6 +2127,9 @@ export const Route = createFileRoute("/api/chat")({
               (!customKova || customKova.config.apps.length > 0) &&
               !hasAttachments &&
               lastText.length > 0 &&
+              (connectorId || !selfContainedTurn) &&
+              (connectorId || !voiceFast || voiceNeedsConnectorTools(lastText)) &&
+              !voiceClockReply &&
               googleConnectorIds.length > 0
                 ? ((await preflight.run(
                     "connector_tools",
@@ -2044,6 +2150,9 @@ export const Route = createFileRoute("/api/chat")({
               (!customKova || customKova.config.apps.length > 0) &&
               !hasAttachments &&
               lastText.length > 0 &&
+              (connectorId || !selfContainedTurn) &&
+              (connectorId || !voiceFast || voiceNeedsConnectorTools(lastText)) &&
+              !voiceClockReply &&
               otherConnectorIds.length > 0
                 ? ((await preflight.run(
                     "other_connector_tools",
@@ -3160,6 +3269,11 @@ export const Route = createFileRoute("/api/chat")({
                   label:
                     hostedTool === "data_analysis" ? "Analyzed data" : "Searched attached files",
                 });
+              } else if (voiceClockReply) {
+                // Server-owned fixed reply: no provider call, no provider cost.
+                upstream = new Response(fixedReplySse(voiceClockReply), {
+                  headers: { "Content-Type": "text/event-stream" },
+                });
               } else {
                 providerCalls += 1;
                 upstream = await chatCompletions(
@@ -3519,6 +3633,8 @@ export const Route = createFileRoute("/api/chat")({
                       signal: AbortSignal.any([request.signal, voiceRelayCancellation.signal]),
                       policy: voicePolicy,
                       identity: voiceIdentity,
+                      opening: voiceOpening,
+                      performancePrompt: lastText,
                       emit(frame) {
                         usageBuffer += frame;
                         controller.enqueue(enc.encode(frame));

@@ -167,7 +167,9 @@ function normalizeStagingIntegrationRequest(request: Request): Request {
     publicOrigin.origin !== configuredOrigin ||
     target.protocol !== "http:" ||
     target.host !== publicOrigin.host ||
-    !target.pathname.startsWith("/api/integrations/") ||
+    // The voice conversation and history routes also validate the exact public origin.
+    (!target.pathname.startsWith("/api/integrations/") &&
+      !["/api/voice", "/api/speech", "/api/chat", "/api/chat/history"].includes(target.pathname)) ||
     request.headers.get("x-forwarded-proto") !== "https" ||
     (request.headers.has("host") && request.headers.get("host") !== publicOrigin.host) ||
     (request.headers.has("x-forwarded-host") &&

@@ -1,12 +1,13 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import { nitro } from "nitro/vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
 // Mermaid ships as its prebuilt file (bundling it exhausts build memory). It is served
@@ -49,6 +50,33 @@ const buildTime = process.env.KOVA_BUILD_TIME || new Date().toISOString();
 const appVersion = process.env.npm_package_version || "0.0.0";
 const configDir = path.dirname(fileURLToPath(import.meta.url));
 
+// Nitro's preview static handler sends MP3s as application/octet-stream.
+// Serve the built recordings with the same media type as the deployed server.
+function voicePreviewAudio(): Plugin {
+  const recording =
+    /^\/(?:voice-acks|voice-openings\/eleven_v4(?:_turbo)?)\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9_-]{1,64}\.mp3$/u;
+  return {
+    name: "kova-voice-preview-audio",
+    enforce: "pre",
+    configurePreviewServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const file = req.url?.split("?")[0];
+        if ((req.method !== "GET" && req.method !== "HEAD") || !file || !recording.test(file))
+          return next();
+        try {
+          const bytes = await readFile(path.join(configDir, "dist/client", file));
+          res.setHeader("Content-Type", "audio/mpeg");
+          res.setHeader("Content-Length", bytes.length);
+          res.end(req.method === "HEAD" ? undefined : bytes);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "ENOENT") return next();
+          next(error);
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const serverEnv = loadEnv(mode, process.cwd(), "");
   Object.assign(process.env, serverEnv);
@@ -60,6 +88,7 @@ export default defineConfig(({ mode }) => {
       "import.meta.env.VITE_KOVA_APP_VERSION": JSON.stringify(appVersion),
     },
     plugins: [
+      useNodeBrowserPreview && voicePreviewAudio(),
       mermaidAsset(),
       tailwindcss(),
       tsconfigPaths({ projects: ["./tsconfig.json"] }),

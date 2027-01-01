@@ -1,3 +1,4 @@
+import { validAudioCue } from "./audio-tags.server.mjs";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { HOSTED_MODEL_MAP } from "../kova-foundation-models.mjs";
 
@@ -169,9 +170,9 @@ const MAX_SEGMENT_INDEX = 63;
  * payload is bound to the owner, chat, reply, segment index and exact text, and
  * uses a distinct version so it can never be accepted as a whole-reply receipt.
  */
-export function issueVoiceSegmentReceipt(
+export function issueSignedVoiceSegment(
   policy,
-  { ownerId, chatId, messageId, index, text, provider, modelId } = {},
+  { ownerId, chatId, messageId, index, text, provider, modelId, cue } = {},
 ) {
   if (
     !validIdentity({ ownerId, chatId, messageId, content: text }) ||
@@ -191,10 +192,20 @@ export function issueVoiceSegmentReceipt(
     c: chatId,
     i: messageId,
     n: index,
+    ...(index === 0 && validAudioCue(cue) ? { a: cue } : {}),
     h: contentDigest(text),
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
-  return `${encoded}.${signature(policy.secret, encoded).toString("base64url")}`;
+  // Reuse the digest already bound to these exact words. The speech endpoint
+  // independently checks both the text and signed receipt before spending quota.
+  return {
+    receipt: `${encoded}.${signature(policy.secret, encoded).toString("base64url")}`,
+    contentSha256: payload.h,
+  };
+}
+
+export function issueVoiceSegmentReceipt(policy, segment) {
+  return issueSignedVoiceSegment(policy, segment)?.receipt ?? null;
 }
 
 /** Verify a segment's exact owner, chat, reply, index and text before voice spending. */
@@ -229,7 +240,8 @@ export function verifyVoiceSegmentReceipt(
       !payload ||
       typeof payload !== "object" ||
       Array.isArray(payload) ||
-      Object.keys(payload).sort().join(",") !== "c,h,i,m,n,o,p,v" ||
+      Object.keys(payload).sort().join(",") !==
+        (index === 0 && validAudioCue(payload.a) ? "a,c,h,i,m,n,o,p,v" : "c,h,i,m,n,o,p,v") ||
       payload.v !== 2 ||
       payload.o !== ownerId ||
       payload.c !== chatId ||
@@ -239,7 +251,7 @@ export function verifyVoiceSegmentReceipt(
       !eligibleVoiceModel(policy, { provider: payload.p, modelId: payload.m })
     )
       return null;
-    return { provider: payload.p, modelId: payload.m };
+    return { provider: payload.p, modelId: payload.m, ...(payload.a ? { cue: payload.a } : {}) };
   } catch {
     return null;
   }

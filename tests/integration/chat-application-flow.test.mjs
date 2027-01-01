@@ -119,8 +119,10 @@ function fixture({
   finalizeGate = null,
   connectedToolGate = null,
   connectedCancellation = null,
+  voice = null,
 } = {}) {
-  const ownerId = acceptance?.plan.ownerId ?? "owner-a";
+  const ownerId =
+    acceptance?.plan.ownerId ?? (voice ? "123e4567-e89b-42d3-a456-426614174001" : "owner-a");
   const chatId = acceptance?.plan.chatId ?? "123e4567-e89b-42d3-a456-426614174000";
   const calls = [],
     hostedBodies = [],
@@ -139,6 +141,14 @@ function fixture({
   const encoder = new TextEncoder();
   const env = {
     KOVA_TEXT_PROVIDER: "openai",
+    ...(voice
+      ? {
+          KOVA_VOICE_HOSTED_MODELS_JSON: JSON.stringify([connectedModel]),
+          KOVA_VOICE_MODEL_PROOF_SECRET: "offline-voice-fixture-key-not-for-live-traffic",
+          KOVA_CHAT_SUMMARIES_ENABLED: "true",
+          CHAT_SUMMARY_WORKER_SECRET: "offline-fixture",
+        }
+      : {}),
     OPENAI_API_KEY: "fixture-key-only",
     KOVA_IP_HASH_SECRET: "fixture-hash-secret-not-live-0000000000",
     KOVA_AI_TIMEOUT_MS: "1000",
@@ -168,16 +178,22 @@ function fixture({
         };
         return query;
       },
-      from() {
+      from(table) {
         const q = {
           select: () => q,
           eq: () => q,
-          maybeSingle: async () => ({ data: null, error: null }),
+          abortSignal: () => q,
+          maybeSingle: () => q,
+          then: (yes, no) =>
+            Promise.resolve(voice?.read?.(table))
+              .then((data) => ({ data: data ?? null, error: null }))
+              .then(yes, no),
         };
         return q;
       },
     },
   };
+  if (voice) auth.supabaseUser = { from: auth.supabaseAdmin.from };
   const noop = async () => null;
   const fixture = {
     "@tanstack/react-router": { createFileRoute: () => (value) => value },
@@ -191,9 +207,9 @@ function fixture({
         calls.push("session");
         return denied ? Response.json({ error: "Authentication required" }, { status: 401 }) : auth;
       },
-      assertNotBanned: noop,
+      assertNotBanned: async () => voice?.ban ?? null,
       getCallerTier: async () => (connectedModel ? "pro" : "free"),
-      assertFeatureEnabled: noop,
+      assertFeatureEnabled: async () => voice?.maintenance ?? null,
       enforceQuota: noop,
     },
     "@/lib/account-identity.server.mjs": { readAccountIdentity: async () => null },
@@ -455,8 +471,13 @@ function fixture({
   const request = new Request("https://kova.test/api/chat", {
     method: "POST",
     signal: requestAbort.signal,
-    headers: { "Content-Type": "application/json", "Idempotency-Key": "fixture-message-123" },
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": "fixture-message-123",
+      ...(voice ? { "x-kova-assistant-message-id": "fixture-voice-reply" } : {}),
+    },
     body: JSON.stringify({
+      ...(voice ? { voice: true, memoryStartIndex: 0, user: { rememberAcross: true } } : {}),
       mode: hostedFreeMode ?? (connectedModel ? connectedMode : "instant"),
       ...(connectedModel ? { hostedModel: connectedModel } : {}),
       ...(hostedToolScenario && !automaticHostedTool ? { clientTool: "file_analysis" } : {}),
@@ -1267,3 +1288,76 @@ for (const tokenLimit of [0, 1]) {
     assert.equal(f.acquisitions.length, 0);
   });
 }
+
+test("voice overlaps policy and context reads but waits for all checks before generation", async () => {
+  const memory = Promise.withResolvers();
+  const reads = [];
+  const f = fixture({
+    connectedModel: "kova-argon-4.6",
+    prompt: "Why is the sky blue?",
+    voice: {
+      read(table) {
+        reads.push(table);
+        if (table === "chat_memories") return memory.promise;
+        return null;
+      },
+    },
+  });
+  const result = f.post();
+  // The memory activity can commit the SSE headers before the actual answer.
+  await waitFor(
+    () => reads.includes("chat_context_summaries"),
+    "summary waits on unrelated memory",
+  );
+  assert.ok(reads.includes("chat_memories"));
+  assert.deepEqual(f.calls, ["session"]);
+  memory.resolve({ id: "saved-memory", summary: "The fixture likes blue.", title: "memory" });
+  const response = await result;
+  const answer = await response.text();
+  assert.equal(response.status, 200, answer);
+  assert.match(answer, /"kind":"voice_segment"/);
+  assert.match(answer, /"kind":"voice_model_receipt"/);
+  assert.deepEqual(f.calls, ["session", "usage", "provider"]);
+  assert.match(f.hostedBodies[0].instructions, /The fixture likes blue/);
+  const stages = f.logs
+    .filter(([label]) => label === "[chat] preflight stage")
+    .map(([, event]) => event);
+  const index = (stage, state) => {
+    const matches = stages.filter((step) => step.stage === stage && step.state === state);
+    assert.equal(matches.length, 1, stage + " " + state);
+    return stages.indexOf(matches[0]);
+  };
+  for (const [group, next] of [
+    [["ban_check", "owner_lookup", "lockdown"], "plan_entitlement"],
+    [["plan_entitlement", "chat_feature"], "chat_quota"],
+    [["memory_context", "conversation_summary"], "usage_authorization"],
+  ]) {
+    const start = group.map((stage) => index(stage, "started"));
+    const end = group.map((stage) => index(stage, "completed"));
+    assert.ok(Math.max(...start) < Math.min(...end), group.join(" + "));
+    assert.ok(Math.max(...end) < index(next, "started"), next + " must wait");
+  }
+});
+
+test("voice ban and maintenance denials stop before quota, private chat context and generation", async () => {
+  for (const [key, status] of [
+    ["ban", 403],
+    ["maintenance", 503],
+  ]) {
+    const f = fixture({
+      connectedModel: "kova-argon-4.6",
+      voice: { [key]: Response.json({ error: "denied" }, { status }) },
+    });
+    const response = await f.post();
+    assert.equal(response.status, status);
+    assert.deepEqual(f.calls, ["session"]);
+    assert.equal(f.acquisitions.length, 0);
+    for (const [, entry] of f.logs) {
+      assert.ok(
+        !["chat_quota", "memory_context", "chat_workspace", "conversation_summary"].includes(
+          entry?.stage,
+        ),
+      );
+    }
+  }
+});

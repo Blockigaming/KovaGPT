@@ -30,3 +30,28 @@ test("guest sending needs no saved-history view and a new owner cannot inherit r
   unregister();
   assert.equal(canSendChatHistory("ready-owner"), false);
 });
+
+test("a send retries the failed local writer once and checks durable readiness", async () => {
+  const { waitForChatHistoryWriter } = await import("../../src/lib/chat-history-bridge.ts");
+  const before = globalThis.window;
+  globalThis.window = Object.assign(new EventTarget(), { setTimeout, setInterval });
+  const owner = "retry-owner";
+  let attempts = 0;
+  const view = {
+    ready: false,
+    writable: false,
+    async retryInitialization() {
+      if (++attempts === 2) view.ready = view.writable = true;
+    },
+  };
+  const unregister = registerChatHistoryView(owner, view);
+  try {
+    assert.equal(await waitForChatHistoryWriter(owner), false);
+    assert.equal(await waitForChatHistoryWriter(owner), true);
+    assert.equal(attempts, 2);
+  } finally {
+    unregister();
+    if (before === undefined) delete globalThis.window;
+    else globalThis.window = before;
+  }
+});

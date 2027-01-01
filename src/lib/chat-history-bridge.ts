@@ -3,6 +3,7 @@ export const CHAT_HISTORY_CHANGED_EVENT = "kova:chat-history-changed";
 export type ChatHistoryView = {
   ready: boolean;
   writable: boolean;
+  retryInitialization?: () => Promise<void>;
   dirty: boolean;
   active: Conversation[];
   archived: Conversation[];
@@ -26,7 +27,7 @@ export function chatHistoryIsBusy(ownerId: string) {
   return activity.get(ownerId)?.() ?? false;
 }
 
-export function waitForChatHistoryWriter(ownerId: string) {
+export function waitForChatHistoryWriter(ownerId: string, timeoutMs = 8000) {
   if (canSendChatHistory(ownerId)) return Promise.resolve(true);
   return new Promise<boolean>((resolve) => {
     const finish = (ready: boolean) => {
@@ -39,9 +40,26 @@ export function waitForChatHistoryWriter(ownerId: string) {
       if ((event as CustomEvent).detail?.ownerId === ownerId && canSendChatHistory(ownerId))
         finish(true);
     };
-    const request = () =>
-      window.dispatchEvent(new CustomEvent(CHAT_HISTORY_WRITER_REQUEST_EVENT, { detail: ownerId }));
-    const timeout = window.setTimeout(() => finish(false), 8000);
+    // The local writer can own the lock but have failed to open IndexedDB.
+    // Broadcasting to other tabs cannot recover that state.
+    let retried = false;
+    const request = () => {
+      const view = views.get(ownerId);
+      if (closed.has(ownerId)) return finish(false);
+      if (view?.retryInitialization && !retried) {
+        retried = true;
+        void view.retryInitialization().then(
+          () => finish(views.get(ownerId) === view && canSendChatHistory(ownerId)),
+          () => finish(false),
+        );
+        return;
+      }
+      if (!retried)
+        window.dispatchEvent(
+          new CustomEvent(CHAT_HISTORY_WRITER_REQUEST_EVENT, { detail: ownerId }),
+        );
+    };
+    const timeout = window.setTimeout(() => finish(false), timeoutMs);
     const retry = window.setInterval(request, 500);
     window.addEventListener(CHAT_HISTORY_CHANGED_EVENT, changed);
     request();

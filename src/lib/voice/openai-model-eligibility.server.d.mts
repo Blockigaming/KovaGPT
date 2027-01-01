@@ -39,13 +39,18 @@ export function issueVoiceSegmentReceipt(
     chatId: string;
     messageId: string;
     index: number;
+    cue?: string;
     text: string;
     provider: string;
     modelId: string;
   },
 ): string | null;
+export function issueSignedVoiceSegment(
+  policy: VoiceModelPolicy,
+  segment: Parameters<typeof issueVoiceSegmentReceipt>[1],
+): { receipt: string; contentSha256: string } | null;
 export function verifyVoiceSegmentReceipt(
   policy: VoiceModelPolicy,
   receipt: unknown,
   segment: { ownerId: string; chatId: string; messageId: string; index: number; text: string },
-): OpenAiVoiceModel | null;
+): (OpenAiVoiceModel & { cue?: string }) | null;

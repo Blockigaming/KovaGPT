@@ -5,7 +5,7 @@ const engine = process.env.KOVA_INTERFACE_ENGINE;
 if (engine && !["chromium", "firefox", "webkit"].includes(engine))
   throw new Error(`Unknown interface audit engine: ${engine}`);
 const scope = process.env.KOVA_INTERFACE_AUDIT_SCOPE ?? "workspace";
-if (!["workspace", "public"].includes(scope))
+if (!["workspace", "public", "voice"].includes(scope))
   throw new Error(`Unknown interface audit scope: ${scope}`);
 
 export default defineConfig({
@@ -17,14 +17,19 @@ export default defineConfig({
           "**/interface-fit/interactive-forms-ui.spec.ts",
           "**/e2e/sidebar-touch-selection.spec.ts",
         ]
-      : "**/interface-fit/interface-fit-audit.spec.ts",
+      : scope === "voice"
+        ? "**/e2e/voice-conversation.spec.ts"
+        : "**/interface-fit/interface-fit-audit.spec.ts",
   timeout: 60_000,
   // The full nine-size audit has 666 checks, including controlled loading and
   // retry scenarios. Allow slower CI engines to finish without relaxing any
   // individual test deadline or retrying failed assertions.
   globalTimeout: 1_500_000,
+  // Voice's timing assertions measure one real browser conversation, not three
+  // competing synthetic microphones and audio engines on the same runner.
+  // Keep every project and assertion, with zero retries and unchanged budgets.
   // Keep WebKit's long workspace run below its concurrent page-creation limit.
-  workers: engine === "webkit" && scope === "workspace" ? 2 : 3,
+  workers: scope === "voice" ? 1 : engine === "webkit" && scope === "workspace" ? 2 : 3,
   retries: 0,
   outputDir: `test-results/interface-fit/${scope}-${engine ?? "all"}/screenshots`,
   reporter: [

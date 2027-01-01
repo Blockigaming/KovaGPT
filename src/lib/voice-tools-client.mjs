@@ -52,7 +52,7 @@ export async function loadVoiceTools(ownerId, { signal, fetchImpl = fetch } = {}
     !body ||
     ["configured", "tts", "stt", "sts"].some((key) => typeof body[key] !== "boolean") ||
     !Array.isArray(body.voices) ||
-    body.voices.length > 32 ||
+    body.voices.length > 256 ||
     body.voices.some(
       (voice) =>
         !voice ||

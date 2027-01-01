@@ -280,10 +280,10 @@ export function ChatHistorySyncRuntime() {
       void tick();
     };
     window.addEventListener("online", online);
-    const visibility = () => {
+    const visibility = async () => {
       if (document.visibilityState !== "hidden") {
-        void readOnlyRefresh();
         online();
+        await readOnlyRefresh();
       }
     };
     document.addEventListener("visibilitychange", visibility);
@@ -292,8 +292,8 @@ export function ChatHistorySyncRuntime() {
       if (!ownerId || lifetime.signal.aborted) return;
       if (!lock) {
         event("other_tab");
-        await readOnlyRefresh();
-        if (lifetime.signal.aborted) return;
+        // Queue ownership before reading the cache. A slow read must never
+        // let the releasing writer requeue ahead of the requesting tab.
         // Wait for the current writer to release ownership. Never steal its
         // lock or make this tab writable before initialization completes.
         const waiting = navigator.locks.request(
@@ -302,27 +302,19 @@ export function ChatHistorySyncRuntime() {
           acquire,
         );
         if (document.hasFocus()) requestWriter();
+        void readOnlyRefresh();
         return waiting;
       }
       event("connecting");
       const writerLifetime = new AbortController();
       const writerSignal = AbortSignal.any([lifetime.signal, writerLifetime.signal]);
-      let saveStep = "prepare";
       controller = createChatHistoryController({
         ownerId,
         retireArchives: true,
+        backgroundRepair: true,
         signal: writerSignal,
-        loadDevice: async (id) => {
-          saveStep = "open";
-          const stored = await loadChatHistoryDevice(id);
-          saveStep = stored && !stored.cleared ? "restore" : "import";
-          return stored;
-        },
-        commitDevice: async (previous, next, options) => {
-          saveStep = "write";
-          await commitChatHistoryDevice(previous, next, options);
-          saveStep = "publish";
-        },
+        loadDevice: loadChatHistoryDevice,
+        commitDevice: commitChatHistoryDevice,
         getLegacy: () => legacy,
         transport: ({ method, epoch, cursor, body, signal }) =>
           requestWorkSync(
@@ -354,10 +346,11 @@ export function ChatHistorySyncRuntime() {
       let initializing = false;
       let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
       writerSignal.addEventListener("abort", () => clearTimeout(recoveryTimer), { once: true });
-      const initializeWriter = async () => {
+      const initializeWriter = async (singleAttempt = false) => {
         if (writerSignal.aborted || initializing) return;
         clearTimeout(recoveryTimer);
         initializing = true;
+        delete view.retryInitialization;
         try {
           // Safari can transiently reject IndexedDB initialization after navigation
           // or wake. Keep ownership and retry the same guarded initialization
@@ -365,13 +358,13 @@ export function ChatHistorySyncRuntime() {
           const retryDelays = [250, 750, 1500];
           for (let attempt = 0; !writerSignal.aborted; attempt++) {
             try {
-              saveStep = "prepare";
               await writer.initialize();
             } catch {
               if (writerSignal.aborted) return;
-              const delay = retryDelays[attempt];
+              const delay = singleAttempt ? undefined : retryDelays[attempt];
               if (delay === undefined) {
-                event("device_error", saveStep);
+                view.retryInitialization = () => initializeWriter(true);
+                event("device_error", writer.initializationStage);
                 // Manual retry preempts this timer. Keep the lock and never
                 // enable edits until the owner's snapshot is durable.
                 recoveryTimer = setTimeout(() => void initializeWriter(), 15000);
@@ -419,6 +412,7 @@ export function ChatHistorySyncRuntime() {
       clearTimeout(timer);
       clearTimeout(handoffTimer);
       handoffTimer = undefined;
+      delete view.retryInitialization;
       releaseWriter = undefined;
       view.writable = false;
       controller = null;
@@ -473,7 +467,22 @@ export function ChatHistorySyncStatus() {
     setBusy(false);
   }, [user?.id]);
   const working = busy || ["connecting", "saving_device", "syncing"].includes(state.phase);
-  if (!user || state.ownerId !== user.id) return null;
+  if (!user) return null;
+  if (
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("voiceTiming") === "1"
+  ) {
+    const phase = state.ownerId === user.id ? state.phase : "starting";
+    const reason: Record<string, string> = {
+      starting: "Starting account history…",
+      connecting: "Opening saved chats on this device…",
+      other_tab: "Another tab has the chat history lock.",
+      unavailable: "This browser could not open the chat history lock.",
+    };
+    if (reason[phase] && !state.recoveryPhase && !state.migration && !state.conflicts.length)
+      return <small role="status">{reason[phase]}</small>;
+  }
+  if (state.ownerId !== user.id) return null;
   const labels: Record<string, string> = {
     local: "Earlier chat history remains on this device",
     blocked: "Some chat changes could not sync. Check available storage and retry.",
@@ -490,7 +499,8 @@ export function ChatHistorySyncStatus() {
     device_error:
       ((
         {
-          open: "Could not open chat storage on this device.",
+          read: "Could not open chat storage on this device.",
+          archives: "Could not restore archived chats on this device.",
           restore: "Could not verify a saved chat on this device.",
           import: "Could not import earlier chats from this device.",
           write: "Could not write chat history to this device.",
@@ -578,6 +588,13 @@ export function ChatHistorySyncStatus() {
       <p role="status" aria-live="polite" className="font-medium text-foreground/80">
         {labels[labelPhase] ?? "Chat sync is pending"}
       </p>
+      {labelPhase === "device_error" &&
+        state.error &&
+        ["read", "restore", "import", "archives", "write", "publish"].includes(state.error) &&
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("voiceTiming") === "1" && (
+          <small>Chat history stopped at {state.error}</small>
+        )}
       {state.migration > 0 && (
         <div className="mt-2 space-y-2">
           <p>
