@@ -199,6 +199,23 @@
   display: grid;
   gap: 4px;
 }
+/* Tablet Safari can center the picker on the last interaction. Keep the
+   button centered on its visible content, with the rest of its grid row
+   still accepting taps. The actual file input remains under Attach. */
+@media (min-width: 768px) and (any-pointer: coarse) {
+  .kova-composer-full-menu .kova-composer-quick-menu {
+    position: relative;
+  }
+  .kova-composer-quick-menu > .kova-composer-upload:first-child {
+    width: fit-content;
+  }
+  .kova-composer-quick-menu > .kova-composer-upload:first-child::before {
+    content: "";
+    position: absolute;
+    grid-area: 1 / 1 / 2 / 2;
+    inset: 0;
+  }
+}
 .kova-composer-menu-group > summary {
   list-style: none;
   cursor: pointer;
@@ -322,6 +339,30 @@
   border: 0;
   border-radius: 18px;
   background: var(--popover);
+}
+
+/* Reserve the row’s height so the plus stays still when the menu replaces it. */
+.spec400-chat-input > .kova-composer-tray[inert] {
+  visibility: hidden;
+  background: transparent;
+  pointer-events: none;
+}
+.spec400-composer-tools:has(> .kova-file-picker-anchor) {
+  position: relative;
+  justify-self: start;
+}
+.spec400-composer-tools > input.kova-file-picker-anchor {
+  position: absolute;
+  inset: 100% auto auto calc(50% - 0.5px);
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 [data-slot="popover-content"].kova-composer-full-menu {

@@ -12,6 +12,8 @@ import {
   firstLinkPreviewUrl,
   isOnlyLink,
   normalizeLinkPreviewUrl,
+  productPageUrl,
+  productImageUrl,
   readPageLinkMetadata,
   siteNameForLink,
 } from "../../src/lib/link-preview.mjs";
@@ -216,4 +218,82 @@ test("editing a draft with several collapsed links changes only the selected URL
   assert.equal(canonicalComposerOffset(display, edit.start), links[1].start);
   assert.equal(canonicalComposerOffset(display, edit.end), links[1].end);
   assert.equal(edit.text, "");
+});
+
+test("automatic product previews forward only canonical catalog identifiers", () => {
+  const url = "https://www.amazon.com/Headphones/dp/B012345678/ref=foo?tag=private#details";
+  assert.equal(productPageUrl(url), "https://www.amazon.com/dp/B012345678");
+  assert.equal(
+    productPageUrl("https://amazon.co.uk/gp/product/B012345678/"),
+    "https://www.amazon.co.uk/dp/B012345678",
+  );
+  assert.equal(
+    productPageUrl("https://www.apple.com/airpods-max/"),
+    "https://www.apple.com/airpods-max/",
+  );
+  assert.equal(
+    productPageUrl("https://www.walmart.com/ip/item/157117123"),
+    "https://www.walmart.com/ip/157117123",
+  );
+  assert.equal(
+    productPageUrl("https://target.com/p/test/-/A-12345678"),
+    "https://www.target.com/p/-/A-12345678",
+  );
+  for (const invalid of [
+    "http://amazon.com/dp/B012345678",
+    "https://amazon.com.bad.org/dp/B012345678",
+    "https://amazon.com/cart",
+    "https://user@amazon.com/dp/B012345678",
+    "https://www.apple.com/private",
+    "https://example.org/dp/B012345678",
+    "https://www.amazon.com/dp/B0123456789",
+  ])
+    assert.equal(productPageUrl(invalid), null);
+  for (const image of [
+    "http://m.media-amazon.com/item.jpg",
+    "https://m.media-amazon.com.bad.org/1.jpg",
+    "https://127.0.0.1/p",
+    "https://bad@m.media-amazon.com/item.jpg",
+    "data:image/svg+xml,test",
+  ])
+    assert.equal(productImageUrl('<meta content="' + image + '" property="og:image">', url), null);
+});
+
+test("product previews use vetted raster bytes and keep a link when a thumbnail is unavailable", async () => {
+  const product = "https://www.amazon.com/dp/B012345678";
+  const image = "https://m.media-amazon.com/images/I/photo.jpg";
+  const page = {
+    status: 200,
+    headers: { "content-type": "text/html" },
+    bodyBase64: Buffer.from(
+      '<meta property="og:image" content="' + image + '"><title>Headphones</title>',
+    ).toString("base64"),
+  };
+  const good = {
+    status: 200,
+    headers: { "content-type": "image/jpeg" },
+    bodyBase64: Buffer.from([255, 216, 255, 224, 0, 1]).toString("base64"),
+  };
+  for (const response of [
+    good,
+    { ...good, status: 302, headers: { location: "https://example.org/redirect" } },
+    { ...good, headers: { "content-type": "image/svg+xml" } },
+    { ...good, bodyBase64: Buffer.from("<svg/>").toString("base64") },
+    { ...good, bodyBase64: "A".repeat(524289) },
+    null,
+  ]) {
+    const calls = [];
+    const result = await resolveLinkPreview(product, undefined, async (input) => {
+      calls.push(input.url);
+      if (input.url === product) return page;
+      if (!response) throw new Error("offline");
+      return response;
+    });
+    assert.deepEqual(calls, [product, image]);
+    assert.equal(result.title, "Headphones");
+    assert.equal(
+      result.thumbnail,
+      response === good ? "data:image/jpeg;base64," + good.bodyBase64 : undefined,
+    );
+  }
 });

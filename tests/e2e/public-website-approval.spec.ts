@@ -127,6 +127,8 @@ test("every information route and footer destination resolves with meaningful co
   page,
   request,
 }, testInfo) => {
+  // Check the full inventory sequentially under parallel CI load.
+  test.setTimeout(120_000);
   const evidence = evidenceDirectory(testInfo.project.name);
   const results: { path: string; status: number; title?: string }[] = [];
   const extras = [

@@ -48,7 +48,8 @@ test("sidebar chat pin is one accessible hover control and the menu floats outsi
     styles,
     /\.kova-sidebar \.kova-chat-row:hover \.kova-chat-quick-pin,\s*\.kova-sidebar \.kova-chat-quick-pin:focus-visible/,
   );
-  assert.match(sidebar, /side={mobileViewport \? "bottom" : "right"}/);
+  assert.match(sidebar, /side={mobileViewport \? \(heldMenu \? "bottom" : "top"\) : "right"}/);
+  assert.match(sidebar, /sideOffset={heldMenu \? 10 : 3}/);
   assert.match(sidebar, /align={mobileViewport \? "end" : "center"}/);
   assert.match(sidebar, /data-sidebar-menu-placement="floating"/);
   assert.match(shared, /<DropdownMenuPrimitive\.Portal>/);

@@ -5,6 +5,17 @@ import { coreFixture } from "../e2e/core-app-fixture";
 import { revealSidebar, usesSidebarDrawer } from "../e2e/current-ui";
 import { waitForKovaHydration } from "../e2e/hydration";
 
+async function readyComposer(page: Page) {
+  // Hydration may finish while the account dialog still makes the editor inert.
+  // Firefox can then target the textarea but discard the first keyboard event.
+  await expect(
+    page.locator('dialog[data-kova-auth-pending], dialog[aria-label="Checking account"][open]'),
+  ).toHaveCount(0);
+  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  await expect(input).toBeEditable();
+  return input;
+}
+
 async function expectReachable(control: Locator, top: number, bottom: number) {
   await expect(control).toBeVisible();
   await expect(async () => {
@@ -115,7 +126,7 @@ test("a transient history storage failure recovers without reloading or losing t
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
-  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  const input = await readyComposer(page);
   const draft = "Keep this draft across a browser storage retry.";
   const retry = page.getByRole("button", { name: "Retry chat sync", exact: true });
   await expect(retry).toBeEnabled();
@@ -158,7 +169,7 @@ test("a transient history storage failure recovers automatically without a retry
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
-  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  const input = await readyComposer(page);
   const draft = "Keep this draft across a browser storage retry.";
   const retry = page.getByRole("button", { name: "Retry chat sync", exact: true });
   await input.fill(draft);
@@ -211,7 +222,7 @@ test("crossing the phone and tablet boundaries preserves the draft and model men
   await coreFixture(page, "dark", "plus");
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await waitForKovaHydration(page);
-  const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+  const input = await readyComposer(page);
   const draft = "Keep this draft across breakpoints.\nAnd keep the second line.";
   await input.fill(draft);
   for (const width of [767, 768, 1023, 1024, 390]) {
@@ -287,7 +298,7 @@ for (const theme of ["light", "dark"] as const) {
       }
     }, safe);
     const shell = page.locator('.kova-assistant[data-ui="modern"]');
-    const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+    const input = await readyComposer(page);
     const send = page.getByRole("button", { name: "Send message", exact: true });
     const open = page.getByRole("button", { name: "Open menu", exact: true });
     const draft = "The same draft should survive browser controls and text size changes.";
@@ -365,7 +376,7 @@ for (const theme of ["light", "dark"] as const) {
         root.style.setProperty("--safe-right", portrait ? "0px" : "47px");
         root.style.setProperty("--safe-bottom", portrait ? "34px" : "21px");
       }, viewport.height > viewport.width);
-      const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+      const input = await readyComposer(page);
       const draft = Array.from(
         { length: 24 },
         (_, i) => `Line ${i + 1}: preserve this mobile draft.`,
@@ -453,7 +464,7 @@ for (const theme of ["light", "dark"] as const) {
     await fixture(page, theme, true, false, "plus");
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
-    const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+    const input = await readyComposer(page);
     const draft = "An unsent draft that must survive rotation.\n".repeat(8);
     await input.fill(draft);
     await expect(input).toHaveValue(draft);

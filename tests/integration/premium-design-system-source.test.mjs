@@ -57,11 +57,22 @@ test("shell removes decorative effects and keeps navigation neutral and reachabl
   assert.match(shell, /addEventListener\("kova-open-settings", handleOpenSettings\)/);
 });
 
-test("selected account navigation is visible while healthy sync stays visually quiet", () => {
+test("selected navigation stays visible and the open chat menu suppresses row highlights", () => {
   assert.match(
     sidebarStyles,
-    /\.kova-sidebar \.kova-nav-row:is\(\[aria-current="page"\], \.is-active\),\s*\.kova-sidebar \.kova-chat-row\.is-active\s*\{\s*background: var\(--sidebar-active\)/,
+    /\.kova-sidebar \.kova-nav-row:is\(\[aria-current="page"\], \.is-active\),\s*\.kova-sidebar:not\(:has\(\.kova-chat-options\[data-state="open"\]\)\) \.kova-chat-row\.is-active\s*\{\s*background: var\(--sidebar-active\)/,
   );
+  assert.match(
+    sidebarStyles,
+    /\.kova-sidebar:not\(:has\(\.kova-chat-options\[data-state="open"\]\)\) \.kova-chat-row:hover\s*\{\s*background: var\(--sidebar-active\)/,
+  );
+  assert.doesNotMatch(
+    sidebarStyles,
+    /\.kova-sidebar \.kova-chat-row(?:\.is-active|:hover)\s*\{[^}]*background: var\(--sidebar-active\)/,
+  );
+});
+
+test("healthy sync stays visually quiet", () => {
   assert.match(historySync, /const visible =\s*state\.migration > 0 \|\|/);
   assert.match(historySync, /if \(!visible\) return null/);
   assert.match(historySync, /rounded-2xl border border-border\/70 bg-card/);
