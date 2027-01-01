@@ -327,95 +327,99 @@ export function ConnectedAccountManager({
         <p role="status">Connection setup is incomplete in this deployment.</p>
       )}
       <div className="flex flex-wrap gap-2 mt-3">
-        {usesApiKey ? (
-          configured && (
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void linkApiKey(event.currentTarget);
-              }}
-            >
-              {KEY_CONNECTION_FIELDS[id]?.map(({ field, label, secret, optional }) => (
-                <label key={field} className="kova-connection-field">
-                  {label}
+        {usesApiKey
+          ? configured && (
+              <form
+                className="flex flex-wrap items-end gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void linkApiKey(event.currentTarget);
+                }}
+              >
+                {KEY_CONNECTION_FIELDS[id]?.map(({ field, label, secret, optional }) => (
+                  <label key={field} className="kova-connection-field">
+                    {label}
+                    <Input
+                      data-credential-field={field}
+                      type={secret ? "password" : "text"}
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      required={!optional}
+                      maxLength={secret ? 512 : 200}
+                      disabled={busy || loading || error}
+                    />
+                  </label>
+                ))}
+                {id === "mixpanel" && (
+                  <label className="kova-connection-field flex flex-col">
+                    Data region
+                    <select
+                      className="h-9 rounded-lg border border-input bg-background px-2"
+                      data-credential-field="region"
+                      required
+                      defaultValue=""
+                      disabled={busy || loading || error}
+                    >
+                      <option value="" disabled>
+                        Choose a region
+                      </option>
+                      <option value="us">United States</option>
+                      <option value="eu">European Union</option>
+                      <option value="in">India</option>
+                    </select>
+                  </label>
+                )}
+                {id === "webull" && (
+                  <label className="kova-connection-field flex flex-col">
+                    OpenAPI environment
+                    <select
+                      className="h-9 rounded-lg border border-input bg-background px-2"
+                      data-credential-field="environment"
+                      required
+                      defaultValue=""
+                      disabled={busy || loading || error}
+                    >
+                      <option value="" disabled>
+                        Choose an environment
+                      </option>
+                      <option value="production">Production</option>
+                      <option value="sandbox">Sandbox</option>
+                    </select>
+                  </label>
+                )}
+                <label className="kova-connection-field">
+                  {KEY_CREDENTIAL_LABELS[id] ?? `${flow.label} API key`}
                   <Input
-                    data-credential-field={field}
-                    type={secret ? "password" : "text"}
+                    ref={keyInput}
+                    type="password"
                     autoComplete="off"
                     autoCapitalize="none"
                     spellCheck={false}
-                    required={!optional}
-                    maxLength={secret ? 512 : 200}
+                    required
+                    maxLength={512}
                     disabled={busy || loading || error}
                   />
                 </label>
-              ))}
-              {id === "mixpanel" && (
-                <label className="kova-connection-field flex flex-col">
-                  Data region
-                  <select
-                    className="h-9 rounded-lg border border-input bg-background px-2"
-                    data-credential-field="region"
-                    required
-                    defaultValue=""
-                    disabled={busy || loading || error}
-                  >
-                    <option value="" disabled>
-                      Choose a region
-                    </option>
-                    <option value="us">United States</option>
-                    <option value="eu">European Union</option>
-                    <option value="in">India</option>
-                  </select>
-                </label>
-              )}
-              {id === "webull" && (
-                <label className="kova-connection-field flex flex-col">
-                  OpenAPI environment
-                  <select
-                    className="h-9 rounded-lg border border-input bg-background px-2"
-                    data-credential-field="environment"
-                    required
-                    defaultValue=""
-                    disabled={busy || loading || error}
-                  >
-                    <option value="" disabled>
-                      Choose an environment
-                    </option>
-                    <option value="production">Production</option>
-                    <option value="sandbox">Sandbox</option>
-                  </select>
-                </label>
-              )}
-              <label className="kova-connection-field">
-                {KEY_CREDENTIAL_LABELS[id] ?? `${flow.label} API key`}
-                <Input
-                  ref={keyInput}
-                  type="password"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  required
-                  maxLength={512}
-                  disabled={busy || loading || error}
-                />
-              </label>
-              <Button type="submit" disabled={busy || loading || error}>
-                {busy ? "Working…" : accounts.length ? "Save credentials" : `Connect ${flow.label}`}
+                <Button type="submit" disabled={busy || loading || error}>
+                  {busy
+                    ? "Working…"
+                    : accounts.length
+                      ? "Save credentials"
+                      : `Connect ${flow.label}`}
+                </Button>
+              </form>
+            )
+          : configured && (
+              <Button
+                onClick={() => {
+                  void start();
+                }}
+                disabled={!configured || loading || error || busy}
+              >
+                {busy ? "Working…" : accounts.length ? "Connect or update permissions" : "Connect"}
               </Button>
-            </form>
-          )
-        ) : (
-          <Button
-            onClick={() => {
-              void start();
-            }}
-            disabled={!configured || loading || error || busy}
-          >
-            {busy ? "Working…" : accounts.length ? "Connect or update permissions" : "Connect"}
-          </Button>
-        )}
+            )}
         <Button
           variant="outline"
           onClick={() => {

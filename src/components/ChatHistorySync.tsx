@@ -145,10 +145,21 @@ export function ChatHistorySyncRuntime() {
           principal: ownerId,
           run: async () => {
             signal.throwIfAborted();
+            const messageId = conversation.messages.at(-1)?.id;
+            const notify = (status: string) =>
+              window.dispatchEvent(
+                new CustomEvent("kova:memory-progress", {
+                  detail: { ownerId, chatId: id, messageId, status },
+                }),
+              );
             const result = await writeMemoryForPrincipal(conversation, ownerId, {
               automaticMemory: true,
               contextSummaries: false,
               signal,
+              onNotes: notify,
+            }).catch((error) => {
+              notify(signal.aborted ? "canceled" : "failed");
+              throw error;
             });
             if (result.memoryUpdated) summarized.set(id, revision);
           },
@@ -300,12 +311,22 @@ export function ChatHistorySyncRuntime() {
       event("connecting");
       const writerLifetime = new AbortController();
       const writerSignal = AbortSignal.any([lifetime.signal, writerLifetime.signal]);
+      let saveStep = "prepare";
       controller = createChatHistoryController({
         ownerId,
         retireArchives: true,
         signal: writerSignal,
-        loadDevice: loadChatHistoryDevice,
-        commitDevice: commitChatHistoryDevice,
+        loadDevice: async (id) => {
+          saveStep = "open";
+          const stored = await loadChatHistoryDevice(id);
+          saveStep = stored && !stored.cleared ? "restore" : "import";
+          return stored;
+        },
+        commitDevice: async (previous, next, options) => {
+          saveStep = "write";
+          await commitChatHistoryDevice(previous, next, options);
+          saveStep = "publish";
+        },
         getLegacy: () => legacy,
         transport: ({ method, epoch, cursor, body, signal }) =>
           requestWorkSync(
@@ -345,10 +366,14 @@ export function ChatHistorySyncRuntime() {
           const retryDelays = [250, 750, 1500, 3000, 5000, 10000];
           for (let attempt = 0; !writerSignal.aborted; attempt++) {
             try {
+              saveStep = "prepare";
               await writer.initialize();
             } catch {
               if (writerSignal.aborted) return;
-              event(attempt >= 7 ? "device_recovery_delayed" : "recovering_device");
+              event(
+                attempt >= 7 ? "device_recovery_delayed" : "recovering_device",
+                attempt >= 7 ? saveStep : null,
+              );
               const delay = retryDelays[Math.min(attempt, retryDelays.length - 1)];
               await new Promise<void>((resolve) => {
                 const finish = () => {
@@ -460,7 +485,18 @@ export function ChatHistorySyncStatus() {
       "Your session needs verification before chat sync can resume. Sign in again, then retry.",
     rate_limited: "Sync is busy. Your chats are saved here and will retry shortly.",
     offline: "Chats are saved on this device. Reconnecting to your account…",
-    device_error: "Saving is paused. Keep this page open to preserve unsaved changes.",
+    device_error:
+      ((
+        {
+          open: "Could not open chat storage on this device.",
+          restore: "Could not verify a saved chat on this device.",
+          import: "Could not import earlier chats from this device.",
+          write: "Could not write chat history to this device.",
+          publish: "Chat history was saved but could not be displayed.",
+          prepare: "Could not start chat history on this device.",
+        } as Record<string, string>
+      )[state.error ?? ""] ?? "Chat history could not be saved on this device.") +
+      " Keep this page open and export important drafts.",
     device_recovery_delayed: "Saving is paused. Reconnecting automatically; keep this page open.",
     unavailable: "Account chat sync is unavailable in this browser.",
     cleared: "Device history was cleared. Reload to resume account sync.",

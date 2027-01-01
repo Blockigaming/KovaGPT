@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { afterFirstPaint } from "@/lib/after-first-paint.mjs";
 import { useUser } from "@/components/auth/ClerkSafe";
 import { useLocation } from "@tanstack/react-router";
 import { platformEvents } from "@/platform/events";
@@ -20,6 +21,8 @@ const DeveloperConsole = import.meta.env.DEV
 
 export function PlatformRuntime() {
   const location = useLocation();
+  const [secondaryReady, setSecondaryReady] = useState(false);
+  useEffect(() => afterFirstPaint(window, () => setSecondaryReady(true)), []);
   const { isLoaded, user } = useUser();
   const analyticsOwner = isLoaded ? user?.id : undefined;
   useEffect(watchInstallPrompt, []);
@@ -64,7 +67,7 @@ export function PlatformRuntime() {
       </Suspense>
       <Suspense fallback={null}>
         <WorkSyncRuntime />
-        <PwaRuntime />
+        {secondaryReady ? <PwaRuntime /> : null}
       </Suspense>
       {DeveloperConsole ? (
         <Suspense fallback={null}>
