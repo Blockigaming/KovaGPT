@@ -1,3 +1,14 @@
+/** Do not serve web ads inside the iOS or CarPlay app until native privacy
+ * and tracking behavior has been accepted. This is an app-surface policy,
+ * not an authorization or device-identity check. Regular Safari is unaffected. */
+export function isIOSNativeAdvertisingSurface({ platform, userAgent } = {}) {
+  return (
+    platform === "ios" ||
+    (typeof userAgent === "string" &&
+      /(?:^|\s)KovaGPTNative\/(?:iOS|CarPlay)(?:\s|$)/.test(userAgent))
+  );
+}
+
 export function canDisplayResponseAd({
   tier,
   status,

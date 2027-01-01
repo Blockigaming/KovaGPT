@@ -84,7 +84,9 @@ function PrivacyPage() {
               </li>
               <li>
                 <strong>Billing information:</strong> subscription status and payment-provider
-                customer references. KovaGPT does not directly store your full payment-card number.
+                customer references and, for Apple purchases when offered, transaction and product
+                identifiers and an account-binding token. KovaGPT does not directly store your full
+                payment-card number.
               </li>
               <li>
                 <strong>Technical and security data:</strong> request metadata, usage counters,
@@ -198,6 +200,13 @@ function PrivacyPage() {
               Stripe processes customer checkout and billing. Stripe's terms and privacy practices
               apply to the information collected in its checkout and customer portal. KovaGPT
               receives the customer and subscription information needed to recognize paid access.
+            </p>
+            <p>
+              If Apple in-app subscriptions are offered in KovaGPT, Apple processes the purchase and
+              controls renewal, cancellation, and refunds for that purchase. KovaGPT receives Apple
+              transaction and product identifiers, subscription status and expiry, and an
+              account-binding token to verify access and prevent purchase misattribution. Apple's
+              own privacy practices apply to its payment services.
             </p>
           </section>
 

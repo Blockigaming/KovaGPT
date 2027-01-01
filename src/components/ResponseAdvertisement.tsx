@@ -1,7 +1,8 @@
 import { useTier } from "@/hooks/useTier";
-import { hasAdSenseConsent } from "@/lib/adsense-policy.mjs";
+import { hasAdSenseConsent, isIOSNativeAdvertisingSurface } from "@/lib/adsense-policy.mjs";
 import { useEffect, useRef, useState } from "react";
 import { getAdSenseConfiguration } from "@/lib/adsense.functions";
+import { nativeKovaPlatform } from "@/lib/kova-native";
 
 type Consent = {
   eventStatus?: string;
@@ -52,6 +53,17 @@ function loadAdScript() {
 /** A separate presentation surface: never modifies prompts, response text, or exports. */
 export function ResponseAdvertisement() {
   const { tier, status } = useTier();
+  // Fail closed during SSR and hydration. Native iOS must never load the web
+  // CMP or AdSense tag before native privacy/ATT acceptance.
+  const [adSurfaceAllowed, setAdSurfaceAllowed] = useState(false);
+  useEffect(() => {
+    setAdSurfaceAllowed(
+      !isIOSNativeAdvertisingSurface({
+        platform: nativeKovaPlatform(),
+        userAgent: navigator.userAgent,
+      }),
+    );
+  }, []);
   const [consented, setConsented] = useState(false);
   const [consentReady, setConsentReady] = useState(false);
   const [gdprApplies, setGdprApplies] = useState(true);
@@ -62,7 +74,7 @@ export function ResponseAdvertisement() {
   const privacyBlocked =
     typeof navigator !== "undefined" &&
     (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
-  const eligible = tier === "free" && status === "ready" && !privacyBlocked;
+  const eligible = adSurfaceAllowed && tier === "free" && status === "ready" && !privacyBlocked;
   useEffect(() => {
     if (!eligible) return;
     let active = true;

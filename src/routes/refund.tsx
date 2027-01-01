@@ -70,8 +70,11 @@ function RefundPage() {
               and a description of the issue.
             </p>
             <p>
-              KovaGPT reserves the right to deny refund requests if the paid features were used, if
-              the request appears abusive, or if the request does not meet our refund standards.
+              For Stripe-billed purchases, KovaGPT reserves the right to deny refund requests if the
+              paid features were used, if the request appears abusive, or if the request does not
+              meet our refund standards. For purchases billed by Apple when offered, request a
+              refund through <a href="https://reportaproblem.apple.com/">Apple's refund service</a>;
+              eligibility is determined by Apple, subject to applicable law.
             </p>
 
             <p>
@@ -94,6 +97,14 @@ function RefundPage() {
               future renewals, but your current plan may remain active until the end of the billing
               period. If you need help canceling, contact{" "}
               <a href="mailto:support@kovagpt.com">support@kovagpt.com</a>.
+            </p>
+            <p>
+              If your subscription was purchased through Apple, cancel renewal in
+              <a href="https://apps.apple.com/account/subscriptions/">
+                {" "}
+                Apple subscription settings
+              </a>
+              . Deleting your KovaGPT account does not cancel an Apple subscription.
             </p>
           </section>
         </LegalDoc>

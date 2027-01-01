@@ -84,10 +84,11 @@ test("Refund uses the explicit legal article while retaining policy text and des
     "KovaGPT subscriptions help provide access to AI tools, usage limits, image generation, file uploads, and other premium features.",
     "Subscriptions can be canceled from your account settings. Canceling a subscription stops future renewals but does not automatically refund past payments.",
     "Refunds may be reviewed on a case-by-case basis. If you believe you were charged by mistake, had a billing issue, or could not access paid features after payment, contact support@kovagpt.com with your account email and a description of the issue.",
-    "KovaGPT reserves the right to deny refund requests if the paid features were used, if the request appears abusive, or if the request does not meet our refund standards.",
+    "For Stripe-billed purchases, KovaGPT reserves the right to deny refund requests if the paid features were used, if the request appears abusive, or if the request does not meet our refund standards. For purchases billed by Apple when offered, request a refund through Apple's refund service; eligibility is determined by Apple, subject to applicable law.",
     "Nothing in this policy limits a refund or other consumer right that applies under law. Do not send a full payment-card number, password or security code when requesting billing support.",
     "Paid subscriptions are processed through a secure payment provider. KovaGPT does not directly store your full credit card number.",
     "You can cancel your KovaGPT subscription from your account settings. Canceling stops future renewals, but your current plan may remain active until the end of the billing period. If you need help canceling, contact support@kovagpt.com.",
+    "If your subscription was purchased through Apple, cancel renewal in Apple subscription settings. Deleting your KovaGPT account does not cancel an Apple subscription.",
   ]);
   assert.equal(f.find("legal-hero").props.title, "Refund Policy");
   assert.deepEqual(
@@ -97,8 +98,18 @@ test("Refund uses the explicit legal article while retaining policy text and des
       .map(text),
     ["Refund requests", "Payments", "Cancel Subscription"],
   );
-  for (const anchor of f.nodes().filter((node) => node.type === "a"))
-    assert.equal(anchor.props.href, "mailto:support@kovagpt.com");
+  assert.deepEqual(
+    f
+      .nodes()
+      .filter((node) => node.type === "a")
+      .map((node) => node.props.href),
+    [
+      "mailto:support@kovagpt.com",
+      "https://reportaproblem.apple.com/",
+      "mailto:support@kovagpt.com",
+      "https://apps.apple.com/account/subscriptions/",
+    ],
+  );
   assert.deepEqual(
     f
       .nodes()
@@ -106,4 +117,26 @@ test("Refund uses the explicit legal article while retaining policy text and des
       .map((node) => node.props.to),
     ["/", "/privacy", "/terms"],
   );
+});
+
+test("account deletion warns before confirmation and never claims Apple renewals were canceled", () => {
+  const confirmation = settings.slice(
+    settings.indexOf('"Schedule account deletion?"'),
+    settings.indexOf('aria-label="Type DELETE to confirm"'),
+  );
+  assert.match(
+    confirmation,
+    /even final account deletion does not cancel your\s+Apple subscription/,
+  );
+  assert.match(confirmation, /https:\/\/apps\.apple\.com\/account\/subscriptions\//);
+  assert.match(
+    settings,
+    /Account deletion completed\. Stripe subscriptions were canceled\. If you subscribed through Apple, cancel renewal separately/,
+  );
+  assert.doesNotMatch(settings, /Account deletion completed\. Active subscriptions were canceled/);
+  const privacy = readFileSync("src/routes/privacy.tsx", "utf8");
+  const terms = readFileSync("src/routes/terms.tsx", "utf8");
+  assert.match(privacy, /If Apple in-app subscriptions are offered/);
+  assert.match(privacy, /Apple\s+transaction and product identifiers/);
+  assert.match(terms, /Deleting a KovaGPT account does not cancel an Apple subscription/);
 });
