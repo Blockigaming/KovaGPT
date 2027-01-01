@@ -99,10 +99,10 @@ export function createWebAudioSegmentSink({
   const LEAD_MAX_BYTES = 14400; // 300 ms
   const LEAD_PAD_BYTES = 960; // 20 ms kept before the first word
 
+  const samples = onLevel ? new Float32Array(output.fftSize) : null;
   const sample = () => {
     if (disposed) return;
-    if (onLevel) {
-      const samples = new Float32Array(output.fftSize);
+    if (samples) {
       output.getFloatTimeDomainData(samples);
       let energy = 0;
       for (const value of samples) energy += value * value;

@@ -2143,8 +2143,9 @@ test("a slow long task can play an acknowledgment and signed reply while its own
 
 test("a greeting gets the answer itself with no waiting clip", async () => {
   let fireAck;
+  const progress = [];
   const f = fixture(
-    { mode: "voice", autoStartVoice: true },
+    { mode: "voice", autoStartVoice: true, onVoicePlaybackProgress: (v) => progress.push(v) },
     {
       async listenForVoiceTurn({ onListening }) {
         onListening();
@@ -2188,6 +2189,14 @@ test("a greeting gets the answer itself with no waiting clip", async () => {
     );
     await f.flush();
     assert.equal(f.playbackSinks[0].writes.length, 1, "the first sound is the answer");
+    const { onProgress } = f.playbackSinks[0].options;
+    const before = progress.length;
+    for (const elapsed of [0, 0.01, 0.05, 0.1, 0.3, 0.31, 0.5]) onProgress(elapsed, 2.8);
+    assert.deepEqual(
+      progress.slice(before).map((fraction) => Math.ceil(fraction * 7)),
+      [1, 2],
+      "only a new visible word should rerender the transcript",
+    );
     submission.resolve(savedVoiceReply({ content: "Hi, how can I help you today?" }));
     await f.flush();
     await f.update({ isStreaming: false });

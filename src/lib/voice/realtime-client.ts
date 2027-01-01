@@ -311,19 +311,17 @@ export async function listenForVoiceTurn({
         if (!microphone.enabled) return;
         const pcm = new Int16Array(data);
         let energy = 0;
-        let block = 0;
         let lastLoudEnd = -1;
-        for (let i = 0; i < pcm.length; i++) {
-          const power = (pcm[i] / 32768) ** 2;
-          energy += power;
-          block += power;
-          // 10 ms blocks at 16 kHz; the end of the last loud one is when speech stopped.
-          if ((i + 1) % 160 === 0 || i === pcm.length - 1) {
-            if (Math.sqrt(block / ((i % 160) + 1)) >= SPEECH_LEVEL) lastLoudEnd = i + 1;
-            block = 0;
-          }
+        // Preserve the 10 ms speech boundary. Accumulate exact integer
+        // squares and normalize once instead of dividing on every sample.
+        for (let start = 0; start < pcm.length; start += 160) {
+          const end = Math.min(start + 160, pcm.length);
+          let block = 0;
+          for (let i = start; i < end; i++) block += pcm[i] * pcm[i];
+          if (Math.sqrt(block / (end - start)) / 32768 >= SPEECH_LEVEL) lastLoudEnd = end;
+          energy += block;
         }
-        const level = Math.sqrt(energy / pcm.length);
+        const level = Math.sqrt(energy / pcm.length) / 32768;
         // A chunk arrives when it ends, so count back from arrival to the
         // last loud block; timing from arrival would flatter every answer.
         if (lastLoudEnd >= 0)
@@ -445,11 +443,16 @@ export async function listenForVoiceTurn({
                       queuedBytes -= data.byteLength;
                       if (!microphone.enabled) continue;
                       try {
-                        const bytes = new Uint8Array(data);
+                        const bytes = new Uint8Array(data) as Uint8Array & {
+                          toBase64?: () => string;
+                        };
+                        // Native encoding avoids spreading each PCM frame into
+                        // 1,280 arguments and allocating an extra binary string.
+                        const encoded = bytes.toBase64?.() ?? btoa(String.fromCharCode(...bytes));
                         connection.send(
                           JSON.stringify({
                             message_type: "input_audio_chunk",
-                            audio_base_64: btoa(String.fromCharCode(...bytes)),
+                            audio_base_64: encoded,
                             sample_rate: 16000,
                           }),
                         );

@@ -61,6 +61,17 @@ import {
 // In-memory only: no text, audio or identifiers. Read it from the console with
 // window.__kovaVoiceLatency.summary() to get p50/p95 on a real device.
 const ackCache = createAckCache({ useManifest: true });
+let openingRulesReady = false;
+// The first pass through the local text rules can compile dozens of regular
+// expressions. Do that once while the mic is active and the browser is idle.
+// This literal never enters a conversation or touches a provider or storage.
+function warmOpeningRules() {
+  if (openingRulesReady || typeof requestIdleCallback !== "function") return;
+  openingRulesReady = true;
+  requestIdleCallback(() => {
+    planVoiceOpening("Local voice initialization");
+  });
+}
 const latencyTracker = createVoiceLatencyTracker();
 // Device memory of which recorded openings were heard and how well they joined.
 const openingLearner = createOpeningLearner({
@@ -918,6 +929,7 @@ export function ComposerVoiceDialog({
   // request and server; nothing here selects or downgrades them.
   const startStreamingSpeech = (scope: OperationScope, transcript: string) => {
     let words = 0;
+    let visibleWords = 0;
     let answerStarted = false;
     let recordAcknowledgment: ((text: string) => void) | undefined;
     const openingScopeForTurn = current.current.openingScope;
@@ -953,7 +965,13 @@ export function ComposerVoiceDialog({
               Number.isFinite(duration) && duration > 0
                 ? duration
                 : Math.max(words / 2.7, elapsed + 0.5);
-            current.current.onVoicePlaybackProgress?.(Math.min(0.99, (elapsed + 0.18) / total));
+            // ChatMessage displays whole words. Avoid rerendering the chat
+            // on every animation frame between two visible word boundaries.
+            const fraction = Math.min(0.99, (elapsed + 0.18) / total);
+            const next = Math.ceil(fraction * words);
+            if (next <= visibleWords) return;
+            visibleWords = next;
+            current.current.onVoicePlaybackProgress?.(fraction);
           },
         }),
       onState: (state, code) => {
@@ -1654,6 +1672,7 @@ export function ComposerVoiceDialog({
           onListening: () => {
             startedListening = true;
             if (isCurrent(scope)) {
+              warmOpeningRules();
               setHandsFreeListening(true);
               updatePhase("recording");
             }

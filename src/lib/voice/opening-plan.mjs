@@ -171,6 +171,9 @@ function shape(q) {
 export function planVoiceOpening(text, { webSearch } = {}) {
   const q = normalize(text);
   if (!q || PLAIN_ANSWER.test(q) || SENSITIVE.test(q)) return { kind: "direct", starters: [] };
+  // A complete calculation needs neither an opening nor a search for
+  // products with digits in their names. Explanations still use the full plan.
+  if (ARITHMETIC.test(q) || spokenCalculation(q)) return { kind: "direct", starters: [] };
   // The user's own clock is answered by the server with no search at all.
   if (classifyClockQuestion(q)) return { kind: "direct", starters: [] };
   // Anything the server will research is never "direct", which would silence
@@ -182,12 +185,7 @@ export function planVoiceOpening(text, { webSearch } = {}) {
   if (
     !research &&
     !connectors &&
-    (voiceNeedsTimeContext(q) ||
-      GREETING.test(q) ||
-      SMALL_TALK.test(q) ||
-      ARITHMETIC.test(q) ||
-      spokenCalculation(q) ||
-      ABOUT_ASSISTANT.test(q))
+    (voiceNeedsTimeContext(q) || GREETING.test(q) || SMALL_TALK.test(q) || ABOUT_ASSISTANT.test(q))
   )
     return { kind: "direct", starters: [] };
   const words = q.split(" ").length;

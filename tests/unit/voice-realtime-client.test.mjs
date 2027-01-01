@@ -15,6 +15,7 @@ function load({
   audioNeverStarts = false,
   cold = false,
   history = false,
+  FrameBytes = Uint8Array,
   tone,
 } = {}) {
   const sockets = [];
@@ -68,7 +69,7 @@ function load({
     Error,
     Int16Array,
     Float32Array,
-    Uint8Array,
+    Uint8Array: FrameBytes,
     setInterval(callback) {
       intervals.add(callback);
       return callback;
@@ -786,5 +787,35 @@ test("a stalled main thread cannot exceed eight seconds, transmit muted history,
     assert.ok(r.analysers.every((node) => node.disconnected));
     assert.ok(r.delays.every((node) => node.disconnected));
     assert.ok(r.sockets.every((socket) => socket.sent.length === 0));
+  }
+});
+
+test("native and legacy PCM encoding send identical frames with the same speech endpoint", async () => {
+  for (const native of [true, false]) {
+    let calls = 0;
+    class FrameBytes extends Uint8Array {}
+    FrameBytes.prototype.toBase64 = native
+      ? function () {
+          calls++;
+          return Buffer.from(this).toString("base64");
+        }
+      : undefined;
+    const r = load({ FrameBytes });
+    const timings = [];
+    const turn = r.listen(options({ onCommitted: (t) => timings.push(t) }));
+    await settle();
+    const socket = r.sockets[0];
+    socket.emit({ message_type: "session_started" });
+    await settle();
+    const frame = new Int16Array(640);
+    frame.fill(-32768, 0, 160);
+    frame.fill(32767, 160, 320);
+    r.nodes[0].port.onmessage({ data: frame.buffer });
+    socket.emit({ message_type: "committed_transcript", text: "Hello." });
+    assert.equal(await turn, "Hello.");
+    assert.equal(calls, native ? 1 : 0);
+    assert.equal(socket.sent.length, 1);
+    assert.equal(socket.sent[0].audio_base_64, Buffer.from(frame.buffer).toString("base64"));
+    assert.equal(timings[0].committedAt - timings[0].lastSpeechAt, 20);
   }
 });
