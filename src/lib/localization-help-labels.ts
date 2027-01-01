@@ -425,12 +425,14 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "What are Scheduled Tasks?": "¿Qué son las tareas programadas?",
     "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
       "Son registros de flujos periódicos o por eventos. La ejecución en segundo plano no está disponible en esta versión; puedes seguir gestionando las tareas guardadas.",
+    "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
+      "Ejecuta una instrucción como máximo cada hora con Free, cada 30 minutos con Plus o cada 15 minutos con Pro. También puedes ejecutarla una vez, a diario, cada semana o cada mes. Consulta los resultados en Tareas programadas.",
     "Why can I not create a Scheduled Task?": "¿Por qué no puedo crear una tarea programada?",
-    "Background scheduled execution is unavailable until an approved scheduler and fresh heartbeat are connected. Previously saved task records can still be managed.":
-      "La ejecución programada no está disponible hasta conectar un programador aprobado y activo. Las tareas guardadas se pueden seguir gestionando.",
+    "Check your available task slots, including paused tasks. Background runs require a healthy scheduler and available usage. If scheduling is temporarily unavailable, you can still manage saved tasks.":
+      "Comprueba los espacios disponibles para tareas. Las tareas en pausa también ocupan espacio. La ejecución en segundo plano requiere un programador operativo y cuota disponible. Si la programación no está disponible temporalmente, puedes seguir gestionando las tareas guardadas.",
     "Can I edit, pause, or delete a saved task?": "¿Puedo editar, pausar o eliminar una tarea?",
-    "Open Scheduled Tasks from the sidebar and use the controls shown for an existing record. Managing a record does not make unavailable background execution active.":
-      "Abre Tareas programadas y usa los controles de cada tarea. Gestionarlas no activa la ejecución en segundo plano.",
+    "Open Scheduled tasks in the sidebar and select a task to edit, pause, or delete it. After editing, resume the task to run it again.":
+      "Abre Tareas programadas en la barra lateral y selecciona una tarea para editarla, pausarla o eliminarla. Tras editarla, reanúdala para que vuelva a ejecutarse.",
     "KovaGPT is slow or not responding.": "KovaGPT va lento o no responde.",
     "Retry the action once, refresh, check your connection, and close unusually heavy tabs. Sign out and in if appropriate, disable interfering extensions, then try another current browser or device.":
       "Reintenta una vez, recarga, revisa tu conexión y cierra pestañas pesadas. Cierra e inicia sesión si procede, desactiva extensiones problemáticas y prueba otro navegador o dispositivo.",
@@ -982,13 +984,15 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "What are Scheduled Tasks?": "Que sont les tâches planifiées ?",
     "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
       "Ce sont des enregistrements de flux récurrents ou déclenchés par un événement. L'exécution en arrière-plan n'est pas disponible ici ; les tâches existantes restent gérables.",
+    "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
+      "Exécutez une consigne au maximum une fois par heure avec Free, toutes les 30 minutes avec Plus ou toutes les 15 minutes avec Pro. Vous pouvez aussi choisir une exécution unique, quotidienne, hebdomadaire ou mensuelle. Consultez les résultats dans Tâches planifiées.",
     "Why can I not create a Scheduled Task?": "Pourquoi ne puis-je pas créer de tâche planifiée ?",
-    "Background scheduled execution is unavailable until an approved scheduler and fresh heartbeat are connected. Previously saved task records can still be managed.":
-      "L'exécution planifiée est indisponible tant qu'un planificateur approuvé et actif n'est pas connecté. Les tâches enregistrées restent gérables.",
+    "Check your available task slots, including paused tasks. Background runs require a healthy scheduler and available usage. If scheduling is temporarily unavailable, you can still manage saved tasks.":
+      "Vérifiez le nombre de places disponibles, en comptant les tâches en pause. L’exécution en arrière-plan nécessite un planificateur opérationnel et un quota disponible. Vous pouvez toujours gérer les tâches enregistrées en cas d’indisponibilité temporaire.",
     "Can I edit, pause, or delete a saved task?":
       "Puis-je modifier, suspendre ou supprimer une tâche ?",
-    "Open Scheduled Tasks from the sidebar and use the controls shown for an existing record. Managing a record does not make unavailable background execution active.":
-      "Ouvrez Tâches planifiées et utilisez les commandes de chaque tâche. Les gérer n'active pas l'exécution en arrière-plan.",
+    "Open Scheduled tasks in the sidebar and select a task to edit, pause, or delete it. After editing, resume the task to run it again.":
+      "Ouvrez Tâches planifiées dans la barre latérale, puis choisissez une tâche à modifier, suspendre ou supprimer. Après modification, réactivez-la pour reprendre son exécution.",
     "KovaGPT is slow or not responding.": "KovaGPT est lent ou ne répond pas.",
     "Retry the action once, refresh, check your connection, and close unusually heavy tabs. Sign out and in if appropriate, disable interfering extensions, then try another current browser or device.":
       "Réessayez une fois, actualisez, vérifiez la connexion et fermez les onglets lourds. Reconnectez-vous si besoin, désactivez les extensions gênantes, puis essayez un autre navigateur ou appareil.",
@@ -1533,13 +1537,15 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "What are Scheduled Tasks?": "Was sind geplante Aufgaben?",
     "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
       "Das sind Einträge für wiederkehrende oder ereignisgesteuerte Abläufe. Hintergrundausführung ist hier nicht verfügbar; gespeicherte Aufgaben lassen sich weiter verwalten.",
+    "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
+      "Eine Aufgabe kann mit Free höchstens stündlich, mit Plus alle 30 Minuten und mit Pro alle 15 Minuten ausgeführt werden. Du kannst auch einmalige, tägliche, wöchentliche oder monatliche Termine wählen. Ergebnisse findest du unter „Geplante Aufgaben“.",
     "Why can I not create a Scheduled Task?": "Warum kann ich keine geplante Aufgabe erstellen?",
-    "Background scheduled execution is unavailable until an approved scheduler and fresh heartbeat are connected. Previously saved task records can still be managed.":
-      "Geplante Ausführung ist erst mit einem freigegebenen, aktiven Planer verfügbar. Gespeicherte Aufgaben kannst du weiter verwalten.",
+    "Check your available task slots, including paused tasks. Background runs require a healthy scheduler and available usage. If scheduling is temporarily unavailable, you can still manage saved tasks.":
+      "Prüfe die freien Aufgabenplätze. Pausierte Aufgaben belegen ebenfalls Plätze. Für die Ausführung im Hintergrund brauchst du einen funktionierenden Zeitplaner und verfügbares Kontingent. Bei einem vorübergehenden Ausfall kannst du gespeicherte Aufgaben weiter verwalten.",
     "Can I edit, pause, or delete a saved task?":
       "Kann ich eine Aufgabe bearbeiten, pausieren oder löschen?",
-    "Open Scheduled Tasks from the sidebar and use the controls shown for an existing record. Managing a record does not make unavailable background execution active.":
-      "Öffne Geplante Aufgaben und nutze die Steuerelemente der Aufgabe. Das aktiviert keine Hintergrundausführung.",
+    "Open Scheduled tasks in the sidebar and select a task to edit, pause, or delete it. After editing, resume the task to run it again.":
+      "Öffne „Geplante Aufgaben“ in der Seitenleiste und wähle eine Aufgabe aus, um sie zu bearbeiten, zu pausieren oder zu löschen. Setze die Aufgabe nach einer Änderung fort, damit sie wieder ausgeführt wird.",
     "KovaGPT is slow or not responding.": "KovaGPT ist langsam oder reagiert nicht.",
     "Retry the action once, refresh, check your connection, and close unusually heavy tabs. Sign out and in if appropriate, disable interfering extensions, then try another current browser or device.":
       "Versuche es einmal erneut, lade neu, prüfe die Verbindung und schließe schwere Tabs. Melde dich ggf. neu an, deaktiviere störende Erweiterungen und probiere einen anderen Browser oder ein anderes Gerät.",
@@ -2081,12 +2087,14 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "What are Scheduled Tasks?": "O que são tarefas agendadas?",
     "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
       "São registros de fluxos recorrentes ou por eventos. A execução em segundo plano não está disponível aqui; tarefas salvas ainda podem ser gerenciadas.",
+    "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
+      "Execute uma instrução no máximo a cada hora no Free, a cada 30 minutos no Plus ou a cada 15 minutos no Pro. Também é possível executar uma vez, diariamente, semanalmente ou mensalmente. Confira os resultados em Tarefas agendadas.",
     "Why can I not create a Scheduled Task?": "Por que não consigo criar uma tarefa agendada?",
-    "Background scheduled execution is unavailable until an approved scheduler and fresh heartbeat are connected. Previously saved task records can still be managed.":
-      "A execução agendada fica indisponível até conectar um agendador aprovado e ativo. Tarefas salvas ainda podem ser gerenciadas.",
+    "Check your available task slots, including paused tasks. Background runs require a healthy scheduler and available usage. If scheduling is temporarily unavailable, you can still manage saved tasks.":
+      "Confira as vagas disponíveis para tarefas. As tarefas pausadas também ocupam vagas. A execução em segundo plano exige um agendador em funcionamento e cota disponível. Se o agendamento ficar indisponível, você ainda poderá gerenciar as tarefas salvas.",
     "Can I edit, pause, or delete a saved task?": "Posso editar, pausar ou excluir uma tarefa?",
-    "Open Scheduled Tasks from the sidebar and use the controls shown for an existing record. Managing a record does not make unavailable background execution active.":
-      "Abra Tarefas agendadas e use os controles de cada tarefa. Gerenciá-las não ativa a execução em segundo plano.",
+    "Open Scheduled tasks in the sidebar and select a task to edit, pause, or delete it. After editing, resume the task to run it again.":
+      "Abra Tarefas agendadas na barra lateral e escolha uma tarefa para editar, pausar ou excluir. Após a edição, retome a tarefa para executá-la novamente.",
     "KovaGPT is slow or not responding.": "O KovaGPT está lento ou não responde.",
     "Retry the action once, refresh, check your connection, and close unusually heavy tabs. Sign out and in if appropriate, disable interfering extensions, then try another current browser or device.":
       "Tente de novo, recarregue, verifique a conexão e feche abas pesadas. Saia e entre se for o caso, desative extensões que atrapalham e tente outro navegador ou dispositivo.",
@@ -2626,13 +2634,15 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "What are Scheduled Tasks?": "スケジュールタスクとは？",
     "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
       "繰り返しやイベント駆動のワークフローの記録です。この環境ではバックグラウンド実行は使えませんが、保存済みのタスクは管理できます。",
+    "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
+      "タスクの最短実行間隔はFreeで1時間、Plusで30分、Proで15分です。1回、毎日、毎週、毎月の実行も選択できます。結果はスケジュールタスクで確認できます。",
     "Why can I not create a Scheduled Task?": "スケジュールタスクを作れないのはなぜ？",
-    "Background scheduled execution is unavailable until an approved scheduler and fresh heartbeat are connected. Previously saved task records can still be managed.":
-      "承認済みで稼働中のスケジューラが接続されるまでバックグラウンド実行は使えません。保存済みのタスクは管理できます。",
+    "Check your available task slots, including paused tasks. Background runs require a healthy scheduler and available usage. If scheduling is temporarily unavailable, you can still manage saved tasks.":
+      "一時停止中のタスクも含めて空き枠を確認してください。バックグラウンド実行には、スケジューラが正常に動作し、利用枠が残っている必要があります。スケジュール機能が一時的に使えない場合でも保存済みのタスクは管理できます。",
     "Can I edit, pause, or delete a saved task?":
       "保存したタスクを編集・一時停止・削除できますか？",
-    "Open Scheduled Tasks from the sidebar and use the controls shown for an existing record. Managing a record does not make unavailable background execution active.":
-      "サイドバーから「スケジュールタスク」を開き、各タスクの操作を使います。管理してもバックグラウンド実行は有効になりません。",
+    "Open Scheduled tasks in the sidebar and select a task to edit, pause, or delete it. After editing, resume the task to run it again.":
+      "サイドバーからスケジュールタスクを開き、タスクを選択して編集、一時停止、削除できます。編集後はタスクを再開すると再び実行されます。",
     "KovaGPT is slow or not responding.": "KovaGPTが遅い・反応しません。",
     "Retry the action once, refresh, check your connection, and close unusually heavy tabs. Sign out and in if appropriate, disable interfering extensions, then try another current browser or device.":
       "一度再試行し、再読み込みして接続を確認し、重いタブを閉じてください。必要ならサインインし直し、干渉する拡張機能を無効にして、別のブラウザやデバイスを試してください。",
@@ -3171,13 +3181,15 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "What are Scheduled Tasks?": "예약 작업이란?",
     "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
       "반복되거나 이벤트 기반인 작업의 기록입니다. 이 배포에서는 백그라운드 실행을 쓸 수 없지만 저장된 작업은 관리할 수 있습니다.",
+    "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
+      "최소 실행 간격은 Free 1시간, Plus 30분, Pro 15분입니다. 한 번, 매일, 매주 또는 매월 실행하도록 설정할 수도 있습니다. 예약 작업에서 결과를 확인하세요.",
     "Why can I not create a Scheduled Task?": "예약 작업을 만들 수 없는 이유는?",
-    "Background scheduled execution is unavailable until an approved scheduler and fresh heartbeat are connected. Previously saved task records can still be managed.":
-      "승인되고 작동 중인 스케줄러가 연결될 때까지 예약 실행을 쓸 수 없습니다. 저장된 작업은 관리할 수 있습니다.",
+    "Check your available task slots, including paused tasks. Background runs require a healthy scheduler and available usage. If scheduling is temporarily unavailable, you can still manage saved tasks.":
+      "일시 중지된 작업도 포함해 남은 작업 슬롯을 확인하세요. 백그라운드 실행에는 정상 작동하는 스케줄러와 남은 사용량이 필요합니다. 예약 기능을 일시적으로 사용할 수 없어도 저장된 작업은 관리할 수 있습니다.",
     "Can I edit, pause, or delete a saved task?":
       "저장된 작업을 편집, 일시 중지, 삭제할 수 있나요?",
-    "Open Scheduled Tasks from the sidebar and use the controls shown for an existing record. Managing a record does not make unavailable background execution active.":
-      "사이드바에서 예약 작업을 열고 각 항목의 버튼을 사용하세요. 관리해도 백그라운드 실행이 켜지지는 않습니다.",
+    "Open Scheduled tasks in the sidebar and select a task to edit, pause, or delete it. After editing, resume the task to run it again.":
+      "사이드바에서 예약 작업을 열고 작업을 선택해 수정, 일시 중지 또는 삭제하세요. 수정 후 다시 실행하려면 작업을 재개하세요.",
     "KovaGPT is slow or not responding.": "KovaGPT가 느리거나 응답하지 않습니다.",
     "Retry the action once, refresh, check your connection, and close unusually heavy tabs. Sign out and in if appropriate, disable interfering extensions, then try another current browser or device.":
       "한 번 다시 시도하고 새로고침한 뒤 연결을 확인하고 무거운 탭을 닫으세요. 필요하면 다시 로그인하고 방해되는 확장 프로그램을 끈 뒤 다른 브라우저나 기기를 써 보세요.",
@@ -3716,12 +3728,14 @@ export const HELP_LABELS: Partial<Record<SupportedLocale, Record<string, string>
     "What are Scheduled Tasks?": "ما المهام المجدولة؟",
     "Scheduled Tasks are records for recurring or event-driven workflows. Background scheduled execution is unavailable in this deployment; previously saved task records can still be managed.":
       "هي سجلات لمهام متكررة أو مرتبطة بالأحداث. التنفيذ في الخلفية غير متاح في هذا الإصدار، ويمكن إدارة المهام المحفوظة سابقًا.",
+    "Run a prompt up to once an hour on Free, every 30 minutes on Plus, or every 15 minutes on Pro. You can also run it once, daily, weekly, or monthly. Check results in Scheduled tasks.":
+      "أقصر فاصل بين مرات التشغيل هو ساعة في Free و30 دقيقة في Plus و15 دقيقة في Pro. يمكنك أيضًا اختيار التشغيل مرة واحدة أو يوميًا أو أسبوعيًا أو شهريًا. راجع النتائج في المهام المجدولة.",
     "Why can I not create a Scheduled Task?": "لماذا لا أستطيع إنشاء مهمة مجدولة؟",
-    "Background scheduled execution is unavailable until an approved scheduler and fresh heartbeat are connected. Previously saved task records can still be managed.":
-      "التنفيذ المجدول غير متاح حتى ربط مجدول معتمد ونشط، ويمكن إدارة المهام المحفوظة سابقًا.",
+    "Check your available task slots, including paused tasks. Background runs require a healthy scheduler and available usage. If scheduling is temporarily unavailable, you can still manage saved tasks.":
+      "تحقق من عدد خانات المهام المتاحة، فالمهام المتوقفة مؤقتًا تشغل خانات أيضًا. يتطلب التشغيل في الخلفية عمل المجدول وتوفر رصيد استخدام. يمكنك إدارة المهام المحفوظة حتى عند تعطل الجدولة مؤقتًا.",
     "Can I edit, pause, or delete a saved task?": "هل يمكنني تعديل مهمة أو إيقافها أو حذفها؟",
-    "Open Scheduled Tasks from the sidebar and use the controls shown for an existing record. Managing a record does not make unavailable background execution active.":
-      "افتح المهام المجدولة من الشريط الجانبي واستخدم عناصر التحكم لكل مهمة. إدارتها لا تفعّل التنفيذ في الخلفية.",
+    "Open Scheduled tasks in the sidebar and select a task to edit, pause, or delete it. After editing, resume the task to run it again.":
+      "افتح المهام المجدولة من الشريط الجانبي واختر مهمة لتعديلها أو إيقافها مؤقتًا أو حذفها. بعد التعديل، استأنف المهمة لتشغيلها مجددًا.",
     "KovaGPT is slow or not responding.": "KovaGPT بطيء أو لا يستجيب.",
     "Retry the action once, refresh, check your connection, and close unusually heavy tabs. Sign out and in if appropriate, disable interfering extensions, then try another current browser or device.":
       "أعد المحاولة مرة وحدّث الصفحة وافحص اتصالك وأغلق علامات التبويب الثقيلة. سجّل الخروج والدخول عند الحاجة وعطّل الإضافات المعيقة ثم جرّب متصفحًا أو جهازًا آخر.",

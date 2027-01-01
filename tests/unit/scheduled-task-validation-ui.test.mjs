@@ -1,3 +1,4 @@
+import * as repeatPolicy from "../../src/lib/scheduled-task-policy.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -136,6 +137,7 @@ function fixture({ task, draft, createResult, executionAvailable = true } = {}) 
       "@/components/ui/searchable-picker": { SearchablePicker: "searchable-picker" },
       "@tanstack/react-start": { useServerFn: (fn) => fn },
       "@/lib/scheduled-tasks.functions": services,
+      "@/lib/scheduled-task-policy.mjs": repeatPolicy,
       "@/lib/scheduled-task-draft-validation": validation,
       "@/lib/scheduled-task-run-labels": loadUiModule("src/lib/scheduled-task-run-labels.ts", {}),
     },

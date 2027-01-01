@@ -9,8 +9,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # Let the cancellation fix start while a legacy always() run finishes.
-  group: kova-ci-v2-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Supersede stale PR builds only. Each post-merge or manual run must finish independently.
+  group: kova-ci-v2-${{ github.workflow }}-${{ github.event.pull_request.number || format('run-{0}', github.run_id) }}
   cancel-in-progress: true
 
 permissions:
@@ -525,8 +525,7 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.0-noble
-    # Keep all four release checks and allow the largest shard to finish and upload its report.
-    # Keep 60 minutes for the entire release shard after container setup.
+    # The largest of eight shards hit the hour limit. Keep 30 minutes for setup and report upload.
     timeout-minutes: 105
     env:
       HOME: /root
@@ -535,7 +534,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       # Keep the existing required check names red if any public shard fails or is skipped.
       - name: Require complete public coverage
@@ -560,8 +559,8 @@ jobs:
       - name: Release browser tests
         env:
           PLAYWRIGHT_PREBUILT: "1"
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/8 --reporter=list,blob --workers=2
-        timeout-minutes: 60
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/12 --reporter=list,blob --workers=2
+        timeout-minutes: 75
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:

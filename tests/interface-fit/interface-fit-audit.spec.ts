@@ -353,10 +353,18 @@ if (scope === "public") {
     });
     await page.goto("/developers/console", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
+    // coreFixture returns 503 for the console. Wait for the banner above the
+    // form before measuring, so scroll anchoring isn't mistaken for a menu jump.
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Could not load your developer workspace." }),
+    ).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
     const trigger = page.locator("#developer-console-account");
     await expect(trigger).toBeEnabled();
     await expect(trigger).toHaveText("Review account");
     await trigger.scrollIntoViewIfNeeded();
+    await trigger.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect(trigger).toBeInViewport({ ratio: 1 });
     const scrollTop = () => page.evaluate(() => document.scrollingElement!.scrollTop);
     const before = await scrollTop();
     await trigger.click();

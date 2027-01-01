@@ -5,7 +5,7 @@ import shutil
 import sys
 import zipfile
 
-EXPECTED = {f"e2e-blob-{shard}" for shard in range(1, 9)} | {
+EXPECTED = {f"e2e-blob-{shard}" for shard in range(1, 13)} | {
     f"e2e-blob-public-{project}-{shard}"
     for project in (
         "phone-320x700",
