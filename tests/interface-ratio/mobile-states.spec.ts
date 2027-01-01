@@ -370,7 +370,11 @@ for (const theme of ["light", "dark"] as const) {
         { length: 24 },
         (_, i) => `Line ${i + 1}: preserve this mobile draft.`,
       ).join("\n");
+      // Wait for startup focus before Firefox inserts text into the home composer.
+      if (!saved) await expect(input).toBeFocused();
+      else await input.focus();
       await input.fill(draft);
+      await expect(input).toHaveValue(draft);
       await page.getByLabel("Choose files", { exact: true }).setInputFiles([
         {
           name: "Mobile draft notes.txt",
@@ -455,6 +459,7 @@ for (const theme of ["light", "dark"] as const) {
     await waitForKovaHydration(page);
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
     const draft = "An unsent draft that must survive rotation.\n".repeat(8);
+    await expect(input).toBeFocused();
     await input.fill(draft);
     await expect(input).toHaveValue(draft);
     await page.getByLabel("Choose files", { exact: true }).setInputFiles({
