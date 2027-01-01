@@ -52,8 +52,16 @@ test("inline visual programs handle taps, keyboard shortcuts, and conditional co
   await expect(move).toBeDisabled();
   await expect(marker).toHaveCount(0);
   const drawing = board.getByRole("img");
-  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await drawing.tap();
-  else await drawing.click();
+  // Playwright's default point centers the visible portion, which can be clipped in landscape.
+  await drawing.evaluate((svg) =>
+    svg.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }),
+  );
+  const position = await drawing.evaluate((svg) => {
+    const { width, height } = svg.getBoundingClientRect();
+    return { x: width / 2, y: height / 2 };
+  });
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await drawing.tap({ position });
+  else await drawing.click({ position });
   await expect(marker).toBeVisible();
   const x = Number(await marker.getAttribute("cx"));
   const y = Number(await marker.getAttribute("cy"));
