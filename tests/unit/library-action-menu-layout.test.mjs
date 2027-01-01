@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { loadUiModule } from "../helpers/ui-state-harness.mjs";
+
+const { displayLibraryTitle } = loadUiModule("src/lib/library-title.ts", {});
 
 const source = readFileSync("src/routes/library.tsx", "utf8");
 const primitive = readFileSync("src/components/ui/dropdown-menu.tsx", "utf8");
@@ -91,6 +94,7 @@ function fixture({
     folderBusy,
     bulkDeleteBusy: false,
     isImageItem: () => false,
+    displayLibraryTitle,
     safeNavigationUrl: () => null,
   };
   const javascript = ts.transpileModule(`return (${renderActions});`, {

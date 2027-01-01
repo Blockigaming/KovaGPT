@@ -461,7 +461,7 @@ test("rail geometry has a single shared owner and expands touch controls without
   assert.equal(property(width, "width"), "var(--kova-sidebar-rail-width, 60px)");
   const touch = rules.find(
     (rule) =>
-      rule.parent.params === "(width < 1024px)" &&
+      rule.parent.params === "(width < 1024px), (pointer: coarse)" &&
       rule.selector.includes(".kova-sidebar-rail .kova-rail-button"),
   );
   assert.equal(property(touch, "min-width"), "44px");

@@ -228,6 +228,7 @@ function fixture() {
     hasPendingChatAttachments: (attachments) =>
       attachments.some((file) => file.status === "uploading" || file.status === "selected"),
     newId: () => `id-${++sequence}`,
+    deriveTitle: (value) => value.trim() || "New chat",
     updateNextPrompt(next) {
       context.nextPromptRef.current = next;
       context.nextPrompt = next;

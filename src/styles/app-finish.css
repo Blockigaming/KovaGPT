@@ -288,6 +288,7 @@
 }
 .kova-sidebar-color-reset {
   justify-self: start;
+  min-height: 24px;
   color: var(--muted-foreground);
   font-size: 13px;
   text-decoration: underline;
@@ -654,13 +655,14 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 20px 28px;
+  padding: 14px 28px;
   border-bottom: 1px solid var(--border);
 }
 .kova-public-share header a {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 36px;
   font-size: 14px;
 }
 .kova-public-share header svg {
@@ -671,6 +673,20 @@
   max-width: 800px;
   margin: 40px auto;
   padding: 24px;
+}
+/* "Try again" reads as a button and is easy to hit, not bare text. */
+.kova-public-share [role="alert"] button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin-top: 16px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  font-size: 14px;
+}
+.kova-public-share [role="alert"] button:hover {
+  background: var(--accent);
 }
 .kova-public-share h1 {
   font-size: 30px;
@@ -968,6 +984,16 @@
 .kova-sidebar-order button:hover:not(:disabled) {
   background: var(--accent);
 }
+/* Touch screens get a full-size target for each sidebar ordering control. */
+@media (pointer: coarse) {
+  .kova-sidebar-order button {
+    width: 44px;
+    height: 44px;
+  }
+  .kova-sidebar-color-reset {
+    min-height: 44px;
+  }
+}
 
 /* Protected routes show skeleton geometry during authentication, never an
    opaque overlay obscuring content that is ready to paint. */
@@ -1217,6 +1243,12 @@
 .kova-effort-reset:hover {
   background: var(--accent);
   color: var(--foreground);
+}
+@media (pointer: coarse) {
+  .kova-effort-reset {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .kova-effort-control {

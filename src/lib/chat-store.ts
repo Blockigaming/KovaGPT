@@ -764,6 +764,16 @@ export function deriveTitle(text: string) {
   return t.length > 40 ? t.slice(0, 40) + "…" : t || "New chat";
 }
 
+/** Chats that never received a generated title show their first message, not "New chat". */
+export function conversationDisplayTitle(conversation: Pick<Conversation, "title" | "messages">) {
+  const title = conversation.title.trim();
+  if (title && title !== "New chat") return conversation.title;
+  const first = conversation.messages.find(
+    (message) => message.role === "user" && message.content.trim(),
+  );
+  return first ? deriveTitle(first.content) : "New chat";
+}
+
 export function subscribeToConversationChanges(
   userKey: ChatStorageUserKey,
   listener: (conversations: Conversation[]) => void,

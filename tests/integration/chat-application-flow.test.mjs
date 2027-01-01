@@ -992,6 +992,7 @@ function composer(f) {
     canSendChatHistory: () => true,
     clearRetryTimer: no,
     newId: () => crypto.randomUUID(),
+    deriveTitle: (value) => value.trim() || "New chat",
     setConversations: (updater) => {
       items = typeof updater === "function" ? updater(items) : updater;
     },

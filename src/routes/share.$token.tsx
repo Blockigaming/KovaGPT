@@ -63,7 +63,12 @@ function SharedChatPage() {
           </button>
         </section>
       ) : !data ? (
-        <ChatLoadingIndicator label="Loading shared conversation" transcript />
+        <section>
+          {/* The page keeps its heading while the conversation loads, for
+              people who move by headings with a screen reader. */}
+          <h1 className="sr-only">Shared conversation</h1>
+          <ChatLoadingIndicator label="Loading shared conversation" transcript />
+        </section>
       ) : (
         <section>
           <p className="kova-share-eyebrow">Shared conversation · Read only</p>

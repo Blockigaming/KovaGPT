@@ -316,6 +316,7 @@ function bridgeFixture({ active = null } = {}) {
     attachmentDraftsRef: { current: new Map() },
     voiceConversationsRef: { current: [] },
     newId: () => `new-chat-${++state.nextId}`,
+    deriveTitle: (value) => value.trim() || "New chat",
     Date,
     DOMException,
     draftStorageKey: (owner, id) => `${owner}:${id}`,

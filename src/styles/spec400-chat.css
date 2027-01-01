@@ -669,6 +669,22 @@
     padding: 0;
   }
 }
+/* A touch screen wide enough for the desktop layout, like a tablet on its
+   side, keeps that layout with the same 44px controls as a phone. */
+@media (width >= 1024px) and (pointer: coarse) {
+  .spec400-composer {
+    --composer-action-size: 44px;
+  }
+  .spec400-toolbar-icon,
+  .spec400-expand-input,
+  .spec400-send-button {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+}
 @media (max-width: 767px) {
   .spec400-chat-input {
     padding-inline: 0;

@@ -1,6 +1,6 @@
 import { useId, type ReactNode, type Ref } from "react";
 import { NovaLogo } from "@/components/NovaLogo";
-import type { Conversation } from "@/lib/chat-store";
+import { conversationDisplayTitle, type Conversation } from "@/lib/chat-store";
 
 export function ContinueWorking({
   conversations,
@@ -22,7 +22,9 @@ export function ContinueWorking({
           .map((conversation) => (
             <li key={conversation.id}>
               <button type="button" onClick={() => onSelect(conversation.id)}>
-                <strong title={conversation.title}>{conversation.title}</strong>
+                <strong title={conversationDisplayTitle(conversation)}>
+                  {conversationDisplayTitle(conversation)}
+                </strong>
                 <time dateTime={new Date(conversation.updatedAt).toISOString()}>
                   Updated{" "}
                   {new Date(conversation.updatedAt).toLocaleDateString(undefined, {

@@ -272,6 +272,22 @@
 :root.dark .text-destructive {
   color: color-mix(in srgb, var(--destructive) 65%, var(--foreground));
 }
+/* With more contrast, a menu's hover fill is lighter, and that red measured
+   3.94:1 on it. Mix in more of the foreground so it stays above 4.5:1. */
+:root.dark[data-kova-contrast="high"] .text-destructive {
+  color: color-mix(in srgb, var(--destructive) 50%, var(--foreground));
+}
+@media (prefers-contrast: more) {
+  :root.dark .text-destructive {
+    color: color-mix(in srgb, var(--destructive) 50%, var(--foreground));
+  }
+}
+/* A red menu item on its hover or keyboard fill measured 3.94:1 in Firefox,
+   where the contrast rules above did not reach it. The lighter red holds above
+   4.5:1 on that fill whatever the contrast setting. */
+:root.dark [role="menuitem"].text-destructive:is(:hover, :focus-visible, [data-highlighted]) {
+  color: color-mix(in srgb, var(--destructive) 50%, var(--foreground));
+}
 .text-destructive.bg-destructive\/5,
 .text-destructive.bg-destructive\/10 {
   color: color-mix(in srgb, var(--destructive) 80%, var(--foreground));
@@ -287,5 +303,10 @@
   }
   :root.dark .bg-destructive.text-destructive-foreground:hover:not(:disabled) {
     background-color: color-mix(in srgb, var(--destructive) 80%, black);
+  }
+  /* In the light theme the 90% hover fill let the white page through, and the
+     white label measured 4.27:1. Deepen the fill on hover instead. */
+  :root:not(.dark) .bg-destructive.text-destructive-foreground:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--destructive) 88%, black);
   }
 }

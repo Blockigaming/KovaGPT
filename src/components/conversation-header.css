@@ -936,3 +936,11 @@
 .kova-conversation-outputs .kova-activity-section-toggle:active {
   background: var(--accent);
 }
+
+/* Touch screens get 44px header actions, also at desktop widths. */
+@media (pointer: coarse) {
+  .kova-conversation-actions :is(.kova-conversation-share, .kova-conversation-icon) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
