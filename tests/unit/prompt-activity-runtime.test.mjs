@@ -27,6 +27,7 @@ const { MessageActivityList } = loadUiModule(
   { URL },
 );
 const { PromptMessage } = loadUiModule("src/components/PromptMessage.tsx", {
+  "react-markdown": { default: "react-markdown" },
   "@/components/LinkPreviewChip": { LinkPreviewChip: () => null },
   "@/lib/link-preview.mjs": linkPreview,
   "lucide-react": icons,

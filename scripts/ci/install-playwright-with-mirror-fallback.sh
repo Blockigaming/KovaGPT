@@ -25,6 +25,27 @@ fi
 # an alternate official mirror is attempted only when that real install fails.
 # Avoid curl HEAD probes: they can reject valid APT endpoints on cloud runners.
 original_mirrors="$(cat /etc/apt/apt-mirrors.txt)"
+# Playwright invokes apt-get via sudo. A slow download can outlive the npx
+# timeout and still own the dpkg lock when the second attempt starts.
+# Let APT wait for its own lock, within the existing per-attempt deadline.
+apt_options="$(sudo mktemp /etc/apt/apt.conf.d/99kova-playwright-XXXXXXXX)"
+mirror_changed=false
+restore_apt() {
+  local status=$?
+  if [[ "$mirror_changed" == true ]]; then
+    printf '%s\n' "$original_mirrors" | sudo tee /etc/apt/apt-mirrors.txt >/dev/null || status=1
+  fi
+  sudo rm -- "$apt_options" || status=1
+  exit "$status"
+}
+trap restore_apt EXIT
+sudo tee "$apt_options" >/dev/null <<'APT'
+DPkg::Lock::Timeout "120";
+Acquire::http::Timeout "25";
+Acquire::https::Timeout "25";
+Acquire::Retries "2";
+APT
+
 if timeout --signal=TERM --kill-after=10s 360s \
     npx --no-install playwright install --with-deps "$@"; then
   exit 0
@@ -59,6 +80,7 @@ if [[ "$original_mirrors" == *"azure.archive.ubuntu.com"* ]]; then
 else
   fallback="https://azure.archive.ubuntu.com/ubuntu/"
 fi
+mirror_changed=true
 printf '%s\tpriority:1\n%s\tpriority:2\n' \
   "$fallback" "https://security.ubuntu.com/ubuntu/" \
   | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
@@ -68,7 +90,5 @@ if timeout --signal=TERM --kill-after=10s 360s \
   exit 0
 fi
 
-# Leave this ephemeral runner with its original approved signed sources.
-printf '%s\n' "$original_mirrors" | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
 echo "::error::Both runner-default and alternate signed Ubuntu mirrors failed browser installation" >&2
 exit 1
