@@ -86,7 +86,7 @@ test("route manifest includes reusable public, publishing, developer, assistant 
       routes.records.some(({ canonicalPath }) => canonicalPath === pattern),
       pattern,
     );
-  assert.equal(routes.reviewedPublicRouteCount, 607);
+  assert.equal(routes.reviewedPublicRouteCount, 656);
 });
 
 test("Maps is noindex and renders the dedicated provider-backed experience", () => {
@@ -169,7 +169,7 @@ test("public catch-all rejects every reserved application and security namespace
   assert.match(catchAll, /await import\("@\/lib\/public-content-expanded"\)/u);
 });
 
-test("all 607 current public routes are reviewed and the sitemap retains 164 substantive routes", async () => {
+test("historical route reviews remain intact and new developer previews stay out of the sitemap", async () => {
   const review = JSON.parse(read("docs/page-parity/indexable-content-review.json"));
   const developer = JSON.parse(read("docs/release-reconciliation/developer-contract-report.json"));
   assert.equal(review.reviewedRouteCount, 608);
@@ -190,16 +190,27 @@ test("all 607 current public routes are reviewed and the sitemap retains 164 sub
   assert.ok(
     developer.records.every((entry) => entry.indexingState === "noindex_until_public_contract"),
   );
-  const { PUBLIC_REVIEW_PATHS, PUBLIC_SITEMAP_ENTRIES } =
+  const { PUBLIC_REVIEW_PATHS, PUBLIC_SITEMAP_ENTRIES, robotsDirectiveForRoute } =
     await import("../../src/lib/seo-policy.mjs");
-  assert.equal(PUBLIC_REVIEW_PATHS.length, 607);
-  assert.equal(PUBLIC_SITEMAP_ENTRIES.length, 164);
+  const { DEVELOPER_REFERENCE } = await import("../../src/lib/developer-reference.mjs");
   // The archived review predates the retirement of the standalone Images page.
-  assert.deepEqual(
-    new Set(PUBLIC_REVIEW_PATHS),
-    new Set(review.records.map(({ route }) => route).filter((route) => route !== "/images")),
+  const reviewed = new Set(
+    review.records.map(({ route }) => route).filter((route) => route !== "/images"),
   );
+  const previewPaths = [
+    "/developers/docs",
+    ...DEVELOPER_REFERENCE.map(({ slug }) => "/developers/" + slug),
+  ].filter((path) => !reviewed.has(path));
+  assert.deepEqual(
+    [...PUBLIC_REVIEW_PATHS].sort(),
+    [...new Set([...reviewed, ...previewPaths])].sort(),
+  );
+  assert.equal(PUBLIC_SITEMAP_ENTRIES.length, 164);
   const indexed = new Set(PUBLIC_SITEMAP_ENTRIES.map(({ path }) => path));
+  for (const path of previewPaths) {
+    assert.equal(robotsDirectiveForRoute(path), "noindex, follow", path);
+    assert.equal(indexed.has(path), false, path);
+  }
   assert.equal(indexed.has("/images"), false);
   for (const { route } of developer.records) assert.equal(indexed.has(route), false, route);
   for (const unavailableProgram of [
@@ -226,7 +237,7 @@ test("release route manifest is generated from all route files and one sitemap s
   assert.equal(manifest.routeFileCount, routeFiles.length);
   assert.equal(manifest.records.length, routeFiles.length);
   assert.equal(manifest.sitemapCount, 164);
-  assert.equal(manifest.reviewedPublicRouteCount, 607);
+  assert.equal(manifest.reviewedPublicRouteCount, 656);
   assert.equal(new Set(manifest.records.map(({ routeFile }) => routeFile)).size, routeFiles.length);
   const { PUBLIC_SITEMAP_ENTRIES } = await import("../../src/lib/seo-policy.mjs");
   const associatedSitemapPaths = new Set(

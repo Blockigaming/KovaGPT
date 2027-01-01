@@ -207,3 +207,58 @@ export function verifiedFundingReceipt(
     },
   };
 }
+
+// Only customer-visible amounts leave the service role boundary. Processor IDs,
+// fees, internal collection costs, tax review evidence and checkout parameters do not.
+export function publicDeveloperFundingAttempt(attempt, receipt) {
+  const offer = attempt.offer_snapshot;
+  const currency = offer?.currency;
+  if (
+    !/^[A-Z]{3}$/.test(currency ?? "") ||
+    !integer(offer?.subtotal_amount) ||
+    !integer(offer?.credits_amount) ||
+    offer.credits_amount <= 0 ||
+    offer.credits_amount > offer.subtotal_amount
+  )
+    fail("developer_funding_history_invalid");
+  let payment = null;
+  if (receipt) {
+    const evidence = receipt.immutable_evidence,
+      latest = receipt.latest_evidence;
+    if (
+      receipt.attempt_id !== attempt.id ||
+      evidence?.currency !== currency ||
+      latest?.currency !== currency ||
+      evidence.subtotal !== offer.subtotal_amount ||
+      !integer(evidence.tax) ||
+      !integer(evidence.gross) ||
+      evidence.gross !== evidence.subtotal + evidence.tax ||
+      !integer(latest.refundedGross) ||
+      !integer(latest.reversedGross) ||
+      latest.refundedGross > latest.reversedGross ||
+      latest.reversedGross > evidence.gross ||
+      !Number.isFinite(Date.parse(receipt.updated_at))
+    )
+      fail("developer_funding_history_invalid");
+    payment = {
+      currency,
+      subtotal: evidence.subtotal,
+      tax: evidence.tax,
+      total_paid: evidence.gross,
+      refunded: latest.refundedGross,
+      reversed: latest.reversedGross,
+      credits_granted: offer.credits_amount,
+      verified_at: receipt.updated_at,
+    };
+  }
+  return {
+    id: attempt.id,
+    state: attempt.state,
+    checkout_url: attempt.state === "open" ? attempt.checkout_url : null,
+    created_at: attempt.created_at,
+    currency,
+    subtotal_amount: offer.subtotal_amount,
+    credits_amount: offer.credits_amount,
+    payment,
+  };
+}

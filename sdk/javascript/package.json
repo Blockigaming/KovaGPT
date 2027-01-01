@@ -7,6 +7,10 @@
     ".": {
       "types": "./index.d.mts",
       "import": "./index.mjs"
+    },
+    "./examples": {
+      "types": "./examples.d.mts",
+      "import": "./examples.mjs"
     }
   },
   "engines": {
@@ -15,6 +19,10 @@
   "files": [
     "index.mjs",
     "index.d.mts",
+    "realtime.mjs",
+    "realtime.d.mts",
+    "examples.mjs",
+    "examples.d.mts",
     "README.md"
   ]
 }

@@ -19,12 +19,23 @@ export function authoritativeUsage(
   meter: string,
   fallbackId?: string | null,
   expectedModels?: string[],
-): { dimensions: Record<string, number>; providerResponseId: string } | null;
+): {
+  dimensions: Record<string, number>;
+  providerResponseId: string;
+  reasoningTokens?: number;
+} | null;
 export function settleDeveloperQuote(
   prepared: PreparedDeveloperQuote,
-  actual: { dimensions: Record<string, number>; providerResponseId: string },
+  actual: {
+    dimensions: Record<string, number>;
+    providerResponseId: string;
+    reasoningTokens?: number;
+  },
 ): Record<string, unknown>;
-export function createUsageCollector(): {
+export function createUsageCollector(
+  includeOutput?: boolean,
+  includeResults?: boolean,
+): {
   push(text: string): void;
   value(): Record<string, unknown> | null;
 };

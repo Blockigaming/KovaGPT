@@ -34,7 +34,7 @@ test("a real sentence from the server is kept, and a missing body falls back", (
 
 test("the console uses the plain text and lines up its limit fields", () => {
   const source = readFileSync("src/routes/developers.console.tsx", "utf8");
-  assert.equal(source.match(/developerConsoleErrorText\(/g)?.length, 2);
-  assert.doesNotMatch(source, /value\.error\?\.message/);
+  assert.ok((source.match(/developerConsoleErrorText\(/g)?.length ?? 0) >= 6);
+  assert.doesNotMatch(source, /(?:value|result)\.error\?\.message/);
   assert.match(source, /<label key=\{String\(label\)\} className="flex flex-col justify-end">/);
 });

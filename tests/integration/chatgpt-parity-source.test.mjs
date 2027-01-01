@@ -252,7 +252,11 @@ test("sending snapshots history and serializes automatic retries", () => {
   assert.match(route, /inFlightRef\.current = true;/);
   assert.match(route, /inFlightRef\.current = false;/);
   assert.match(route, /retryTimerRef\.current = window\.setTimeout/);
-  assert.match(route, /window\.clearTimeout\(retryTimerRef\.current\)/);
+  assert.match(route, /clearRetryTimer\(retryTimerRef\)/);
+  assert.match(
+    route,
+    /function clearRetryTimer\([^)]*\) \{\s*if \(timer\.current === null\) return;\s*window\.clearTimeout\(timer\.current\);\s*timer\.current = null;\s*\}/,
+  );
   assert.match(route, /activeIdRef\.current !== nextConvId/);
   assert.match(route, /const retryHistory = active\.messages\.slice\(0, -2\);/);
   assert.match(route, /active\.id,\s+retryHistory,/);
