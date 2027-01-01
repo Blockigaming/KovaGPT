@@ -493,6 +493,15 @@ export function createStreamingVoicePlayback({
               opening.ready = clip;
               prepareOpening(clip);
               item.starter = { entry: opening.entry, clip };
+              // Early answer text can precede a late signed segment. Once that
+              // segment requests only the continuation, play its confirmed
+              // opening alongside synthesis instead of after audio arrives.
+              // Unknown voices still need the speech server's response.
+              if (
+                opening.streamSeen &&
+                (opening.commitAt === "begin" || opening.commitAt === "stream")
+              )
+                commitOpening();
             } else if (sameTurn && !opening.committed) opening = null;
           } finally {
             clearTimer(timerId);

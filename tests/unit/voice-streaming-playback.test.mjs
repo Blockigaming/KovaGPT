@@ -932,6 +932,7 @@ function openingHarness({
   commitAt = "stream",
   clipDelay = 0,
   modelId = "eleven_flash_v2_5",
+  responseGate,
   now,
 } = {}) {
   const calls = [];
@@ -982,6 +983,7 @@ function openingHarness({
     onOpening: (result) => openings.push(result),
     fetchImpl: async (_url, init) => {
       requests.push(init);
+      if (responseGate) await responseGate.promise;
       return new Response(
         new ReadableStream({
           start(controller) {
@@ -1015,6 +1017,46 @@ function openingHarness({
 
 for (const modelId of ["eleven_v4_turbo", "eleven_v4"]) {
   for (const commitAt of ["begin", "stream", "segment"]) {
+    test(`a late ${modelId} segment overlaps synthesis only with a confirmed ${commitAt} opening`, async () => {
+      let clock = 1000;
+      const responseGate = Promise.withResolvers();
+      const h = openingHarness({ commitAt, modelId, responseGate, now: () => clock });
+      try {
+        await Promise.resolve();
+        clock += 100;
+        h.playback.answerText("So, basically, ");
+        await Promise.resolve();
+        assert.deepEqual(h.calls, [], "a fast turn can still use full generated speech");
+        clock += 450;
+        h.playback.segment(seg(0, "So, basically, the answer is forty two."));
+        await h.waitFor(() => h.requests.length);
+        assert.equal(h.requests.length, 1);
+        assert.equal(
+          h.requests[0].headers["X-Kova-Voice-Starter"],
+          `starter-01:${modelId}:` + "c".repeat(64),
+        );
+        assert.deepEqual(
+          h.calls,
+          commitAt === "segment" ? [] : [["starter", [9, 9]]],
+          "only a voice already confirmed by the server can play before the response",
+        );
+        clock += 400;
+        responseGate.resolve();
+        await h.waitFor(() => h.stream());
+        h.stream().enqueue(new Uint8Array(1920).fill(16));
+        await h.waitFor(() => h.calls.length >= 2);
+        assert.deepEqual(h.calls, [
+          ["starter", [9, 9]],
+          ["pcm", 1920],
+        ]);
+        h.stream().close();
+        assert.equal(h.tracker.currentTurn().opening, commitAt === "segment" ? 950 : 550);
+      } finally {
+        responseGate.resolve();
+        h.playback.stop();
+      }
+    });
+
     test(`an early ${modelId} answer speaks every signed word without a long ${commitAt} recording`, async () => {
       let clock = 1000;
       const h = openingHarness({ commitAt, modelId, now: () => clock });

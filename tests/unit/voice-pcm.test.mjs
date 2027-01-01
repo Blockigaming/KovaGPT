@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   canonicalizeNativeVoiceWav,
   encodeVoicePcm,
+  packVoicePcm,
   inspectVoicePcm,
   MAX_PCM_WAV_BYTES,
 } from "../../src/lib/voice-pcm.mjs";
@@ -96,4 +97,15 @@ test("native PCM metadata is removed without modifying sample bytes", () => {
   assert.deepEqual(canonicalizeNativeVoiceWav(native), clean);
   header.setUint32(40, native.length, true);
   assert.throws(() => canonicalizeNativeVoiceWav(native), /invalid_pcm_size/);
+});
+
+test("a recorded fallback keeps the original worklet samples and enforces WAV limits", () => {
+  const start = new Int16Array(1600).fill(-32768);
+  const end = new Int16Array(1600).fill(32767);
+  const wav = packVoicePcm([start.buffer, end.buffer]);
+  assert.equal(inspectVoicePcm(wav).samples, 3200);
+  assert.deepEqual(new Int16Array(wav.buffer, 44), new Int16Array([...start, ...end]));
+  assert.throws(() => packVoicePcm([]), /invalid_pcm_size/);
+  assert.throws(() => packVoicePcm([new ArrayBuffer(3201)]), /invalid_pcm_format/);
+  assert.throws(() => packVoicePcm([new ArrayBuffer(MAX_PCM_WAV_BYTES)]), /invalid_pcm_size/);
 });

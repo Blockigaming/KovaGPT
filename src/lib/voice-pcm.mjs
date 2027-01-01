@@ -67,24 +67,7 @@ export function canonicalizeNativeVoiceWav(bytes) {
   return wav;
 }
 
-export function encodeVoicePcm(channels, sampleRate) {
-  if (
-    !Array.isArray(channels) ||
-    channels.length < 1 ||
-    channels.length > 2 ||
-    !Number.isInteger(sampleRate) ||
-    sampleRate < 8000 ||
-    sampleRate > 192000
-  )
-    throw new Error("unsupported_recording_format");
-  const frames = channels[0]?.length;
-  if (
-    !channels.every((channel) => channel instanceof Float32Array && channel.length === frames) ||
-    frames < sampleRate * MIN_VOICE_SECONDS ||
-    frames > sampleRate * MAX_VOICE_SECONDS
-  )
-    throw new Error("recording_duration_out_of_range");
-  const framesOut = Math.floor((frames * VOICE_SAMPLE_RATE) / sampleRate);
+function allocateVoiceWav(framesOut) {
   const bytes = new Uint8Array(44 + framesOut * 2);
   const view = new DataView(bytes.buffer);
   const writeTag = (offset, value) => {
@@ -103,6 +86,50 @@ export function encodeVoicePcm(channels, sampleRate) {
   view.setUint16(34, 16, true);
   writeTag(36, "data");
   view.setUint32(40, framesOut * 2, true);
+  return bytes;
+}
+
+// Live capture already produced signed 16-bit mono PCM. Keep the original
+// bytes if the transport fails during startup and the turn becomes recorded.
+export function packVoicePcm(chunks) {
+  let size = 0;
+  for (const chunk of chunks) {
+    if (!(chunk instanceof ArrayBuffer) || chunk.byteLength % 2 !== 0)
+      throw new Error("invalid_pcm_format");
+    size += chunk.byteLength;
+  }
+  if (size < VOICE_SAMPLE_RATE * MIN_VOICE_SECONDS * 2 || size > MAX_PCM_WAV_BYTES - 44)
+    throw new Error("invalid_pcm_size");
+  const bytes = allocateVoiceWav(size / 2);
+  let offset = 44;
+  for (const chunk of chunks) {
+    bytes.set(new Uint8Array(chunk), offset);
+    offset += chunk.byteLength;
+  }
+  inspectVoicePcm(bytes);
+  return bytes;
+}
+
+export function encodeVoicePcm(channels, sampleRate) {
+  if (
+    !Array.isArray(channels) ||
+    channels.length < 1 ||
+    channels.length > 2 ||
+    !Number.isInteger(sampleRate) ||
+    sampleRate < 8000 ||
+    sampleRate > 192000
+  )
+    throw new Error("unsupported_recording_format");
+  const frames = channels[0]?.length;
+  if (
+    !channels.every((channel) => channel instanceof Float32Array && channel.length === frames) ||
+    frames < sampleRate * MIN_VOICE_SECONDS ||
+    frames > sampleRate * MAX_VOICE_SECONDS
+  )
+    throw new Error("recording_duration_out_of_range");
+  const framesOut = Math.floor((frames * VOICE_SAMPLE_RATE) / sampleRate);
+  const bytes = allocateVoiceWav(framesOut);
+  const view = new DataView(bytes.buffer);
   for (let index = 0; index < framesOut; index++) {
     const sourcePosition = (index * sampleRate) / VOICE_SAMPLE_RATE;
     const left = Math.floor(sourcePosition);

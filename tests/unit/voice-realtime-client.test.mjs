@@ -3,6 +3,8 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
+import { createVoiceSilenceGate } from "../../src/lib/voice/speech-pause.mjs";
+import { packVoicePcm, inspectVoicePcm } from "../../src/lib/voice-pcm.mjs";
 
 const source = ts.transpileModule(readFileSync("src/lib/voice/realtime-client.ts", "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -33,8 +35,22 @@ function load({ deviceRate = null, audioNeverStarts = false } = {}) {
     }
   }
   const nodes = [];
+  let microphoneRequests = 0;
+  const track = {
+    enabled: true,
+    stopped: 0,
+    stop() {
+      this.stopped++;
+    },
+  };
   const context = {
     exports: {},
+    Blob,
+    require(name) {
+      if (name === "../voice-pcm.mjs") return { packVoicePcm };
+      if (name === "./speech-pause.mjs") return { createVoiceSilenceGate };
+      assert.fail("Unexpected import " + name);
+    },
     URL,
     URLSearchParams,
     Promise,
@@ -52,10 +68,10 @@ function load({ deviceRate = null, audioNeverStarts = false } = {}) {
     performance: { now: () => clock },
     navigator: {
       mediaDevices: {
-        getUserMedia: async () => ({
-          getAudioTracks: () => [{ enabled: true, stop() {} }],
-          getTracks: () => [{ stop() {} }],
-        }),
+        getUserMedia: async () => {
+          microphoneRequests++;
+          return { getAudioTracks: () => [track], getTracks: () => [track] };
+        },
       },
     },
     AudioWorkletNode: class {
@@ -95,6 +111,9 @@ function load({ deviceRate = null, audioNeverStarts = false } = {}) {
   vm.runInNewContext(source, context);
   return {
     listen: context.exports.listenForVoiceTurn,
+    prepare: context.exports.prepareVoiceCapture,
+    track,
+    microphoneRequests: () => microphoneRequests,
     sockets,
     nodes,
     contexts,
@@ -366,4 +385,156 @@ test("stop during startup discards audio and an oversized backlog never sends a 
     assert.ok(r.sockets[0].closed);
     assert.ok(r.contexts[0].closed);
   }
+});
+
+const frame = (r, sample) =>
+  r.nodes[0].port.onmessage({ data: new Int16Array(1600).fill(sample).buffer });
+
+test("preparing the processor avoids a cold microphone start without opening the mic or provider", async () => {
+  const r = load();
+  const prepared = r.prepare();
+  assert.equal(await prepared.ready, true);
+  assert.equal(r.microphoneRequests(), 0);
+  assert.equal(r.sockets.length, 0);
+  assert.equal(r.nodes.length, 0);
+  const turn = r.listen(options({ prepared }));
+  await settle();
+  assert.equal(r.contexts.length, 1, "the prepared audio context is reused");
+  assert.equal(r.microphoneRequests(), 1);
+  frame(r, 8100);
+  r.sockets[0].emit({ message_type: "session_started" });
+  await settle();
+  assert.equal(Buffer.from(r.sockets[0].sent[0].audio_base_64, "base64").readInt16LE(0), 8100);
+  r.sockets[0].emit({ message_type: "committed_transcript", text: "First question" });
+  assert.equal(await turn, "First question");
+  assert.ok(r.contexts[0].closed);
+});
+
+test("a transport failure mid-question carries the first and final syllables into one recorded turn", async () => {
+  const r = load();
+  let recovered = 0;
+  const turn = r.listen(options({ onRecordedFallback: () => ++recovered === 1 }));
+  await settle();
+  frame(r, 4000);
+  frame(r, 5000);
+  r.sockets[0].onerror();
+  await settle();
+  assert.equal(recovered, 1);
+  assert.equal(r.track.stopped, 0, "same microphone remains live");
+  assert.equal(r.sockets[0].sent.length, 0);
+  frame(r, 6000);
+  for (let i = 0; i < 6; i++) frame(r, 0);
+  assert.equal(r.track.stopped, 0, "a mid-sentence pause cannot finish the turn");
+  r.track.enabled = false;
+  frame(r, 9999);
+  r.track.enabled = true;
+  frame(r, 7000);
+  for (let i = 0; i < 12; i++) frame(r, 0);
+  const wav = await turn;
+  assert.equal(wav.type, "audio/wav");
+  const bytes = new Uint8Array(await wav.arrayBuffer());
+  assert.equal(inspectVoicePcm(bytes).samples, 22 * 1600);
+  const pcm = new Int16Array(bytes.buffer, 44);
+  assert.deepEqual(
+    [0, 1, 2, 9].map((i) => pcm[i * 1600]),
+    [4000, 5000, 6000, 7000],
+  );
+  assert.equal(pcm.includes(9999), false, "muted samples are excluded");
+  assert.equal(r.microphoneRequests(), 1);
+  assert.ok(r.track.stopped);
+  assert.equal(r.nodes[0].port.onmessage, null);
+});
+
+test("the entire first question can finish before the token request fails", async () => {
+  const r = load();
+  const { promise, reject } = Promise.withResolvers();
+  const turn = r.listen(options({ getToken: () => promise, onRecordedFallback: () => true }));
+  await settle();
+  for (let i = 0; i < 5; i++) frame(r, 8200);
+  for (let i = 0; i < 13; i++) frame(r, 0);
+  reject(new Error("gateway unavailable"));
+  const bytes = new Uint8Array(await (await turn).arrayBuffer());
+  assert.equal(inspectVoicePcm(bytes).samples, 17 * 1600);
+  assert.equal(r.sockets.length, 0);
+  assert.equal(r.microphoneRequests(), 1);
+  assert.ok(r.track.stopped);
+});
+
+test("cancel, explicit provider denials and post-start failures cannot replay a recording", async () => {
+  for (const failure of ["cancel", "quota_exceeded", "auth_error", "after_start"]) {
+    const r = load();
+    const controller = new AbortController();
+    let recorded = 0;
+    const turn = r.listen(
+      options({
+        signal: controller.signal,
+        onRecordedFallback: () => {
+          recorded++;
+          return true;
+        },
+      }),
+    );
+    await settle();
+    frame(r, 8100);
+    const socket = r.sockets[0];
+    if (failure === "cancel") {
+      socket.onerror();
+      await settle();
+      frame(r, 8100);
+      controller.abort();
+    } else if (failure === "after_start") {
+      socket.emit({ message_type: "session_started" });
+      await settle();
+      socket.onerror();
+    } else socket.emit({ message_type: failure, error: "refused" });
+    await assert.rejects(turn, /abort|paused|lost its connection/iu);
+    assert.equal(recorded, failure === "cancel" ? 1 : 0);
+    assert.ok(r.track.stopped);
+    assert.ok(r.contexts[0].closed);
+    assert.equal(r.nodes[0].port.onmessage, null);
+  }
+});
+
+test("provider access and ambiguous application refusals cannot reserve another token or recover recorded audio", async () => {
+  for (const close of [
+    { code: 1008, reason: "quota exceeded" },
+    { code: 4003, reason: "invalid token" },
+    { code: 4429, reason: "rate limited" },
+    { code: 4000 },
+    { code: 4001, reason: "unsupported model for this subscription" },
+  ]) {
+    const r = load();
+    let tokens = 0;
+    const turn = r.listen(
+      options({
+        getToken: async () => "token-" + ++tokens,
+        onRecordedFallback: () => assert.fail("access refusal cannot replay the recording"),
+      }),
+    );
+    await settle();
+    frame(r, 6400);
+    r.sockets[0].onclose(close);
+    await assert.rejects(turn, { name: "VoiceStartupRejected" });
+    assert.equal(tokens, 1);
+    assert.equal(r.sockets[0].sent.length, 0);
+    assert.ok(r.track.stopped);
+  }
+});
+
+test("an explicit model rejection can negotiate once, with no third path after a denial", async () => {
+  const r = load();
+  const turn = r.listen(
+    options({
+      onRecordedFallback: () => assert.fail("access refusal cannot replay the recording"),
+    }),
+  );
+  await settle();
+  frame(r, 8000);
+  r.sockets[0].onclose({ code: 4000, reason: "unsupported model: scribe_v3_live" });
+  await settle();
+  assert.equal(r.sockets[1].url.searchParams.get("commit_strategy"), "vad");
+  r.sockets[1].onclose({ code: 1008, reason: "invalid token" });
+  await assert.rejects(turn, { name: "VoiceStartupRejected" });
+  assert.equal(r.sockets.length, 2);
+  assert.ok(r.sockets.every((socket) => socket.sent.length === 0));
 });

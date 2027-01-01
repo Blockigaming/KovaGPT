@@ -1,5 +1,5 @@
 /* global AudioWorkletProcessor, registerProcessor */
-// Converts microphone audio to 16 kHz, 16-bit PCM in 100 ms chunks for live
+// Converts microphone audio to 16 kHz, 16-bit PCM in 40 ms (live) or 100 ms chunks for
 // speech-to-text. When the browser captures at another rate (Firefox, or a
 // browser that ignores the requested 16 kHz), each output sample is the
 // average of the input samples it covers, which also damps content above the
@@ -7,12 +7,14 @@
 const SILENCE = new Float32Array(128);
 
 class VoicePcmProcessor extends AudioWorkletProcessor {
-  buffer = new Int16Array(1600);
   offset = 0;
 
   constructor(options) {
     super();
     const rate = Number(options?.processorOptions?.inputRate);
+    // Keep the legacy 100 ms framing unless the low-latency client opts in.
+    this.frameSamples = options?.processorOptions?.frameMs === 40 ? 640 : 1600;
+    this.buffer = new Int16Array(this.frameSamples);
     this.ratio = Number.isFinite(rate) && rate > 16000 ? rate / 16000 : 1;
     this.sum = 0;
     this.count = 0;
@@ -24,7 +26,7 @@ class VoicePcmProcessor extends AudioWorkletProcessor {
     this.buffer[this.offset++] = clamped < 0 ? clamped * 32768 : clamped * 32767;
     if (this.offset === this.buffer.length) {
       this.port.postMessage(this.buffer.buffer, [this.buffer.buffer]);
-      this.buffer = new Int16Array(1600);
+      this.buffer = new Int16Array(this.frameSamples);
       this.offset = 0;
     }
   }

@@ -34,4 +34,14 @@ export function createVoiceLatencyTracker(options?: TrackerOptions): {
   currentTurn(): LatencyRecord;
   records(): LatencyRecord[];
   summary(kind?: string): LatencySummary;
+  generatedStats(kind?: string): {
+    turns: number;
+    measured: number;
+    unmeasured: number;
+    under500: number;
+    atOrOver500: number;
+    meanMs: number | null;
+    p95Ms: number | null;
+    maxMs: number | null;
+  };
 };

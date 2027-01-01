@@ -26,7 +26,7 @@ import {
   readVoiceChoices,
   type VoiceChoice,
 } from "@/lib/voice/preference";
-import { listenForVoiceTurn } from "@/lib/voice/realtime-client";
+import { listenForVoiceTurn, prepareVoiceCapture } from "@/lib/voice/realtime-client";
 import { createVoiceSilenceGate } from "@/lib/voice/speech-pause.mjs";
 import {
   createBrowserSpeechSink,
@@ -70,6 +70,7 @@ if (typeof window !== "undefined")
   (window as unknown as { __kovaVoiceLatency?: unknown }).__kovaVoiceLatency = {
     // summary("direct" | "search" | "starter" | "wait") reports one question type.
     summary: (kind?: string) => latencyTracker.summary(kind),
+    generatedStats: (kind?: string) => latencyTracker.generatedStats(kind),
     records: () => latencyTracker.records(),
     currentTurn: () => latencyTracker.currentTurn(),
   };
@@ -341,6 +342,7 @@ export function ComposerVoiceDialog({
   const androidVoice = useRef<{ id: string; running: boolean } | null>(null);
   const nativeRecording = useRef<{ id: string; listeners: AbortController } | null>(null);
   const stream = useRef<MediaStream | null>(null);
+  const preparedCapture = useRef<ReturnType<typeof prepareVoiceCapture>>(undefined);
   const chunks = useRef<Blob[]>([]);
   const audioBytes = useRef(0);
   const retainedRecording = useRef<Blob | null>(null);
@@ -437,6 +439,8 @@ export function ComposerVoiceDialog({
     activePlayback?.stop();
     request.current?.abort();
     configRequest.current?.abort();
+    preparedCapture.current?.dispose();
+    preparedCapture.current = undefined;
     request.current = null;
     configRequest.current = null;
     if (requestDeadline.current !== null) clearTimeout(requestDeadline.current);
@@ -523,6 +527,17 @@ export function ComposerVoiceDialog({
       const scope = { generation: generation.current, userId, contextKey };
       const controller = new AbortController();
       configRequest.current = controller;
+      // Compile the processor alongside the capability check, never after a
+      // newly authorized microphone has already begun delivering audio.
+      if (
+        mode === "voice" &&
+        autoStartVoice &&
+        current.current.onVoiceSubmit &&
+        !navigator.userAgent?.includes("KovaGPTNative/CarPlay") &&
+        canListenInRealtime()
+      )
+        preparedCapture.current = prepareVoiceCapture();
+      let keepCapture = false;
       setChecking(true);
       timeout = setTimeout(() => controller.abort(), 15_000);
       void (async () => {
@@ -569,6 +584,13 @@ export function ComposerVoiceDialog({
               // so one can start the instant it fits.
               .then(() => ackCache.prefetchStarters(selection, RESPONSE_STARTERS))
               .catch(() => undefined);
+          keepCapture = Boolean(
+            selection &&
+            result.configured === true &&
+            result.stt === true &&
+            result.conversation === true &&
+            result.realtime === true,
+          );
           setCapabilities({
             voices,
             defaultVoiceId: defaultId,
@@ -592,6 +614,10 @@ export function ComposerVoiceDialog({
         } finally {
           clearTimeout(timeout);
           if (isCurrent(scope)) {
+            if (!keepCapture) {
+              preparedCapture.current?.dispose();
+              preparedCapture.current = undefined;
+            }
             configRequest.current = null;
             setChecking(false);
           }
@@ -612,6 +638,7 @@ export function ComposerVoiceDialog({
     streamingBlocked,
     mode,
     capabilityAttempt,
+    autoStartVoice,
     releaseResources,
     isCurrent,
     updatePhase,
@@ -1046,6 +1073,9 @@ export function ComposerVoiceDialog({
       // Web streaming must not bypass that path in the installed apps.
       if (realtime && scope.userId && !nativeKovaPlatform())
         streaming = startStreamingSpeech(scope, text);
+      // A recorded or native turn has no reliable decoded output boundary.
+      // Include it as unmeasured so averages cannot hide fallback usage.
+      else latencyTracker.speechEnded();
       const reply = await Promise.race([
         submit(text, controller.signal, realtime, {
           ...streaming?.events,
@@ -1336,6 +1366,7 @@ export function ComposerVoiceDialog({
     scope: OperationScope,
     original: Blob,
     nativeRecordedTurn = false,
+    recoveredLiveTurn = false,
   ) => {
     if (!isCurrent(scope)) return;
     retainedRecording.current = original;
@@ -1373,7 +1404,9 @@ export function ComposerVoiceDialog({
       if (current.current.mode === "voice" && voiceSessionActive.current) {
         setTranscript(result.text.trim());
         setHasTranscript(true);
-        await submitVoiceTurn(scope, result.text.trim(), false, nativeRecordedTurn);
+        // Only the input transport failed. A recovered browser turn can
+        // still play signed segments while the rest of its answer is written.
+        await submitVoiceTurn(scope, result.text.trim(), recoveredLiveTurn, nativeRecordedTurn);
       } else if (current.current.mode === "dictate") {
         // Dictation behaves like typing: insert into the current composer draft
         // without a second transcript review or an automatic Send action.
@@ -1560,11 +1593,24 @@ export function ComposerVoiceDialog({
       const controller = new AbortController();
       request.current = controller;
       let startedListening = false;
+      let recordedFallback = false;
       let fallbackAllowed = true;
       try {
         const transferred = inheritedStream;
         inheritedStream = null;
-        const text = await listenForVoiceTurn({
+        const prepared = preparedCapture.current;
+        preparedCapture.current = undefined;
+        const turn = await listenForVoiceTurn({
+          prepared,
+          onRecordedFallback: () => {
+            if (!fallbackAllowed || !isCurrent(scope) || controller.signal.aborted) return false;
+            recordedFallback = true;
+            startedListening = true;
+            setRealtimeFailed(true);
+            setHandsFreeListening(true);
+            updatePhase("recording");
+            return true;
+          },
           signal: controller.signal,
           ...(transferred ? { stream: transferred } : {}),
           getToken: async () => {
@@ -1603,7 +1649,9 @@ export function ComposerVoiceDialog({
         if (!isCurrent(scope)) return;
         stream.current = null;
         resetMute();
-        await submitVoiceTurn(scope, text, true);
+        if (typeof turn === "string") await submitVoiceTurn(scope, turn, true);
+        else
+          await transcribeRecording(scope, turn, false, recordedFallback && !nativeKovaPlatform());
         return;
       } catch (cause) {
         if (!isCurrent(scope) || controller.signal.aborted) return;
@@ -1611,6 +1659,7 @@ export function ComposerVoiceDialog({
         const permissionDenied = mediaError === "NotAllowedError" || mediaError === "SecurityError";
         const canUseRecordedVoice =
           (canRecord || !!native) &&
+          mediaError !== "VoiceStartupRejected" &&
           !permissionDenied &&
           mediaError !== "NotFoundError" &&
           fallbackAllowed;
@@ -1620,13 +1669,15 @@ export function ComposerVoiceDialog({
         if (canUseRecordedVoice) setRealtimeFailed(true);
         if (!canUseRecordedVoice || startedListening) {
           failOperation(
-            permissionDenied
-              ? "Allow microphone access in your browser to use Voice."
-              : canUseRecordedVoice
-                ? "Live Voice disconnected. Start again to use recorded Voice."
-                : cause instanceof Error && cause.name === "Error"
-                  ? cause.message
-                  : "Live Voice could not connect. Try again.",
+            (recordedFallback || mediaError === "VoiceStartupRejected") && cause instanceof Error
+              ? cause.message
+              : permissionDenied
+                ? "Allow microphone access in your browser to use Voice."
+                : canUseRecordedVoice
+                  ? "Live Voice disconnected. Start again to use recorded Voice."
+                  : cause instanceof Error && cause.name === "Error"
+                    ? cause.message
+                    : "Live Voice could not connect. Try again.",
           );
           return;
         }

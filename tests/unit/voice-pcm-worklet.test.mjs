@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const source = readFileSync("public/worklets/voice-pcm.js", "utf8");
 
-function processor(inputRate) {
+function processor(inputRate, frameMs) {
   let Processor;
   const context = {
     Number,
@@ -25,7 +25,7 @@ function processor(inputRate) {
     },
   };
   vm.runInNewContext(source, context);
-  return new Processor(inputRate ? { processorOptions: { inputRate } } : undefined);
+  return new Processor(inputRate ? { processorOptions: { inputRate, frameMs } } : undefined);
 }
 
 function feed(node, rate, seconds, frequency, amplitude) {
@@ -84,3 +84,18 @@ test("an input with no channels (Firefox's silent audio) is sent as timed silenc
   assert.ok(Math.abs(samples - 16000) <= 1600);
   assert.ok(node.port.posted.every((chunk) => chunk.every((value) => value === 0)));
 });
+
+for (const rate of [16000, 44100, 48000]) {
+  test(`live capture at ${rate} Hz delivers 40 ms frames without changing any samples`, () => {
+    const original = processor(rate);
+    const live = processor(rate, 40);
+    for (const node of [original, live]) feed(node, rate, 2, 440, 0.5);
+    const samples = (node) => [
+      ...node.port.posted.flatMap((frame) => [...frame]),
+      ...node.buffer.subarray(0, node.offset),
+    ];
+    assert.ok(live.port.posted.length >= 49);
+    assert.ok(live.port.posted.every((chunk) => chunk.length === 640));
+    assert.deepEqual(samples(live), samples(original));
+  });
+}

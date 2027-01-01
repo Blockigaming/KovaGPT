@@ -61,3 +61,36 @@ test("only a measured microphone endpoint and decoded generated onset count towa
   assert.equal(tracker.currentTurn().firstGenerated, 70);
   assert.ok(!JSON.stringify(tracker.records()).includes("unrecognized-server-header"));
 });
+
+test("generated averages distinguish missed deadlines and unmeasured turns, even with log eviction", () => {
+  let now = 10_000;
+  const tracker = createVoiceLatencyTracker({ now: () => now, maxRecords: 4 });
+  assert.equal(tracker.generatedStats().meanMs, null);
+  for (const delay of [100, 300, 500, null, 550]) {
+    tracker.speechHeard({ lastSpeechAt: delay === null ? null : now - 10, committedAt: now });
+    tracker.speechEnded();
+    tracker.label(delay === 550 ? "starter" : "direct");
+    tracker.audible({ substantive: true });
+    tracker.stage("firstAudioBytes");
+    if (delay !== null) tracker.generated(delay - 10);
+    tracker.generated(0);
+    tracker.resetTurn();
+    now += 1000;
+  }
+  assert.deepEqual(tracker.generatedStats(), {
+    turns: 4,
+    measured: 3,
+    unmeasured: 1,
+    under500: 1,
+    atOrOver500: 2,
+    meanMs: 450,
+    p95Ms: 550,
+    maxMs: 550,
+  });
+  assert.equal(tracker.generatedStats("direct").meanMs, 400);
+  assert.equal(tracker.generatedStats("direct").unmeasured, 1);
+  assert.equal(tracker.generatedStats("starter").under500, 0);
+  tracker.speechEnded();
+  tracker.audible({ substantive: true });
+  assert.equal(tracker.generatedStats().unmeasured, 2);
+});

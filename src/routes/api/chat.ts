@@ -759,6 +759,35 @@ export const Route = createFileRoute("/api/chat")({
               ),
             ];
             const connectorId = selectedConnectorIds[0];
+            const readOwner = async () => {
+              if (!auth) return false;
+              try {
+                const ownerLookup = await preflight.run(
+                  "owner_lookup",
+                  () => readAccountIdentity(auth.supabaseAdmin, auth.userId),
+                  { required: false },
+                );
+                const email = ownerLookup?.email?.toLowerCase();
+                return email === OWNER_EMAIL;
+              } catch (error) {
+                if (error instanceof ChatPreflightError) throw error;
+                return false;
+              }
+            };
+            const readBan = () => preflight.run("ban_check", () => assertNotBanned(auth));
+            const readLockdown = () =>
+              preflight.run(
+                "lockdown",
+                () => readLockdownMode(auth.supabaseAdmin, auth.userId),
+                // An unavailable result must still block network access.
+                { required: false },
+              );
+            // All three are read-only checks on the already authenticated
+            // principal. Keep tools, context, quota and generation behind them.
+            const voiceAccess =
+              ingress.voice && !clientTool && !capture
+                ? await Promise.all([readOwner(), readBan(), readLockdown()])
+                : null;
             // Lockdown Mode is a server-enforced account boundary. Explicit
             // network tools fail with a truthful policy response; implicit web
             // enrichment fails closed while ordinary local/model chat remains
@@ -767,11 +796,7 @@ export const Route = createFileRoute("/api/chat")({
             let lockdownBlocksNetwork = false;
             if (auth) {
               try {
-                const lockdownResult = await preflight.run(
-                  "lockdown",
-                  () => readLockdownMode(auth.supabaseAdmin, auth.userId),
-                  { required: false },
-                );
+                const lockdownResult = voiceAccess ? voiceAccess[2] : await readLockdown();
                 if (typeof lockdownResult !== "boolean") {
                   lockdownBlocksNetwork = true;
                   if (explicitLockdownCapability) {
@@ -920,36 +945,33 @@ export const Route = createFileRoute("/api/chat")({
               (!lastUser?.attachments || lastUser.attachments.length === 0) &&
               (clientTool === "image" || detectImageIntent(lastText));
 
-            // Detect the owner account - gets highest tier with no quotas.
-            const readOwner = async () => {
-              if (!auth) return false;
-              try {
-                const ownerLookup = await preflight.run(
-                  "owner_lookup",
-                  () => readAccountIdentity(auth.supabaseAdmin, auth.userId),
-                  { required: false },
-                );
-                const email = ownerLookup?.email?.toLowerCase();
-                return email === OWNER_EMAIL;
-              } catch (error) {
-                if (error instanceof ChatPreflightError) throw error;
-                return false;
-              }
-            };
-            // On a spoken turn these two independent reads share the same
-            // authenticated principal. Keep quota and model access behind both.
-            const readBan = () => preflight.run("ban_check", () => assertNotBanned(auth));
-            const [isOwner, banned] = ingress.voice
-              ? await Promise.all([readOwner(), readBan()])
-              : ([await readOwner(), await readBan()] as const);
+            // Detect the owner account and enforce the ban check for every plan.
+            const [isOwner, banned] =
+              voiceAccess ??
+              (ingress.voice
+                ? await Promise.all([readOwner(), readBan()])
+                : ([await readOwner(), await readBan()] as const));
             if (banned) return banned;
 
             // Banned-user + maintenance + tier checks for signed-in callers.
+            const readChatFeature = () =>
+              preflight.run("chat_feature", () => assertFeatureEnabled(auth, "chat"));
+            // The chat maintenance flag is independent of billing. Check it
+            // alongside entitlement for ordinary non-owner voice turns only.
+            const voiceFeature =
+              voiceAccess && !isOwner && !isImageRequest && !ingress.kova && !ingress.skill
+                ? readChatFeature()
+                : null;
             let callerTier: "free" | "plus" | "pro" = "free";
             if (auth) {
               callerTier = isOwner
                 ? "pro"
-                : await preflight.run("plan_entitlement", () => getCallerTier(auth));
+                : (
+                    await Promise.all([
+                      preflight.run("plan_entitlement", () => getCallerTier(auth)),
+                      voiceFeature,
+                    ])
+                  )[0];
             }
 
             const selectedHostedModel = consumerModel(ingress.hostedModel);
@@ -1182,9 +1204,7 @@ export const Route = createFileRoute("/api/chat")({
 
             // Every chat requires an account; each plan has an authoritative daily allowance.
             if (auth && !isOwner) {
-              const maint = await preflight.run("chat_feature", () =>
-                assertFeatureEnabled(auth, "chat"),
-              );
+              const maint = await (voiceFeature ?? readChatFeature());
               if (maint) return maint;
               // Research authorization can be slow. Recheck selected context
               // after it and before quota so a revoked skill cannot consume a
@@ -1668,6 +1688,49 @@ export const Route = createFileRoute("/api/chat")({
             const voiceWorkspace = voiceFast && !projectId ? readWorkspace() : null;
             void voiceWorkspace?.catch(() => {});
 
+            // Same-chat summaries have a separate opt-in deployment gate. Never
+            // read Temporary turns or pre-conversion history; older clients
+            // without an explicit privacy boundary retain the recent-turn path.
+            let conversationSummary:
+              import("@/lib/chat-summary-policy.server.mjs").SummaryContext | null = null;
+            const readConversationSummary = async () => {
+              if (
+                auth &&
+                chatId &&
+                !temporary &&
+                memoryStartIndex !== undefined &&
+                personalContext?.rememberAcross === true
+              ) {
+                const { buildChatSummaryContext } = await import("@/lib/chat-summary.server");
+                return (
+                  (await preflight.run(
+                    "conversation_summary",
+                    (signal) =>
+                      buildChatSummaryContext(
+                        auth.supabaseAdmin,
+                        {
+                          userId: auth.userId,
+                          chatId,
+                          messages,
+                          memoryStartIndex,
+                          historyOffset,
+                          summaryProof,
+                          temporary: Boolean(temporary),
+                          memoryEnabled: personalContext.rememberAcross === true,
+                        },
+                        signal,
+                      ),
+                    { required: false },
+                  )) ?? null
+                );
+              }
+              return null;
+            };
+            // These independent reads share no mutable state. The summary
+            // is still consumed after account memory to preserve source order.
+            const voiceSummary = voiceFast ? readConversationSummary() : null;
+            void voiceSummary?.catch(() => {});
+
             // All personalized chats receive the same owner-editable account
             // summary, without keyword retrieval or per-note truncation.
             // Non-personalized temporary chats and disabled memory never read it.
@@ -1726,45 +1789,12 @@ export const Route = createFileRoute("/api/chat")({
               }
             }
 
-            // Same-chat summaries have a separate opt-in deployment gate. Never
-            // read Temporary turns or pre-conversion history; older clients
-            // without an explicit privacy boundary retain the recent-turn path.
-            let conversationSummary:
-              import("@/lib/chat-summary-policy.server.mjs").SummaryContext | null = null;
-            if (
-              auth &&
-              chatId &&
-              !temporary &&
-              memoryStartIndex !== undefined &&
-              personalContext?.rememberAcross === true
-            ) {
-              const { buildChatSummaryContext } = await import("@/lib/chat-summary.server");
-              conversationSummary =
-                (await preflight.run(
-                  "conversation_summary",
-                  (signal) =>
-                    buildChatSummaryContext(
-                      auth.supabaseAdmin,
-                      {
-                        userId: auth.userId,
-                        chatId,
-                        messages,
-                        memoryStartIndex,
-                        historyOffset,
-                        summaryProof,
-                        temporary: Boolean(temporary),
-                        memoryEnabled: personalContext.rememberAcross === true,
-                      },
-                      signal,
-                    ),
-                  { required: false },
-                )) ?? null;
-              if (conversationSummary) {
-                memorySourceRefs.push({
-                  kind: "conversation_summary",
-                  id: conversationSummary.source.id,
-                });
-              }
+            conversationSummary = await (voiceSummary ?? readConversationSummary());
+            if (conversationSummary) {
+              memorySourceRefs.push({
+                kind: "conversation_summary",
+                id: conversationSummary.source.id,
+              });
             }
 
             // Project workspace context: only for signed-in members of `projectId`.

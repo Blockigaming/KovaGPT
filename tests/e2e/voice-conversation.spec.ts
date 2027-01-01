@@ -22,7 +22,7 @@ import { RESPONSE_STARTERS } from "../../src/lib/voice/response-starters.mjs";
 // other synthetic microphones in fullyParallel release shards.
 test.describe.configure({ mode: "default" });
 test.use({
-  reducedMotion: "reduce",
+  contextOptions: { reducedMotion: "reduce" },
   serviceWorkers: "block",
   trace: { mode: "retain-on-failure", screenshots: false, snapshots: false },
 });
@@ -79,6 +79,7 @@ async function installVoice(
     tier?: "free" | "plus" | "pro";
     switchVoice?: boolean;
     truncatedTurbo?: boolean;
+    holdFirstToken?: Promise<void>;
   } = {},
 ) {
   const modelId =
@@ -94,6 +95,7 @@ async function installVoice(
       : []),
   ];
   const sockets: { ws: WebSocketRoute; url: URL; chunks: number }[] = [];
+  const startup = { tokenRequests: 0, loudFrames: 0, silentAfterSpeech: 0, invalidFrames: 0 };
   const replies: Reply[] = [];
   const chats: ChatCall[] = [];
   const speech: SpeechCall[] = [];
@@ -262,7 +264,22 @@ async function installVoice(
     sockets.push(entry);
     ws.onMessage((message) => {
       try {
-        if (JSON.parse(String(message)).message_type === "input_audio_chunk") entry.chunks++;
+        const frame = JSON.parse(String(message));
+        if (frame.message_type !== "input_audio_chunk") return;
+        entry.chunks++;
+        if (options.holdFirstToken && sockets[0] === entry) {
+          // Inspect the actual resampled waveform delivered over the socket.
+          // Silent frames or a hard-coded transcript cannot prove early capture.
+          const pcm = Buffer.from(frame.audio_base_64, "base64");
+          if (pcm.byteLength !== 1280 || frame.sample_rate !== 16000) startup.invalidFrames++;
+          let peak = 0;
+          for (let i = 0; i + 1 < pcm.length; i += 2)
+            peak = Math.max(peak, Math.abs(pcm.readInt16LE(i)));
+          if (peak > 3000) {
+            startup.loudFrames++;
+            startup.silentAfterSpeech = 0;
+          } else if (startup.loudFrames) startup.silentAfterSpeech++;
+        }
       } catch {
         // Ignore anything that is not a JSON audio chunk.
       }
@@ -273,27 +290,29 @@ async function installVoice(
     );
   });
 
-  await page.route("**/api/voice", (route) =>
-    route.request().method() === "GET"
-      ? route.fulfill({
-          json: {
-            configured: true,
-            stt: true,
-            tts: true,
-            sts: false,
-            conversation: true,
-            realtime: true,
-            voices: catalog.map(({ id, label, available }) => ({ id, label, available })),
-            defaultVoiceId: VOICE,
-            // Like /api/voice: the live model and each usable voice's hash.
-            speech: {
-              modelId,
-              voices: catalog.map(({ id, fingerprint }) => ({ id, fingerprint })),
-            },
+  await page.route("**/api/voice", async (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({
+        json: {
+          configured: true,
+          stt: true,
+          tts: true,
+          sts: false,
+          conversation: true,
+          realtime: true,
+          voices: catalog.map(({ id, label, available }) => ({ id, label, available })),
+          defaultVoiceId: VOICE,
+          // Like /api/voice: the live model and each usable voice's hash.
+          speech: {
+            modelId,
+            voices: catalog.map(({ id, fingerprint }) => ({ id, fingerprint })),
           },
-        })
-      : route.fulfill({ json: { token: TOKEN } }),
-  );
+        },
+      });
+    startup.tokenRequests++;
+    if (options.holdFirstToken && startup.tokenRequests === 1) await options.holdFirstToken;
+    return route.fulfill({ json: { token: TOKEN } });
+  });
 
   await page.route("**/api/chat", async (route) => {
     const request = route.request();
@@ -403,6 +422,7 @@ async function installVoice(
   const status = page.locator("#kova-inline-voice [role=status]");
   return {
     sockets,
+    startup,
     chats,
     speech,
     clipRequests,
@@ -736,6 +756,58 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByTestId("voice-button")).toHaveAttribute("aria-label", "Voice");
     });
 
+    test("the first question survives a delayed token and is answered exactly once", async ({
+      page,
+    }) => {
+      await fixture(page, theme);
+      let release!: () => void;
+      const holdFirstToken = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const voice = await installVoice(page, { holdFirstToken });
+      await page.goto("/");
+      await waitForKovaHydration(page);
+      voice.reply({ text: "Forty two." });
+      await page.getByTestId("voice-button").click();
+      try {
+        await expect.poll(() => voice.startup.tokenRequests, { timeout: 15_000 }).toBe(1);
+        // Finish speaking entirely before the token or provider session exists.
+        await page.evaluate(async () => {
+          const mic = (
+            window as unknown as {
+              __kovaTestMic: { speak(level: number): void };
+            }
+          ).__kovaTestMic;
+          mic.speak(0.5);
+          await new Promise((resolve) => setTimeout(resolve, 480));
+          mic.speak(0);
+          await new Promise((resolve) => setTimeout(resolve, 240));
+        });
+        expect(voice.sockets).toHaveLength(0);
+        expect(voice.chats).toHaveLength(0);
+      } finally {
+        release();
+      }
+      await expect
+        .poll(() => voice.startup.silentAfterSpeech, { timeout: 15_000 })
+        .toBeGreaterThanOrEqual(2);
+      expect(voice.startup.invalidFrames).toBe(0);
+      expect(voice.startup.loudFrames).toBeGreaterThanOrEqual(6);
+      expect(voice.sockets).toHaveLength(1);
+      const text = "What is six times seven?";
+      voice.sockets[0].ws.send(JSON.stringify({ message_type: "committed_transcript", text }));
+      await expect.poll(() => voice.sockets.length, { timeout: 15_000 }).toBe(2);
+      await expect(voice.status).toHaveText("Listening…");
+      expect(voice.chats).toHaveLength(1);
+      expect(voice.chats[0].text).toContain(text);
+      expect(voice.speech).toHaveLength(1);
+      expect(voice.speech[0].body).toMatchObject({ mode: "live-segment", text: "Forty two." });
+      const records = await voice.latency();
+      const turn = Object.assign({}, ...records);
+      expect(turn.endpoint).toBeGreaterThan(0);
+      expect(turn.firstGenerated).toBeGreaterThanOrEqual(turn.endpoint);
+    });
+
     test("simple questions are answered directly with no filler, and it listens again", async ({
       page,
     }, info) => {
@@ -940,6 +1012,22 @@ for (const theme of ["light", "dark"] as const) {
         expect(next.endpoint).toBeGreaterThanOrEqual(0);
         expect(next.firstGenerated).toBeGreaterThanOrEqual(next.firstAudioBytes);
         expect(next.firstGenerated).toBeLessThan(500);
+        const stats = await page.evaluate(() =>
+          (
+            window as unknown as {
+              __kovaVoiceLatency: { generatedStats(): Record<string, number> };
+            }
+          ).__kovaVoiceLatency.generatedStats(),
+        );
+        expect(stats).toMatchObject({
+          turns: 2,
+          measured: 2,
+          unmeasured: 0,
+          under500: 2,
+          atOrOver500: 0,
+        });
+        expect(stats.meanMs).toBeLessThan(500);
+        expect(stats.maxMs).toBeLessThan(500);
         const directShares = await voice.shares("direct");
         expect(directShares).toHaveLength(1);
         expect(directShares[0].total).toBeLessThan(500);

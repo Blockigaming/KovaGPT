@@ -248,8 +248,6 @@ const letters = (value) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
  */
 export function continueOpening(entry, head, final = false) {
   const text = head.replace(/^\s+/u, "");
-  const need = entry.text.length + 2;
-  if (!final && (text.length < need || !/\s/u.test(text.slice(1)))) return null;
   let rest = text;
   const target = letters(entry.text);
   let consumed = 0;
@@ -262,10 +260,17 @@ export function continueOpening(entry, head, final = false) {
     }
     index++;
   }
+  // A prefix of the chosen opening is still ambiguous, including the
+  // boundary between "First" and "Firstly". On a mismatch, a complete first
+  // word is enough to release the text even for a long prerecorded opening.
+  if (!final && index === rest.length) return null;
   // Drop a repeated opening only when it ends on a word boundary: "Firstly"
   // must never become "ly" after "First,".
   if (consumed === target.length && !/^[\p{L}\p{N}]/u.test(rest.slice(index)))
     rest = rest.slice(index).replace(/^[\s,:;.\-–—]+/u, "");
+  // Wait for the first word after any repeated opening, not just the
+  // opener's last separator. Otherwise a split token can change its casing.
+  if (!final && !/\s/u.test(rest.slice(1))) return null;
   if (!entry.text.endsWith(":")) {
     const first = /^([\p{L}']+)/u.exec(rest)?.[1];
     if (first && first !== "I" && LOWER_FIRST.has(first.toLowerCase()))

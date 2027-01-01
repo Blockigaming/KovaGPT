@@ -9,8 +9,10 @@ const load = () => import(`../../src/lib/voice/webaudio-sink.mjs?case=${++instan
 function installAudio({ decodeFails = false, resumeFails = false } = {}) {
   const log = { started: [], stopped: 0, resumed: 0, decoded: [], contexts: 0 };
   const sources = [];
+  let context;
   class FakeContext {
     constructor() {
+      context = this;
       log.contexts++;
       this.state = "suspended";
       this.currentTime = 10;
@@ -60,7 +62,7 @@ function installAudio({ decodeFails = false, resumeFails = false } = {}) {
   globalThis.AudioContext = FakeContext;
   globalThis.requestAnimationFrame = () => 1;
   globalThis.cancelAnimationFrame = () => {};
-  return { log, sources };
+  return { log, sources, advance: (seconds) => (context.currentTime += seconds) };
 }
 const events = () => {
   const e = { playing: 0, ended: 0, errors: 0 };
@@ -416,6 +418,38 @@ test("40 ms of speech following a silent packet plays before the next packet or 
   assert.equal(sources[2].buffer.getChannelData(0)[0], -1);
   assert.equal(generated.length, 1);
   sink.dispose();
+});
+
+test("80 to 119 ms of initial PCM starts immediately and the next 40 ms joins without a gap", async () => {
+  for (const size of [3840, 4801, 5758]) {
+    const { createWebAudioSegmentSink } = await load();
+    const { log, sources, advance } = installAudio();
+    const { options } = events();
+    const sink = createWebAudioSegmentSink(options);
+    const generated = [];
+    sink.expectGeneratedAudio((ms) => generated.push(ms));
+    const even = size - (size % 2);
+    const packet = new Uint8Array(even + 1920).fill(16);
+    packet[even] = 0;
+    packet[even + 1] = 128;
+    await sink.writePcm(packet.subarray(0, size));
+    await settle();
+    assert.deepEqual(log.started, [10]);
+    assert.deepEqual(generated, [0]);
+    assert.equal(sources[0].buffer.duration, even / 48000);
+    // Ten milliseconds remain on the timeline. A new startup lead would
+    // insert silence even though the next block is already here.
+    advance(even / 48000 - 0.01);
+    await sink.writePcm(packet.subarray(size));
+    await settle();
+    assert.deepEqual(log.started, [10, 10 + even / 48000]);
+    assert.equal(sources[1].buffer.duration, 0.04);
+    assert.equal(sources[1].buffer.getChannelData(0)[0], -1);
+    await sink.end();
+    assert.equal(sources.length, 2);
+    assert.deepEqual(generated, [0]);
+    sink.dispose();
+  }
 });
 
 test("failed decoding cannot emit a natural completion or schedule subsequent audio", async () => {

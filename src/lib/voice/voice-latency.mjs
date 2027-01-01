@@ -59,6 +59,9 @@ export function createVoiceLatencyTracker({
   maxRecords = 200,
 } = {}) {
   const records = [];
+  // Keep whole attempts separately. The detailed event log can evict half
+  // a turn, and an unsupported output path may have no events at all.
+  const attempts = [];
   let turn = null;
   let heard = null;
   const record = (metric, value, speechModel) => {
@@ -87,7 +90,11 @@ export function createVoiceLatencyTracker({
         known.lastSpeechAt <= known.committedAt &&
         known.committedAt <= at &&
         at - known.lastSpeechAt < 10_000;
+      const attempt = {};
+      attempts.push(attempt);
+      if (attempts.length > maxRecords) attempts.shift();
       turn = {
+        attempt,
         start: measured ? known.lastSpeechAt : at,
         measured,
         feedback: false,
@@ -118,12 +125,15 @@ export function createVoiceLatencyTracker({
       const model = ["eleven_v4_turbo", "eleven_v4", "eleven_flash_v2_5"].includes(modelId)
         ? modelId
         : undefined;
-      record("firstGenerated", now() - turn.start + delayMs, model);
+      const elapsed = now() - turn.start + delayMs;
+      if (turn.attempt) turn.attempt.ms = elapsed;
+      record("firstGenerated", elapsed, model);
     },
     /** Label the current turn's question type for per-type summaries. */
     label(kind) {
       if (!turn || typeof kind !== "string") return;
       turn.kind = kind;
+      if (turn.attempt) turn.attempt.kind = kind;
       for (const entry of turn.entries) entry.kind = kind;
     },
     /** A measured duration that is not counted from end of speech. */
@@ -176,5 +186,19 @@ export function createVoiceLatencyTracker({
     currentTurn: () => Object.assign({}, ...(turn?.entries ?? [])),
     records: () => records.slice(),
     summary: (kind) => summarizeLatency(records, kind),
+    generatedStats(kind) {
+      const selected = kind ? attempts.filter((attempt) => attempt.kind === kind) : attempts;
+      const values = selected.map((attempt) => attempt.ms).filter(Number.isFinite);
+      return {
+        turns: selected.length,
+        measured: values.length,
+        unmeasured: selected.length - values.length,
+        under500: values.filter((ms) => ms < 500).length,
+        atOrOver500: values.filter((ms) => ms >= 500).length,
+        meanMs: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null,
+        p95Ms: percentile(values, 95),
+        maxMs: percentile(values, 100),
+      };
+    },
   };
 }

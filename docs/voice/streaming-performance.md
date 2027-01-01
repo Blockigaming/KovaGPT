@@ -126,7 +126,13 @@ The browser keeps timing measurements in memory. They contain no transcript, aud
 
 For an isolated staging check, read `window.__kovaVoiceLatency.currentTurn()` in the browser console after each reply. The server model and generated playback estimate stay out of the composer, even with older timing links. A missing endpoint, unsupported sink, or fallback without a measured onset leaves the generated estimate unavailable. Count these turns separately. Never treat an unavailable estimate as a pass. Compare with real speaker and microphone recordings before accepting live responsiveness.
 
-Use `window.__kovaVoiceLatency.summary().firstGenerated` for count, p50 and p95 across measured turns. Check individual results for misses. The benchmark script uses simulated model and synthesis delays.
+Use `window.__kovaVoiceLatency.generatedStats()` for the most recent 200 submitted turns.
+It reports the measured mean, p95, maximum and counts below and at or above 500 ms. Turns
+with no measured endpoint or generated output are included in `unmeasured`. A turn in progress
+stays unmeasured until the first generated audio is scheduled. A failure before transcription
+cannot reach this tracker and must be counted separately in a first-question test.
+
+Use `window.__kovaVoiceLatency.summary().firstGenerated` for count, p50 and p95 in the recent event log. Check individual results for misses. The benchmark script uses simulated model and synthesis delays.
 
 ## Known limits
 
@@ -260,6 +266,15 @@ download lost to the network is tried again on a later turn.
 
 ### First turn
 
+The browser prepares the audio processor while the account capability check runs. Only after
+authorization can it request the microphone. It collects 40 ms frames while waiting for the
+token and the transcription session, retaining up to eight seconds in memory. A connection
+failure before the session starts can hand the same frames to recorded transcription. The
+microphone stays open until the question ends, and the browser can still stream the signed
+answer. This slower recovery path requires a silence interval and cannot meet a 500 ms
+deadline. An explicit policy or quota refusal prevents recovery. Closing Voice discards
+buffered audio. Speech before microphone permission is granted is unavailable.
+
 Opening Voice starts loading the code the first spoken turn runs (the request builder, personality
 and voice reply settings, and the sign-in client) while the microphone starts, so the first turn
 does not wait on several downloads in a row after it is spoken.
@@ -275,7 +290,7 @@ until a time, because a line that changes every minute would stop that reuse.
 ### Measuring
 
 Every time counts from when the user stopped talking: the end of the last loud 10 ms of microphone
-audio, not the moment that audio chunk reached the page (up to 100 ms later). Audible times count
+audio, not the moment that audio chunk reached the page (up to 40 ms later with the live processor). Audible times count
 to when the sound leaves the speaker: Web Audio playback adds its scheduling lead and the device's output latency (base latency where the browser does not report output latency). `window.__kovaVoiceLatency.summary()` reports all turns; `summary("direct" | "starter" | "search" |
 "wait")` reports one question type. Additional per-turn stages: `endpoint` (last speech to commit),
 `firstSegment`, `firstAudioBytes`, `opening`, `continuation` and `openingGap`. The chat route logs

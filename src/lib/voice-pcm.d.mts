@@ -12,3 +12,4 @@ export function encodeVoicePcm(
   sampleRate: number,
 ): Uint8Array<ArrayBuffer>;
 export function canonicalizeNativeVoiceWav(bytes: Uint8Array): Uint8Array<ArrayBuffer>;
+export function packVoicePcm(chunks: ArrayBuffer[]): Uint8Array<ArrayBuffer>;

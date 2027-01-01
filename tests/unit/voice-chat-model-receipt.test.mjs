@@ -235,3 +235,49 @@ test("a short voice reply starts synthesis at stop without waiting for usage or 
     assert.deepEqual(segments, early);
   }
 });
+
+test("a short generated sentence after a long recorded opener is signed before the next sentence", async () => {
+  const opening = { id: "starter-49", text: "The easiest way to explain it is" };
+  for (const prefix of [[], ["The easiest ", "way to explain it ", "is,", " "]]) {
+    const source = new TransformStream();
+    const writer = source.writable.getWriter();
+    const segments = [];
+    const reply = relayEligibleVoiceChat(source.readable, {
+      identity,
+      policy,
+      opening,
+      emit(frame) {
+        const part = JSON.parse(frame.slice(6)).choices[0].delta;
+        if (part.kind === "voice_segment") segments.push(part);
+      },
+    });
+    const send = (text) => writer.write(new TextEncoder().encode(text));
+    for (const token of [...prefix, "I", "t", " floats. "]) await send(delta(token));
+    await new Promise((resolve) => setImmediate(resolve));
+    const early = segments.slice();
+    await send(delta("Air keeps it up.") + "data: [DONE]\n\n");
+    const receipt = await reply;
+    const expected = opening.text + " it floats.";
+    assert.deepEqual(
+      early.map((segment) => segment.text),
+      [expected],
+    );
+    assert.ok(
+      verifyVoiceSegmentReceipt(policy, early[0].receipt, {
+        ...identity,
+        index: 0,
+        text: expected,
+      }),
+    );
+    assert.deepEqual(
+      segments.map((segment) => segment.text),
+      [expected, "Air keeps it up."],
+    );
+    assert.ok(
+      verifyVoiceModelReceipt(policy, receipt, {
+        ...identity,
+        content: expected + " Air keeps it up.",
+      }),
+    );
+  }
+});

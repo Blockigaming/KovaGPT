@@ -1,6 +1,11 @@
+import { packVoicePcm } from "../voice-pcm.mjs";
+import { createVoiceSilenceGate } from "./speech-pause.mjs";
+
 const REALTIME_URL = "wss://api.elevenlabs.io/v1/speech-to-text/realtime";
 
-const MAX_PENDING_BYTES = 8 * 16000 * 2;
+const PCM_BYTES_PER_MS = (16_000 * 2) / 1_000;
+const MAX_PENDING_BYTES = 8_000 * PCM_BYTES_PER_MS;
+const MAX_RECORDED_MS = 59_000;
 const AUDIO_START_TIMEOUT_MS = 5_000;
 
 // Turn prediction ends a turn from what was said, not only from silence, so a
@@ -35,6 +40,52 @@ export type VoiceTurnTiming = {
 };
 
 class TurnPredictionRejected extends Error {}
+class VoiceStartupRejected extends Error {
+  name = "VoiceStartupRejected";
+}
+
+const accessDenied = (reason: string) =>
+  /auth|forbidden|denied|permission|token|quota|rate.?limit|throttl|credit|subscription|billing|insufficient|unaccepted.?terms|access.?limit/iu.test(
+    reason,
+  );
+
+function closeDisposition(code = 0, reason = "") {
+  // Private close codes can mean billing or access failures. Never infer a
+  // model mismatch from an application code alone or replay its audio.
+  if (accessDenied(reason)) return "denied";
+  if (code === 1003 || code === 1007 || (code === 1008 && !reason.trim())) return "negotiate";
+  if (code === 1008 || code >= 4000) {
+    const badSetting =
+      /unsupported|invalid|unknown|unavailable|not supported/iu.test(reason) &&
+      /model|scribe_v3_live|commit_strategy|turn_prediction|end_of_turn|vad_silence/iu.test(reason);
+    return badSetting ? "negotiate" : "denied";
+  }
+  return "transport";
+}
+
+// Prepare only the processor during the authenticated capability check. This
+// never requests a microphone or a provider token. The opening scope owns the
+// context until it hands it off to listenForVoiceTurn.
+export function prepareVoiceCapture() {
+  let audio: AudioContext | undefined;
+  try {
+    const context = new AudioContext();
+    audio = context;
+    void context.resume().catch(() => undefined);
+    const ready = context.audioWorklet.addModule("/worklets/voice-pcm.js").then(
+      () => true,
+      () => false,
+    );
+    return {
+      context,
+      ready,
+      dispose: () => void context.close().catch(() => undefined),
+    };
+  } catch {
+    void audio?.close().catch(() => undefined);
+    return undefined;
+  }
+}
 
 export async function listenForVoiceTurn({
   signal,
@@ -44,29 +95,41 @@ export async function listenForVoiceTurn({
   onLevel,
   onCommitted,
   stream: existingStream,
+  prepared,
+  onRecordedFallback,
 }: {
   signal: AbortSignal;
   stream?: MediaStream;
+  prepared?: ReturnType<typeof prepareVoiceCapture>;
+  /** Permit recorded STT only after a transport failure before any PCM was sent. */
+  onRecordedFallback?: () => boolean;
   getToken: () => Promise<string>;
   onListening: () => void;
   onMicrophone?: (stream: MediaStream) => void;
   onLevel?: (level: number) => void;
   onCommitted?: (timing: VoiceTurnTiming) => void;
-}): Promise<string> {
-  if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === "undefined")
-    throw new Error("Live Voice needs a browser with microphone and Web Audio support.");
-
+}): Promise<string | Blob> {
   let stream: MediaStream | undefined = existingStream;
-  let context: AudioContext | undefined;
+  let processor = prepared;
 
   let capture: AudioWorkletNode | undefined;
   let closed = false;
   let deadline: ReturnType<typeof setTimeout> | undefined;
-  const pending: ArrayBuffer[] = [];
+  const pending: { data: ArrayBuffer; level: number }[] = [];
   const stopTracks = () => stream?.getTracks().forEach((track) => track.stop());
-  signal.addEventListener("abort", stopTracks, { once: true });
+  const cancelCapture = () => {
+    stopTracks();
+    processor?.dispose();
+    processor = undefined;
+  };
+  signal.addEventListener("abort", cancelCapture, { once: true });
   try {
     signal.throwIfAborted();
+    if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === "undefined")
+      throw new Error("Live Voice needs a browser with microphone and Web Audio support.");
+    processor ??= prepareVoiceCapture();
+    if (!processor) throw new Error("This browser could not start live audio.");
+    const { context: audio, ready } = processor;
     stream ??= await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
@@ -80,9 +143,7 @@ export async function listenForVoiceTurn({
     onMicrophone?.(stream);
     // Keep capture on the device clock, like playback. The worklet converts
     // to 16 kHz for Scribe without a second context or a hardware rate switch.
-    context = new AudioContext();
-    const source = context.createMediaStreamSource(stream);
-    const audio = context;
+    const source = audio.createMediaStreamSource(stream);
     if (audio.sampleRate < 16000) throw new Error("This browser could not start live audio.");
     // Capture locally as soon as the worklet is ready. The authenticated
     // token request and provider handshake can outlast an entire question.
@@ -90,14 +151,14 @@ export async function listenForVoiceTurn({
 
     let queuedBytes = 0;
     let lastSpeechAt: number | null = null;
-    let receive: ((data: ArrayBuffer) => void) | undefined;
+    let receive: ((data: ArrayBuffer, level: number) => void) | undefined;
     let overflow = false;
     const beginCapture = async () => {
-      await audio.audioWorklet.addModule("/worklets/voice-pcm.js");
+      if (!(await ready)) throw new Error("This browser could not load live audio.");
       signal.throwIfAborted();
       if (closed) return;
       const node = new AudioWorkletNode(audio, "kova-voice-pcm", {
-        processorOptions: { inputRate: audio.sampleRate },
+        processorOptions: { inputRate: audio.sampleRate, frameMs: 40 },
       });
       capture = node;
 
@@ -124,7 +185,7 @@ export async function listenForVoiceTurn({
         if (lastLoudEnd >= 0)
           lastSpeechAt = performance.now() - ((pcm.length - lastLoudEnd) / 16_000) * 1000;
         onLevel?.(level);
-        if (receive) return receive(data);
+        if (receive) return receive(data, level);
         // At most eight seconds of 16-bit mono audio. Never send a clipped
         // question if the connection stalls past the buffer limit.
         queuedBytes += data.byteLength;
@@ -133,7 +194,7 @@ export async function listenForVoiceTurn({
           pending.length = 0;
           return;
         }
-        pending.push(data);
+        pending.push({ data, level });
       };
       source.connect(node).connect(audio.destination);
     };
@@ -148,12 +209,12 @@ export async function listenForVoiceTurn({
         deadline = setTimeout(() => resolve(false), AUDIO_START_TIMEOUT_MS);
       }),
     ]).finally(() => clearTimeout(deadline));
+    let sessionStarted = false;
     const connect = async (params: Readonly<Record<string, string>>, token: string) => {
       signal.throwIfAborted();
       const turnPrediction = params.commit_strategy === "turn_prediction";
       const url = new URL(REALTIME_URL);
       url.search = new URLSearchParams({ token, ...params }).toString();
-      let sessionStarted = false;
       const connection = new WebSocket(url);
       let drainTimer: ReturnType<typeof setTimeout> | undefined;
       try {
@@ -167,7 +228,10 @@ export async function listenForVoiceTurn({
             clearTimeout(connectDeadline);
             signal.removeEventListener("abort", abort);
           };
-          const fail = (message: string, refused = false) => {
+          const fail = (
+            message: string,
+            disposition: "transport" | "denied" | "negotiate" = "transport",
+          ) => {
             cleanup();
             // Only an explicit refusal by the provider before the session started
             // (an error message, or a close that says the request was not accepted)
@@ -175,9 +239,11 @@ export async function listenForVoiceTurn({
             // silence endpointing, before any buffered audio has been sent. A slow or lost
             // connection is not a refusal and keeps turn prediction for next time.
             reject(
-              turnPrediction && !sessionStarted && refused
+              turnPrediction && !sessionStarted && disposition === "negotiate"
                 ? new TurnPredictionRejected(message)
-                : new Error(message),
+                : disposition !== "transport" && !sessionStarted
+                  ? new VoiceStartupRejected(message)
+                  : new Error(message),
             );
           };
           const connectDeadline = setTimeout(
@@ -187,11 +253,10 @@ export async function listenForVoiceTurn({
           if (signal.aborted) abort();
           connection.onerror = () =>
             fail("Live Voice lost its connection. Tap Voice to reconnect.");
-          connection.onclose = (event?: { code?: number }) =>
+          connection.onclose = (event?: { code?: number; reason?: string }) =>
             fail(
               "Live Voice disconnected. Tap Voice to reconnect.",
-              // Unsupported data, invalid payload, policy, or an application refusal.
-              [1003, 1007, 1008].includes(event?.code ?? 0) || (event?.code ?? 0) >= 4000,
+              closeDisposition(event?.code, event?.reason),
             );
           connection.onmessage = ({ data }) => {
             let event: {
@@ -230,8 +295,9 @@ export async function listenForVoiceTurn({
                         drainTimer = setTimeout(drain, 25);
                         return;
                       }
-                      const data = pending.shift();
-                      if (!data) break;
+                      const frame = pending.shift();
+                      if (!frame) break;
+                      const { data } = frame;
                       queuedBytes -= data.byteLength;
                       if (!microphone.enabled) continue;
                       try {
@@ -249,13 +315,13 @@ export async function listenForVoiceTurn({
                       }
                     }
                   };
-                  receive = (data) => {
+                  receive = (data, level) => {
                     queuedBytes += data.byteLength;
                     if (queuedBytes > MAX_PENDING_BYTES || connection.bufferedAmount > 128 * 1024) {
                       fail("Your connection is too slow for Live Voice. Try again.");
                       return;
                     }
-                    pending.push(data);
+                    pending.push({ data, level });
                     if (drainTimer === undefined) drain();
                   };
                   drain();
@@ -298,7 +364,10 @@ export async function listenForVoiceTurn({
                     // Only an invalid request (the provider refusing the newer model
                     // or its settings) means turn prediction is unavailable. A quota,
                     // sign-in, terms or rate error is not, and must not slow later turns.
-                    /invalid_request|unsupported/u.test(String(event.message_type ?? "")),
+                    /invalid_request|unsupported/u.test(String(event.message_type ?? "")) &&
+                      !accessDenied(String(event.error ?? ""))
+                      ? "negotiate"
+                      : "denied",
                   );
             }
           };
@@ -310,27 +379,95 @@ export async function listenForVoiceTurn({
         connection.close();
       }
     };
-    const [, token] = await Promise.all([beginCapture(), getToken()]);
-    if (!turnPredictionUnavailable) {
-      try {
-        return await connect(TURN_PREDICTION_PARAMS, token);
-      } catch (error) {
-        if (!(error instanceof TurnPredictionRejected) || signal.aborted) throw error;
-        turnPredictionUnavailable = true;
-        return await connect(SILENCE_ENDPOINT_PARAMS, await getToken());
+    // A failed token request must not tear down the capture while the worklet
+    // is still starting. Permission and quota failures are never retried.
+    const [, admission] = await Promise.all([
+      beginCapture(),
+      getToken().then(
+        (token) => ({ token }),
+        (error: unknown) => ({ error }),
+      ),
+    ]);
+    try {
+      if ("error" in admission) throw admission.error;
+      const { token } = admission;
+      if (!turnPredictionUnavailable) {
+        try {
+          return await connect(TURN_PREDICTION_PARAMS, token);
+        } catch (error) {
+          if (!(error instanceof TurnPredictionRejected) || signal.aborted) throw error;
+          turnPredictionUnavailable = true;
+          return await connect(SILENCE_ENDPOINT_PARAMS, await getToken());
+        }
       }
+      return await connect(SILENCE_ENDPOINT_PARAMS, token);
+    } catch (error) {
+      if (overflow)
+        throw new VoiceStartupRejected(
+          "Voice took too long to connect. Please repeat your question.",
+        );
+      if (
+        sessionStarted ||
+        signal.aborted ||
+        error instanceof VoiceStartupRejected ||
+        !onRecordedFallback ||
+        !(await resumed)
+      )
+        throw error;
+      signal.throwIfAborted();
+      if (!onRecordedFallback()) throw error;
+      signal.throwIfAborted();
+      // Continue the *same* microphone when Scribe never accepted a session.
+      // Replay the queue into the local silence detector on the audio clock.
+      // Never upload a prefix just because the transport failed mid-word.
+      return await new Promise<Blob>((resolve, reject) => {
+        const gate = createVoiceSilenceGate();
+        const chunks: ArrayBuffer[] = [];
+        let duration = 0;
+        let finished = false;
+        const end = () => {
+          finished = true;
+          clearTimeout(limit);
+          signal.removeEventListener("abort", cancel);
+        };
+        const cancel = () => {
+          end();
+          reject(signal.reason);
+        };
+        const timedOut = () => {
+          end();
+          reject(new Error("No complete voice turn was recorded. Please try again."));
+        };
+        const limit = setTimeout(timedOut, MAX_RECORDED_MS - queuedBytes / PCM_BYTES_PER_MS);
+        signal.addEventListener("abort", cancel, { once: true });
+        const collect = (data: ArrayBuffer, level: number) => {
+          if (finished || !microphone.enabled || signal.aborted) return;
+          duration += data.byteLength / PCM_BYTES_PER_MS;
+          if (duration > MAX_RECORDED_MS) return timedOut();
+          chunks.push(data);
+          if (!gate.sample(level, duration)) return;
+          end();
+          try {
+            resolve(new Blob([packVoicePcm(chunks)], { type: "audio/wav" }));
+          } catch (cause) {
+            reject(cause);
+          }
+        };
+        receive = collect;
+        for (const { data, level } of pending) collect(data, level);
+        pending.length = 0;
+      });
     }
-    return await connect(SILENCE_ENDPOINT_PARAMS, token);
   } finally {
     closed = true;
     pending.length = 0;
     clearTimeout(deadline);
-    signal.removeEventListener("abort", stopTracks);
+    signal.removeEventListener("abort", cancelCapture);
     stopTracks();
     if (capture) {
       capture.port.onmessage = null;
       capture.port.close();
     }
-    if (context) void context.close().catch(() => undefined);
+    processor?.dispose();
   }
 }

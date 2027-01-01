@@ -66,6 +66,7 @@ export function createWebAudioSegmentSink({
   const PCM_BLOCK_BYTES = 3840; // 80 ms, signed 16-bit mono
   const PCM_FIRST_BLOCK_BYTES = 1920; // 40 ms to first substantive audio
   let queuedPcm = false;
+  let nextBlockBytes = PCM_FIRST_BLOCK_BYTES;
   let decoding = Promise.resolve();
   let nextStart = 0;
   let firstStart = null;
@@ -182,7 +183,10 @@ export function createWebAudioSegmentSink({
     const source = context.createBufferSource();
     source.buffer = audio;
     source.connect(output);
-    const startAt = Math.max(context.currentTime + leadSeconds, nextStart);
+    // Startup lead protects an empty timeline. A block that arrived before
+    // the previous one ends can join it exactly, even with <30 ms remaining.
+    const current = context.currentTime;
+    const startAt = nextStart > 0 && nextStart >= current ? nextStart : current + leadSeconds;
     let gapMs;
     if (openingEnd !== null && !leadTrim) {
       gapMs = Math.max(0, Math.round((startAt - openingEnd) * 1000)) + leadSilenceMs;
@@ -357,19 +361,22 @@ export function createWebAudioSegmentSink({
       joined.set(pcmTail);
       joined.set(bytes, pcmTail.byteLength);
       let offset = 0;
-      // If the first delivery already includes the next full block, queue
-      // both together immediately. Never wait for more bytes to qualify.
-      const bufferedStart = PCM_FIRST_BLOCK_BYTES + PCM_BLOCK_BYTES;
-      if (!queuedPcm && !started && joined.byteLength >= bufferedStart) {
+      // An 80 ms delivery already covers a 40 ms block plus the normal
+      // 30 ms startup lead. Play now and accept 40 ms for the next block
+      // until we have 120 ms queued. Never wait to qualify for this path.
+      if (!queuedPcm && !started && joined.byteLength >= PCM_BLOCK_BYTES) {
+        const fullStart = PCM_FIRST_BLOCK_BYTES + PCM_BLOCK_BYTES;
+        const bufferedStart = Math.min(fullStart, joined.byteLength - (joined.byteLength % 2));
         enqueuePcm(joined.slice(0, bufferedStart), 0);
         queuedPcm = true;
         offset = bufferedStart;
+        if (bufferedStart === fullStart) nextBlockBytes = PCM_BLOCK_BYTES;
       }
-      while (joined.byteLength - offset >= (queuedPcm ? PCM_BLOCK_BYTES : PCM_FIRST_BLOCK_BYTES)) {
-        const size = queuedPcm ? PCM_BLOCK_BYTES : PCM_FIRST_BLOCK_BYTES;
-        enqueuePcm(joined.slice(offset, offset + size));
+      while (joined.byteLength - offset >= nextBlockBytes) {
+        enqueuePcm(joined.slice(offset, offset + nextBlockBytes));
         queuedPcm = true;
-        offset += size;
+        offset += nextBlockBytes;
+        nextBlockBytes = PCM_BLOCK_BYTES;
       }
       // A full first block can be silent. Until the first audible sample
       // is scheduled, keep the 40 ms startup threshold for the next packet.
@@ -397,6 +404,7 @@ export function createWebAudioSegmentSink({
         if (pcmTail.byteLength % 2 !== 0) throw new Error("speech_invalid_pcm");
         enqueuePcm(pcmTail);
         queuedPcm = true;
+        nextBlockBytes = PCM_BLOCK_BYTES;
         pcmTail = new Uint8Array(0);
       }
       if (!chunks.length) return;
