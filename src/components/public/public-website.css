@@ -462,9 +462,7 @@
 }
 .public-article-body section {
   margin: 0 0 40px;
-  scroll-margin-block-start: calc(
-    var(--kova-public-header-height, 6rem) + 1.5rem
-  );
+  scroll-margin-block-start: calc(var(--kova-public-header-height, 6rem) + 1.5rem);
 }
 .public-article-body section h2 {
   font-size: 29px;
@@ -634,9 +632,8 @@
 }
 @media (max-width: 1023px) {
   .public-website-header {
-    padding: max(21px, env(safe-area-inset-top, 0px))
-      max(24px, env(safe-area-inset-right, 0px)) 21px
-      max(24px, env(safe-area-inset-left, 0px));
+    padding: max(21px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px))
+      21px max(24px, env(safe-area-inset-left, 0px));
   }
   .public-website-brand {
     font-size: 26px;
@@ -740,16 +737,14 @@
 }
 @media (max-width: 760px) {
   .public-website-header {
-    padding: max(21px, env(safe-area-inset-top, 0px))
-      max(16px, env(safe-area-inset-right, 0px)) 21px
-      max(16px, env(safe-area-inset-left, 0px));
+    padding: max(21px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+      21px max(16px, env(safe-area-inset-left, 0px));
   }
   .public-website-brand {
     font-size: 24px;
   }
 }
-@media (max-width: 767px),
-  (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 767px), (max-width: 1023px) and (max-height: 500px) and (pointer: coarse) {
   .kova-footer-inner {
     padding-inline: max(16px, var(--safe-left)) max(16px, var(--safe-right));
   }
@@ -910,8 +905,7 @@
   }
 }
 
-@media (width < 768px),
-  (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
   [data-public-shell] .public-website-article {
     padding-block: 20px 40px;
     padding-inline: max(16px, var(--safe-left)) max(16px, var(--safe-right));
@@ -1043,21 +1037,15 @@
   color: var(--foreground);
 }
 
-[data-public-shell]
-  .kova-public-footer
-  :is(.kova-footer-nav h2, .kova-footer-copyright) {
+[data-public-shell] .kova-public-footer :is(.kova-footer-nav h2, .kova-footer-copyright) {
   color: var(--muted-foreground);
 }
 
-[data-public-shell]
-  .kova-public-footer
-  :is(.public-website-brand, .kova-footer-nav a) {
+[data-public-shell] .kova-public-footer :is(.public-website-brand, .kova-footer-nav a) {
   color: var(--foreground);
 }
 
-[data-public-shell]
-  .kova-public-footer
-  :is(.kova-footer-nav, .kova-footer-nav > div) {
+[data-public-shell] .kova-public-footer :is(.kova-footer-nav, .kova-footer-nav > div) {
   border-color: var(--border);
 }
 
@@ -1083,8 +1071,7 @@
   min-width: 0;
   min-height: 0;
   margin-inline: auto;
-  padding-inline: max(40px, env(safe-area-inset-left))
-    max(40px, env(safe-area-inset-right));
+  padding-inline: max(40px, env(safe-area-inset-left)) max(40px, env(safe-area-inset-right));
   flex: 1;
   background: var(--background);
   color: var(--foreground);
@@ -1108,9 +1095,7 @@
   color: var(--muted-foreground);
 }
 
-[data-public-shell]
-  [data-legal-guidance]
-  :is(.public-article-body, .public-article-body > div) {
+[data-public-shell] [data-legal-guidance] :is(.public-article-body, .public-article-body > div) {
   min-width: 0;
   max-width: 100%;
 }
@@ -1123,9 +1108,7 @@
   padding: 28px;
   overflow-wrap: anywhere;
   color: var(--foreground);
-  scroll-margin-block-start: calc(
-    var(--kova-public-header-height, 56px) + 24px
-  );
+  scroll-margin-block-start: calc(var(--kova-public-header-height, 56px) + 24px);
 }
 
 [data-public-shell] [data-legal-guidance] .public-directory-links a {
@@ -1139,11 +1122,7 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
 
 [data-public-shell]
   [data-legal-guidance]
-  :is(
-    .public-availability,
-    .public-phone-outline,
-    .public-directory-links > a
-  ) {
+  :is(.public-availability, .public-phone-outline, .public-directory-links > a) {
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
@@ -1155,10 +1134,7 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
   border-radius: 9999px;
 }
 
-[data-public-shell]
-  [data-legal-guidance]
-  .public-article-body
-  section:not(:last-child) {
+[data-public-shell] [data-legal-guidance] .public-article-body section:not(:last-child) {
   margin-block-end: 12px;
 }
 
@@ -1168,8 +1144,7 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
   [data-public-shell] .public-website-article[data-legal-guidance] {
     font-family: var(--font-ui, ui-sans-serif, system-ui, sans-serif);
     padding-block: 24px 48px;
-    padding-inline: max(24px, env(safe-area-inset-left))
-      max(24px, env(safe-area-inset-right));
+    padding-inline: max(24px, env(safe-area-inset-left)) max(24px, env(safe-area-inset-right));
   }
 
   [data-public-shell] [data-legal-guidance] .public-article-label {
@@ -1262,10 +1237,7 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
     background: var(--muted);
   }
 
-  [data-public-shell]
-    [data-legal-guidance]
-    .public-article-body
-    section:not(:last-child) {
+  [data-public-shell] [data-legal-guidance] .public-article-body section:not(:last-child) {
     margin-block-end: 4px;
   }
 
@@ -1288,20 +1260,12 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
     text-wrap: pretty;
   }
 
-  [data-public-shell]
-    [data-legal-guidance]
-    .public-article-body
-    section
-    :is(p, li) {
+  [data-public-shell] [data-legal-guidance] .public-article-body section :is(p, li) {
     font-size: 15px;
     line-height: 24px;
   }
 
-  [data-public-shell]
-    [data-legal-guidance]
-    .public-article-body
-    section
-    p:last-child {
+  [data-public-shell] [data-legal-guidance] .public-article-body section p:last-child {
     margin-block-end: 0;
   }
 
@@ -1459,13 +1423,11 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
   background: color-mix(in srgb, var(--foreground) 88%, var(--background));
 }
 
-.public-website[data-kova-account-entry]
-  :is(.public-phone-discover, summary):hover {
+.public-website[data-kova-account-entry] :is(.public-phone-discover, summary):hover {
   background: color-mix(in srgb, var(--foreground) 7%, transparent);
 }
 
-.public-website[data-kova-account-entry]
-  :is(button, a, input, summary):focus-visible {
+.public-website[data-kova-account-entry] :is(button, a, input, summary):focus-visible {
   outline-color: var(--ring);
 }
 
@@ -1486,22 +1448,18 @@ html:not(.dark) [data-public-shell] [data-legal-guidance] .public-availability {
   color: var(--public-muted);
 }
 
-.public-website[data-kova-account-entry]
-  .public-sign-in
-  > button:enabled:hover {
+.public-website[data-kova-account-entry] .public-sign-in > button:enabled:hover {
   background: color-mix(in srgb, var(--foreground) 13%, var(--background));
 }
 
-.public-website[data-kova-account-entry]
-  :is(.public-primary, button.public-primary) {
+.public-website[data-kova-account-entry] :is(.public-primary, button.public-primary) {
   border-color: transparent;
   border-radius: 9999px;
   background: var(--foreground);
   color: var(--background);
 }
 
-.public-website[data-kova-account-entry]
-  :is(.public-primary, button.public-primary):hover {
+.public-website[data-kova-account-entry] :is(.public-primary, button.public-primary):hover {
   background: color-mix(in srgb, var(--foreground) 88%, var(--background));
 }
 
@@ -1528,11 +1486,7 @@ html:not(.dark) .public-website[data-kova-account-entry] .public-github-logo {
 }
 
 .public-website[data-kova-account-entry]
-  :is(
-    .public-auth-switch button,
-    .public-plan-card li svg,
-    .public-plan-details
-  ) {
+  :is(.public-auth-switch button, .public-plan-card li svg, .public-plan-details) {
   color: var(--foreground);
 }
 
@@ -1548,9 +1502,7 @@ html:not(.dark) .public-website[data-kova-account-entry] .public-github-logo {
   color: var(--foreground);
 }
 
-.public-website[data-kova-account-entry]
-  .public-plan-toggle
-  button[aria-pressed="true"] {
+.public-website[data-kova-account-entry] .public-plan-toggle button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--foreground) 12%, var(--background));
 }
 
@@ -1581,10 +1533,7 @@ html:not(.dark) .public-website[data-kova-account-entry] .public-github-logo {
   content: "";
 }
 
-.public-website[data-kova-account-entry]
-  .public-website-faq
-  details[open]
-  summary {
+.public-website[data-kova-account-entry] .public-website-faq details[open] summary {
   font-weight: 600;
 }
 
@@ -1602,8 +1551,7 @@ html:not(.dark) .public-website[data-kova-account-entry] .public-github-logo {
   color: var(--foreground);
 }
 
-.public-website[data-kova-account-entry]
-  :is(.kova-footer-nav h2, .kova-footer-copyright) {
+.public-website[data-kova-account-entry] :is(.kova-footer-nav h2, .kova-footer-copyright) {
   color: var(--public-muted);
 }
 
@@ -1611,13 +1559,11 @@ html:not(.dark) .public-website[data-kova-account-entry] .public-github-logo {
   display: none;
 }
 
-.public-website[data-kova-account-entry]
-  .kova-footer-group-toggle[aria-expanded="true"] {
+.public-website[data-kova-account-entry] .kova-footer-group-toggle[aria-expanded="true"] {
   font-weight: 600;
 }
 
-.public-website[data-kova-account-entry]
-  :is(.kova-footer-nav, .kova-footer-nav > div) {
+.public-website[data-kova-account-entry] :is(.kova-footer-nav, .kova-footer-nav > div) {
   border-color: var(--border);
 }
 
@@ -1675,9 +1621,7 @@ html:not(.dark) .public-website[data-kova-account-entry] .public-github-logo {
 
 /* Shared public branding: preserve the original asset and clip its dark-mode
    background into a circle. Align the desktop wordmark with the Products row. */
-.dark
-  :is(.kova-public-header, .public-website-header, .kova-public-footer)
-  img.kova-logo {
+.dark :is(.kova-public-header, .public-website-header, .kova-public-footer) img.kova-logo {
   border-radius: 50%;
   background: #fff;
 }
@@ -1694,9 +1638,7 @@ html:not(.dark) .public-website[data-kova-account-entry] .public-github-logo {
 
 /* Generic catalog articles must follow the public shell in light mode. The
    dark landing-page defaults otherwise leak into their text and canvas. */
-html:not(.dark)
-  [data-public-shell]
-  .public-website-article:not([data-legal-guidance]) {
+html:not(.dark) [data-public-shell] .public-website-article:not([data-legal-guidance]) {
   color-scheme: light;
   --public-bg: var(--background);
   --public-card: var(--card);
@@ -1732,11 +1674,7 @@ html:not(.dark)
 html:not(.dark)
   [data-public-shell]
   .public-website-article:not([data-legal-guidance])
-  :is(
-    .public-directory-links a,
-    .public-availability,
-    .public-article-body aside
-  ) {
+  :is(.public-directory-links a, .public-availability, .public-article-body aside) {
   border-color: var(--border);
 }
 
@@ -1785,18 +1723,13 @@ html:not(.dark)
     margin-inline: auto;
   }
 
-  [data-public-shell]
-    [data-public-feature="chat"]
-    .public-article-body
-    section
-    ul {
+  [data-public-shell] [data-public-feature="chat"] .public-article-body section ul {
     padding-inline-start: 0;
     list-style-position: inside;
   }
 }
 
-@media (width < 768px),
-  (width < 1024px) and (height <= 500px) and (pointer: coarse) {
+@media (width < 768px), (width < 1024px) and (height <= 500px) and (pointer: coarse) {
   [data-public-shell] [data-public-feature="chat"] .public-article-body {
     margin-block-start: 20px;
   }
@@ -1834,8 +1767,7 @@ html:not(.dark)
 
 /* The native app must not flash the public site or web checkout CTAs while
  * React hydrates its bridge-aware account entry. Safari remains unchanged. */
-html[data-kova-ios="true"]
-  [data-kova-account-entry]:not([data-kova-native-account-entry]) {
+html[data-kova-ios="true"] [data-kova-account-entry]:not([data-kova-native-account-entry]) {
   visibility: hidden;
   pointer-events: none;
 }
@@ -1845,9 +1777,8 @@ html[data-kova-ios="true"]
   align-items: safe center;
   justify-content: center;
   min-height: 100dvh;
-  padding: max(24px, env(safe-area-inset-top))
-    max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
-    max(20px, env(safe-area-inset-left));
+  padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
 }
 .kova-ios-account-entry main {
   width: 100%;
