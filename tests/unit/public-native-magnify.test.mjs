@@ -5,6 +5,7 @@ import { load } from "js-yaml";
 import {
   shortcut,
   trajectory,
+  zoomFrame,
   pinch,
   twoFinger,
   verifyMagnification,
@@ -281,4 +282,24 @@ test("Native magnification results cover all 50 states on all four hosts without
       assert.throws(() => verifyMagnificationPart(rows, device, part, "f".repeat(40)));
     }
   assert.equal(total, 1600);
+});
+
+test("Android captures the visible surface without reapplying a zoom clip", async () => {
+  const driver = {
+    touchSession: async () => ({
+      async send(method, options) {
+        if (method === "Input.dispatchTouchEvent") return;
+        assert.equal(method, "Page.captureScreenshot");
+        assert.deepEqual(options, {
+          format: "png",
+          fromSurface: true,
+          captureBeyondViewport: false,
+        });
+        return { data: Buffer.from("frame").toString("base64") };
+      },
+    }),
+  };
+  await assert.rejects(zoomFrame(driver), /Missing Android pinch session/);
+  await pinch(driver, trajectory(390, 844), async () => {});
+  assert.equal((await zoomFrame(driver)).toString(), "frame");
 });

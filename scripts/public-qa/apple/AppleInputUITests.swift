@@ -65,7 +65,9 @@ final class AppleInputUITests: XCTestCase {
             case "open":
                 web.pinch(withScale: 2.5, velocity: 2.0)
             case "close":
-                web.pinch(withScale: 0.2, velocity: -1.0)
+                // Reverse the 2.5x gesture without pinching past the page
+                // minimum into Safari's tab overview. JS verifies the reset.
+                web.pinch(withScale: 1.0 / 2.5, velocity: -1.0)
             #endif
             default:
                 XCTFail("Unrecognized Safari test action")

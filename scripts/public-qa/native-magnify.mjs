@@ -146,9 +146,23 @@ async function until(driver, predicate, name, attempts = 35) {
   }
   throw Error(name + " did not reach the requested state: " + JSON.stringify(row));
 }
+// Capture the already magnified surface on the same CDP session as the
+// fingers. An extra layout-space clip can sample outside the visible page.
+export async function zoomFrame(driver) {
+  if (!driver.touchSession) return driver.screenshot();
+  const session = await pinchChannels.get(driver);
+  assert.ok(session, "Missing Android pinch session");
+  const { data } = await session.send("Page.captureScreenshot", {
+    format: "png",
+    fromSurface: true,
+    captureBeyondViewport: false,
+  });
+  return Buffer.from(data, "base64");
+}
+
 async function capture(driver, metrics, route) {
   const artwork = await driver.inspectImages();
-  const bytes = await driver.screenshot();
+  const bytes = await zoomFrame(driver);
   const { width, height } = await sharp(bytes).metadata();
   return {
     ...metrics,
