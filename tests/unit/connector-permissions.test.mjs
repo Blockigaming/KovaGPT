@@ -587,6 +587,15 @@ test("every new directory action builds a bounded request and validates a provid
     assert.equal(request.url, `https://${host}${path}`, connector);
     assert.equal(request.status, status, connector);
     assert.equal(request.confirmed(receipt), true, connector);
+    const failures = [{ error: "x" }, { errors: ["x"] }, { success: false }, { ok: false }];
+    for (const failure of failures) {
+      assert.equal(request.confirmed({ ...receipt, ...failure }), false, connector);
+    }
+    assert.equal(request.confirmed({ id: "   " }), false, connector);
+    if (connector === "calendly") {
+      const resource = { owner: calendlyEvent, booking_url: "invalid" };
+      assert.equal(request.confirmed({ resource }), false);
+    }
     assert.equal(request.confirmed({ error: "unexpected response" }), false, connector);
     assert.equal(writeRequests.connectorWriteRequest(connector, { ...fields, extra: "x" }), null);
   }
