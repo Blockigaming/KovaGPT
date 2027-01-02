@@ -9,6 +9,9 @@ import { GoogleIcon } from "@/components/auth/GoogleIcon";
 import { AppleSignInButton } from "@/components/auth/AppleSignInButton";
 import { NovaLogo } from "@/components/NovaLogo";
 import { ForgotPasswordDialog } from "@/components/auth/ForgotPasswordDialog";
+import { HostedPhoneSignIn } from "@/components/auth/HostedPhoneSignIn";
+import { hostedPhoneEnabled } from "@/lib/hosted-phone-auth";
+import { useHostedAuthCaptcha } from "@/components/auth/useHostedAuthCaptcha";
 import { resolveLegacyAuthContext, supabase } from "@/integrations/supabase/client";
 import {
   getEmailAuthRedirectUri,
@@ -111,6 +114,8 @@ function AuthPage() {
   };
   const useKovaAuth = browserKovaAuthEnabled();
   const providers = useAuthProviders();
+  const captcha = useHostedAuthCaptcha();
+  const { cancel: cancelCaptcha } = captcha;
   const { isLoaded } = useUser();
   const authMode = browserKovaAuthMode();
   const githubAvailable =
@@ -132,9 +137,12 @@ function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [githubLoading, setGithubLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState<"google" | "existing" | null>(null);
+  const [phoneOpen, setPhoneOpen] = useState(false);
   const [passkeySupported, setPasskeySupported] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
+  const [magicEmail, setMagicEmail] = useState("");
+  const [emailCode, setEmailCode] = useState("");
   const [cooldown, setCooldown] = useState(0);
   const [mfaChallengeToken, setMfaChallengeToken] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
@@ -191,6 +199,7 @@ function AuthPage() {
       // A pending request must not restore account feedback after leaving its context.
       feedback.active = false;
       feedback.revision += 1;
+      cancelCaptcha();
       if (feedback.toastId !== undefined) toast.dismiss(feedback.toastId);
       feedback.toastId = undefined;
       feedback.field = undefined;
@@ -204,6 +213,7 @@ function AuthPage() {
     mfaChallengeToken,
     magicSent,
     forgotOpen,
+    cancelCaptcha,
   ]);
 
   const clearAuthError = () => {
@@ -245,6 +255,10 @@ function AuthPage() {
     setMfaChallengeToken(null);
     setMfaCode("");
     setMfaMethod("totp");
+    setMagicSent(false);
+    setMagicEmail("");
+    setEmailCode("");
+    setCooldown(0);
   }, [search.email]);
 
   useEffect(() => {
@@ -253,9 +267,11 @@ function AuthPage() {
     return () => clearTimeout(timer);
   }, [cooldown]);
 
-  const showPasskey = useKovaAuth && !isSignUp && passkeySupported;
+  const showPasskey =
+    !isSignUp && passkeySupported && (useKovaAuth || (providers.resolved && providers.passkeys));
+  const showPhone = !isSignUp && providers.phone === true && hostedPhoneEnabled(providers);
   const hasAlternativeSignIn =
-    googleAvailable || existingGoogleAvailable || githubAvailable || showPasskey;
+    googleAvailable || existingGoogleAvailable || githubAvailable || showPasskey || showPhone;
   const emailValid = isValidEmail(email);
   const hasMfaChallenge = Boolean(mfaChallengeToken) || search.googleMfa === true;
   const showEmailError = editingEmail && emailTouched && !emailValid;
@@ -354,13 +370,20 @@ function AuthPage() {
         finishSignIn();
         return;
       }
+      const captchaToken = captcha.required ? await captcha.request() : undefined;
+      if (!authFeedbackRef.current.active || authFeedbackRef.current.revision !== feedbackRevision)
+        return;
       if (isSignUp) {
         const metadata: Record<string, string> = {};
         if (fullName.trim()) metadata.full_name = fullName.trim();
         const { data, error } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn), data: metadata },
+          options: {
+            emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn),
+            data: metadata,
+            captchaToken,
+          },
         });
         if (error) throw error;
         if (data.session) {
@@ -375,6 +398,7 @@ function AuthPage() {
       const { error } = await supabase.auth.signInWithPassword({
         email: normalizedEmail,
         password,
+        ...(captchaToken ? { options: { captchaToken } } : {}),
       });
       if (error) {
         console.error("[KovaAuth] Password authentication was rejected", {
@@ -531,10 +555,22 @@ function AuthPage() {
   };
 
   const submitPasskey = async () => {
-    if (!useKovaAuth || !browserSupportsPasskeys() || !guard()) return;
+    if (!showPasskey || !browserSupportsPasskeys() || !guard()) return;
     const feedbackRevision = authFeedbackRef.current.revision;
     try {
-      await signInWithKovaPasskey();
+      if (useKovaAuth) {
+        await signInWithKovaPasskey();
+      } else {
+        const context = await resolveLegacyAuthContext();
+        context.assertCurrent();
+        const captchaToken = captcha.required ? await captcha.request() : undefined;
+        context.assertCurrent();
+        const { data, error } = captchaToken
+          ? await context.auth.signInWithPasskey({ options: { captchaToken } })
+          : await context.auth.signInWithPasskey();
+        context.assertCurrent();
+        if (error || !data.session) throw new Error("hosted_passkey_not_verified");
+      }
       setPassword("");
       setMfaCode("");
       setMfaChallengeToken(null);
@@ -548,7 +584,7 @@ function AuthPage() {
   };
 
   const sendMagicLink = async (resend = false) => {
-    if (!emailValid) {
+    if (useKovaAuth || !emailValid) {
       showAuthError("Enter a valid email first.");
       return;
     }
@@ -556,19 +592,68 @@ function AuthPage() {
     if (!guard()) return;
     const feedbackRevision = authFeedbackRef.current.revision;
     try {
+      const address = resend ? magicEmail : email.trim().toLowerCase();
+      const captchaToken = captcha.required ? await captcha.request() : undefined;
+      if (!authFeedbackRef.current.active || authFeedbackRef.current.revision !== feedbackRevision)
+        return;
       const { error } = await supabase.auth.signInWithOtp({
-        email: email.trim().toLowerCase(),
-        options: { emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn) },
+        email: address,
+        options: {
+          emailRedirectTo: getEmailAuthRedirectUri(thinkingReturn),
+          shouldCreateUser: isSignUp,
+          captchaToken,
+        },
       });
       if (error) throw error;
+      if (!authFeedbackRef.current.active || authFeedbackRef.current.revision !== feedbackRevision)
+        return;
+      setMagicEmail(address);
+      setEmailCode("");
+      setPassword("");
+      setShowPassword(false);
       setMagicSent(true);
       setCooldown(RESEND_COOLDOWN_SECONDS);
-      if (resend) toast.success("Another link was requested.");
+      if (resend) toast.success("Another email was requested.");
     } catch (err) {
       console.error("[KovaAuth] Magic-link request failed", {
         error: err instanceof Error ? err.name : "unknown_error",
       });
-      showAuthError("The sign-in link could not be requested. Please try again.", feedbackRevision);
+      showAuthError(
+        "The sign-in email could not be requested. Please try again.",
+        feedbackRevision,
+      );
+    } finally {
+      release();
+    }
+  };
+
+  // Email links and numeric codes share the hosted provider's single-use OTP
+  // challenge. The provider, not this browser, verifies the code and establishes
+  // the session; the existing MFA gate still controls access after verification.
+  const submitEmailCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (useKovaAuth || !magicSent || !magicEmail || !/^\d{6,10}$/u.test(emailCode) || !guard())
+      return;
+    const feedbackRevision = authFeedbackRef.current.revision;
+    try {
+      const context = await resolveLegacyAuthContext();
+      context.assertCurrent();
+      const { data, error } = await context.auth.verifyOtp({
+        email: magicEmail,
+        token: emailCode,
+        type: "email",
+      });
+      context.assertCurrent();
+      if (error || !data.session) throw new Error("email_code_not_verified");
+      if (!authFeedbackRef.current.active || authFeedbackRef.current.revision !== feedbackRevision)
+        return;
+      setEmailCode("");
+      finishSignIn();
+    } catch {
+      showAuthError(
+        "That code could not be verified. Check the email or request a new one.",
+        feedbackRevision,
+      );
     } finally {
       release();
     }
@@ -593,6 +678,16 @@ function AuthPage() {
     }
   };
 
+  if (phoneOpen && showPhone && !hasMfaChallenge && !magicSent)
+    return (
+      <main
+        id="main-content"
+        className="mx-auto flex min-h-screen max-w-[400px] flex-col justify-center gap-5 px-4"
+      >
+        <h1 className="text-center text-3xl font-medium">Log in with your phone</h1>
+        <HostedPhoneSignIn onBack={() => setPhoneOpen(false)} />
+      </main>
+    );
   return (
     <div
       data-ui-reference="chatgpt-auth-form"
@@ -615,7 +710,7 @@ function AuthPage() {
             {hasMfaChallenge
               ? "Two-factor verification"
               : magicSent
-                ? "Sign-in link requested"
+                ? "Check your email"
                 : isSignUp
                   ? "Create your Kova account"
                   : "Log in to Kova"}
@@ -629,8 +724,8 @@ function AuthPage() {
           ) : null}
           {magicSent ? (
             <p className="mt-3 text-base text-muted-foreground">
-              We asked our email provider to send a sign-in link to {email}. Delivery can take a few
-              minutes — check your spam folder too, then open the link on this device.
+              We asked our email provider to send sign-in instructions to {magicEmail}. Open the
+              link on this device, or enter the one-time code if your email includes one.
             </p>
           ) : null}
         </div>
@@ -684,6 +779,20 @@ function AuthPage() {
               >
                 <img src={githubLogo} alt="" aria-hidden="true" className="h-5 w-5 dark:invert" />
                 {githubLoading ? "Connecting to GitHub…" : "Continue with GitHub"}
+              </Button>
+            )}
+            {showPhone && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loading || githubLoading}
+                onClick={() => {
+                  setPassword("");
+                  setPhoneOpen(true);
+                }}
+                className="h-12 w-full rounded-full text-base"
+              >
+                Continue with phone
               </Button>
             )}
             {showPasskey && (
@@ -771,19 +880,45 @@ function AuthPage() {
           </form>
         ) : magicSent ? (
           <div className="space-y-3">
+            <form onSubmit={submitEmailCode} className="space-y-3">
+              <Label htmlFor="kova-auth-email-code">Email verification code</Label>
+              <Input
+                id="kova-auth-email-code"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                value={emailCode}
+                onChange={(event) =>
+                  setEmailCode(event.target.value.replace(/\D/g, "").slice(0, 10))
+                }
+                disabled={loading}
+                spellCheck={false}
+                className="h-12 rounded-full text-center font-mono text-lg"
+                placeholder="Enter code"
+              />
+              <Button
+                type="submit"
+                disabled={loading || !/^\d{6,10}$/u.test(emailCode)}
+                className="h-12 w-full rounded-full text-base"
+              >
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verify email code"}
+              </Button>
+            </form>
             <Button
               variant="outline"
               disabled={loading || cooldown > 0}
               className="h-12 w-full rounded-full text-base"
               onClick={() => void sendMagicLink(true)}
             >
-              {cooldown > 0 ? `Retry in ${cooldown}s (local delay)` : "Resend the link"}
+              {cooldown > 0 ? `Retry in ${cooldown}s (local delay)` : "Resend email"}
             </Button>
             <Button
               variant="ghost"
               className="h-12 w-full rounded-full text-sm text-muted-foreground"
+              disabled={loading}
               onClick={() => {
                 setMagicSent(false);
+                setMagicEmail("");
+                setEmailCode("");
                 setCooldown(0);
                 setEditingEmail(true);
                 setEmailTouched(false);
@@ -952,11 +1087,12 @@ function AuthPage() {
                 disabled={loading || !emailValid}
                 className="h-12 w-full rounded-full text-sm text-muted-foreground transition hover:text-foreground"
               >
-                Email me a link instead
+                Email me a code or link
               </button>
             ) : null}
           </form>
         )}
+        {captcha.challenge}
         <nav
           aria-label="Account policies"
           className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground"

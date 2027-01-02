@@ -37,6 +37,8 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY }}
           VITE_KOVA_AUTH_MODE: "supabase"
+          VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED: ${{ vars.KOVA_STAGING_PHONE_AUTH_ENABLED || 'false' }}
+          VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY: ${{ vars.KOVA_STAGING_CAPTCHA_SITE_KEY }}
         run: |
           set -euo pipefail
           staging_url="$VITE_SUPABASE_URL"
@@ -54,6 +56,20 @@ jobs:
             exit 1
           fi
 
+          if [[ "$VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED" != "true" && "$VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED" != "false" ]]; then
+            echo "::error::The staging phone sign-in flag must be true or false."
+            exit 1
+          fi
+
+          if [[ "$VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED" == true && ! "$VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY" =~ ^[A-Za-z0-9_-]{10,100}$ ]]; then
+            echo "::error::Phone sign-in requires a real staging CAPTCHA sitekey."
+            exit 1
+          fi
+
+          association=false
+          if [[ "$staging_project_ref" == oztdrjtdglkizlewnulh && -n "$VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY" ]]; then
+            association=true
+          fi
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           source_tree="$(git rev-parse 'HEAD^{tree}')"
           context="$RUNNER_TEMP/kova-staging-source"
@@ -70,6 +86,9 @@ jobs:
             --build-arg VITE_SUPABASE_URL="https://$staging_project_ref.supabase.co" \
             --build-arg VITE_SUPABASE_PUBLISHABLE_KEY \
             --build-arg VITE_KOVA_AUTH_MODE \
+            --build-arg VITE_KOVA_STAGING_PHONE_ASSOCIATION="$association" \
+            --build-arg VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED \
+            --build-arg VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY \
             --build-arg VITE_KOVA_AUTH_ORIGIN="" "$context"
           test "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$SOURCE_SHA"
           test "$(docker inspect --format '{{index .Config.Labels "com.kovagpt.source.tree"}}' "$image")" = "$source_tree"

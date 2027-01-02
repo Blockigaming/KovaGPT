@@ -118,6 +118,8 @@ function dialogFixture({ mode = "dual", github = true, rejected = false, inline 
         "@/hooks/useAuthProviders": {
           useAuthProviders: () => ({ resolved: true, github, google: true }),
         },
+        "@/components/auth/HostedPhoneSignIn": { HostedPhoneSignIn: "phone-sign-in" },
+        "@/lib/hosted-phone-auth": { hostedPhoneEnabled: () => false },
         "@/lib/auth-providers": { GOOGLE_UNCONFIGURED_MESSAGE: "Unavailable" },
         "@/assets/plugins/github.svg": { default: "github.svg" },
         "@/lib/utils": { cn: (...values) => values.filter(Boolean).join(" ") },

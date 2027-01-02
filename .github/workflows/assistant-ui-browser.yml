@@ -42,6 +42,14 @@ on:
       - tests/e2e/ui-quality.spec.ts
       - tests/e2e/ui-quality.spec.ts-snapshots/**
       - tests/e2e/auth-visual-regression.spec.ts
+      - tests/e2e/auth-methods-visual.spec.ts
+      - tests/e2e/hosted-verification-fixture.ts
+      - src/components/auth/HostedVerification.tsx
+      - src/components/auth/HostedPhoneSignIn.tsx
+      - src/components/HostedPhonePanel.tsx
+      - src/lib/hosted-verification.ts
+      - src/lib/hosted-phone-auth.ts
+      - src/lib/hosted-auth-captcha.ts
       - tests/e2e/auth-visual-regression.spec.ts-snapshots/**
       - tests/e2e/auth-visual-preview.mjs
       - tests/e2e/candidate-dist-fingerprint.mjs
@@ -200,13 +208,14 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Install pinned Chromium
+      - name: Install and verify pinned Chromium, Firefox and WebKit
         shell: bash
         run: |
           set -euo pipefail
           # The Azure mirror stalled two runners before browser tests could run.
           # Keep Ubuntu's signed archives and every browser/check unchanged.
-          bash scripts/ci/install-playwright-browsers.sh chromium
+          bash scripts/ci/install-playwright-browsers.sh chromium firefox webkit
+          node scripts/ci/assert-playwright-native-runtime.mjs chromium firefox webkit
       - name: Select the existing isolated auth visual gate
         run: |
           mkdir -p test-results/assistant-auth-visual

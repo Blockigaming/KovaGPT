@@ -124,7 +124,6 @@ test("implemented homepage, pricing tabs, FAQ, restored responsive asset, and re
 });
 
 test("every information route and footer destination resolves with meaningful content", async ({
-  page,
   request,
 }, testInfo) => {
   const evidence = evidenceDirectory(testInfo.project.name);
@@ -155,24 +154,35 @@ test("every information route and footer destination resolves with meaningful co
     // The shared preview can reset an idle socket under concurrent browser load.
     // Retry only the read-only transport reset; keep all HTTP/content checks strict.
     const response = await request.get(path, { maxRetries: 1 });
-    const body = await response.text();
-    results.push({ path, status: response.status() });
-    expect(response.ok(), path).toBe(true);
-    expect(body, path).not.toContain("This page isn’t available");
-    expect(body, path).toContain("main-content");
+    try {
+      const body = await response.text();
+      results.push({ path, status: response.status() });
+      expect(response.ok(), path).toBe(true);
+      expect(body, path).not.toContain("This page isn’t available");
+      expect(body, path).toContain("main-content");
+    } finally {
+      await response.dispose();
+    }
   }
   await writeFile(`${evidence}/route-results.json`, JSON.stringify(results, null, 2));
-  for (const [name, path, heading] of [
-    ["product", "/features/projects", "Projects"],
-    ["developer", "/developers/responses", "Responses API"],
-    ["help", "/help/files", "File help"],
-    ["legal", "/legal/billing", "Billing terms"],
-  ]) {
+});
+
+// Keep browser rendering and full-page captures independent of the HTTP inventory.
+for (const [name, path, heading] of [
+  ["product", "/features/projects", "Projects"],
+  ["developer", "/developers/responses", "Responses API"],
+  ["help", "/help/files", "File help"],
+  ["legal", "/legal/billing", "Billing terms"],
+] as const) {
+  test(`information page ${path} shows its heading and captures full-page evidence`, async ({
+    page,
+  }, testInfo) => {
+    const evidence = evidenceDirectory(testInfo.project.name);
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await page.screenshot({ path: `${evidence}/${name}-page.png`, fullPage: true });
-  }
-});
+  });
+}
 
 test("article outline keeps the destination below the sticky header", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });

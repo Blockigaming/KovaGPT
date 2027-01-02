@@ -1,4 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
+import {
+  evaluateAuthenticatedUser,
+  hostedSessionAllowed,
+  hostedVerificationProject,
+} from "@/lib/auth-security.mjs";
 import { z } from "zod";
 import {
   kovaCompatibilityJwtHasMarker,
@@ -73,6 +78,20 @@ async function userIdFromToken(token: string | null): Promise<string | null> {
   });
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data.user?.id) return null;
+  if (hostedVerificationProject(supabaseUrl)) {
+    try {
+      const { data: jwt, error: invalid } = await supabase.auth.getClaims(token);
+      if (
+        invalid ||
+        !jwt?.claims ||
+        !evaluateAuthenticatedUser(data.user, jwt.claims).ok ||
+        !(await hostedSessionAllowed(supabase, data.user.id, jwt.claims))
+      )
+        return null;
+    } catch {
+      return null;
+    }
+  }
   return data.user.id;
 }
 

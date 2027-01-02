@@ -19,6 +19,9 @@ with targets as (
 ), expected_functions(schema_name,name,args,definer,config,execute_roles,body_sha256) as (
   values ('kova_auth_guard','session_is_active',''::oidvector,true,array['search_path=""'],array['anon','authenticated','service_role'],'2e3b09bd213f3916b5509b8cf787a86605a101cfd0efc07d3b79782286ab47ab'),
     ('kova_auth_guard','check_request',''::oidvector,false,array['search_path=""'],array['anon','authenticated','service_role'],'c8aa8a9974380dddf33a52ae229f5a645581494da4570c74b8fececb189853a9'),
+    ('kova_auth_guard','hosted_check_request',''::oidvector,false,array['search_path=""'],array['anon','authenticated','service_role'],'ee3c8b3e9e3bbc1bd5eb144da92e4f1503e531251cee8027d8c761010834d5e8'),
+    ('kova_auth_guard','hosted_session_verified',''::oidvector,true,array['search_path=""'],array['authenticated'],'d7291f8127b75c1844e05aa6d23662238e495564869dc63a318812f4cc0dce7c'),
+    ('kova_hosted_guard','live_sessions','2950'::oidvector,false,array['search_path=""'],array[]::text[],'300ba9f04e9a918537456f29c3246391b1dfd465e15ab91336529ca09785e79e'),
     ('kova_private','legacy_principal_permitted','2950'::oidvector,true,array['search_path=""','statement_timeout=5s'],array[]::text[],'8396a0ba4de039db3304c45bedd3cbc9d571cdb38aa446bad795f556859b3b37'),
     ('public','kova_auth_legacy_session_allowed','2950'::oidvector,true,array['search_path=""','statement_timeout=5s'],array['service_role'],'9c9fbcd225bfccd557d5fdf057ec8043d44e42843602d93041cd1080cb0545af')
 )
@@ -61,4 +64,4 @@ select
   (not exists(select 1 from pg_catalog.pg_db_role_setting s join pg_catalog.pg_roles r on r.oid=s.setrole
     cross join lateral unnest(s.setconfig) setting
     where r.rolname='authenticator' and s.setdatabase=(select oid from pg_catalog.pg_database where datname=current_database())
-      and setting='pgrst.db_pre_request=kova_auth_guard.check_request'))::int as missing_database_request_hook;
+      and setting='pgrst.db_pre_request=kova_auth_guard.hosted_check_request'))::int as missing_database_request_hook;

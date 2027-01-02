@@ -24,7 +24,16 @@ function fixture() {
   const state = [];
   let cursor = 0;
   const jsx = (type, props) => ({ type, props: props ?? {} });
+  const captchaNotConfigured = {
+    required: false,
+    request: async () => undefined,
+    cancel: () => {},
+    challenge: null,
+  };
   const modules = {
+    "@/components/auth/HostedPhoneSignIn": { HostedPhoneSignIn: "phone-sign-in" },
+    "@/lib/hosted-phone-auth": { hostedPhoneEnabled: () => false },
+    "@/components/auth/useHostedAuthCaptcha": { useHostedAuthCaptcha: () => captchaNotConfigured },
     "@/lib/breached-password.mjs": { BREACHED_PASSWORD_MESSAGE: "breached" },
     "@/lib/breached-password-client": {
       checkPasswordAgainstBreaches: async () => ({ status: "clear", count: 0 }),

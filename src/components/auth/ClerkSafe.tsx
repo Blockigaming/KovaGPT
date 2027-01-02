@@ -36,6 +36,8 @@ import {
   signOutLegacySupabaseSession,
   supabase,
 } from "@/integrations/supabase/client";
+import { hostedVerification, hostedVerificationAvailable } from "@/lib/hosted-verification";
+import { HostedVerificationDialog } from "@/components/auth/HostedVerification";
 import { MfaChallengeDialog } from "@/components/auth/MfaChallengeDialog";
 import { LogoutConfirmDialog } from "@/components/LogoutConfirmDialog";
 import {
@@ -523,6 +525,8 @@ function SupabaseClerkProvider({
   const authorityUnresolved = authorityPending || legacyValidationRequired;
   const [session, setSession] = useState<Session | null>(null);
   const [pendingMfaSession, setPendingMfaSession] = useState<Session | null>(null);
+  const [additionalRequired, setAdditionalRequired] = useState(false);
+  const PendingChallenge = additionalRequired ? HostedVerificationDialog : MfaChallengeDialog;
   const pendingMfaSessionRef = useRef<Session | null>(null);
   pendingMfaSessionRef.current = pendingMfaSession;
   const [isLoaded, setIsLoaded] = useState(false);
@@ -703,7 +707,15 @@ function SupabaseClerkProvider({
         }
         if (!validatedUser || !assurance) return;
 
-        if (assurance.nextLevel === "aal2" && assurance.currentLevel !== "aal2") {
+        const nativeRequired = assurance.nextLevel === "aal2" && assurance.currentLevel !== "aal2";
+        // Complete native Supabase MFA first. A KovaGPT app grant can never satisfy it.
+        const additional =
+          !nativeRequired &&
+          hostedVerificationAvailable() &&
+          (await hostedVerification(candidate, "status")).required;
+        if (!current()) return;
+        if (nativeRequired || additional) {
+          setAdditionalRequired(additional);
           if (
             browserStorageUserIdRef.current &&
             browserStorageUserIdRef.current !== candidate.user.id
@@ -1033,7 +1045,7 @@ function SupabaseClerkProvider({
         returnFocusTarget={authReturnFocusRef.current}
         onOpenChange={(open) => setDialog((d) => ({ ...d, open }))}
       />
-      <MfaChallengeDialog
+      <PendingChallenge
         key={pendingMfaSession?.user.id ?? "no-mfa-owner"}
         open={Boolean(pendingMfaSession) && !authorityUnresolved}
         session={pendingMfaSession}

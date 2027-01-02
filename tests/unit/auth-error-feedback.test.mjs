@@ -71,11 +71,26 @@ function fixture(options = {}) {
         SUPABASE_BROWSER_CONFIG: { url: "https://auth.example.invalid" },
       },
       "@/components/auth/ClerkSafe": { useUser: () => ({ isLoaded: true }) },
-      "@/hooks/useAuthProviders": { useAuthProviders: () => ({ resolved: true, github: false }) },
+      "@/hooks/useAuthProviders": {
+        useAuthProviders: () => ({
+          resolved: true,
+          github: false,
+          passkeys: options.hostedPasskey === true,
+        }),
+      },
       "@/assets/plugins/github.svg": { default: "/github.svg" },
       "@/lib/hosted-github-login-redirect.mjs": { validateHostedGitHubLoginRedirect: (url) => url },
       "@/components/auth/ForgotPasswordDialog": { ForgotPasswordDialog: "forgot" },
       "@/integrations/supabase/client": {
+        resolveLegacyAuthContext: async () => ({
+          assertCurrent() {
+            if (options.rejectAuthority) throw new Error("authority_changed");
+          },
+          auth: {
+            verifyOtp: (...args) => auth("verifyOtp", ...args),
+            signInWithPasskey: (...args) => auth("hostedPasskey", ...args),
+          },
+        }),
         supabase: {
           auth: Object.fromEntries(
             ["signInWithPassword", "signUp", "signInWithOtp"].map((kind) => [
@@ -423,23 +438,26 @@ test("magic-link errors persist while success and resend retain their existing c
     request: () => ({ error: fail ? new Error("Private delivery failure") : null }),
   });
   await f.ready();
-  await f.click("Email me a link instead");
-  assertPersistent(f, "The sign-in link could not be requested. Please try again.");
+  await f.click("Email me a code or link");
+  assertPersistent(f, "The sign-in email could not be requested. Please try again.");
   fail = false;
-  await f.click("Email me a link instead");
+  await f.click("Email me a code or link");
   assert.equal(f.visibleErrors().length, 0);
-  assert.match(f.text(), /Sign-in link requested/);
+  assert.match(f.text(), /Check your email/);
   assert.match(f.text(), /Retry in 45s \(local delay\)/);
   await f.elapseCooldown();
-  await f.click("Resend the link");
-  assert.deepEqual(f.messages.at(-1), ["success", "Another link was requested."]);
+  await f.click("Resend email");
+  assert.deepEqual(f.messages.at(-1), ["success", "Another email was requested."]);
   assert.deepEqual(f.requests.at(-1), [
     "signInWithOtp",
-    { email, options: { emailRedirectTo: "https://kova.test/auth/callback" } },
+    {
+      email,
+      options: { emailRedirectTo: "https://kova.test/auth/callback", shouldCreateUser: false },
+    },
   ]);
   await f.click("Use a different email");
   await f.input("kova-auth-page-email", "invalid");
-  f.find("button", (node) => node.props.children === "Email me a link instead").props.onClick();
+  f.find("button", (node) => node.props.children === "Email me a code or link").props.onClick();
   assertPersistent(f, "Enter a valid email first.");
 });
 
@@ -502,4 +520,60 @@ test("breached passwords are refused at sign-up before any account request; sign
     assert.equal(signIn.breachChecks.length, 0);
     assert.equal(signIn.requests.length, 1);
   }
+});
+
+test("hosted email code is verified by the provider and never creates an account during login", async () => {
+  let accepted = false;
+  const f = fixture({
+    owned: false,
+    request: (kind) =>
+      kind === "verifyOtp"
+        ? { error: accepted ? null : new Error("expired"), data: { session: accepted ? {} : null } }
+        : { error: null },
+  });
+  await f.ready();
+  await f.click("Email me a code or link");
+  assert.equal(f.requests[0][1].options.shouldCreateUser, false);
+  await f.input("kova-auth-email-code", "123");
+  await f.submit();
+  assert.equal(f.requests.length, 1);
+  await f.input("kova-auth-email-code", "12a3456");
+  await f.submit();
+  await f.flush();
+  assert.deepEqual(f.requests.at(-1), ["verifyOtp", { email, token: "123456", type: "email" }]);
+  assertPersistent(f, "That code could not be verified. Check the email or request a new one.");
+  assert.deepEqual(f.redirects, []);
+  accepted = true;
+  await f.submit();
+  await f.flush();
+  assert.deepEqual(f.redirects, ["/library"]);
+  assert.equal(f.find("input", (n) => n.props.id === "kova-auth-email-code").props.value, "");
+});
+
+test("hosted passkey is gated by provider availability and requires a verified session", async () => {
+  const unavailable = fixture({ owned: false });
+  await unavailable.ready();
+  assert.doesNotMatch(unavailable.text(), /Continue with a passkey/);
+  let accepted = false;
+  const f = fixture({
+    owned: false,
+    hostedPasskey: true,
+    request: () => ({
+      error: accepted ? null : new Error("cancelled"),
+      data: { session: accepted ? {} : null },
+    }),
+  });
+  await f.ready();
+  await f.click("Continue with a passkey");
+  assertPersistent(f, "Passkey sign-in was cancelled or could not be completed.");
+  assert.deepEqual(f.redirects, []);
+  accepted = true;
+  await f.click("Continue with a passkey");
+  assert.deepEqual(f.requests, [["hostedPasskey"], ["hostedPasskey"]]);
+  assert.deepEqual(f.redirects, ["/library"]);
+  const denied = fixture({ owned: false, hostedPasskey: true, rejectAuthority: true });
+  await denied.ready();
+  await denied.click("Continue with a passkey");
+  assert.deepEqual(denied.requests, []);
+  assert.deepEqual(denied.redirects, []);
 });

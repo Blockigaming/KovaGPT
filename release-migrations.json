@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "supabase/migrations",
-  "count": 236,
-  "latest": "20261220013000_kova_task_intervals.sql",
+  "count": 238,
+  "latest": "20261227005900_hosted_verification.sql",
   "migrations": [
     {
       "order": 1,
@@ -4921,6 +4921,45 @@
       "rls": [],
       "policies": [],
       "indexes": ["scheduled_task_deleted_usage", "scheduled_task_runs_account_day"]
+    },
+    {
+      "order": 237,
+      "filename": "20261226233000_kova_sms_delivery_budget.sql",
+      "timestamp": "20261226233000",
+      "sha256": "5a34c6f752ac2df9b2356b686b8f7190f982bb8b868c623429248b50c85b4462",
+      "tables": ["kova_sms_delivery_reservations"],
+      "functions": ["kova_reserve_sms_delivery"],
+      "destructive": true,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": ["kova_sms_delivery_reservations"],
+      "policies": [],
+      "indexes": []
+    },
+    {
+      "order": 238,
+      "filename": "20261227005900_hosted_verification.sql",
+      "timestamp": "20261227005900",
+      "sha256": "a1ad568d57106ade9eca56778b01eae5f7a76e1ba52f7f64e547bbf3a53e737b",
+      "tables": [
+        "kova_hosted_guard",
+        "kova_hosted_guard",
+        "kova_hosted_guard",
+        "kova_hosted_guard",
+        "kova_hosted_guard"
+      ],
+      "functions": [
+        "live_sessions",
+        "hosted_session_verified",
+        "kova_hosted_verification",
+        "hosted_check_request"
+      ],
+      "destructive": true,
+      "dataBackfill": true,
+      "reversible": false,
+      "rls": [],
+      "policies": ["kova_hosted_session_guard"],
+      "indexes": ["hosted_challenge_approver", "hosted_action_window"]
     }
   ]
 }

@@ -357,6 +357,10 @@ for (const theme of ["light", "dark"] as const) {
       await fixture(page, theme, true, saved, "plus");
       await page.goto("/", { waitUntil: "domcontentloaded" });
       await waitForKovaHydration(page);
+      await expect(page.locator('.kova-assistant[data-ui="modern"]')).toHaveAttribute(
+        "data-sidebar-ready",
+        "true",
+      );
       expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
       await page.evaluate((portrait) => {
         const root = document.documentElement;
@@ -371,6 +375,7 @@ for (const theme of ["light", "dark"] as const) {
         (_, i) => `Line ${i + 1}: preserve this mobile draft.`,
       ).join("\n");
       await input.fill(draft);
+      await expect(input).toHaveValue(draft);
       await page.getByLabel("Choose files", { exact: true }).setInputFiles([
         {
           name: "Mobile draft notes.txt",

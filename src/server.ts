@@ -21,12 +21,12 @@ const CONTENT_SECURITY_POLICY = [
   "object-src 'none'",
   "frame-ancestors 'self'",
   "form-action 'self' https://checkout.stripe.com",
-  "script-src 'self' 'unsafe-inline' https://checkout.stripe.com https://js.stripe.com https://*.js.stripe.com https://cdn.plaid.com/link/v2/stable/link-initialize.js",
+  "script-src 'self' 'unsafe-inline' https://checkout.stripe.com https://js.stripe.com https://*.js.stripe.com https://cdn.plaid.com/link/v2/stable/link-initialize.js https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "connect-src 'self' wss://api.elevenlabs.io https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://checkout.stripe.com https://link.com https://*.link.com https://tiles.openfreemap.org https://server.arcgisonline.com https://s3.amazonaws.com https://production.plaid.com https://gibs.earthdata.nasa.gov",
-  "frame-src https://checkout.stripe.com https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://cdn.plaid.com",
+  "connect-src 'self' wss://api.elevenlabs.io https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://checkout.stripe.com https://link.com https://*.link.com https://tiles.openfreemap.org https://server.arcgisonline.com https://s3.amazonaws.com https://production.plaid.com https://gibs.earthdata.nasa.gov https://challenges.cloudflare.com",
+  "frame-src https://checkout.stripe.com https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com https://cdn.plaid.com https://challenges.cloudflare.com",
   "worker-src 'self' blob:",
   "media-src 'self' blob: https:",
   "upgrade-insecure-requests",
@@ -156,18 +156,22 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   return brandedErrorResponse();
 }
 
-function normalizeStagingIntegrationRequest(request: Request): Request {
+function normalizeStagingProxyRequest(request: Request): Request {
   const configuredOrigin = process.env.KOVA_STAGING_PUBLIC_ORIGIN;
   if (process.env.AZURE_ENVIRONMENT !== "staging" || !configuredOrigin) return request;
 
   const publicOrigin = new URL(configuredOrigin);
   const target = new URL(request.url);
+  // Azure terminates TLS before forwarding to Nitro. Restore HTTPS only on
+  // routes that compare the browser's exact origin against the request URL.
+  const hostedVerification =
+    request.method === "POST" && target.pathname === "/api/auth/mfa/factors";
   if (
     publicOrigin.protocol !== "https:" ||
     publicOrigin.origin !== configuredOrigin ||
     target.protocol !== "http:" ||
     target.host !== publicOrigin.host ||
-    !target.pathname.startsWith("/api/integrations/") ||
+    (!target.pathname.startsWith("/api/integrations/") && !hostedVerification) ||
     request.headers.get("x-forwarded-proto") !== "https" ||
     (request.headers.has("host") && request.headers.get("host") !== publicOrigin.host) ||
     (request.headers.has("x-forwarded-host") &&
@@ -192,7 +196,7 @@ export default {
     try {
       const rejectedOrigin = enforceAzureProductionOriginBoundary(request);
       if (rejectedOrigin) return hardenResponse(rejectedOrigin);
-      request = normalizeStagingIntegrationRequest(normalizeAzureProductionRequest(request));
+      request = normalizeStagingProxyRequest(normalizeAzureProductionRequest(request));
       // Never trust a caller-supplied nonce. Both CSP layers and SSR receive
       // this fresh, request-local value only when advertising is activated.
       const nonce = withRuntimeBindings(env, () =>

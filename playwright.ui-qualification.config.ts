@@ -12,6 +12,7 @@ export default defineConfig({
   ...actualApp,
   testIgnore: [
     "**/auth-visual-regression.spec.ts",
+    "**/auth-methods-visual.spec.ts",
     "**/deployed-baseline-audit.spec.ts",
     "**/azure-node-runtime.spec.ts",
     "**/public-surface-matrix.spec.ts",

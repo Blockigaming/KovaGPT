@@ -4,6 +4,8 @@ import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 import { adSenseCsp, createCspNonce } from "../../src/lib/adsense-csp.mjs";
+import { isCrossSiteMutation } from "../../src/lib/auth-security.mjs";
+import { rejectCrossSiteRequest } from "../../src/lib/http-security.server.ts";
 
 const compiled = ts.transpileModule(
   readFileSync(new URL("../../src/server.ts", import.meta.url), "utf8"),
@@ -15,11 +17,11 @@ const compiled = ts.transpileModule(
   },
 ).outputText;
 
-function serverWithRoute(fetch, enabled = false) {
+function serverWithRoute(fetch, enabled = false, env = {}) {
   const module = { exports: {} };
   const modules = {
     "./lib/error-page": { renderErrorPage: () => "Fixture error" },
-    "./lib/http-security.server": { rejectCrossSiteRequest: () => null },
+    "./lib/http-security.server": { rejectCrossSiteRequest },
     "./lib/azure-runtime-env.server": { validateAzureRuntimeEnv: () => {} },
     "./lib/origin-boundary.server": {
       enforceAzureProductionOriginBoundary: () => null,
@@ -35,7 +37,7 @@ function serverWithRoute(fetch, enabled = false) {
   vm.runInNewContext(compiled, {
     module,
     exports: module.exports,
-    process: { env: {} },
+    process: { env },
     URL,
     Headers,
     Request,
@@ -48,6 +50,107 @@ function serverWithRoute(fetch, enabled = false) {
   });
   return module.exports.default;
 }
+
+const staging = {
+  AZURE_ENVIRONMENT: "staging",
+  KOVA_STAGING_PUBLIC_ORIGIN: "https://staging.example.test",
+};
+const verificationPath = "/api/auth/mfa/factors";
+const statusBody = JSON.stringify({ action: "status" });
+function stagingRequest({
+  path = verificationPath,
+  method = "POST",
+  headers,
+  host = "staging.example.test",
+} = {}) {
+  return new Request("http://" + host + path, {
+    method,
+    headers: {
+      host: "staging.example.test",
+      "x-forwarded-host": "staging.example.test",
+      "x-forwarded-proto": "https",
+      origin: staging.KOVA_STAGING_PUBLIC_ORIGIN,
+      "sec-fetch-site": "same-origin",
+      "content-type": "application/json",
+      authorization: "Bearer synthetic-session",
+      "x-kova-owner": "synthetic-owner",
+      ...headers,
+    },
+    body: method === "POST" ? statusBody : undefined,
+  });
+}
+
+test("Azure staging restores HTTPS for hosted verification without altering the origin, bearer or body", async () => {
+  const path = verificationPath + "?fixture=1";
+  const app = serverWithRoute(
+    async (request) => {
+      assert.equal(request.url, staging.KOVA_STAGING_PUBLIC_ORIGIN + path);
+      assert.equal(request.headers.get("origin"), staging.KOVA_STAGING_PUBLIC_ORIGIN);
+      assert.equal(request.headers.get("authorization"), "Bearer synthetic-session");
+      assert.equal(request.headers.get("x-kova-owner"), "synthetic-owner");
+      assert.equal(request.method, "POST");
+      assert.equal(await request.text(), statusBody);
+      return new Response(null, { status: isCrossSiteMutation(request) ? 403 : 204 });
+    },
+    false,
+    staging,
+  );
+  const input = stagingRequest({ path });
+  assert.equal(isCrossSiteMutation(input), true);
+  assert.equal((await app.fetch(input, {}, {})).status, 204);
+});
+
+test("staging verification rejects inconsistent hosts, forwarding and browser origins", async () => {
+  const app = serverWithRoute(
+    (request) => new Response(null, { status: isCrossSiteMutation(request) ? 403 : 204 }),
+    false,
+    staging,
+  );
+  for (const options of [
+    { host: "different.example.test" },
+    { headers: { host: "different.example.test" } },
+    { headers: { "x-forwarded-host": "different.example.test" } },
+    { headers: { "x-forwarded-host": "staging.example.test, different.example.test" } },
+    { headers: { "x-forwarded-proto": "http" } },
+    { headers: { "x-forwarded-proto": "https, http" } },
+    { headers: { origin: "https://different.example.test" } },
+    { headers: { "sec-fetch-site": "cross-site" } },
+  ]) {
+    assert.equal(
+      (await app.fetch(stagingRequest(options), {}, {})).status,
+      403,
+      JSON.stringify(options),
+    );
+  }
+  const absent = stagingRequest();
+  absent.headers.delete("x-forwarded-proto");
+  assert.equal((await app.fetch(absent, {}, {})).status, 403);
+});
+
+test("the staging rewrite stays limited to existing integrations and the exact verification POST", async () => {
+  const route = (request) => new Response(new URL(request.url).protocol);
+  const app = serverWithRoute(route, false, staging);
+  for (const options of [
+    { method: "GET" },
+    { method: "PATCH" },
+    { path: verificationPath + "/" },
+    { path: verificationPath + "/other" },
+    { path: "/api/auth/login" },
+  ]) {
+    assert.equal(await (await app.fetch(stagingRequest(options), {}, {})).text(), "http:");
+  }
+  const integrations = stagingRequest({ path: "/api/integrations/accounts", method: "GET" });
+  assert.equal(await (await app.fetch(integrations, {}, {})).text(), "https:");
+  for (const env of [
+    { ...staging, AZURE_ENVIRONMENT: "production" },
+    { AZURE_ENVIRONMENT: "staging" },
+    { ...staging, KOVA_STAGING_PUBLIC_ORIGIN: "http://staging.example.test" },
+    { ...staging, KOVA_STAGING_PUBLIC_ORIGIN: "https://staging.example.test/path" },
+  ]) {
+    const server = serverWithRoute(route, false, env);
+    assert.equal(await (await server.fetch(stagingRequest(), {}, {})).text(), "http:");
+  }
+});
 
 test("outer fetch preserves strict email-action guards and intersects every endpoint CSP with its baseline", async () => {
   const actionPolicy =

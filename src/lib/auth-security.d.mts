@@ -28,3 +28,11 @@ export function safeRelativeRedirect(
   baseOrigin: string,
   blockedPrefix?: string,
 ): string;
+export function hostedVerificationProject(url: unknown): boolean;
+export function hostedSessionAllowed(
+  admin: import("@supabase/supabase-js").SupabaseClient<
+    import("@/integrations/supabase/types").Database
+  >,
+  userId: string,
+  claims: Record<string, unknown>,
+): Promise<boolean>;

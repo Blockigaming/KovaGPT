@@ -113,23 +113,35 @@ test("kill-switch error is shown once without automatic retry or horizontal over
 test("Stop aborts a slow generation and preserves one retryable assistant message", async ({
   page,
 }) => {
+  let generations = 0;
   await page.route("**/api/chat", async (route) => {
+    generations += 1;
     await new Promise((resolve) => setTimeout(resolve, 30_000));
     await route
       .fulfill({ status: 200, contentType: "text/event-stream", body: sse("too late", "[DONE]") })
       .catch(() => undefined);
   });
+  // The writer opens asynchronously after hydration. Start the Stop timing
+  // check from a writable session, with the real fixture sync underway.
+  const history = page.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" &&
+      new URL(response.url()).pathname === "/api/chat/history",
+  );
   await page.goto("/");
   await waitForKovaHydration(page);
+  expect((await history).status()).toBe(200);
   const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
   await input.fill("Stop this response");
   await page.getByTestId("send-button").click();
   const stop = page.getByTestId("stop-button").first();
   await expect(stop).toBeVisible({ timeout: 2_000 });
+  await expect.poll(() => generations).toBe(1);
   await stop.click();
   await expect(stop).toHaveCount(0);
   await expect(page.getByText("too late")).toHaveCount(0);
   await expect(page.getByText("Response stopped", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry stopped response" })).toBeVisible();
   await expect(page.locator("article[aria-label='KovaGPT response']")).toHaveCount(1);
+  expect(generations).toBe(1);
 });

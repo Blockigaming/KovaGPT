@@ -6,6 +6,8 @@ import type { BillingTier } from "@/lib/billing-plans";
 import { resolveEffectiveBillingTier } from "@/lib/billing-entitlement.server";
 import {
   evaluateAuthenticatedUser,
+  hostedVerificationProject,
+  hostedSessionAllowed,
   isCrossSiteMutation,
   parseBearerToken,
 } from "@/lib/auth-security.mjs";
@@ -70,6 +72,15 @@ export async function requireUser(request: Request): Promise<HttpAuthedCaller | 
  * the token is present but invalid/expired.
  */
 export async function optionalUser(request: Request): Promise<HttpAuthedCaller | null | Response> {
+  return resolveHttpUser(request, false);
+}
+
+// The primary-only principal is confined to the verification exchange below.
+// No application route can get one from optionalUser or requireUser.
+async function resolveHttpUser(
+  request: Request,
+  verificationOnly: boolean,
+): Promise<HttpAuthedCaller | null | Response> {
   // Anonymous requests do not need an auth client. Check the credential first
   // so protected routes return a truthful 401 even when a deployment is
   // missing auth configuration, rather than exposing configuration state as a
@@ -248,6 +259,14 @@ export async function optionalUser(request: Request): Promise<HttpAuthedCaller |
   if (expectedOwner !== null && expectedOwner !== access.userId)
     return jsonError("Your account changed. Please try again.", 409);
   const admin = createAdminClient();
+  if (!verificationOnly && hostedVerificationProject(SUPABASE_URL)) {
+    try {
+      if (!(await hostedSessionAllowed(admin, access.userId, claimsData.claims)))
+        return jsonError("Additional verification is required.", 403);
+    } catch {
+      return jsonError("Authentication is temporarily unavailable.", 503);
+    }
+  }
   if (resolveKovaAuthMode() === "dual") {
     // Hosted JWT signatures do not prove that the account still accepts that
     // authority after a Kova password change or recovery. No fallback on error.
@@ -418,4 +437,68 @@ export async function assertFeatureEnabled(
     );
   }
   return null;
+}
+
+export async function handleHostedVerification(request: Request): Promise<Response> {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key || !hostedVerificationProject(url) || resolveKovaAuthMode() !== "supabase")
+    return jsonError("Unavailable", 404);
+  if (
+    request.method !== "POST" ||
+    isCrossSiteMutation(request) ||
+    request.headers.get("content-type")?.split(";")[0].trim() !== "application/json" ||
+    !request.headers.has("x-kova-owner")
+  )
+    return jsonError("Invalid request", 403);
+  const caller = await resolveHttpUser(request, true);
+  if (caller instanceof Response) return caller;
+  if (
+    !caller ||
+    caller.authProvider !== "supabase" ||
+    caller.claims?.sub !== caller.userId ||
+    typeof caller.claims.session_id !== "string"
+  )
+    return unauthorized();
+  try {
+    const bytes = await request.body?.getReader();
+    if (!bytes) return jsonError("Invalid request", 400);
+    const buf = new Uint8Array(1024);
+    let offset = 0;
+    for (;;) {
+      const { value, done } = await bytes.read();
+      if (done) break;
+      if (offset + value.byteLength > buf.length) {
+        await bytes.cancel();
+        return jsonError("Invalid request", 413);
+      }
+      buf.set(value, offset);
+      offset += value.length;
+    }
+    const { action, id, code } = JSON.parse(new TextDecoder().decode(buf.subarray(0, offset)));
+    const result = await fetch(new URL("/functions/v1/kova-hosted-verification", url), {
+      method: "POST",
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+      headers: { apikey: key, authorization: "Bearer " + key, "content-type": "application/json" },
+      body: JSON.stringify({
+        user: caller.userId,
+        session: caller.claims.session_id,
+        action,
+        id,
+        code,
+      }),
+    });
+    if (!result.ok)
+      return jsonError(
+        "Verification failed.",
+        result.status === 429 ? 429 : result.status >= 500 ? 503 : 403,
+      );
+    const data = await result.json();
+    if (data?.ok !== true) return jsonError("Verification failed.", 403);
+    return Response.json(data, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    return jsonError("Verification unavailable.", 503);
+  }
 }

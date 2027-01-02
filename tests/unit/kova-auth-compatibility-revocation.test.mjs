@@ -514,6 +514,21 @@ test("the aggregate release proof rejects later unguarded tables and weakened po
     "utf8",
   );
   const proof = async () => (await db.query(sql)).rows[0];
+  // The legacy fixture intentionally stops before hosted verification.
+  const legacy = await proof();
+  assert.equal(Number(legacy.invalid_guard_functions), 3);
+  assert.equal(Number(legacy.missing_database_request_hook), 1);
+  await db.exec(`
+    alter table auth.users add phone text, add phone_change text, add phone_confirmed_at timestamptz;
+    alter table auth.sessions add aal text default 'aal1', add not_after timestamptz;
+    create table auth.mfa_amr_claims(session_id uuid, authentication_method text, updated_at timestamptz default now());
+  `);
+  await db.exec(
+    await readFile(
+      new URL("../../supabase/migrations/20261227005900_hosted_verification.sql", import.meta.url),
+      "utf8",
+    ),
+  );
   const original = await proof();
   assert.equal(Number(original.scoped_rls_tables), 4);
   for (const [name, value] of Object.entries(original)) {

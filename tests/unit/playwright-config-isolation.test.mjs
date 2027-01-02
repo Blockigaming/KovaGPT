@@ -85,6 +85,7 @@ test("the general Playwright matrix excludes dedicated QA specs", async () => {
 
   const dedicatedSpecs = [
     "**/auth-visual-regression.spec.ts",
+    "**/auth-methods-visual.spec.ts",
     "**/deployed-baseline-audit.spec.ts",
     "**/azure-node-runtime.spec.ts",
     "**/public-design-capture.spec.ts",
@@ -134,7 +135,30 @@ test("the general Playwright matrix excludes dedicated QA specs", async () => {
     /run: npx playwright test --config playwright\.public-design\.config\.ts/u,
   );
   assert.doesNotMatch(publicDesignWorkflow, /continue-on-error:\s*true/u);
-  assert.match(authVisualConfig, /testMatch:\s*"auth-visual-regression\.spec\.ts"/u);
+  const auth = evaluateGeneralConfig(authVisualConfig);
+  const methods = "auth-methods-visual.spec.ts";
+  const both = ["auth-visual-regression.spec.ts", methods];
+  assert.equal(auth.testDir, "./tests/e2e");
+  assert.equal(auth.use.baseURL, "http://127.0.0.1:8081");
+  assert.equal(auth.webServer.reuseExistingServer, false);
+  assert.equal(auth.use.serviceWorkers, "block");
+  assert.deepEqual(Array.from(auth.testMatch), both);
+  assert.equal(auth.projects.length, 11);
+  for (const name of ["phone-390x844", "desktop-1440x900"]) {
+    const baseline = auth.projects.find((project) => project.name === name);
+    assert.ok(baseline, name);
+    assert.deepEqual(Array.from(baseline.testMatch ?? auth.testMatch), both);
+  }
+  for (const browserName of ["chromium", "firefox", "webkit"]) {
+    for (const width of [320, 768, 1440]) {
+      const name = `auth-methods-${browserName}-${width}`;
+      const project = auth.projects.find((candidate) => candidate.name === name);
+      assert.ok(project, name);
+      assert.equal(project.use.browserName, browserName);
+      assert.equal(project.use.viewport.width, width);
+      assert.equal(project.testMatch, methods);
+    }
+  }
   assert.match(deployedAuditConfig, /testMatch:\s*"deployed-baseline-audit\.spec\.ts"/u);
   assert.match(deployedAuditConfig, /timeout:\s*90_000/u);
   const azure = evaluateGeneralConfig(azureConfig);
@@ -187,6 +211,17 @@ test("auth visual preview uses tracked candidate edits without copying local sec
   assert.match(source, /excludedTreePrefixes/u);
   assert.match(source, /inheritedChildEnvironmentNames/u);
   assert.match(source, /env: childEnvironment/u);
+  assert.match(source, /host !== "127\.0\.0\.1" \|\| port !== "8081"/u);
+  assert.match(source, /childEnvironment\.VITE_KOVA_AUTH_MODE = "supabase"/u);
+  assert.match(
+    source,
+    /childEnvironment\.VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY = "kova-local-auth-visual-only"/u,
+  );
+  assert.match(
+    source,
+    /\["run", "build"\][\s\S]*delete childEnvironment\.VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY;[\s\S]*\["run", "preview"/u,
+  );
+  assert.match(source, /childEnvironment\.VITE_KOVA_HOSTED_PHONE_AUTH_ENABLED = "true"/u);
   assert.doesNotMatch(source, /env: process\.env/u);
   assert.doesNotMatch(source, /git", \["archive"/u);
   assert.doesNotMatch(source, /"--others"/u);

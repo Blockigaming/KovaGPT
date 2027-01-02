@@ -56,7 +56,14 @@ function fixture({
     if (ownedNavigationFails && new URL(url).pathname === "/api/auth/google/start")
       throw new Error("navigation_failed");
   };
+  const captchaNotConfigured = {
+    required: false,
+    request: async () => undefined,
+    cancel: () => {},
+    challenge: null,
+  };
   const modules = {
+    "@/components/auth/useHostedAuthCaptcha": { useHostedAuthCaptcha: () => captchaNotConfigured },
     "@/lib/public-model-launch.mjs": publicModelLaunch,
     "@/components/auth/AppleSignInButton": { AppleSignInButton: "apple-sign-in" },
     "@/lib/hosted-native-oauth": { usesNativeHostedOAuth: () => false },
@@ -97,6 +104,8 @@ function fixture({
       rememberPostAuthRedirect: () => events.push({ type: "remember" }),
     },
     "@/hooks/useAuthProviders": { useAuthProviders: () => providers },
+    "@/components/auth/HostedPhoneSignIn": { HostedPhoneSignIn: "phone-sign-in" },
+    "@/lib/hosted-phone-auth": { hostedPhoneEnabled: () => false },
     "@/lib/auth-providers": {
       GOOGLE_UNCONFIGURED_MESSAGE: "Google is not configured.",
     },
