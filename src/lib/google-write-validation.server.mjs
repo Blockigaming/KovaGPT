@@ -198,6 +198,7 @@ function validateCalendarEvent(args) {
     ...(location === undefined ? {} : { location }),
     start: start.toISOString(),
     end: end.toISOString(),
+    ...(args.private_event === true ? { private_event: true } : {}),
     ...(attendees.length ? { attendees } : {}),
     ...(eventTimezone ? { timezone: eventTimezone } : {}),
   };
@@ -279,4 +280,17 @@ export function validateSupportedGoogleWrite(tool, input) {
   return tool === "calendar_create_event"
     ? validateCalendarEvent(args)
     : validateEmailEnvelope(args);
+}
+
+export function validateCalendarReceipt(data, requirePrivate) {
+  if (
+    typeof data?.id !== "string" ||
+    !data.id.trim() ||
+    data.error ||
+    data.status === "cancelled" ||
+    (requirePrivate && data.visibility !== "private")
+  ) {
+    throw new Error("calendar_receipt_unconfirmed");
+  }
+  return data;
 }

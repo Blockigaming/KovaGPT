@@ -3,10 +3,10 @@ import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
 import type { ConnectedAccount } from "@/integrations/connection-flows.mjs";
 export type AccountStatus = { configuredProviders: { id: string }[]; accounts: ConnectedAccount[] };
 
-async function fetchAccountStatus(renew = false): Promise<AccountStatus> {
+async function fetchAccountStatus(owner: string, renew = false): Promise<AccountStatus> {
   const response = await fetchWithTimeoutAuthenticated(
     renew ? "/api/integrations/accounts?renew=1" : "/api/integrations/accounts",
-    { cache: "no-store" },
+    { cache: "no-store", headers: { "X-Kova-Owner": owner } },
     renew ? 40_000 : undefined,
   );
   const data = (await response.json()) as AccountStatus;
@@ -35,7 +35,7 @@ export function useConnectedAccounts(principal: string | null, enabled: boolean)
       error: false,
     }));
     try {
-      const data = await fetchAccountStatus();
+      const data = await fetchAccountStatus(principal);
       if (ticket !== epoch.current || principal !== current.current) return false;
       setState({ principal, data, loading: false, error: false });
       const configured = new Set(data.configuredProviders.map((provider) => provider.id));
@@ -49,7 +49,7 @@ export function useConnectedAccounts(principal: string | null, enabled: boolean)
             Date.parse(account.token_expires_at) <= expiry,
         )
       )
-        void fetchAccountStatus(true)
+        void fetchAccountStatus(principal, true)
           .then((renewed) => {
             if (ticket === epoch.current && principal === current.current)
               setState({ principal, data: renewed, loading: false, error: false });

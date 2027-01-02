@@ -491,10 +491,12 @@ function GitHubManager({
       repo.full_name.toLowerCase().includes(search.trim().toLowerCase()),
   );
   async function connect() {
-    if (busy) return;
+    if (busy || !owner) return;
     setBusyAction("connect");
     try {
-      const response = await authFetch("/api/github/auth");
+      const response = await authFetch("/api/github/auth", {
+        headers: { "X-Kova-Owner": owner },
+      });
       const result = (await response.json().catch(() => null)) as {
         url?: unknown;
       } | null;
@@ -987,7 +989,7 @@ function AppsPage() {
   const userKey = user?.id ?? null;
   const workflowSkillsAvailable = user?.primaryEmailAddress?.verification?.status === "verified";
   const principal = isLoaded ? browserStoragePrincipal(userKey) : null;
-  const otherConnections = useConnectedAccounts(principal, Boolean(isLoaded && isSignedIn));
+  const otherConnections = useConnectedAccounts(userKey, Boolean(isLoaded && isSignedIn));
   const refreshOtherConnections = otherConnections.reload;
   const activityKey = isLoaded ? principalScopedStorageKey("kova-app-activity", userKey) : null;
   const principalRef = useRef(principal);
@@ -1459,7 +1461,9 @@ function AppsPage() {
         return;
       }
       if (item.id === "github") {
-        const response = await authFetch("/api/github/auth");
+        const response = await authFetch("/api/github/auth", {
+          headers: { "X-Kova-Owner": userKey },
+        });
         const result = (await response.json().catch(() => null)) as { url?: unknown } | null;
         const authorizationUrl = parseGitHubAuthorizationUrl(result?.url);
         if (!response.ok || !authorizationUrl) throw new Error("github_authorization_unavailable");

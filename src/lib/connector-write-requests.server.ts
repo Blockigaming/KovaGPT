@@ -22,7 +22,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const object = (value: unknown) =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : undefined;
 const hasId = (data: Record<string, unknown>) =>
-  typeof data.id === "string" && data.id.length > 0 && data.id.length < 300;
+  typeof data.id === "string" && data.id.length < 300 && data.id.trim().length > 0;
 const graph = "https://graph.microsoft.com/v1.0";
 const renderId = (data: Record<string, unknown>) => {
   const id = object(data.data)?.render_id;
@@ -41,6 +41,7 @@ const mixpanelIngestion = {
 function calendlyLink(data: Record<string, unknown>) {
   const booking = object(data.resource)?.booking_url;
   if (typeof booking !== "string" || booking.length > 512) return undefined;
+  if (!URL.canParse(booking)) return undefined;
   const url = new URL(booking);
   return url.origin === "https://calendly.com" && !url.username && !url.password
     ? url.href
@@ -59,6 +60,22 @@ export function connectorWriteFieldsValid(connector: WriteAdapter, input: WriteF
 }
 
 export function connectorWriteRequest(
+  ...args: Parameters<typeof buildWriteRequest>
+): WriteRequest | null {
+  const request = buildWriteRequest(...args);
+  if (!request) return null;
+  return {
+    ...request,
+    confirmed: (data) =>
+      !data.error &&
+      data.success !== false &&
+      data.ok !== false &&
+      !(Array.isArray(data.errors) && data.errors.length > 0) &&
+      request.confirmed(data),
+  };
+}
+
+function buildWriteRequest(
   connector: WriteAdapter,
   input: WriteFields,
   binding?: {
