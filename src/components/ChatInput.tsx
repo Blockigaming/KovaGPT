@@ -103,8 +103,11 @@ import {
   useState,
   useSyncExternalStore,
   Fragment,
+  type CSSProperties,
+  type RefObject,
   type ReactNode,
   useImperativeHandle,
+  useLayoutEffect,
   type Ref,
 } from "react";
 import { toast } from "sonner";
@@ -254,6 +257,98 @@ export type ChatActivityComposer = {
 
 let handledHomeStartupFocus = false;
 
+type ConnectionDraft = { id: string; label: string; previewOnly: boolean };
+
+function ConnectionChip({
+  draft,
+  input,
+  onInset,
+  onRemove,
+  disabled,
+}: {
+  draft: ConnectionDraft;
+  input: RefObject<HTMLTextAreaElement | null>;
+  onInset: (width: number) => void;
+  onRemove: () => void;
+  disabled: boolean;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [brand, setBrand] = useState<{ logo: string; accentLight: string; accentDark: string }>();
+  useEffect(() => {
+    // Keep the connection directory and assets out of normal chat startup.
+    let current = true;
+    void Promise.all([import("@/lib/plugin-review-catalog"), import("@/lib/connection-colors")])
+      .then(([catalog, colors]) => {
+        const review = catalog.getPluginReview(draft.id);
+        if (current && review)
+          setBrand({ logo: review.brandAsset.src, ...colors.getConnectionColors(draft.id) });
+      })
+      .catch(() => {
+        /* The removable text label still works without the artwork. */
+      });
+    return () => {
+      current = false;
+    };
+  }, [draft.id]);
+  useLayoutEffect(() => {
+    const chip = button.current;
+    const field = input.current;
+    if (!chip || !field) return;
+    // Indent only the first line. Let the rest of the editable text wrap to
+    // the full width, including when the user zooms or changes the font size.
+    const measure = () => onInset(chip.offsetWidth + 6);
+    const scroll = () => {
+      chip.style.translate = `0 ${-field.scrollTop}px`;
+    };
+    measure();
+    scroll();
+    const stop = observeElementWidth(chip, measure);
+    field.addEventListener("scroll", scroll);
+    return () => {
+      stop();
+      field.removeEventListener("scroll", scroll);
+    };
+  }, [input, onInset]);
+  return (
+    <div className="kova-connection-prefix">
+      <button
+        ref={button}
+        type="button"
+        data-connection-chip={draft.id}
+        data-preview-only={draft.previewOnly}
+        aria-label={`Remove ${draft.label} connection`}
+        aria-description={draft.previewOnly ? "Preview only. No account attached." : undefined}
+        title={
+          draft.previewOnly ? `${draft.label} preview only. No account attached.` : draft.label
+        }
+        disabled={disabled}
+        style={
+          {
+            "--connection-light": brand?.accentLight,
+            "--connection-dark": brand?.accentDark,
+          } as CSSProperties
+        }
+        onFocus={() => {
+          if (input.current) input.current.scrollTop = 0;
+        }}
+        onClick={() => {
+          onRemove();
+          input.current?.focus({ preventScroll: true });
+        }}
+      >
+        {brand?.logo ? (
+          <img src={brand.logo} alt="" width={16} height={16} />
+        ) : (
+          <FileText aria-hidden="true" />
+        )}
+        <span className="truncate">{draft.label}</span>
+        {draft.previewOnly && <small>Preview</small>}
+        <X aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 export function ChatInput({
   activityComposerRef,
   value,
@@ -294,6 +389,8 @@ export function ChatInput({
   showChooseProject = false,
   projectContext,
   onProjectContext,
+  connectionDraft,
+  onRemoveConnection,
   showResources = true,
   savedConversations = [],
   homeSuggestions = false,
@@ -359,6 +456,8 @@ export function ChatInput({
   showChooseProject?: boolean;
   projectContext?: { id: string; name: string } | null;
   onProjectContext?: (project: { id: string; name: string } | null) => void;
+  connectionDraft?: ConnectionDraft;
+  onRemoveConnection?: () => void;
   /** The welcome tray disappears once a conversation has messages. */
   showResources?: boolean;
   savedConversations?: readonly Conversation[];
@@ -458,6 +557,8 @@ export function ChatInput({
   const isCoarsePointer = interaction === "touch";
 
   const ref = useRef<HTMLTextAreaElement>(null);
+  const [chipWidth, setChipWidth] = useState(0);
+  const connectionInset = connectionDraft && onRemoveConnection ? chipWidth : 0;
   useEffect(() => {
     if (focusOnHomeStartup === undefined || handledHomeStartupFocus) return;
     handledHomeStartupFocus = true;
@@ -866,7 +967,7 @@ export function ChatInput({
     // when we measure its content, and observing it can feed that change back.
     const shell = el.closest<HTMLElement>(".spec400-composer");
     if (shell) return observeElementWidth(shell, resize);
-  }, [value, isLoaded, user?.id, isMobileLayout, surface]);
+  }, [value, isLoaded, user?.id, isMobileLayout, surface, connectionInset]);
 
   // Track on-screen keyboard on mobile so the composer floats above it.
   useEffect(() => {
@@ -971,6 +1072,9 @@ export function ChatInput({
 
   const triggerSubmit = () => {
     if (disabled || submittingRef.current || isStreaming || pasteOffer) return;
+    // Ordinary chat can infer other providers from text, even without a selected
+    // account. A preview must be explicitly detached before a normal send.
+    if (connectionDraft?.previewOnly) return;
     if (!online) return;
     if (!value.trim() && !validAttachmentInstruction) return;
     if (messageCount !== undefined && conversationLimitReached(userTier, messageCount)) {
@@ -2058,6 +2162,7 @@ export function ChatInput({
     mode &&
     onModeChange;
   const canSubmit =
+    !connectionDraft?.previewOnly &&
     !pasteOffer &&
     !disabled &&
     online &&
@@ -2235,6 +2340,10 @@ export function ChatInput({
     setUploadAnnouncement("Pasted text updated.");
   };
   const hasDraft = Boolean(value.trim() || attachments.length || pasteOffer);
+  const freeDraftModel =
+    connectionDraft && userTier === "free"
+      ? CONSUMER_MODELS.find((model) => model.id === DEFAULT_CONSUMER_MODEL)
+      : undefined;
 
   const mediaTiles = new Map<string, ReactNode>();
   attachments.forEach((attachment, index) => {
@@ -2541,6 +2650,8 @@ export function ChatInput({
         className="spec400-composer"
         hidden={activeVoiceMode === "dictate"}
         data-chat-image-context={attachmentContext}
+        data-connection-model={connectionDraft ? hostedModel : undefined}
+        data-connection-mode={connectionDraft ? mode : undefined}
         data-ui-reference="chatgpt-composer"
         data-has-draft={hasDraft ? "true" : "false"}
         data-has-text={value.length > 0 ? "true" : "false"}
@@ -2566,6 +2677,7 @@ export function ChatInput({
           <div className="spec400-input-region">
             <textarea
               ref={ref}
+              style={connectionInset ? { textIndent: connectionInset } : undefined}
               value={editor.text}
               onInput={(event) => {
                 // Consume the browser's input event directly. The change-event
@@ -2605,6 +2717,16 @@ export function ChatInput({
                     : "Control+Enter Meta+Enter"
               }
             />
+            {connectionDraft && onRemoveConnection && (
+              <ConnectionChip
+                key={connectionDraft.id}
+                draft={connectionDraft}
+                input={ref}
+                onInset={setChipWidth}
+                onRemove={onRemoveConnection}
+                disabled={disabled || isStreaming}
+              />
+            )}
             <button
               ref={expandTriggerRef}
               type="button"
@@ -2617,6 +2739,31 @@ export function ChatInput({
               <ExpandViewIcon />
             </button>
           </div>
+          {(freeDraftModel || connectionDraft?.previewOnly) && (
+            <div className="kova-connection-draft-note" role="status">
+              {freeDraftModel && (
+                <span>
+                  {freeDraftModel.label}{" "}
+                  {modesForTier(userTier).find((item) => item.id === mode)?.label}
+                </span>
+              )}
+              {connectionDraft?.previewOnly && (
+                <span>
+                  <button
+                    type="button"
+                    disabled={disabled || isStreaming}
+                    onClick={() => {
+                      onRemoveConnection?.();
+                      ref.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    Remove preview
+                  </button>{" "}
+                  to send as a regular message.
+                </span>
+              )}
+            </div>
+          )}
           {projectContext && (
             <div
               className="spec400-inline-project-context flex min-w-0 flex-wrap gap-2 px-3"
@@ -2890,10 +3037,12 @@ export function ChatInput({
                   aria-label="Send message"
                   data-testid="send-button"
                   title={
-                    disabled
-                      ? "Messaging is unavailable"
-                      : (blockedAttachmentMessage ??
-                        (!online ? "Reconnect to send" : "Send message"))
+                    connectionDraft?.previewOnly
+                      ? "Remove the preview before sending"
+                      : disabled
+                        ? "Messaging is unavailable"
+                        : (blockedAttachmentMessage ??
+                          (!online ? "Reconnect to send" : "Send message"))
                   }
                 >
                   <ArrowUp aria-hidden="true" />

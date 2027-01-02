@@ -41,6 +41,10 @@ export function createGitHubChatTools(dependencies: {
   fetchImpl?: typeof fetch;
   now?: () => number;
 }): {
+  verifyRepository: (
+    ownerId: string,
+    target: { repositoryId: number; accountId: string; repository: string; revision: string },
+  ) => Promise<void>;
   getContext: (ownerId: string) => Promise<GitHubChatContext>;
   run: (
     ownerId: string,

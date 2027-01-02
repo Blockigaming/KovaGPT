@@ -158,7 +158,14 @@ test("sidebar search and all main destinations keep honest service states", asyn
   await page.getByPlaceholder("Search connections").fill("Gmail");
   await page.getByRole("link", { name: "Gmail", exact: true }).click();
   const plugin = page.getByRole("article", { name: "Gmail", exact: true });
-  await expect(plugin.getByRole("tabpanel", { name: "Permissions" })).toBeVisible();
+  const permissions = plugin.getByRole("region", { name: "Permissions", exact: true });
+  await expect(permissions).toBeVisible();
+  await expect(
+    permissions.getByRole("heading", { name: "Capabilities and permissions" }),
+  ).toBeVisible();
+  await expect(permissions.getByRole("heading", { name: "Read access" })).toBeVisible();
+  await expect(plugin.getByRole("button", { name: "Settings", exact: true })).toBeEnabled();
+  await expect(plugin.getByRole("button", { name: "Try in chat", exact: true })).toBeEnabled();
   await capture(page, info, "plugins-details");
   await plugin.getByRole("button", { name: "Back to Connections" }).click();
   await page.getByPlaceholder("Search connections").fill("");

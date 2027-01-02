@@ -211,7 +211,7 @@ async function readMcpTool(config, token, query, fetchImpl, beforeRequest) {
     if (!texts.length && result.structuredContent && typeof result.structuredContent === "object") {
       texts.push(JSON.stringify(result.structuredContent));
     }
-    return {
+    const output = {
       service: CONNECTION_FLOWS[config.isTana ? "tana" : "custom-mcp"].label,
       results: texts.slice(0, 10).map((snippet, index) => ({
         id: String(index + 1),
@@ -224,6 +224,14 @@ async function readMcpTool(config, token, query, fetchImpl, beforeRequest) {
         texts.some((value) => value.length > 2_000) ||
         result.content.length > content.length,
     };
+    // Escaping and multibyte text can exceed the chat budget even within
+    // the per-item character limit. Keep whole results and signal omissions.
+    const encoder = new TextEncoder();
+    while (output.results.length && encoder.encode(JSON.stringify(output)).byteLength > 24_000) {
+      output.results.pop();
+      output.limited = true;
+    }
+    return output;
   } finally {
     await client.close();
   }

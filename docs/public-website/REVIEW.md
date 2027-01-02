@@ -6,7 +6,7 @@ This branch is an implementation candidate. It is not approved for merge or prod
 
 - Reuses the existing `NovaLogo` and `/kova-logo.png` throughout the landing page, authentication, and footer.
 - Minimal black landing page, system serif headings, shared Google/GitHub/email authentication handlers, original supplied classroom photo, Individual and Team/Enterprise pricing, native FAQ disclosures, and six footer groups.
-- 105 distinct catalog pages. The requested 111 paths plus additional useful help pages total 114 routes in `route-inventory.json`; retained core routes are reused. A route count is not proof of runtime success: the browser workflow records each actual result.
+- `route-inventory.json` covers 135 routes across 130 requested destinations and 126 catalog pages, including all 37 connector guides and the Health category. The browser workflow records which routes pass at runtime.
 - Read-only product, connection, developer, security, legal-directory, company, and help content. Existing legal documents remain authoritative. Summaries do not amend policies. Draft developer/contractual and unavailable-product pages stay noindex.
 - Login and signup entry routes preserve a safe post-authentication destination. Protected app routes still require the existing account gate.
 - Incorporates the guarded hosted GitHub login work from PR #562. Kova-only GitHub identity adoption is not implemented or enabled. Hosted GitHub login and GitHub repository connections stay separate.

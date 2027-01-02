@@ -1,5 +1,6 @@
 import {
   BIGQUERY_WRITE_SCOPE,
+  isRetiredConnector,
   REVIEWED_MCP_WRITE_SCOPE,
 } from "@/integrations/connection-flows.mjs";
 
@@ -20,7 +21,6 @@ export const EXTRA_WRITE_CONNECTORS = [
   "ms-teams",
   "notion",
   "notion-private",
-  "salesforce",
   "sharepoint",
   "slack",
   "stripe",
@@ -31,6 +31,8 @@ export const EXTRA_WRITE_CONNECTORS = [
 ] as const;
 
 export type ExtraWriteConnector = (typeof EXTRA_WRITE_CONNECTORS)[number];
+// Keep historical request validation separate from active write options.
+export type WriteAdapter = ExtraWriteConnector | "salesforce";
 export type WriteFields = Record<string, string>;
 
 type WriteField = { name: string; label: string; maxLength: number; multiline?: boolean };
@@ -42,7 +44,7 @@ type WriteAction = {
   fields: readonly WriteField[];
 };
 
-export const EXTRA_WRITE_ACTIONS: Record<ExtraWriteConnector, WriteAction> = {
+export const EXTRA_WRITE_ACTIONS: Record<WriteAdapter, WriteAction> = {
   box: {
     scope: "root_readwrite",
     readConnection: "box",
@@ -272,5 +274,5 @@ export const EXTRA_WRITE_ACTIONS: Record<ExtraWriteConnector, WriteAction> = {
 };
 
 export function isExtraWriteConnector(connector: string): connector is ExtraWriteConnector {
-  return Object.hasOwn(EXTRA_WRITE_ACTIONS, connector);
+  return !isRetiredConnector(connector) && Object.hasOwn(EXTRA_WRITE_ACTIONS, connector);
 }

@@ -23,17 +23,22 @@ export const Route = createFileRoute("/api/google/status")({
         try {
           const health = await getGoogleAccountsHealth(auth.userId);
           const selected = health.selectedConnectionId;
-          const [gmail, calendar] =
+          const [gmail, calendar, drive] =
             selected && health.connected
               ? await Promise.all([
                   connectorWriteAllowed(auth.userId, "gmail", selected).catch(() => false),
                   connectorWriteAllowed(auth.userId, "google-calendar", selected).catch(
                     () => false,
                   ),
+                  health.has?.driveWrite === true
+                    ? connectorWriteAllowed(auth.userId, "google-drive", selected).catch(
+                        () => false,
+                      )
+                    : false,
                 ])
-              : [false, false];
+              : [false, false, false];
           return Response.json(
-            { ...health, writeAccess: { gmail, calendar } },
+            { ...health, writeAccess: { gmail, calendar, drive } },
             {
               headers: { "Cache-Control": "private, no-store", Vary: "Authorization" },
             },

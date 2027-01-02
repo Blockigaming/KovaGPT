@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import test from "node:test";
+import { gzipSync } from "node:zlib";
 
 import {
   createBoundedProviderSseStream,
@@ -11,6 +14,36 @@ import {
 } from "../../src/lib/provider-response.server.mjs";
 
 const SSE_HEADERS = { "Content-Type": "text/event-stream; charset=utf-8" };
+
+test("provider readers accept fetch-decoded JSON and enforce both compression limits", async (t) => {
+  const payload = { items: [{ title: "Fixture document ".repeat(100) }] };
+  const json = JSON.stringify(payload);
+  const compressed = gzipSync(json);
+  const server = createServer((_request, response) => {
+    response.writeHead(200, {
+      "Content-Type": "application/json",
+      "Content-Encoding": "gzip",
+      "Content-Length": String(compressed.length),
+    });
+    response.end(compressed);
+  });
+  server.listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await once(server, "listening");
+  const get = () => fetch(`http://127.0.0.1:${server.address().port}/`);
+  const maxBytes = Buffer.byteLength(json);
+  assert.ok(compressed.length < maxBytes);
+  assert.deepEqual(await readProviderJsonObject(await get(), maxBytes), payload);
+  const stream = await createBoundedProviderStream(await get(), maxBytes);
+  assert.equal(await new Response(stream).text(), json);
+  await assert.rejects(readProviderBytes(await get(), maxBytes - 1), /provider_response_too_large/);
+  const overflow = await createBoundedProviderStream(await get(), maxBytes - 1);
+  await assert.rejects(new Response(overflow).text(), /provider_response_too_large/);
+  const tooLarge = new Response("{}", {
+    headers: { "Content-Encoding": "br", "Content-Length": "1025" },
+  });
+  await assert.rejects(readProviderBytes(tooLarge, 1024), /provider_response_too_large/);
+});
 
 test("bounded provider readers preserve exact bytes, text, and JSON objects", async () => {
   const source = new Response(

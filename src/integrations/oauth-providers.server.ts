@@ -3,11 +3,13 @@ import {
   BIGQUERY_WRITE_SCOPE,
   CONNECTION_FLOWS,
   calendlyUserUri,
+  isRetiredConnector,
   TANA_MCP_AUTHORIZE_ENDPOINT,
   TANA_MCP_HOSTED_CLIENT_ID,
   TANA_MCP_ISSUER,
 } from "./connection-flows.mjs";
 import { approvedMcpServers } from "./approved-mcp-servers.server.mjs";
+import { stripeOAuthKeyMode } from "./oauth-token-request.server.mjs";
 import { OURA_SCOPES } from "@/health/oura-metrics.mjs";
 
 export type OAuthProviderId =
@@ -158,6 +160,7 @@ export const OAUTH_PROVIDERS: Record<OAuthProviderId, OAuthProviderAdapter> = {
     name: "Canva",
     authorizationEndpoint: "https://www.canva.com/api/oauth/authorize",
     tokenEndpoint: "https://api.canva.com/rest/v1/oauth/token",
+    revocationEndpoint: "https://api.canva.com/rest/v1/oauth/revoke",
     clientIdEnv: "CANVA_OAUTH_CLIENT_ID",
     clientSecretEnv: "CANVA_OAUTH_CLIENT_SECRET",
     requiredScopes: ["design:meta:read"],
@@ -397,10 +400,11 @@ export function oauthClientId(provider: OAuthProviderAdapter, redirectOrigin?: s
 export function configuredOAuthProviders(redirectOrigin?: string) {
   if (!credentialVaultConfigured()) return [];
   return Object.values(OAUTH_PROVIDERS).filter((provider) => {
+    if (isRetiredConnector(provider.id)) return false;
     const id = oauthClientId(provider, redirectOrigin);
     const secret = process.env[provider.clientSecretEnv];
     if (!id || (!secret?.trim() && provider.tokenClientAuth !== "none")) return false;
     if (provider.id === "tana") return Boolean(provider.tokenClientAuth);
-    return provider.id !== "stripe" || /^sk_(test|live)_[A-Za-z0-9]+$/u.test(secret ?? "");
+    return provider.id !== "stripe" || stripeOAuthKeyMode(secret) !== null;
   });
 }

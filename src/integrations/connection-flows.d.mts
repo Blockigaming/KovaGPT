@@ -14,6 +14,7 @@ export type ConnectedAccount = {
   granted_scopes: string[];
   token_expires_at: string | null;
   deleted_at?: string | null;
+  created_at?: string;
   updated_at?: string;
 };
 export const GRANOLA_NOTE_READ: string;
@@ -22,7 +23,10 @@ export const BIGQUERY_WRITE_SCOPE: string;
 export const REVIEWED_MCP_WRITE_SCOPE: string;
 export function calendlyUserUri(value: unknown): string;
 export const CONNECTION_FLOWS: Record<string, ConnectionFlow>;
+export function normalizeMicrosoftScope(scope: string): string;
 export function hasConnectionScopes(scopes: string[], required: string[]): boolean;
+export function isRetiredConnector(id: string): boolean;
+export function readablePluginOperations(id: string): string[];
 export function connectionAccounts<T extends ConnectedAccount>(accounts: T[], id: string): T[];
 export function canReadConnection(account: ConnectedAccount, id: string, now?: number): boolean;
 export function safeConnectionLink(value: unknown): string | null;

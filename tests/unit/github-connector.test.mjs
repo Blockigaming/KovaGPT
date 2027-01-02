@@ -31,6 +31,8 @@ test("read tools use typed GitHub endpoints and pagination", async () => {
     allowedRepositories: ["acme/repo"],
     fetchImpl: async (url, init) => {
       calls.push([url, init]);
+      if (url.includes("/actions/workflows?")) return response({ workflows: [] });
+      if (url.includes("/actions/runs?")) return response({ workflow_runs: [] });
       return response([]);
     },
   });
@@ -94,3 +96,34 @@ test("webhook HMAC validation rejects tampering", async () => {
   assert.equal(await verifyGitHubWebhook({ secret, signature, body }), true);
   assert.equal(await verifyGitHubWebhook({ secret, signature, body: `${body}x` }), false);
 });
+
+for (const [method, key, endpoint] of [
+  ["workflows", "workflows", "/actions/workflows"],
+  ["workflowRuns", "workflow_runs", "/actions/runs"],
+  ["checks", "check_runs", "/commits/main/check-runs"],
+]) {
+  test(`GitHub ${method} returns every page under ${key} and rejects invalid responses`, async () => {
+    const rows = Array.from({ length: 101 }, (_, i) => ({ id: i + 1 }));
+    let invalid;
+    const client = new GitHubClient({
+      token: "fixture",
+      allowedRepositories: ["acme/repo"],
+      fetchImpl: async (url, init) => {
+        const { pathname, searchParams } = new URL(url);
+        assert.equal(init.method, "GET");
+        assert.equal(pathname, "/repos/acme/repo" + endpoint);
+        assert.equal(searchParams.get("per_page"), "100");
+        if (invalid) return response(invalid);
+        const offset = (Number(searchParams.get("page")) - 1) * 100;
+        return response({ total_count: rows.length, [key]: rows.slice(offset, offset + 100) });
+      },
+    });
+    const read = () => client[method]("acme/repo", "main");
+    assert.deepEqual(await read(), rows);
+    rows.length = 0;
+    assert.deepEqual(await read(), []);
+    for (invalid of [{ items: [] }, { [key]: "invalid" }, { total_count: 1 }]) {
+      await assert.rejects(read(), (error) => error.code === "invalid_response");
+    }
+  });
+}

@@ -82,6 +82,7 @@ const PLUGIN_LABELS: Record<string, string> = {
   gmail: "Gmail",
   "google-calendar": "Google Calendar",
   "google-drive": "Google Drive",
+  "google-docs": "Google Docs",
   github: "GitHub",
 };
 const PLUGINS_BY_TOOL = new Map(

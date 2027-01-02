@@ -1,5 +1,13 @@
 import { calendlyUserUri, TANA_MCP_RESOURCE } from "./connection-flows.mjs";
 
+// Calendly requires the client ID in both grant forms, even with HTTP Basic.
+// https://developer.calendly.com/api-docs/calendly-o-auth/o-auth/post-oauth-refresh-token
+function formClientCredentials(providerId, clientId, clientSecret) {
+  if (providerId === "calendly") return { client_id: clientId };
+  if (providerId === "canva" || providerId === "figma") return {};
+  return { client_id: clientId, client_secret: clientSecret };
+}
+
 // Notion's token endpoint uses HTTP Basic client authentication and a JSON
 // payload, unlike the form-encoded exchanges used by the other adapters.
 // https://developers.notion.com/reference/create-a-token
@@ -41,7 +49,7 @@ export function oauthTokenRequest({
   const basicClientAuth = ["figma", "canva", "calendly"].includes(providerId);
   const body = new URLSearchParams({
     ...fields,
-    ...(basicClientAuth ? {} : { client_id: clientId, client_secret: clientSecret }),
+    ...formClientCredentials(providerId, clientId, clientSecret),
   });
   if (verifier) body.set("code_verifier", verifier);
   return {
@@ -90,7 +98,26 @@ export function tanaRevocationRequest({ clientId, clientSecret, tokenClientAuth,
   return tanaOAuthForm(clientId, clientSecret, tokenClientAuth, { token });
 }
 
+// Stripe Apps accepts a restricted key with Connect OAuth Write or a secret
+// key. Never infer test mode from an unrecognized credential.
+export function stripeOAuthKeyMode(secret) {
+  if (typeof secret !== "string") return null;
+  return /^(?:rk|sk)_(test|live)_[A-Za-z0-9]+$/u.exec(secret)?.[1] ?? null;
+}
+
+const stripeAccountIdPattern = /^acct_[A-Za-z0-9]{1,128}$/u;
+export function stripeOAuthAccountMatches(secret, accountId) {
+  const mode = stripeOAuthKeyMode(secret);
+  return (
+    mode !== null &&
+    typeof accountId === "string" &&
+    accountId.startsWith(`${mode}:`) &&
+    stripeAccountIdPattern.test(accountId.slice(mode.length + 1))
+  );
+}
+
 function stripeAppTokenRequest(secret, fields) {
+  if (!stripeOAuthKeyMode(secret)) throw new Error("provider_not_configured");
   return {
     method: "POST",
     headers: {
@@ -123,7 +150,7 @@ export function selectOAuthTokens(providerId, payload) {
       tokens.token_type !== "bearer" ||
       typeof tokens.livemode !== "boolean" ||
       typeof tokens.stripe_user_id !== "string" ||
-      !/^acct_[A-Za-z0-9]{1,128}$/u.test(tokens.stripe_user_id)
+      !stripeAccountIdPattern.test(tokens.stripe_user_id)
     )
       throw new Error("oauth_scope_verification_failed");
     if (typeof tokens.refresh_token !== "string" || !tokens.refresh_token)
@@ -234,7 +261,7 @@ export function oauthRefreshRequest({
     },
     body: new URLSearchParams({
       ...(providerId === "figma" ? {} : { grant_type: "refresh_token" }),
-      ...(basicClientAuth ? {} : { client_id: clientId, client_secret: clientSecret }),
+      ...formClientCredentials(providerId, clientId, clientSecret),
       refresh_token: refreshToken,
       ...(providerId === "whoop" ? { scope: "offline" } : {}),
     }),
@@ -251,7 +278,10 @@ export function selectRefreshTokens(providerId, payload) {
   // a claimed refresh instead of inventing a lifetime for those tokens.
   if (!tokens.expires_in && !["salesforce", "notion", "tana"].includes(providerId))
     throw new Error("refresh_expiry_missing");
-  if (["notion", "box", "canva", "calendly", "gamma"].includes(providerId) && !tokens.refresh_token)
+  if (
+    ["notion", "box", "canva", "calendly", "gamma", "slack"].includes(providerId) &&
+    !tokens.refresh_token
+  )
     throw new Error("refresh_token_missing");
   return tokens;
 }

@@ -430,14 +430,6 @@ const connectionRows = [
     "Find a message by sender and draft a response in chat. Review and send it yourself in Outlook.",
   ],
   [
-    "salesforce",
-    "Salesforce",
-    "Coming soon",
-    "Planned access · Reference CRM accounts, contacts and opportunities.",
-    "A Salesforce connection can require administrator sign-in and explicit app approval. Do not substitute a customer password in a chat prompt.",
-    "Find the opportunities associated with an account before a customer call.",
-  ],
-  [
     "vercel",
     "Vercel",
     "Requires configuration",
@@ -616,10 +608,10 @@ const connectionRows = [
   [
     "google-docs",
     "Google Docs",
-    "Coming soon",
-    "Planned access · Read and edit authorized Google documents.",
-    "Review document permissions separately from the Google Drive connection when this becomes available.",
-    "Ask for a shorter introduction, review the wording and confirm which document should change.",
+    "Requires configuration",
+    "Find and read Google documents with an authorized Drive account on Plus or Pro.",
+    "Drive permissions control file access. Appending text requires an editable, app-authorized document with a single tab, write access and your confirmation.",
+    "Find the project brief in Google Docs and summarize its next steps.",
   ],
   [
     "sp-global",

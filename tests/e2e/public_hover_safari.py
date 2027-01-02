@@ -141,3 +141,34 @@ with webdriver.Safari() as browser:
                     getComputedStyle(arguments[0]).backgroundColor === arguments[1];
                 """, link, CLEAR))
             browser.switch_to.default_content()
+
+        # Native Safari uses the same offline React account fixture as the
+        # isolated Playwright suite. No OAuth requests or real accounts.
+        print(theme, "Google Drive connection actions", flush=True)
+        browser.get(ORIGIN + "/__safari_connections?plugin=google-drive")
+        visible_group(".kova-example-card", 3)
+        assert find(".kova-connection-page h1").text == "Google Drive"
+        find(".kova-connection-settings").click()
+        wait.until(lambda _: "panel=settings" in browser.current_url)
+        for label in ("Permissions", "Use account", "Reconnect", "Disconnect",
+                      "Connect another account", "Refresh status"):
+            button = wait.until(lambda _: js("""
+              return [...document.querySelectorAll('[aria-label="Google connection status"] button')]
+                .find(el => el.textContent.trim() === arguments[0] && !el.disabled && el.getClientRects().length);
+            """, label), label)
+            # Move off the control and let any previous hover transition settle.
+            pointer = ActionBuilder(browser)
+            pointer.pointer_action.move_to_location(1, 1)
+            pointer.perform()
+            wait.until(lambda _: js("""
+              return !arguments[0].matches(':hover') &&
+                !arguments[0].getAnimations().some(a => a.playState === 'running');
+            """, button))
+            normal = js("return getComputedStyle(arguments[0]).backgroundColor", button)
+            hover(button)
+            wait.until(lambda _: js("""
+              const style = getComputedStyle(arguments[0]);
+              return style.backgroundColor !== arguments[1] &&
+                parseFloat(style.borderTopLeftRadius) >= 16;
+            """, button, normal), label)
+        assert js("return window.operations.length") == 0

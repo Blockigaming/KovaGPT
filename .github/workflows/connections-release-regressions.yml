@@ -5,6 +5,12 @@ on:
     types: [opened, reopened, synchronize, ready_for_review]
     paths:
       - .github/workflows/connections-release-regressions.yml
+      - src/routes/apps.tsx
+      - src/components/ConnectedAccountManager.tsx
+      - src/components/ConnectionReadCheck.tsx
+      - src/components/ComposerPluginList.tsx
+      - src/lib/connector-master-list.mjs
+      - tests/browser-runtime/spec400-plugins.spec.ts
       - src/lib/use-nova-settings.ts
       - tests/unit/settings-cross-tab-ordering.test.mjs
       - tests/e2e/authenticated-fixture.ts

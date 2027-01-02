@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import vm from "node:vm";
 import ts from "typescript";
+import { isRetiredConnector } from "../../src/integrations/connection-flows.mjs";
 import {
   composerPluginConnection,
   rankConnectedComposerPlugins,
@@ -163,6 +165,40 @@ test("GitHub read requests count once even when saved branches repeat their acti
   );
 });
 
+test("retired connector handoffs cannot replace a draft, including saved previews", () => {
+  const route = readFileSync(new URL("../../src/routes/index.tsx", import.meta.url), "utf8");
+  const start = route.indexOf("consume<AppChatContextHandoff>");
+  const end = route.indexOf("consume<ConversationWorkflowSkill>", start);
+  assert.ok(start >= 0 && end > start);
+  const { outputText } = ts.transpileModule(route.slice(start, end), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  });
+  let draft = "My unfinished draft";
+  const prepare = vm.runInNewContext(outputText, {
+    consume: (_, callback) => callback,
+    isRetiredConnector,
+    userKey: "owner",
+    setInput: (value) => {
+      draft = value;
+    },
+  });
+  const connector = { id: "salesforce", label: "Salesforce" };
+  for (const connectionExample of [false, true]) {
+    assert.throws(() => prepare({ connector, prompt: "Old example", connectionExample }));
+    assert.equal(draft, "My unfinished draft");
+    assert.equal(
+      typeof prepare({
+        connector: { id: "box", label: "Box" },
+        prompt: "Find a file",
+        connectionExample,
+      }),
+      "function",
+    );
+  }
+  prepare("What is Salesforce?")();
+  assert.equal(draft, "What is Salesforce?");
+});
+
 test("home draft restoration runs before the interactive composer is painted", () => {
   const route = readFileSync(new URL("../../src/routes/index.tsx", import.meta.url), "utf8");
   const start = route.indexOf("const temporaryDraftTransitionRef =");
@@ -173,4 +209,106 @@ test("home draft restoration runs before the interactive composer is painted", (
   assert.match(restore, /text = loadDraft\(userKey, activeId\)/);
   assert.match(restore, /setInput\(text\)/);
   assert.ok(restore.indexOf("useLayoutEffect") < restore.indexOf("text = loadDraft"));
+});
+
+test("a connection example never replaces the saved draft or follows a conversation switch", () => {
+  const route = readFileSync(new URL("../../src/routes/index.tsx", import.meta.url), "utf8");
+  const section = (start, end, after = 0) => {
+    const from = route.indexOf(start, after);
+    const to = route.indexOf(end, from);
+    assert.ok(from >= 0 && to > from);
+    return route.slice(from, to);
+  };
+  // Run the route's actual draft effects and selection handlers, with in-memory storage.
+  const compile = (source) =>
+    new vm.Script(
+      ts.transpileModule(source, {
+        compilerOptions: { target: ts.ScriptTarget.ES2022 },
+      }).outputText,
+    );
+  const render = compile(
+    section("const currentSelection =", "const pluginContexts =") +
+      section(
+        "useLayoutEffect(",
+        "const [settingsOpen,",
+        route.indexOf("const temporaryDraftTransitionRef ="),
+      ),
+  );
+  const detach = compile(
+    "(" +
+      section("onRemoveConnection={", "hostedModel={")
+        .slice("onRemoveConnection={".length)
+        .trimEnd()
+        .slice(0, -1) +
+      ")();",
+  );
+  const sent = compile(
+    section("if (activePluginContexts.length && pluginSelection)", "const existingConversation ="),
+  );
+  const drafts = new Map([
+    ["new", "My unsent draft"],
+    ["other", "Other chat"],
+  ]);
+  const example = { id: "google-drive", label: "Google Drive", previewOnly: true };
+  const state = {
+    window: {},
+    storagePrincipal: "owner",
+    userKey: "owner",
+    activeId: null,
+    principalReady: true,
+    tempChat: false,
+    editingMessage: null,
+    pluginSelection: { owner: "owner", chat: null, value: [], example },
+    input: "Edited example",
+    attachments: [],
+    attachmentDraftsRef: { current: new Map() },
+    attachmentDraftPrincipalRef: { current: "owner" },
+    temporaryDraftTransitionRef: { current: null },
+    composerRevisionRef: { current: 0 },
+    pendingDraftLoadRef: { current: null },
+    lastLoadedDraftRef: { current: null },
+    useLayoutEffect: (fn) => fn(),
+    useEffect: (fn) => fn(),
+    restoreChatEditDraft,
+    draftStorageKey: (_, id) => id ?? "new",
+    loadDraft: (_, id) => drafts.get(id ?? "new") ?? "",
+    saveDraft: (_, id, value) => drafts.set(id ?? "new", value),
+    setPluginSelection: (value) => {
+      state.pluginSelection = value;
+    },
+    setInput: (value) => {
+      state.input = value;
+    },
+    setAttachments: (value) => {
+      state.attachments = value;
+    },
+  };
+  render.runInNewContext({ ...state });
+  assert.equal(state.input, "Edited example");
+  assert.equal(drafts.get("new"), "My unsent draft");
+  state.activeId = "other";
+  render.runInNewContext({ ...state });
+  assert.equal(state.pluginSelection, null);
+  assert.equal(state.input, "Other chat");
+  state.activeId = null;
+  render.runInNewContext({ ...state });
+  assert.equal(state.input, "My unsent draft");
+
+  const connected = {
+    owner: "owner",
+    chat: null,
+    value: [{ id: example.id }],
+    example: { ...example, previewOnly: false },
+  };
+  state.pluginSelection = connected;
+  sent.runInNewContext({ ...state, activePluginContexts: connected.value, nextConvId: "first" });
+  assert.equal(state.pluginSelection, null);
+  assert.equal(drafts.get("new"), "My unsent draft");
+  state.pluginSelection = connected;
+  state.lastLoadedDraftRef.current = null;
+  state.input = "Keep these edits";
+  detach.runInNewContext({ ...state });
+  render.runInNewContext({ ...state });
+  assert.equal(state.pluginSelection, null);
+  assert.equal(state.input, "Keep these edits");
 });

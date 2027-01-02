@@ -6,6 +6,7 @@ import {
   encodeMimeTextBody,
   foldEmailAddressHeader,
   GoogleWriteValidationError,
+  validateCalendarReceipt,
   validateSupportedGoogleWrite,
 } from "../../src/lib/google-write-validation.server.mjs";
 
@@ -270,4 +271,21 @@ test("calendar validation requires real RFC 3339 instants with explicit timezone
     }).start,
     "2026-08-02T17:00:00.000Z",
   );
+});
+
+test("Calendar requires a receipt and preserves explicitly private visibility", () => {
+  const args = { summary: "Fixture", start: "2099-01-02T12:00:00Z" };
+  const validate = (fields) => validateSupportedGoogleWrite("calendar_create_event", fields);
+  assert.equal(validate(args).private_event, undefined);
+  const event = validate({ ...args, private_event: true });
+  assert.equal(event.private_event, true);
+  assert.equal(validate(event).private_event, true);
+  assert.equal(event.attendees, undefined);
+  const invalid = [null, {}, { id: " " }, { id: "a", status: "cancelled" }, { id: "a", error: {} }];
+  for (const bad of invalid) {
+    assert.throws(() => validateCalendarReceipt(bad, false), /calendar_receipt_unconfirmed/);
+  }
+  assert.throws(() => validateCalendarReceipt({ id: "a" }, true), /calendar_receipt_unconfirmed/);
+  assert.equal(validateCalendarReceipt({ id: "a" }, false).id, "a");
+  assert.equal(validateCalendarReceipt({ id: "b", visibility: "private" }, true).id, "b");
 });

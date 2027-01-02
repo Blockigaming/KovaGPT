@@ -136,9 +136,21 @@ for (const viewport of viewports) {
         }
         await test.step("long select options and keyboard selection", async () => {
           await visit("select");
+          // The sheet click leaves the pointer at the list's opening edge at
+          // large text sizes. Radix moves focus on pointer leave during layout.
+          await page.mouse.move(0, 0);
           await page.getByTestId("trigger").focus();
+          await expect(page.getByTestId("trigger")).toBeFocused();
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+          });
           await page.keyboard.press("ArrowDown");
           await bounded(page.getByTestId("surface"), page);
+          // Opening focus can arrive after the listbox is visible. Verify the
+          // selected option receives it before sending the next real key.
+          await expect(
+            page.getByRole("option", { name: "Choose an example project", exact: true }),
+          ).toBeFocused();
           await page.keyboard.press("End");
           // Radix schedules keyboard focus; await the actual target, not a timer.
           await expect(
@@ -150,6 +162,12 @@ for (const viewport of viewports) {
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
           ).toBe(true);
+        });
+        await test.step("pointer selection after keyboard selection", async () => {
+          await page.getByTestId("trigger").click();
+          await page.getByRole("option", { name: "Example project 20", exact: true }).click();
+          await expect(page.getByRole("status")).toHaveText("project-19");
+          await expect(page.getByTestId("trigger")).toBeFocused();
         });
         await test.step("popover scroll reachability", async () => {
           await visit("popover");

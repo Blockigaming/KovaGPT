@@ -5,13 +5,14 @@ import ts from "typescript";
 import { createHash } from "node:crypto";
 const slot = Symbol.for("kova.developer-ingress-test");
 async function fixture(options = {}) {
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   const version = {
     id: "11111111-1111-4111-8111-111111111111",
     status: "approved",
     approved_by: "owner",
     approved_at: "2026-01-01",
     effective_at: "2026-01-01",
-    expires_at: "2027-01-01",
+    expires_at: expiresAt,
     currency: "USD",
     public_price_configuration: {
       registryIds: [
@@ -54,7 +55,7 @@ async function fixture(options = {}) {
       currency: "USD",
       verification_status: "approved",
       effective_at: "2026-01-01",
-      expires_at: "2027-01-01",
+      expires_at: expiresAt,
       active: true,
     }),
   );
@@ -261,6 +262,25 @@ test("quotes bind reviewed registry rows and incorporate only the server funding
   );
   assert.equal(f.state.calls.length, 0);
 });
+test("expired pricing versions and registry rows block quotes before provider calls", async () => {
+  const expired = new Date(Date.now() - 1000).toISOString();
+  const version = await fixture();
+  version.state.version.expires_at = expired;
+  await assert.rejects(
+    version.module.developerQuote(version.identity, "responses", version.input),
+    /pricing_version_unapproved/,
+  );
+  assert.equal(version.state.calls.length, 0);
+
+  const registry = await fixture();
+  registry.state.registry[0].expires_at = expired;
+  await assert.rejects(
+    registry.module.developerQuote(registry.identity, "responses", registry.input),
+    /upstream_price_missing/,
+  );
+  assert.equal(registry.state.calls.length, 0);
+});
+
 test("expired quotes, increased prices and retired versions require a new acceptance", async () => {
   const f = await fixture();
   const quote = await f.module.developerQuote(f.identity, "responses", f.input);

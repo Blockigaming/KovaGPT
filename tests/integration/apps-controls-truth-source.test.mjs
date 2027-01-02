@@ -34,7 +34,12 @@ test("Recent activity exposes browser persistence failures without losing sessio
 });
 
 test("GitHub actions are busy-gated and report request failures", () => {
-  assert.match(apps, /const busy = busyAction !== null \|\| loadError/);
+  assert.match(
+    apps,
+    /<GitHubManager\b[^>]*loading=\{githubLoading\}\s+loadError=\{githubLoadError\}/,
+  );
+  assert.match(apps, /const busy = busyAction !== null \|\| loading \|\| loadError;/);
+  assert.match(apps, /<ConnectionReadCheck\s+owner=\{owner\}\s+disabled=\{busy\}/);
   assert.match(apps, /if \(!data && loadError\)[\s\S]*?GitHub connection status is unavailable/);
   assert.match(apps, /GitHub authorization could not be started\. Try again\./);
   assert.match(apps, /GitHub installations could not be refreshed\. Try again\./);
@@ -44,6 +49,15 @@ test("GitHub actions are busy-gated and report request failures", () => {
   assert.match(apps, /aria-busy=\{busy\}/);
   assert.doesNotMatch(apps, /refresh\(\)\.then\(reload\)/);
   assert.doesNotMatch(apps, /disconnect\([^)]*\)\.then\(reload\)/);
+});
+
+test("the directory and both GitHub sign-in paths use the active user ID", () => {
+  assert.match(apps, /useConnectedAccounts\(userKey, Boolean\(isLoaded && isSignedIn\)\)/);
+  const owners = Array.from(
+    apps.matchAll(/authFetch\("\/api\/github\/auth", \{\s*headers: \{ "X-Kova-Owner": (\w+) \}/g),
+    (match) => match[1],
+  );
+  assert.deepEqual(owners, ["owner", "userKey"]);
 });
 
 test("GitHub OAuth navigation accepts only the provider authorization endpoint", () => {

@@ -455,6 +455,12 @@ for (const theme of ["light", "dark"] as const) {
     await waitForKovaHydration(page);
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
     const draft = "An unsent draft that must survive rotation.\n".repeat(8);
+    // Exercise the first native edit before replacing it with the multiline draft.
+    await expect(input).toBeEditable();
+    await input.click();
+    await expect(input).toBeFocused();
+    await input.pressSequentially("An unsent draft");
+    await expect(input).toHaveValue("An unsent draft");
     await input.fill(draft);
     await expect(input).toHaveValue(draft);
     await page.getByLabel("Choose files", { exact: true }).setInputFiles({

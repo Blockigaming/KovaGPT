@@ -1,3 +1,8 @@
+export function stripeOAuthKeyMode(secret: string | undefined): "test" | "live" | null;
+export function stripeOAuthAccountMatches(
+  secret: string | undefined,
+  accountId: string | null | undefined,
+): boolean;
 export function oauthTokenRequest(input: {
   providerId: string;
   clientId: string | undefined;

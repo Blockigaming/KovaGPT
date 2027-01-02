@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { z } from "zod";
 import * as flows from "../../src/integrations/connection-flows.mjs";
 import * as mcpReads from "../../src/integrations/mcp-provider-read.server.mjs";
 import * as salesforceCredentials from "../../src/integrations/salesforce-credential.server.mjs";
@@ -12,11 +13,12 @@ import {
   scopeChatConnectionTools,
 } from "../../src/lib/chat-connection-routing.mjs";
 
-function fixture() {
+function fixture(extraProviders = {}) {
   const row = {
     id: "00000000-0000-4000-8000-000000000001",
     owner_id: "owner-a",
     provider_id: "microsoft",
+    provider_account_id: "fixture-account",
     workspace_id: null,
     account_label: "test account",
     status: "connected",
@@ -35,6 +37,11 @@ function fixture() {
     reads: 0,
     decrypts: 0,
     configured: true,
+    env: {
+      TEST_ID: "fake-client",
+      TEST_SECRET: "fake-secret",
+      STRIPE_APPS_OAUTH_API_KEY: "rk_test_Fixture",
+    },
   };
   const db = {
     from(table) {
@@ -158,6 +165,7 @@ function fixture() {
           clientIdEnv: "TEST_ID",
           clientSecretEnv: "TEST_SECRET",
         },
+        ...extraProviders,
       },
     },
     "./credential-vault.server": {
@@ -206,10 +214,84 @@ function fixture() {
         })
       );
     },
-    { env: { TEST_ID: "fake-client", TEST_SECRET: "fake-secret" } },
+    { env: state.env },
   );
   return { ...exported, state, calls };
 }
+
+test("a directory search only discovers and refreshes the chosen account", async () => {
+  const f = fixture();
+  const target = f.state.row;
+  const other = {
+    ...target,
+    id: "00000000-0000-4000-8000-000000000002",
+    token_expires_at: new Date(Date.now() + 1000).toISOString(),
+    refresh_token_ciphertext: "encrypted:other",
+  };
+  f.state.rows.unshift(other);
+  const createServerFn = () => ({
+    middleware() {
+      return this;
+    },
+    inputValidator(schema) {
+      this.schema = schema;
+      return this;
+    },
+    handler(handler) {
+      return (data) => handler({ context: { userId: "owner-a" }, data: this.schema.parse(data) });
+    },
+  });
+  const modules = {
+    "@tanstack/react-start": { createServerFn },
+    zod: { z },
+    "@/integrations/supabase/auth-middleware": { requireSupabaseAuth: () => {} },
+    "@/integrations/connected-tools.server": f,
+    "@/integrations/connection-flows.mjs": flows,
+    "@/lib/structured-log.server": { logOperationalEvent() {} },
+  };
+  const api = {};
+  const source = ts.transpileModule(
+    readFileSync("src/lib/connected-accounts.functions.ts", "utf8"),
+    { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
+  ).outputText;
+  new Function("exports", "require", source)(api, (id) => {
+    assert.ok(Object.hasOwn(modules, id), id);
+    return modules[id];
+  });
+  const params = { connectionId: "outlook", accountId: target.id, query: "fixture" };
+  const retired = await api.searchConnectedAccount({
+    ...params,
+    connectionId: "salesforce",
+    recordType: "contacts",
+  });
+  assert.equal(retired.error, "This connection is unavailable.");
+  assert.equal(f.calls.length, 0);
+  const result = await api.searchConnectedAccount(params);
+  assert.equal(result.results[0].title, "test result");
+  assert.equal(
+    f.calls.some(([name]) => name === "github_context"),
+    false,
+  );
+  const firstLookup = f.calls.slice(
+    0,
+    f.calls.findIndex(([name]) => name === "read"),
+  );
+  assert.ok(
+    firstLookup.some(
+      ([, method, key, value]) => method === "eq" && key === "id" && value === target.id,
+    ),
+  );
+  assert.equal(
+    firstLookup.some(
+      ([, method, key, value]) => method === "eq" && key === "id" && value === other.id,
+    ),
+    false,
+  );
+  const wrongService = await api.searchConnectedAccount({ ...params, connectionId: "linear" });
+  assert.ok(wrongService.error);
+  assert.equal(f.state.reads, 1);
+  assert.equal(f.state.refreshCalls ?? 0, 0);
+});
 
 test("automatic discovery limits schemas and credentials to the requested service", async () => {
   const f = fixture();
@@ -356,6 +438,311 @@ test("Microsoft and Linear retry one rejected read through the same account and 
     assert.equal(f.state.reads, 2);
     assert.equal(f.calls.filter(([call]) => call === "read")[1][3], "renewed-token");
     assert.deepEqual(f.state.row.granted_scopes, [scope]);
+  }
+});
+
+test("a rejected OAuth credential with no refresh token needs reconnect and cannot be used again", async () => {
+  for (const id of ["outlook", "linear", "notion", "slack"]) {
+    const flow = flows.CONNECTION_FLOWS[id];
+    const f = fixture({ slack: { id: "slack" } });
+    Object.assign(f.state.row, {
+      provider_id: flow.provider,
+      granted_scopes: flow.scopes,
+      refresh_token_ciphertext: null,
+    });
+    const context = await f.getConnectedToolContext("owner-a", { connectorIds: [id] });
+    f.state.onRead = () => {
+      throw new Error("connection_reauthorization_required", { cause: 401 });
+    };
+    const read = () =>
+      f.runConnectedTool(
+        "owner-a",
+        flow.tool,
+        { account_id: f.state.row.id, query: "red" },
+        context,
+      );
+    await assert.rejects(read(), /connection_reauthorization_required/);
+    assert.equal(f.state.row.status, "expired");
+    await assert.rejects(read(), /connection_changed_or_expired/);
+    assert.equal(f.state.reads, 1);
+    assert.equal(f.state.refreshCalls ?? 0, 0);
+  }
+});
+
+test("Slack renews an expired user token only for the original workspace and user", async () => {
+  const slack = {
+    id: "slack",
+    tokenEndpoint: "https://slack.com/api/oauth.v2.access",
+    profileEndpoint: "https://slack.com/api/auth.test",
+    profileId: ({ team_id, user_id }) => team_id + ":" + user_id,
+    clientIdEnv: "TEST_ID",
+    clientSecretEnv: "TEST_SECRET",
+  };
+  for (const scenario of [
+    "match",
+    "different",
+    "bad-profile",
+    "revoked",
+    "ambiguous",
+    "permission",
+  ]) {
+    const f = fixture({ slack });
+    Object.assign(f.state.row, {
+      provider_id: "slack",
+      provider_account_id: "T:U",
+      granted_scopes: ["search:read"],
+      refresh_token_ciphertext: "encrypted:old-user-refresh",
+    });
+    const context = await f.getConnectedToolContext("owner-a", { connectorIds: ["slack"] });
+    f.state.onRead = () => {
+      if (f.state.reads > 1) return;
+      if (scenario === "revoked")
+        throw new Error("connection_reauthorization_required", { cause: "token_revoked" });
+      if (scenario === "ambiguous") throw new Error("slack_authentication_failed");
+      if (scenario === "permission") throw new Error("connection_permission_required");
+      throw new Error("connection_reauthorization_required");
+    };
+    f.state.onFetch = (url, init) => {
+      if (url === slack.tokenEndpoint) {
+        assert.equal(init.body.get("refresh_token"), "old-user-refresh");
+        return Response.json({
+          ok: true,
+          token_type: "user",
+          access_token: "renewed-user",
+          refresh_token: "rotated-user-refresh",
+          expires_in: 43200,
+          scope: "search:read",
+        });
+      }
+      assert.equal(url, slack.profileEndpoint);
+      assert.equal(init.method, "POST");
+      assert.equal(init.headers.Authorization, "Bearer renewed-user");
+      return Response.json({
+        ok: scenario !== "bad-profile",
+        team_id: scenario === "different" ? "other" : "T",
+        user_id: "U",
+      });
+    };
+    const read = f.runConnectedTool(
+      "owner-a",
+      "slack_search",
+      { account_id: f.state.row.id, query: "red" },
+      context,
+    );
+    if (scenario === "match") {
+      assert.equal((await read).results.length, 1);
+      assert.equal(f.state.row.refresh_token_ciphertext, "encrypted:rotated-user-refresh");
+      assert.equal(f.calls.filter(([action]) => action === "read")[1][3], "renewed-user");
+    } else {
+      const expected =
+        scenario === "permission"
+          ? "connection_permission_required"
+          : scenario === "ambiguous"
+            ? "slack_authentication_failed"
+            : "connection_reauthorization_required";
+      await assert.rejects(read, { message: expected });
+      assert.equal(f.state.reads, 1);
+      assert.equal(
+        f.state.row.status,
+        scenario === "permission" || scenario === "ambiguous" ? "connected" : "expired",
+      );
+    }
+    assert.equal(
+      f.state.refreshCalls ?? 0,
+      ["revoked", "ambiguous", "permission"].includes(scenario) ? 0 : 2,
+    );
+  }
+});
+
+test("OAuth reads retry once only for the same provider identity after an early token rejection", async () => {
+  for (const id of ["box", "canva", "figma", "google-bigquery", "gamma", "calendly", "stripe"]) {
+    const flow = flows.CONNECTION_FLOWS[id];
+    const owner =
+      id === "calendly"
+        ? "https://api.calendly.com/users/original"
+        : id === "stripe"
+          ? "test:acct_original"
+          : "original";
+    const hasProfile = id !== "calendly" && id !== "stripe";
+    for (const scenario of ["match", "different", "permission", "rejected"]) {
+      const provider = {
+        id,
+        tokenEndpoint: "https://example.test/token",
+        clientIdEnv: "TEST_ID",
+        clientSecretEnv: id === "stripe" ? "STRIPE_APPS_OAUTH_API_KEY" : "TEST_SECRET",
+        profileEndpoint: "https://example.test/me",
+        profileId: (profile) => profile.id,
+      };
+      const f = fixture({ [id]: provider });
+      Object.assign(f.state.row, {
+        provider_id: id,
+        provider_account_id: owner,
+        granted_scopes: flow.scopes,
+        refresh_token_ciphertext: "encrypted:current-refresh",
+        token_expires_at: new Date(Date.now() + 600_000).toISOString(),
+      });
+      const context = await f.getConnectedToolContext("owner-a", { connectorIds: [id] });
+      const changed = scenario === "different";
+      f.state.onFetch = (url, init) => {
+        if (url === provider.profileEndpoint) {
+          assert.equal(init.headers.Authorization, "Bearer rotated-access");
+          assert.equal(init.redirect, "error");
+          return Response.json({ id: changed ? "different" : owner });
+        }
+        assert.equal(url, provider.tokenEndpoint);
+        assert.equal(init.body.get("refresh_token"), "current-refresh");
+        return Response.json({
+          access_token: "rotated-access",
+          refresh_token: "rotated-refresh",
+          expires_in: 3600,
+          scope: flow.scopes.join(" "),
+          ...(id === "calendly"
+            ? { owner: changed ? "https://api.calendly.com/users/different" : owner }
+            : {}),
+          ...(id === "stripe"
+            ? {
+                stripe_user_id: changed ? "acct_different" : "acct_original",
+                livemode: false,
+                token_type: "bearer",
+              }
+            : {}),
+        });
+      };
+      f.state.onRead = () => {
+        if (scenario === "permission") throw new Error("connection_permission_required");
+        if (f.state.reads === 1 || scenario === "rejected")
+          throw new Error("connection_reauthorization_required");
+      };
+      const read = f.runConnectedTool(
+        "owner-a",
+        flow.tool,
+        { account_id: f.state.row.id, query: "fixture" },
+        context,
+      );
+      if (scenario === "match") {
+        assert.equal((await read).results.length, 1);
+        assert.equal(f.state.row.refresh_token_ciphertext, "encrypted:rotated-refresh");
+        assert.doesNotMatch(JSON.stringify(context), /rotated-access|rotated-refresh/);
+      } else {
+        await assert.rejects(
+          read,
+          scenario === "permission"
+            ? /connection_permission_required/
+            : /connection_reauthorization_required/,
+        );
+        assert.equal(
+          f.calls.some(
+            ([table, method]) => table === "integration_audit_events" && method === "insert",
+          ),
+          false,
+        );
+      }
+      assert.equal(f.state.reads, changed || scenario === "permission" ? 1 : 2);
+      assert.equal(f.state.refreshCalls ?? 0, scenario === "permission" ? 0 : hasProfile ? 2 : 1);
+      assert.equal(
+        f.state.row.status,
+        changed || scenario === "rejected" ? "expired" : "connected",
+      );
+      if (changed) assert.equal(f.state.row.access_token_ciphertext, "encrypted-test");
+    }
+  }
+});
+
+function stripeFixture(mode = "test") {
+  const f = fixture({
+    stripe: {
+      id: "stripe",
+      tokenEndpoint: "https://api.stripe.com/v1/oauth/token",
+      clientIdEnv: "TEST_ID",
+      clientSecretEnv: "STRIPE_APPS_OAUTH_API_KEY",
+    },
+  });
+  f.state.env.STRIPE_APPS_OAUTH_API_KEY = `rk_${mode}_Fixture`;
+  Object.assign(f.state.row, {
+    provider_id: "stripe",
+    provider_account_id: `${mode}:acct_original`,
+    granted_scopes: flows.CONNECTION_FLOWS.stripe.scopes,
+    refresh_token_ciphertext: "encrypted:original-refresh",
+  });
+  return f;
+}
+
+test("Stripe renews only in the configured mode and never rotates a different mode's grant", async () => {
+  for (const mode of ["test", "live"]) {
+    for (const scenario of ["match", "wrong-key", "wrong-response", "switched"]) {
+      const f = stripeFixture(mode);
+      const key = f.state.env.STRIPE_APPS_OAUTH_API_KEY;
+      const other = mode === "test" ? "rk_live_Fixture" : "rk_test_Fixture";
+      if (scenario === "wrong-key") f.state.env.STRIPE_APPS_OAUTH_API_KEY = other;
+      const row = f.state.row;
+      row.token_expires_at = new Date(Date.now() - 1000).toISOString();
+      f.state.onFetch = () => {
+        if (scenario === "switched") f.state.env.STRIPE_APPS_OAUTH_API_KEY = other;
+        return Response.json({
+          access_token: "rotated-access",
+          refresh_token: "rotated-refresh",
+          scope: "stripe_apps",
+          token_type: "bearer",
+          stripe_user_id: "acct_original",
+          livemode: scenario === "wrong-response" ? mode === "test" : mode === "live",
+        });
+      };
+      const result = await f.refreshExpiringConnection("owner-a", row.id, row.updated_at);
+      if (scenario === "wrong-key") {
+        assert.equal(f.state.decrypts, 0);
+        assert.equal(f.state.refreshCalls ?? 0, 0);
+        assert.equal(f.state.row.status, "connected");
+      } else {
+        assert.equal(f.state.refreshCalls, 1);
+        const request = f.calls.find(([name]) => name === "fetch")[2];
+        assert.equal(
+          request.headers.Authorization,
+          "Basic " + Buffer.from(key + ":").toString("base64"),
+        );
+        assert.equal(request.body.get("refresh_token"), "original-refresh");
+        assert.equal(f.state.row.status, scenario === "match" ? "connected" : "expired");
+      }
+      if (scenario === "match") {
+        assert.equal(result.status, "connected");
+        assert.equal(f.state.row.refresh_token_ciphertext, "encrypted:rotated-refresh");
+        assert.equal(f.state.row.access_token_ciphertext, "encrypted:rotated-access");
+      } else {
+        assert.equal(result, null);
+        assert.equal(f.state.row.refresh_token_ciphertext, row.refresh_token_ciphertext);
+        assert.equal(f.state.row.access_token_ciphertext, row.access_token_ciphertext);
+      }
+    }
+  }
+});
+
+test("Stripe discovery and reads reject other modes, including a switch after planning", async () => {
+  for (const stage of ["discovery", "planned", "in-flight"]) {
+    const f = stripeFixture("live");
+    const switchMode = () => {
+      f.state.env.STRIPE_APPS_OAUTH_API_KEY = "rk_test_Fixture";
+    };
+    if (stage === "discovery") switchMode();
+    const context = await f.getConnectedToolContext("owner-a", { connectorIds: ["stripe"] });
+    if (stage === "discovery") {
+      assert.deepEqual(context.accounts, []);
+      assert.deepEqual(context.tools, []);
+      continue;
+    }
+    assert.equal("provider_account_id" in context.accounts[0], false);
+    if (stage === "planned") switchMode();
+    else f.state.onRead = switchMode;
+    await assert.rejects(
+      f.runConnectedTool(
+        "owner-a",
+        flows.CONNECTION_FLOWS.stripe.tool,
+        { account_id: f.state.row.id, query: "recent" },
+        context,
+      ),
+      /connection_changed_or_expired/,
+    );
+    assert.equal(f.state.reads, stage === "planned" ? 0 : 1);
+    assert.equal(f.state.decrypts, stage === "planned" ? 0 : 1);
+    assert.ok(!f.calls.some(([table]) => table === "integration_audit_events"));
   }
 });
 
@@ -733,6 +1120,35 @@ function salesforceFixture() {
   return f;
 }
 
+test("retired Salesforce accounts cannot be discovered, refreshed or read through a stale binding", async () => {
+  const f = salesforceFixture();
+  const stale = await f.getConnectedToolContext("owner-a");
+  f.state.configured = false;
+  const context = await f.getConnectedToolContext("owner-a");
+  assert.deepEqual(context.accounts, []);
+  assert.deepEqual(context.tools, []);
+  assert.deepEqual(
+    (await f.getConnectedToolContext("owner-a", { connectorIds: ["salesforce"] })).accounts,
+    [],
+  );
+  await assert.rejects(
+    f.runConnectedTool(
+      "owner-a",
+      "salesforce_search",
+      { account_id: f.state.row.id, query: "name", record_type: "contacts" },
+      stale,
+    ),
+    /connection_changed_or_expired/,
+  );
+  assert.equal(
+    await f.refreshExpiringConnection("owner-a", f.state.row.id, f.state.row.updated_at, true),
+    null,
+  );
+  assert.equal(f.state.decrypts, 0);
+  assert.equal(f.state.reads, 0);
+  assert.equal(f.state.refreshCalls ?? 0, 0);
+});
+
 test("Salesforce chat requires an explicit record type before reading or decrypting", async () => {
   const f = salesforceFixture();
   const context = await f.getConnectedToolContext("owner-a");
@@ -933,11 +1349,78 @@ test("a second Notion rejection stops without another refresh or success audit",
     /connection_reauthorization_required/,
   );
   assert.equal(f.state.reads, 2);
+  assert.equal(f.state.row.status, "expired");
+  assert.equal(
+    await f.refreshExpiringConnection("owner-a", f.state.row.id, f.state.row.updated_at, true),
+    null,
+  );
   assert.equal(f.state.refreshCalls, 1);
   assert.equal(
     f.calls.filter((call) => call[0] === "integration_audit_events" && call[1] === "insert").length,
     0,
   );
+});
+
+test("a revoked or disabled binding during renewed token decryption blocks the retry", async () => {
+  for (const change of ["revoked", "lockdown", "disabled"]) {
+    const f = notionFixture();
+    const context = await f.getConnectedToolContext("owner-a");
+    f.state.onRead = () => {
+      if (f.state.reads === 1) throw new Error("connection_reauthorization_required");
+    };
+    f.state.onDecrypt = () => {
+      if (f.state.row.access_token_ciphertext !== "encrypted:renewed-notion-access") return;
+      if (change === "revoked") f.state.row.status = "revoked";
+      if (change === "lockdown") f.state.lockdown = true;
+      if (change === "disabled") f.state.configured = false;
+    };
+    await assert.rejects(
+      f.runConnectedTool(
+        "owner-a",
+        "notion_search",
+        { account_id: f.state.row.id, query: "example" },
+        context,
+      ),
+      change === "lockdown" ? /lockdown_mode/ : /connection_changed_or_expired/,
+    );
+    assert.equal(f.state.refreshCalls, 1);
+    assert.equal(f.state.reads, 1);
+  }
+});
+
+test("a failed retry preserves concurrent changes and grants rejected for other reasons", async () => {
+  for (const [change, message] of [
+    [{ updated_at: "reconnected" }, "connection_reauthorization_required"],
+    [{ access_token_ciphertext: "replaced" }, "connection_reauthorization_required"],
+    [{ deleted_at: "now" }, "connection_reauthorization_required"],
+    [{ status: "revoked" }, "connection_reauthorization_required"],
+    [{}, "connection_permission_required"],
+    [{}, "connection_rate_limited"],
+    [{}, "connection_read_failed"],
+  ]) {
+    const f = notionFixture();
+    const context = await f.getConnectedToolContext("owner-a");
+    let beforeFailure;
+    f.state.onRead = () => {
+      if (f.state.reads === 1) throw new Error("connection_reauthorization_required");
+      Object.assign(f.state.row, change);
+      beforeFailure = { ...f.state.row };
+      throw new Error(message);
+    };
+    await assert.rejects(
+      f.runConnectedTool(
+        "owner-a",
+        "notion_search",
+        { account_id: f.state.row.id, query: "example" },
+        context,
+      ),
+      (error) =>
+        error.message === (Object.keys(change).length ? "connection_changed_or_expired" : message),
+    );
+    assert.equal(f.state.reads, 2);
+    assert.equal(f.state.refreshCalls, 1);
+    assert.deepEqual(f.state.row, beforeFailure);
+  }
 });
 
 test("Notion permission, rate-limit and ordinary provider errors never rotate tokens", async () => {

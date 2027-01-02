@@ -22,7 +22,6 @@ const requested = [
   ["onedrive", "OneDrive"],
   ["outlook", "Outlook Mail"],
   ["outlook-calendar", "Outlook Calendar"],
-  ["salesforce", "Salesforce"],
   ["sp-global", "S&P Global"],
   ["sharepoint", "SharePoint"],
   ["stripe", "Stripe"],
@@ -32,6 +31,7 @@ const requested = [
   ["custom-mcp", "Custom MCP connectors (bring your own server)"],
 ];
 const retained = [
+  ["google-docs", "Google Docs"],
   ["granola", "Granola"],
   ["tana", "Tana"],
   ["slack", "Slack"],

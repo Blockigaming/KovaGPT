@@ -1,120 +1,29 @@
 import { test, expect } from "@playwright/test";
-import { build } from "esbuild";
-import path from "node:path";
-import { statSync, readFileSync } from "node:fs";
+import { script, fixtureStyles } from "../helpers/connection-fixture.mjs";
 import type { GoogleStatus } from "../../src/lib/google-client";
 import type { AccountStatus } from "../../src/hooks/use-connected-accounts";
 import { MASTER_CONNECTORS } from "../../src/lib/connector-master-list.mjs";
-type FixtureWindow = Window & { operations: unknown[][]; toasts: string[][]; readError?: string };
+type FixtureWindow = typeof window & {
+  operations: unknown[][];
+  toasts: string[][];
+  readError?: string;
+  otherStatus: FixtureAccountStatus;
+  holdRead?: boolean;
+  releaseRead?: () => void;
+};
+type FixtureProvider = AccountStatus["configuredProviders"][number] & {
+  name?: string;
+  authentication?: "api-key";
+  requiredScopes?: string[];
+  optionalScopes?: string[];
+};
+type FixtureAccountStatus = Omit<AccountStatus, "configuredProviders"> & {
+  configuredProviders: FixtureProvider[];
+};
 if (process.env.KOVA_TEST_CHROMIUM_EXECUTABLE) {
   test.use({ launchOptions: { executablePath: process.env.KOVA_TEST_CHROMIUM_EXECUTABLE } });
 }
 
-// Isolated local fixtures: no provider, auth, database, or deployment calls.
-const root = process.cwd();
-const mocks: Record<string, string> = {
-  "@tanstack/react-router": `
-    import {useCallback,useSyncExternalStore} from "react";
-    const subscribe = (notify) => {
-      addEventListener("popstate",notify);
-      return () => removeEventListener("popstate",notify);
-    };
-    export const useLocation = ({select}) => select({
-      searchStr:useSyncExternalStore(subscribe,()=>window.location.search)
-    });
-    export const useNavigate = () => useCallback(({to,search,replace}={})=>{
-      const url=new URL(to??location.pathname,location.href);
-      if (search) url.search=new URLSearchParams(search).toString();
-      history[replace?"replaceState":"pushState"]({}, "", url);
-      dispatchEvent(new PopStateEvent("popstate"));
-      return Promise.resolve();
-    },[]);
-    export const createFileRoute = () => (route) => route;
-    export const Link = ({ to, ...props }) => <a href={to} {...props} />;
-  `,
-  "@tanstack/react-start": `export const useServerFn=fn=>fn;export const createClientOnlyFn=fn=>fn;`,
-  "@/components/AppShell": `export const AppShell=({children})=>children;`,
-  "@/components/WorkspacePageHeader": `export const WorkspacePageHeader=({title,titleId,description,actions})=><header className="kova-page-header"><h1 id={titleId}>{title}</h1><p>{description}</p>{actions}</header>;`,
-  "@/components/auth/ClerkSafe": `export const useUser=()=>({isLoaded:true,isSignedIn:!!window.testOwner,user:window.testOwner?{id:window.testOwner,primaryEmailAddress:{emailAddress:"owner@example.test",verification:{status:"verified"}}}:null});export const SignInButton=({children})=>children;`,
-  "@/components/WorkflowSkillsPanel": `export const WorkflowSkillsPanel=()=>null;`,
-  "@/integrations/supabase/client": `export const getSupabaseClientConfigStatus=()=>({configured:false});export const supabase={auth:{resend:async()=>({error:null})}};`,
-  "@/utils/plan.functions": `export const getMyPlanTier=async({data})=>({ownerId:data.ownerId,tier:window.testTier??'free'});`,
-
-  "@/lib/auth-fetch": `export const authFetch=async(url,init)=>{if(url==="/api/integrations/accounts")return {ok:true,json:async()=>window.otherStatus};if(url==="/api/finances/manage"&&init?.method!=="POST")return {ok:true,json:async()=>({configured:false,planEligible:false,connections:[]})};window.operations.push([url.startsWith("/api/integrations/")?"provider-request":"github-auth",url,init]);if(url.endsWith("/disconnect")){window.otherStatus.accounts=[];return {ok:true,json:async()=>({providerRevoked:false})}}return {ok:false,json:async()=>({})}};export const fetchWithTimeoutAuthenticated=authFetch;`,
-  "@/lib/connected-accounts.functions": `export const searchConnectedAccount=async({data,headers})=>{if(headers?.["X-Kova-Owner"]!==window.testOwner)throw new Error("Owner binding is required");window.operations.push(["provider-read",data]);if(window.readError)return {error:window.readError};return {service:"Outlook",results:[{id:"result-1",title:"Actual fixture result",url:"https://outlook.live.com/mail/result-1",snippet:"Read result from the isolated fixture"}],limited:true}};export const refreshConnectedAccess=async()=>({ok:true});`,
-  "@/lib/connector-write.functions": `
-    export const getConnectorWriteAccess=async()=>({enabled:!!window.writeAccess});
-    export const setConnectorWriteAccess=async({data})=>{window.operations.push(["write-access",data]);window.writeAccess=data.enabled;return {enabled:data.enabled}};
-    export const createOneDriveFolder=async({data})=>{window.operations.push(["create-folder",data]);return {created:true}};
-    export const createOutlookDraft=async({data})=>{window.operations.push(["create-draft",data]);return {created:true}};
-    export const sendOutlookMessage=async({data})=>{window.operations.push(["send-outlook",data]);return {created:true}};
-    export const createLinearIssue=async({data})=>{window.operations.push(["create-linear-issue",data]);return {created:true}};
-    export const createOutlookEvent=async({data})=>{window.operations.push(["create-event",data]);return {created:true}};
-    export const createGoogleDriveFolder=async({data})=>{window.operations.push(["drive-folder",data]);return {created:true}};
-    export const runConnectorWriteAction=async({data,headers})=>{if(headers?.["X-Kova-Owner"]!==window.testOwner)throw new Error("Owner binding is required");window.operations.push(["reviewed-provider-write",data]);return {ok:true}};
-    export const loadTanaProposalSchema=async()=>({schema:"{}"});
-  `,
-  "@/lib/connector-submissions.functions": `
-    export const listPublishedConnectorSubmissions=async()=>[];
-    export const listConnectorSubmissions=async()=>({own:window.submissions??[],queue:[],reviewer:false});
-    export const checkConnectorSource=async({data})=>{window.operations.push(["validate-source",data]);return {label:"HTTPS URL saved for manual server review",reference:null}};
-    export const saveConnectorSubmission=async({data})=>{
-      const row={...data,revision:data.revision+1,status:"draft",review_note:null,updated_at:"2026-11-23"};
-      window.submissions=[row]; return row;
-    };
-    export const submitConnectorForReview=async({data})=>{
-      const row={...window.submissions[0],status:"submitted"}; window.submissions=[row];
-      window.operations.push(["submit-for-review",data]); return row;
-    };
-    export const reviewConnectorSubmission=async()=>({saved:true});
-  `,
-  "@/lib/google-client": `export const getGoogleStatus=async()=>window.googleStatus;export const startGoogleConnect=async(...args)=>{window.operations.push(["google-connect",...args])};export const disconnectGoogleAccount=async(...args)=>{window.operations.push(["google-disconnect",...args]);window.googleStatus={connected:false,state:"disconnected",accounts:[],selectedConnectionId:null,selectionRevision:2}};export const selectGoogleAccount=async(...args)=>window.operations.push(["google-select",...args]);`,
-  "@/lib/github.functions": `export const getGitHubManagement=async()=>window.githubData;export const refreshGitHubInstallations=async()=>window.operations.push(["github-refresh"]);export const updateGitHubRepositoryGrants=async(...args)=>window.operations.push(["github-grants",...args]);export const disconnectGitHub=async(...args)=>window.operations.push(["github-disconnect",...args]);`,
-  "@/lib/scheduled-tasks.functions": `export const listScheduledTasks=async()=>[];export const listScheduledTaskConnections=async()=>({connections:[],grants:[]});`,
-  sonner: `export const toast=Object.fromEntries(["success","error","warning","info","message"].map(kind=>[kind,(message)=>window.toasts.push([kind,message])]));`,
-};
-const result = await build({
-  stdin: {
-    contents: `import React from "react";import{createRoot}from"react-dom/client";import{Route}from"./src/routes/apps.tsx";const root=createRoot(document.getElementById("root"));window.renderPlugins=()=>root.render(React.createElement(Route.component));window.renderPlugins();`,
-    resolveDir: root,
-    loader: "tsx",
-  },
-  outfile: "plugins.js",
-  bundle: true,
-  write: false,
-  platform: "browser",
-  format: "iife",
-  jsx: "automatic",
-  loader: { ".svg": "dataurl", ".png": "dataurl" },
-  external: ["/images/connector-tint-dither.png"],
-  plugins: [
-    {
-      name: "spec400-plugins-offline-fixtures",
-      setup(builder) {
-        builder.onResolve({ filter: /^@\// }, (args) =>
-          mocks[args.path]
-            ? { path: args.path, namespace: "fixture" }
-            : {
-                path: ["", ".ts", ".tsx", ".mjs"]
-                  .map((extension) => path.join(root, "src", args.path.slice(2)) + extension)
-                  .find((candidate) => statSync(candidate, { throwIfNoEntry: false })?.isFile())!,
-              },
-        );
-        builder.onResolve({ filter: /^(@tanstack\/react-(router|start)|sonner)$/ }, (args) => ({
-          path: args.path,
-          namespace: "fixture",
-        }));
-        builder.onLoad({ filter: /.*/, namespace: "fixture" }, (args) => ({
-          contents: mocks[args.path],
-          resolveDir: root,
-          loader: "tsx",
-        }));
-      },
-    },
-  ],
-});
-const script = result.outputFiles.find((file) => file.path.endsWith(".js"))!.text;
-const css = readFileSync("src/styles/spec400-plugins.css", "utf8");
 const emptyGoogle: GoogleStatus = {
   connected: false,
   state: "disconnected",
@@ -137,6 +46,7 @@ const healthyGoogle: GoogleStatus = {
       connected: true,
       state: "connected",
       email: "connected@example.test",
+      connectedAt: "2025-03-12T12:00:00Z",
       has: { gmail: true, gmailWrite: true, calendar: true, calendarWrite: true, drive: true },
       scopes: ["gmail.readonly", "calendar.events", "drive.readonly"],
     },
@@ -146,8 +56,9 @@ async function boot(
   page: import("@playwright/test").Page,
   google = emptyGoogle,
   url = "https://kova-plugins.test/apps",
-  other: AccountStatus = { configuredProviders: [], accounts: [] },
+  other: FixtureAccountStatus = { configuredProviders: [], accounts: [] },
   tier: "free" | "plus" = "free",
+  github?: Record<string, unknown>,
 ) {
   await page.route("**/*", (route) =>
     route.request().url().startsWith("https://kova-plugins.test/")
@@ -159,7 +70,7 @@ async function boot(
   );
   await page.goto(url);
   await page.evaluate(
-    ({ google, other, tier }) =>
+    ({ google, other, tier, github }) =>
       Object.assign(window, {
         testOwner: "test-owner",
         testTier: tier,
@@ -173,22 +84,61 @@ async function boot(
           installations: [],
           repositories: [],
           health: "healthy",
+          ...github,
         },
       }),
-    { google, other, tier },
+    { google, other, tier, github },
   );
-  // esbuild does not compile Tailwind utilities. Mirror DialogContent's individual
-  // -translate-x-1/2 and -translate-y-1/2 positioning in this isolated harness.
-  await page.addStyleTag({
-    content: `:root { --background:#fff; --foreground:#222; --card:#fafafa; --muted:#eee; --muted-foreground:#666; --border:#ddd; --input:#aaa; --ring:#369; --text-success:#286137; --text-warning:#815300; }*{box-sizing:border-box}body{margin:0;padding:32px;font:15px/1.5 Arial;background:var(--background);color:var(--foreground)}button,input,select{font:inherit}h1,h2,h3,p{margin:0}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}.spec400-plugins{margin:auto}button{cursor:pointer}.spec400-plugin-detail{position:fixed;background:white;z-index:50;overflow-y:auto;translate:-50% -50%}.spec400-plugin-detail [data-kova-dialog-close]{position:absolute;right:12px;top:12px;width:44px;height:44px}.spec400-plugin-detail svg{width:20px;height:20px}[role="alertdialog"]{position:fixed;inset:20%;background:white;border:1px solid #888;padding:24px;z-index:100}.spec400-plugin-management button{margin:4px}${css}`,
-  });
+  await page.addStyleTag({ content: fixtureStyles });
   await page.addScriptTag({ content: script });
   if (!url.includes("directory=") && !url.includes("plugin=")) {
-    await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length + 1);
+    await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length);
     await expect(page.locator('[data-plugin-id="gmail"]')).not.toContainText(
       "Checking connection…",
     );
   }
+}
+
+async function openAccountSettings(page: import("@playwright/test").Page) {
+  const article = page.getByRole("article");
+  await expect(article).toHaveAttribute("data-panel", "details");
+  await article.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(article).toHaveAttribute("data-panel", "settings");
+  await expect(article.getByRole("region", { name: "Connector setup" })).toBeVisible();
+}
+
+for (const id of ["oura", "google-drive"] as const) {
+  test(`a linked ${id} example respects the provider's chat access`, async ({ page }) => {
+    await boot(page, healthyGoogle, "https://kova-plugins.test/apps?plugin=" + id, {
+      configuredProviders: [{ id: "oura" }],
+      accounts: [
+        {
+          id: "health-account",
+          provider_id: "oura",
+          account_label: "Health account",
+          status: "connected",
+          token_expires_at: null,
+          granted_scopes: [],
+        },
+      ],
+    });
+    await expect(page.locator('.kova-connection-hero [data-state="connected"]')).toBeVisible();
+    const prompt = await page.locator(".kova-connection-prompt").first().innerText();
+    await page.getByRole("button", { name: "Try in chat", exact: true }).click();
+    await expect(page).toHaveURL("https://kova-plugins.test/");
+    const handoff = await page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find((key) =>
+        key.startsWith("kova-app-chat-context:"),
+      );
+      return key ? JSON.parse(sessionStorage.getItem(key)!).payload : null;
+    });
+    expect(handoff).toMatchObject({
+      connector: { id },
+      prompt,
+      connectionExample: true,
+      previewOnly: id === "oura",
+    });
+  });
 }
 
 test("approved directory keeps all providers and offers Health examples and search", async ({
@@ -214,15 +164,29 @@ test("approved directory keeps all providers and offers Health examples and sear
   await expect(
     page.getByText("Browse and manage the tools you use with KovaGPT.", { exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".spec400-plugin-logo")).toHaveCount(MASTER_CONNECTORS.length + 1);
+  await expect(page.locator(".spec400-plugin-logo")).toHaveCount(MASTER_CONNECTORS.length);
   for (const item of MASTER_CONNECTORS) {
     await expect(page.locator(`[data-plugin-id="${item.id}"]`)).toHaveCount(1);
   }
   await expect(page.locator('[data-plugin-id="hubspot"]')).toHaveCount(0);
+  await expect(page.locator('[data-plugin-id="salesforce"]')).toHaveCount(0);
+  await expect(page.getByText(/Salesforce/u)).toHaveCount(0);
   const plaid = page.locator('[data-plugin-id="plaid"]');
   await expect(plaid.getByRole("button", { name: "Details Plaid" })).toBeVisible();
   await expect(plaid.getByText("Coming soon")).toHaveCount(0);
-  for (const id of ["granola", "tana", "google-docs"]) {
+  for (const id of [
+    "granola",
+    "tana",
+    "figma",
+    "canva",
+    "calendly",
+    "box",
+    "sp-global",
+    "google-bigquery",
+    "custom-mcp",
+    "gamma",
+    "stripe",
+  ]) {
     const card = page.locator(`[data-plugin-id="${id}"]`);
     await expect(card.getByText("Coming soon", { exact: true })).toBeVisible();
     await expect(card.getByRole("button")).toHaveCount(0);
@@ -231,13 +195,13 @@ test("approved directory keeps all providers and offers Health examples and sear
   await page.getByRole("button", { name: "Email", exact: true }).click();
   await expect(page.locator('[data-plugin-id="github"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Email · Clear category", exact: true }).click();
-  await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length + 1);
+  await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length);
   await page.getByRole("textbox", { name: "Search connections" }).fill("Gmail");
   await expect(page.locator("[data-plugin-id]")).toHaveCount(1);
   await page.getByRole("textbox", { name: "Search connections" }).fill("missing");
   await expect(page.getByRole("heading", { name: "No matching connections" })).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length + 1);
+  await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length);
   await page.getByRole("tab", { name: /Connected/ }).click();
   await expect(page.getByRole("heading", { name: "No connections yet" })).toBeVisible();
   expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
@@ -262,6 +226,68 @@ test("Excalidraw opens a drawing from Connections and downloads it locally", asy
   await save.click();
   await expect.poll(async () => (await download).suggestedFilename()).toMatch(/\.excalidraw$/u);
   expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+});
+
+for (const gmailWrite of [false, true]) {
+  test(`Free Gmail grants cannot enable writes or start OAuth (write scope ${gmailWrite})`, async ({
+    page,
+  }) => {
+    const has = { ...healthyGoogle.has!, gmailWrite };
+    const google = { ...healthyGoogle, has, accounts: [{ ...healthyGoogle.accounts![0], has }] };
+    await boot(page, google, "https://kova-plugins.test/apps?plugin=gmail&panel=settings");
+    await expect(page.getByText("Gmail requires Kova Plus or Pro.")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Reconnect connected@example.test" }),
+    ).toBeDisabled();
+    await page.getByRole("button", { name: "Permissions for connected@example.test" }).click();
+    const permissions = page.getByRole("dialog", { name: "Permissions", exact: true });
+    await expect(permissions.getByRole("button", { name: "Read only" })).toBeEnabled();
+    await expect(permissions.getByRole("button", { name: "Read and write" })).toBeDisabled();
+    await expect(permissions).toContainText("Gmail write access requires Kova Plus or Pro");
+    expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+    await permissions.getByRole("button", { name: "Read only" }).click();
+    await expect
+      .poll(() => page.evaluate(() => (window as FixtureWindow).operations))
+      .toEqual([
+        ["write-access", { enabled: false, subject: { connector: "gmail", target: "account-1" } }],
+      ]);
+  });
+}
+
+test("a Drive-only account has no Gmail connection date or header disconnect action", async ({
+  page,
+}) => {
+  const has = {
+    gmail: false,
+    gmailWrite: false,
+    calendar: false,
+    calendarWrite: false,
+    drive: true,
+  };
+  const scopes = ["drive.readonly"];
+  const google = {
+    ...healthyGoogle,
+    has,
+    scopes,
+    accounts: [{ ...healthyGoogle.accounts![0], has, scopes }],
+  };
+  for (const service of ["gmail", "google-drive"]) {
+    await boot(
+      page,
+      google,
+      "https://kova-plugins.test/apps?plugin=" + service + "&panel=settings",
+      undefined,
+      "plus",
+    );
+    await expect(page.getByRole("region", { name: "Google connection status" })).toContainText(
+      "connected@example.test",
+    );
+    const granted = service === "google-drive" ? 1 : 0;
+    await expect(page.getByText("Connected on", { exact: true })).toHaveCount(granted);
+    await expect(
+      page.getByRole("button", { name: "Disconnect selected Google account" }),
+    ).toHaveCount(granted);
+  }
 });
 
 test("Gmail supports locally enforced read and write settings", async ({ page }) => {
@@ -704,7 +730,7 @@ test("opening and leaving a connector page never starts OAuth; Connect is explic
   await expect(page).toHaveURL(/\/apps\?plugin=gmail$/u);
   await expect(page.getByRole("heading", { level: 1, name: "Gmail" })).toBeFocused();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const permissions = page.getByRole("tabpanel", { name: "Permissions", exact: true });
+  const permissions = page.getByRole("region", { name: "Permissions", exact: true });
   await expect(permissions).toContainText("Capabilities and permissions");
   await expect(permissions).toContainText("Google’s consent screen");
   expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
@@ -735,11 +761,9 @@ test("unavailable providers have readable details and no connection action", asy
   expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
 });
 
-test("connector page fields and example panel use the flat Claude-style layout", async ({
-  page,
-}) => {
+test("Custom MCP settings preserve field spacing on the connection page", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await boot(page, emptyGoogle, "https://kova-plugins.test/apps?plugin=custom-mcp", {
+  await boot(page, emptyGoogle, "https://kova-plugins.test/apps?plugin=custom-mcp&panel=settings", {
     configuredProviders: [{ id: "custom-mcp" }],
     accounts: [],
   });
@@ -756,6 +780,10 @@ test("Manage shows verified account scopes and confirms a disconnect with workfl
   await page.getByRole("button", { name: "Connected Gmail", exact: true }).click();
   const connector = page.getByRole("article");
   await expect(connector).toContainText("connected@example.test");
+  const account = connector.locator(".spec400-plugin-account-list details");
+  await expect(account.locator("summary")).toContainText("connected@example.test");
+  await account.locator("summary").click();
+  await expect(account.locator("time")).toHaveAttribute("datetime", "2025-03-12T12:00:00Z");
   await expect(connector.getByRole("heading", { name: "Current permission scope" })).toBeVisible();
   await expect(connector.getByText("gmail.readonly", { exact: true })).toBeVisible();
   await expect(connector.locator(".spec400-plugin-scope-list summary")).toHaveCount(0);
@@ -869,7 +897,7 @@ test("all connectors have custom overviews and working permissions pages", async
     await row.getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`/apps\\?plugin=${id}$`, "u"));
     const detail = page.getByRole("article");
-    const overview = detail.getByRole("tabpanel", { name: "Overview", exact: true });
+    const overview = detail.getByRole("region", { name: "Overview", exact: true });
     const description = await overview.locator(".kova-connection-overview").innerText();
     const example = await overview.locator(".kova-connection-prompt").first().innerText();
     expect(description).toBeTruthy();
@@ -878,7 +906,7 @@ test("all connectors have custom overviews and working permissions pages", async
     examples.add(example);
     await expect(detail.getByText("Developer", { exact: true })).toBeVisible();
     await expect(detail.getByRole("heading", { name: "Related connections" })).toBeVisible();
-    const permissions = detail.getByRole("tabpanel", { name: "Permissions", exact: true });
+    const permissions = detail.getByRole("region", { name: "Permissions", exact: true });
     await expect(permissions.getByRole("heading", { name: "Read access" })).toBeVisible();
     if (["oura", "sp-global", "interactive-brokers"].includes(id))
       await expect(permissions.getByRole("heading", { name: "Optional write access" })).toHaveCount(
@@ -928,6 +956,115 @@ test("Microsoft account management searches only the explicitly selected authori
   await expect(page.getByRole("alertdialog")).toContainText("Other Microsoft services");
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel", exact: true }).click();
   expect((await page.evaluate(() => (window as FixtureWindow).operations)).length).toBe(1);
+});
+
+async function openOutlookRead(page: import("@playwright/test").Page) {
+  await boot(page, emptyGoogle, undefined, {
+    configuredProviders: [{ id: "microsoft" }],
+    accounts: [
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        provider_id: "microsoft",
+        account_label: "original@example.test",
+        status: "connected",
+        granted_scopes: ["Mail.Read"],
+        token_expires_at: null,
+        updated_at: "2026-12-29T10:00:00Z",
+      },
+    ],
+  });
+  await page.getByRole("button", { name: "Connected Outlook", exact: true }).click();
+  const panel = page.getByRole("article");
+  const query = panel.getByRole("textbox", { name: "Search Outlook", exact: true });
+  await query.fill("original search");
+  return {
+    panel,
+    query,
+    search: panel.getByRole("button", { name: "Search this account", exact: true }),
+    refresh: panel.getByRole("button", { name: "Refresh status", exact: true }),
+    verified: panel.getByText("Read access verified for this request."),
+    result: panel.getByRole("link", { name: "Actual fixture result", exact: true }),
+  };
+}
+
+for (const outcome of ["success", "error"]) {
+  test(`Outlook discards a delayed ${outcome} for an edited search`, async ({ page }) => {
+    const { panel, query, search, verified, result } = await openOutlookRead(page);
+    const message = "The original search was denied.";
+    await page.evaluate(
+      (error) => {
+        const fixture = window as FixtureWindow;
+        fixture.holdRead = true;
+        fixture.readError = error;
+      },
+      outcome === "error" ? message : undefined,
+    );
+    await search.click();
+    await page.waitForFunction(() => typeof (window as FixtureWindow).releaseRead === "function");
+    await query.fill("replacement search");
+    await page.evaluate(() => {
+      const fixture = window as FixtureWindow;
+      fixture.readError = undefined;
+      fixture.releaseRead!();
+    });
+    // The old request has settled before we inspect feedback for the new query.
+    await expect(search).toBeEnabled();
+    await expect(query).toHaveValue("replacement search");
+    await expect(verified).toHaveCount(0);
+    await expect(result).toHaveCount(0);
+    await expect(panel.getByText(message)).toHaveCount(0);
+    await search.click();
+    await expect(verified).toBeVisible();
+    await expect(result).toBeVisible();
+    expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual(
+      ["original search", "replacement search"].map((query) => [
+        "provider-read",
+        { connectionId: "outlook", accountId: "11111111-1111-4111-8111-111111111111", query },
+      ]),
+    );
+  });
+}
+
+test("Outlook refresh clears prior read evidence when a grant changes or disappears", async ({
+  page,
+}) => {
+  const { panel, query, search, refresh, verified, result } = await openOutlookRead(page);
+  await search.click();
+  await expect(result).toBeVisible();
+  await expect(verified).toBeVisible();
+  // A reconnect can replace a grant while retaining the linked account ID.
+  await page.evaluate(() => {
+    const fixture = window as FixtureWindow;
+    const { accounts, configuredProviders } = fixture.otherStatus;
+    fixture.otherStatus = {
+      configuredProviders,
+      accounts: [
+        {
+          ...accounts[0],
+          updated_at: "2026-12-30T10:00:00Z",
+          account_label: "renewed@example.test",
+        },
+      ],
+    };
+  });
+  await refresh.click();
+  await expect(panel.getByText("renewed@example.test", { exact: true })).toBeVisible();
+  await expect(verified).toHaveCount(0);
+  await expect(result).toHaveCount(0);
+  await query.fill("new grant");
+  await search.click();
+  await expect(verified).toBeVisible();
+  await expect(result).toBeVisible();
+  await page.evaluate(() => {
+    const fixture = window as FixtureWindow;
+    fixture.otherStatus = { ...fixture.otherStatus, accounts: [] };
+  });
+  await refresh.click();
+  await expect(query).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await expect(verified).toHaveCount(0);
+  await expect(result).toHaveCount(0);
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toHaveLength(2);
 });
 
 test("Outlook Calendar reuses only a calendar-authorized account and requests read access explicitly", async ({
@@ -1077,39 +1214,51 @@ test("Notion can read a linked page without a public OAuth app", async ({ page }
   ]);
 });
 
-test("Salesforce management sends the selected record type with the owner-bound account", async ({
+test("retired grants can only be disconnected, even on a stale Salesforce detail link", async ({
   page,
 }) => {
-  await boot(page, emptyGoogle, "https://kova-plugins.test/apps", {
+  const account = {
+    id: "11111111-1111-4111-8111-111111111111",
+    provider_id: "salesforce",
+    account_label: "Salesforce fixture",
+    status: "connected",
+    granted_scopes: ["api", "openid", "refresh_token"],
+    token_expires_at: null,
+  };
+  await boot(page, emptyGoogle, "https://kova-plugins.test/apps?plugin=salesforce", {
     configuredProviders: [{ id: "salesforce" }],
     accounts: [
-      {
-        id: "11111111-1111-4111-8111-111111111111",
-        provider_id: "salesforce",
-        account_label: "Salesforce fixture",
-        status: "connected",
-        granted_scopes: ["api", "openid", "refresh_token"],
-        token_expires_at: null,
-      },
+      account,
+      { ...account, id: "revoked", status: "revoked", account_label: "Revoked" },
+      { ...account, id: "deleted", deleted_at: "2026-12-10T00:00:00Z", account_label: "Deleted" },
     ],
   });
-  await page.getByRole("button", { name: "Connected Salesforce", exact: true }).click();
-  const dialog = page.getByRole("article");
-  await dialog.getByRole("combobox", { name: "Record type", exact: true }).click();
-  await page.getByRole("option", { name: "Opportunities", exact: true }).click();
-  await dialog.getByRole("textbox", { name: "Search Salesforce", exact: true }).fill("renewal");
-  await dialog.getByRole("button", { name: "Search this account", exact: true }).click();
-  await expect(
-    dialog.getByRole("link", { name: "Actual fixture result", exact: true }),
-  ).toBeVisible();
-  expect((await page.evaluate(() => (window as FixtureWindow).operations))[0]).toEqual([
-    "provider-read",
-    {
-      connectionId: "salesforce",
-      accountId: "11111111-1111-4111-8111-111111111111",
-      query: "renewal",
-      recordType: "opportunities",
-    },
+  const panel = page.getByRole("region", { name: "Retired connections" });
+  await expect(panel).toBeVisible();
+  await expect(page.locator("[data-plugin-id]")).toHaveCount(MASTER_CONNECTORS.length);
+  await expect(page.locator('[data-plugin-id="salesforce"]')).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Search Salesforce" })).toHaveCount(0);
+  await expect(panel.getByRole("listitem")).toHaveCount(1);
+  await expect(panel.getByRole("listitem")).toContainText(account.account_label);
+  await expect(panel.getByRole("button")).toHaveCount(1);
+  const disconnect = panel.getByRole("button", { name: "Disconnect", exact: true });
+  const dialog = page.getByRole("alertdialog", { name: "Disconnect account?" });
+  await disconnect.click();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+  await disconnect.click();
+  await dialog.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([
+    [
+      "provider-request",
+      "/api/integrations/oauth/disconnect",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Kova-Owner": "test-owner" },
+        body: JSON.stringify({ accountId: account.id }),
+      },
+    ],
   ]);
 });
 
@@ -1130,3 +1279,365 @@ test("the card Connect button starts the provider sign-in directly", async ({ pa
   expect(body.provider).toBe("microsoft");
   expect(body.optionalScopes).toEqual(["Mail.Read"]);
 });
+
+test("Google Docs gates setup on plan and requests only the Drive grant on Plus", async ({
+  page,
+}) => {
+  await boot(page, emptyGoogle, "https://kova-plugins.test/apps?plugin=google-docs");
+  await openAccountSettings(page);
+  const article = page.getByRole("article");
+  await expect(article.getByText("Google Docs requires Kova Plus or Pro.")).toBeVisible();
+  await expect(article.getByRole("button", { name: "Connect", exact: true })).toBeDisabled();
+  await expect(article.getByRole("button", { name: "Use in chat" })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+  await boot(page, emptyGoogle, undefined, undefined, "plus");
+  await expect(page.locator('[data-plugin-id="google-docs"]')).not.toContainText("Coming soon");
+  await page.getByRole("button", { name: "Connect Google Docs", exact: true }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as FixtureWindow).operations))
+    .toEqual([["google-connect", undefined, "test-owner", "google-drive", "read"]]);
+});
+
+test("Google Docs shares Drive permissions and offers only a reviewed chat action", async ({
+  page,
+}) => {
+  await boot(page, healthyGoogle, undefined, undefined, "plus");
+  await page.getByRole("button", { name: "Connected Google Docs", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Use in chat" })).toBeVisible();
+  await page.getByRole("button", { name: "Permissions for connected@example.test" }).click();
+  const dialog = page.getByRole("dialog", { name: "Permissions" });
+  await expect(dialog).toContainText("Drive folder creation");
+  await expect(dialog.getByText("Review folder")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Read and write" }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as FixtureWindow).operations))
+    .toEqual([["google-connect", "account-1", "test-owner", "google-drive", "read-write"]]);
+});
+
+test("only granted Microsoft services require reconnection, with distinct Teams chat access", async ({
+  page,
+}) => {
+  const account = {
+    id: "11111111-1111-4111-8111-111111111111",
+    provider_id: "microsoft",
+    account_label: "fixture@example.test",
+    status: "connected",
+    granted_scopes: ["Mail.Read", "Chat.Read"],
+    token_expires_at: null,
+  };
+  await boot(page, emptyGoogle, undefined, {
+    configuredProviders: [{ id: "microsoft" }],
+    accounts: [
+      account,
+      {
+        ...account,
+        id: "22222222-2222-4222-8222-222222222222",
+        status: "expired",
+        granted_scopes: ["Calendars.Read"],
+      },
+    ],
+  });
+  for (const label of [
+    "Connected Outlook",
+    "Reconnect Outlook Calendar",
+    "Connect SharePoint",
+    "Connect OneDrive",
+    "Connected Microsoft Teams",
+  ]) {
+    await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Connected Microsoft Teams" }).click();
+  await page.getByRole("textbox", { name: "Search Teams chat messages" }).fill("release");
+  await page
+    .getByRole("button", { name: "Search this account", exact: true })
+    .and(page.locator(":enabled"))
+    .click();
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([
+    [
+      "provider-read",
+      { connectionId: "ms-teams-messages", accountId: account.id, query: "release" },
+    ],
+  ]);
+});
+
+test("an expired Gmail grant does not request reconnection to ungranted Google services", async ({
+  page,
+}) => {
+  const mail = {
+    ...healthyGoogle.accounts![0],
+    connected: false,
+    state: "reauthorization_required" as const,
+    scopes: ["gmail.readonly"],
+    has: { gmail: true, gmailWrite: false, calendar: false, calendarWrite: false, drive: false },
+  };
+  await boot(page, { ...healthyGoogle, ...mail, accounts: [mail] });
+  await expect(page.getByRole("button", { name: "Reconnect Gmail", exact: true })).toBeVisible();
+  await expect(page.locator('[data-plugin-id="google-docs"]')).toContainText(
+    "Requires Kova Plus or Pro",
+  );
+  for (const label of ["Google Docs", "Google Drive", "Google Calendar"]) {
+    await expect(page.getByRole("button", { name: "Connect " + label, exact: true })).toBeVisible();
+  }
+  await page.getByRole("tab", { name: "Connected", exact: true }).click();
+  await expect(page.locator("[data-plugin-id]")).toHaveCount(1);
+  await expect(page.locator('[data-plugin-id="gmail"]')).toBeVisible();
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+});
+
+test("adding Microsoft access asks which existing account to extend before starting consent", async ({
+  page,
+}) => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  await boot(page, emptyGoogle, undefined, {
+    configuredProviders: [{ id: "microsoft" }],
+    accounts: [
+      {
+        id,
+        provider_id: "microsoft",
+        account_label: "mail@example.test",
+        status: "connected",
+        granted_scopes: ["Mail.Read"],
+        token_expires_at: null,
+      },
+    ],
+  });
+  await page.getByRole("button", { name: "Connect SharePoint", exact: true }).click();
+  const article = page.getByRole("article");
+  await expect(
+    article.getByRole("button", { name: "Connect another account", exact: true }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+  await article.getByRole("button", { name: "Reconnect or add read access", exact: true }).click();
+  const [operation] = await page.evaluate(() => (window as FixtureWindow).operations);
+  expect(JSON.parse((operation[2] as { body: string }).body)).toMatchObject({
+    provider: "microsoft",
+    existingAccountId: id,
+    optionalScopes: ["Sites.Read.All"],
+  });
+});
+
+for (const [service, scope] of [
+  ["google-drive", "Drive search"],
+  ["google-calendar", "Calendar search"],
+  ["google-docs", "Docs search through Drive"],
+  ["gmail", "Gmail search"],
+]) {
+  test(service + " checks read access on demand and clears success on denial", async ({ page }) => {
+    await boot(
+      page,
+      healthyGoogle,
+      "https://kova-plugins.test/apps?plugin=" + service,
+      undefined,
+      "plus",
+    );
+    await openAccountSettings(page);
+    const check = page.getByRole("button", {
+      name: "Check read access for connected@example.test",
+    });
+    await expect(check).toBeVisible();
+    expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+    await check.click();
+    const success = page.getByText(scope + " verified for this request.", { exact: true });
+    await expect(success).toBeVisible();
+    await page.evaluate(() => {
+      Object.assign(window, { checkResult: { verified: false, reason: "access" } });
+    });
+    await check.click();
+    await expect(page.getByText("Access changed or was denied.", { exact: false })).toBeVisible();
+    await expect(success).toHaveCount(0);
+    const expected = ["live-check", { service, accountId: "account-1", revision: 1 }];
+    expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([
+      expected,
+      expected,
+    ]);
+  });
+}
+
+test("GitHub checks read access only for explicitly granted readable repositories", async ({
+  page,
+}) => {
+  const repo = {
+    id: 7,
+    installation_id: 11,
+    full_name: "Owner/Repo",
+    explicitly_granted: true,
+    permissions: { pull: true },
+    updated_at: "2026-12-10T00:00:00Z",
+    revoked_at: null,
+  };
+  await boot(page, emptyGoogle, "https://kova-plugins.test/apps?plugin=github", undefined, "free", {
+    accounts: [{ id: "gh-1", login: "Owner", auth_type: "oauth", status: "connected" }],
+    installations: [{ id: 11, account_id: "gh-1", suspended_at: null }],
+    repositories: [
+      repo,
+      { ...repo, id: 8, full_name: "Owner/Other", explicitly_granted: false },
+      { ...repo, id: 9, full_name: "Owner/Missing", permissions: { pull: false } },
+      { ...repo, id: 10, full_name: "Owner/Revoked", revoked_at: repo.updated_at },
+    ],
+  });
+  await openAccountSettings(page);
+  await expect(page.getByRole("button", { name: /Check read access for/ })).toHaveCount(1);
+  await page.getByRole("button", { name: "Check read access for Owner/Repo" }).click();
+  await expect(page.getByText("Repository metadata verified for this request.")).toBeVisible();
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([
+    [
+      "live-check",
+      {
+        service: "github",
+        accountId: "gh-1",
+        repositoryId: 7,
+        repository: "owner/repo",
+        revision: repo.updated_at,
+      },
+    ],
+  ]);
+});
+
+test("free Drive access does not enable a paid Docs check", async ({ page }) => {
+  await boot(page, healthyGoogle, "https://kova-plugins.test/apps?plugin=google-docs");
+  await expect(page.getByRole("article", { name: "Google Docs" })).toBeVisible();
+  await openAccountSettings(page);
+  await expect(page.getByRole("button", { name: /Check read access for/ })).toHaveCount(0);
+});
+
+const notionWorkspace = {
+  id: "notion-workspace-account",
+  provider_id: "notion",
+  status: "connected",
+  granted_scopes: [],
+  account_label: "Notion workspace",
+  token_expires_at: null,
+};
+
+test("a stored workspace grant cannot activate a private-only Notion deployment", async ({
+  page,
+}) => {
+  await boot(page, emptyGoogle, undefined, {
+    configuredProviders: [{ id: "notion-private" }],
+    accounts: [notionWorkspace],
+  });
+  await page.getByRole("button", { name: "Connect Notion", exact: true }).click();
+  const detail = page.getByRole("article", { name: "Notion", exact: true });
+  await expect(detail.getByLabel("Notion page ID", { exact: true })).toBeVisible();
+  await expect(detail.getByRole("textbox", { name: "Search Notion" })).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: "Search this account" })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([]);
+});
+
+test("Notion workspace search remains usable when both operations are configured", async ({
+  page,
+}) => {
+  await boot(page, emptyGoogle, undefined, {
+    configuredProviders: [{ id: "notion" }, { id: "notion-private" }],
+    accounts: [notionWorkspace],
+  });
+  await page.getByRole("button", { name: "Connected Notion", exact: true }).click();
+  const detail = page.getByRole("article", { name: "Notion", exact: true });
+  await expect(detail.getByLabel("Notion page ID", { exact: true })).toBeVisible();
+  await detail.getByRole("textbox", { name: "Search Notion", exact: true }).fill("roadmap");
+  await detail.getByRole("button", { name: "Search this account", exact: true }).click();
+  await expect(detail.getByText("Actual fixture result")).toBeVisible();
+  expect(await page.evaluate(() => (window as FixtureWindow).operations)).toEqual([
+    ["provider-read", { connectionId: "notion", accountId: notionWorkspace.id, query: "roadmap" }],
+  ]);
+});
+
+test("private-only Notion examples target the linked page even with a stale workspace", async ({
+  page,
+}) => {
+  await boot(page, emptyGoogle, "https://kova-plugins.test/apps?plugin=notion", {
+    configuredProviders: [{ id: "notion-private" }],
+    accounts: [
+      notionWorkspace,
+      {
+        ...notionWorkspace,
+        id: "linked-page-account",
+        provider_id: "notion-private",
+        granted_scopes: ["page:read"],
+      },
+    ],
+  });
+  await expect(page.locator('.kova-connection-hero [data-state="connected"]')).toBeVisible();
+  const prompts = page.locator(".kova-connection-prompt");
+  await expect(prompts).toHaveCount(3);
+  for (const text of await prompts.allTextContents()) expect(text).toContain("linked Notion page");
+  const prompt = await prompts.first().innerText();
+  await page.getByRole("button", { name: "Try in chat", exact: true }).click();
+  await expect(page).toHaveURL("https://kova-plugins.test/");
+  const handoff = await page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((key) => key.startsWith("kova-app-chat-context:"));
+    return key ? JSON.parse(sessionStorage.getItem(key)!).payload : null;
+  });
+  expect(handoff).toMatchObject({ connector: { id: "notion" }, prompt, previewOnly: false });
+});
+
+test("Microsoft connection dates require a readable grant for the displayed service", async ({
+  page,
+}) => {
+  const mail = {
+    id: "mail-only",
+    provider_id: "microsoft",
+    account_label: "mail@example.test",
+    status: "connected",
+    granted_scopes: ["Mail.Read"],
+    token_expires_at: null,
+    created_at: "2025-03-12T12:00:00Z",
+  };
+  await boot(page, emptyGoogle, undefined, {
+    configuredProviders: [{ id: "microsoft" }],
+    accounts: [
+      mail,
+      {
+        ...mail,
+        id: "calendar-only",
+        account_label: "calendar@example.test",
+        granted_scopes: ["Calendars.Read"],
+      },
+    ],
+  });
+  await page.getByRole("button", { name: "Connected Outlook", exact: true }).click();
+  const detail = page.getByRole("article");
+  await expect(
+    detail.locator("li").filter({ hasText: mail.account_label }).locator("time"),
+  ).toHaveCount(1);
+  const calendar = detail.locator("li").filter({ hasText: "calendar@example.test" });
+  await expect(calendar).toContainText("has not granted read access");
+  await expect(calendar.locator("time")).toHaveCount(0);
+  await expect(calendar.getByRole("button", { name: "Disconnect", exact: true })).toBeEnabled();
+});
+
+for (const scope of ["Team.ReadBasic.All", "Chat.Read"]) {
+  test(`Teams prompts only suggest operations granted by ${scope}`, async ({ page }) => {
+    await boot(page, emptyGoogle, "https://kova-plugins.test/apps?plugin=ms-teams", {
+      configuredProviders: [{ id: "microsoft" }],
+      accounts: [
+        {
+          id: "teams-only",
+          provider_id: "microsoft",
+          account_label: "Teams only",
+          status: "connected",
+          granted_scopes: [scope],
+          token_expires_at: null,
+        },
+      ],
+    });
+    await expect(page.locator('.kova-connection-hero [data-state="connected"]')).toBeVisible();
+    const prompts = page.locator(".kova-connection-prompt");
+    await expect(prompts).toHaveCount(3);
+    for (const text of await prompts.allTextContents()) {
+      expect(/chats?|messages?/i.test(text)).toBe(scope === "Chat.Read");
+      expect(/joined/i.test(text)).toBe(scope === "Team.ReadBasic.All");
+    }
+    const prompt = await prompts.first().innerText();
+    await page.getByRole("button", { name: "Try in chat", exact: true }).click();
+    await expect(page).toHaveURL("https://kova-plugins.test/");
+    expect(
+      await page.evaluate(() => {
+        const key = Object.keys(sessionStorage).find((key) =>
+          key.startsWith("kova-app-chat-context:"),
+        );
+        return key ? JSON.parse(sessionStorage.getItem(key)!).payload : null;
+      }),
+    ).toMatchObject({ connector: { id: "ms-teams" }, prompt, previewOnly: false });
+  });
+}

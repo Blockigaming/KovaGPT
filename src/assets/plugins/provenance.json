@@ -34,6 +34,16 @@
       "upstreamRepository": "https://github.com/gilbarbara/logos"
     },
     {
+      "id": "google-docs",
+      "file": "google-docs.svg",
+      "retrievedAt": "2026-12-26",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Google_Docs_2020_Logo.svg",
+      "assetUrl": "https://github.com/dmitrii92/google-workspace-classic-icons-extension/blob/master/icons/docs.svg",
+      "sourceBlob": "0ce8e2ad97f99e3741091e092ce7ec67703a9f68",
+      "modifications": "Unchanged Google Docs SVG from the attributed Workspace icon collection.",
+      "sha256": "d733975d6599ae6409d361044f4179abdff55edaebb3dfb05a78602d3797aa09"
+    },
+    {
       "id": "google-drive",
       "file": "google-drive.svg",
       "sourcePackage": "@iconify-json/logos",

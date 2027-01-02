@@ -38,6 +38,7 @@ const PLUGIN_PROMPTS = {
   github: ["How to review a GitHub repository", "Find recent GitHub pull requests"],
   gmail: ["How to organize my Gmail inbox", "Find my recent emails"],
   "google-calendar": ["What is on my Google Calendar today?", "Show my upcoming meetings"],
+  "google-docs": ["Summarize my project brief in Google Docs"],
   "google-drive": ["Find a document in Google Drive", "How to organize my Google Drive"],
   outlook: ["Find my recent Outlook emails"],
   "outlook-calendar": ["What is on my Outlook calendar today?"],

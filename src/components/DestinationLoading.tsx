@@ -15,6 +15,10 @@ import {
   BookOpen,
   Heart,
   Link2,
+  MessageCircle,
+  Settings,
+  ChevronRight,
+  FileText,
   Plug,
 } from "lucide-react";
 import type { CSSProperties } from "react";
@@ -35,6 +39,7 @@ import {
   parsePluginListPreferences,
 } from "@/lib/management-list-preferences.mjs";
 import { MASTER_PLUGIN_REVIEW_CATALOG, getPluginReview } from "@/lib/plugin-review-catalog";
+import { getConnectionColors } from "@/lib/connection-colors";
 import { getConnectorPageProfile } from "@/lib/connector-page-profiles";
 import "@/styles/file-directories.css";
 import "@/styles/spec400-management.css";
@@ -563,74 +568,98 @@ export function ConnectionsLoadingDirectory({ search = "" }: { search?: string }
   );
 }
 
-function ConnectionDetailLoading({ id }: { id: string }) {
+function ConnectionDetailLoading({ id, settings }: { id: string; settings: boolean }) {
   const review = getPluginReview(id)!;
   const profile = getConnectorPageProfile(id)!;
+  const { background, accentDark } = getConnectionColors(id);
   return (
     <article
       className="kova-connection-page"
-      style={{ "--connection-accent": review.brandAsset.accent } as CSSProperties}
+      data-panel={settings ? "settings" : "details"}
+      style={
+        {
+          "--connection-accent": review.brandAsset.accent,
+          "--connection-example-bg": background,
+          "--connection-mention": accentDark,
+        } as CSSProperties
+      }
       data-kova-connections-pending-view="detail"
     >
-      <Button variant="ghost" disabled className={`kova-connection-back ${pendingControl}`}>
-        <ArrowLeft aria-hidden="true" />
-        Back to Connections
-      </Button>
+      <nav className="kova-connection-crumbs" aria-label="Breadcrumb">
+        <Button variant="ghost" disabled className={`kova-connection-back ${pendingControl}`}>
+          {settings ? "Connection settings" : "Connections"}
+        </Button>
+        <ChevronRight aria-hidden="true" />
+        <span aria-current="page">{review.connector.label}</span>
+      </nav>
       <header className="kova-connection-hero">
-        <div className="kova-connection-hero-top">
-          <span className="spec400-plugin-logo" data-logo={id} aria-hidden="true">
-            <img src={review.brandAsset.src} alt="" />
-          </span>
-          <div className="kova-connection-header-actions">
-            <span className="spec400-plugin-status">Checking…</span>
-            <Button
-              variant="outline"
-              size="icon"
-              disabled
-              className={pendingControl}
-              aria-label="Copy connection link"
-            >
-              <Link2 aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
+        <span className="spec400-plugin-logo" data-logo={id} aria-hidden="true">
+          {review.brandAsset.src ? <img src={review.brandAsset.src} alt="" /> : <FileText />}
+        </span>
         <h1 id="connection-title">{review.connector.label}</h1>
         <p className="kova-connection-meta">
-          By {profile.publisher ?? review.connector.label} · {review.connector.description}
+          {!settings && <>By {profile.publisher ?? review.connector.label} · </>}
+          {id === "google-drive" ? "Drive, Docs, Sheets or Slides" : review.connector.description}
         </p>
-      </header>
-      <Tabs value="overview" className="kova-connection-tabs">
-        <TabsList className="kova-connection-tablist" aria-label="Connection information">
-          <TabsTrigger value="overview" disabled className={pendingControl}>
-            Overview
-          </TabsTrigger>
-          <TabsTrigger value="access" disabled className={pendingControl}>
-            Permissions
-          </TabsTrigger>
-        </TabsList>
-        <div className="kova-connection-layout">
-          <div className="kova-connection-content">
-            <TabsContent value="overview" className="kova-connection-tab">
-              <p className="kova-connection-overview">{profile.overview}</p>
-              <section className="kova-connection-gallery" aria-label="Loading connector examples">
-                {Array.from(
-                  {
-                    length:
-                      profile.gallery?.length ??
-                      (profile.example ? 1 : 0) + (profile.write.length ? 1 : 0),
-                  },
-                  (_, index) => (
-                    <figure key={index}>
-                      <SkeletonLine className="w-4/5" />
-                      <SkeletonLine className="w-2/3" />
-                    </figure>
-                  ),
-                )}
-              </section>
-            </TabsContent>
-          </div>
+        <div className="kova-connection-header-actions">
+          {settings ? (
+            <Button variant="secondary" disabled className={pendingControl}>
+              View details
+            </Button>
+          ) : (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled
+                className={pendingControl}
+                aria-label="Copy connection link"
+              >
+                <Link2 aria-hidden="true" />
+              </Button>
+              <Button
+                variant="secondary"
+                disabled
+                className={`kova-connection-settings ${pendingControl}`}
+              >
+                <Settings aria-hidden="true" /> Settings
+              </Button>
+              <Button disabled className={`kova-connection-try ${pendingControl}`}>
+                <MessageCircle aria-hidden="true" /> Try in chat
+              </Button>
+            </>
+          )}
         </div>
-      </Tabs>
+        <div className="kova-connection-state">
+          <span className="spec400-plugin-status">Checking…</span>
+        </div>
+      </header>
+      {settings ? (
+        <section className="kova-connection-account" aria-label="Loading connection settings">
+          <h2>Connected accounts</h2>
+          <SkeletonLine className="my-5 w-3/5" />
+          <SkeletonLine className="my-5 w-1/2" />
+          <h2>Skills</h2>
+          <SkeletonLine className="my-5 w-2/3" />
+        </section>
+      ) : (
+        <section className="kova-connection-intro" aria-label="Overview">
+          <div className="kova-connection-examples" aria-hidden="true">
+            {[0, 1, 2].map((index) => (
+              <div key={index} className="kova-example-card">
+                <div className="flex w-full flex-col gap-2">
+                  <SkeletonLine className="w-11/12" />
+                  <SkeletonLine className="w-2/3" />
+                </div>
+                <span className="kova-example-arrow">
+                  <ArrowRight />
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="kova-connection-overview">{profile.overview}</p>
+        </section>
+      )}
     </article>
   );
 }
@@ -699,7 +728,7 @@ export function ConnectionsLoading({ search = "" }: { search?: string }) {
       {developer ? (
         <ConnectionDeveloperLoading guide={directory === "guide"} />
       ) : detail ? (
-        <ConnectionDetailLoading id={detail} />
+        <ConnectionDetailLoading id={detail} settings={params.get("panel") === "settings"} />
       ) : (
         <>
           <WorkspacePageHeader
