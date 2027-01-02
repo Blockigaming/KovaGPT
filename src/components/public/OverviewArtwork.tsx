@@ -18,8 +18,8 @@ export function OverviewArtwork({ subject }: { subject: keyof typeof artwork }) 
       <img
         src="/images/overview/editorial-watercolors.avif"
         alt=""
-        width={1024}
-        height={680}
+        width={1536}
+        height={1024}
         decoding="async"
         style={{ top: `-${row * 100}%`, transform: `translateX(-${25 + column * 50}%)` }}
       />

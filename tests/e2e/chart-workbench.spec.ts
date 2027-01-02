@@ -185,6 +185,11 @@ for (const theme of ["light", "dark"] as const) {
     const panels = page.locator('[data-message-id="export-response"] .kova-chart-workbench');
     const heatmap = panels.nth(0),
       satellite = panels.nth(1);
+    // Hydration can finish before the saved response mounts its plot.
+    const plot = heatmap.locator(".kova-chart-workbench-plot");
+    await expect(plot).toBeVisible();
+    await expect(plot).toContainText("Low");
+    await expect(plot).toContainText("High");
     await expect(heatmap.locator("details")).toHaveCount(0);
     const svg = (await exported(page, heatmap, "SVG")).toString("utf8");
     for (const value of ["Observed scores", "Low", "High", "-8", "12"])

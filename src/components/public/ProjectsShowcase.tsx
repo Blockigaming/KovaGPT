@@ -60,7 +60,11 @@ export function ProjectsShowcase() {
               Learn about Projects
             </PublicAction>
           </div>
-          <div className="projects-example" aria-label="Illustrative project workspace">
+          <div
+            className="projects-example"
+            role="group"
+            aria-label="Illustrative project workspace"
+          >
             <div className="projects-example-intro">
               <div className="projects-folder">
                 <Folder size={32} aria-hidden="true" />

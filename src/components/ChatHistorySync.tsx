@@ -25,6 +25,7 @@ import { writeMemoryForPrincipal } from "@/lib/chat-summary-snapshot.mjs";
 import { automaticMemorySource } from "@/lib/reviewed-memory-policy.mjs";
 import { loadConversations, loadArchivedConversations } from "@/lib/chat-store";
 import { requestWorkSync } from "@/lib/work-sync-client";
+import { linkSyncSignals } from "@/lib/sync-signals.mjs";
 import {
   PRINCIPAL_BROWSER_STORAGE_CLEARED_EVENT,
   isPrincipalBrowserStorageClearedEvent,
@@ -306,7 +307,7 @@ export function ChatHistorySyncRuntime() {
       }
       event("connecting");
       const writerLifetime = new AbortController();
-      const writerSignal = AbortSignal.any([lifetime.signal, writerLifetime.signal]);
+      const { signal: writerSignal } = linkSyncSignals(lifetime.signal, writerLifetime.signal);
       let saveStep = "prepare";
       controller = createChatHistoryController({
         ownerId,

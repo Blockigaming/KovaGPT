@@ -277,7 +277,11 @@ export function AppleHealthShowcase() {
               Connection help
             </PublicAction>
           </div>
-          <div className="apple-health-connection-example" aria-label="Apple Health scenarios">
+          <div
+            className="apple-health-connection-example"
+            role="group"
+            aria-label="Apple Health scenarios"
+          >
             <div
               className="apple-health-connection-options"
               role="group"

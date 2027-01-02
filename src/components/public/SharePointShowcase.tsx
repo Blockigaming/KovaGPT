@@ -245,7 +245,11 @@ export function SharePointShowcase() {
               Connection help
             </PublicAction>
           </div>
-          <div className="sharepoint-connection-example" aria-label="SharePoint scenarios">
+          <div
+            className="sharepoint-connection-example"
+            role="group"
+            aria-label="SharePoint scenarios"
+          >
             <div
               className="sharepoint-connection-options"
               role="group"

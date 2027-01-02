@@ -148,7 +148,7 @@ export function NotionShowcase() {
               Connection help
             </PublicAction>
           </div>
-          <div className="notion-connection-example" aria-label="Notion scenarios">
+          <div className="notion-connection-example" role="group" aria-label="Notion scenarios">
             <div className="notion-connection-options" role="group" aria-label="Notion examples">
               {styles.map((label) => (
                 <button

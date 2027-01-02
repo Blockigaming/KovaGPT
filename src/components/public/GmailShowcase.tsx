@@ -153,7 +153,7 @@ export function GmailShowcase() {
               Connection help
             </PublicAction>
           </div>
-          <div className="gmail-connection-example" aria-label="Gmail scenarios">
+          <div className="gmail-connection-example" role="group" aria-label="Gmail scenarios">
             <div className="gmail-connection-options" role="group" aria-label="Gmail examples">
               {styles.map((label) => (
                 <button

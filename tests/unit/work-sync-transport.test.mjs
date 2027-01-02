@@ -13,7 +13,9 @@ const compiled = ts
   .outputText.replace(/^import[\s\S]*?from ["'][^"']+["'];\n/gm, "");
 let getSession = async () => ({ data: { session: null } });
 globalThis.__kovaWorkSyncTransportTest = { auth: { getSession: () => getSession() } };
-const boundary = `import {readResponseBytesBounded} from ${JSON.stringify(new URL("../../src/lib/endpoint-reliability.mjs", import.meta.url).href)};\nconst supabase = globalThis.__kovaWorkSyncTransportTest;\n`;
+const boundary = `import {readResponseBytesBounded} from ${JSON.stringify(new URL("../../src/lib/endpoint-reliability.mjs", import.meta.url).href)};
+import {linkSyncSignals} from ${JSON.stringify(new URL("../../src/lib/sync-signals.mjs", import.meta.url).href)};
+const supabase = globalThis.__kovaWorkSyncTransportTest;\n`;
 const { requestWorkSync } = await import(
   `data:text/javascript;base64,${Buffer.from(boundary + compiled).toString("base64")}`
 );

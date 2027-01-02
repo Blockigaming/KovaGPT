@@ -155,3 +155,27 @@ test("cleanup prevents stale callbacks and focus attempts remain bounded", () =>
   for (let index = 0; index < 80; index++) bounded.tick(0);
   assert.equal(bounded.frames.size, 0);
 });
+
+test("same-commit WebKit blur restores only neutral focus", async () => {
+  const f = fixture({ initiallyReady: true });
+  f.document.activeElement = f.html;
+  await Promise.resolve();
+  assert.equal(f.document.activeElement, f.target);
+  const closed = fixture({ initiallyReady: true });
+  closed.cancel();
+  closed.document.activeElement = closed.html;
+  await Promise.resolve();
+  assert.equal(closed.document.activeElement, closed.html);
+});
+
+test("WebKit paint-time blur restores focus unless new input intervenes", async () => {
+  for (const input of [null, "pointerdown", "keydown"]) {
+    const f = fixture({ initiallyReady: true });
+    await Promise.resolve();
+    if (input) f.dispatch(input);
+    f.document.activeElement = f.html;
+    f.tick();
+    assert.equal(f.document.activeElement, input ? f.html : f.target);
+    assert.equal(f.frames.size, 0);
+  }
+});

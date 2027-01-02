@@ -100,7 +100,11 @@ export function KovasShowcase() {
           </div>
         </section>
         <section className="about-editorial about-structure" aria-labelledby="kovas-create">
-          <div className="kovas-example-art" aria-label="Illustrative Kova configuration">
+          <div
+            className="kovas-example-art"
+            role="group"
+            aria-label="Illustrative Kova configuration"
+          >
             <span className="kovas-art-caption">Example configuration</span>
             <h3>My Kova</h3>
             <div className="kovas-config-field">

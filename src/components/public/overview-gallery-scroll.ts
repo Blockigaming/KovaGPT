@@ -82,7 +82,17 @@ export function connectOverviewGallery(chapter: HTMLElement, rail: HTMLElement) 
       moveTo(rail.scrollLeft);
     }
   }
-  const observer = new ResizeObserver(measure);
+  // Pinning changes the chapter height and therefore the observed page.
+  // Apply those writes after this resize delivery, at most once per frame.
+  let measureFrame = 0;
+  const observer = new ResizeObserver(() => {
+    if (!measureFrame) {
+      measureFrame = requestAnimationFrame(() => {
+        measureFrame = 0;
+        measure();
+      });
+    }
+  });
   observer.observe(panel);
   observer.observe(rail);
   if (header) observer.observe(header);
@@ -96,6 +106,7 @@ export function connectOverviewGallery(chapter: HTMLElement, rail: HTMLElement) 
     moveTo,
     dispose() {
       observer.disconnect();
+      if (measureFrame) cancelAnimationFrame(measureFrame);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", measure);
       rail.removeEventListener("scroll", onRailScroll);

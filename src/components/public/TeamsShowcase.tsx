@@ -245,7 +245,11 @@ export function TeamsShowcase() {
               Connection help
             </PublicAction>
           </div>
-          <div className="teams-connection-example" aria-label="Microsoft Teams scenarios">
+          <div
+            className="teams-connection-example"
+            role="group"
+            aria-label="Microsoft Teams scenarios"
+          >
             <div
               className="teams-connection-options"
               role="group"

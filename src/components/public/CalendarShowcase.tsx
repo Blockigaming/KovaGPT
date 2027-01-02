@@ -150,7 +150,11 @@ export function CalendarShowcase() {
               Connection help
             </PublicAction>
           </div>
-          <div className="calendar-connection-example" aria-label="Google Calendar scenarios">
+          <div
+            className="calendar-connection-example"
+            role="group"
+            aria-label="Google Calendar scenarios"
+          >
             <div
               className="calendar-connection-options"
               role="group"

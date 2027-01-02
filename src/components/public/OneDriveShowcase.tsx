@@ -238,7 +238,7 @@ export function OneDriveShowcase() {
               Connection help
             </PublicAction>
           </div>
-          <div className="onedrive-connection-example" aria-label="OneDrive scenarios">
+          <div className="onedrive-connection-example" role="group" aria-label="OneDrive scenarios">
             <div
               className="onedrive-connection-options"
               role="group"

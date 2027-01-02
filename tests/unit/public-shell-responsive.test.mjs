@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createHookHarness, elements, loadUiModule, text } from "../helpers/ui-state-harness.mjs";
 
-function fixture(initialPath = "/features") {
+function fixture(initialPath = "/features", frame = (callback) => callback()) {
   const hooks = createHookHarness();
   let pathname = initialPath;
   const listeners = new Map();
@@ -44,7 +44,20 @@ function fixture(initialPath = "/features") {
           if (listeners.get(name) === handler) listeners.delete(name);
         },
       },
-      requestAnimationFrame: (callback) => callback(),
+      window: {
+        matchMedia(query) {
+          assert.equal(query, "(min-width: 64rem)");
+          return {
+            matches: false,
+            addEventListener: (name, listener) => listeners.set(name, listener),
+            removeEventListener: (name, listener) => {
+              if (listeners.get(name) === listener) listeners.delete(name);
+            },
+          };
+        },
+      },
+      Node: class {},
+      requestAnimationFrame: frame,
     },
   );
   // Expand only the hook-free local navigation link component, not browser primitives.
@@ -276,4 +289,29 @@ test("every public header uses the shared logo and compact mobile launch control
     css,
     /data-public-header-layout="edge"\] \.kova-public-launch\s*\{[^}]*justify-self: end/,
   );
+});
+
+test("Escape returns focus before the next input and never reclaims it on a later frame", () => {
+  const frames = [];
+  const f = fixture("/refund", (callback) => frames.push(callback));
+  f.attachToggle(f.header()).props.onClick();
+  f.attachToggle(f.header());
+  f.listeners.get("keydown")({ key: "Escape", preventDefault() {} });
+  assert.equal(f.focusCount(), 1, "focus must return during the Escape event");
+  f.header();
+  for (const callback of frames) callback();
+  assert.equal(f.focusCount(), 1, "a later frame must not steal the next focus");
+});
+
+test("a desktop breakpoint closes the drawer permanently without moving focus", () => {
+  const f = fixture();
+  f.attachToggle(f.header()).props.onClick();
+  assert.equal(f.attachToggle(f.header()).props["aria-expanded"], true);
+  const change = f.listeners.get("change");
+  assert.equal(typeof change, "function");
+  change({ matches: true });
+  assert.equal(f.attachToggle(f.header()).props["aria-expanded"], false);
+  for (const event of ["focusin", "keydown", "pointerdown", "change"])
+    assert.equal(f.listeners.has(event), false);
+  assert.equal(f.focusCount(), 0);
 });

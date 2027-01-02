@@ -1,7 +1,14 @@
 """Exercise the built candidate in desktop Safari on a GitHub-hosted Mac."""
 
+import os
+from contextlib import contextmanager
+from urllib.request import urlopen
+from urllib.error import URLError
+import subprocess
+import time
+
 from selenium import webdriver
-from selenium.common.exceptions import StaleElementReferenceException, TimeoutException
+from selenium.common.exceptions import SessionNotCreatedException, StaleElementReferenceException, TimeoutException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.actions.action_builder import ActionBuilder
 from selenium.webdriver.support.ui import WebDriverWait
@@ -9,7 +16,54 @@ from selenium.webdriver.support.ui import WebDriverWait
 ORIGIN = "http://127.0.0.1:4197"
 CLEAR = "rgba(0, 0, 0, 0)"
 
-with webdriver.Safari() as browser:
+
+@contextmanager
+def start_safari():
+    # Let the system driver own the automation window, as in native-shards.
+    # Never replay the hover suite or retry a failure after session creation.
+    for attempt in range(3):
+        if attempt and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+            subprocess.run(["/usr/bin/killall", "Safari"], check=False, timeout=15)
+            time.sleep(2)
+        endpoint = "http://127.0.0.1:4445"
+        with subprocess.Popen(["/usr/bin/safaridriver", "--diagnose", "-p", "4445"]) as driver:
+            try:
+                for _ in range(60):
+                    if driver.poll() is not None:
+                        raise RuntimeError("System SafariDriver exited during startup")
+                    try:
+                        with urlopen(endpoint + "/status", timeout=2) as response:
+                            if response.status == 200:
+                                break
+                    except (URLError, TimeoutError):
+                        pass
+                    time.sleep(0.5)
+                else:
+                    raise TimeoutError("System SafariDriver did not become ready")
+                options = webdriver.SafariOptions()
+                options.set_capability("platformName", "mac")
+                try:
+                    browser = webdriver.Remote(command_executor=endpoint, options=options)
+                except SessionNotCreatedException as exc:
+                    if attempt == 2 or "timed out while connecting to a Safari instance" not in str(exc):
+                        raise
+                    print(f"Safari session startup failed: {exc}", flush=True)
+                    continue
+                try:
+                    yield browser
+                finally:
+                    browser.quit()
+                return
+            finally:
+                if driver.poll() is None:
+                    driver.terminate()
+                    try:
+                        driver.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        driver.kill()
+
+
+with start_safari() as browser:
     print("Safari", browser.capabilities["browserVersion"], flush=True)
     browser.maximize_window()
     wait = WebDriverWait(browser, 30, ignored_exceptions=(StaleElementReferenceException,))

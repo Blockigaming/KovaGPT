@@ -55,7 +55,7 @@ export function MobileShowcase() {
               Get help
             </PublicAction>
           </div>
-          <div className="mobile-web-example" aria-label="Mobile scenarios">
+          <div className="mobile-web-example" role="group" aria-label="Mobile scenarios">
             <div className="mobile-web-options" role="group" aria-label="Mobile activity">
               {styles.map((label) => (
                 <button

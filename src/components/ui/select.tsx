@@ -118,11 +118,17 @@ SelectLabel.displayName = SelectPrimitive.Label.displayName;
 const SelectItem = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, onPointerLeave, ...props }, ref) => (
   <SelectPrimitive.Item
     data-slot="select-item"
     data-ui-reference="chatgpt.menu.select-item"
     data-select-value={props.value}
+    onPointerLeave={(event) => {
+      onPointerLeave?.(event);
+      // Home and End scroll options beneath a stationary mouse. Keep
+      // keyboard focus on the option instead of moving it to the listbox.
+      if (event.currentTarget.matches(":focus-visible")) event.preventDefault();
+    }}
     ref={ref}
     className={cn(
       "relative flex min-h-8 w-full min-w-0 cursor-pointer select-none items-center [overflow-wrap:anywhere] rounded-xl py-1.5 pl-2 pr-8 text-sm leading-5 outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [@media(pointer:coarse)]:min-h-11",

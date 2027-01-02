@@ -136,14 +136,27 @@ for (const viewport of viewports) {
         }
         await test.step("long select options and keyboard selection", async () => {
           await visit("select");
-          await page.getByTestId("trigger").focus();
+          const trigger = page.getByTestId("trigger");
+          await trigger.focus();
+          await expect(trigger).toBeFocused();
           await page.keyboard.press("ArrowDown");
           await bounded(page.getByTestId("surface"), page);
+          // Positioning the popup and transferring keyboard focus are separate Radix effects.
+          // End is handled by the list, so first prove focus left the trigger.
+          const first = page.getByRole("option", {
+            name: "Choose an example project",
+            exact: true,
+          });
+          const last = page.getByRole("option", { name: "Final project", exact: true });
+          await expect(first).toBeFocused();
+          await expect(first).toHaveAttribute("aria-selected", "true");
           await page.keyboard.press("End");
-          // Radix schedules keyboard focus; await the actual target, not a timer.
-          await expect(
-            page.getByRole("option", { name: "Final project", exact: true }),
-          ).toBeFocused();
+          await expect(last).toBeFocused();
+          await expect(last).toBeInViewport();
+          await page.keyboard.press("Home");
+          await expect(first).toBeFocused();
+          await page.keyboard.press("End");
+          await expect(last).toBeFocused();
           await page.keyboard.press("Enter");
           await expect(page.getByRole("status")).toHaveText("final");
           await expect(page.getByTestId("trigger")).toBeFocused();

@@ -163,7 +163,11 @@ export function DriveShowcase() {
               Connection help
             </PublicAction>
           </div>
-          <div className="drive-connection-example" aria-label="Google Drive scenarios">
+          <div
+            className="drive-connection-example"
+            role="group"
+            aria-label="Google Drive scenarios"
+          >
             <div className="drive-connection-options" role="group" aria-label="Google Drive files">
               {styles.map((label) => (
                 <button

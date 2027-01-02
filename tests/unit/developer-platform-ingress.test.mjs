@@ -3,6 +3,21 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 import { createHash } from "node:crypto";
+// Keep the clock inside the reviewed fixture window regardless of CI date.
+test.beforeEach((t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-15T12:00:00Z") });
+});
+
+test("pricing is unavailable at the exact fixture expiry", async (t) => {
+  const f = await fixture();
+  t.mock.timers.setTime(Date.parse("2027-01-01T00:00:00Z"));
+  await assert.rejects(
+    f.module.developerQuote(f.identity, "responses", f.input),
+    /pricing_version_unapproved/,
+  );
+  assert.equal(f.state.calls.length, 0);
+});
+
 const slot = Symbol.for("kova.developer-ingress-test");
 async function fixture(options = {}) {
   const version = {

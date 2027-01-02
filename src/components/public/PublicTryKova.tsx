@@ -222,6 +222,7 @@ export function PublicTryKova({
               <span
                 className="public-try-pill"
                 data-try-selection
+                role="status"
                 aria-label={search ? "Search enabled" : `${label} ${configuration.label}`}
               >
                 {search ? (

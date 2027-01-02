@@ -241,7 +241,7 @@ export function SlackShowcase() {
               Connection help
             </PublicAction>
           </div>
-          <div className="slack-connection-example" aria-label="Slack scenarios">
+          <div className="slack-connection-example" role="group" aria-label="Slack scenarios">
             <div className="slack-connection-options" role="group" aria-label="Slack examples">
               {styles.map((label) => (
                 <button

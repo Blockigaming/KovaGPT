@@ -83,9 +83,11 @@ const balancedDescriptions: Readonly<Record<string, string>> = {
 export function FeaturesDirectory({ item }: { item: WebsitePage }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("All");
-  const [story, setStory] = useState<{ index: number; direction?: "forward" | "backward" }>({
-    index: 0,
-  });
+  const [story, setStory] = useState<{
+    index: number;
+    direction?: "forward" | "backward";
+    awaitingClick?: boolean;
+  }>({ index: 0 });
   const chapter = featureStories[story.index] ?? featureStories[0];
   const storyTabs = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -95,20 +97,29 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
     x: number;
     y: number;
   } | null>(null);
-  const lastTouch = useRef<{ target: HTMLButtonElement; time: number } | null>(null);
+  const handledTouch = useRef<HTMLButtonElement | null>(null);
 
-  const selectChapter = (index: number) => {
+  const selectChapter = (index: number, awaitingClick = false) => {
     setStory((current) => {
       if (index < 0 || index >= featureStories.length || index === current.index) return current;
-      return { index, direction: index > current.index ? "forward" : "backward" };
+      return { index, direction: index > current.index ? "forward" : "backward", awaitingClick };
     });
   };
 
   // A horizontal touch gesture can suppress the following synthesized click.
   // Activate an unmoved touch press directly, without duplicating native clicks.
-  const arrowEvents = (delta: number) => ({
+  const arrowEvents = (delta: number, disabled: boolean) => ({
+    // Setting HTML disabled during pointerup swallows Chrome's following click.
+    // Keep the same button available to that event, but block further activation.
+    "aria-disabled": disabled,
+    disabled: disabled && !story.awaitingClick,
+    tabIndex: disabled ? -1 : undefined,
     onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
-      if (event.pointerType !== "touch" || !event.isPrimary) return;
+      if (disabled || !event.isPrimary) return;
+      // WebKit can label the compatibility click after a touch as a mouse
+      // click. A real mouse press has its own pointerdown, even on a hybrid.
+      handledTouch.current = null;
+      if (event.pointerType !== "touch") return;
       arrowPress.current = {
         target: event.currentTarget,
         id: event.pointerId,
@@ -126,22 +137,23 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
         !start ||
         start.target !== event.currentTarget ||
         start.id !== event.pointerId ||
-        event.currentTarget.disabled ||
+        disabled ||
         Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12
       )
         return;
-      lastTouch.current = { target: event.currentTarget, time: performance.now() };
-      selectChapter(story.index + delta);
+      handledTouch.current = event.currentTarget;
+      selectChapter(story.index + delta, true);
     },
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
-      const touch = lastTouch.current;
-      if (
-        event.detail !== 0 &&
-        touch?.target === event.currentTarget &&
-        performance.now() - touch.time < 500 &&
-        (!("pointerType" in event.nativeEvent) || event.nativeEvent.pointerType === "touch")
-      )
+      const duplicate = event.detail !== 0 && handledTouch.current === event.currentTarget;
+      handledTouch.current = null;
+      if (duplicate || disabled) {
+        // Firefox can deliver both events before the pointerup render commits.
+        setStory((current) =>
+          current.awaitingClick ? { ...current, awaitingClick: false } : current,
+        );
         return;
+      }
       selectChapter(story.index + delta);
     },
   });
@@ -229,23 +241,28 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
         </section>
         <section className="about-statement" aria-labelledby="features-statement">
           <div className="about-statement-copy">
-            <div aria-live="polite" aria-atomic="true">
-              <div
-                key={story.index}
-                className="feature-story-content"
-                data-direction={story.direction}
-              >
-                <h2 id="features-statement">{chapter.title}</h2>
-                <p>{chapter.description}</p>
-              </div>
+            <div className="feature-story-stage" aria-live="polite" aria-atomic="true">
+              {featureStories.map((entry, index) => {
+                const active = index === story.index;
+                return (
+                  <div
+                    key={entry.label}
+                    className={active ? "feature-story-content" : undefined}
+                    data-direction={active ? story.direction : undefined}
+                    aria-hidden={active ? undefined : true}
+                  >
+                    <h2 id={active ? "features-statement" : undefined}>{entry.title}</h2>
+                    <p>{entry.description}</p>
+                  </div>
+                );
+              })}
             </div>
             <div className="feature-story-nav" role="group" aria-label="Story navigation">
               <button
                 type="button"
                 className="feature-story-arrow"
                 aria-label="Previous chapter"
-                disabled={story.index === 0}
-                {...arrowEvents(-1)}
+                {...arrowEvents(-1, story.index === 0)}
               >
                 <ChevronLeft aria-hidden="true" size={18} />
               </button>
@@ -271,8 +288,7 @@ export function FeaturesDirectory({ item }: { item: WebsitePage }) {
                 type="button"
                 className="feature-story-arrow"
                 aria-label="Next chapter"
-                disabled={story.index === featureStories.length - 1}
-                {...arrowEvents(1)}
+                {...arrowEvents(1, story.index === featureStories.length - 1)}
               >
                 <ChevronRight aria-hidden="true" size={18} />
               </button>

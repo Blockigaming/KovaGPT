@@ -1,3 +1,4 @@
+import { attachOverviewAudio } from "./overview-audio";
 import { useEffect, useRef, useState } from "react";
 import { NovaLogo } from "@/components/NovaLogo";
 import { ResponseContentBox } from "@/components/ResponseMarkdown";
@@ -166,9 +167,13 @@ export function OverviewReplay({ selected, motion }: { selected: number; motion:
   const example = overviewExamples[selected];
   const [playing, setPlaying] = useState(false);
   const [replayVersion, setReplayVersion] = useState(0);
+  const [instantReplays, setInstantReplays] = useState(0);
+  const [responseHeight, setResponseHeight] = useState(0);
   const [count, setCount] = useState(example.body.length);
   const text = example.body;
   const replayRoot = useRef<HTMLDivElement>(null);
+  const response = useRef<HTMLDivElement>(null);
+  const replayButton = useRef<HTMLButtonElement>(null);
   const didPlay = useRef(false);
   // Each selected example unfolds once when it becomes visible. Replay is
   // local authored content, never a simulated live provider request.
@@ -183,6 +188,7 @@ export function OverviewReplay({ selected, motion }: { selected: number; motion:
         didPlay.current = true;
         observer.disconnect();
         if (element.contains(document.activeElement)) return;
+        setResponseHeight(response.current?.getBoundingClientRect().height ?? 0);
         setCount(0);
         setPlaying(true);
       },
@@ -209,7 +215,9 @@ export function OverviewReplay({ selected, motion }: { selected: number; motion:
     const start = performance.now();
     let frame = 0;
     function advance(now: number) {
-      const progress = Math.min(1, (now - start) / 1650);
+      // A frame timestamp can predate this effect. A negative slice end
+      // flashes almost the entire answer before the first real character.
+      const progress = Math.max(0, Math.min(1, (now - start) / 1650));
       setCount(Math.floor(text.length * progress));
       if (progress === 1) setPlaying(false);
       else frame = requestAnimationFrame(advance);
@@ -229,32 +237,54 @@ export function OverviewReplay({ selected, motion }: { selected: number; motion:
           <span>KovaGPT</span>
         </div>
         <h3>{example.title}</h3>
-        {playing && count === 0 ? <ChatLoadingIndicator label="Replaying example" /> : null}
-        {playing ? (
-          <p className="overview-replay-text" aria-hidden="true">
-            {text.slice(0, count)}
-          </p>
-        ) : (
-          <ResponseContentBox
-            text={text}
-            label={example.label === "Write" ? "Draft" : "Example response"}
-          >
-            <p className="overview-replay-text">{text}</p>
-          </ResponseContentBox>
-        )}
+        {/* Reserve the full response so Finish stays under the pointer throughout playback. */}
+        <div
+          ref={response}
+          style={{ minWidth: 0, minHeight: playing ? responseHeight : undefined }}
+        >
+          {playing && count === 0 ? <ChatLoadingIndicator label="Replaying example" /> : null}
+          {playing ? (
+            <p className="overview-replay-text" aria-hidden="true">
+              {text.slice(0, count)}
+            </p>
+          ) : (
+            <ResponseContentBox
+              text={text}
+              label={example.label === "Write" ? "Draft" : "Example response"}
+            >
+              <p className="overview-replay-text">{text}</p>
+            </ResponseContentBox>
+          )}
+        </div>
         <div className="overview-replay-footer">
-          <small>Authored sample · no live AI request</small>
+          <small>
+            Authored sample · no live AI request
+            <span role="status" aria-atomic="true">
+              {instantReplays > 0 && (
+                <>
+                  {instantReplays === 1
+                    ? " Example replayed."
+                    : ` Example replayed ${instantReplays} times.`}
+                  <span className="sr-only"> {text}</span>
+                </>
+              )}
+            </span>
+          </small>
           <div className="overview-replay-actions">
             <Button
+              ref={replayButton}
               type="button"
               variant="ghost"
               onClick={() => {
                 didPlay.current = true;
                 if (motion && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                  setInstantReplays(0);
+                  setResponseHeight(response.current?.getBoundingClientRect().height ?? 0);
                   setCount(0);
                   setReplayVersion((version) => version + 1);
                   setPlaying(true);
                 } else {
+                  setInstantReplays((times) => times + 1);
                   setCount(text.length);
                   setPlaying(false);
                 }
@@ -267,6 +297,7 @@ export function OverviewReplay({ selected, motion }: { selected: number; motion:
                 type="button"
                 variant="ghost"
                 onClick={() => {
+                  replayButton.current?.focus({ preventScroll: true });
                   setPlaying(false);
                   setCount(text.length);
                 }}
@@ -405,6 +436,7 @@ export function OverviewProductDemo({ product }: { product: string }) {
             </div>
           </div>
           <audio
+            ref={attachOverviewAudio}
             controls
             preload="none"
             src="/voice-acks/jessica/think.mp3"

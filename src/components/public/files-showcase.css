@@ -319,3 +319,12 @@
     transition: none;
   }
 }
+
+@media (forced-colors: active) {
+  /* File types are text labels even when the colored tiles disappear. */
+  [data-public-shell] .public-files-showcase .files-format-name {
+    color: CanvasText !important;
+    background: Canvas !important;
+    border: 1px solid CanvasText;
+  }
+}

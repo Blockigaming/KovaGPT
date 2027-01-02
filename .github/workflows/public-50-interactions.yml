@@ -1,0 +1,248 @@
+name: Public 001-050 interaction matrix
+on:
+  workflow_call:
+    inputs:
+      edge:
+        type: boolean
+        default: false
+      chrome:
+        type: boolean
+        default: false
+      mode:
+        required: true
+        type: string
+      targets:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  part1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        part: [1]
+        target: ${{ fromJSON(inputs.targets) }}
+        text: [100, 125, 150, 200]
+    env:
+      KOVA_FULL_EDGE: ${{ inputs.edge }}
+      KOVA_FULL_CHROME: ${{ inputs.chrome }}
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MODE: ${{ inputs.mode }}
+      TARGET: ${{ matrix.target }}
+      TEXT_SIZE: ${{ matrix.text }}
+    steps: &runShard
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: public-preview-${{ env.KOVA_BUILD_SHA }}
+      - name: Install branded Google Chrome
+        if: inputs.chrome
+        run: |
+          npx playwright install chrome
+          google-chrome --version | grep '^Google Chrome '
+      - name: Install Microsoft Edge
+        if: inputs.edge
+        run: |
+          npx playwright install msedge
+          microsoft-edge --version | grep '^Microsoft Edge '
+      - name: Exercise every page, register entry and fixture
+        shell: bash
+        timeout-minutes: 310
+        run: |
+          set -euo pipefail
+          tar -xzf preview.tgz
+          test "$(cat preview.sha)" = "$KOVA_BUILD_SHA"
+          npm install --prefix "$RUNNER_TEMP/contrast" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          export KOVA_AXE_PATH="$RUNNER_TEMP/contrast/node_modules/axe-core/axe.min.js"
+          PLAYWRIGHT_JSON_OUTPUT_NAME=control-results.json npx playwright test --config playwright.public-controls.config.mjs --reporter=line,json --shard="${{ matrix.part }}/4"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: shard-${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}${{ env.MODE }}-${{ matrix.target }}-${{ matrix.text }}-${{ matrix.part }}
+          path: |
+            control-results.json
+            public-interactions
+            test-results/**/*.png
+          if-no-files-found: error
+          overwrite: true
+          # The join waits on every target and text size of all four matrices.
+          # Keep early shards for the same period as the derived receipts.
+          retention-days: 45
+  part2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        part: [2]
+        target: ${{ fromJSON(inputs.targets) }}
+        text: [100, 125, 150, 200]
+    env:
+      KOVA_FULL_EDGE: ${{ inputs.edge }}
+      KOVA_FULL_CHROME: ${{ inputs.chrome }}
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MODE: ${{ inputs.mode }}
+      TARGET: ${{ matrix.target }}
+      TEXT_SIZE: ${{ matrix.text }}
+    steps: *runShard
+  part3:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        part: [3]
+        target: ${{ fromJSON(inputs.targets) }}
+        text: [100, 125, 150, 200]
+    env:
+      KOVA_FULL_EDGE: ${{ inputs.edge }}
+      KOVA_FULL_CHROME: ${{ inputs.chrome }}
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MODE: ${{ inputs.mode }}
+      TARGET: ${{ matrix.target }}
+      TEXT_SIZE: ${{ matrix.text }}
+    steps: *runShard
+  part4:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        part: [4]
+        target: ${{ fromJSON(inputs.targets) }}
+        text: [100, 125, 150, 200]
+    env:
+      KOVA_FULL_EDGE: ${{ inputs.edge }}
+      KOVA_FULL_CHROME: ${{ inputs.chrome }}
+      HOME: /root
+      KOVA_BROWSER_PREVIEW: node
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MODE: ${{ inputs.mode }}
+      TARGET: ${{ matrix.target }}
+      TEXT_SIZE: ${{ matrix.text }}
+    steps: *runShard
+  interactive:
+    needs: [part1, part2, part3, part4]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        target: ${{ fromJSON(inputs.targets) }}
+    env:
+      KOVA_FULL_EDGE: ${{ inputs.edge }}
+      KOVA_FULL_CHROME: ${{ inputs.chrome }}
+      KOVA_BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MODE: ${{ inputs.mode }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.KOVA_BUILD_SHA }}
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            docs/public-destination-review.md
+            scripts/public-qa
+            src/lib/public-website-footer.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: shard-${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}${{ env.MODE }}-${{ matrix.target }}-*
+          path: parts
+          merge-multiple: false
+      - name: Join four independent reports for each of the four text sizes
+        run: node scripts/public-qa/join-shards.mjs
+      - name: Require the original complete receipt for each text size
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          failed=0
+          for size in 100 125 150 200; do
+            (
+              cd "joined/$size" &&
+              ln -s "$GITHUB_WORKSPACE/docs" docs &&
+              TEXT_SIZE="$size" node "$GITHUB_WORKSPACE/scripts/public-qa/coverage.mjs" collect
+            ) || failed=1
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}controls-${{ env.MODE }}-${{ matrix.target }}-100
+          path: joined/100/receipt.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 45
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}controls-${{ env.MODE }}-${{ matrix.target }}-125
+          path: joined/125/receipt.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 45
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}controls-${{ env.MODE }}-${{ matrix.target }}-150
+          path: joined/150/receipt.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 45
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}controls-${{ env.MODE }}-${{ matrix.target }}-200
+          path: joined/200/receipt.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 45
+      - name: Retain all four sizes and raw evidence, including interrupted replays
+        if: ${{ !cancelled() }}
+        run: tar -czf details.tgz --exclude='joined/*/docs' parts joined
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ inputs.edge && 'edge-' || inputs.chrome && 'chrome-' || '' }}details-${{ env.MODE }}-${{ matrix.target }}
+          path: details.tgz
+          compression-level: 0
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7

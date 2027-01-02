@@ -367,7 +367,11 @@ export function ProductOverview() {
                   <h2>Explore even more.</h2>
                   <p>Scroll to explore, swipe sideways or choose a chapter.</p>
                 </div>
-                <div className="public-gallery-controls" aria-label="Product gallery controls">
+                <div
+                  className="public-gallery-controls"
+                  role="group"
+                  aria-label="Product gallery controls"
+                >
                   <span className="public-gallery-counter" aria-live="polite">
                     {chapter + 1} / {galleryProducts.length}
                   </span>
@@ -389,7 +393,11 @@ export function ProductOverview() {
                   </button>
                 </div>
               </div>
-              <div className="public-gallery-chapters" aria-label="Choose a product chapter">
+              <div
+                className="public-gallery-chapters"
+                role="group"
+                aria-label="Choose a product chapter"
+              >
                 {galleryProducts.map((product, index) => (
                   <button
                     key={product.visual}

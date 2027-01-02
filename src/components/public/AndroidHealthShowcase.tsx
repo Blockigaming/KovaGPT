@@ -269,6 +269,7 @@ export function AndroidHealthShowcase() {
           </div>
           <div
             className="android-health-connect-connection-example"
+            role="group"
             aria-label="Android Health Connect scenarios"
           >
             <div

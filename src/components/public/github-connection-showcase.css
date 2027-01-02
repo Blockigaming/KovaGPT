@@ -297,3 +297,25 @@
     padding-inline: min(8px, 1.6vw);
   }
 }
+
+@media (forced-colors: active) {
+  /* The system can replace the dark editor surface with a light canvas.
+     Preserve the visible +/- prefixes and status icons in either palette. */
+  [data-public-shell] .gh-window {
+    background: Canvas;
+    color: CanvasText;
+    outline: 1px solid CanvasText;
+  }
+
+  [data-public-shell] .gh-window :is(.gh-row, .gh-source, code, span) {
+    color: CanvasText !important;
+  }
+
+  [data-public-shell] .gh-window :is(.gh-file, .gh-add, .gh-del) {
+    background: Canvas;
+  }
+
+  [data-public-shell] .gh-window .gh-key {
+    font-weight: 700;
+  }
+}

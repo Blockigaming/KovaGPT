@@ -380,7 +380,7 @@ export function HelpSupportForm({ compact = false }: { compact?: boolean } = {})
             </Label>
             <Textarea
               id="support-message"
-              className="mt-2 min-h-40 resize-y"
+              className="mt-2 min-h-40 resize-y placeholder:text-foreground placeholder:opacity-100"
               maxLength={4000}
               value={message}
               onBlur={() => updateDraft({ touched: true })}
@@ -421,6 +421,11 @@ export function HelpSupportForm({ compact = false }: { compact?: boolean } = {})
             </p>
             <Button
               type="submit"
+              // Blur inserts validation messages above Send. Keep the target still
+              // until the click submits and focuses the first invalid field.
+              onMouseDown={(event) => {
+                if (invalid && event.button === 0) event.preventDefault();
+              }}
               className="h-12 w-full shrink-0 px-6 sm:w-auto"
               disabled={status === "sending" || status === "uncertain"}
             >

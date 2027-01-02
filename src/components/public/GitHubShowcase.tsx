@@ -287,7 +287,7 @@ export function GitHubShowcase() {
               Connection help
             </PublicAction>
           </div>
-          <div className="github-connection-example" aria-label="GitHub scenarios">
+          <div className="github-connection-example" role="group" aria-label="GitHub scenarios">
             <div className="github-connection-options" role="group" aria-label="GitHub activity">
               {styles.map((label) => (
                 <button

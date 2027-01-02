@@ -95,7 +95,9 @@ for (const theme of ["dark", "light"] as const) {
       for (const visit of ["first interactive load", "reload"]) {
         let release!: () => void;
         const account = new Promise<void>((resolve) => (release = resolve));
+        let accountRequested = false;
         const holdAccount = async (route: Route) => {
+          accountRequested = true;
           await account;
           await route.fallback();
         };
@@ -107,6 +109,7 @@ for (const theme of ["dark", "light"] as const) {
           if (visit === "reload") await page.reload({ waitUntil: "commit" });
           else await page.goto("/", { waitUntil: "commit" });
           await waitForKovaHydration(page);
+          await expect.poll(() => accountRequested).toBe(true);
           await expect(entryDialog).toHaveAttribute("open", "");
           await expect(input).toHaveCount(0);
           await expect(pending).toHaveCount(1);

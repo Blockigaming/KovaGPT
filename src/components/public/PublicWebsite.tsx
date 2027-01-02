@@ -1,6 +1,6 @@
 import "./public-website.css";
 import { Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { NovaLogo } from "@/components/NovaLogo";
 import { AuthDialog } from "@/components/auth/AuthDialog";
 import { PublicFooter } from "@/components/PublicFooter";
@@ -104,6 +104,17 @@ export function PublicWebsiteHome({
   pending?: boolean;
 }) {
   const [open, setOpen] = useState(true);
+  useEffect(() => {
+    // A skip link activated during startup targets the temporary loading main.
+    // Restore its destination on mount unless the user already moved focus.
+    if (
+      window.location.pathname === "/" &&
+      window.location.hash === "#main-content" &&
+      document.activeElement === document.body
+    ) {
+      document.getElementById("main-content")?.focus();
+    }
+  }, []);
   return (
     <PublicWebsiteLayout>
       <main id="main-content" tabIndex={-1} aria-busy={pending || undefined}>
@@ -118,15 +129,16 @@ export function PublicWebsiteHome({
             </p>
           </div>
           <figure className="public-classroom">
-            <img
-              src="/images/classroom-hero-restored.webp"
-              srcSet="/images/classroom-hero-restored-768.webp 768w, /images/classroom-hero-restored.webp 1485w"
-              sizes="(min-width: 1600px) 640px, (min-width: 1024px) 46vw, (min-width: 520px) 448px, calc(100vw - 48px)"
-              width={1485}
-              height={1059}
-              fetchPriority="high"
-              alt="Students in a classroom, with a student in an orange sweater raising her hand."
-            />
+            {/* Safari can retain a smaller candidate across zoom changes. */}
+            <picture>
+              <img
+                src="/images/classroom-hero-restored.webp"
+                width={1485}
+                height={1059}
+                fetchPriority="high"
+                alt="Students in a classroom, with a student in an orange sweater raising her hand."
+              />
+            </picture>
           </figure>
         </section>
         <PublicPlans />
