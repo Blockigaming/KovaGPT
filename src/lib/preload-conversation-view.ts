@@ -40,6 +40,14 @@ export const [ActiveChatTranscript, preloadActiveChatTranscript] = preloadableLa
   })),
 );
 
+// This wrapper renders inside the same Suspense boundary as the transcript.
+// A separate React.lazy import would suspend even for a cached module.
+export const [ContextTurn, preloadContextTurn] = preloadableLazy(() =>
+  import("@/components/workspace/ConversationTools").then((module) => ({
+    default: module.ContextTurn,
+  })),
+);
+
 // Opening a long chat should not wait for code to download. These chunks are
 // fetched once, in the background, so the first message is ready immediately.
 // A failed warm-up (offline, interrupted request) is harmless: the chunk simply
@@ -50,7 +58,11 @@ export function preloadConversationView() {
   if (started || typeof window === "undefined") return;
   started = true;
   const warm = () => {
-    for (const load of [preloadActiveChatTranscript, () => import("@/components/ChatMessage")])
+    for (const load of [
+      preloadActiveChatTranscript,
+      preloadContextTurn,
+      () => import("@/components/ChatMessage"),
+    ])
       load().catch(() => {
         // Allow a later attempt if the network came back.
         started = false;

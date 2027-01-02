@@ -9,7 +9,7 @@ import {
   type FreshChatContext,
 } from "@/lib/fresh-chat-handoff.mjs";
 import type { ComponentType, CSSProperties } from "react";
-import { ActiveChatTranscript } from "@/lib/preload-conversation-view";
+import { ActiveChatTranscript, ContextTurn } from "@/lib/preload-conversation-view";
 import { announceBackgroundChatReply } from "@/lib/chat-reply-activity";
 import {
   resolveConsumerModelChoice,
@@ -106,7 +106,6 @@ function named<K extends string, M extends Record<K, ComponentType<any>>>(
 }
 
 const Canvas = named(() => import("@/components/workspace/ConversationTools"), "Canvas");
-const ContextTurn = named(() => import("@/components/workspace/ConversationTools"), "ContextTurn");
 const FreeOfferButton = named(() => import("@/components/FreeOfferButton"), "FreeOfferButton");
 const ConversationHeaderActions = named(
   () => import("@/components/ConversationHeaderActions"),
