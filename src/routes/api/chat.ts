@@ -3450,6 +3450,7 @@ export const Route = createFileRoute("/api/chat")({
                 : null;
             let usageBuffer = "";
             let usageFinalized = false;
+            let usageConfirmed = false;
             const finalizeUsage = async (
               status:
                 | "completed"
@@ -3497,6 +3498,7 @@ export const Route = createFileRoute("/api/chat")({
                   toolCalls: activityEvents.length,
                   error,
                 });
+                usageConfirmed = true;
               } catch {
                 logSafeFailure("error", "[chat] usage finalization failed", logContext, {
                   status: 503,
@@ -3596,6 +3598,19 @@ export const Route = createFileRoute("/api/chat")({
                     await finalizeUsage(request.signal.aborted ? "aborted" : "completed");
                   } finally {
                     clearTimeout(accountingKeepalive);
+                  }
+                  // Desktop executes plans only after reading the entire stream. A failed
+                  // settlement must invalidate any plan already present in content deltas.
+                  if (computerUse && !usageConfirmed && !request.signal.aborted) {
+                    controller.enqueue(
+                      enc.encode(
+                        sseEvent({
+                          kind: "error",
+                          code: "accounting_finalize_failed",
+                          error: "Usage could not be confirmed. No desktop actions were taken.",
+                        }),
+                      ),
+                    );
                   }
                   if (!request.signal.aborted) controller.enqueue(enc.encode(sseDone()));
                 } catch (error) {

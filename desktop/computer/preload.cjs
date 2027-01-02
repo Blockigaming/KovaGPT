@@ -132,8 +132,7 @@ function mountComputer(ipc) {
     label.append(control);
     return label;
   }
-  async function settings(host) {
-    const box = card(host);
+  async function settings(box) {
     box.className = "settings";
     const { rules, prefs } = await invoke("load");
     let mode = prefs.mode,
@@ -363,11 +362,13 @@ function mountComputer(ipc) {
     for (const host of document.querySelectorAll(selector)) {
       if (mounted.has(host) || !host.isConnected) continue;
       mounted.add(host);
-      if (host.hasAttribute("data-kova-computer-settings"))
-        void settings(host).catch(() => {
-          host.textContent = "Computer Use settings are unavailable.";
+      if (host.hasAttribute("data-kova-computer-settings")) {
+        const box = card(host);
+        void settings(box).catch(() => {
+          box.setAttribute("role", "status");
+          box.textContent = "Computer Use settings are unavailable.";
         });
-      else if (!live) task(host);
+      } else if (!live) task(host);
     }
   };
   document.documentElement.dataset.kovaComputer = "desktop";

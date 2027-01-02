@@ -41,7 +41,10 @@ for (const engine of selected) {
                 ipcRenderer: {
                   on: (_, fn) => (window.step = fn),
                   invoke: async (_, op, data) => {
-                    if (op === "load") return { prefs, rules: labels };
+                    if (op === "load") {
+                      if (window.settingsUnavailable) throw Error("Unavailable");
+                      return { prefs, rules: labels };
+                    }
                     if (op === "save") return data;
                     if (op === "list") return ["Example"];
                     if (op === "select") {
@@ -265,6 +268,14 @@ for (const engine of selected) {
                 window.result?.includes("Sign in") && window.stopped && window.selected === null,
             );
             assert.equal(await page.evaluate(() => window.calls), previousCalls);
+            // A failed load must be visible inside the shadow tree, not hidden on its host.
+            await settings.evaluate((host) => {
+              window.settingsUnavailable = true;
+              host.replaceWith(host.cloneNode(false));
+            });
+            const unavailable = settings.locator('section[role="status"]');
+            await unavailable.waitFor();
+            assert.equal(await unavailable.innerText(), "Computer Use settings are unavailable.");
             console.log(engine.name(), platform, width, colorScheme, contrast, "passed");
             await page.close();
           }

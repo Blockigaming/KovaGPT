@@ -104,6 +104,13 @@ test("only complete approved responses from standard temporary chat are executab
   assert.equal(result[0].arg, "files");
   for (const response of [
     new Response(frames),
+    new Response(
+      frames.replace(
+        "data: [DONE]",
+        'data: {"kind":"error","code":"accounting_finalize_failed"}\n\ndata: [DONE]',
+      ),
+      { headers },
+    ),
     new Response(frames.replace("[DONE]", ""), { headers }),
     ...[401, 403, 429, 503].map((status) => new Response(frames, { status, headers })),
   ])
