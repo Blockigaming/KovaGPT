@@ -15,7 +15,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit && npm run test:browser",
-    "test:unit": "node --test tests/unit/*.test.mjs",
+    "test:unit": "node --test tests/unit/*.test.mjs src/lib/ai/kova-model-migration.test.mjs",
     "test:browser": "playwright test --config=playwright.browser.config.ts",
     "test:api": "node --test tests/api/*.test.mjs",
     "test:integration": "node --test tests/integration/*.test.mjs",

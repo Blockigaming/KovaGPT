@@ -454,6 +454,11 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForKovaHydration(page);
     const input = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+    await expect(page.locator("[data-kova-home-startup]")).toHaveCount(0);
+    await expect(page.locator("dialog[data-kova-entry-pending][open]")).toHaveCount(0);
+    await expect(input).toBeEditable();
+    await input.click();
+    await expect(input).toBeFocused();
     const draft = "An unsent draft that must survive rotation.\n".repeat(8);
     await input.fill(draft);
     await expect(input).toHaveValue(draft);
@@ -704,8 +709,8 @@ test("a late history notice cannot move an activity disclosure during its press"
 
 test("composer accepts the first native keyboard edit and replacement", async ({ page }) => {
   test.skip(
-    ![320, 768].includes(page.viewportSize()?.width ?? 0),
-    "Narrow phone and tablet input regression",
+    ![320, 390, 768].includes(page.viewportSize()?.width ?? 0),
+    "Phone and tablet input regression",
   );
   await fixture(page, "dark", true, false, "plus");
   await page.goto("/", { waitUntil: "domcontentloaded" });
