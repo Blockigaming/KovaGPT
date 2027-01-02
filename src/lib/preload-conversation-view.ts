@@ -56,7 +56,7 @@ export function preloadConversationView() {
         started = false;
       });
   };
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(warm, { timeout: 2500 });
-  } else window.setTimeout(warm, 800);
+  // Start at signed-in mount. Busy devices can defer idle work until after
+  // the first send, leaving the transcript suspended behind a placeholder.
+  warm();
 }

@@ -824,6 +824,7 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
   .kova-assistant[data-keyboard-open="true"] .spec400-composer-content > .spec400-composer-media {
     order: 1;
     flex: none;
+    margin-block-start: 8px;
   }
 
   .kova-assistant[data-keyboard-open="true"]

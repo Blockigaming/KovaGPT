@@ -256,6 +256,8 @@ for (const theme of ["light", "dark"] as const)
   test(
     "no internet blocks generation and preserves the draft until explicit send " + theme,
     async ({ page, context, browserName }, info) => {
+      // Allow the full persistence wait after the offline checks and screenshots.
+      test.setTimeout(90_000);
       await fixture(page, theme, true, true, "free", { accountHistory: true });
       const snapshot = (name: string) =>
         page.screenshot({ animations: "disabled", path: info.outputPath(name + ".png") });

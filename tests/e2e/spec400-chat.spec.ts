@@ -635,7 +635,12 @@ for (const surface of ["empty", "conversation"] as const) {
           cardsPerFullRow,
           gapBelowPhotos:
             (links.find((link) => link.top >= first.bottom)?.top ?? first.bottom) - first.bottom,
-          promptGap: field.getBoundingClientRect().top - stripBox.bottom,
+          // On short touch screens the keyboard layout puts the editor first.
+          promptGap: matchMedia(
+            "(640px <= width < 1024px) and (height <= 500px) and (pointer: coarse)",
+          ).matches
+            ? stripBox.top - field.getBoundingClientRect().bottom
+            : field.getBoundingClientRect().top - stripBox.bottom,
           promptStart: field.getBoundingClientRect().left - shell.left,
           rows: rows.length,
           rowsStartAtLeft: rows
