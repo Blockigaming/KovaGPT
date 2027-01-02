@@ -148,3 +148,26 @@
     width: 36px;
   }
 }
+
+.kova-track :is(button, a, input):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  .kova-track,
+  .kova-track button.kt-play {
+    border: 1px solid CanvasText;
+  }
+  .kova-track input[type="range"] {
+    appearance: auto;
+    background-image: none !important;
+  }
+  .kova-track input::-webkit-slider-thumb {
+    appearance: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt-play:hover {
+    transform: none;
+  }
+}

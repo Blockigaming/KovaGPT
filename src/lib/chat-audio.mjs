@@ -1,6 +1,60 @@
+const numbers = {
+  zero: 0,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
+};
+
+// Normalize duration tokens only. Keep the original provider prompt unchanged.
+function durationText(text) {
+  return text
+    .replace(/\s+/g, " ")
+    .replace(
+      /\b(one|two|three|four|\d+) and a half minutes?\b/gi,
+      (_, n) => String((numbers[n.toLowerCase()] ?? Number(n)) + 0.5) + " minutes",
+    )
+    .replace(/[‐‑‒–—]/g, "-")
+    .replace(/\b(\d+)m(?=\d+s\b)/gi, "$1m ")
+    .replace(
+      /\b(?:(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[ -])?([a-z]+)(?=[ -]+(?:minutes?|mins?|seconds?|secs?)\b)/gi,
+      (match, tens, word) => {
+        const n = numbers[word.toLowerCase()];
+        if (typeof n !== "number" || (tens && n > 9)) return match;
+        return String(n + (tens ? numbers[tens.toLowerCase()] : 0));
+      },
+    );
+}
+
+const duration =
+  /\b(?:(\d+):(\d{2})|(\d+(?:\.\d+)?)[ -]*(?:minutes?|mins?|m)\b(?:[\s,]+(?:and\s+)?(\d+)[ -]*(?:seconds?|secs?|s)\b)?|(\d+(?:\.\d+)?)[ -]*(?:seconds?|secs?|s)\b)/i;
+
 // Route only direct creation requests. Never interpret history or model output as a command.
 export function parseAudio(text) {
-  const q = text.trim().toLowerCase();
+  const q = text.trim().toLowerCase().replace(/\s+/g, " ");
   if (
     !/^(?:(?:can|could|would) you )?(?:please )?(?:make|create|generate|compose|produce|record)\s/.test(
       q,
@@ -14,28 +68,52 @@ export function parseAudio(text) {
     )
   )
     return null;
+  // Text edits and requests about audio must not spend provider credits.
+  if (
+    /\b(?:describe|description|table|notes?|essay|ideas?|title|caption|review|analysis|summary|email|message|sentence|paragraph|explanation|workout|to beat|to track|keep track|it sound like|this sound like)\b/.test(
+      head,
+    )
+  )
+    return null;
   const effect =
-    /\b(?:sound effects?|sfx|sound of|sounds? like|ambient sounds?|soundscape|rain sounds?|ocean sounds?)\b/.test(
+    /\b(?:sound effects?|sfx|sound of|(?:a|the) sound like|ambient sounds?|soundscape|rain sounds?|ocean sounds?)\b/.test(
       head,
     );
   if (!effect && !/\b(?:music|song|track|instrumental|beat|soundtrack|jingle|melody)\b/.test(head))
     return null;
-  const clock = q.match(/\b(\d+):(\d{2})\b/),
-    min = q.match(/\b(\d+(?:\.\d+)?)[ -]*(?:minutes?|mins?|m)\b/),
-    sec = q.match(/\b(\d+)[ -]*(?:seconds?|secs?|s)\b/);
-  const seconds = clock
-    ? Number(clock[1]) * 60 + Number(clock[2])
-    : min || sec
-      ? Math.round(Number(min?.[1] ?? 0) * 60 + Number(sec?.[1] ?? 0))
-      : effect
-        ? 30
-        : 90;
-  if (effect && ![10, 20, 30].includes(seconds))
-    return { error: "Choose a sound effect length of 10, 20, or 30 seconds." };
-  if (!effect && (seconds < 90 || seconds > 300 || (clock && Number(clock[2]) >= 60)))
-    return { error: "Choose a music length between 1:30 and 5:00." };
   if (text.length > 500)
     return { error: "Please shorten the audio description to 500 characters." };
+  const normalized = durationText(q);
+  const match = normalized.match(duration);
+  // A timed fade or intro describes a section, not a second requested length.
+  const rest = match ? normalized.slice(match.index + match[0].length) : "";
+  const extra = rest.match(duration);
+  if (
+    (extra &&
+      !/^[ -]+(?:fade|crossfade|intro|outro|transition)\b/.test(
+        rest.slice(extra.index + extra[0].length),
+      )) ||
+    /\b(?:\d+[- ]*(?:h|hrs?)|hours?|hundred|thousand)\b|\d+\s*(?:-|to|or)\s*\d+\s*(?:s|m|seconds?|minutes?)\b|\d+:\d+:\d+/.test(
+      normalized,
+    )
+  )
+    return {
+      error: effect
+        ? "Choose one length of 10, 20, or 30 seconds."
+        : "Choose one music length between 1:30 and 5:00.",
+    };
+  const seconds = match
+    ? Number(match[1] ?? match[3] ?? 0) * 60 + Number(match[2] ?? match[4] ?? match[5] ?? 0)
+    : effect
+      ? 30
+      : 90;
+  if (effect && ![10, 20, 30].includes(seconds))
+    return { error: "Choose a sound effect length of 10, 20, or 30 seconds." };
+  if (
+    !effect &&
+    (seconds < 90 || seconds > 300 || !Number.isInteger(seconds) || Number(match?.[2]) >= 60)
+  )
+    return { error: "Choose a music length between 1:30 and 5:00." };
   return { kind: effect ? "effect" : "music", seconds, prompt: text };
 }
 
@@ -45,21 +123,24 @@ export function audioReply({ kind, seconds, prompt }) {
     ? seconds + "-second"
     : Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
   // Use the brief, not a claim about listening to the finished recording.
-  const brief = prompt
+  const brief = durationText(prompt)
     .trim()
     .replace(
       /^(?:(?:can|could|would) you )?(?:please )?(?:make|create|generate|compose|produce|record)\s+(?:me\s+)?(?:an?\s+)?/i,
       "",
     )
-    .replace(/\b(?:\d+:\d{2}|\d+(?:\.\d+)?[ -]*(?:minutes?|mins?|m|seconds?|secs?|s))\b/gi, "")
+    .replace(duration, "")
+    .replace(/[,;]\s*(?:include|add|give|write)\b.*$/i, "")
     .replace(/\s+/g, " ")
     .trim()
     .replace(
       /^(?:sound effects?|sfx|sound of|soundscape|instrumental|music|track)\b\s*(?:of |with |for |about )?/i,
       "",
     )
-    .replace(/\s+instrumental$/i, "")
-    .replace(/[.!?,; ]+$/g, "")
+    .replace(/\s+instrumental(?=\s+with\b|[.!?,; ]*$)/i, "")
+    .replace(/^[,:; -]+|[.!?,; ]+$/g, "")
+    .replace(/(?:^|\s)(?:for|lasting|that is|that lasts|of|with)(?:\s+long)?$/i, "")
+    .replace(/^(?:song|beat|jingle|soundtrack|melody)$/i, "")
     .replace(/[\\\x60*_{}[\]()<>#|~$]/g, "\\$&");
   const subject =
     brief && !/https?:|www\.|@|:\/\//i.test(brief) && brief.length <= 125 ? " around " + brief : "";

@@ -5,13 +5,17 @@ import ts from "typescript";
 import { createHash } from "node:crypto";
 const slot = Symbol.for("kova.developer-ingress-test");
 async function fixture(options = {}) {
+  const now = Date.now();
+  const day = 86_400_000;
+  const effectiveAt = new Date(now - 2 * day).toISOString();
+  const expiresAt = new Date(now + day).toISOString();
   const version = {
     id: "11111111-1111-4111-8111-111111111111",
     status: "approved",
     approved_by: "owner",
-    approved_at: "2026-01-01",
-    effective_at: "2026-01-01",
-    expires_at: "2027-01-01",
+    approved_at: effectiveAt,
+    effective_at: effectiveAt,
+    expires_at: expiresAt,
     currency: "USD",
     public_price_configuration: {
       registryIds: [
@@ -53,8 +57,8 @@ async function fixture(options = {}) {
       unit_price: 1,
       currency: "USD",
       verification_status: "approved",
-      effective_at: "2026-01-01",
-      expires_at: "2027-01-01",
+      effective_at: effectiveAt,
+      expires_at: expiresAt,
       active: true,
     }),
   );
@@ -237,7 +241,7 @@ test("quotes bind reviewed registry rows and incorporate only the server funding
     ...f.state.registry[0],
     id: "44444444-4444-4444-8444-444444444444",
     unit_price: 999999,
-    effective_at: "2026-08-01",
+    effective_at: new Date(Date.now() - 86_400_000).toISOString(),
   });
   const unchanged = await f.module.developerQuote(f.identity, "responses", f.input);
   assert.equal(unchanged.maximumCharge, baseline.maximumCharge);
@@ -261,6 +265,27 @@ test("quotes bind reviewed registry rows and incorporate only the server funding
   );
   assert.equal(f.state.calls.length, 0);
 });
+test("an expired pricing version blocks both a new quote and an accepted request", async () => {
+  const f = await fixture();
+  const quote = await f.module.developerQuote(f.identity, "responses", f.input);
+  f.state.version.expires_at = new Date(Date.now() - 1).toISOString();
+  await assert.rejects(
+    f.module.developerQuote(f.identity, "responses", f.input),
+    /pricing_version_unapproved/,
+  );
+  await assert.rejects(
+    f.module.executeDeveloper(
+      f.identity,
+      "responses",
+      f.input,
+      "expired-version",
+      quote.quoteToken,
+    ),
+    /pricing_version_unapproved/,
+  );
+  assert.equal(f.state.calls.length, 0);
+});
+
 test("expired quotes, increased prices and retired versions require a new acceptance", async () => {
   const f = await fixture();
   const quote = await f.module.developerQuote(f.identity, "responses", f.input);

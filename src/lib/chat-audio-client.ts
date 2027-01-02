@@ -13,12 +13,15 @@ export async function renderChatAudio(
 ) {
   if ("error" in data) return data.error;
   try {
+    signal.throwIfAborted();
     const r = await authFetch("/api/audio-preview", {
       method: "POST",
       headers: { "X-Kova-Owner": owner, "Content-Type": "application/json" },
       body: JSON.stringify(data),
       signal: AbortSignal.any([signal, AbortSignal.timeout(255000)]),
     });
+    if (r.status === 410) return "This audio preview window has closed.";
+    if (r.status === 499) return "Audio generation was interrupted.";
     if (!r.ok || !r.headers.get("content-type")?.startsWith("audio/"))
       return r.status === 429
         ? "Your three audio preview takes have been used."
@@ -27,6 +30,7 @@ export async function renderChatAudio(
           : "I couldn’t generate that audio. Check your preview access or try an original description.";
     const blob = await r.blob();
     signal.throwIfAborted();
+    if (!blob.size) return "No audio was returned. Please try again.";
     clips.set(owner + ":" + id, { blob, kind: data.kind });
     return audioReply(data);
   } catch {

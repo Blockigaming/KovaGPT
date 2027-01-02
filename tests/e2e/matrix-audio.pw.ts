@@ -90,4 +90,19 @@ for (const theme of ["light", "dark"] as const)
       ["effect", 10],
     ]);
     await expect(player.last().getByRole("link", { name: "Download audio" })).toBeVisible();
+    const short = player.last();
+    const position = short.getByRole("slider");
+    await expect(position).toHaveAttribute("max", "10");
+    await expect(position).toHaveAttribute("aria-valuetext", "0:00 of 0:10");
+    // An unavailable Web Audio device must fall back on the first tap.
+    await page.evaluate(() => {
+      Object.defineProperty(window, "AudioContext", { configurable: true, value: undefined });
+    });
+    await short.getByRole("button", { name: "Play", exact: true }).click();
+    await expect(short.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+    await expect
+      .poll(() => short.locator("audio").evaluate((a: HTMLAudioElement) => a.currentTime))
+      .toBeGreaterThan(0);
+    await short.getByRole("button", { name: "Stop", exact: true }).click();
+    await expect(position).toHaveValue("0");
   });

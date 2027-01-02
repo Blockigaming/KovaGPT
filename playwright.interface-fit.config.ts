@@ -25,7 +25,7 @@ export default defineConfig({
   globalTimeout: 1_500_000,
   // Bound concurrent page creation for Firefox and WebKit workspace audits.
   // Keep every viewport, assertion, deadline and zero-retry policy intact.
-  workers: (engine === "webkit" || engine === "firefox") && scope === "workspace" ? 2 : 3,
+  workers: scope !== "workspace" ? 3 : engine === "webkit" ? 1 : engine === "firefox" ? 2 : 3,
   retries: 0,
   outputDir: `test-results/interface-fit/${scope}-${engine ?? "all"}/screenshots`,
   reporter: [

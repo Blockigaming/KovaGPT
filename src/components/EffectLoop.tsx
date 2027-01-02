@@ -63,26 +63,34 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
     node.current = null;
     set(pause ? "Resume" : "Play");
   }
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const audio = fallback.current;
+    return () => {
+      audio?.pause();
       revision.current++;
       node.current?.stop();
       void ctx.current?.close();
       ctx.current = null;
-    },
-    [],
-  );
+    };
+  }, []);
   useEffect(() => {
     if (state !== "Pause" || native) return;
     const timer = setInterval(() => move(elapsedTime()), 150);
     return () => clearInterval(timer);
   }, [state, native]);
+  async function playNative(audio: HTMLAudioElement, id: number) {
+    try {
+      await audio.play();
+    } catch {
+      if (revision.current === id) set("Retry");
+    }
+  }
   async function play(force = false) {
     document.dispatchEvent(new CustomEvent("kova-playing", { detail: fallback.current }));
     if (native) {
       const a = fallback.current!;
       if (!a.paused) a.pause();
-      else await a.play().catch(() => set("Retry"));
+      else await playNative(a, ++revision.current);
       return;
     }
     if (!force && state === "Pause") {
@@ -136,8 +144,15 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
       set("Pause");
     } catch {
       if (id === revision.current) {
-        stop();
+        // A device can support HTML audio even when Web Audio is unavailable.
+        // Keep the selected position and use this same user gesture to play.
+        const audio = fallback.current;
+        if (!audio) return;
+        node.current?.disconnect();
+        node.current = null;
         setNative(true);
+        if (offset.current) audio.currentTime = offset.current;
+        await playNative(audio, id);
       }
     }
   }
@@ -175,7 +190,12 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
         }}
         onPlay={() => set("Pause")}
         onPause={(e) => set(e.currentTarget.currentTime ? "Resume" : "Play")}
-        onEnded={() => set("Play")}
+        onEnded={(e) => {
+          if (!effect) {
+            e.currentTarget.currentTime = 0;
+            stop();
+          }
+        }}
       />
       <div className="kt-info">
         <div className="kt-art" aria-hidden="true">
@@ -213,6 +233,7 @@ export function EffectLoop({ blob, url, kind }: { blob: Blob; url: string; kind:
         <span>{clock(position)}</span>
         <input
           aria-label="Playback position"
+          aria-valuetext={clock(position) + " of " + clock(duration)}
           type="range"
           min={0}
           max={duration}
