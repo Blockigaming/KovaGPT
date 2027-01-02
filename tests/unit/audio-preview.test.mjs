@@ -1,3 +1,4 @@
+import { audioReply, parseAudio } from "../../src/lib/chat-audio.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { audioPreview } from "../../src/lib/audio-preview.server.mjs";
@@ -12,7 +13,10 @@ function run(data, overrides = {}) {
   return audioPreview(
     new Request("https://preview.invalid/api/audio-preview", {
       method: "POST",
-      headers: { origin: env.KOVA_PUBLIC_URL, "content-type": "application/json" },
+      headers: {
+        origin: env.KOVA_PUBLIC_URL,
+        "content-type": "application/json",
+      },
       body: JSON.stringify(data),
     }),
     {
@@ -24,7 +28,11 @@ function run(data, overrides = {}) {
         throw Error("unplanned");
       },
       subscription: async () =>
-        Response.json({ max_credit_limit_extension: 0, character_count: 0, character_limit: 1000 }),
+        Response.json({
+          max_credit_limit_extension: 0,
+          character_count: 0,
+          character_limit: 1000,
+        }),
       ...overrides,
     },
   );
@@ -64,7 +72,9 @@ for (const kind of ["music", "effect"])
             kind === "music" ? body.music_length_ms : body.duration_seconds,
             kind === "music" ? 180000 : 30,
           );
-          return new Response("test", { headers: { "content-type": "audio/mpeg" } });
+          return new Response("test", {
+            headers: { "content-type": "audio/mpeg" },
+          });
         },
       },
     );
@@ -94,8 +104,41 @@ test("five minutes of music fits the bounded MP3 response", async () => {
     { ...input, seconds: 300 },
     {
       send: async () =>
-        new Response(new Uint8Array(4800000), { headers: { "content-type": "audio/mpeg" } }),
+        new Response(new Uint8Array(4800000), {
+          headers: { "content-type": "audio/mpeg" },
+        }),
     },
   );
   assert.equal(r.status, 200);
+});
+
+for (const seconds of [10, 20, 30])
+  test("send requested " + seconds + " second loop to provider", async () => {
+    const request = parseAudio(
+      "Create a " + seconds + " second sound effect of gentle rain on a wooden roof.",
+    );
+    assert.equal(request.seconds, seconds);
+    assert.match(
+      audioReply(request),
+      new RegExp(seconds + "-second loop around gentle rain on a wooden roof"),
+    );
+    let sent;
+    const result = await run(request, {
+      send: async (_, options) => {
+        sent = JSON.parse(options.body);
+        return new Response("fixture", {
+          headers: { "content-type": "audio/mpeg" },
+        });
+      },
+    });
+    assert.equal(result.status, 200);
+    assert.equal(sent.duration_seconds, seconds);
+    assert.equal(sent.loop, true);
+  });
+test("effect durations and music replies", () => {
+  assert.equal(parseAudio("Generate a rain sound").seconds, 30);
+  assert.equal(parseAudio("Generate a 0:10 sound effect").seconds, 10);
+  assert.equal(parseAudio("Make a 20-second soundscape").seconds, 20);
+  assert.ok(parseAudio("Make a 15 second sound effect").error);
+  assert.match(audioReply(parseAudio("Compose a 1:30 piano instrumental")), /1:30.*piano/);
 });

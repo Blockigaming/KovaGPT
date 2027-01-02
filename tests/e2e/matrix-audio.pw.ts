@@ -34,12 +34,20 @@ for (const theme of ["light", "dark"] as const)
     await page.goto("/");
     await waitForKovaHydration(page);
     const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
-    const composer = page.getByRole("textbox", { name: "Message KovaGPT", exact: true });
+    const composer = page.getByRole("textbox", {
+      name: "Message KovaGPT",
+      exact: true,
+    });
     await composer.fill("Make a 5 minute piano instrumental");
     await click("Send message");
     await expect(page.getByLabel("Instrumental", { exact: true })).toBeVisible();
     await expect(page.getByRole("dialog", { name: "Create audio" })).toHaveCount(0);
     const track = page.locator('[data-chat-audio="music"]');
+    await expect(
+      page.getByText("I made a 5:00 instrumental around piano.", {
+        exact: false,
+      }),
+    ).toBeVisible();
     await capture("music");
     for (const name of [
       "Mute",
@@ -58,13 +66,28 @@ for (const theme of ["light", "dark"] as const)
     await composer.fill("Generate a sound effect of soft rain");
     await click("Send message");
     const player = page.locator('[data-chat-audio="effect"]');
+    await expect(
+      page.getByText("I built a 30-second loop around soft rain.", {
+        exact: false,
+      }),
+    ).toBeVisible();
     await capture("effect");
     await expect(player.locator("audio")).toHaveJSProperty("loop", true);
     for (const name of ["Play", "Pause", "Resume", "Stop", "Play", "Stop"])
       await player.getByRole("button", { name, exact: true }).click();
+    await expect(player.getByRole("link", { name: "Download audio" })).toBeVisible();
+    await composer.fill("Create a 10 second sound effect of gentle rain on a wooden roof");
+    await click("Send message");
+    await expect(
+      page.getByText("I built a 10-second loop around gentle rain on a wooden roof.", {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await expect(page.locator('[data-chat-audio="effect"]')).toHaveCount(2);
     expect(calls.map((c) => [c.kind, c.seconds])).toEqual([
       ["music", 300],
       ["effect", 30],
+      ["effect", 10],
     ]);
-    await expect(player.getByRole("link", { name: "Download audio" })).toBeVisible();
+    await expect(player.last().getByRole("link", { name: "Download audio" })).toBeVisible();
   });

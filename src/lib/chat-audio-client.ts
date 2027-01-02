@@ -1,6 +1,6 @@
 import { authFetch } from "@/lib/auth-fetch";
 
-import { parseAudio } from "@/lib/chat-audio.mjs";
+import { audioReply, parseAudio } from "@/lib/chat-audio.mjs";
 export const clips = new Map<string, { blob: Blob; kind: string }>();
 export function audioIntent(text: string) {
   return import.meta.env.VITE_KOVA_AUDIO_PREVIEW === "true" ? parseAudio(text) : null;
@@ -28,9 +28,7 @@ export async function renderChatAudio(
     const blob = await r.blob();
     signal.throwIfAborted();
     clips.set(owner + ":" + id, { blob, kind: data.kind });
-    return data.kind === "music"
-      ? "Here’s your instrumental. Download it before refreshing."
-      : "This sound loops until you pause or stop it. Download it before refreshing.";
+    return audioReply(data);
   } catch {
     return "Audio generation was interrupted.";
   }
