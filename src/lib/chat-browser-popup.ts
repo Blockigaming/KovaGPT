@@ -67,11 +67,13 @@ export function createChatBrowserPopupScope(context: BrowserContext) {
       const candidates = new Set<Page>();
       const collect = (page: Page) => candidates.add(page);
       opener.on("popup", collect);
-      const first = opener.waitForEvent("popup", { timeout: 500 }).catch(() => undefined);
       let selected: Page | undefined;
       try {
         await click();
-        await first;
+        // The listener catches synchronous popups. Start the bounded wait for a
+        // delayed Page only after Playwright finishes dispatching the click.
+        if (!candidates.size)
+          await opener.waitForEvent("popup", { timeout: 500 }).catch(() => undefined);
         for (const candidate of candidates) {
           const request = state.initial.find((initial) => {
             try {

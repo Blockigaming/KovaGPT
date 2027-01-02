@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import test from "node:test";
 import { deflateRawSync } from "node:zlib";
 import {
   createBrowserIdentityScope,
   reviewBrowserRedirect,
 } from "../../src/lib/chat-browser-identity.ts";
+import { createChatBrowserPopupScope } from "../../src/lib/chat-browser-popup.ts";
 import { matchesSamlPost, samlPostTarget } from "../../src/lib/chat-browser-saml.ts";
 import { parseCloudBrowserControl } from "../../src/lib/cloud-browser-control.ts";
 
@@ -244,4 +246,56 @@ test("device handoff approval is private to one top-level provider page and expi
   function expectNoReview() {
     assert.equal(scope.deviceReviewId(page, provider), undefined);
   }
+});
+
+test("a slow owner click can still review the held popup when Chromium publishes its page", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const context = new EventEmitter();
+  const scope = createChatBrowserPopupScope(context);
+  const opener = new EventEmitter();
+  opener.waitForEvent = (name, { timeout }) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("popup timeout")), timeout);
+      opener.once(name, (page) => {
+        clearTimeout(timer);
+        resolve(page);
+      });
+    });
+  const frame = {};
+  const popup = {
+    opener: async () => opener,
+    mainFrame: () => frame,
+    isClosed: () => false,
+    close: t.mock.fn(async () => {}),
+  };
+  context.pages = () => [opener, popup];
+  const request = {
+    isNavigationRequest: () => true,
+    method: () => "GET",
+    url: () => provider + "/authorize",
+    frame: () => frame,
+  };
+  const review = t.mock.fn(() => true);
+  const fulfill = t.mock.fn(async () => {});
+  const capture = scope.capture(
+    opener,
+    async () => {
+      // Actionability can take longer than the popup event budget.
+      t.mock.timers.tick(600);
+      assert.equal(await scope.holdRequest({ request: () => request, fulfill }), true);
+      assert.equal(review.mock.callCount(), 0);
+    },
+    review,
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  context.emit("page", popup);
+  opener.emit("popup", popup);
+  await capture;
+  assert.equal(fulfill.mock.callCount(), 1);
+  assert.equal(review.mock.callCount(), 1);
+  assert.equal(review.mock.calls[0].arguments[0], popup);
+  assert.equal(review.mock.calls[0].arguments[1].href, request.url());
+  assert.equal(popup.close.mock.callCount(), 0);
+  assert.equal(opener.listenerCount("popup"), 0);
+  assert.equal(await scope.holdRequest({ request: () => request, fulfill }), false);
 });
