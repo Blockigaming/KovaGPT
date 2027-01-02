@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { assertSafeRlsTarget, projectRefFromUrl } from "./rls-two-user.mjs";
 const dry = process.argv.includes("--dry-run");
 const report = {
   schemaVersion: 1,
@@ -29,6 +30,13 @@ const required = [
   "SUPABASE_PUBLISHABLE_KEY",
 ];
 for (const k of required) if (!process.env[k]) throw new Error(`Missing staging requirement: ${k}`);
+// A staging application hostname does not make its data target disposable.
+// The production backend is prohibited even when a hostname override is set.
+assertSafeRlsTarget({
+  supabaseUrl: process.env.SUPABASE_URL,
+  expectedRef: projectRefFromUrl(process.env.SUPABASE_URL),
+  execute: true,
+});
 const base = new URL(process.env.KOVA_STAGING_BASE_URL);
 if (
   base.protocol !== "https:" ||

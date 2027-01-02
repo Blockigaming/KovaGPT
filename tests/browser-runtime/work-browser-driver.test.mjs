@@ -102,6 +102,39 @@ test("popup navigation has no upstream traffic before approval and keeps its ope
   });
   assert.equal(reads.length, count);
 });
+test("a blank popup without a destination cannot become an approved page", async (t) => {
+  const reads = [];
+  const driver = await createInteractiveBrowser({
+    chromium,
+    exchange: async (request) => {
+      reads.push(request.url);
+      return {
+        status: 200,
+        headers: { "content-type": "text/html" },
+        bodyBase64: Buffer.from('<button onclick="window.open()">Open blank</button>').toString(
+          "base64",
+        ),
+      };
+    },
+  });
+  t.after(() => driver.close());
+  const page = await driver.command({
+    actor: "owner",
+    sequence: 1,
+    operation: "navigate",
+    url: origin,
+  });
+  const result = await driver.command({
+    actor: "owner",
+    sequence: 2,
+    operation: "click",
+    view: page.view,
+    target: page.nodes.find((node) => node.label === "Open blank").id,
+  });
+  assert.equal(result.handoff, undefined);
+  assert.ok(result.nodes.some((node) => node.label === "Open blank"));
+  assert.deepEqual(reads, [origin + "/"]);
+});
 test("multibyte DOM snapshots fit the actual owner transport and Work effect byte budgets", async (t) => {
   const body =
     "<html><body><p>" +

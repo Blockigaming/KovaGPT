@@ -26,3 +26,15 @@ export function imageSheetInstructions(kind) {
     cells
   );
 }
+
+export function imagePaletteInstruction(accent, secondaryAccent) {
+  const primary = typeof accent === "string" && /^#[0-9a-f]{6}$/i.test(accent) ? accent : "#3b82f6";
+  const secondary =
+    typeof secondaryAccent === "string" && /^#[0-9a-f]{6}$/i.test(secondaryAccent)
+      ? secondaryAccent
+      : "#f97316";
+  return (
+    `\n\nWhere the request leaves accent colors open, use ${primary} and ${secondary} for stylized objects, icons, illustrations, or diagrams. ` +
+    "Follow any explicit color directions and preserve the natural colors of realistic subjects."
+  );
+}

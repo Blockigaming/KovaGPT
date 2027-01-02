@@ -283,7 +283,16 @@ test("billing checkout and entitlements use exact supported plan keys", () => {
       checkout.indexOf("const session = await createMonthlyIntroCheckout("),
   );
   assert.match(checkout, /if \(!plan\) throw new Error\("Invalid priceId"\)/);
-  assert.match(checkout, /createMonthlyIntroCheckout\(\{[\s\S]*?\n\s*plan,/);
+  // Live checkout keeps the resolved plan; only the trusted staging fixture replaces its price.
+  assert.match(
+    checkout,
+    /const staging = stagingCheckoutConfiguration\(process\.env, plan\.lookupKey, userId\)/,
+  );
+  assert.match(checkout, /const environment = staging \? "sandbox" : BILLING_ENV/);
+  assert.match(
+    checkout,
+    /createMonthlyIntroCheckout\(\{[\s\S]*?\n\s*plan: staging \? \{ \.\.\.plan, livePriceId: staging\.priceId \} : plan,/,
+  );
   assert.match(policy, /lookup_keys: \[plan\.lookupKey\]/);
   assert.match(policy, /price\.id !== plan\.livePriceId/);
   assert.match(checkoutParams, /line_items: \[\{ price: input\.priceId, quantity: 1 \}\]/);

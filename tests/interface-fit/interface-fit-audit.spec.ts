@@ -220,7 +220,7 @@ if (scope === "public") {
       expect(layout.reachesLastButton).toBe(true);
       expect(layout.buttons.map((button) => button.name)).toEqual([
         "Save existing chats to my account",
-        "Retry chat sync",
+        "Sync now",
       ]);
       for (const button of layout.buttons) {
         expect(button.left).toBeGreaterThanOrEqual(layout.left);
@@ -313,6 +313,35 @@ if (scope === "public") {
   });
 
   for (const theme of ["dark", "light"] as const) {
+    test(`${theme} chat reflows with increased contrast and enlarged content`, async ({
+      page,
+    }, info) => {
+      const errors = watchErrors(page);
+      await page.emulateMedia({ colorScheme: theme, contrast: "more", reducedMotion: "reduce" });
+      await coreFixture(page, theme, "plus");
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      await waitForKovaHydration(page);
+      await expectContained(page, "/");
+      const viewport = page.viewportSize()!;
+      // Desktop zoom reduces the CSS viewport. Check the equivalent reflow
+      // sizes without treating the result as a physical-device zoom gesture.
+      if (viewport.width >= 1280 && viewport.height >= 800) {
+        for (const factor of [1.25, 1.5, 2, 4]) {
+          await page.setViewportSize({
+            width: Math.floor(viewport.width / factor),
+            height: Math.floor(viewport.height / factor),
+          });
+          await expectContained(page, "/");
+        }
+        await page.setViewportSize(viewport);
+      }
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "125%";
+      });
+      await expectContained(page, "/");
+      expect(errors).toEqual([]);
+      await page.screenshot({ path: info.outputPath(`${theme}-contrast-enlarged.png`) });
+    });
     for (const route of workspaceRoutes) {
       test(`${theme} workspace fits: ${route}`, async ({ page }, info) => {
         const errors = watchErrors(page);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { BrowserWorkspace } from "./BrowserWorkspace";
+import { BrowserDormantScreen } from "./BrowserDormantScreen";
 import { CloudBrowserTakeover } from "./CloudBrowserTakeover";
 import { fetchWithTimeoutAuthenticated } from "@/lib/auth-fetch";
 import {
@@ -23,7 +23,9 @@ export function ManualCloudBrowser({
     frame: CloudBrowserFrame;
   } | null>(null);
   const [error, setError] = useState("");
+  const [started, setStarted] = useState(false);
   useEffect(() => {
+    if (!started) return;
     const controller = new AbortController();
     const unavailable = "Cloud Browser is temporarily unavailable. Try again shortly.";
     void (async () => {
@@ -53,11 +55,10 @@ export function ManualCloudBrowser({
         if (controller.signal.aborted) return;
         const message = failure instanceof Error ? failure.message : unavailable;
         setError(message);
-        toast.error(message);
       }
     })();
     return () => controller.abort();
-  }, [ownerId, url]);
+  }, [ownerId, url, started]);
 
   if (session)
     return (
@@ -73,9 +74,27 @@ export function ManualCloudBrowser({
 
   return (
     <BrowserWorkspace title="Cloud browser" onClose={onClose}>
-      <p className="kova-cloud-browser-status" role="status">
-        {error || "Opening Cloud Browser…"}
-      </p>
+      {!started ? (
+        <BrowserDormantScreen onWake={() => setStarted(true)} />
+      ) : (
+        <div className="kova-browser-dormant">
+          <p role="status" className="text-muted-foreground">
+            {error || "Opening Cloud Browser…"}
+          </p>
+          {error && (
+            <button
+              type="button"
+              className="kova-browser-wake"
+              onClick={() => {
+                setError("");
+                setStarted(false);
+              }}
+            >
+              Try again
+            </button>
+          )}
+        </div>
+      )}
     </BrowserWorkspace>
   );
 }

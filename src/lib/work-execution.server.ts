@@ -12,6 +12,12 @@ import {
   assertWorkRunnerModel,
 } from "@/lib/work-model-policy.mjs";
 import { registeredWorkRunner, configuredWorkRunnerTransport } from "@/lib/work-runner.server";
+import { enterpriseOpenAiKey } from "@/lib/enterprise-principal.server";
+import {
+  assertEnterpriseWorkScope,
+  readEnterpriseWorkScope,
+  enterpriseWorkReasoning,
+} from "@/lib/enterprise-durable.server";
 import {
   admitWorkRun,
   parseWorkSubmission,
@@ -24,11 +30,15 @@ import {
 
 const database = (caller: AuthedCaller) => workExecutionDatabase(caller.supabaseAdmin);
 const WORK_TEXT_MODELS = [...OPENAI_TEXT_MODELS, ...KOVA_HOSTED_TEXT_MODELS];
-export async function workExecutionReadiness(caller: AuthedCaller) {
+export async function workExecutionReadiness(caller: AuthedCaller, organizationId?: string) {
   const runner = await registeredWorkRunner();
-  const tier = await getAgentEntitlement(caller);
+  const scope = organizationId
+    ? await readEnterpriseWorkScope(caller.supabaseAdmin, caller.userId, workUuid(organizationId))
+    : null;
+  const tier = scope ? "pro" : await getAgentEntitlement(caller);
   let permitted = getAiRuntimeConfig().generationEnabled;
   try {
+    if (scope) enterpriseOpenAiKey();
     await assertLockdownAllows(caller.supabaseAdmin, caller.userId, "agent");
   } catch {
     permitted = false;
@@ -38,7 +48,22 @@ export async function workExecutionReadiness(caller: AuthedCaller) {
     models: WORK_TEXT_MODELS,
     roles: activeModelConfig(),
     plan: tier,
-  });
+  }).map((item) =>
+    scope && (!item.model || !(Number(scope.entitlements.models[item.model]) > 0))
+      ? {
+          ...item,
+          available: false,
+          reason: "This model is not included in the workspace contract.",
+        }
+      : scope
+        ? {
+            ...item,
+            reasoningEfforts: item.reasoningEfforts.filter((effort) =>
+              scope.entitlements.reasoning.includes(enterpriseWorkReasoning(effort) as never),
+            ),
+          }
+        : item,
+  );
   const available = permitted && runnerReady(runner) && options.some((item) => item.available);
   return {
     available,
@@ -86,7 +111,11 @@ export async function getWorkExecution(caller: AuthedCaller, id: string): Promis
   if (!data) throw new Error("work_run_not_found");
   return data.state as WorkRun;
 }
-export async function listWorkExecutions(caller: AuthedCaller, before?: string) {
+export async function listWorkExecutions(
+  caller: AuthedCaller,
+  before?: string,
+  organizationId?: string,
+) {
   let query = database(caller)
     .from("work_execution_runs")
     .select("id,state,created_at")
@@ -94,6 +123,9 @@ export async function listWorkExecutions(caller: AuthedCaller, before?: string) 
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(21);
+  query = organizationId
+    ? query.eq("state->request->>organizationId", workUuid(organizationId))
+    : query.is("state->request->>organizationId", null);
   if (before) {
     const [at, id, extra] = before.split("|");
     if (
@@ -124,7 +156,8 @@ export function createWorkExecutionRepository(caller: AuthedCaller) {
     if (run.ownerId !== caller.userId) throw new Error("work_owner_required");
     if (await assertNotBanned(caller)) throw new Error("work_admission_denied");
     await assertLockdownAllows(caller.supabaseAdmin, caller.userId, "agent");
-    const tier = await getAgentEntitlement(caller);
+    if (run.request.organizationId) await assertEnterpriseWorkScope(caller.supabaseAdmin, run);
+    const tier = run.request.organizationId ? "pro" : await getAgentEntitlement(caller);
     if (!tier || tier !== run.plan || !getAiRuntimeConfig().generationEnabled)
       throw new Error("work_admission_denied");
     authorizeModelChoice(run);
@@ -225,7 +258,11 @@ export async function submitWorkExecution(caller: AuthedCaller, body: unknown) {
   const runner = await registeredWorkRunner();
   if (!runnerReady(runner)) throw new Error("work_runner_unavailable");
   await assertLockdownAllows(caller.supabaseAdmin, caller.userId, "agent");
-  const tier = await getAgentEntitlement(caller);
+  const enterprise = input.organizationId
+    ? await readEnterpriseWorkScope(caller.supabaseAdmin, caller.userId, input.organizationId)
+    : null;
+  const tier = enterprise ? "pro" : await getAgentEntitlement(caller);
+  if (enterprise) enterpriseOpenAiKey();
   if (tier !== "plus" && tier !== "pro") throw new Error("work_entitlement_required");
   const config = getAiRuntimeConfig();
   if (!config.generationEnabled) throw new Error("work_generation_unavailable");
@@ -238,10 +275,27 @@ export async function submitWorkExecution(caller: AuthedCaller, body: unknown) {
       plan: tier,
     }),
   );
+  if (
+    enterprise &&
+    (!(Number(enterprise.entitlements.models[decision.model]) > 0) ||
+      !enterprise.entitlements.reasoning.includes(
+        enterpriseWorkReasoning(decision.selection.reasoningEffort) as never,
+      ))
+  )
+    throw new Error("work_enterprise_model_not_entitled");
   const run = await admitWorkRun(
     input,
     {
       sessionContext,
+      ...(enterprise
+        ? {
+            enterpriseAcceleration: enterprise.entitlements.features.acceleratedExecution === true,
+            enterpriseScope: {
+              organizationId: enterprise.organizationId,
+              revision: enterprise.revision,
+            },
+          }
+        : {}),
       runId: crypto.randomUUID(),
       ownerId: caller.userId,
       accountActive: true,
@@ -324,7 +378,9 @@ export async function controlWorkExecution(caller: AuthedCaller, body: Record<st
   const previous = await getWorkExecution(caller, runId);
   if (action.type === "resume" || action.type === "approve") {
     await assertLockdownAllows(caller.supabaseAdmin, caller.userId, "agent");
-    if (!(await getAgentEntitlement(caller))) throw new Error("work_entitlement_required");
+    if (previous.request.organizationId)
+      await assertEnterpriseWorkScope(caller.supabaseAdmin, previous);
+    else if (!(await getAgentEntitlement(caller))) throw new Error("work_entitlement_required");
   }
   const currentRunner = action.type === "resume" ? await registeredWorkRunner() : null;
   if (action.type === "resume") {

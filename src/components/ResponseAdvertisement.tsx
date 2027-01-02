@@ -2,6 +2,7 @@ import { useTier } from "@/hooks/useTier";
 import { hasAdSenseConsent } from "@/lib/adsense-policy.mjs";
 import { useEffect, useRef, useState } from "react";
 import { getAdSenseConfiguration } from "@/lib/adsense.functions";
+import { useUser } from "@/components/auth/ClerkSafe";
 
 type Consent = {
   eventStatus?: string;
@@ -52,6 +53,7 @@ function loadAdScript() {
 /** A separate presentation surface: never modifies prompts, response text, or exports. */
 export function ResponseAdvertisement() {
   const { tier, status } = useTier();
+  const { user } = useUser();
   const [consented, setConsented] = useState(false);
   const [consentReady, setConsentReady] = useState(false);
   const [gdprApplies, setGdprApplies] = useState(true);
@@ -64,6 +66,7 @@ export function ResponseAdvertisement() {
     (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
   const eligible = tier === "free" && status === "ready" && !privacyBlocked;
   useEffect(() => {
+    setEnabled(false);
     if (!eligible) return;
     let active = true;
     void getAdSenseConfiguration()
@@ -74,7 +77,7 @@ export function ResponseAdvertisement() {
     return () => {
       active = false;
     };
-  }, [eligible]);
+  }, [eligible, user?.id]);
   useEffect(() => {
     if (!eligible || !enabled) return;
     const adWindow = window as AdWindow;

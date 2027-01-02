@@ -39,12 +39,22 @@ def main(manifest_path):
         images[kind] = (root / (kind + "-image")).read_text().strip()
         if not re.fullmatch(r"sha256:[a-f0-9]{64}", images[kind]):
             raise ValueError("invalid_image")
+    enterprise_verified = manifest.get("enterpriseNoTrainingVerified", False)
+    if not isinstance(enterprise_verified, bool):
+        raise ValueError("invalid_enterprise_attestation")
+    enterprise_secret = "KOVA_ENTERPRISE_OPENAI_API_KEY"
+    expected_secrets = {"KOVA_WORK_RUNNER_TOKEN", "KOVA_WORK_RUNNER_SIGNING_KEY", "KOVA_WORK_PROVIDER_KEY"}
+    if enterprise_verified:
+        expected_secrets.add(enterprise_secret)
+    if not isinstance(manifest["secrets"], dict) or set(manifest["secrets"]) != expected_secrets:
+        raise ValueError("invalid_secret_set")
     # This is the reviewed provider URL; never accept an arbitrary manifest URL.
     config = {
         "vault": manifest["vault"],
         "secrets": manifest["secrets"],
         "environment": {
             "KOVA_WORK_RUNNER_ENABLED": "true",
+            "KOVA_ENTERPRISE_OPENAI_APIS_NO_TRAINING_VERIFIED": "true" if enterprise_verified else "false",
             "KOVA_WORK_RUNNER_ORIGIN": "https://" + hostname,
             "KOVA_WORK_RUNNER_ID": runner_id,
             "KOVA_WORK_RUNNER_BUILD": build,

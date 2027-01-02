@@ -27,6 +27,7 @@ on:
       - package-lock.json
       - scripts/ci/assert-playwright-native-runtime.mjs
       - scripts/ci/install-playwright-browsers.sh
+      - scripts/ci/install-playwright-with-mirror-fallback.sh
   workflow_dispatch:
 
 permissions:

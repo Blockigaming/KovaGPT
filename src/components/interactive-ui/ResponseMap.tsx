@@ -24,10 +24,7 @@ export function ResponseMap({ block }: { block: ResponseMapBlock }) {
   const points = block.places.map(project);
   const clamped = { x: clamp(pan.x, 720, width), y: clamp(pan.y, 360, height) };
   return (
-    <section
-      aria-labelledby={id}
-      className="my-2 grid min-w-0 gap-2 rounded-2xl border-0 bg-card p-4"
-    >
+    <section aria-labelledby={id} className="my-2 grid min-w-0 gap-3">
       <h3 id={id} className="font-semibold">
         {block.title}
       </h3>

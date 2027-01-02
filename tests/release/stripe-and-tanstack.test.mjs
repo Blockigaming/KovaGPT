@@ -41,7 +41,7 @@ test("Stripe pins Dahlia and verifies Checkout and webhook safety contracts", as
   assert.doesNotMatch(paramsSource, /sessionParams\s+as\s+(?:Parameters|Stripe\.)/);
   assert.match(
     checkoutSource,
-    /returnUrl: billingReturnUrls\(process\.env\.KOVA_BILLING_RETURN_ORIGIN\)\.checkout/,
+    /returnUrl:\s*(?:staging\?\.returnUrl\s*\?\?\s*)?billingReturnUrls\(process\.env\.KOVA_BILLING_RETURN_ORIGIN\)\.checkout/,
   );
   assert.match(policySource, /returnUrl: claim\.returnUrl/);
   assert.match(paramsSource, /ui_mode: "hosted_page"/);

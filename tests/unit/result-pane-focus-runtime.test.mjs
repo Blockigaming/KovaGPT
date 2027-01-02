@@ -102,7 +102,11 @@ function fixture({ wide = false } = {}) {
     removeEventListener: document.removeEventListener,
   };
   const { sameNextPromptScope } = loadUiModule("src/lib/chat-send-next.ts", {});
-  const { restoreDialogFocus } = loadUiModule("src/lib/dialog-return-focus.ts", {}, { window });
+  const { restoreDialogFocus, scheduleUninterruptedFocus } = loadUiModule(
+    "src/lib/dialog-return-focus.ts",
+    {},
+    { window, document },
+  );
   const scope = {
     principal: "owner-a",
     conversationId: "chat-a",
@@ -116,6 +120,7 @@ function fixture({ wide = false } = {}) {
     HTMLElement: Element,
     sameNextPromptScope,
     restoreDialogFocus,
+    scheduleUninterruptedFocus,
     storagePrincipal: "owner-a",
     activeId: "chat-a",
     storageGenerationRef: { current: 3 },

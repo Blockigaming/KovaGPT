@@ -69,6 +69,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Use a fresh public registry client configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          config="$RUNNER_TEMP/kova-native-public-docker"
+          mkdir -m 700 "$config"
+          printf '%s\n' '{"auths":{"https://index.docker.io/v1/":{}}}' > "$config/config.json"
+          printf 'KOVA_SYNTHETIC_PUBLIC_DOCKER_CONFIG=%s\n' "$config" >> "$GITHUB_ENV"
       - name: Check rejection, logging and private runtime recipes without Docker
         run: |
           python3 -m unittest discover -s tests/unit -p test_synthetic_recovery_native.py -q
@@ -107,6 +116,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Use a fresh public registry client configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          config="$RUNNER_TEMP/kova-native-public-docker"
+          mkdir -m 700 "$config"
+          printf '%s\n' '{"auths":{"https://index.docker.io/v1/":{}}}' > "$config/config.json"
+          printf 'KOVA_SYNTHETIC_PUBLIC_DOCKER_CONFIG=%s\n' "$config" >> "$GITHUB_ENV"
       - name: Check native archive context, conversion and rejection contracts
         run: |
           python3 -m unittest discover -s tests/unit -p test_generic_operator_archive_native.py -q

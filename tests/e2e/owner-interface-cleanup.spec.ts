@@ -1,4 +1,9 @@
-import { confirmChatDeletionIfDrawer, revealContinueWorking, revealSidebar } from "./current-ui";
+import {
+  confirmChatDeletionIfDrawer,
+  expectTaskToolbar,
+  revealContinueWorking,
+  revealSidebar,
+} from "./current-ui";
 import { test, expect, type Page } from "@playwright/test";
 import { coreFixture } from "./core-app-fixture";
 import { functionNames } from "./actual-app-fixture";
@@ -72,6 +77,7 @@ test("Scheduled task editor is compact and consistently rounded", async ({ page 
     return route.fallback();
   });
   await visit(page, "/scheduled-tasks");
+  await expectTaskToolbar(page);
   // The inert loading toolbar has the same placeholder. Wait for the interactive
   // controls before measuring, including when eligibility resolves after hydration.
   const create = page.getByRole("button", { name: "New scheduled task", exact: true });

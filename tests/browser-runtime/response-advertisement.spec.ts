@@ -34,15 +34,21 @@ test.beforeAll(async () => {
             path: "configuration",
             namespace: "fixture",
           }));
+          builder.onResolve({ filter: /^@\/components\/auth\/ClerkSafe$/ }, () => ({
+            path: "account",
+            namespace: "fixture",
+          }));
           builder.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({
             loader: "js",
             resolveDir: process.cwd(),
             contents:
               path === "ad-loader"
                 ? `window.fixtureChunkAttempted=true;if(window.fixtureChunkFailure)throw Error('Optional ad chunk unavailable');export{ResponseAdvertisement}from${JSON.stringify(resolve("src/components/ResponseAdvertisement.tsx"))};`
-                : path === "tier"
-                  ? `export const useTier=()=>{window.fixtureRenderAttempted=true;if(window.fixtureRenderFailure)throw Error('Optional ad render failed');return {tier:window.fixtureTier||'free',status:window.fixtureStatus||'ready'}};`
-                  : `export const getAdSenseConfiguration=async()=>({enabled:window.fixtureEnabled!==false});`,
+                : path === "account"
+                  ? `export const useUser=()=>({user:null});`
+                  : path === "tier"
+                    ? `export const useTier=()=>{window.fixtureRenderAttempted=true;if(window.fixtureRenderFailure)throw Error('Optional ad render failed');return {tier:window.fixtureTier||'free',status:window.fixtureStatus||'ready'}};`
+                    : `export const getAdSenseConfiguration=async()=>({enabled:window.fixtureEnabled!==false});`,
           }));
         },
       },

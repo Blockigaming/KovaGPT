@@ -56,6 +56,40 @@ const policy = () => ({
   runtimeMs: 900000,
 });
 const fresh = () => admitWorkRun(submission(), policy(), heartbeat(), now);
+
+test("Enterprise Work scope is explicit, server-issued, and bound into every step", async () => {
+  const organizationId = "77777777-7777-4777-8777-777777777777";
+  const request = { ...submission(), organizationId };
+  await assert.rejects(
+    admitWorkRun(request, policy(), heartbeat(), now),
+    /work_enterprise_scope_invalid/,
+  );
+  await assert.rejects(
+    admitWorkRun(
+      submission(),
+      { ...policy(), enterpriseScope: { organizationId, revision: 1 } },
+      heartbeat(),
+      now,
+    ),
+    /work_enterprise_scope_invalid/,
+  );
+  const scoped = await admitWorkRun(
+    request,
+    { ...policy(), enterpriseScope: { organizationId, revision: 1 } },
+    heartbeat(),
+    now,
+  );
+  assert.equal(scoped.request.organizationId, organizationId);
+  assert.deepEqual(
+    workStepInput(scoped, ID, { id: RES, tokens: 100, outputTokens: 50, costMicros: 1000 })
+      .enterpriseScope,
+    { organizationId, revision: 1 },
+  );
+  assert.throws(
+    () => parseWorkSubmission({ ...submission(), organizationId: "personal" }),
+    /work_id_invalid/,
+  );
+});
 const owner = (run) => ({ actor: "owner", ownerId: OWNER, expectedRevision: run.revision });
 const worker = (run, at = now) => ({
   actor: "runner",
@@ -385,8 +419,9 @@ test("deadlines are terminal on recovery; pause revokes the current epoch", asyn
   assert.equal(run.status, "failed");
 });
 
-async function beginSpecialistTestStep(run) {
-  if (run.status === "queued") run = await claim(run);
+async function beginSpecialistTestStep(run, runner = heartbeat()) {
+  if (run.status === "queued")
+    run = await transitionWorkRun(run, { type: "claim" }, { ...worker(run), runner }, now);
   const id = crypto.randomUUID();
   run = await transitionWorkRun(
     run,
@@ -1319,4 +1354,70 @@ test("a lost begin-step commit response preserves its exact reservation for veri
     { ...owner(recovered), runner: heartbeat(Date.now()) },
   );
   assert.equal(resumed.status, "queued");
+});
+
+test("an attested Pro Ultra specialist wave reserves each action and synthesizes only matching results", async () => {
+  const runner = {
+    ...heartbeat(),
+    capabilities: [...WORK_RUNNER_CAPABILITIES, "parallel-specialist-subruns"],
+    modelCapabilities: [{ model: policy().model, reasoningEfforts: ["max"], maxOutputTokens: 100 }],
+  };
+  const selection = {
+    mode: "deep",
+    reasoningEffort: "max",
+    maxOutputTokens: 100,
+    service: "provider_default",
+  };
+  let run = await admitWorkRun(
+    { ...submission(), mode: selection.mode, reasoningEffort: selection.reasoningEffort },
+    { ...policy(), plan: "pro", modelSelection: selection, maxActions: 4, maxTokens: 12000 },
+    runner,
+    now,
+  );
+  const tasks = ["writing", "review"].map((role) => ({
+    id: crypto.randomUUID(),
+    role,
+    objective: `Do independent ${role} work`,
+    context: [],
+    tools: [],
+  }));
+  const coordinator = await beginSpecialistTestStep(run, runner);
+  run = await finishSpecialistTestStep(coordinator.run, coordinator.id, {
+    kind: "specialists",
+    tasks,
+  });
+  const wave = await beginSpecialistTestStep(run, runner);
+  assert.equal(wave.run.usage.actions, 3);
+  assert.deepEqual(wave.run.step.input.specialistWave, tasks);
+  assert.deepEqual(
+    wave.run.specialists.map((task) => task.status),
+    ["running", "running"],
+  );
+  assert.equal(remainingWorkPhaseInputTokens(wave.run).length, 1);
+  const directive = {
+    kind: "specialist_wave_result",
+    results: tasks.map((task) => ({
+      kind: "specialist_result",
+      id: task.id,
+      summary: task.objective,
+      evidence: [],
+    })),
+  };
+  const mismatched = await finishSpecialistTestStep(wave.run, wave.id, {
+    ...directive,
+    results: [...directive.results].reverse(),
+  });
+  assert.equal(mismatched.status, "failed");
+  assert.deepEqual(
+    mismatched.specialists.map((task) => task.status),
+    ["failed", "failed"],
+  );
+  run = await finishSpecialistTestStep(wave.run, wave.id, directive);
+  assert.deepEqual(
+    run.specialists.map((task) => task.status),
+    ["completed", "completed"],
+  );
+  const synthesis = await beginSpecialistTestStep(run, runner);
+  assert.equal(synthesis.run.step.input.phase, "synthesis");
+  assert.equal(synthesis.run.usage.actions, 4);
 });

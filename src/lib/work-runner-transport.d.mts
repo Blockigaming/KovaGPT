@@ -44,6 +44,15 @@ export type RunnerReceipt = AttemptBinding & {
         }>;
       }
     | { kind: "specialist_result"; id: string; summary: string; evidence: string[] }
+    | {
+        kind: "specialist_wave_result";
+        results: Array<{
+          kind: "specialist_result";
+          id: string;
+          summary: string;
+          evidence: string[];
+        }>;
+      }
     | { kind: "failure"; reason: string };
 };
 export type RunnerAttempt = AttemptBinding & {
@@ -74,10 +83,24 @@ export function verifyRunnerInvocation(
   raw: string,
   signature: string | null,
 ): Promise<{
-  operation: "dispatch" | "recover" | "drain" | "probe";
+  operation: "dispatch" | "recover" | "drain" | "probe" | "enterprise_feature";
   runId: string | null;
   requestId: string;
+  payload?: EnterpriseWorkFeatureInvocation;
 }>;
+export type EnterpriseWorkFeatureInvocation = AttemptBinding & {
+  phase: "admit" | "check" | "finish";
+  feature: "autonomousCoding" | "plugins" | "cloudBrowser" | "computerUse";
+  operationId?: string;
+  reservationId?: string;
+  units?: Record<string, number> | null;
+};
+export function verifyRunnerResponse(
+  configuration: RunnerConfiguration,
+  raw: string,
+  signature: string | null,
+  requestId: string,
+): Promise<unknown>;
 export function createWorkRunnerTransport(
   configuration: RunnerConfiguration,
   fetcher?: typeof fetch,

@@ -38,8 +38,8 @@ function fixture(result = { data: { duplicate: false, outcome: "applied" } }) {
   );
   return {
     calls,
-    normalize: (event, env = "live") =>
-      JSON.parse(JSON.stringify(context.normalize(event, env, correlation))),
+    normalize: (event, env = "live", sandboxPriceId) =>
+      JSON.parse(JSON.stringify(context.normalize(event, env, correlation, sandboxPriceId))),
     project: (event, env = "live") => context.project(event, env, correlation),
   };
 }
@@ -103,6 +103,26 @@ test("legitimate Plus/Pro plan changes resolve only existing immutable live Pric
     f.normalize(event("customer.subscription.updated", object)).projection.priceId,
     resolveBillingPlan("pro_monthly").livePriceId,
   );
+});
+
+test("sandbox projection requires the verified fixture Price and test-mode payload", () => {
+  const object = subscription();
+  object.items.data[0].price = {
+    id: "price_SandboxFixture",
+    lookup_key: "plus_monthly",
+    product: "prod_SandboxFixture",
+    livemode: false,
+  };
+  const sandbox = { ...event("customer.subscription.updated", object), livemode: false };
+  const f = fixture();
+  assert.equal(
+    f.normalize(sandbox, "sandbox", "price_SandboxFixture").projection.priceId,
+    "price_SandboxFixture",
+  );
+  assert.throws(() => f.normalize(sandbox, "sandbox"), /price_unqualified/);
+  assert.throws(() => f.normalize(sandbox, "sandbox", "price_Different"), /price_unqualified/);
+  object.items.data[0].price.livemode = true;
+  assert.throws(() => f.normalize(sandbox, "sandbox", "price_SandboxFixture"), /price_unqualified/);
 });
 
 test("retired Pro subscriptions preserve their exact Price without reopening it for Checkout", () => {

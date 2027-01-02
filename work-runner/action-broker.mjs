@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { withEnterpriseWorkFeatures } from "./enterprise-features.mjs";
 import {
   canonicalWorkInput,
   workInputHash,
@@ -6,7 +7,10 @@ import {
 } from "../src/lib/work-execution-protocol.mjs";
 
 /** Typed pinned API and text-browser operations; never a generic fetch proxy. */
-export function createWorkActionBroker({ operations, credentialFor }, fetcher = fetch) {
+export function createWorkActionBroker(
+  { operations, credentialFor, authorizeFeature },
+  fetcher = fetch,
+) {
   const registry = new Map();
   for (const operation of operations) {
     const url = new URL(operation.url);
@@ -85,55 +89,63 @@ export function createWorkActionBroker({ operations, credentialFor }, fetcher = 
           grant.expiresAt <= Date.now())
       )
         throw new Error("work_provider_grant_missing");
-      const result = await fetcher(operation.url, {
-        method: operation.method,
-        redirect: "error",
-        credentials: "omit",
-        signal,
-        headers: {
-          Accept: operation.response === "json" ? "application/json" : "text/plain, text/html",
-          ...(grant ? { Authorization: `Bearer ${grant.token}` } : {}),
-          ...(operation.method !== "GET" ? { "Content-Type": "application/json" } : {}),
-          "Idempotency-Key": `work-effect:${input.runId}:${approval.id}`,
-        },
-        ...(operation.method !== "GET" ? { body: canonicalWorkInput(approved.body) } : {}),
-      });
-      if (!result.ok) return { outcome: "failed", result: { status: result.status } };
-      const reader = result.body?.getReader();
-      if (!reader) throw new Error("work_effect_receipt_missing");
-      let size = 0,
-        raw = "";
-      const decoder = new TextDecoder("utf-8", { fatal: true });
-      try {
-        for (;;) {
-          const item = await reader.read();
-          if (item.done) break;
-          size += item.value.length;
-          if (size > 65536) {
-            await reader.cancel();
-            throw new Error("work_effect_response_limit");
+      return withEnterpriseWorkFeatures(
+        authorizeFeature,
+        input,
+        [{ feature: "plugins", units: { pluginCalls: 1 }, operationId: operation.id }],
+        async () => {
+          const result = await fetcher(operation.url, {
+            method: operation.method,
+            redirect: "error",
+            credentials: "omit",
+            signal,
+            headers: {
+              Accept: operation.response === "json" ? "application/json" : "text/plain, text/html",
+              ...(grant ? { Authorization: `Bearer ${grant.token}` } : {}),
+              ...(operation.method !== "GET" ? { "Content-Type": "application/json" } : {}),
+              "Idempotency-Key": `work-effect:${input.runId}:${approval.id}`,
+            },
+            ...(operation.method !== "GET" ? { body: canonicalWorkInput(approved.body) } : {}),
+          });
+          if (!result.ok) return { outcome: "failed", result: { status: result.status } };
+          const reader = result.body?.getReader();
+          if (!reader) throw new Error("work_effect_receipt_missing");
+          let size = 0,
+            raw = "";
+          const decoder = new TextDecoder("utf-8", { fatal: true });
+          try {
+            for (;;) {
+              const item = await reader.read();
+              if (item.done) break;
+              size += item.value.length;
+              if (size > 65536) {
+                await reader.cancel();
+                throw new Error("work_effect_response_limit");
+              }
+              raw += decoder.decode(item.value, { stream: true });
+            }
+            raw += decoder.decode();
+          } finally {
+            reader.releaseLock();
           }
-          raw += decoder.decode(item.value, { stream: true });
-        }
-        raw += decoder.decode();
-      } finally {
-        reader.releaseLock();
-      }
-      const sha256 = createHash("sha256").update(raw).digest("hex");
-      // Text-browser mode never executes HTML, scripts, CSS, downloads or links.
-      const text =
-        operation.response === "text"
-          ? raw.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "").replace(/<[^>]*>/g, " ")
-          : JSON.stringify(JSON.parse(raw));
-      return {
-        outcome: "completed",
-        result: {
-          url: operation.url,
-          sha256,
-          text: text.slice(0, 1500),
-          truncated: text.length > 1500,
+          const sha256 = createHash("sha256").update(raw).digest("hex");
+          // Text-browser mode never executes HTML, scripts, CSS, downloads or links.
+          const text =
+            operation.response === "text"
+              ? raw.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "").replace(/<[^>]*>/g, " ")
+              : JSON.stringify(JSON.parse(raw));
+          return {
+            outcome: "completed",
+            result: {
+              url: operation.url,
+              sha256,
+              text: text.slice(0, 1500),
+              truncated: text.length > 1500,
+            },
+          };
         },
-      };
+        signal,
+      );
     },
   };
 }

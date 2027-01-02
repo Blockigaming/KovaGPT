@@ -178,6 +178,21 @@ class SyntheticTests(unittest.TestCase):
           "GITHUB_SHA":"a"*40,"KOVA_SYNTHETIC_SOURCE_SHA":"a"*40,"GITHUB_RUN_ID":"123","GITHUB_RUN_ATTEMPT":"1",
           "RUNNER_TEMP":str(self.root),"PATH":os.environ.get("PATH","")}
 
+    def test_native_docker_uses_only_the_workflow_public_config(self):
+        config=self.root/"kova-native-public-docker";config.mkdir(mode=0o700)
+        settings=config/"config.json"
+        settings.write_text('{"auths":{"https://index.docker.io/v1/":{}}}\n')
+        env={**self.env,"DOCKER_CONFIG":"/runner/ambient-login",
+             "KOVA_SYNTHETIC_PUBLIC_DOCKER_CONFIG":str(config)}
+        clean=m.synthetic_host_env(env, m.base.clean_host_env(env))
+        self.assertEqual(clean["DOCKER_CONFIG"],str(config))
+        self.assertNotIn("KOVA_SYNTHETIC_PUBLIC_DOCKER_CONFIG",clean)
+        with self.assertRaisesRegex(m.Stopped,"synthetic_public_docker_config_unqualified"):
+            m.synthetic_host_env({**env,"KOVA_SYNTHETIC_PUBLIC_DOCKER_CONFIG":"/runner/ambient-login"}, {})
+        settings.write_text('{"credsStore":"unexpected"}')
+        with self.assertRaisesRegex(m.Stopped,"synthetic_public_docker_config_unqualified"):
+            m.synthetic_host_env(env, {})
+
     def probe(self):
         p=m.SyntheticProbe(self.env,self.root/"proof"/"receipt.json",operator_image_id="sha256:"+"1"*64)
         p.uid=1001;p.gid=1001;p.pg_uid=999;p.pg_gid=999

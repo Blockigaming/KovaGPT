@@ -48,3 +48,23 @@ export function scheduleDialogFocusReturn(
     restoreDialogFocus(target, openedUrl);
   });
 }
+
+/** Cancel a queued focus transfer if the user has already moved on. */
+export function scheduleUninterruptedFocus(transfer: () => void) {
+  const events = ["pointerdown", "keydown", "focusin"];
+  let cancelled = false;
+  const cleanup = () => {
+    cancelled = true;
+    window.cancelAnimationFrame(frame);
+    for (const event of events) document.removeEventListener(event, cleanup, true);
+    window.removeEventListener("blur", cleanup);
+  };
+  const frame = window.requestAnimationFrame(() => {
+    if (cancelled) return;
+    cleanup();
+    transfer();
+  });
+  for (const event of events) document.addEventListener(event, cleanup, true);
+  window.addEventListener("blur", cleanup);
+  return cleanup;
+}

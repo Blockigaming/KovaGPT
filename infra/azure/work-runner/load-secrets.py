@@ -46,6 +46,14 @@ def load(config, output):
         "KOVA_WORK_RUNNER_SIGNING_KEY": "runner-signing-key",
         "KOVA_WORK_PROVIDER_KEY": "provider-key",
     }
+    enterprise_key = "KOVA_ENTERPRISE_OPENAI_API_KEY"
+    attestation_key = "KOVA_ENTERPRISE_OPENAI_APIS_NO_TRAINING_VERIFIED"
+    env = config["environment"].copy()
+    attestation = env.get(attestation_key, "false")
+    if attestation not in ("true", "false"):
+        raise ValueError("invalid_enterprise_attestation")
+    if attestation == "true":
+        expected[enterprise_key] = "enterprise-provider-key"
     if set(config["secrets"]) != set(expected):
         raise ValueError("invalid_secret_set")
     for key, name in expected.items():
@@ -54,8 +62,7 @@ def load(config, output):
             config["secrets"][key],
         ):
             raise ValueError("invalid_versioned_reference")
-    env = config["environment"].copy()
-    if any(not re.fullmatch(r"KOVA_WORK_[A-Z0-9_]+", k) for k in env):
+    if any(k != attestation_key and not re.fullmatch(r"KOVA_WORK_[A-Z0-9_]+", k) for k in env):
         raise ValueError("invalid_environment_key")
     if set(env).intersection(expected):
         raise ValueError("credential_in_public_environment")
@@ -73,9 +80,11 @@ def load(config, output):
             {"Authorization": "Bearer " + token},
         )["value"]
         quote(secret)
-        if len(secret) < (64 if key != "KOVA_WORK_PROVIDER_KEY" else 16):
+        if len(secret) < (16 if key in ("KOVA_WORK_PROVIDER_KEY", enterprise_key) else 64):
             raise ValueError("invalid_secret")
         env[key] = secret
+    if enterprise_key in env and env[enterprise_key] == env["KOVA_WORK_PROVIDER_KEY"]:
+        raise ValueError("enterprise_credential_must_be_distinct")
     output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     # Never follow a pre-existing staging symlink, and publish atomically.
     temporary = output.with_suffix(".new")

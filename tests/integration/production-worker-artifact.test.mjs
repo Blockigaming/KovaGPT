@@ -93,6 +93,10 @@ test(
         "127.0.0.1",
         "--port",
         String(port),
+        // Let the OS allocate an inspector port on loopback. Wrangler's
+        // default discovery enumerates every interface, which some runners deny.
+        "--inspector-port",
+        "0",
         "--var",
         "AI_GENERATION_ENABLED:false",
         "--var",

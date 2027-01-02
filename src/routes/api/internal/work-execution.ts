@@ -8,7 +8,9 @@ import { runtimeEnv } from "@/lib/runtime-env.server";
 import { readUtf8BodyBounded } from "@/lib/endpoint-reliability.mjs";
 import { consumeApplicationRateLimit } from "@/lib/distributed-rate-limit.server";
 import { workRunnerConfiguration } from "@/lib/work-runner.server";
-import { verifyRunnerInvocation } from "@/lib/work-runner-transport.mjs";
+import { signRunnerEnvelope, verifyRunnerInvocation } from "@/lib/work-runner-transport.mjs";
+import { WORK_EXECUTION_PROTOCOL } from "@/lib/work-execution-protocol.mjs";
+import { projectEnterpriseWorkFeature } from "@/lib/enterprise-work-feature.server";
 import { workExecutionDatabase } from "@/lib/work-execution-database.server";
 import {
   executeConfiguredWorkRun,
@@ -53,6 +55,32 @@ export const Route = createFileRoute("/api/internal/work-execution")({
           return json({ error: "work_runner_rate_limited" }, rate.status === "limited" ? 429 : 503);
         try {
           const db = workExecutionDatabase(supabaseAdmin);
+          if (invocation.operation === "enterprise_feature" && invocation.payload) {
+            const payload = await projectEnterpriseWorkFeature(
+              supabaseAdmin,
+              configuration,
+              invocation.payload,
+            );
+            const body = JSON.stringify({
+              protocol: WORK_EXECUTION_PROTOCOL,
+              runnerId: configuration.id,
+              build: configuration.build,
+              requestId: invocation.requestId,
+              at: Date.now(),
+              payload,
+            });
+            return new Response(body, {
+              headers: {
+                "Content-Type": "application/json",
+                "Cache-Control": "no-store",
+                "X-Kova-Signature": await signRunnerEnvelope(
+                  configuration.signingKey,
+                  "response",
+                  body,
+                ),
+              },
+            });
+          }
           if (invocation.operation === "probe") {
             const probe = await db.from("work_execution_runs").select("id").limit(0);
             return probe.error

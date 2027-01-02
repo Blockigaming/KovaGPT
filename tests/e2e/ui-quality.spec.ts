@@ -304,6 +304,16 @@ for (const theme of ["light", "dark"] as const) {
     });
     await expect(page.locator("#public-google-status")).toContainText("unavailable");
     await expect(page.locator("#public-github-status")).toContainText("unavailable on this site");
+    const enterpriseSignIn = page.getByRole("link", { name: "Sign in with Enterprise SSO" });
+    await expect(enterpriseSignIn).toHaveAttribute("href", "/enterprise-sso");
+    // The account entry link follows the theme's foreground, including the phone override.
+    const expectedColor =
+      theme === "dark"
+        ? "rgb(255, 255, 255)"
+        : testInfo.project.name === "phone-390x844"
+          ? "rgb(17, 17, 17)"
+          : "rgb(13, 13, 13)";
+    await expect(enterpriseSignIn).toHaveCSS("color", expectedColor);
     await expect(page).toHaveScreenshot(`account-entry-${theme}.png`, {
       animations: "disabled",
       caret: "hide",

@@ -30,3 +30,15 @@ test("project fixtures are ordered before their dependent rows", () => {
       `${child} must follow projects`,
     );
 });
+
+test("storage is inserted before quota-charging fixtures and removed after their cleanup", () => {
+  const names = matrix.protectedTables.map((entry) => entry.table);
+  assert.equal(names[0], "user_storage");
+  const library = matrix.protectedTables.find((entry) => entry.table === "user_library_items");
+  assert.ok(Buffer.byteLength(library.fixture.row.content_text) > 0);
+  // account_library_current_text calls try_add_storage_bytes on this INSERT.
+  // That function creates user_storage when absent, so a later plain storage
+  // fixture INSERT would collide. Keep the ordinary insert and reverse cleanup.
+  assert.ok(names.indexOf("user_storage") < names.indexOf("user_library_items"));
+  assert.equal([...names].reverse().at(-1), "user_storage");
+});

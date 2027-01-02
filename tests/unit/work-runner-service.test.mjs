@@ -147,6 +147,44 @@ test("real signed service requires current readiness and preserves private durab
   );
 });
 
+test("the signed service preserves exact Enterprise scope and rejects malformed authority fields", async (t) => {
+  const seen = [];
+  const f = await fixture(t, {
+    provider: {
+      reason: async (request) => {
+        seen.push(request.enterpriseScope);
+        return {
+          status: "completed",
+          receipt: {
+            reservationId: request.reservationId,
+            inputTokens: 1,
+            outputTokens: 1,
+            cachedInputTokens: 0,
+            reasoningTokens: 0,
+            latencyMs: 0,
+            costMicros: 0,
+            outputs: [],
+          },
+        };
+      },
+    },
+  });
+  const scope = { organizationId: uuid(), revision: 3 };
+  assert.equal(
+    (await terminal(f.transport, { ...input(), enterpriseScope: scope })).status,
+    "completed",
+  );
+  assert.deepEqual(seen, [scope]);
+  for (const invalid of [
+    null,
+    { organizationId: uuid(), revision: 0 },
+    { organizationId: "forged", revision: 3 },
+    { ...scope, pluginIds: ["forged"] },
+  ])
+    await assert.rejects(f.transport.submit({ ...input(), enterpriseScope: invalid }));
+  assert.equal(seen.length, 1);
+});
+
 test("provider delegates bounded specialists, withholds tools, and accepts synthesis only afterward", async (t) => {
   const f = await fixture(t, {
     results: [
@@ -900,3 +938,78 @@ test("a cross-instance cancellation before the running transition prevents provi
   assert.equal(calls, 0);
   assert.equal((await f.transport.status(binding(submitted))).status, "cancelled");
 });
+
+test(
+  "an authenticated Work specialist wave runs concurrently within one reserved attempt",
+  { timeout: 5000 },
+  async (t) => {
+    const tasks = ["writing", "review", "planner"].map((role) => ({
+      id: uuid(),
+      role,
+      objective: `Complete the independent ${role} task`,
+      context: [],
+      tools: [],
+    }));
+    const started = [];
+    let release;
+    const barrier = new Promise((resolve) => {
+      release = resolve;
+    });
+    const { transport } = await fixture(t, {
+      provider: {
+        async reason(task, { signal }) {
+          assert.equal(task.specialistWave, undefined);
+          assert.equal(task.sessionContext, null);
+          assert.equal(task.approval, null);
+          started.push(task);
+          if (started.length === tasks.length) release();
+          await Promise.race([
+            barrier,
+            new Promise((_, reject) => {
+              signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+            }),
+          ]);
+          return {
+            status: "specialist_completed",
+            receipt: {
+              inputTokens: 20,
+              outputTokens: 30,
+              reasoningTokens: 5,
+              cachedInputTokens: 2,
+              costMicros: 0,
+              directive: {
+                kind: "specialist_result",
+                id: task.specialist.id,
+                summary: task.objective,
+                evidence: [],
+              },
+            },
+          };
+        },
+      },
+    });
+    const attempt = await terminal(transport, {
+      ...input(),
+      phase: "specialist",
+      objective: tasks[0].objective,
+      specialist: tasks[0],
+      specialistWave: tasks,
+      reasoningEffort: "max",
+      maxTokens: 300,
+      maxOutputTokens: 101,
+    });
+    assert.equal(attempt.status, "specialist_completed");
+    assert.deepEqual(
+      started.map((task) => task.maxOutputTokens),
+      [34, 34, 33],
+    );
+    assert.equal(attempt.receipt.inputTokens, 60);
+    assert.equal(attempt.receipt.outputTokens, 90);
+    assert.equal(attempt.receipt.reasoningTokens, 15);
+    assert.equal(attempt.receipt.cachedInputTokens, 6);
+    assert.deepEqual(
+      attempt.receipt.directive.results.map((result) => result.id),
+      tasks.map((task) => task.id),
+    );
+  },
+);

@@ -132,6 +132,16 @@ test("Overview renders verified status, configured interval, and service-supplie
   assert.doesNotMatch(f.text(), /\$16|\$80/);
 });
 
+test("isolated Stripe test plans label the monthly interval and keep access separate", () => {
+  const sandbox = { ...baseSummary, priceId: "price_fixture", sandboxMonthly: true };
+  const facts = (summary) =>
+    valueFor(fixture("BillingSubscriptionFacts", { summary }), "Billing interval");
+  assert.equal(facts(sandbox), "Monthly (Stripe sandbox)");
+  assert.equal(facts({ ...sandbox, sandboxMonthly: false }), "Unavailable");
+  assert.equal(facts({ ...sandbox, billingConflict: true }), "Unavailable");
+  assert.match(settings, /Stripe sandbox only\. Test subscriptions do not change your account/);
+});
+
 test("missing, invalid, stale and conflicting subscription fields never become fabricated dates or active status", () => {
   for (const [changes, status] of [
     [{ summary: null }, "Unavailable"],

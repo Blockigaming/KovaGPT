@@ -9,6 +9,7 @@ import {
   configuredWorkRunnerAdapter,
   reserveWorkStepCost,
   settleWorkStepCost,
+  releaseEnterpriseWorkStep,
 } from "@/lib/work-runner.server";
 import { createWorkExecutionRepository } from "@/lib/work-execution.server";
 import { executeIsolatedWorkStep } from "@/lib/work-runner-protocol.mjs";
@@ -17,6 +18,7 @@ import {
   runnerReady,
   estimateWorkStepInputTokens,
   remainingWorkPhaseInputTokens,
+  workSpecialistWave,
   reconcileWorkRun,
   reconcileUndispatchedWorkRun,
 } from "@/lib/work-execution-protocol.mjs";
@@ -55,10 +57,12 @@ export async function executeConfiguredWorkRun(caller: AuthedCaller, runId: stri
         costBroker: {
           async reserve(current, stepId) {
             const phaseInputs = remainingWorkPhaseInputTokens(current, stepId);
+            const waveSize = workSpecialistWave(current).length || 1;
             const estimatedInputTokens =
-              phaseInputs[0] ?? estimateWorkStepInputTokens(current, stepId);
+              phaseInputs.slice(0, waveSize).reduce((sum, tokens) => sum + tokens, 0) ||
+              estimateWorkStepInputTokens(current, stepId);
             const futureTokenFloor = phaseInputs
-              .slice(1)
+              .slice(waveSize)
               .reduce((sum, inputTokens) => sum + inputTokens + 1, 0);
             const remainingTokens = current.limits.maxTokens - current.usage.tokens;
             let outputTokens = Math.min(
@@ -68,9 +72,9 @@ export async function executeConfiguredWorkRun(caller: AuthedCaller, runId: stri
             const model = [...OPENAI_TEXT_MODELS, ...KOVA_HOSTED_TEXT_MODELS].find(
               (item) => item.id === current.model,
             );
-            if (!model || outputTokens < 1) throw new Error("work_budget_exceeded");
+            if (!model || outputTokens < waveSize) throw new Error("work_budget_exceeded");
             const futureCostFloor = phaseInputs
-              .slice(1)
+              .slice(waveSize)
               .reduce(
                 (sum, inputTokens) =>
                   sum + Math.max(1, Math.ceil(estimateMaximumCostUsd(model, inputTokens, 1) * 1e6)),
@@ -90,10 +94,14 @@ export async function executeConfiguredWorkRun(caller: AuthedCaller, runId: stri
               else high = candidate - 1;
             }
             outputTokens = low;
-            if (outputTokens < 1) throw new Error("work_budget_exceeded");
+            if (outputTokens < waveSize) throw new Error("work_budget_exceeded");
             return reserveWorkStepCost(current, stepId, estimatedInputTokens, outputTokens);
           },
           async releaseUnused(reservation) {
+            if (run.request.organizationId) {
+              await releaseEnterpriseWorkStep(run.ownerId, run.id, reservation.id);
+              return;
+            }
             const model = [...OPENAI_TEXT_MODELS, ...KOVA_HOSTED_TEXT_MODELS].find(
               (item) => item.id === reservation.model,
             );

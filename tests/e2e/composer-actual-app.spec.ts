@@ -1,3 +1,4 @@
+import { verifyPhoneSettings } from "./phone-settings";
 import { expect, test, type Page } from "@playwright/test";
 import { waitForKovaHydration } from "./hydration";
 import { coreFixture } from "./core-app-fixture";
@@ -251,7 +252,7 @@ for (const theme of ["light", "dark"] as const) {
     }
     if (page.viewportSize()!.height <= 500) {
       // Routine account reconnection stays silent, including compact landscape.
-      await expect(page.getByText("Retry chat sync", { exact: true })).toHaveCount(0);
+      await expect(page.getByText("Sync now", { exact: true })).toHaveCount(0);
       await expect
         .poll(async () => {
           const dock = await page.locator(".spec400-composer-dock").boundingBox();
@@ -470,11 +471,36 @@ test("authenticated send reaches the actual request path and reports provider fa
   const input = page.getByRole("textbox", { name: "Message KovaGPT" });
   await expect(input).toBeEnabled();
   await input.fill("Review this authenticated draft");
+  await page.evaluate(() => {
+    const isOriginal = (node: Node): boolean => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent?.trim() === "Original";
+      if (!(node instanceof Element)) return false;
+      if (
+        node.matches(
+          'img[alt="Original"], [aria-label="Original"], [aria-label^="Chat branch: Original."]',
+        )
+      )
+        return true;
+      if (node.textContent?.trim() === "Original") return true;
+      return Array.from(node.childNodes).some(isOriginal);
+    };
+    const observer = new MutationObserver((mutations) => {
+      if (
+        mutations.some(({ addedNodes, target, type }) =>
+          type === "childList" ? Array.from(addedNodes).some(isOriginal) : isOriginal(target),
+        )
+      ) {
+        document.documentElement.dataset.originalChatFlash = "true";
+      }
+    });
+    observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+  });
   await page.getByTestId("send-button").click();
   await expect.poll(() => requests).toBe(1);
-  await expect(
-    page.getByText(/Provider unavailable|AI provider had a hiccup/).first(),
-  ).toBeVisible();
+  await expect(page.getByText(/KovaGPT couldn't finish this response/)).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-original-chat-flash");
+  await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Retry response", exact: true })).toHaveCount(0);
 });
 
 test("voice stays disconnected while typing, attachments and Stop retain their contracts", async ({
@@ -698,30 +724,14 @@ test("requested polish: Health and Finances own separate connection panels witho
   await page.screenshot({ path: info.outputPath("polish-health.png"), animations: "disabled" });
 });
 
-test("requested polish: phone sidebar leaves a chat preview and settings has touch navigation", async ({
-  page,
-}, info) => {
-  test.skip(info.project.name !== "phone", "Mobile drawer geometry");
-  await fixture(page, "dark", true);
-  await page.goto("/");
-  await waitForKovaHydration(page);
-  const sidebar = await revealSidebar(page);
-  const box = await sidebar.boundingBox();
-  expect(box!.width).toBeLessThanOrEqual(page.viewportSize()!.width - 64);
-  expect(box!.width).toBeGreaterThan(260);
-  await page.screenshot({ path: info.outputPath("polish-sidebar.png"), animations: "disabled" });
-  const settings = await openCurrentSettings(page);
-  await expect(settings).toBeVisible();
-  await chooseSettingsSection(page, "General");
-  await expect(
-    settings.getByRole("switch", { name: "Live web search", exact: true }),
-  ).toBeVisible();
-  await expect(
-    settings.getByRole("button", { name: "Back to settings", exact: true }),
-  ).toBeVisible();
-  await page.screenshot({ path: info.outputPath("polish-settings.png"), animations: "disabled" });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-});
+for (const theme of ["dark", "light"] as const) {
+  test(`requested polish: phone sidebar leaves a chat preview and settings has touch navigation (${theme})`, async ({
+    page,
+    hasTouch,
+  }, info) => {
+    await verifyPhoneSettings(page, info, hasTouch, theme);
+  });
+}
 
 test("requested polish: temporary-chat notice remains compact and its privacy details expand", async ({
   page,

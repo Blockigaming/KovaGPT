@@ -15,7 +15,11 @@ import { createWorkActionBroker } from "./action-broker.mjs";
 import { createBrowserContainerFactory } from "./browser-container.mjs";
 import { createBrowserManager, withBrowserActions } from "./browser-manager.mjs";
 import { createBrowserBackendAuthority } from "../src/lib/work-browser-transport.mjs";
-import { createWorkBackend, probeWorkRunner } from "./backend.mjs";
+import {
+  createWorkBackend,
+  createEnterpriseWorkFeatureAuthority,
+  probeWorkRunner,
+} from "./backend.mjs";
 
 /** Owner-configured standalone TLS service. Importing this module never starts it. */
 export async function startConfiguredWorkRunner(env = process.env) {
@@ -58,13 +62,21 @@ export async function startConfiguredWorkRunner(env = process.env) {
           authorize: createBrowserBackendAuthority(configuration, env.KOVA_WORK_BACKEND_ORIGIN),
         })
       : null;
+  const authorizeFeature = createEnterpriseWorkFeatureAuthority(
+    configuration,
+    env.KOVA_WORK_BACKEND_ORIGIN,
+  );
   const actionBroker = withBrowserActions(
-    createWorkActionBroker({ operations, credentialFor }),
+    createWorkActionBroker({ operations, credentialFor, authorizeFeature }),
     browser,
+    authorizeFeature,
   );
   const provider = configuredProvider({
     responsesUrl: env.KOVA_WORK_RESPONSES_URL,
     providerKey: env.KOVA_WORK_PROVIDER_KEY,
+    enterpriseProviderKey: env.KOVA_ENTERPRISE_OPENAI_API_KEY,
+    enterpriseNoTrainingVerified: env.KOVA_ENTERPRISE_OPENAI_APIS_NO_TRAINING_VERIFIED === "true",
+    authorizeFeature,
     models: (env.KOVA_WORK_MODELS ?? "").split(",").filter(Boolean),
     modelCapabilities: env.KOVA_WORK_MODEL_CAPABILITIES_JSON
       ? JSON.parse(env.KOVA_WORK_MODEL_CAPABILITIES_JSON)

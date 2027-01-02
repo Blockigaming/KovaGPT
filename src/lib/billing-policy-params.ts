@@ -9,16 +9,17 @@ export function buildMonthlyIntroSessionParams(input: {
   couponId: string | null;
   returnUrl: string;
   expiresAt: number;
+  sandbox?: boolean;
 }): Stripe.Checkout.SessionCreateParams {
   const sessionParams: Stripe.Checkout.SessionCreateParams = {
-    integration_identifier: "kovagpt_checkout_wshrfyef",
+    ...(input.sandbox ? {} : { integration_identifier: "kovagpt_checkout_wshrfyef" }),
     line_items: [{ price: input.priceId, quantity: 1 }],
     mode: "subscription",
     ui_mode: "hosted_page",
     success_url: input.returnUrl,
     cancel_url: `${new URL(input.returnUrl).origin}/pricing`,
     expires_at: input.expiresAt,
-    managed_payments: { enabled: true },
+    ...(input.sandbox ? {} : { managed_payments: { enabled: true } }),
     customer: input.customerId,
     metadata: {
       userId: input.userId,

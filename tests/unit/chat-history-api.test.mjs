@@ -3,6 +3,7 @@ import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 import { readFile } from "node:fs/promises";
+import { isCrossSiteMutation } from "../../src/lib/auth-security.mjs";
 import * as policy from "../../src/lib/chat-history-policy.mjs";
 import { consumeDistributedRateLimit } from "../../src/lib/distributed-rate-limit.mjs";
 import { readBoundedJsonObject, BoundedJsonError } from "../../src/lib/bounded-json.server.mjs";
@@ -17,6 +18,7 @@ function fixture({
   denied = false,
   failure = false,
   realRateLimit = false,
+  publicOrigin,
 } = {}) {
   const calls = [];
   const auth = async () => {
@@ -50,7 +52,8 @@ function fixture({
     requireVerifiedUser: auth,
     getCallerTier: async () => "free",
     STORAGE_LIMITS_BYTES: { free: 1000000 },
-    isCrossSiteMutation: () => crossSite,
+    isCrossSiteMutation: (request, origin) => crossSite || isCrossSiteMutation(request, origin),
+    runtimeEnv: (key) => (key === "KOVA_STAGING_PUBLIC_ORIGIN" ? publicOrigin : undefined),
     consumeApplicationRateLimit: realRateLimit
       ? (input) =>
           consumeDistributedRateLimit({
@@ -134,4 +137,22 @@ test("history reads and writes stay within the deployed rate limiter contract", 
     f.calls.map(([name]) => name),
     ["read_chat_history_changes", "mutate_chat_history"],
   );
+});
+
+test("history writes accept the configured HTTPS origin behind TLS termination", async () => {
+  const publicOrigin = "https://staging.kova.test";
+  const f = fixture({ publicOrigin });
+  const post = (origin, site) =>
+    new Request("http://internal.kova.test/api/chat/history", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: origin, "Sec-Fetch-Site": site },
+      body: JSON.stringify(input()),
+    });
+  assert.equal((await f.handlers.POST({ request: post(publicOrigin, "same-origin") })).status, 200);
+  assert.equal(
+    (await f.handlers.POST({ request: post("https://other.test", "same-origin") })).status,
+    403,
+  );
+  assert.equal((await f.handlers.POST({ request: post(publicOrigin, "cross-site") })).status, 403);
+  assert.equal(f.calls.length, 1);
 });

@@ -3,3 +3,8 @@
 export function parseAzureDirectPublicOrigin(
   environment: Record<string, string | undefined>,
 ): string | null;
+
+export function azureStagingMutationOrigin(
+  request: Request,
+  environment?: Record<string, string | undefined>,
+): string | undefined;

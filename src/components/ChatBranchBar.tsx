@@ -66,7 +66,9 @@ export function ChatBranchBar({
   // must not briefly introduce an "Original" button, and a root-only inventory
   // should not leave a nonfunctional branch picker on the transcript.
   if (branches.length < 2) {
-    if (!error) return null;
+    // A generic lookup failure on a chat with no selectable branches gives
+    // the user nothing to recover. Keep actionable branch-specific errors.
+    if (!error || error === "Something went wrong. Please try again.") return null;
     return (
       <div className="mx-auto flex w-full max-w-[48rem] items-center gap-2 px-3 pt-2 lg:px-0">
         <span role="alert" className="text-xs text-destructive">

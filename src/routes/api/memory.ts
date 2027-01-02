@@ -16,6 +16,7 @@ import {
   readUtf8BodyBounded,
 } from "@/lib/endpoint-reliability.mjs";
 import { isCrossSiteMutation } from "@/lib/auth-security.mjs";
+import { azureStagingMutationOrigin } from "@/lib/azure-direct-origin.server.mjs";
 import { parseChatSummarySnapshot } from "@/lib/chat-summary-policy.server.mjs";
 import {
   beginChatMemoryWrite,
@@ -264,7 +265,7 @@ export const Route = createFileRoute("/api/memory")({
       },
 
       POST: async ({ request }) => {
-        if (isCrossSiteMutation(request)) {
+        if (isCrossSiteMutation(request, azureStagingMutationOrigin(request))) {
           return jsonError("Cross-site memory changes are not allowed.", 403);
         }
         const caller = await identifyMemoryCaller(request);
@@ -472,7 +473,7 @@ export const Route = createFileRoute("/api/memory")({
       },
 
       DELETE: async ({ request }) => {
-        if (isCrossSiteMutation(request)) {
+        if (isCrossSiteMutation(request, azureStagingMutationOrigin(request))) {
           return jsonError("Cross-site memory changes are not allowed.", 403);
         }
         // Deleting personal memory remains available after a downgrade or ban.

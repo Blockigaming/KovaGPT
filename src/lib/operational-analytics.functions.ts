@@ -35,8 +35,14 @@ const Event = z
 
 export const submitOperationalEvents = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: unknown) => z.object({ events: z.array(Event).min(1).max(20) }).parse(input))
+  .validator((input: unknown) =>
+    z
+      .object({ expectedOwner: z.string().min(1).max(128), events: z.array(Event).min(1).max(20) })
+      .parse(input),
+  )
   .handler(async ({ data, context }) => {
+    // The browser session can change while a batch is in flight.
+    if (data.expectedOwner !== context.userId) return { accepted: 0 };
     const { error } = await (
       context.supabase as unknown as {
         from: (name: string) => { insert: (rows: unknown[]) => Promise<{ error: unknown }> };

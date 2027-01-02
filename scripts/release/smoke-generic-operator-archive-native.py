@@ -43,7 +43,7 @@ class NativeArchiveBuilder(builder.Builder):
     def __init__(self,env,output):
         source,run,attempt,temp,root=paths(env)
         self.stage="setup";self.source=source
-        self.env={k:v for k,v in env.items() if k in builder.SAFE_HOST_ENV}
+        self.env=synthetic.synthetic_host_env(env, {k:v for k,v in env.items() if k in builder.SAFE_HOST_ENV})
         self.temp=temp;self.output=Path(output)
         require(self.output==root/"operator-client-image" and not self.output.exists()
                 and not self.output.is_symlink(),"native_archive_output_unqualified")
@@ -86,7 +86,7 @@ def cleanup(env):
             and type(value["buildInvoked"]) is bool and type(value["buildReturned"]) is bool,
             "native_archive_intent_unqualified")
     instance=object.__new__(NativeArchiveBuilder)
-    instance.source=source;instance.env={k:v for k,v in env.items() if k in builder.SAFE_HOST_ENV}
+    instance.source=source;instance.env=synthetic.synthetic_host_env(env, {k:v for k,v in env.items() if k in builder.SAFE_HOST_ENV})
     instance.temp=temp;instance.owner=value["owner"];instance.tag="kova-recovery-operator:"+instance.owner
     instance.roundtrip_tag="localhost/kova-recovery-operator-oci:"+instance.owner;instance.stage="setup"
     instance.intent_file=file;instance.intent=value

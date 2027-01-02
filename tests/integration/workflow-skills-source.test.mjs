@@ -155,7 +155,7 @@ test("workflow skills remain usable across durable chat, image requests, and ava
   );
   assert.match(chat, /workflowSkill\.toolPlanningBlock/u);
   const connectorGate = chat.slice(
-    chat.indexOf("const googleContext ="),
+    chat.indexOf("const allowConnectorDiscovery ="),
     chat.indexOf("const availableTools ="),
   );
   assert.match(connectorGate, /!hasAttachments/u);
@@ -168,7 +168,7 @@ test("workflow skills remain usable across durable chat, image requests, and ava
   // owner-scoped preferences and history must remain available without a package.
   assert.match(
     planningContext,
-    /let toolPlanningMessages[^=]*=\s*scheduleRequest\s*\?[\s\S]*?: workflowSkill\s*\?/u,
+    /let toolPlanningMessages[^=]*=\s*followBrowserLinks\s*\? finalMessages\s*:\s*scheduleRequest\s*\?[\s\S]*?: workflowSkill\s*\?/u,
   );
   assert.match(planningContext, /\{ role: "user", content: connectionIntent\.selectionText \}/u);
   assert.doesNotMatch(planningContext, /finalMessages\.map/u);
@@ -195,7 +195,6 @@ test("workflow skills remain usable across durable chat, image requests, and ava
   );
   assert.match(clearSkill, /clearRetryTimer\(retryTimerRef\)/u);
   assert.match(clearSkill, /retryGenerationRef\.current \+= 1/u);
-  assert.match(clearSkill, /retryActionEpochRef\.current\.set/u);
   assert.match(desktopToolbar, /aria-label=\{`Clear workflow skill/u);
   assert.match(home, /skill=\{/u);
   assert.match(mobileTopBar, /aria-label=\{`Clear workflow skill/u);

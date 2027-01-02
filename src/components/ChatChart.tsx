@@ -30,7 +30,7 @@ import {
 } from "recharts";
 import {
   isExtraChartType,
-  isCatalogChartType,
+  catalogRenderer,
   candlestickRows,
   histogramRows,
   sankeyData,
@@ -115,6 +115,11 @@ function ChartHeatmap({
                   <td
                     key={key}
                     className="border border-border p-2 tabular-nums"
+                    title={
+                      typeof value === "number"
+                        ? `${row[xKey] ?? index + 1} · ${key}: ${value}`
+                        : undefined
+                    }
                     style={{
                       backgroundColor: `color-mix(in srgb, ${colors[0]} ${Math.round(ratio * 32)}%, var(--card))`,
                     }}
@@ -242,7 +247,7 @@ function ChartPlot({ spec }: { spec: ChartSpec }) {
     (type === "bubble" && !hasBubble);
   // Extended chart families retain their own data and rendering shapes.
   const extra = isExtraChartType(type) ? type : null;
-  const catalog = isCatalogChartType(type) ? type : null;
+  const catalog = catalogRenderer(spec);
   const reserved = new Set([
     "lat",
     "lon",
@@ -569,32 +574,34 @@ function ChartPlot({ spec }: { spec: ChartSpec }) {
           <ChartLegend labels={legendLabels} colors={colors} />
         </div>
       )}
-      {/* Preserve accessible values without displaying a duplicate table or controls. */}
-      <div className={tableOnly ? "mt-3 overflow-x-auto" : "sr-only"}>
-        <table className="w-full text-left text-sm">
-          <caption className="sr-only">Data used in {spec.title ?? "chart"}</caption>
-          <thead>
-            <tr>
-              {columns.map((column) => (
-                <th key={column} scope="col" className="border-b px-2 py-2 font-medium">
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {spec.data.map((row, index) => (
-              <tr key={index}>
+      {/* The heatmap already renders its values in an accessible table. */}
+      {(type !== "heatmap" || tableOnly) && (
+        <div className={tableOnly ? "mt-3 overflow-x-auto" : "sr-only"}>
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">Data used in {spec.title ?? "chart"}</caption>
+            <thead>
+              <tr>
                 {columns.map((column) => (
-                  <td key={column} className="border-b px-2 py-2">
-                    {row[column]}
-                  </td>
+                  <th key={column} scope="col" className="border-b px-2 py-2 font-medium">
+                    {column}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {spec.data.map((row, index) => (
+                <tr key={index}>
+                  {columns.map((column) => (
+                    <td key={column} className="border-b px-2 py-2">
+                      {row[column]}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </figure>
   );
 }

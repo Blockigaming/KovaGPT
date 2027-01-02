@@ -47,7 +47,12 @@ async function verifyEnterpriseDialog(page: Page, pointer: "fine" | "coarse", en
   await page.getByTestId("trigger").click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  const submit = dialog.getByRole("button", { name: "Contact sales", exact: true });
+  let submissions = 0;
+  await page.route("**/api/public/enterprise-request", (route) => {
+    submissions += 1;
+    return route.fulfill({ status: 400, json: { error: "Unexpected invalid submission" } });
+  });
+  const submit = dialog.getByRole("button", { name: "Submit request", exact: true });
   await submit.scrollIntoViewIfNeeded();
   await expect(submit).toHaveAttribute("data-slot", "button");
   await expect(submit).toHaveAttribute("data-size", "default");
@@ -59,10 +64,11 @@ async function verifyEnterpriseDialog(page: Page, pointer: "fine" | "coarse", en
   expect(actualHeight).toBeGreaterThanOrEqual(minimumHeight);
   if (!enlarged) expect(actualHeight).toBe(minimumHeight);
   expect(await horizontalFailures(page), "enterprise dialog").toEqual([]);
-  // Deliberately leave required fields empty: no email draft is opened.
+  // Native validation must prevent even a request to the sales endpoint.
   await submit.click();
   await expect(dialog.locator("input:invalid").first()).toBeFocused();
   await expect(dialog.getByRole("status")).toHaveCount(0);
+  expect(submissions).toBe(0);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("trigger")).toBeFocused();

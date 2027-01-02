@@ -14,6 +14,7 @@ export const WORK_RUNNER_CAPABILITIES = Object.freeze([
   "negative-execution-proof",
   "specialist-subruns",
 ]);
+export const WORK_PARALLEL_SPECIALISTS = "parallel-specialist-subruns";
 export const WORK_TERMINAL = Object.freeze(["completed", "failed", "cancelled"]);
 export const WORK_SPECIALIST_ROLES = Object.freeze([
   "planner",
@@ -168,6 +169,7 @@ function buildWorkStepInput(run, stepId, cost, phase, specialist) {
     epoch: run.epoch,
     stepId,
     reservationId: cost.id,
+    ...(run.enterpriseScope ? { enterpriseScope: structuredClone(run.enterpriseScope) } : {}),
     model: run.model,
     ...(run.modelSelection ? { reasoningEffort: run.modelSelection.reasoningEffort } : {}),
     phase,
@@ -213,7 +215,41 @@ function buildWorkStepInput(run, stepId, cost, phase, specialist) {
   };
 }
 
+export function workSpecialistWave(run) {
+  if (
+    run.parallelSpecialists !== true ||
+    run.plan !== "pro" ||
+    run.modelSelection?.reasoningEffort !== "max"
+  )
+    return [];
+  const tasks = (run.specialists ?? []).filter((task) => task.status === "queued");
+  return tasks.length > 1 && !run.specialists.some((task) => task.status === "running")
+    ? tasks
+    : [];
+}
+
+export function parseWorkSpecialistWaveResult(value) {
+  if (
+    value?.kind !== "specialist_wave_result" ||
+    Object.keys(value).some((key) => !["kind", "results"].includes(key)) ||
+    !Array.isArray(value.results) ||
+    value.results.length < 2 ||
+    value.results.length > 4
+  )
+    fail("work_specialist_result_invalid");
+  return value.results.map(parseWorkSpecialistResult);
+}
+
 export function workStepInput(run, stepId, cost) {
+  const wave = workSpecialistWave(run);
+  if (wave.length) {
+    return {
+      ...buildWorkStepInput(run, stepId, cost, "specialist", wave[0]),
+      specialistWave: wave.map(
+        (task) => buildWorkStepInput(run, stepId, cost, "specialist", task).specialist,
+      ),
+    };
+  }
   const specialists = Array.isArray(run.specialists) ? run.specialists : [];
   const specialist =
     specialists.find((item) => item.status === "running") ??
@@ -253,10 +289,12 @@ export function remainingWorkPhaseInputTokens(run, stepId = WORK_INPUT_PROJECTIO
   const specialists = Array.isArray(run.specialists) ? run.specialists : [];
   if (!specialists.length) return [estimateWorkStepInputTokens(run, stepId)];
   const cost = projectedWorkCost(run);
-  const reservedSpecialistId =
-    run.step?.input?.phase === "specialist" ? run.step.input.specialist?.id : null;
+  const reservedSpecialistIds = new Set(
+    run.step?.input?.specialistWave?.map((task) => task.id) ??
+      (run.step?.input?.phase === "specialist" ? [run.step.input.specialist?.id] : []),
+  );
   const open = specialists.filter(
-    (item) => ["queued", "running"].includes(item.status) && item.id !== reservedSpecialistId,
+    (item) => ["queued", "running"].includes(item.status) && !reservedSpecialistIds.has(item.id),
   );
   const estimates = open.map((specialist) =>
     estimateWorkInputTokens(buildWorkStepInput(run, stepId, cost, "specialist", specialist)),
@@ -302,6 +340,14 @@ function workSubmitInputTooLarge(run, input) {
 function specialistStepInputTooLarge(run) {
   const cost = projectedWorkCost(run, true);
   const projectedRun = { ...run, epoch: Number.MAX_SAFE_INTEGER };
+  if (
+    workSpecialistWave(projectedRun).length &&
+    workSubmitInputTooLarge(
+      projectedRun,
+      workStepInput(projectedRun, WORK_INPUT_PROJECTION_ID, cost),
+    )
+  )
+    return true;
   return run.specialists
     .filter((specialist) => ["queued", "running"].includes(specialist.status))
     .some((specialist) =>
@@ -362,6 +408,7 @@ export function parseWorkSubmission(input) {
           "projectId",
           "mode",
           "reasoningEffort",
+          "organizationId",
         ].includes(key),
     )
   )
@@ -377,10 +424,18 @@ export function parseWorkSubmission(input) {
     sessionRevision: sessionId ? integer(input.sessionRevision, 1, Number.MAX_SAFE_INTEGER) : null,
     source: input.source,
     projectId: input.projectId == null ? null : workUuid(input.projectId),
+    ...(input.organizationId == null
+      ? {}
+      : { organizationId: workUuid(input.organizationId).toLowerCase() }),
   };
 }
 export async function admitWorkRun(input, policy, runner, now = Date.now()) {
   const request = parseWorkSubmission(input);
+  if (request.organizationId) {
+    if (policy.enterpriseScope?.organizationId !== request.organizationId)
+      fail("work_enterprise_scope_invalid");
+    integer(policy.enterpriseScope.revision, 1, Number.MAX_SAFE_INTEGER);
+  } else if (policy.enterpriseScope) fail("work_enterprise_scope_invalid");
   if (!runnerReady(runner, now)) fail("work_runner_unavailable");
   if (
     policy.accountActive !== true ||
@@ -416,8 +471,13 @@ export async function admitWorkRun(input, policy, runner, now = Date.now()) {
     sessionContext: structuredClone(sessionContext),
     model: policy.model,
     ...(policy.modelSelection ? { modelSelection: structuredClone(policy.modelSelection) } : {}),
+    ...(runner.capabilities?.includes(WORK_PARALLEL_SPECIALISTS) &&
+    (!policy.enterpriseScope || policy.enterpriseAcceleration === true)
+      ? { parallelSpecialists: true }
+      : {}),
     premium: policy.premium === true,
     plan: policy.plan,
+    ...(policy.enterpriseScope ? { enterpriseScope: structuredClone(policy.enterpriseScope) } : {}),
     limits,
     runnerId: runner.id,
     runnerBuild: runner.build,
@@ -488,10 +548,10 @@ function cancelOpenSpecialists(run, now) {
     }
 }
 function failSpecialists(run, now) {
-  const running = (run.specialists ?? []).find((item) => item.status === "running");
-  if (running) {
-    running.status = "failed";
-    running.completedAt = now;
+  for (const task of run.specialists ?? []) {
+    if (task.status !== "running") continue;
+    task.status = "failed";
+    task.completedAt = now;
   }
   cancelOpenSpecialists(run, now);
 }
@@ -702,25 +762,25 @@ export async function transitionWorkRun(previous, command, context, now = Date.n
     integer(cost.tokens, 1, run.limits.maxTokens);
     integer(cost.outputTokens, 1, cost.tokens);
     integer(cost.costMicros, 1, run.limits.maxCostMicros);
+    const input = workStepInput(run, command.id, cost);
+    const actionCount = input.specialistWave?.length ?? 1;
     if (
-      run.usage.actions + 1 > run.limits.maxActions ||
+      cost.outputTokens < actionCount ||
+      run.usage.actions + actionCount > run.limits.maxActions ||
       run.usage.tokens + cost.tokens > run.limits.maxTokens ||
       run.usage.costMicros + cost.costMicros > run.limits.maxCostMicros
     )
       fail("work_budget_exceeded");
-    run.usage.actions++;
+    run.usage.actions += actionCount;
     run.usage.tokens += cost.tokens;
     run.usage.costMicros += cost.costMicros;
     run.reservationIds.push(cost.id);
     run.stepIds.push(command.id);
-    const specialist =
-      run.specialists.find((item) => item.status === "running") ??
-      run.specialists.find((item) => item.status === "queued");
-    if (specialist) {
+    const taskIds = new Set(input.specialistWave?.map((task) => task.id) ?? [input.specialist?.id]);
+    for (const specialist of run.specialists.filter((task) => taskIds.has(task.id))) {
       specialist.status = "running";
       specialist.startedAt ??= now;
     }
-    const input = workStepInput(run, command.id, cost);
     if (input.approval) {
       if (input.approval.expiresAt <= now) fail("work_approval_stale");
       run.approval.status = "consumed";
@@ -758,7 +818,9 @@ export async function transitionWorkRun(previous, command, context, now = Date.n
         "Provider usage exceeded the reserved step budget; actual usage was recorded.",
       ];
     } else if (
-      (phase === "specialist" && directive?.kind !== "specialist_result") ||
+      (phase === "specialist" &&
+        directive?.kind !==
+          (run.step.input.specialistWave ? "specialist_wave_result" : "specialist_result")) ||
       (phase === "synthesis" && directive && directive.kind !== "failure")
     ) {
       run.status = "failed";
@@ -803,24 +865,39 @@ export async function transitionWorkRun(previous, command, context, now = Date.n
           run.lease = null;
         }
       }
-    } else if (directive?.kind === "specialist_result") {
-      const result = parseWorkSpecialistResult(directive);
-      const specialist = run.specialists.find((item) => item.id === result.id);
+    } else if (
+      directive?.kind === "specialist_result" ||
+      directive?.kind === "specialist_wave_result"
+    ) {
+      const results =
+        directive.kind === "specialist_wave_result"
+          ? parseWorkSpecialistWaveResult(directive)
+          : [parseWorkSpecialistResult(directive)];
+      const assignments = run.step.input.specialistWave ?? [run.step.input.specialist];
+      const specialists = results.map((result) =>
+        run.specialists.find((item) => item.id === result.id),
+      );
       const invalid =
-        run.step.input.phase !== "specialist" ||
-        run.step.input.specialist?.id !== result.id ||
-        !specialist ||
-        specialist.status !== "running" ||
-        specialist.result;
+        phase !== "specialist" ||
+        results.length !== assignments.length ||
+        results.some(
+          (result, index) =>
+            assignments[index]?.id !== result.id ||
+            specialists[index]?.status !== "running" ||
+            specialists[index]?.result,
+        );
       if (invalid) {
         run.status = "failed";
         run.lease = null;
         failSpecialists(run, now);
         run.evidence = ["The specialist result did not match the exact assigned task."];
       } else {
-        specialist.status = "completed";
-        specialist.completedAt = now;
-        specialist.result = { summary: result.summary, evidence: result.evidence };
+        results.forEach((result, index) => {
+          const specialist = specialists[index];
+          specialist.status = "completed";
+          specialist.completedAt = now;
+          specialist.result = { summary: result.summary, evidence: result.evidence };
+        });
         if (specialistSynthesisInputTooLarge(run)) {
           run.status = "failed";
           run.lease = null;
@@ -910,7 +987,10 @@ export async function transitionWorkRun(previous, command, context, now = Date.n
       if (run.specialists.length && run.step.input.phase !== "synthesis")
         fail("work_specialist_result_invalid");
       run.outputRefs = command.outputRefs.map((output) => ({
-        kind: output.kind === "library" ? "library" : fail("work_output_kind_invalid"),
+        kind:
+          output.kind === (run.request.organizationId ? "enterpriseFile" : "library")
+            ? output.kind
+            : fail("work_output_kind_invalid"),
         id: workUuid(output.id),
       }));
     }
@@ -1031,7 +1111,10 @@ export async function transitionWorkRun(previous, command, context, now = Date.n
       )
         fail("work_outputs_unverified");
       run.outputRefs = command.outputRefs.map((output) => ({
-        kind: output.kind === "library" ? "library" : fail("work_output_kind_invalid"),
+        kind:
+          output.kind === (run.request.organizationId ? "enterpriseFile" : "library")
+            ? output.kind
+            : fail("work_output_kind_invalid"),
         id: workUuid(output.id),
       }));
       run.evidence = (command.evidence ?? []).slice(0, 20).map((item) => bounded(item, 2000));
@@ -1129,15 +1212,26 @@ export function reconcileUndispatchedWorkRun(
     now,
   );
   // Retain the attempt/action IDs so the old approval can never be executed later.
-  reconciled.usage.actions = Math.max(0, reconciled.usage.actions - 1);
+  reconciled.usage.actions = Math.max(
+    0,
+    reconciled.usage.actions - (step.input?.specialistWave?.length ?? 1),
+  );
   reconciled.usage.tokens = Math.max(0, reconciled.usage.tokens - step.tokens);
   reconciled.usage.costMicros = Math.max(0, reconciled.usage.costMicros - step.costMicros);
-  const specialistId = step.input?.phase === "specialist" ? step.input.specialist?.id : null;
-  const specialist = reconciled.specialists?.find((item) => item.id === specialistId);
-  if (reconciled.status === "paused" && specialist?.status === "running") {
-    specialist.status = "queued";
-    specialist.startedAt = null;
-    specialist.completedAt = null;
+  const specialistIds = new Set(
+    step.input?.specialistWave?.map((task) => task.id) ??
+      (step.input?.phase === "specialist" ? [step.input.specialist?.id] : []),
+  );
+  for (const specialist of reconciled.specialists ?? []) {
+    if (
+      reconciled.status === "paused" &&
+      specialist.status === "running" &&
+      specialistIds.has(specialist.id)
+    ) {
+      specialist.status = "queued";
+      specialist.startedAt = null;
+      specialist.completedAt = null;
+    }
   }
   reconciled.event = { kind: "undispatched_step_reconciled", at: now, detail: { stepId: step.id } };
   return reconciled;

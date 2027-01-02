@@ -6,6 +6,7 @@ import {
   parseBearerToken,
   safeRelativeRedirect,
 } from "../../src/lib/auth-security.mjs";
+import { azureStagingMutationOrigin } from "../../src/lib/azure-direct-origin.server.mjs";
 import { BodyReadError, readUtf8BodyBounded } from "../../src/lib/endpoint-reliability.mjs";
 
 test("bearer parsing accepts one token and rejects ambiguous credentials", () => {
@@ -157,4 +158,33 @@ test("bounded UTF-8 reader rejects invalid lengths, oversize streams, and invali
     ),
     (error) => error instanceof BodyReadError && error.status === 400,
   );
+});
+
+test("Azure staging browser mutations retain an exact HTTPS origin across ingress", () => {
+  const host = "ca-kovagpt-staging.cluster.eastus.azurecontainerapps.io";
+  const env = {
+    AZURE_ENVIRONMENT: "staging",
+    CONTAINER_APP_NAME: "ca-kovagpt-staging",
+    KOVA_AZURE_PUBLIC_ORIGIN: `https://${host}`,
+  };
+  const blocked = (headers, environment = env) => {
+    const request = new Request(`http://${host}/api/browser/open`, {
+      method: "POST",
+      headers: {
+        host,
+        origin: env.KOVA_AZURE_PUBLIC_ORIGIN,
+        "sec-fetch-site": "same-origin",
+        "x-forwarded-proto": "https",
+        ...headers,
+      },
+    });
+    return isCrossSiteMutation(request, azureStagingMutationOrigin(request, environment));
+  };
+  assert.equal(blocked({}), false);
+  assert.equal(blocked({ origin: "https://different.example" }), true);
+  assert.equal(blocked({ "sec-fetch-site": "same-site" }), true);
+  assert.equal(blocked({ "x-forwarded-host": "different.example" }), true);
+  assert.equal(blocked({ "x-forwarded-proto": "http" }), true);
+  assert.equal(blocked({}, { ...env, KOVA_AZURE_PUBLIC_ORIGIN: undefined }), true);
+  assert.equal(blocked({}, { ...env, AZURE_ENVIRONMENT: "production" }), true);
 });

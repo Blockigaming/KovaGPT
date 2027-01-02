@@ -139,13 +139,15 @@ export function BillingSubscriptionFacts(props: BillingProps) {
         <div>
           <dt>Billing interval</dt>
           <dd>
-            {plan
-              ? "Monthly (configured plan)"
-              : inheritedSubscription
-                ? "Managed by plan owner"
-                : own && !summary.status
-                  ? "Not applicable"
-                  : unavailable}
+            {own && summary.sandboxMonthly && summary.status === "active"
+              ? "Monthly (Stripe sandbox)"
+              : plan
+                ? "Monthly (configured plan)"
+                : inheritedSubscription
+                  ? "Managed by plan owner"
+                  : own && !summary.status
+                    ? "Not applicable"
+                    : unavailable}
           </dd>
         </div>
         <div>

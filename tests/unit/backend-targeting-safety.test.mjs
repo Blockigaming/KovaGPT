@@ -69,6 +69,29 @@ test("unreconciled production project rejects write commands before linking", ()
   }
 });
 
+test("authenticated mutation smoke rejects production data behind a staging hostname before parsing tokens", () => {
+  for (const hostnameOverride of ["", "1"]) {
+    const run = spawnSync(process.execPath, ["scripts/release/authenticated-smoke.mjs"], {
+      cwd: process.cwd(),
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        KOVA_STAGING_BASE_URL: "https://staging.example.invalid",
+        KOVA_STAGING_ALLOWED_HOST: "staging.example.invalid",
+        KOVA_STAGING_DISPOSABLE: "1",
+        KOVA_ALLOW_PRODUCTION_SMOKE: hostnameOverride,
+        KOVA_STAGING_ACCESS_TOKEN: "not-a-token",
+        KOVA_STAGING_SECONDARY_TOKEN: "not-a-token",
+        SUPABASE_URL: "https://mfbycmbjygcfkrsuepxf.supabase.co",
+        SUPABASE_PUBLISHABLE_KEY: "sb_publishable_public_test_placeholder",
+      },
+    });
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /rls_rehearsal_production_target_prohibited/u);
+    assert.doesNotMatch(run.stderr, /SyntaxError|Staging readiness failed/u);
+  }
+});
+
 test("production preview forwards only the exact all-version dry-run to a local CLI stub", () => {
   const temporary = mkdtempSync(join(tmpdir(), "kova-preview-cli-"));
   try {

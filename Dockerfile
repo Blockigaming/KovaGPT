@@ -65,6 +65,7 @@ RUN VITE_PAYMENTS_CLIENT_TOKEN="$VITE_PAYMENTS_CLIENT_TOKEN" NODE_OPTIONS=--max-
     fi
 
 FROM node:24-bookworm-slim AS runtime
+ARG KOVA_INSTALL_ISOLATED_CHAT_CHROMIUM=false
 ARG KOVA_SOURCE_SHA
 ARG KOVA_SOURCE_TREE
 ARG KOVA_EXPECTED_SUPABASE_PROJECT_REF
@@ -85,6 +86,17 @@ COPY --from=build --chown=kova:kova /app/dist ./dist
 COPY --from=build --chown=kova:kova /app/package.json ./package.json
 COPY --from=deps --chown=kova:kova /app/node_modules/playwright ./node_modules/playwright
 COPY --from=deps --chown=kova:kova /app/node_modules/playwright-core ./node_modules/playwright-core
+COPY --from=build --chown=kova:kova /app/scripts/release/chat-isolated-browser-readiness.mjs ./scripts/release/chat-isolated-browser-readiness.mjs
+# Opt-in only; the normal Browserbase image remains unchanged. Playwright is locked by npm ci.
+RUN case "$KOVA_INSTALL_ISOLATED_CHAT_CHROMIUM" in \
+      true) apt-get update && apt-get install -y --no-install-recommends util-linux \
+        && PLAYWRIGHT_BROWSERS_PATH=/opt/kova-chat-browsers node node_modules/playwright/cli.js install --with-deps chromium \
+        && executable="$(PLAYWRIGHT_BROWSERS_PATH=/opt/kova-chat-browsers node -p 'require("playwright").chromium.executablePath()')" \
+        && test -x "$executable" && ln -s "$executable" /usr/local/bin/kova-chat-chromium \
+        && rm -rf /var/lib/apt/lists/* ;; \
+      false) ;; \
+      *) echo 'KOVA_INSTALL_ISOLATED_CHAT_CHROMIUM must be true or false' >&2; exit 1 ;; \
+    esac
 COPY --from=build --chown=kova:kova /app/scripts/auth-email/dispatch.mjs ./scripts/auth-email/dispatch.mjs
 COPY --from=build --chown=kova:kova /app/scripts/auth-email/notification-dispatch.mjs ./scripts/auth-email/notification-dispatch.mjs
 COPY --from=build --chown=kova:kova /app/scripts/auth-email/production-worker.mjs ./scripts/auth-email/production-worker.mjs

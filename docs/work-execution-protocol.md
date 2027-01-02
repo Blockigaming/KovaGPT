@@ -201,6 +201,32 @@ the Sites publication RPC before adding a Site output type; a URL is insufficien
 
 ## Local build and service configuration
 
+### Enterprise execution scope
+
+An Enterprise submission includes an explicit `organizationId`. Admission stores
+that organization and the current contract revision on the immutable run. Every
+lease check and provider or tool dispatch rechecks membership, contract state,
+model and reasoning access. Personal runs retain their existing account quotas.
+Workspace runs reserve token use and one Work run in the existing Enterprise
+usage ledger; signed receipts settle actual provider tokens and cost exactly once,
+including receipts arriving after cancellation or membership revocation.
+
+The isolated runner requires its own approved `KOVA_ENTERPRISE_OPENAI_API_KEY`
+and `KOVA_ENTERPRISE_OPENAI_APIS_NO_TRAINING_VERIFIED=true`. It never substitutes
+the personal provider key for an Enterprise run. Coding, approved plugin actions,
+and browser/computer interaction also reserve their negotiated feature units
+before execution and settle authenticated usage. Delegating sequential specialist
+work does not constitute an accelerated provider service or add an acceleration
+charge.
+
+Generated Enterprise results use private workspace storage, its shared storage
+cap, and owner-bound Work provenance. Downloads recheck the current workspace
+membership and file identity. Removal retires the object and frees capacity only
+after its physical deletion is confirmed. Personal Project and Library output
+ownership is unchanged.
+
+### Runner deployment configuration
+
 After the shared document writer package is integrated, build its Node wrapper
 with `node work-runner/build.mjs`. Run `node work-runner/entrypoint.mjs` only on the
 reviewed isolated deployment. Required additional server configuration is:

@@ -1,5 +1,5 @@
 import { deflateSync } from "node:zlib";
-export function png(width = 1, height = 1, alpha = true) {
+export function png(width = 1, height = 1, alpha = true, colorAt) {
   const chunk = (type, data) => {
     const value = Buffer.concat([Buffer.from(type), data]);
     let crc = 0xffffffff;
@@ -18,10 +18,20 @@ export function png(width = 1, height = 1, alpha = true) {
   header.writeUInt32BE(height, 4);
   header[8] = 8;
   header[9] = alpha ? 6 : 2;
+  const channels = alpha ? 4 : 3;
+  const stride = 1 + width * channels;
+  const data = Buffer.alloc(stride * height);
+  if (colorAt) {
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        data.set(colorAt(x, y), y * stride + 1 + x * channels);
+      }
+    }
+  }
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk("IHDR", header),
-    chunk("IDAT", deflateSync(Buffer.alloc((1 + width * (alpha ? 4 : 3)) * height))),
+    chunk("IDAT", deflateSync(data)),
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }

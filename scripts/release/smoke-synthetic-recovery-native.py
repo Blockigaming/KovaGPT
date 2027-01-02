@@ -78,6 +78,7 @@ MAX_DIAGNOSTIC_BYTES=4096
 SAFE_FAILURE_CODES=frozenset({
     "synthetic_native_unconfirmed","synthetic_native_smoke_failed","synthetic_native_interrupted",
     "synthetic_pr_context_required","synthetic_source_pin_required","sensitive_input_in_synthetic_smoke",
+    "synthetic_public_docker_config_unqualified",
     "synthetic_run_identity_required","synthetic_runner_temp_required","synthetic_receipt_path_unqualified",
     "nonroot_host_runner_required","synthetic_checkout_mismatch","synthetic_image_attempt_already_reserved",
     "synthetic_image_state_owner_changed","synthetic_operator_image_unqualified",
@@ -304,11 +305,26 @@ def identities(env):
     return source,run,attempt,root
 
 
+def synthetic_host_env(env, clean_env):
+    """Accept only the credential-free config created by the native PR workflow."""
+    value = env.get("KOVA_SYNTHETIC_PUBLIC_DOCKER_CONFIG")
+    if not value:
+        return clean_env
+    _, _, _, temp = identities(env)
+    config = temp / "kova-native-public-docker"
+    settings = config / "config.json"
+    require(value == str(config) and config.is_dir() and not config.is_symlink()
+            and settings.is_file() and not settings.is_symlink()
+            and settings.read_bytes() == b'{"auths":{"https://index.docker.io/v1/":{}}}\n',
+            "synthetic_public_docker_config_unqualified")
+    return {**clean_env, "DOCKER_CONFIG": value}
+
+
 class SyntheticBuilder(builder.Builder):
     """Reuse the exact final recipe, without an archive/export or main bypass."""
     def __init__(self,env):
         source,run,attempt,root=identities(env)
-        self.source=source;self.env={k:v for k,v in env.items() if k in builder.SAFE_HOST_ENV}
+        self.source=source;self.env=synthetic_host_env(env, {k:v for k,v in env.items() if k in builder.SAFE_HOST_ENV})
         self.temp=root;self.owner=secrets.token_hex(12);self.tag="kova-recovery-operator:"+self.owner
         self.image_id=None;self.output=None;self.build_invoked=False;self.build_returned=False
         self.build_stage="setup";self._diagnostic_secrets=diagnostic_secrets(env)
@@ -405,7 +421,7 @@ class SyntheticBuilder(builder.Builder):
 class SyntheticProbe(operator.OperatorProbe):
     def __init__(self,env,output,*,operator_image_id):
         self.source,self.run_id,self.attempt,self.runner_temp=identities(env)
-        self.metadata={};self.env=base.clean_host_env(env)
+        self.metadata={};self.env=synthetic_host_env(env, base.clean_host_env(env))
         self.bootstrap_role=FIXTURE_BOOTSTRAP
         self._diagnostic_secrets=diagnostic_secrets(env)
         self.native_attempted_stage="not-attempted";self.native_failure=None
@@ -692,7 +708,7 @@ def cleanup_image_from_state(env):
     require(type(state.get("buildInvoked")) is bool and type(state.get("buildReturned")) is bool
             and (not state["buildInvoked"] or state["buildReturned"]),"synthetic_build_completion_unknown")
     b=object.__new__(SyntheticBuilder);b.source=source;b.owner=state["owner"];b.tag=state["tag"];b.image_id=None
-    b.env={k:v for k,v in env.items() if k in builder.SAFE_HOST_ENV}
+    b.env=synthetic_host_env(env, {k:v for k,v in env.items() if k in builder.SAFE_HOST_ENV})
     b.build_stage="cleanup";b._diagnostic_secrets=diagnostic_secrets(env)
     return b.cleanup_image()
 

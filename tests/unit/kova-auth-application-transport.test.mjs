@@ -87,6 +87,7 @@ for (const path of [
   "/api/kovas",
   "/api/kovas/directory?query=a",
   "/api/admin/kovas",
+  "/api/enterprise-sales?state=submitted",
 ]) {
   test(`${path}: actual principal transport carries cookies without accepting caller-chosen owner/token`, async () => {
     let calls = 0;
@@ -130,6 +131,8 @@ for (const destination of [
   "/api/auth/refresh",
   "/api/chat#fragment",
   "/api/chat/child",
+  "/api/enterprise-sales/child",
+  "https://foreign.invalid/api/enterprise-sales",
   "/private",
   "/api/\\foreign.invalid/chat",
 ]) {

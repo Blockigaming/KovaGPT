@@ -228,7 +228,7 @@ function menuFixture(mobile = false) {
   const image = loadUiModule(
     "src/components/ChatImage.tsx",
     {
-      react: { ...hooks.react, useMemo: (factory) => factory() },
+      react: { ...hooks.react, useMemo: (factory) => factory(), lazy: () => "ImageAnnotation" },
       "@/hooks/use-mobile-image-gestures": gestures,
       "@/hooks/use-mobile": { useLayout: () => ({ isMobile: mobile }) },
       "lucide-react": Object.fromEntries(

@@ -5,6 +5,8 @@ on:
     types: [opened, reopened, synchronize, ready_for_review]
     paths:
       - "work-runner/**"
+      - "infra/azure/work-runner/**"
+      - "scripts/release/chat-isolated-browser-readiness.mjs"
       - "tests/unit/work-sandbox-container.test.mjs"
       - "tests/unit/work-browser*.test.mjs"
       - "tests/browser-runtime/**"
@@ -37,6 +39,11 @@ jobs:
 
       - name: Install locked test dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: Verify host secret configuration and Chat readiness probe syntax
+        run: |
+          python3 -m unittest discover -s infra/azure/work-runner -p 'test_*.py'
+          node --check scripts/release/chat-isolated-browser-readiness.mjs
 
       - name: Validate the executor protocol
         run: node --test tests/unit/work-sandbox-container.test.mjs tests/unit/work-browser*.test.mjs

@@ -17,7 +17,10 @@ async function pathExists(path) {
   }
 }
 
-async function withMockNpx({ args = [], failCommand = "", failCode = 1 } = {}, assertion) {
+async function withMockNpx(
+  { args = [], failCommand = "", failCode = 1, statusOutput = "" } = {},
+  assertion,
+) {
   const root = await mkdtemp(join(tmpdir(), "kovagpt-isolated-database-"));
   const binDirectory = join(root, "bin");
   const tracePath = join(root, "npx-trace.log");
@@ -28,17 +31,29 @@ async function withMockNpx({ args = [], failCommand = "", failCode = 1 } = {}, a
     mockNpxPath,
     `#!/usr/bin/env bash
 set -eu
+if [ -n "\${SUPABASE_SERVICE_ROLE_KEY:-}\${SUPABASE_ACCESS_TOKEN:-}\${SUPABASE_URL:-}" ]; then
+  echo 'hosted_credentials_leaked_to_local_cli' >&2
+  exit 77
+fi
 printf '%s\n' "$*" >> "$TRACE_FILE"
 if [ -n "\${FAIL_COMMAND:-}" ]; then
   case "$*" in
     "$FAIL_COMMAND"*) exit "\${FAIL_CODE:-1}" ;;
   esac
 fi
+if [ "$*" = 'supabase status -o json' ]; then
+  printf '%s' "$MOCK_STATUS_OUTPUT"
+fi
 exit 0
 `,
     "utf8",
   );
   await chmod(mockNpxPath, 0o755);
+
+  if (args.includes("--with-rls")) {
+    for (const path of ["release-rls-matrix.json", "database-contract.json"])
+      await writeFile(join(root, path), await readFile(path));
+  }
 
   try {
     const result = spawnSync(process.execPath, [scriptPath, ...args], {
@@ -50,6 +65,10 @@ exit 0
         TRACE_FILE: tracePath,
         FAIL_COMMAND: failCommand,
         FAIL_CODE: String(failCode),
+        MOCK_STATUS_OUTPUT: statusOutput,
+        SUPABASE_SERVICE_ROLE_KEY: "hosted-key-must-not-reach-cli",
+        SUPABASE_ACCESS_TOKEN: "hosted-management-token-must-not-reach-cli",
+        SUPABASE_URL: "https://mfbycmbjygcfkrsuepxf.supabase.co",
       },
     });
     const trace = await readFile(tracePath, "utf8").catch((error) => {
@@ -156,6 +175,55 @@ test("dry-run is local-only and performs no filesystem or process mutation", asy
     assert.deepEqual(commands, []);
     assert.match(result.stdout, /create artifacts\/release/u);
     assert.match(result.stdout, /No remote database is used/u);
+    assert.equal(await pathExists(join(root, "artifacts")), false);
+  });
+});
+
+test("a hosted URL in local CLI status blocks RLS and still destroys the isolated stack", async () => {
+  const secret = "status-credentials-must-not-be-logged";
+  await withMockNpx(
+    {
+      args: ["--with-rls"],
+      statusOutput: JSON.stringify({
+        API_URL: "https://mfbycmbjygcfkrsuepxf.supabase.co",
+        SERVICE_ROLE_KEY: secret,
+      }),
+    },
+    async ({ root, result, commands }) => {
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /rls_local_loopback_target_required/u);
+      assert.equal(commands.at(-2), "supabase status -o json");
+      assert.equal(commands.at(-1), "supabase stop --no-backup");
+      assert.equal(`${result.stdout}${result.stderr}`.includes(secret), false);
+      const report = JSON.parse(
+        await readFile(join(root, "artifacts/release/isolated-rls.json"), "utf8"),
+      );
+      assert.equal(report.result, "FAIL");
+      assert.equal(report.matrix, "not-passed");
+      assert.equal(report.cleanup, "stopped-and-volumes-removed");
+      assert.equal(JSON.stringify(report).includes(secret), false);
+    },
+  );
+});
+
+test("malformed local status is redacted and never bypasses stack cleanup", async () => {
+  const secret = "status-parse-error-secret-must-not-be-logged";
+  await withMockNpx(
+    { args: ["--with-rls"], statusOutput: secret },
+    async ({ result, commands }) => {
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /isolated_database_status_invalid/u);
+      assert.equal(`${result.stdout}${result.stderr}`.includes(secret), false);
+      assert.equal(commands.at(-1), "supabase stop --no-backup");
+    },
+  );
+});
+
+test("the optional RLS dry run still performs no CLI calls and produces no passing evidence", async () => {
+  await withMockNpx({ args: ["--dry-run", "--with-rls"] }, async ({ root, result, commands }) => {
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(commands, []);
+    assert.match(result.stdout, /local-only two-user RLS/u);
     assert.equal(await pathExists(join(root, "artifacts")), false);
   });
 });

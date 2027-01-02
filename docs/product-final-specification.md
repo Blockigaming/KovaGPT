@@ -625,6 +625,8 @@ The non-negotiable security principles are:
 
 For business and enterprise customers, the final platform also supports organization workspaces, role-based access, service accounts, SSO/SAML, SCIM provisioning where supported, retention controls, audit exports and enterprise policy administration.
 
+Enterprise organizations retain their data by default for the life of the organization, including saved chats, files, generated outputs, and audit records. A shorter retention period requires an explicit request from the organization. Saving a retention proposal does not authorize deletion.
+
 Kova must not grant itself privileges or hide an unsuccessful security-sensitive operation.
 
 # Part V — The Final Complete KovaGPT Product

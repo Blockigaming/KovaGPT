@@ -332,6 +332,7 @@ export async function createMonthlyIntroCheckout(options) {
         fail("billing_policy_checkout_reconciliation_pending");
       const created = await stripe.checkout.sessions.create(
         buildMonthlyIntroSessionParams({
+          sandbox: environment === "sandbox",
           userId,
           customerId,
           claimId: claim.claimId,

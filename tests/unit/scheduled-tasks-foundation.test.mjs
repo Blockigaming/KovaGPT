@@ -76,6 +76,39 @@ const createPayload = () => ({
   timezone: "America/New_York",
 });
 
+test("the committed RLS task fixture satisfies the current schema without activating automation", async () => {
+  const db = await fixture();
+  try {
+    const matrix = JSON.parse(
+      readFileSync(new URL("../../release-rls-matrix.json", import.meta.url), "utf8"),
+    );
+    const entry = matrix.protectedTables.find((table) => table.table === "scheduled_tasks");
+    const row = JSON.parse(
+      JSON.stringify(entry.fixture.row)
+        .replaceAll("$USER_A", owner)
+        .replaceAll("$MARKER", randomUUID()),
+    );
+    const columns = Object.keys(row);
+    for (const column of columns) assert.match(column, /^[a-z][a-z0-9_]*$/u);
+    const result = await db.query(
+      `insert into public.scheduled_tasks (${columns.map((column) => `"${column}"`).join(",")})
+       values (${columns.map((_, index) => `$${index + 1}`).join(",")})
+       returning user_id, timezone,
+         run_at = (schedule_local at time zone timezone) as schedule_matches,
+         automation_consent_at`,
+      Object.values(row),
+    );
+    assert.deepEqual(result.rows, [
+      { user_id: owner, timezone: "UTC", schedule_matches: true, automation_consent_at: null },
+    ]);
+    assert.deepEqual((await db.query("select enabled from public.scheduled_task_runtime")).rows, [
+      { enabled: false },
+    ]);
+  } finally {
+    await db.close();
+  }
+});
+
 test("Tasks project context uses the canonical membership argument order and denies another owner", async () => {
   const db = await fixture();
   try {

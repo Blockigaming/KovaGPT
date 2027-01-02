@@ -1,6 +1,7 @@
 import { dispatchAuthEmailBatch } from "../../scripts/auth-email/dispatch.mjs";
 import { dispatchAccountNotifications } from "../../scripts/auth-email/notification-dispatch.mjs";
 import { parseAzureDirectPublicOrigin } from "./azure-direct-origin.server.mjs";
+import { STAGING_ENTERPRISE_EMAIL_ORIGIN } from "./kova-email-worker-auth.server.mjs";
 
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu;
 const MESSAGE = /^[A-Za-z0-9_-]{43}$/u;
@@ -63,6 +64,37 @@ export function productionEmailWorkerConfiguration(env = process.env) {
     authEnabled,
     accountEnabled,
     maxSends: 1,
+  };
+}
+
+/** Staging permits one operator-selected Enterprise request on its isolated database. */
+export function emailWorkerConfiguration(env = process.env) {
+  if (env.AZURE_ENVIRONMENT !== "staging") return productionEmailWorkerConfiguration(env);
+  const publicOrigin = env.KOVA_AUTH_PUBLIC_ORIGIN;
+  const databaseOrigin = env.SUPABASE_URL;
+  const projectRef = /^https:\/\/([a-z0-9]{20})\.supabase\.co$/u.exec(databaseOrigin ?? "")?.[1];
+  if (
+    env.KOVA_ENTERPRISE_STAGING_EMAIL_ENABLED !== "true" ||
+    env.CONTAINER_APP_NAME !== "ca-kovagpt-staging" ||
+    !STAGING_ENTERPRISE_EMAIL_ORIGIN.test(publicOrigin ?? "") ||
+    env.KOVA_AUTH_ORIGIN !== publicOrigin ||
+    !projectRef ||
+    databaseOrigin === DATABASE_ORIGIN ||
+    env.KOVA_EXPECTED_SUPABASE_PROJECT_REF !== projectRef
+  )
+    fail("target_invalid");
+  for (const name of ["SUPABASE_SERVICE_ROLE_KEY", "RESEND_API_KEY"])
+    if (typeof env[name] !== "string" || env[name].length < 16 || /[\r\n]/u.test(env[name]))
+      fail("private_configuration_missing");
+  return {
+    publicOrigin,
+    databaseOrigin,
+    serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,
+    resendKey: env.RESEND_API_KEY,
+    authEnabled: false,
+    accountEnabled: false,
+    maxSends: 1,
+    enterpriseStaging: true,
   };
 }
 

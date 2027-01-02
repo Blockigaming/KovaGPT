@@ -93,6 +93,7 @@ export function normalizeLegacyStripeEvent(
   event: VerifiedStripeEvent,
   env: StripeEnv,
   correlationId: string,
+  sandboxPriceId?: string,
 ) {
   if (!["sandbox", "live"].includes(env) || event.livemode !== (env === "live"))
     throw new Error("legacy_event_environment_invalid");
@@ -129,15 +130,17 @@ export function normalizeLegacyStripeEvent(
       const plan =
         resolveBillingPlan(stripePriceId) ??
         (stripePriceId === RETIRED_PRO_PRICE_ID ? resolveBillingPlan("pro_monthly") : null);
-      // Source pins only live Prices. Sandbox/historical unknown Price ids need
-      // separate qualification, never a user-editable metadata entitlement guess.
-      if (
-        env !== "live" ||
-        !plan ||
-        (stripePriceId !== plan.livePriceId && stripePriceId !== RETIRED_PRO_PRICE_ID) ||
-        (price.lookup_key != null && price.lookup_key !== plan.lookupKey)
-      )
-        throw new Error("legacy_event_price_unqualified");
+      const priceQualified =
+        env === "sandbox"
+          ? stripePriceId === sandboxPriceId &&
+            price.livemode === false &&
+            price.lookup_key === "plus_monthly"
+          : Boolean(
+              plan &&
+              (stripePriceId === plan.livePriceId || stripePriceId === RETIRED_PRO_PRICE_ID) &&
+              (price.lookup_key == null || price.lookup_key === plan.lookupKey),
+            );
+      if (!priceQualified) throw new Error("legacy_event_price_unqualified");
       if (
         typeof object.status !== "string" ||
         !STATUSES.has(object.status) ||
@@ -200,8 +203,9 @@ export async function projectLegacyStripeEvent(
   event: VerifiedStripeEvent,
   env: StripeEnv,
   correlationId: string = crypto.randomUUID(),
+  sandboxPriceId?: string,
 ) {
-  const normalized = normalizeLegacyStripeEvent(event, env, correlationId);
+  const normalized = normalizeLegacyStripeEvent(event, env, correlationId, sandboxPriceId);
   if (!normalized) return { duplicate: false, ignored: true };
   if (Buffer.byteLength(JSON.stringify(normalized), "utf8") > 16 * 1024)
     throw new Error("legacy_event_normalized_size_exceeded");
