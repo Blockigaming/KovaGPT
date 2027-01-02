@@ -190,6 +190,9 @@ test("public shards cover phone and tablet orientations and desktop, and feed re
     ],
     { encoding: "utf8" },
   );
+  const release = section("release-e2e", "e2e-report");
+  assert.ok(release.includes("shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]"));
+  assert.ok(release.includes("--shard=${{ matrix.shard }}/12 "));
   assert.equal(expectedReports.status, 0, expectedReports.stderr);
   assert.deepEqual(
     expectedReports.stdout.trim().split("\n"),

@@ -26,6 +26,9 @@ for (const theme of ["dark", "light"] as const) {
     });
     await page.goto("/images?old=bookmark#history");
     await waitForKovaHydration(page);
+    await expect
+      .poll(() => page.locator("html").evaluate((el) => el.classList.contains("dark")))
+      .toBe(theme === "dark");
     await expect.poll(() => new URL(page.url()).pathname).toBe("/");
     const nav = await revealSidebar(page);
     await expect(nav.getByText("Images", { exact: true })).toHaveCount(0);
@@ -40,6 +43,9 @@ for (const theme of ["dark", "light"] as const) {
     await expect(input).toBeHidden();
     await page.goto("/summary");
     await waitForKovaHydration(page);
+    await expect
+      .poll(() => page.locator("html").evaluate((el) => el.classList.contains("dark")))
+      .toBe(theme === "dark");
     await expect(page.locator('a[href="/images"]')).toHaveCount(0);
     await expect(page.getByText("New image", { exact: true })).toHaveCount(0);
     // Chat history and project placeholders above the target resize independently
@@ -81,6 +87,9 @@ for (const theme of ["dark", "light"] as const) {
     ] as const) {
       await page.goto(route);
       await waitForKovaHydration(page);
+      await expect
+        .poll(() => page.locator("html").evaluate((el) => el.classList.contains("dark")))
+        .toBe(theme === "dark");
       if (route === "/getting-started")
         await page.locator("#prompts").getByRole("button", { name: "Images", exact: true }).click();
       const link =
@@ -113,6 +122,9 @@ for (const theme of ["dark", "light"] as const) {
       ]) {
         await page.goto(path);
         await waitForKovaHydration(page);
+        await expect
+          .poll(() => page.locator("html").evaluate((el) => el.classList.contains("dark")))
+          .toBe(theme === "dark");
         await expect(page.locator('a[href="/images"]')).toHaveCount(0);
         if (path !== "/imagine") {
           await expect(page.getByRole("main")).not.toContainText(/the current images page/i);

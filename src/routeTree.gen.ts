@@ -78,6 +78,7 @@ import { Route as Char91DotwellKnownChar93OauthAuthorizationServerRouteImport } 
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AdminKovasRouteImport } from './routes/admin/kovas'
 import { Route as ApiAccountRouteImport } from './routes/api/account'
+import { Route as ApiAudioPreviewRouteImport } from './routes/api/audio-preview'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiChatShareRouteImport } from './routes/api/chat-share'
 import { Route as ApiDiscoveryRouteImport } from './routes/api/discovery'
@@ -591,6 +592,11 @@ const AdminKovasRoute = AdminKovasRouteImport.update({
 const ApiAccountRoute = ApiAccountRouteImport.update({
   id: '/api/account',
   path: '/api/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAudioPreviewRoute = ApiAudioPreviewRouteImport.update({
+  id: '/api/audio-preview',
+  path: '/api/audio-preview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiChatRoute = ApiChatRouteImport.update({
@@ -1530,6 +1536,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/kovas': typeof AdminKovasRoute
   '/api/account': typeof ApiAccountRouteWithChildren
+  '/api/audio-preview': typeof ApiAudioPreviewRoute
   '/api/chat': typeof ApiChatRouteWithChildren
   '/api/chat-share': typeof ApiChatShareRouteWithChildren
   '/api/discovery': typeof ApiDiscoveryRoute
@@ -1767,6 +1774,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/kovas': typeof AdminKovasRoute
   '/api/account': typeof ApiAccountRouteWithChildren
+  '/api/audio-preview': typeof ApiAudioPreviewRoute
   '/api/chat': typeof ApiChatRouteWithChildren
   '/api/chat-share': typeof ApiChatShareRouteWithChildren
   '/api/discovery': typeof ApiDiscoveryRoute
@@ -2005,6 +2013,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/kovas': typeof AdminKovasRoute
   '/api/account': typeof ApiAccountRouteWithChildren
+  '/api/audio-preview': typeof ApiAudioPreviewRoute
   '/api/chat': typeof ApiChatRouteWithChildren
   '/api/chat-share': typeof ApiChatShareRouteWithChildren
   '/api/discovery': typeof ApiDiscoveryRoute
@@ -2244,6 +2253,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/kovas'
     | '/api/account'
+    | '/api/audio-preview'
     | '/api/chat'
     | '/api/chat-share'
     | '/api/discovery'
@@ -2481,6 +2491,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/kovas'
     | '/api/account'
+    | '/api/audio-preview'
     | '/api/chat'
     | '/api/chat-share'
     | '/api/discovery'
@@ -2718,6 +2729,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/kovas'
     | '/api/account'
+    | '/api/audio-preview'
     | '/api/chat'
     | '/api/chat-share'
     | '/api/discovery'
@@ -2956,6 +2968,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   AdminKovasRoute: typeof AdminKovasRoute
   ApiAccountRoute: typeof ApiAccountRouteWithChildren
+  ApiAudioPreviewRoute: typeof ApiAudioPreviewRoute
   ApiChatRoute: typeof ApiChatRouteWithChildren
   ApiChatShareRoute: typeof ApiChatShareRouteWithChildren
   ApiDiscoveryRoute: typeof ApiDiscoveryRoute
@@ -3595,6 +3608,13 @@ declare module '@tanstack/react-router' {
       path: '/api/account'
       fullPath: '/api/account'
       preLoaderRoute: typeof ApiAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/audio-preview': {
+      id: '/api/audio-preview'
+      path: '/api/audio-preview'
+      fullPath: '/api/audio-preview'
+      preLoaderRoute: typeof ApiAudioPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/chat': {
@@ -4954,6 +4974,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   AdminKovasRoute: AdminKovasRoute,
   ApiAccountRoute: ApiAccountRouteWithChildren,
+  ApiAudioPreviewRoute: ApiAudioPreviewRoute,
   ApiChatRoute: ApiChatRouteWithChildren,
   ApiChatShareRoute: ApiChatShareRouteWithChildren,
   ApiDiscoveryRoute: ApiDiscoveryRoute,

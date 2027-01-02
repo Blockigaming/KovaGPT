@@ -124,7 +124,7 @@ test("credential, artifact and dispatch boundary mutations fail", () => {
   }
 });
 
-test("synthetic PR checks cannot displace another PR or a manual recovery", () => {
+test("isolate synthetic PR checks and serialize all manual restores", () => {
   assert.equal(
     workflow.concurrency.group,
     "${{ github.event_name == 'pull_request' && format('reviewed-private-recovery-pr-{0}', github.event.pull_request.number) || 'reviewed-private-recovery' }}",

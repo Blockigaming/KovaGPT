@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
+import * as azureOrigin from "../../src/lib/azure-direct-origin.server.mjs";
 import * as memoryTiers from "../../src/lib/memory-tier-policy.mjs";
 import * as accountMemory from "../../src/lib/account-memory-summary.mjs";
 import { authHttp } from "../helpers/kova-auth-http.mjs";
@@ -61,6 +62,7 @@ function fixture({ status = 200, claimsThrow = false } = {}) {
       SUPABASE_SERVICE_ROLE_KEY: "fixture-admin",
     },
     modules: {
+      "@/lib/azure-direct-origin.server.mjs": azureOrigin,
       "@tanstack/react-router": { createFileRoute: () => (options) => options },
       "@/lib/billing-entitlement.server": { resolveEffectiveBillingTier: async () => "plus" },
       "@/lib/ai/provider.server": {},

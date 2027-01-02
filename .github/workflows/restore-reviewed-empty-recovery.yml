@@ -35,7 +35,7 @@ permissions:
   actions: read
 
 concurrency:
-  # PRs run synthetic checks only. Keep manual recovery operations serialized.
+  # PR checks use synthetic data. Keep manual restores serialized globally.
   group: ${{ github.event_name == 'pull_request' && format('reviewed-private-recovery-pr-{0}', github.event.pull_request.number) || 'reviewed-private-recovery' }}
   cancel-in-progress: false
 

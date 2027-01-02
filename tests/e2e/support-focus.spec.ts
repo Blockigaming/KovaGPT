@@ -7,6 +7,9 @@ for (const theme of ["light", "dark"] as const) {
     await fixture(page, theme, true, false, "plus");
     await page.goto("/contact-support");
     await waitForKovaHydration(page);
+    await expect
+      .poll(() => page.locator("html").evaluate((el) => el.classList.contains("dark")))
+      .toBe(theme === "dark");
     const input = page.getByLabel("Search support", { exact: true });
     const check = async () => {
       await expect(input).toBeFocused();
@@ -48,6 +51,9 @@ for (const theme of ["light", "dark"] as const) {
     }
     await page.goto("/library");
     await waitForKovaHydration(page);
+    await expect
+      .poll(() => page.locator("html").evaluate((el) => el.classList.contains("dark")))
+      .toBe(theme === "dark");
     for (const name of ["Images", "All"]) {
       const button = page.getByRole("button", { name, exact: true });
       await button.click();

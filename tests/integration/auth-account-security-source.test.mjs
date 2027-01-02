@@ -194,7 +194,10 @@ test("account and memory mutations are bounded, no-store, and cross-site guarded
     finalizer.indexOf("confirmAccountFinalization(auth.supabaseAdmin") <
       finalizer.indexOf("auth.supabaseAdmin.auth.admin.deleteUser(auth.userId)"),
   );
-  assert.equal(memory.match(/isCrossSiteMutation\(request\)/g)?.length, 2);
+  assert.equal(
+    memory.match(/isCrossSiteMutation\(request, azureStagingMutationOrigin\(request\)\)/g)?.length,
+    2,
+  );
   assert.match(
     memory,
     /deleteChatMemory\(caller\.auth\.supabaseAdmin, caller\.auth\.userId, chatId\)/,
