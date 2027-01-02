@@ -83,3 +83,34 @@ No self-hosted auth service or new login authority is involved.
   control native Auth endpoints and account management.
 - Staging only. A production rollout requires its own review and explicit
   approval, including delivery eligibility, old clients and live channels.
+
+## Isolated Supabase verification
+
+An isolated build can exercise the additional check without connecting to
+shared staging. It requires an independently approved Supabase test project.
+The build does not create a project, change provider settings or deploy code.
+
+1. Use a clean local checkout with no production or shared staging credentials.
+   Prepare the reviewed database baseline, including the existing PostgREST
+   request guard, before applying the delivery budget and hosted verification
+   migrations. Keep the guard checks intact. Install the signed SMS hook and
+   service-only verification function in that project using separate secrets.
+   Use a test user with a verified email and an independent sign-in method.
+2. Set `KOVA_ISOLATED_AUTH_PROJECT_REF` to that project's 20-character ref.
+   Use its exact HTTPS Supabase origin without a trailing slash for both
+   `SUPABASE_URL` and `VITE_SUPABASE_URL`. Set `SUPABASE_PUBLISHABLE_KEY`
+   and `VITE_SUPABASE_PUBLISHABLE_KEY` to the same project publishable key.
+   Set `KOVA_AUTH_MODE` and `VITE_KOVA_AUTH_MODE` to `supabase`. Leave
+   `VITE_KOVA_AUTH_ORIGIN` unset and leave standalone phone login off.
+3. For phone association, configure real project-specific CAPTCHA protection
+   first. Set `VITE_KOVA_HOSTED_CAPTCHA_SITE_KEY` and explicitly opt in with
+   `VITE_KOVA_STAGING_PHONE_ASSOCIATION=true`. This existing flag controls
+   linking a verified phone. It does not select the backend.
+4. Build locally with `KOVA_BROWSER_PREVIEW=node npm exec --offline -- vite build --mode auth-isolated`.
+   Use the same isolated URL, publishable key and auth mode at runtime.
+   Supply the matching service role key only to the server at runtime.
+   Keep the Node preview on loopback. Verify the browser, API and MCP all
+   use that project. A different runtime origin must stop verification.
+5. Follow the enrollment, challenge, denial and replay checks above. Review
+   delivery evidence separately from successful sign-in. Discard the local
+   build after testing. Never promote this build to a shared environment.

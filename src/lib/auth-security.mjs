@@ -65,9 +65,15 @@ export function safeRelativeRedirect(candidate, baseOrigin, blockedPrefix = "/~o
   }
 }
 
-// This staged opt-in cannot be activated by a request header, user metadata or browser flags.
+// A dedicated local build pins one project for every verification check.
 // Use the same project boundary for the server, MCP and the Supabase browser client.
 export function hostedVerificationProject(url) {
+  const isolated = import.meta.kovaIsolatedAuthOrigin;
+  if (isolated) {
+    // Returning false here would skip the session grant in API and MCP authorization.
+    if (url !== isolated) throw new Error("Isolated Supabase project mismatch");
+    return true;
+  }
   return typeof url === "string" && /^https:\/\/oztdrjtdglkizlewnulh\.supabase\.co\/?$/u.test(url);
 }
 

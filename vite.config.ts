@@ -1,4 +1,5 @@
 import path from "node:path";
+import { isolatedAuthOrigin } from "./scripts/isolated-auth.mjs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import { nitro } from "nitro/vite";
@@ -49,12 +50,17 @@ const buildTime = process.env.KOVA_BUILD_TIME || new Date().toISOString();
 const appVersion = process.env.npm_package_version || "0.0.0";
 const configDir = path.dirname(fileURLToPath(import.meta.url));
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const serverEnv = loadEnv(mode, process.cwd(), "");
   Object.assign(process.env, serverEnv);
+  const isolatedOrigin = isolatedAuthOrigin(mode, command, process.env);
+  if (isolatedOrigin && !useNodeBrowserPreview) {
+    throw new Error("Set KOVA_BROWSER_PREVIEW=node before starting the isolated build");
+  }
 
   return {
     define: {
+      "import.meta.kovaIsolatedAuthOrigin": JSON.stringify(isolatedOrigin),
       "import.meta.env.VITE_KOVA_BUILD_SHA": JSON.stringify(buildSha),
       "import.meta.env.VITE_KOVA_BUILD_TIME": JSON.stringify(buildTime),
       "import.meta.env.VITE_KOVA_APP_VERSION": JSON.stringify(appVersion),
