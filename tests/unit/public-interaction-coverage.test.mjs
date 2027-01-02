@@ -1211,8 +1211,21 @@ test("iOS simulator uses native touch and rejects intercepted or untrusted activ
 
 test("state 008 requires both directions of the account switch for every input and configuration", () => {
   for (const c of configs) {
+    const hosted = pointers
+      .flatMap((input) => requiredScenarios("/", c, input, "supabase"))
+      .filter(([, kind]) => kind === "account-password");
+    assert.deepEqual(
+      hosted.map(([method, , label]) => method + " " + label).sort(),
+      ["mouse", "keyboard", "touch"]
+        .flatMap((method) =>
+          ["Use a password instead", "Show password", "Hide password", "Back"].map(
+            (label) => method + " " + label,
+          ),
+        )
+        .sort(),
+    );
     const rows = pointers
-      .flatMap((input) => requiredScenarios("/", c, input))
+      .flatMap((input) => requiredScenarios("/", c, input, "kova"))
       .filter(([, kind]) => kind === "account-mode");
     assert.deepEqual(
       rows.map(([method, , label]) => method + " " + label).sort(),
@@ -1225,22 +1238,26 @@ test("state 008 requires both directions of the account switch for every input a
   const targets = methods.flatMap((method) =>
     mainTargets["/"].map((mainTarget) => ({ method, mainTarget, completed: true })),
   );
-  const switches = requiredScenarios("/", config, "touch").map(([method, kind, key]) => ({
-    method,
-    kind,
-    key,
-    completed: true,
-  }));
-  const check = (rows) =>
-    verifyPaths(
-      { actions: [...rows, ...targets], specialActions: rows.length },
-      config,
-      "/",
-      "touch",
-    );
-  assert.equal(check(switches), 4);
-  for (let i = 0; i < switches.length; i++)
-    assert.throws(() => check(switches.filter((_, j) => j !== i)));
+  for (const mode of ["supabase", "kova", "dual"]) {
+    const switches = requiredScenarios("/", config, "touch", mode).map(([method, kind, key]) => ({
+      method,
+      kind,
+      key,
+      completed: true,
+    }));
+    const check = (rows) =>
+      verifyPaths(
+        { actions: [...rows, ...targets], specialActions: rows.length },
+        config,
+        "/",
+        "touch",
+        mode,
+      );
+    assert.equal(check(switches), mode === "supabase" ? 8 : 4);
+    for (let i = 0; i < switches.length; i++)
+      assert.throws(() => check(switches.filter((_, j) => j !== i)));
+    assert.throws(() => check(switches.map((row) => ({ ...row, completed: false }))));
+  }
 });
 
 test("state 024 requires each model's examples and return links for each input", () => {

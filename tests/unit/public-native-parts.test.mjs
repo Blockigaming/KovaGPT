@@ -311,7 +311,11 @@ test("native scenarios pin category pages, restored results and all article hand
   assert.equal(faq.filter((step) => step.query && step.rows[0]?.[1]).length, 6);
   assert.equal(faq.at(-1).rows.length, 23);
   assert.deepEqual(
-    expectedScenarios("/").steps.map((step) => step.label),
+    expectedScenarios("/", "supabase").steps.map((step) => step.label ?? step.ready),
+    ["Use a password instead", "Show password", "Hide password", "Show password", true],
+  );
+  assert.deepEqual(
+    expectedScenarios("/", "kova").steps.map((step) => step.label),
     ["Create an account", "Log in", "Create an account"],
   );
   assert.deepEqual(

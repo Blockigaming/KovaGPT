@@ -80,7 +80,7 @@ function identity(report, sha, config) {
 
 // A matching count and action hash alone do not prove discovery was complete.
 // Check the independently pinned page actions and all directed transitions.
-export function verifyPaths(r, config, route, input) {
+export function verifyPaths(r, config, route, input, buildMode) {
   const normal = r.actions.slice(r.specialActions);
   for (const method of methodsFor(config, input)) {
     const actual = new Set(
@@ -107,7 +107,7 @@ export function verifyPaths(r, config, route, input) {
       });
     }
   }
-  const expected = requiredScenarios(route, config, input);
+  const expected = requiredScenarios(route, config, input, buildMode);
   const kinds = new Set(expected.map(([, kind]) => kind));
   const observed = r.actions
     .slice(0, r.specialActions)

@@ -143,40 +143,85 @@ test("Mac Safari verifies native email field activation with both trusted mouse 
   assert.equal(responses.length, 0);
 });
 
-test("Safari keeps the finger session until the delayed trusted click arrives", async () => {
-  const point = { x: 77, y: 32, reachable: true, hit: "span" };
-  const events = ["pointerdown", "click"].map((type) => ({
-    type,
-    pointer: "touch",
-    trusted: true,
-    onTarget: true,
-  }));
-  const responses = [null, point, point, null, events.slice(0, 1), events];
-  const { driver, commands } = await fixture("iPad", (cmd) => {
-    if (cmd === "POST /execute/sync") return Response.json({ value: responses.shift() });
-  });
-  const receipt = await driver.clickLink("a");
-  assert.deepEqual(receipt.events, events);
-  const presses = commands.filter(([cmd]) => cmd === "POST /actions");
-  assert.equal(presses.length, 1);
-  assert.deepEqual(presses[0][1].actions, [
-    {
-      type: "pointer",
-      id: "finger",
-      parameters: { pointerType: "touch" },
-      actions: [
-        { type: "pointerMove", duration: 0, origin: "viewport", x: point.x, y: point.y },
-        { type: "pointerDown", button: 0 },
-        { type: "pause", duration: 90 },
-        { type: "pointerUp", button: 0 },
-        { type: "pause", duration: 350 },
-      ],
+for (const target of ["iPad", "iPhone"]) {
+  test(
+    target + " requires a delayed trusted touch and click from a single native element activation",
+    async () => {
+      const point = { x: 77, y: 32, reachable: true, hit: "span" };
+      const events = ["pointerdown", "click"].map((type) => ({
+        type,
+        pointer: "touch",
+        trusted: true,
+        onTarget: true,
+      }));
+      const responses = [null, point, point, null, events.slice(0, 1), events];
+      const { driver, commands } = await fixture(target, (cmd) => {
+        if (cmd === "POST /execute/sync") return Response.json({ value: responses.shift() });
+        if (cmd === "POST /element")
+          return Response.json({ value: { "element-6066-11e4-a52e-4f735466cecf": "link" } });
+      });
+      const receipt = await driver.clickLink("a");
+      assert.deepEqual(receipt.events, events);
+      assert.deepEqual(receipt.center, point);
+      assert.deepEqual(
+        commands.map(([command]) => command),
+        [
+          ...Array(4).fill("POST /execute/sync"),
+          "POST /element",
+          "POST /element/link/click",
+          "POST /execute/sync",
+          "POST /execute/sync",
+        ],
+      );
+      assert.deepEqual(commands[4][1], { using: "css selector", value: "a" });
+      assert.deepEqual(commands[5][1], {});
+      assert.deepEqual(commands[6][1], commands[7][1]);
+      assert.match(commands[6][1].script, /__kovaNativeTap/);
+      assert.equal(responses.length, 0);
     },
-  ]);
-  assert.deepEqual(
-    commands.slice(-3).map(([cmd]) => cmd),
-    ["POST /execute/sync", "POST /execute/sync", "DELETE /actions"],
   );
-  assert.equal(commands.filter(([cmd]) => cmd === "DELETE /actions").length, 1);
-  assert.equal(responses.length, 0);
+  test(
+    target + " rejects mouse-only or intercepted activation without falling back or pressing twice",
+    async () => {
+      for (const pointer of ["mouse", "touch"]) {
+        const point = { x: 77, y: 32, reachable: true, hit: "button" };
+        const events = ["pointerdown", "click"].map((type) => ({
+          type,
+          pointer,
+          trusted: true,
+          onTarget: pointer === "mouse",
+        }));
+        const responses = [null, point, point, null, events];
+        const { driver, commands } = await fixture(target, (cmd) => {
+          if (cmd === "POST /execute/sync") return Response.json({ value: responses.shift() });
+          if (cmd === "POST /element")
+            return Response.json({ value: { "element-6066-11e4-a52e-4f735466cecf": "button" } });
+        });
+        await assert.rejects(driver.click("button"), /No trusted tap/);
+        assert.deepEqual(
+          commands.filter(([cmd]) => cmd !== "POST /execute/sync").map(([cmd]) => cmd),
+          ["POST /element", "POST /element/button/click"],
+        );
+      }
+    },
+  );
+}
+
+test("a stalled simulator element tap is fatal and never gets a second input", async () => {
+  const point = { x: 42, y: 9, reachable: true, hit: "button" };
+  const responses = [null, point, point, null];
+  const { driver, commands } = await fixture("iPhone", (cmd) => {
+    if (cmd === "POST /execute/sync") return Response.json({ value: responses.shift() });
+    if (cmd === "POST /element")
+      return Response.json({ value: { "element-6066-11e4-a52e-4f735466cecf": "target" } });
+    if (cmd === "POST /element/target/click") throw new DOMException("Timed out", "TimeoutError");
+  });
+  await assert.rejects(driver.click("button"), /Timed out/);
+  assert.equal(driver.fatalSession.fatalSession, true);
+  await assert.rejects(driver.clickLink("button"), (err) => err === driver.fatalSession);
+  await driver.close();
+  assert.deepEqual(
+    commands.slice(4).map(([cmd]) => cmd),
+    ["POST /element", "POST /element/target/click"],
+  );
 });

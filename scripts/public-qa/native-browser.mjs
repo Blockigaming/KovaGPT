@@ -257,46 +257,21 @@ export async function createSafariDriver(requested, request) {
     assert.ok(el[key]);
     return "/element/" + el[key];
   };
-  const press = async (payload, deferRelease = false) => {
+  // Raw points have no element reference. Keep the complete pointer gesture
+  // in a single actions request and never replay it after a transport error.
+  const press = async (payload) => {
     try {
-      if (!simulator) return await call("/actions", payload);
-      // Do not hold a finger down across a WebDriver round trip. On a
-      // busy simulator that turns a tap into a long press. Position first,
-      // then send the full down/pause/up sequence as one command.
-      const [finger] = payload.actions;
-      const [move, ...tap] = finger.actions;
-      assert.equal(move.type, "pointerMove");
-      assert.deepEqual(
-        tap.map((step) => step.type),
-        ["pointerDown", "pause", "pointerUp"],
-      );
-      // Keep the measured move and the complete 90 ms press in one command.
-      // Adjacent down/up ticks can lose the click on iOS. Give WebKit a
-      // separate settling interval after release before reading receipts.
-      const actions = [move, ...tap];
-      if (deferRelease) actions.push({ type: "pause", duration: 350 });
-      await call("/actions", { actions: [{ ...finger, actions }] });
+      await call("/actions", payload);
     } finally {
-      if (simulator && !deferRelease && !fatalSession) await call("/actions", null);
+      if (simulator && !fatalSession) await call("/actions", null);
     }
   };
-  // Safari may acknowledge pointerUp before WebKit dispatches the click.
-  // Keep the touch source alive until the trusted-event check has finished.
-  const checkedTouch = async (selector) => {
-    let started = false;
-    try {
-      return await simulatorTap(
-        evaluate,
-        (payload) => {
-          started = true;
-          return press(payload, true);
-        },
-        selector,
-      );
-    } finally {
-      if (started && !fatalSession) await call("/actions", null);
-    }
-  };
+  // iOS SafariDriver implements Element Click as a native finger tap.
+  // Separate W3C ticks repeatedly produced only pointerdown on simulators.
+  // Accept neither a driver acknowledgement nor a mouse event as a tap.
+  const elementTap = async (selector) => call((await element(selector)) + "/click", {});
+  const checkedTouch = (selector) =>
+    verifiedTap(evaluate, () => elementTap(selector), selector, "touch");
   return {
     get fatalSession() {
       return fatalSession;
@@ -312,7 +287,12 @@ export async function createSafariDriver(requested, request) {
     reload: () => call("/refresh", {}),
     performActions: (actions) => call("/actions", { actions }),
     releaseActions: () => call("/actions", null),
-    pressPoint: (point) => press(pointerActions(point, simulator ? "touch" : "mouse")),
+    pressPoint: (point, selector) =>
+      // Send may replace the document. Its fixture records both trusted
+      // events across that navigation and enforces the exact request count.
+      simulator && selector
+        ? elementTap(selector)
+        : press(pointerActions(point, simulator ? "touch" : "mouse")),
     enter: () =>
       call("/actions", {
         actions: [

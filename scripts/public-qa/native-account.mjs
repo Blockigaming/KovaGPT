@@ -163,7 +163,7 @@ async function runCase(driver, state, profile, tier, resume, { theme, percent })
     },
   );
   assert.deepEqual((await driver.evaluate(currentAudit)).requests, []);
-  await driver.pressPoint(point);
+  await driver.pressPoint(point, send);
   let target = null;
   if (resume) {
     target = await observe(

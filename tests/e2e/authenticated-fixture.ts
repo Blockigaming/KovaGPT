@@ -4,7 +4,7 @@ import { resolveFixtureFunctionName } from "./server-function-fixture";
 const supabaseAuthStorageKeyPattern = /^sb-([a-z0-9]{20})-auth-token$/;
 const supabaseRequestPattern = /^https:\/\/[a-z0-9]{20}\.supabase\.co(?:\/|$)/;
 const returningProfileIds = new WeakMap<BrowserContext, string>();
-const e2eUser = {
+const defaultUser = {
   id: "22222222-2222-4222-8222-222222222222",
   aud: "authenticated",
   role: "authenticated",
@@ -27,8 +27,12 @@ export async function installAuthenticatedFixture(
     authUserDelayMs?: number;
     tier?: "free" | "plus" | "pro";
     preserveStorageOnReload?: boolean;
+    fixtureUserId?: string;
   } = {},
 ) {
+  const e2eUser = options.fixtureUserId
+    ? { ...defaultUser, id: options.fixtureUserId }
+    : defaultUser;
   let storageFixtureId: string | null = null;
   if (options.preserveStorageOnReload) {
     const context = page.context();

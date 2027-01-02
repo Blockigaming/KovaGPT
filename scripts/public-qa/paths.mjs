@@ -291,7 +291,10 @@ export const faqTopics = [
   "All questions",
 ];
 
-export function requiredScenarios(route, config, input) {
+// Pin the contract to the configured build, never to whichever DOM survived.
+export const authMode = process.env.VITE_KOVA_AUTH_MODE || "supabase";
+if (!["supabase", "dual", "kova"].includes(authMode)) throw Error("Invalid browser auth mode");
+export function requiredScenarios(route, config, input, mode = authMode) {
   const required = [];
   for (const method of methodsFor(config, input)) {
     const add = (kind, key) => required.push([method, kind, key]);
@@ -308,7 +311,10 @@ export function requiredScenarios(route, config, input) {
           for (const last of names) add("triple", JSON.stringify([selector, from, to, last]));
         }
       }
-    if (route === "/") {
+    if (route === "/" && mode === "supabase") {
+      for (const label of ["Use a password instead", "Show password", "Hide password", "Back"])
+        add("account-password", label);
+    } else if (route === "/") {
       add("account-mode", "Create an account");
       add("account-mode", "Log in");
     }

@@ -3,6 +3,7 @@ import { expect } from "@playwright/test";
 import { methodsFor } from "./matrix.mjs";
 import { groupOutput, expectedOutput } from "./group-output.mjs";
 import {
+  authMode,
   groupDisclosures,
   groups,
   transitions,
@@ -431,20 +432,28 @@ async function policySearch(page, method, choose, record) {
   await restored(reset, "restore");
 }
 
-// Both modes share one form. Keep the draft local and never submit it.
+// Exercise the compiled sign-in flow without submitting the form.
 async function accountEntry(page, method, choose, record) {
   const card = page.locator(".public-sign-in");
   const email = card.getByRole("textbox", { name: "Email address" });
   const url = page.url();
   const draft = "page008-" + method + "@example.invalid";
   await email.fill(draft);
-  for (const [label, next] of [
-    ["Create an account", "Log in"],
-    ["Log in", "Create an account"],
-  ]) {
+  const hosted = authMode === "supabase";
+  const changes = hosted
+    ? [["Use a password instead", "Show password"]]
+    : [
+        ["Create an account", "Log in"],
+        ["Log in", "Create an account"],
+      ];
+  for (const [label, next] of changes) {
     const button = card.getByRole("button", { name: label, exact: true });
     await expect(button).toBeVisible();
-    const controls = card.locator(".public-auth-legal a, .public-auth-switch button");
+    const controls = card.locator(".public-auth-legal a").or(button);
+    if (hosted) {
+      await expect(card.locator(".public-auth-switch")).toHaveCount(0);
+      await expect(card.locator("form button[type=button]")).toHaveCount(1);
+    }
     await expect(controls).toHaveCount(3);
     const boxes = await controls.evaluateAll((nodes) =>
       nodes.map((node) => {
@@ -453,7 +462,7 @@ async function accountEntry(page, method, choose, record) {
       }),
     );
     for (const [index, box] of boxes.entries()) {
-      const min = index === 2 ? 44 : 24;
+      const min = index === (hosted ? 0 : 2) ? 44 : 24;
       expect(box.height).toBeGreaterThanOrEqual(min);
       expect(box.width).toBeGreaterThanOrEqual(min);
       for (const other of boxes.slice(0, index)) {
@@ -467,6 +476,38 @@ async function accountEntry(page, method, choose, record) {
       }
     }
     await choose(button, method);
+    if (hosted) {
+      const field = page.locator("#kova-auth-page-password");
+      const address = page.locator("#kova-auth-page-email");
+      await expect(field).toBeVisible();
+      const destination = new URL(page.url());
+      expect(destination.origin).toBe(new URL(url).origin);
+      expect(destination.pathname).toBe("/auth");
+      expect(destination.searchParams.get("email")).toBe(draft);
+      expect(destination.searchParams.get("mode")).toBe("sign-in");
+      await expect(address).toHaveValue(draft);
+      await expect(field).toHaveAttribute("type", "password");
+      record("account-password", label);
+      for (const [name, type, after] of [
+        [next, "text", "Hide password"],
+        ["Hide password", "password", next],
+      ]) {
+        await choose(page.getByRole("button", { name, exact: true }), method);
+        await expect(field).toHaveAttribute("type", type);
+        await expect(page.getByRole("button", { name: after, exact: true })).toHaveAttribute(
+          "aria-pressed",
+          String(type === "text"),
+        );
+        await expect(address).toHaveValue(draft);
+        expect(page.url()).toBe(destination.href);
+        record("account-password", name);
+      }
+      await page.goBack();
+      await expect(page).toHaveURL(url);
+      await expect(email).toBeVisible();
+      record("account-password", "Back");
+      return;
+    }
     await expect(card.getByRole("button", { name: next, exact: true })).toBeVisible();
     await expect(email).toHaveValue(draft);
     expect(page.url()).toBe(url);

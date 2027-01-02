@@ -40,7 +40,14 @@ export async function accountProfile(tier, fixture) {
       initializers.push("(" + fn.toString() + ")(" + JSON.stringify(value) + ");"),
     route: async (pattern, handler) => handlers.push({ pattern, handler }),
   };
-  await installAuthenticatedFixture(page, { tier, preserveStorageOnReload: true });
+  // Safari reuses one origin across cases. Clearing Web Storage cannot
+  // isolate IndexedDB histories or outstanding owner-scoped Web Locks.
+  // Keep one identity for every document and reload of this case only.
+  await installAuthenticatedFixture(page, {
+    tier,
+    preserveStorageOnReload: true,
+    fixtureUserId: randomUUID(),
+  });
   assert.equal(initializers.length, 1);
   const responses = {};
   const [rpc, backend] = handlers;

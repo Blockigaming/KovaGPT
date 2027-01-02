@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 import vm from "node:vm";
+import { accountProfile } from "../../scripts/public-qa/native-account-site.mjs";
 
 const source = stripTypeScriptTypes(readFileSync("tests/e2e/authenticated-fixture.ts", "utf8"), {
   mode: "transform",
@@ -75,6 +76,40 @@ function documentProfile(localValues = new Map(), sessionValues = new Map()) {
     },
   };
 }
+
+test("native Thinking cases isolate history owners without changing identity on reload", async () => {
+  const fixture = {
+    installAuthenticatedFixture: installer(),
+    functionNames: [["fixture-owned-plan", "getMyPlanTier_fixture"]],
+  };
+  const ids = new Set();
+  const local = new Map();
+  for (const tier of ["free", "plus", "pro"]) {
+    for (const flow of ["direct", "resume"]) {
+      const profile = await accountProfile(tier, fixture);
+      const user = profile.responses["/auth/v1/user"];
+      const plan = profile.responses["/_serverFn/fixture-owned-plan"].result;
+      assert.equal(plan.ownerId, user.id);
+      assert.equal(plan.tier, tier);
+      assert.ok(user.id && !ids.has(user.id), tier + " " + flow + " reused a history owner");
+      ids.add(user.id);
+      for (const doc of ["initial", "reload"]) {
+        const tab = documentProfile(local);
+        vm.runInNewContext(profile.init, {
+          Storage: tab.localStorage.constructor,
+          localStorage: tab.localStorage,
+          btoa,
+        });
+        const session = JSON.parse(tab.localStorage.getItem("sb-abcdefghijklmnopqrst-auth-token"));
+        assert.equal(session.user.id, user.id, doc);
+        const token = JSON.parse(Buffer.from(session.access_token.split(".")[1], "base64url"));
+        assert.equal(token.sub, user.id, doc);
+        assert.equal(tab.localClears(), doc === "initial" ? 1 : 0);
+      }
+    }
+  }
+  assert.equal(ids.size, 6);
+});
 
 test("opening another returning-user tab preserves the first tab's saved appearance", async () => {
   const install = installer(),

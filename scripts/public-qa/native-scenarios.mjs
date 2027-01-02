@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
-import { archives, faqTopics, mainTargets } from "./paths.mjs";
+import { authMode, archives, faqTopics, mainTargets } from "./paths.mjs";
 import { interceptLink } from "./native-navigation.mjs";
 
 const read = (file) =>
@@ -108,11 +108,35 @@ function* faqSteps() {
   }
 }
 
-function* actions(route) {
+function* actions(route, buildMode = authMode) {
   if (route === "/changelog") yield* archiveSteps();
   if (route === "/resources/faq") yield* faqSteps();
   if (route === "/") {
     const draft = "qa@example.invalid";
+    if (buildMode === "supabase") {
+      const home = {
+        label: "Use a password instead",
+        draft,
+        url: origin + "/",
+        type: "button",
+        switches: 0,
+      };
+      const auth = (shown) => ({
+        label: shown ? "Hide password" : "Show password",
+        draft,
+        url: origin + "/auth",
+        mode: "sign-in",
+        query: draft,
+        type: shown ? "text" : "password",
+        pressed: String(shown),
+      });
+      yield { click: "#public-sign-in-email", type: draft, expected: home };
+      yield { click: '.public-sign-in form button[type="button"]', expected: auth(false) };
+      yield { click: 'button[aria-label="Show password"]', expected: auth(true) };
+      yield { click: 'button[aria-label="Hide password"]', expected: auth(false) };
+      yield { back: true, expected: { url: origin + "/", ready: true } };
+      return;
+    }
     const click = ".public-auth-switch button";
     const mode = (label) => ({ label, draft, url: origin + "/", type: "button" });
     yield { click: "#public-sign-in-email", type: draft, expected: mode("Create an account") };
@@ -162,7 +186,7 @@ function* actions(route) {
 }
 
 // Standalone synchronous function for SafariDriver's execute/sync endpoint.
-function inspect({ route, focus }) {
+function inspect({ route, focus, back, buildMode }) {
   const el = (selector) => document.querySelector(selector);
   const text = (node) => node.textContent.trim();
   const map = (selector, fn) => Array.from(document.querySelectorAll(selector), fn);
@@ -202,6 +226,39 @@ function inspect({ route, focus }) {
       }),
     };
   if (route === "/") {
+    if (buildMode === "supabase") {
+      if (back)
+        return {
+          url: location.href,
+          ready:
+            !!el("#public-home-title")?.getClientRects().length &&
+            !!el("#public-sign-in-email")?.getClientRects().length,
+        };
+      if (location.pathname === "/auth") {
+        const toggle = el('button[aria-label="Show password"],button[aria-label="Hide password"]');
+        const field = el("#kova-auth-page-password");
+        const params = new URL(location.href).searchParams;
+        if (!toggle?.getClientRects().length || !field?.getClientRects().length) return null;
+        return {
+          label: toggle.getAttribute("aria-label"),
+          draft: el("#kova-auth-page-email")?.value,
+          url: location.origin + location.pathname,
+          mode: params.get("mode"),
+          query: params.get("email"),
+          type: field.type,
+          pressed: toggle.getAttribute("aria-pressed"),
+        };
+      }
+      const buttons = document.querySelectorAll('.public-sign-in form button[type="button"]');
+      if (buttons.length !== 1 || !buttons[0].getClientRects().length) return null;
+      return {
+        label: text(buttons[0]),
+        draft: el("#public-sign-in-email")?.value,
+        url: location.href,
+        type: buttons[0].type,
+        switches: document.querySelectorAll(".public-auth-switch").length,
+      };
+    }
     const button = el(".public-auth-switch button");
     return {
       label: text(button),
@@ -241,9 +298,9 @@ function inspect({ route, focus }) {
   };
 }
 
-export function expectedScenarios(route) {
+export function expectedScenarios(route, buildMode = authMode) {
   return {
-    steps: Array.from(actions(route), ({ expected }) => expected),
+    steps: Array.from(actions(route, buildMode), ({ expected }) => expected),
     articles:
       route === "/changelog"
         ? drafts.map(({ slug }) => ({
@@ -259,13 +316,23 @@ export function expectedScenarios(route) {
 export async function nativeScenarios(driver, route, capture) {
   const steps = [],
     articles = [];
-  for (const { click, type, input, expected, focus } of actions(route)) {
+  for (const { click, type, input, expected, focus, back } of actions(route)) {
+    if (back)
+      await driver.evaluate(() => {
+        history.back();
+        return true;
+      });
     if (click) await driver.clickLink(click);
     if (type) await driver.type(input ?? click, type);
     const deadline = Date.now() + 10000;
     let observed;
     do {
-      observed = await driver.evaluate(inspect, { route, focus: focus ?? null });
+      observed = await driver.evaluate(inspect, {
+        route,
+        focus: focus ?? null,
+        back: !!back,
+        buildMode: authMode,
+      });
       if (isDeepStrictEqual(observed, expected)) break;
       await sleep(80);
     } while (Date.now() < deadline);
