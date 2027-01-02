@@ -5,6 +5,15 @@ export const DEFAULT_CONSUMER_MODEL = "kova-argon-4.6";
 /** Closed product choices, ordered by model family capability and then generation. */
 export const CONSUMER_MODELS = Object.freeze([
   Object.freeze({
+    id: "kova-xenon-6.2",
+    label: KOVA_MODEL_LABELS["kova-xenon-6.2"],
+    description: "Complex coding, design and research",
+    role: "PREMIUM_REASONING",
+    routingBinding: "kova-xenon-5",
+    tiers: Object.freeze(["plus", "pro"]),
+    vision: true,
+  }),
+  Object.freeze({
     id: "kova-xenon-6.1",
     label: KOVA_MODEL_LABELS["kova-xenon-6.1"],
     description: "Most capable reasoning",

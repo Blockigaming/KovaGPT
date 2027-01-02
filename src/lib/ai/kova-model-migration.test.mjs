@@ -17,10 +17,13 @@ test("stable model names and tiers", () => {
       "Kova Argon 4.5",
       "Kova Neon 4.5",
       "Kova Xenon 4.6",
+      "Kova Xenon 6.2",
       "Kova Xenon 6.1",
     ],
   );
   assert.equal(resolveKovaModelAlias("kova-neon-4.6")?.tier, "balanced");
+  assert.equal(resolveKovaModelAlias("kova-xenon-6.2")?.tier, "flagship");
+  assert.equal(resolveKovaModelAlias("Kova Xenon 6.2")?.id, "kova-xenon-6.2");
   assert.equal(resolveKovaModelAlias("unknown"), null);
 });
 

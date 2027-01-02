@@ -631,8 +631,8 @@ for (const model of Object.keys(HOSTED_MODEL_MAP)) {
 
 test("production-style Free routing sends the verified foundation and Kova identity", async () => {
   for (const [hostedFreeMode, effort, label] of [
-    ["instant", "none", "Kova Argon 4.6"],
-    ["thinking", "low", "Kova Argon 4.6"],
+    ["instant", "low", "Kova Argon 4.6"],
+    ["thinking", "medium", "Kova Argon 4.6"],
   ]) {
     const f = fixture({ hostedFreeMode });
     const response = await f.post();

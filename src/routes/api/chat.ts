@@ -1961,7 +1961,11 @@ export const Route = createFileRoute("/api/chat")({
             // Only enable reasoning when the user explicitly chose a backed
             // reasoning mode. Every visible selector option maps to this real behavior.
             if (m.reasoning) {
-              body.reasoning = { effort: m.reasoning };
+              // Lite previously inherited the Responses adapter's automatic summary.
+              body.reasoning =
+                m.id === "instant"
+                  ? { effort: m.reasoning, summary: "auto" }
+                  : { effort: m.reasoning };
             }
 
             // The actual authenticated/context-assembled instant request stops

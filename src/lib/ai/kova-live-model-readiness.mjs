@@ -65,8 +65,8 @@ export function auditKovaModelConfiguration(app) {
 
   const expectedIds = CONSUMER_MODELS.map((model) => model.id);
   if (
-    expectedIds.length !== 7 ||
-    new Set(expectedIds).size !== 7 ||
+    expectedIds.length !== 8 ||
+    new Set(expectedIds).size !== 8 ||
     expectedIds.some((modelId) => !Object.hasOwn(HOSTED_MODEL_MAP, modelId))
   )
     blockers.push("model_catalog_inconsistent");
@@ -81,7 +81,7 @@ export function auditKovaModelConfiguration(app) {
       CONSUMER_MODELS.filter((model) => model.tiers.includes("pro")).length *
       MODE_IDS_BY_TIER.pro.length,
   };
-  if (combinations.free !== 2 || combinations.plus !== 35 || combinations.pro !== 42)
+  if (combinations.free !== 2 || combinations.plus !== 40 || combinations.pro !== 48)
     blockers.push("model_entitlements_inconsistent");
 
   return {

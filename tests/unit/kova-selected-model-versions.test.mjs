@@ -59,7 +59,10 @@ test("all model identities use the owner's exact approved versions and foundatio
     );
     assert.equal(body.model, model.foundation);
   }
-  assert.equal(Object.keys(HOSTED_MODEL_MAP).length, 7);
+  assert.equal(Object.keys(HOSTED_MODEL_MAP).length, 8);
+  assert.equal(resolveKovaModelAlias("kova-xenon-6.2")?.name, "Kova Xenon 6.2");
+  assert.equal(KOVA_ASSISTANT_IDENTITY["kova-xenon-6.2"], "Kova Xenon 6.2");
+  assert.equal(HOSTED_MODEL_MAP["kova-xenon-6.2"], "gpt-6.3-astra");
   assert.deepEqual(
     Object.values(KOVA_MODEL_CATALOG).map((m) => m.id),
     Object.keys(HOSTED_MODEL_MAP),
@@ -83,7 +86,7 @@ test("retired version aliases fail closed instead of silently switching versions
 });
 
 test("all products use the fixed OpenAI Responses endpoint without provider fallback", () => {
-  for (const model of approved)
+  for (const model of [...approved, { id: "kova-xenon-6.2", foundation: "gpt-6.3-astra" }])
     for (const stream of [false, true]) {
       const prepared = prepareKovaHostedRequest({
         model: model.id,

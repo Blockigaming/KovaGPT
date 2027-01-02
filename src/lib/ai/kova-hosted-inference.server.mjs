@@ -37,6 +37,7 @@ export const MODEL_OUTPUT_LIMITS = Object.freeze({
   "kova-argon-4.5": 16384,
   "kova-neon-4.5": 16384,
   "kova-xenon-4.6": 16384,
+  "kova-xenon-6.2": 16384,
   "kova-xenon-6.1": 16384,
 });
 const ALLOWED_KEYS = new Set([

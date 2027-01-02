@@ -8,7 +8,7 @@ export const CONSUMER_EFFORTS = Object.freeze(
       outputTokens: 700,
       reviewTokens: 0,
       reviews: 0,
-      effort: "none",
+      effort: "low",
     },
     {
       id: "thinking",
@@ -16,7 +16,7 @@ export const CONSUMER_EFFORTS = Object.freeze(
       outputTokens: 1400,
       reviewTokens: 192,
       reviews: 0,
-      effort: "low",
+      effort: "medium",
     },
     {
       id: "high",
@@ -32,7 +32,7 @@ export const CONSUMER_EFFORTS = Object.freeze(
       outputTokens: 3200,
       reviewTokens: 512,
       reviews: 2,
-      effort: "high",
+      effort: "xhigh",
     },
     { id: "max", label: "Max", outputTokens: 4000, reviewTokens: 768, reviews: 3, effort: "max" },
     {
@@ -55,17 +55,9 @@ export function consumerEffort(mode) {
 export function hostedEffortProfile(model, mode) {
   const profile = consumerEffort(mode);
   if (!profile || !Object.hasOwn(HOSTED_MODEL_MAP, model)) throw new Error("invalid_hosted_effort");
-  const effort = {
-    instant: "none",
-    thinking: "low",
-    high: "medium",
-    extra_high: "high",
-    max: "xhigh",
-    ultra: "max",
-  }[profile.id];
   return {
     ...profile,
-    effort: resolveKovaReasoningEffort(model, effort),
+    effort: resolveKovaReasoningEffort(model, profile.effort),
     nativeReasoning: true,
     reviews: profile.reviews,
     parallel: profile.id === "ultra",

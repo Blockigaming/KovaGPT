@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { CONSUMER_MODELS } from "../../src/lib/consumer-model-selection.mjs";
+import { HOSTED_MODEL_MAP } from "../../src/lib/kova-foundation-models.mjs";
 import { waitForKovaHydration } from "./hydration";
 import { loopbackPreviewHeaders } from "../helpers/loopback-preview-headers.mjs";
 
@@ -75,7 +77,12 @@ async function checkHeader(page: Page, hover: boolean, forced: boolean) {
   }
 }
 
-async function openSupport(page: Page, theme: "light" | "dark", baseURL: string | undefined) {
+async function openPublicPage(
+  page: Page,
+  theme: "light" | "dark",
+  baseURL: string | undefined,
+  firstPath: string,
+) {
   await page.addInitScript((mode) => localStorage.setItem("kova-theme-mode", mode), theme);
   await page.route("**/*", async (route) => {
     const request = route.request();
@@ -96,13 +103,13 @@ async function openSupport(page: Page, theme: "light" | "dark", baseURL: string 
       .poll(() => page.evaluate(() => document.documentElement.classList.contains("dark")))
       .toBe(theme === "dark");
   };
-  await open("/contact-support");
+  await open(firstPath);
   return open;
 }
 
 for (const theme of ["light", "dark"] as const) {
   test("public hover and support interactions in " + theme, async ({ page }, info) => {
-    const open = await openSupport(page, theme, info.project.use.baseURL);
+    const open = await openPublicPage(page, theme, info.project.use.baseURL, "/contact-support");
     const hover = await page.evaluate(
       () => matchMedia("(hover: hover) and (pointer: fine)").matches,
     );
@@ -182,7 +189,7 @@ test.describe("entire catalog", () => {
   for (const theme of ["light", "dark"] as const) {
     test("public hover on every answer in " + theme, async ({ page }, info) => {
       test.setTimeout(900_000);
-      await openSupport(page, theme, info.project.use.baseURL);
+      await openPublicPage(page, theme, info.project.use.baseURL, "/contact-support");
       const topics = page.locator(".kova-support-topic");
       await expect(topics).toHaveCount(9);
       let total = 0;
@@ -231,3 +238,133 @@ test.describe("entire catalog", () => {
     });
   }
 });
+
+// This project runs the public pages across zoom, touch, landscape and forced-color profiles.
+for (const theme of ["light", "dark"] as const) {
+  test(
+    "public hover and support for interactive model articles in " + theme,
+    async ({ page }, info) => {
+      await openPublicPage(page, theme, info.project.use.baseURL, "/modes");
+      const directory = page.locator('.models-public[data-reader="false"]');
+      await expect(directory.locator(".models-card")).toHaveCount(CONSUMER_MODELS.length);
+      await expect(directory.locator(".public-try-kova, textarea, .models-footnote")).toHaveCount(
+        0,
+      );
+      await expect(directory).not.toContainText(/Try Argon|Model selection and response effort/i);
+      const mobileDirectory = await page.evaluate(
+        () =>
+          matchMedia(
+            "(width < 768px), (pointer: coarse) and (height <= 500px) and (width <= 960px)",
+          ).matches,
+      );
+      if (mobileDirectory) {
+        const cards = directory.locator(".models-card a[data-model-article]");
+        await expect(cards.locator(".models-card-model")).toHaveText(
+          CONSUMER_MODELS.map((model) => model.label),
+        );
+        const rows = await cards.evaluateAll((links) =>
+          links.map((link) => {
+            const cover = link.querySelector(".models-card-art")!.getBoundingClientRect();
+            const copy = link.querySelector(".models-card-copy")!;
+            const bounds = copy.getBoundingClientRect();
+            const label = copy.querySelector(".models-card-model")!.getBoundingClientRect();
+            return {
+              id: link.getAttribute("data-model-article"),
+              square: cover.width > 0 && Math.abs(cover.width - cover.height) <= 1,
+              beside:
+                bounds.left > cover.right &&
+                Math.abs(bounds.top + bounds.height / 2 - cover.top - cover.height / 2) <= 1,
+              readable:
+                label.width > 0 && label.height > 0 && copy.scrollWidth <= copy.clientWidth + 1,
+              fits: bounds.right <= link.getBoundingClientRect().right + 1,
+            };
+          }),
+        );
+        expect(rows).toEqual(
+          CONSUMER_MODELS.map(({ id }) => ({
+            id,
+            square: true,
+            beside: true,
+            readable: true,
+            fits: true,
+          })),
+        );
+      }
+      const reader = page.locator(".models-reader");
+      const viewport = page.viewportSize()!;
+      const mouse = await page.evaluate(
+        () => matchMedia("(hover: hover) and (pointer: fine)").matches,
+      );
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      for (const model of CONSUMER_MODELS) {
+        await page.evaluate((id) => {
+          window.location.hash = id;
+        }, model.id);
+        await expect(reader).toHaveAttribute("data-active-model", model.id);
+        await expect(reader.locator(".model-source code")).toHaveText(HOSTED_MODEL_MAP[model.id]);
+        const evidence = reader.locator(".model-evidence");
+        await expect(evidence).toHaveAttribute("data-foundation", HOSTED_MODEL_MAP[model.id]);
+        await expect(evidence.locator(".evidence-stat")).toHaveCount(4);
+        await expect(evidence.locator(".evidence-stat b")).toHaveText(
+          Array.from({ length: 4 }, () => /^\+?\d+(?:\.\d+)?(?:%| pts)$/),
+        );
+        await expect(evidence.locator(".evidence-calls b")).toHaveText(["1 call", "5 calls"]);
+        await expect(evidence.locator("a")).toHaveAttribute(
+          "href",
+          /^https:\/\/openai\.com\/index\//,
+        );
+        // Verify the editorial palette independently from the photography, including at zoom.
+        const editorial = await reader.evaluate((root) => {
+          const styles = getComputedStyle(root);
+          const probe = document.createElement("span");
+          probe.style.fontFamily = "var(--chat-body-font, var(--font-ui))";
+          document.body.append(probe);
+          const chatFont = getComputedStyle(probe).fontFamily;
+          probe.remove();
+          const items = Array.from(
+            root.querySelectorAll(
+              ".openai-comparison h2, .openai-comparison td, .comparison-options button, .film-intro h2, .story-legend button, .model-evidence h2, .evidence-number, .evidence-stat, .config-stop, .run-choice button",
+            ),
+          );
+          return {
+            chatFont,
+            base: styles.getPropertyValue("--film-base").trim(),
+            ink: styles.getPropertyValue("--film-ink").trim(),
+            count: items.length,
+            otherFonts: items
+              .filter((el) => getComputedStyle(el).fontFamily !== chatFont)
+              .map((el) => el.className),
+          };
+        });
+        expect(editorial.base).toBe(theme === "dark" ? "#191919" : "#fff");
+        expect(editorial.ink).toBe(theme === "dark" ? "#f4f4f4" : "#161616");
+        expect(editorial.chatFont).toContain("system-ui");
+        expect(editorial.count).toBeGreaterThanOrEqual(21);
+        expect(editorial.otherFonts).toEqual([]);
+        await expect(reader.locator(".film-beat")).toHaveCount(3);
+        await expect(reader.locator(".film-final .film-signature")).toBeVisible();
+        const chart = reader.locator(".story-legend button").nth(1);
+        await chart.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
+        if (viewport.height < 480 || viewport.width < 300) {
+          // At extreme zoom, the sticky navigation can occupy the viewport center.
+          await chart.press("Enter");
+        } else if (info.project.use.hasTouch) {
+          // Wait for the viewport update after the chapter jump before WebKit sends touch input.
+          await expect(chart).toBeInViewport();
+          await chart.tap();
+        } else {
+          if (mouse) await chart.hover();
+          await chart.click();
+        }
+        await expect(chart).toHaveAttribute("aria-pressed", "true");
+        await expect(reader.locator(".story-bar")).toHaveCount(
+          await reader.locator(".story-row").count(),
+        );
+        const overflow = await reader.evaluate((el) => el.scrollWidth - el.clientWidth);
+        expect(overflow, model.id + " horizontal overflow").toBeLessThanOrEqual(1);
+      }
+      expect(errors).toEqual([]);
+    },
+  );
+}

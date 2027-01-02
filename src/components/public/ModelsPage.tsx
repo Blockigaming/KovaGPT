@@ -15,8 +15,16 @@ import {
   type ConsumerModelId,
 } from "@/lib/consumer-model-selection.mjs";
 import { CAPABILITY_REGISTRY } from "@/lib/capability-registry";
+import { HOSTED_MODEL_MAP } from "@/lib/kova-foundation-models.mjs";
+import { KovaConfiguration, ModelEvidence } from "./KovaConfiguration";
+import { OpenAIComparison } from "./OpenAIComparison";
+import { SceneArt } from "./ModelScenes";
+import { posters } from "./OpeningPosters";
+import { StoryFigure } from "./CinemaCharts";
+import { StoryRail, StorySignature, StorySequence, StoryResult, StoryClose } from "./ModelStory";
 import "./models-page.css";
-import { PublicTryKova } from "./PublicTryKova";
+import "./model-films.css";
+import "./model-chapters.css";
 
 const CONFIGURATIONS = CAPABILITY_REGISTRY.modesByTier.pro;
 const FAMILIES = [
@@ -42,107 +50,122 @@ const ARTICLES: Record<
   ConsumerModelId,
   { title: string; summary: string; intro: string; examples: readonly string[] }
 > = {
-  "kova-xenon-6.1": {
-    title: "Reason through your most complex work",
-    summary: "Explore demanding questions, complex projects and careful analysis.",
-    intro:
-      "Choose Xenon 6.1 for work with multiple constraints, competing options or a need for careful evaluation. Adjust response effort to suit the scope of the question, rather than changing models for every step.",
+  "kova-xenon-6.2": {
+    title: "Twenty packets vanish between orbit and Earth.",
+    summary: "Find the missing signal.",
+    intro: "What if the missing packets made it all the way to Earth?",
     examples: [
-      "Summarize a complicated issue in three sentences.",
-      "Break a challenging project into milestones and dependencies.",
-      "Investigate a difficult coding problem and check assumptions.",
-      "Compare several architectures, constraints and trade-offs.",
-      "Develop a detailed research plan with alternatives and limitations.",
-      "Review a complex project from several perspectives, identify risks and produce a comprehensive plan.",
+      "How many packets are missing if we sent 80 and archived 60?",
+      "List three places a received packet can disappear before storage.",
+      "Write a function that compares sent and archived IDs and reports duplicates separately.",
+      "Compare these three redacted logs. Mark the first stage where each missing ID drops out.",
+      "Design a replay that could disprove the theory that the new decoder lost 20 packets.",
+      "Audit these decoder changes against both passes. Propose the smallest fix, a regression test and a list of assumptions the logs cannot resolve.",
+    ],
+  },
+  "kova-xenon-6.1": {
+    title: "The station goes offline in 35 minutes.",
+    summary: "Know when to turn back.",
+    intro: "Can the team undo a bad update before the glacier station falls silent?",
+    examples: [
+      "How much of a 35-minute connection is left after a 28-minute update?",
+      "Which of these plans leaves time to restore the previous version?",
+      "Schedule a 12-minute update, a five-minute check and an eight-minute rollback in a 35-minute window.",
+      "Work backward from the cutoff. Where does each proposed schedule first become impossible?",
+      "Compare a full update, a staged release and a single sensor trial. Give each a stop condition.",
+      "Write a field checklist for this station. Include verification readings, recovery time, who makes the call and what to defer if the link drops.",
     ],
   },
   "kova-xenon-5": {
-    title: "Advanced reasoning for demanding tasks",
-    summary: "Work through demanding reasoning and multi-step decisions.",
-    intro:
-      "Xenon 5 is an advanced-reasoning product choice. Use it for structured analysis, problems that require several steps, and work where explaining trade-offs is more useful than giving an immediate answer.",
+    title: "The dashboard got faster. The pit crew disagrees.",
+    summary: "Speed has a blind spot.",
+    intro: "Why does the screen freeze just as the car comes into the pits?",
     examples: [
-      "Give the key takeaway from a technical question.",
-      "Outline a solution to a multi-step problem.",
-      "Work through a math problem and check the result.",
-      "Evaluate competing solutions against explicit requirements.",
-      "Review a long specification for inconsistencies and omissions.",
-      "Build a comprehensive decision analysis, including assumptions, alternatives and a verification checklist.",
+      "What does p95 mean in a timing report?",
+      "Summarize the change from a 180 ms median to 140 ms and a 620 ms p95 to 890 ms.",
+      "Check the percentage changes in both percentiles and explain why they move in opposite directions.",
+      "Design a test that distinguishes first-load delays from a slowdown on every refresh.",
+      "Given these traces, group by route and cache status and identify the comparisons with too little data.",
+      "Plan a controlled replay of one race lap. Include traffic shape, instrumentation, a release decision and a way to check for bias.",
     ],
   },
   "kova-xenon-4.6": {
-    title: "Solve problems with structured thinking",
-    summary: "A previous-generation Xenon option for structured problem solving.",
-    intro:
-      "Xenon 4.6 remains a separate product selection in the Xenon family. Explore it for established workflows such as technical explanations, planning and comparisons. Choose the effort that fits the task.",
+    title: "Three stations. Four hours. 360 parts.",
+    summary: "Find what holds the line.",
+    intro: "A housing comes off the cutter every thirty seconds. When does it reach the box?",
     examples: [
-      "Condense a technical explanation into its main point.",
-      "Organize requirements into a practical checklist.",
-      "Explain a multi-stage calculation step by step.",
-      "Review an existing plan and identify overlooked dependencies.",
-      "Compare implementation approaches and document the reasoning.",
-      "Audit a detailed project plan for gaps, assumptions, dependencies and possible improvements.",
+      "What hourly rate produces 360 housings in four hours?",
+      "Identify the limiting station at 120, 70 and 100 parts an hour.",
+      "Calculate the number of unfinished assemblies at four hours, assuming a steady flow.",
+      "Estimate the effect of moving an operator from packing to fitting. List what we have to measure.",
+      "Compare adding a fixture with extending the shift. Show the assumptions behind both options.",
+      "Model the factory from a cold start. Include the first part, batch transfers, downtime and a short test before committing to the order.",
     ],
   },
   "kova-neon-4.6": {
-    title: "Balanced intelligence for everyday work",
-    summary: "Combine everyday productivity with more structured thinking.",
-    intro:
-      "Neon 4.6 is the balanced-intelligence option. It is a useful choice to explore when your request benefits from both concise communication and a considered, organized response.",
+    title: "The encore is tied.",
+    summary: "Hear both sides of the room.",
+    intro: "What happens when you count the votes on each side of the stage?",
     examples: [
-      "Rewrite a short message with clearer wording.",
-      "Turn meeting notes into decisions and next steps.",
-      "Analyze a small table and explain its main patterns.",
-      "Compare two approaches to a project and recommend next steps.",
-      "Create a detailed report outline with supporting questions.",
-      "Develop a thorough project brief that integrates requirements, alternatives and review criteria.",
+      "Summarize this 30, 30, 10 vote without losing the third option.",
+      "Write a neutral follow-up question for a concert audience.",
+      "Compare 24 of 40 audience members with 18 of 30 musicians. Which group has the stronger preference?",
+      "Turn these survey results into a rehearsal brief. Separate what respondents said from our guesses.",
+      "Design a listening session that gives people who preferred no encore equal time.",
+      "Build a plan to compare two arrangements. Include counterbalanced listening order, neutral prompts and a decision rule agreed before rehearsal.",
     ],
   },
   "kova-neon-4.5": {
-    title: "Organize, write and analyze",
-    summary: "A previous-generation Neon option for writing and practical analysis.",
-    intro:
-      "Neon 4.5 is a separate model choice in the balanced family. Try it for familiar writing, organization and analysis workflows, selecting a deeper configuration when the request becomes more involved.",
+    title: "Let the whale enter first.",
+    summary: "The art of leaving space.",
+    intro: "The narrator has 680 words and room for 560. What can the camera say?",
     examples: [
-      "Improve the clarity of a short paragraph.",
-      "Create an organized outline for a presentation.",
-      "Compare several drafts against the same requirements.",
-      "Review a document for inconsistencies and missing context.",
-      "Organize scattered notes into a structured planning document.",
-      "Prepare a complete editorial review with revisions, rationale and a final checklist.",
+      "Trim this line to a single observation.",
+      "Draft an opening that lets the first surfacing happen in silence.",
+      "Make a 560-word budget for an opening, an observation and an ending.",
+      "Mark every inference this narration makes about the two whales. Which need field notes?",
+      "Compare these two cuts for precision, pacing and space for natural sound.",
+      "Review this voiceover against the timecoded dive log. Return a 560-word edit, a factual checklist and the shots that should play without narration.",
     ],
   },
   "kova-argon-4.6": {
-    title: "Fast answers for everyday questions",
-    summary: "Start with quick answers, explanations and everyday tasks.",
+    title: "Practice starts in an hour.",
+    summary: "Make the hour count.",
     intro:
-      "Argon 4.6 is the default everyday model choice. Use it for quick questions, straightforward writing and explanations. Increase response effort for tasks that need more organization or detail.",
+      "The bus leaves in sixty minutes. Which part of tonight’s homework gets the full half hour?",
     examples: [
-      "Explain a term in a sentence or two.",
-      "Explain a new concept with a short worked example.",
-      "Create a step-by-step guide and check the instructions.",
-      "Compare several everyday options with pros and cons.",
-      "Turn a long list of tasks into a detailed schedule.",
-      "Work through a complicated everyday planning request, explaining constraints and checking the proposed steps.",
+      "How many minutes over budget is a 30, 30, 20 plan for one hour?",
+      "Fit reading, problem solving and review into one hour.",
+      "Give me a minute-by-minute plan that keeps 30 minutes for practice.",
+      "Pick the two problems I should retry from this error log and explain why.",
+      "Build a one-hour plan with a fallback if the reading takes five extra minutes.",
+      "Use this chapter outline and problem set to plan the next hour. Protect practice time, identify what to defer and give me a ten-minute self-check.",
     ],
   },
   "kova-argon-4.5": {
-    title: "Keep everyday tasks simple",
-    summary: "A previous-generation Argon option for familiar everyday tasks.",
-    intro:
-      "Argon 4.5 is another distinct selection in the Argon family. Explore it for short questions, simple writing tasks and practical organization, with more effort when you want a fuller explanation.",
+    title: "A blood orange cake for six.",
+    summary: "Two more for dessert.",
+    intro: "Two friends just joined the table. How far can a recipe for four stretch?",
     examples: [
-      "Write a concise reply to a routine message.",
-      "Summarize a short set of notes into a useful list.",
-      "Explain a practical process with examples.",
-      "Review a checklist for missing steps and unclear wording.",
-      "Develop an organized study or project outline with milestones.",
-      "Create a detailed, structured guide from a set of requirements and review it for gaps.",
+      "What do I multiply a recipe for four by to serve six?",
+      "Scale 200 g flour, 160 g juice and 40 g butter from four portions to six.",
+      "How many full portions can I make with 50 g of butter?",
+      "Give me a table for four, five and six portions, and flag any amount over my supplies.",
+      "Compare making five portions for six people with buying more butter. How much smaller is each serving?",
+      "Scale this full cake recipe to the butter I have. Show exact weights, note ingredients that need special handling and list which pan or timing details I should check.",
     ],
   },
 };
 // Suggested task categories for every distinct model and response configuration.
 const MODEL_USES: Record<ConsumerModelId, readonly (readonly string[])[]> = {
+  "kova-xenon-6.2": [
+    ["First checks", "Focused questions"],
+    ["Hypotheses", "Event timelines"],
+    ["Code review", "Failure paths"],
+    ["Interface reviews", "Evidence comparison"],
+    ["Controlled tests", "Regression plans"],
+    ["Release reviews", "Cross-system debugging"],
+  ],
   "kova-xenon-6.1": [
     ["Technical summaries", "Key takeaways", "Focused questions"],
     ["Project milestones", "Dependency mapping", "Structured explanations"],
@@ -232,122 +255,16 @@ const EFFORT_GUIDE = [
     uses: ["Complex analysis", "Long-form planning", "Thorough reviews"],
   },
 ];
-const MODEL_ART: Record<
-  ConsumerModelId,
-  [string[], [number, number, number, number, number, number][]]
-> = {
-  "kova-xenon-6.1": [
-    ["#8D78C8", "#75A4D6", "#B7B5E7"],
-    [
-      [18, 55, 22, 96, -31, 0],
-      [82, 16, 67, 26, 24, 1],
-      [86, 89, 46, 47, -12, 0],
-      [42, 30, 29, 43, 39, 1],
-    ],
-  ],
-  "kova-xenon-5": [
-    ["#DE7855", "#F0B37D", "#C45A63"],
-    [
-      [72, 25, 93, 22, 26, 0],
-      [18, 84, 26, 81, -26, 1],
-      [97, 90, 45, 51, 4, 0],
-      [42, 7, 28, 27, -8, 1],
-    ],
-  ],
-  "kova-xenon-4.6": [
-    ["#53ACB5", "#85CEAD", "#699DD0"],
-    [
-      [85, 55, 21, 94, -38, 0],
-      [9, 20, 70, 33, -12, 1],
-      [24, 100, 74, 26, 19, 0],
-      [45, 48, 25, 34, 32, 1],
-    ],
-  ],
-  "kova-neon-4.6": [
-    ["#B074B8", "#EDB1CA", "#CE7D9E"],
-    [
-      [37, 23, 95, 20, -20, 0],
-      [16, 80, 39, 59, 31, 1],
-      [93, 82, 24, 92, 25, 0],
-      [75, -4, 36, 31, 0, 1],
-    ],
-  ],
-  "kova-neon-4.5": [
-    ["#D69C65", "#EED798", "#D6B773"],
-    [
-      [23, 17, 21, 88, 18, 0],
-      [76, 77, 88, 24, -37, 1],
-      [98, 8, 44, 33, 4, 0],
-      [13, 84, 23, 35, -23, 1],
-    ],
-  ],
-  "kova-argon-4.6": [
-    ["#6596CB", "#97D1DF", "#7794D1"],
-    [
-      [56, 71, 99, 17, -34, 0],
-      [13, 8, 37, 54, -16, 1],
-      [98, 83, 23, 86, 29, 1],
-      [42, 14, 30, 35, 8, 0],
-    ],
-  ],
-  "kova-argon-4.5": [
-    ["#6EAF8B", "#D0D993", "#A6C985"],
-    [
-      [78, 16, 28, 94, 47, 0],
-      [13, 66, 83, 23, 25, 1],
-      [83, 89, 57, 38, -10, 0],
-      [12, 4, 29, 42, 23, 1],
-      [48, 45, 17, 22, 0, 1],
-    ],
-  ],
-};
-const MODEL_BACKGROUNDS = new Map(
-  Object.entries(MODEL_ART).map(([id, [colors, fields]], index) => {
-    const gradients = fields.map((field, i) => {
-      const color = colors[field[5]];
-      const core = [25, 37, 31, 22, 35][(index + i) % 5];
-      const edge = [62, 67, 65, 59][(index + i) % 4];
-      return `<radialGradient id="g${i}"><stop stop-color="${color}" offset="0"/><stop stop-color="${color}" offset="${core}%"/><stop stop-color="${color}" stop-opacity=".82" offset="${edge}%"/><stop stop-color="${color}" stop-opacity=".34" offset="85%"/><stop stop-color="${color}" stop-opacity="0" offset="100%"/></radialGradient>`;
-    });
-    const ellipses = fields
-      .map(
-        ([x, y, rx, ry, angle], i) =>
-          `<ellipse cx="0" cy="0" rx="${rx}" ry="${ry}" transform="translate(${x} ${y}) rotate(${angle})" fill="url(#g${i})"/>`,
-      )
-      .reverse();
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs>${gradients.join("")}</defs><path fill="${colors[2]}" d="M0 0H100V100H0Z"/>${ellipses.join("")}</svg>`;
-    return [id, `url("data:image/svg+xml,${encodeURIComponent(svg)}")`] as const;
-  }),
-);
-
-function ModelArtwork({ model, reader = false }: { model: ConsumerModel; reader?: boolean }) {
+function ModelArtwork({ model }: { model: ConsumerModel }) {
   return (
     <div
-      className={`models-card-art${reader ? " models-reader-art" : ""}`}
+      className="models-card-art"
       data-model-art={model.id}
       aria-hidden="true"
-      style={{ backgroundImage: MODEL_BACKGROUNDS.get(model.id) }}
+      style={{ "--model-photo": `url("${posters[model.id]}")` } as CSSProperties}
     >
       <span className="models-art-label">{model.label.replace(/^Kova /, "")}</span>
     </div>
-  );
-}
-function Arrow({ back = false }: { back?: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={back ? { transform: "rotate(180deg)" } : undefined}
-    >
-      <path d="M5 12h14m-6-6 6 6-6 6" />
-    </svg>
   );
 }
 function modelFromHash() {
@@ -464,6 +381,171 @@ function EffortSlider({ value, onChange }: { value: number; onChange: (value: nu
     </div>
   );
 }
+const STORIES: Record<
+  ConsumerModelId,
+  {
+    title: string;
+    unit: string;
+    series: string[];
+    rows: [string, number, number][];
+    note: string;
+    question: string;
+  }
+> = {
+  "kova-xenon-6.2": {
+    title: "Where does the signal stop?",
+    unit: "Packets",
+    series: ["Sent", "Archived"],
+    rows: [
+      ["Pass 01", 80, 80],
+      ["Pass 02", 80, 60],
+    ],
+    note: "The archive has 25% fewer packets on the second pass. Transmission counts alone can’t tell us where they were lost.",
+    question: "What would clear the radio link?",
+  },
+  "kova-xenon-6.1": {
+    title: "The cost of going back",
+    unit: "Minutes",
+    series: ["Install", "Restore"],
+    rows: [
+      ["Full", 28, 22],
+      ["Staged", 19, 14],
+      ["One sensor", 12, 8],
+    ],
+    note: "Add five minutes of observation to each pair. The plans need 55, 38 and 25 minutes respectively.",
+    question: "When does the team stop?",
+  },
+  "kova-xenon-5": {
+    title: "Two speeds, one release",
+    unit: "Milliseconds",
+    series: ["Median", "95th percentile"],
+    rows: [
+      ["Old build", 180, 620],
+      ["New build", 140, 890],
+    ],
+    note: "The median improved by 22% while the 95th percentile rose by roughly 44%. These numbers describe the fictional dashboard, not KovaGPT response times.",
+    question: "Which requests cost 270 milliseconds?",
+  },
+  "kova-xenon-4.6": {
+    title: "Capacity at every station",
+    unit: "Parts per hour",
+    series: ["Target", "Capacity"],
+    rows: [
+      ["Cut", 90, 120],
+      ["Fit", 90, 70],
+      ["Pack", 90, 100],
+    ],
+    note: "Fitting falls 20 parts per hour short of the target. At steady output, 80 units will still need bearings when the truck arrives.",
+    question: "Can a second operator close the gap?",
+  },
+  "kova-neon-4.6": {
+    title: "One vote, two audiences",
+    unit: "Votes",
+    series: ["Audience", "Musicians"],
+    rows: [
+      ["Electric", 12, 18],
+      ["Acoustic", 24, 6],
+      ["No encore", 4, 6],
+    ],
+    note: "Each group has a clear favorite. Equal totals hide that difference. Ten people would leave the show exactly as it is.",
+    question: "What should the band ask next?",
+  },
+  "kova-neon-4.5": {
+    title: "The shape of the edit",
+    unit: "Words",
+    series: ["Draft", "Revision"],
+    rows: [
+      ["Opening", 240, 90],
+      ["Evidence", 280, 360],
+      ["Ending", 160, 110],
+    ],
+    note: "The opening and ending lose 200 words between them. Eighty go back into the observation, leaving a net cut of 120.",
+    question: "Which line earns its place?",
+  },
+  "kova-argon-4.6": {
+    title: "Where the minutes went",
+    unit: "Minutes",
+    series: ["Original", "Revised"],
+    rows: [
+      ["Read", 30, 20],
+      ["Solve", 30, 30],
+      ["Review", 20, 10],
+    ],
+    note: "Reading and review each give up ten minutes. The problem set still gets the full half hour.",
+    question: "What gets the last ten minutes?",
+  },
+  "kova-argon-4.5": {
+    title: "From four servings to six",
+    unit: "Grams",
+    series: ["Four servings", "Six servings"],
+    rows: [
+      ["Flour", 200, 300],
+      ["Juice", 160, 240],
+      ["Butter", 40, 60],
+    ],
+    note: "A six-serving batch needs ten grams more butter than you have. The comparison covers three ingredients from an example recipe.",
+    question: "How big is everyone’s slice?",
+  },
+};
+function Foundation({ id }: { id: ConsumerModelId }) {
+  const model = HOSTED_MODEL_MAP[id];
+  const name = model
+    .split("-")
+    .map((part, i) => (i === 0 ? "GPT" : part.charAt(0).toUpperCase() + part.slice(1)))
+    .join(" ")
+    .replace("GPT ", "GPT-");
+  return (
+    <p className="model-source">
+      Powered by OpenAI’s <strong>{name}</strong> <code>{model}</code>
+    </p>
+  );
+}
+function PlanAccess({ selected }: { selected: ConsumerModel }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div className="film-access" data-reveal="" data-expanded={expanded}>
+      <button
+        type="button"
+        aria-controls="article-plan-modes"
+        className="access-toggle"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        Compare plan access <span aria-hidden="true">{expanded ? "−" : "+"}</span>
+      </button>
+      <div>
+        <p className="film-kicker">{selected.label}</p>
+        <h2>Plan access</h2>
+      </div>
+      <div id="article-plan-modes">
+        <div className="story-plans" aria-label="Effort levels included by plan" role="group">
+          {(["free", "plus", "pro"] as const).map((tier) => {
+            const count = selected.tiers.includes(tier)
+              ? CAPABILITY_REGISTRY.modesByTier[tier].length
+              : 0;
+            return (
+              <div key={tier}>
+                <strong>{CAPABILITY_REGISTRY.plans[tier].name}</strong>
+                <span aria-hidden="true">
+                  {CONFIGURATIONS.map((mode, i) => (
+                    <i key={mode.id} data-on={i < count} />
+                  ))}
+                </span>
+                <b>
+                  {count} / {CONFIGURATIONS.length}
+                </b>
+              </div>
+            );
+          })}
+        </div>
+        <p>
+          {selected.id === "kova-argon-4.6" ? "Free includes Lite and Medium. " : ""}Plus includes
+          Lite through Max. Pro also includes Ultra.
+        </p>
+      </div>
+    </div>
+  );
+}
 export function ModelsPage() {
   const [selected, setSelected] = useState<ConsumerModel | null>(null);
   const [effort, setEffort] = useState(0);
@@ -502,7 +584,12 @@ export function ModelsPage() {
   const guide = EFFORT_GUIDE[effort];
   return (
     <PublicShell>
-      <main id="main-content" tabIndex={-1} className="models-public">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="models-public"
+        data-reader={Boolean(selected)}
+      >
         <nav className="models-crumb" aria-label="Breadcrumb">
           <Link to="/">KovaGPT</Link>
           <span aria-hidden="true">/</span>
@@ -525,10 +612,11 @@ export function ModelsPage() {
                 Models
               </h1>
               <p>
-                Seven models. <strong>Choose how you think.</strong>
+                Eight models. <strong>Choose how much to check.</strong>
               </p>
               <div className="models-intro">
-                Explore each model and discover what it can do at different response effort levels.
+                Each uses an OpenAI foundation. KovaGPT lets you choose a quick reply or add checks
+                for missed constraints, calculation errors and gaps in the answer.
               </div>
             </header>
             {FAMILIES.map((family) => (
@@ -557,7 +645,6 @@ export function ModelsPage() {
                           <p>{ARTICLES[model.id]?.summary ?? model.description}</p>
                           <div className="models-card-bottom">
                             <span>Read article</span>
-                            <Arrow />
                           </div>
                         </div>
                       </a>
@@ -566,97 +653,145 @@ export function ModelsPage() {
                 </div>
               </section>
             ))}
-            <PublicTryKova />
-            <p className="models-footnote">
-              Model selection and response effort are separate. Plan access and service availability
-              apply.{" "}
-              <Link to="/pricing">
-                Compare plans <Arrow />
-              </Link>
-            </p>
           </>
         ) : (
-          <article className="models-reader" data-active-model={selected.id}>
-            <a href="/modes" className="models-back" onClick={(event) => follow(event, null)}>
-              <Arrow back /> All models
-            </a>
-            <header className="models-reader-head">
-              <div>
-                <p className="models-eyebrow">{selected.label}</p>
+          <article key={selected.id} className="models-reader" data-active-model={selected.id}>
+            <StoryRail>
+              <a href="/modes" className="models-back" onClick={(event) => follow(event, null)}>
+                All models
+              </a>
+            </StoryRail>
+            <header className="models-reader-head" data-film-chapter="">
+              <SceneArt id={selected.id} shot={0} />
+              <div className="film-title">
                 <h1 ref={headingRef} tabIndex={-1}>
-                  {article.title}
+                  <span className="story-hidden">Kova </span>
+                  {selected.label
+                    .replace(/^Kova /, "")
+                    .split(" ")
+                    .map((part, i) => (
+                      <span key={i} className={i ? "version" : "family"}>
+                        {i ? " " : ""}
+                        {part}
+                      </span>
+                    ))}
                 </h1>
                 <p className="models-reader-summary">{article.summary}</p>
+                <Foundation id={selected.id} />
               </div>
-              <ModelArtwork model={selected} reader />
             </header>
-            <p className="models-reader-intro">{article.intro}</p>
-            <section className="models-config-panel" aria-label="Explore response configurations">
-              <div className="models-config-header">
-                <h2>Choose a configuration</h2>
-                <p>Change the effort, not the model.</p>
-              </div>
-              <EffortSlider value={effort} onChange={setEffort} />
-              <div
-                className="models-config-content"
-                aria-live="polite"
-                data-configuration={CONFIGURATIONS[effort].label}
+            <OpenAIComparison model={selected} />
+            <div className="film-actions">
+              <button
+                className="models-jump"
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById("model-config");
+                  el?.focus({ preventScroll: true });
+                  el?.scrollIntoView({
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                      ? "instant"
+                      : "smooth",
+                  });
+                }}
               >
-                <div className="models-config-description">
-                  <div className="models-selection">
-                    <span>{selected.label}</span>
-                    <strong>{CONFIGURATIONS[effort].label}</strong>
+                Explore settings
+              </button>
+              <button
+                className="film-config-link"
+                type="button"
+                onClick={() => {
+                  const panel = document.getElementById("kova-setup");
+                  panel?.focus({ preventScroll: true });
+                  panel?.scrollIntoView({
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                      ? "instant"
+                      : "smooth",
+                  });
+                }}
+              >
+                What Kova adds
+              </button>
+            </div>
+            <StorySequence id={selected.id} title={article.title} intro={article.intro} />
+            <StoryResult id={selected.id} question={STORIES[selected.id].question}>
+              <StoryFigure id={selected.id} story={STORIES[selected.id]} />
+            </StoryResult>
+            <ModelEvidence model={selected} />
+            <section className="film-workshop" data-film-chapter="">
+              <KovaConfiguration model={selected} effort={effort} onChange={setEffort} />
+              <PlanAccess selected={selected} />
+              <section
+                id="model-config"
+                tabIndex={-1}
+                className="models-config-panel"
+                aria-label="Explore response configurations"
+              >
+                <div className="models-config-header" data-reveal="">
+                  <StorySignature id={selected.id} effort={effort} />
+                  <h2>See an example</h2>
+                </div>
+                <EffortSlider value={effort} onChange={setEffort} />
+                <div
+                  className="models-config-content"
+                  aria-live="polite"
+                  data-configuration={CONFIGURATIONS[effort].label}
+                >
+                  <div className="models-config-description">
+                    <div className="models-selection">
+                      <span>{selected.label}</span>
+                      <strong>{CONFIGURATIONS[effort].label}</strong>
+                    </div>
+                    <h3>{guide.title}</h3>
+                    <p>{guide.body}</p>
+                    <div className="models-plan">
+                      Available on <PlanNames model={selected} effort={effort} />
+                    </div>
                   </div>
-                  <h3>{guide.title}</h3>
-                  <p>{guide.body}</p>
-                  <div className="models-plan">
-                    Available on <PlanNames model={selected} effort={effort} />
+                  <div className="models-use-case">
+                    <details className="example-uses">
+                      <summary>Good for</summary>
+                      <ul>
+                        {(MODEL_USES[selected.id]?.[effort] ?? guide.uses).map((use) => (
+                          <li key={use}>{use}</li>
+                        ))}
+                      </ul>
+                    </details>
+                    <div className="models-example" key={effort}>
+                      <span>Example prompt</span>
+                      <p>{article.examples[effort]}</p>
+                    </div>
                   </div>
                 </div>
-                <div className="models-use-case">
-                  <h3>Good for</h3>
-                  <ul>
-                    {(MODEL_USES[selected.id]?.[effort] ?? guide.uses).map((use) => (
-                      <li key={use}>{use}</li>
-                    ))}
-                  </ul>
-                  <div className="models-example">
-                    <span>Try asking</span>
-                    <p>{article.examples[effort]}</p>
-                  </div>
+              </section>
+            </section>
+            <StoryClose id={selected.id}>
+              <section className="models-reader-next" data-reveal="">
+                <h2>More from KovaGPT</h2>
+                <div>
+                  {CONSUMER_MODELS.filter((model) => model.id !== selected.id).map((model) => (
+                    <a
+                      key={model.id}
+                      href={`#${model.id}`}
+                      data-model-article={model.id}
+                      onClick={(event) => follow(event, model)}
+                    >
+                      <img alt="" loading="lazy" src={posters[model.id]} />{" "}
+                      <span>{model.label}</span>
+                    </a>
+                  ))}
                 </div>
-              </div>
-            </section>
-            <PublicTryKova
-              key={selected.id}
-              model={selected}
-              configuration={CONFIGURATIONS[effort]}
-              example={article.examples[effort]}
-            />
-            <section className="models-reader-next">
-              <h2>Explore other models</h2>
-              <div>
-                {CONSUMER_MODELS.filter((model) => model.id !== selected.id).map((model) => (
-                  <a
-                    key={model.id}
-                    href={`#${model.id}`}
-                    data-model-article={model.id}
-                    onClick={(event) => follow(event, model)}
-                  >
-                    {model.label}
-                    <Arrow />
-                  </a>
-                ))}
-              </div>
-            </section>
-            <p className="models-footnote">
-              This article describes suggested uses, not benchmark results. All six effort levels
-              are shown for exploration; actual access depends on your plan and service
-              availability.{" "}
-              <Link to="/pricing">
-                Compare plans <Arrow />
-              </Link>
-            </p>
+              </section>
+              <p className="models-footnote">
+                The story uses example data. Opening photography by{" "}
+                {selected.id === "kova-xenon-6.2"
+                  ? "NASA Johnson Space Center"
+                  : "photographers on Unsplash"}
+                . Interior illustrations are AI-generated. All six effort levels are shown for
+                exploration. Access depends on your plan and service availability.{" "}
+                <Link to="/pricing">Compare plans</Link>
+              </p>
+            </StoryClose>
           </article>
         )}
       </main>

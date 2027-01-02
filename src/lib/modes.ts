@@ -1,3 +1,4 @@
+import { consumerEffort, type EffortProfile } from "./consumer-effort-policy.mjs";
 import { DAILY_PLAN_ALLOWANCES } from "./plan-usage-policy.mjs";
 import {
   MODE_IDS_BY_TIER,
@@ -15,7 +16,7 @@ export type Mode = {
   label: string;
   description: string;
   systemPrompt: string;
-  reasoning?: "minimal" | "low" | "medium" | "high";
+  reasoning?: EffortProfile["effort"];
   tier: Tier;
 };
 
@@ -36,8 +37,9 @@ Location: Settings does not request/store device coordinates. Never claim enabli
 export const MODES: Mode[] = [
   {
     id: "instant",
+    reasoning: consumerEffort("instant")!.effort,
     label: "Lite",
-    description: "Fastest replies. Snappy, concise answers.",
+    description: "Light reasoning for quick, concise answers.",
     tier: "free",
     systemPrompt: `${BASE_SYSTEM}
 
@@ -48,10 +50,10 @@ Mode: Lite. Optimize aggressively for speed and brevity.
   },
   {
     id: "thinking",
+    reasoning: consumerEffort("thinking")!.effort,
     label: "Medium",
-    description: "Deepest reasoning. Careful, thorough, well-structured answers.",
+    description: "Balanced reasoning for everyday questions.",
     tier: "free",
-    reasoning: "high",
     systemPrompt: `${BASE_SYSTEM}
 
 Mode: Medium. Think carefully and thoroughly before answering.
@@ -61,34 +63,34 @@ Mode: Medium. Think carefully and thoroughly before answering.
   },
   {
     id: "high",
+    reasoning: consumerEffort("high")!.effort,
     label: "High",
-    description: "More deliberate reasoning and deeper verification.",
+    description: "High reasoning with one review pass.",
     tier: "plus",
-    reasoning: "high",
     systemPrompt: `${BASE_SYSTEM}\n\nMode: High. Work through difficult requests carefully, verify assumptions, and deliver a complete result without avoidable follow-up questions.`,
   },
   {
     id: "extra_high",
+    reasoning: consumerEffort("extra_high")!.effort,
     label: "Extra High",
-    description: "Maximum-depth reasoning for complex work.",
+    description: "Extra high reasoning with two review passes.",
     tier: "plus",
-    reasoning: "high",
     systemPrompt: `${BASE_SYSTEM}\n\nMode: Extra high. Explore alternatives, verify details, and use all relevant conversation context before delivering the strongest practical result.`,
   },
   {
     id: "max",
+    reasoning: consumerEffort("max")!.effort,
     label: "Max",
-    description: "Maximum reasoning, context, and completeness.",
+    description: "Maximum reasoning with three checks in sequence.",
     tier: "plus",
-    reasoning: "high",
     systemPrompt: `${BASE_SYSTEM}\n\nMode: Max. Use maximum available context and reasoning. Anticipate useful follow-through, check the result, and produce a polished, comprehensive answer.`,
   },
   {
     id: "ultra",
+    reasoning: consumerEffort("ultra")!.effort,
     label: "Ultra",
-    description: "The most exhaustive reasoning for the hardest work.",
+    description: "Maximum reasoning with four parallel checks.",
     tier: "pro",
-    reasoning: "high",
     systemPrompt: `${BASE_SYSTEM}\n\nMode: Ultra. Apply the deepest available reasoning, verify every important assumption, and deliver an exhaustive, polished result.`,
   },
 ];

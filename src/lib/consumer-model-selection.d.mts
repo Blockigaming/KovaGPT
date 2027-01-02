@@ -5,7 +5,8 @@ export type ConsumerModelId =
   | "kova-argon-4.5"
   | "kova-neon-4.5"
   | "kova-xenon-4.6"
-  | "kova-xenon-6.1";
+  | "kova-xenon-6.1"
+  | "kova-xenon-6.2";
 export type ConsumerModel = Readonly<{
   id: ConsumerModelId;
   label: string;

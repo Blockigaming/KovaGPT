@@ -25,7 +25,9 @@ fi
 # an alternate official mirror is attempted only when that real install fails.
 # Avoid curl HEAD probes: they can reject valid APT endpoints on cloud runners.
 original_mirrors="$(cat /etc/apt/apt-mirrors.txt)"
-if timeout --signal=TERM --kill-after=10s 360s \
+# Both Firefox and Chromium were still downloading native packages after
+# eight minutes on hosted runners. Allow apt to finish on the original mirror.
+if timeout --signal=TERM --kill-after=10s 720s \
     npx --no-install playwright install --with-deps "$@"; then
   exit 0
 fi

@@ -1,0 +1,702 @@
+/* Chapter changes follow the reader. Each scene has its own photograph. */
+.models-reader .film-insert {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: var(--photo) 50%;
+  opacity: 0;
+}
+.models-reader .film-stage .cinema-plate .film-cut {
+  background-position: var(--last) 50%;
+}
+.models-reader .film-reel[data-scene="1"] .film-insert,
+.models-reader .film-reel[data-scene="2"] .film-cut {
+  opacity: 1;
+}
+.models-reader .film-verdict .film-cut {
+  display: none;
+}
+.models-reader .film-stage .cinema-plate .film-insert,
+.models-reader .film-stage .cinema-plate .film-cut {
+  pointer-events: none;
+}
+.models-reader .film-scrub {
+  gap: 14px;
+  max-width: 92%;
+}
+.models-reader .film-scrub button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  width: clamp(56px, 6vw, 96px);
+  color: white;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: 500 13px/1 var(--film-font);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 6px #000;
+}
+.models-reader .film-scrub button:before {
+  flex: 1;
+  height: 2px;
+  opacity: 0.8;
+}
+.models-reader .film-scrub button[aria-pressed="true"]:before {
+  background: var(--beam);
+  opacity: 1;
+}
+.models-reader .film-scrub button[aria-pressed="true"] {
+  font-weight: 720;
+}
+.models-reader .film-intro {
+  padding-block: clamp(60px, 10svh, 126px);
+}
+.models-reader .film-intro .film-kicker {
+  margin-bottom: 19px;
+}
+.models-reader .film-intro p:last-child {
+  max-width: 38ch;
+}
+.models-reader .film-actions + .film-sequence {
+  border-top: 1px solid var(--film-dim);
+}
+.models-reader .film-beat {
+  min-height: max(520px, 69svh);
+  padding-block: 9svh;
+}
+.models-reader .film-endcopy > p {
+  margin-block: 18px 26px;
+}
+.models-reader .film-visual span {
+  text-shadow: 0 2px 12px #000;
+}
+.models-reader .film-intro,
+.models-reader .film-reel,
+.models-reader .model-evidence,
+.models-reader .measured-run,
+.models-reader .film-access,
+.models-reader .film-close {
+  scroll-margin-top: var(--film-offset);
+}
+.models-reader .model-evidence {
+  border-top: 1px solid #ffffff26;
+}
+.models-reader .film-workshop {
+  padding-block: clamp(54px, 9svh, 104px) 50px;
+}
+.models-reader .kova-config {
+  padding: 0 0 clamp(34px, 6vw, 81px);
+}
+.models-reader .config-example {
+  border-radius: 0;
+  border-block: 1px solid var(--film-dim);
+  background: transparent;
+}
+.models-reader .config-detail {
+  margin-top: 14px;
+}
+.models-reader .config-readout {
+  margin-block: 36px;
+}
+.models-reader .config-readout span {
+  --readout-size: clamp(32px, 4.25vw, 68px);
+  font-size: var(--readout-size);
+}
+.models-reader .measured-run {
+  margin-top: clamp(48px, 8svh, 100px);
+}
+.models-reader .run-choice {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.models-reader .run-choice button {
+  padding-inline: 4px;
+}
+.models-reader .run-bars button {
+  grid-template-columns: 5.9em minmax(0, 1fr) 2.6em;
+}
+.models-reader .run-bars button > i {
+  height: 12px;
+  background: var(--film-dim);
+  position: relative;
+}
+.models-reader .run-bars button > i > i {
+  height: 100%;
+  position: relative;
+  background: var(--film-pop);
+}
+.models-reader .run-bars button[aria-pressed="true"] > i > i:after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: currentColor;
+}
+.models-reader .run-note p {
+  margin: 0;
+  line-height: 1.45;
+  font-size: inherit;
+}
+.models-reader .run-note summary {
+  font-weight: 500;
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 12px;
+}
+.models-reader .run-observation strong {
+  font-weight: 540;
+  color: var(--film-pop);
+}
+.models-reader .film-access {
+  padding-block: 56px;
+}
+.models-reader .film-access h2 {
+  font-size: clamp(34px, 4vw, 64px);
+}
+.models-reader .film-access .story-plans i {
+  height: 12px;
+}
+.models-reader .models-config-panel {
+  padding-bottom: 12px;
+}
+.models-reader .models-config-header h2 {
+  margin: 0;
+}
+.models-reader .models-example {
+  margin: 0;
+  padding-left: 18px;
+}
+.models-reader .models-use-case {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.example-uses {
+  order: 2;
+}
+.example-uses summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-size: 15px;
+  min-height: 44px;
+}
+.example-uses summary:hover {
+  color: var(--film-pop);
+}
+.models-reader .film-close .models-reader-next {
+  padding-top: 64px;
+}
+.models-reader .film-close .models-footnote {
+  padding-top: 24px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.models-reader .film-close .film-final img {
+  filter: brightness(0.56);
+}
+.models-reader .film-final {
+  background: #000;
+  text-shadow: 0 1px 18px #0008;
+}
+.models-reader .film-final > div {
+  position: relative;
+  z-index: 1;
+}
+.models-reader .film-final .film-kicker {
+  margin-bottom: 18px;
+}
+.models-reader .film-final:before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(0deg, #0005, transparent 80%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes scene-title {
+    from {
+      opacity: 0;
+      translate: 0 0.25em;
+      filter: blur(6px);
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+      filter: none;
+    }
+  }
+  @keyframes story-iris {
+    from {
+      clip-path: inset(20% 0 20% 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes story-trace {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @keyframes closing-light {
+    from {
+      opacity: 0.35;
+      filter: brightness(0.16) blur(12px);
+    }
+    to {
+      opacity: 1;
+      filter: brightness(0.56) blur(0);
+    }
+  }
+  .models-reader .film-reel .film-stage[data-lit] > .cinema-plate {
+    animation: story-iris 1.2s cubic-bezier(0.16, 0.74, 0.19, 1) both;
+  }
+  .models-reader .film-stage .film-cut,
+  .models-reader .film-insert {
+    transition: opacity 0.8s ease;
+  }
+  .models-reader .film-visual b,
+  .models-reader .film-beat[data-focus="true"] h2,
+  .models-reader .film-demo output,
+  .models-reader .models-example p,
+  .models-reader .config-explain {
+    animation: scene-title 0.64s cubic-bezier(0.17, 0.76, 0.19, 1) backwards;
+  }
+  .models-reader .film-visual span,
+  .models-reader .film-beat[data-focus="true"] p {
+    animation: film-appear 0.6s 0.11s ease-out backwards;
+  }
+  .models-reader .film-scrub button[aria-pressed="true"]:before {
+    transform-origin: left;
+    animation: story-trace 0.6s ease-out both;
+  }
+  .models-reader .film-scrub button:hover:before {
+    background: #fff;
+    transform: scaleY(2);
+  }
+  .models-reader .film-close .film-final[data-lit] > img {
+    animation: closing-light 2.7s cubic-bezier(0.15, 0.74, 0.24, 1) both;
+  }
+  .models-reader .film-close .film-final[data-lit] h2 {
+    animation: scene-title 1s 0.32s cubic-bezier(0.2, 0.69, 0.18, 1) backwards;
+  }
+  .models-reader .run-bars[data-lit] button > i > i {
+    animation: story-trace 1s cubic-bezier(0.18, 0.8, 0.2, 1) backwards;
+  }
+  .models-reader .run-bars[data-lit] button:nth-child(2) > i > i {
+    animation-delay: 0.09s;
+  }
+  .models-reader .run-bars[data-lit] button:nth-child(3) > i > i {
+    animation-delay: 0.18s;
+  }
+  .models-reader .run-bars[data-lit] button:nth-child(4) > i > i {
+    animation-delay: 0.27s;
+  }
+  .models-reader .run-bars[data-lit] button:nth-child(5) > i > i {
+    animation-delay: 0.36s;
+  }
+  .models-reader .run-bars[data-lit] button:nth-child(6) > i > i {
+    animation-delay: 0.45s;
+  }
+}
+@media (max-width: 760px) {
+  .models-public .models-reader > .film-actions {
+    gap: 10px 18px;
+    padding-block: 14px;
+  }
+  .models-reader .film-actions .models-jump {
+    margin-top: 0;
+    padding: 12px 16px;
+    min-height: 44px;
+  }
+  .models-reader .film-actions .film-config-link {
+    min-height: 44px;
+  }
+  .models-public .models-reader[data-active-model] .film-intro {
+    padding: 38px var(--edge) 32px;
+    display: block;
+    text-align: left;
+  }
+  .models-public .models-reader[data-active-model] .film-intro h2 {
+    font-size: clamp(29px, 8.9vw, 48px);
+    line-height: 1.075;
+    max-width: 21ch;
+  }
+  .models-public .models-reader[data-active-model] .film-intro p:last-child {
+    font-size: 16px;
+    line-height: 1.42;
+    margin: 14px 0 0;
+  }
+  .models-reader .film-intro .film-kicker {
+    margin-bottom: 10px;
+  }
+  .models-reader .film-reel {
+    touch-action: pan-y pinch-zoom;
+    scroll-margin-top: var(--film-top);
+  }
+  .models-reader .film-reel .film-stage {
+    position: relative;
+    inset: auto;
+    height: clamp(228px, 72vw, 390px);
+  }
+  .models-reader .film-scrub {
+    background: linear-gradient(0deg, #000b, transparent);
+    padding: 16px 20% 4px;
+    max-width: none;
+    width: 100%;
+    gap: 12px;
+  }
+  .models-reader .film-scrub button {
+    min-width: 40px;
+    width: 72px;
+  }
+  .models-reader .film-visual {
+    gap: 3px;
+  }
+  .models-reader .film-visual span {
+    margin: 0;
+  }
+  .models-reader .film-script {
+    pointer-events: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 var(--edge);
+    border-bottom: 1px solid var(--film-dim);
+  }
+  .models-reader .film-beat {
+    grid-area: 1/1;
+    justify-content: flex-start;
+    align-items: flex-start;
+    padding: 23px 0 28px;
+    min-height: 0;
+    transition: none;
+  }
+  .models-reader .film-beat[data-focus="false"] {
+    visibility: hidden;
+    transform: none;
+    pointer-events: none;
+  }
+  .models-reader .film-beat[data-focus="false"] > * {
+    pointer-events: none;
+  }
+  .models-reader .film-beat .film-kicker {
+    margin: 0 0 7px;
+  }
+  .models-reader .film-beat h2 {
+    font-size: clamp(23px, 6.9vw, 37px);
+    line-height: 1.1;
+  }
+  .models-reader .film-beat p:last-child {
+    font-size: 16px;
+    line-height: 1.44;
+    margin-top: 10px;
+  }
+  .models-public .models-reader[data-active-model] .film-verdict {
+    min-height: 0;
+    padding: clamp(185px, 57vw, 360px) var(--edge) 32px;
+  }
+  .models-public .models-reader[data-active-model] .film-verdict h2 {
+    font-size: clamp(27px, 8vw, 46px);
+  }
+  .models-reader .film-verdict .film-endcopy > p {
+    font-size: 16px;
+    line-height: 1.46;
+    margin-block: 13px 18px;
+  }
+  .models-reader .film-verdict .cinema-plate img,
+  .models-reader .film-verdict .cinema-plate canvas {
+    height: 68%;
+  }
+  .models-public .models-reader[data-active-model] .film-verdict .cinema-plate:after {
+    background: linear-gradient(0deg, #030710 30%, #030710ed 52%, #03071055 72%, transparent 92%);
+  }
+  .models-reader .film-verdict .film-demo {
+    margin-top: 16px;
+    min-height: 0;
+  }
+  .models-reader .film-demo output {
+    font-size: 15px;
+  }
+  .models-reader .film-workshop {
+    padding: 40px var(--edge) 28px;
+  }
+  .models-reader .film-workshop .film-kicker {
+    margin-bottom: 10px;
+  }
+  .models-reader .film-workshop h2,
+  .models-reader .film-workshop .measured-run h3 {
+    font-size: clamp(26px, 7.4vw, 42px);
+    line-height: 1.1;
+  }
+  .models-reader .kova-config header > p,
+  .models-reader .film-access > div:last-child p {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .models-reader .kova-config header {
+    gap: 12px;
+  }
+  .models-reader .config-meter {
+    margin-top: 20px;
+  }
+  .models-reader .config-readout {
+    margin: 20px 0 16px;
+  }
+  .models-reader .config-readout span {
+    --readout-size: clamp(21px, 6.1vw, 34px);
+  }
+  .models-reader .config-example {
+    padding: 16px 0;
+    min-height: 165px;
+    gap: 5px;
+  }
+  .models-reader .config-explain p {
+    min-block-size: 3lh;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .models-reader .config-detail {
+    margin-top: 4px;
+  }
+  .models-reader .measured-run {
+    margin-top: 28px;
+    gap: 12px;
+  }
+  .models-reader .measured-run h3 {
+    margin: 5px 0 14px;
+  }
+  .models-reader .measured-run figcaption > p:not(.film-kicker) {
+    font-size: 15px;
+    line-height: 1.42;
+    margin-bottom: 9px;
+  }
+  .models-reader .measured-run .run-choice {
+    font-size: 14px;
+    gap: 6px;
+    margin: 0;
+  }
+  .models-reader .measured-run .run-result {
+    margin: 8px 0 0;
+    padding-top: 12px;
+  }
+  .models-reader .measured-run .run-note {
+    font-size: 13px;
+  }
+  .models-reader .kova-config {
+    padding-bottom: 23px;
+  }
+  .models-reader .film-access {
+    gap: 12px;
+    padding: 28px 0;
+  }
+  .models-reader .film-access > div:first-of-type {
+    display: none;
+  }
+  .models-reader .film-access > div:last-child p {
+    margin-top: 14px;
+    font-size: 14px;
+  }
+  .models-reader .film-access .story-plans > div {
+    padding: 9px 0;
+  }
+  .models-reader .models-config-panel {
+    padding-block: 26px 0;
+  }
+  .models-reader .models-config-header {
+    margin-bottom: 16px;
+  }
+  .models-reader .models-effort-picker {
+    margin: 0 0 14px;
+  }
+  .models-reader .models-config-description p {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .models-reader .models-config-description h3 {
+    margin: 6px 0;
+  }
+  .models-reader .models-plan {
+    margin-top: 9px;
+  }
+  .models-reader .models-use-case {
+    gap: 4px;
+  }
+  .models-reader .models-example p {
+    font-size: 16px;
+    line-height: 1.42;
+  }
+  .models-reader .models-config-content {
+    gap: 10px;
+  }
+  .models-public .models-reader .film-final {
+    min-height: 340px;
+    padding-block: 58px;
+  }
+  .models-reader .film-close .models-reader-next {
+    padding-top: 30px;
+  }
+  .models-reader .film-close .models-reader-next h2 {
+    font-size: 26px;
+    margin: 0 0 18px;
+  }
+  .models-reader .film-close .models-footnote {
+    font-size: 13px;
+    padding-top: 20px;
+  }
+}
+@media (max-width: 330px) {
+  .models-reader .film-scrub {
+    padding-inline: 6%;
+    gap: 4px;
+  }
+  .models-reader .run-bars button {
+    grid-template-columns: minmax(0, 1fr) minmax(24px, 1fr) auto;
+    gap: 6px;
+  }
+  .models-reader .config-meter {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (forced-colors: active) {
+  .models-reader .film-scrub button[aria-pressed="true"] {
+    outline: 3px solid Highlight;
+  }
+  .models-reader .film-final:before {
+    display: none;
+  }
+  .models-reader .run-bars button > i > i {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .models-reader .run-bars button[aria-pressed="true"] > i > i {
+    background: Highlight;
+  }
+}
+
+/* Keep input and output distinct in the stacked total. */
+.models-reader .film-workshop {
+  --gutter: max(6vw, calc(50vw - 550px));
+}
+.models-reader .film-workshop .kova-config {
+  border: 0;
+  padding-bottom: 0;
+}
+.models-reader .measured-run {
+  --thin: #ffffff42;
+  --film-dim: #ffffff26;
+  position: relative;
+  isolation: isolate;
+  color: white;
+  background: #111;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: clamp(58px, 9svh, 120px) var(--gutter) clamp(34px, 6svh, 90px);
+}
+.models-reader .measured-run .film-kicker,
+.models-reader .measured-run .run-choice button:is(:hover, [aria-pressed="true"]),
+.models-reader .measured-run .run-bars button:is(:hover, :focus-visible, [aria-pressed="true"]),
+.models-reader .measured-run .run-observation strong {
+  color: #fff;
+}
+.models-reader .measured-run .run-note {
+  color: #ccc;
+}
+.models-reader .measured-run .run-bars button > i > i {
+  background: #c9c9c9;
+  opacity: 0.72;
+}
+.models-reader
+  .measured-run
+  .run-bars
+  button:is(:hover, :focus-visible, [aria-pressed="true"])
+  > i
+  > i {
+  opacity: 1;
+  background: white;
+}
+.models-reader .measured-run .run-bars .run-input {
+  height: 100%;
+  opacity: 1;
+  background: #888;
+  border-right: 1px solid #111;
+}
+.models-reader .measured-run[data-metric="combined"] .run-observation strong:first-child {
+  color: #bcbcbc;
+}
+.models-reader .measured-run .run-choice button {
+  color: #c1c1c1;
+  font-weight: 520;
+}
+.models-reader .measured-run .run-bars button[aria-pressed="true"] {
+  font-weight: 650;
+}
+.models-reader .measured-run .run-bars button[aria-pressed="true"] > i > i:after {
+  background: #fff;
+}
+.models-reader .measured-run :is(button, summary):focus-visible {
+  outline-color: white;
+}
+.models-reader .access-toggle {
+  display: none;
+}
+@media (max-width: 960px) {
+  .models-reader .film-workshop {
+    --gutter: var(--edge);
+  }
+}
+@media (max-width: 760px) {
+  .models-reader .film-workshop .measured-run {
+    padding-block: 36px 24px;
+  }
+  .models-reader .measured-run .run-note {
+    margin-top: 0;
+  }
+  .models-reader .film-access .access-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 5px;
+    min-height: 48px;
+    padding: 6px 0;
+    cursor: pointer;
+    font: 500 16px/1.3 var(--film-font);
+    text-align: left;
+    color: inherit;
+    background: transparent;
+    border: 0;
+  }
+  .models-reader .access-toggle span {
+    font-size: 23px;
+    font-weight: 380;
+  }
+  .models-reader .film-workshop .film-access {
+    padding-block: 8px;
+    gap: 4px;
+  }
+  .models-reader .film-access[data-expanded="false"] > div,
+  .models-reader .film-access > div:first-of-type {
+    display: none;
+  }
+  .models-reader .film-access[data-expanded="true"] #article-plan-modes {
+    padding-bottom: 12px;
+  }
+}
+@media (forced-colors: active) {
+  .models-reader .measured-run .run-bars button > i > i {
+    background: CanvasText;
+    opacity: 1;
+  }
+  .models-reader .measured-run .run-bars .run-input {
+    background: Highlight;
+    border-color: Canvas;
+  }
+  .models-reader .measured-run .run-choice button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}

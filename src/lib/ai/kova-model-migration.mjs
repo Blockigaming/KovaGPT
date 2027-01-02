@@ -42,6 +42,12 @@ export const KOVA_MODEL_CATALOG = Object.freeze({
     tier: "flagship",
     purpose: "Previous-generation model",
   }),
+  xenon62: Object.freeze({
+    id: "kova-xenon-6.2",
+    name: "Kova Xenon 6.2",
+    tier: "flagship",
+    purpose: "Complex coding, design and research",
+  }),
   legacy3: Object.freeze({
     id: "kova-xenon-6.1",
     name: "Kova Xenon 6.1",

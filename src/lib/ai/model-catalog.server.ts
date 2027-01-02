@@ -1,6 +1,6 @@
 import { runtimeEnv } from "@/lib/runtime-env.server";
 
-export const MODEL_CATALOG_VERSION = "2026-11-08";
+export const MODEL_CATALOG_VERSION = "2026-12-26";
 export const MODEL_CATALOG_SOURCES = [
   "https://platform.openai.com/docs/models",
   "https://platform.openai.com/docs/pricing",
@@ -180,6 +180,17 @@ export const KOVA_HOSTED_TEXT_MODELS: readonly CatalogModel[] = [
     structuredOutput: true,
     maxOutputTokens: 16_384,
     pricePerMillion: { input: 2.5, cachedInput: 0.2, output: 10 },
+    tiers: ["plus", "pro"],
+  },
+  {
+    id: "kova-xenon-6.2",
+    endpoint: "responses",
+    reasoning: true,
+    vision: true,
+    tools: true,
+    structuredOutput: true,
+    maxOutputTokens: 16_384,
+    pricePerMillion: { input: 8, cachedInput: 0.4, output: 40 },
     tiers: ["plus", "pro"],
   },
   {

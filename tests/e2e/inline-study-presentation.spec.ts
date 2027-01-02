@@ -68,15 +68,30 @@ for (const theme of ["light", "dark"] as const) {
     expect(
       parseFloat(await quiz.evaluate((element) => getComputedStyle(element).borderRadius)),
     ).toBeGreaterThan(0);
-    const intro = await response
-      .getByText("Try these two questions. Check each answer when you are ready.", { exact: true })
-      .boundingBox();
-    const card = await quiz.boundingBox();
-    expect(intro && card && intro.y + intro.height <= card.y + 1).toBeTruthy();
-    const question = await quiz.locator("legend").boundingBox();
-    const firstChoice = await quiz.locator("fieldset label").first().boundingBox();
-    expect(question && firstChoice).toBeTruthy();
-    expect(firstChoice!.y - question!.y - question!.height).toBeLessThanOrEqual(16);
+    const intro = response.getByText(
+      "Try these two questions. Check each answer when you are ready.",
+      { exact: true },
+    );
+    await expect(intro).toBeVisible();
+    await expect(quiz.locator("legend")).toBeVisible();
+    await expect(quiz.locator("fieldset label").first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    // Read all coordinates in the same layout frame. The chat can adjust its
+    // scroll anchor between separate Playwright boundingBox calls.
+    const geometry = await intro.evaluate((element) => {
+      const response = element.closest('[data-message-id="quiz-response"]')!;
+      const card = response.querySelector('[data-interactive-type="quiz"]')!;
+      const introRect = element.getBoundingClientRect();
+      const cardRect = card.getBoundingClientRect();
+      const questionRect = card.querySelector("legend")!.getBoundingClientRect();
+      const choiceRect = card.querySelector("fieldset label")!.getBoundingClientRect();
+      return {
+        introBeforeCard: introRect.bottom <= cardRect.top + 1,
+        questionGap: choiceRect.top - questionRect.bottom,
+      };
+    });
+    expect(geometry.introBeforeCard).toBeTruthy();
+    expect(geometry.questionGap).toBeLessThanOrEqual(16);
     const choices = quiz.locator("fieldset label");
     const choiceBoxes = await choices.evaluateAll((elements) =>
       elements.map((element) => ({

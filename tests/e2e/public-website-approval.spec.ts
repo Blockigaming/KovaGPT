@@ -256,28 +256,42 @@ test("collect exact guest visual baselines for review", async ({ browser }, test
     ["desktop-1440x900", 1440, 900],
   ] as const) {
     for (const theme of ["light", "dark"] as const) {
-      const context = await browser.newContext({
-        baseURL: "http://127.0.0.1:4189",
-        viewport: { width, height },
-        isMobile: project.startsWith("phone"),
-        hasTouch: project.startsWith("phone"),
-        colorScheme: theme,
-        reducedMotion: "reduce",
-      });
-      const page = await context.newPage();
-      await page.addInitScript((value) => localStorage.setItem("kova-theme-mode", value), theme);
-      await page.goto("/");
-      await expect(page.locator("html")).toHaveAttribute("data-kova-hydration", "ready");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Question what’s next");
-      await page.evaluate(() => document.fonts.ready);
-      await expect(page.locator(".public-classroom img")).toHaveJSProperty("complete", true);
-      await page.screenshot({
-        path: `${evidence}/account-entry-${theme}-${project}-linux.png`,
-        animations: "disabled",
-        caret: "hide",
-        scale: "css",
-      });
-      await context.close();
+      await test.step(
+        `${project} ${theme}`,
+        async () => {
+          const context = await browser.newContext({
+            baseURL: "http://127.0.0.1:4189",
+            viewport: { width, height },
+            isMobile: project.startsWith("phone"),
+            hasTouch: project.startsWith("phone"),
+            colorScheme: theme,
+            reducedMotion: "reduce",
+          });
+          try {
+            const page = await context.newPage();
+            await page.addInitScript(
+              (value) => localStorage.setItem("kova-theme-mode", value),
+              theme,
+            );
+            await page.goto("/");
+            await expect(page.locator("html")).toHaveAttribute("data-kova-hydration", "ready");
+            await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+              "Question what’s next",
+            );
+            await page.evaluate(() => document.fonts.ready);
+            await expect(page.locator(".public-classroom img")).toHaveJSProperty("complete", true);
+            await page.screenshot({
+              path: `${evidence}/account-entry-${theme}-${project}-linux.png`,
+              animations: "disabled",
+              caret: "hide",
+              scale: "css",
+            });
+          } finally {
+            await context.close();
+          }
+        },
+        { timeout: 30_000 },
+      );
     }
   }
 });
