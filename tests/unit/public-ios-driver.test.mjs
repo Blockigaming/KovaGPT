@@ -27,7 +27,7 @@ for (const target of ["iPhone", "iPad"]) {
     await driver.pressPoint(point);
     assert.deepEqual(
       commands.map(([cmd]) => cmd),
-      ["POST /actions", "POST /actions", "DELETE /actions"],
+      ["POST /actions", "DELETE /actions"],
     );
     const move = { type: "pointerMove", duration: 0, origin: "viewport", ...point };
     assert.deepEqual(commands[0][1].actions, [
@@ -35,22 +35,15 @@ for (const target of ["iPhone", "iPad"]) {
         type: "pointer",
         id: "finger",
         parameters: { pointerType: "touch" },
-        actions: [move],
-      },
-    ]);
-    assert.deepEqual(commands[1][1].actions, [
-      {
-        type: "pointer",
-        id: "finger",
-        parameters: { pointerType: "touch" },
         actions: [
+          move,
           { type: "pointerDown", button: 0 },
           { type: "pause", duration: 90 },
           { type: "pointerUp", button: 0 },
         ],
       },
     ]);
-    assert.equal(commands[2][1], undefined);
+    assert.equal(commands[1][1], undefined);
     assert.equal(driver.fatalSession, undefined);
   });
 }
@@ -73,6 +66,10 @@ test("a stalled Safari action never sends another press, reset, capture or close
   assert.deepEqual(
     commands.map(([cmd]) => cmd),
     ["POST /actions"],
+  );
+  assert.deepEqual(
+    commands[0][1].actions.flatMap((finger) => finger.actions.map((step) => step.type)),
+    ["pointerMove", "pointerDown", "pause", "pointerUp"],
   );
 });
 
@@ -105,19 +102,20 @@ test("an ordinary Safari action error remains a test failure and resets input", 
 });
 
 test("a stalled touch release never replays the gesture or resets a dead session", async () => {
-  let posts = 0;
   const { driver, commands } = await fixture("iPhone", (cmd) => {
-    if (cmd === "POST /actions" && ++posts === 2)
-      throw new DOMException("Timed out", "TimeoutError");
+    if (cmd === "DELETE /actions") throw new DOMException("Timed out", "TimeoutError");
   });
-  await assert.rejects(driver.pressPoint({ x: 363, y: 28 }), /Timed out/);
+  await assert.rejects(
+    driver.pressPoint({ x: 363, y: 28 }),
+    /SafariDriver DELETE .*actions: Timed out/,
+  );
   assert.equal(driver.fatalSession.fatalSession, true);
   await driver.close();
   assert.deepEqual(
     commands.map(([cmd]) => cmd),
-    ["POST /actions", "POST /actions"],
+    ["POST /actions", "DELETE /actions"],
   );
-  const steps = commands.flatMap(([, body]) => body.actions[0].actions);
+  const steps = commands[0][1].actions.flatMap((finger) => finger.actions);
   assert.equal(steps.filter((step) => step.type === "pointerDown").length, 1);
   assert.equal(steps.filter((step) => step.type === "pointerUp").length, 1);
 });
@@ -160,14 +158,25 @@ test("Safari keeps the finger session until the delayed trusted click arrives", 
   const receipt = await driver.clickLink("a");
   assert.deepEqual(receipt.events, events);
   const presses = commands.filter(([cmd]) => cmd === "POST /actions");
-  assert.deepEqual(presses[1][1].actions[0].actions, [
-    { type: "pointerDown", button: 0 },
-    { type: "pointerUp", button: 0 },
-    { type: "pause", duration: 350 },
+  assert.equal(presses.length, 1);
+  assert.deepEqual(presses[0][1].actions, [
+    {
+      type: "pointer",
+      id: "finger",
+      parameters: { pointerType: "touch" },
+      actions: [
+        { type: "pointerMove", duration: 0, origin: "viewport", x: point.x, y: point.y },
+        { type: "pointerDown", button: 0 },
+        { type: "pause", duration: 90 },
+        { type: "pointerUp", button: 0 },
+        { type: "pause", duration: 350 },
+      ],
+    },
   ]);
   assert.deepEqual(
     commands.slice(-3).map(([cmd]) => cmd),
     ["POST /execute/sync", "POST /execute/sync", "DELETE /actions"],
   );
-  assert.equal(commands.filter(([cmd]) => cmd === "POST /actions").length, 2);
+  assert.equal(commands.filter(([cmd]) => cmd === "DELETE /actions").length, 1);
+  assert.equal(responses.length, 0);
 });
