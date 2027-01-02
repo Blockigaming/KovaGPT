@@ -469,7 +469,12 @@ export function renderedPageReady({ path, theme }, doc = document) {
     !heading.closest(
       '[aria-busy="true"],[inert],[data-kova-home-route-loading],[data-kova-loading-destination]',
     ) &&
-    (path !== "/" || doc.querySelector("#public-sign-in-email")?.getClientRects().length),
+    // Status text replaces the pending provider rows and can move the
+    // password button by a full control height even after fonts are ready.
+    (path !== "/" ||
+      (doc.querySelector("#public-sign-in-email")?.getClientRects().length &&
+        !doc.querySelector('.public-sign-in [data-provider-state="pending"]') &&
+        !doc.querySelector('dialog[aria-label="Checking account"][open]'))),
   );
 }
 

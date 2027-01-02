@@ -438,6 +438,13 @@ async function accountEntry(page, method, choose, record) {
   const email = card.getByRole("textbox", { name: "Email address" });
   const url = page.url();
   const draft = "page008-" + method + "@example.invalid";
+  const checking = page.locator('dialog[aria-label="Checking account"][open]');
+  const ready = async () => {
+    await expect(email).toBeVisible();
+    await expect(checking).toHaveCount(0);
+    await expect(card.locator('[data-provider-state="pending"]')).toHaveCount(0);
+  };
+  await ready();
   await email.fill(draft);
   const hosted = authMode === "supabase";
   const changes = hosted
@@ -480,6 +487,19 @@ async function accountEntry(page, method, choose, record) {
       const field = page.locator("#kova-auth-page-password");
       const address = page.locator("#kova-auth-page-email");
       await expect(field).toBeVisible();
+      await expect(checking).toHaveCount(0);
+      // The account page restores focus on the next frame after its dialog
+      // closes. Let it finish before the single keyboard activation.
+      if (method === "keyboard") {
+        await expect(field).toBeFocused();
+        await page.evaluate(
+          () =>
+            new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))),
+            ),
+        );
+        await expect(field).toBeFocused();
+      }
       const destination = new URL(page.url());
       expect(destination.origin).toBe(new URL(url).origin);
       expect(destination.pathname).toBe("/auth");
@@ -504,7 +524,7 @@ async function accountEntry(page, method, choose, record) {
       }
       await page.goBack();
       await expect(page).toHaveURL(url);
-      await expect(email).toBeVisible();
+      await ready();
       record("account-password", "Back");
       return;
     }

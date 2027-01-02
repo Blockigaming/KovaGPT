@@ -227,6 +227,11 @@ function inspect({ route, focus, back, buildMode }) {
     };
   if (route === "/") {
     if (buildMode === "supabase") {
+      if (
+        el('dialog[aria-label="Checking account"][open]') ||
+        el('.public-sign-in [data-provider-state="pending"]')
+      )
+        return null;
       if (back)
         return {
           url: location.href,

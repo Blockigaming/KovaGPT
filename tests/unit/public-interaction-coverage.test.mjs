@@ -877,6 +877,15 @@ test("A hydrated loading heading cannot serve as public home screen evidence", a
   assert.equal(renderedPageReady(requested, doc), false);
   elements.set("#public-sign-in-email", visible);
   assert.equal(renderedPageReady(requested, doc), true);
+  for (const blocker of [
+    '.public-sign-in [data-provider-state="pending"]',
+    'dialog[aria-label="Checking account"][open]',
+  ]) {
+    elements.set(blocker, visible);
+    assert.equal(renderedPageReady(requested, doc), false);
+    elements.delete(blocker);
+    assert.equal(renderedPageReady(requested, doc), true);
+  }
   elements.set("main h1#public-home-title", { ...visible, closest: () => ({}) });
   assert.equal(renderedPageReady(requested, doc), false);
   assert.equal(renderedPageReady({ path: "/help", theme: "dark" }, doc), false);
