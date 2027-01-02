@@ -142,7 +142,7 @@ export function WorkspaceStartupSidebar({
       >
         <header className="kova-sidebar-header">
           <span className="kova-sidebar-brand flex items-center gap-2">
-            <NovaLogo decorative className="h-6 w-6" />
+            <NovaLogo decorative sidebar className="h-6 w-6" />
             KovaGPT
           </span>
           <span className="flex items-center gap-3">

@@ -202,3 +202,60 @@ export function readPageLinkMetadata(html, url) {
     iconUrl: icon,
   };
 }
+
+// Only stable catalog identifiers may trigger automatic product previews. Never
+// forward a generated link's referral data, query, fragment, or descriptive slug.
+export function productPageUrl(raw) {
+  const safe = normalizeLinkPreviewUrl(raw);
+  if (!safe) return null;
+  const { hostname, pathname } = new URL(safe);
+  const domain = hostname.replace(/^www\./u, "");
+  if (/^amazon\.(?:com|ca|co\.uk|de|fr|es|it|com\.au|co\.jp|in)$/u.test(domain)) {
+    const id = /^\/(?:[^/]+\/)?(?:dp|gp\/product)\/([A-Z0-9]{10})(?:\/|$)/iu.exec(pathname)?.[1];
+    return id ? "https://www." + domain + "/dp/" + id.toUpperCase() : null;
+  }
+  if (
+    domain === "apple.com" &&
+    /^\/(?:airpods-(?:max|pro|4)|macbook-(?:air|pro)|ipad-(?:pro|air|mini)|airtag)\/?$/u.test(
+      pathname,
+    )
+  )
+    return "https://www.apple.com" + pathname.replace(/\/?$/u, "/");
+  if (domain === "walmart.com") {
+    const id = /^\/ip\/(?:[^/]+\/)?(\d{5,16})\/?$/u.exec(pathname)?.[1];
+    if (id) return "https://www.walmart.com/ip/" + id;
+  }
+  if (domain === "target.com") {
+    const id = /^\/p\/(?:[^/]+\/)?-\/A-(\d{6,10})\/?$/u.exec(pathname)?.[1];
+    if (id) return "https://www.target.com/p/-/A-" + id;
+  }
+  return null;
+}
+
+export function productImageUrl(html, pageUrl) {
+  const product = productPageUrl(pageUrl);
+  if (!product) return null;
+  const host = new URL(product).hostname;
+  const allowed = host.startsWith("www.amazon.")
+    ? ["m.media-amazon.com", "images-na.ssl-images-amazon.com", "images-eu.ssl-images-amazon.com"]
+    : host === "www.apple.com"
+      ? ["www.apple.com", "store.storeimages.cdn-apple.com"]
+      : host === "www.target.com"
+        ? ["target.scene7.com"]
+        : ["i5.walmartimages.com"];
+  for (const tag of html.slice(0, 350000).match(/<meta\b[^>]*>/giu) ?? []) {
+    const a = attributes(tag);
+    if (
+      !/^(?:og:image(?::secure_url)?|twitter:image)$/iu.test(a.property || a.name || "") ||
+      !a.content
+    )
+      continue;
+    try {
+      const image = normalizeLinkPreviewUrl(new URL(decodeHtmlEntities(a.content), product).href);
+      if (image && allowed.includes(new URL(image).hostname)) return image;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}

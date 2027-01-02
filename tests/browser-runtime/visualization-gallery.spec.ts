@@ -25,6 +25,7 @@ const bundled = await build({
         const entry = VISUALIZATION_CATALOG.find(item => item.id === id);
         const input = visualizationFixture(entry);
         input.title = entry.name;
+        if (offset !== "") input.interactiveTools = ["table", "export"];
         if (id === 276) {
           input.description = "A two-set Venn diagram: set A overlaps set B. The shaded overlap means membership in both sets; no area encodes a count.";
           input.data = [
@@ -338,4 +339,41 @@ for (const theme of ["light", "dark"] as const) {
       expect(errors).toEqual([]);
     });
   }
+}
+
+if (process.env.KOVA_CATALOG_ACTIONS === "1") {
+  for (const theme of ["light", "dark"] as const)
+    for (let offset = 0; offset < 340; offset += 20) {
+      test(`${theme} catalog actions ${offset + 1}–${offset + 20}`, async ({ page }) => {
+        test.setTimeout(180000);
+        const { errors } = await boot(page, theme, true, offset);
+        let nextExport = 0;
+        for (const panel of await page.locator(".gallery-case").all()) {
+          const toggle = panel.getByRole("button", { name: /^(Show|Hide) data table$/ });
+          await expect(toggle).toHaveAttribute("aria-expanded", "false");
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+          await expect(panel.locator(".kova-chart-data-table table")).toBeVisible();
+          // Chromium throttles bursts of automatic downloads. Pace the sweep
+          // while still requiring a real, nonempty CSV from every chart.
+          if (page.context().browser()?.browserType().name() === "chromium") {
+            const delay = nextExport - Date.now();
+            if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+            nextExport = Date.now() + 200;
+          }
+          const [download] = await Promise.all([
+            page.waitForEvent("download", { timeout: 10000 }),
+            panel.getByRole("button", { name: "Export CSV", exact: true }).click(),
+          ]);
+          expect(await download.failure()).toBeNull();
+          expect(download.suggestedFilename()).toMatch(/\.csv$/i);
+          const bytes = await readFile((await download.path())!);
+          expect(bytes.length).toBeGreaterThan(0);
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "false");
+          await expect(panel.locator(".kova-chart-data-table")).toHaveCount(0);
+        }
+        expect(errors).toEqual([]);
+      });
+    }
 }

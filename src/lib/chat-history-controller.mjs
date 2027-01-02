@@ -23,6 +23,7 @@ export function createChatHistoryController({
   status = () => {},
   signal,
   now = Date.now,
+  isOnline = () => globalThis.navigator?.onLine !== false,
   retireArchives = false,
 }) {
   let state = null,
@@ -227,6 +228,9 @@ export function createChatHistoryController({
   async function pump() {
     if (!alive() || !state || running) return;
     if (pendingLocal) await recoverLocalWrite();
+    // Local saves must still recover offline. Avoid accumulating transport
+    // backoff that would delay the first pump after the online event.
+    if (!isOnline()) return;
     if (!alive() || running || dirty || now() < Math.max(retryAt, nextPullAt)) return;
     running = true;
     try {

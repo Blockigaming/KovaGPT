@@ -145,6 +145,7 @@ export function formatSubmission(
   block: InteractiveBlock,
   submission: InteractiveSubmission,
 ): string;
+export function quizPresentation(text: string, streaming?: boolean): string;
 export function splitInteractiveContent(value: string): InteractivePart[];
 export const COMPACT_INTERACTIVE_UI_INSTRUCTIONS: string;
 export const INTERACTIVE_UI_INSTRUCTIONS: string;

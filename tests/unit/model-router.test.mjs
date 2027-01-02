@@ -269,3 +269,22 @@ test("hosted consumer requests obey the final model matrix under complex prompts
     "kova-xenon-5",
   );
 });
+
+test("multi-question Instant quizzes reserve room without changing the model", () => {
+  const chat = {
+    task: "chat",
+    mode: "instant",
+    tier: "plus",
+    hostedModel: "kova-argon-4.6",
+    env: { KOVA_MODEL_DEFAULT_CHAT: "kova-argon-4.6" },
+  };
+  const normal = routeModel({ ...chat, text: "Create a quiz." });
+  const deck = routeModel({
+    ...chat,
+    text: "Create an interactive 5-question quiz about space with multiple-choice answers, including some very long answers and hints.",
+  });
+  assert.equal(normal.maxOutputTokens, MODE_MAX_OUTPUT_TOKENS.instant);
+  assert.equal(deck.modelId, normal.modelId);
+  assert.equal(deck.maxOutputTokens, 1600);
+  assert.ok(deck.estimatedCostUsd > normal.estimatedCostUsd);
+});

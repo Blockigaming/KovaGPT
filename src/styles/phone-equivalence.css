@@ -659,7 +659,8 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
     padding-inline-start: 1.5em;
   }
 
-  .kova-assistant .kova-assistant-message .prose-chat blockquote {
+  /* Ruled notes keep the same inset as their desktop counterpart. */
+  .kova-assistant .kova-assistant-message .prose-chat blockquote:not(.kova-response-note) {
     padding-inline-start: 1em;
   }
 
@@ -772,14 +773,18 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
   }
 }
 
+/* Leave the entire Send button above the fold even when multiple sync
+   notices share a short window. Both notices remain independently scrollable. */
+@media (width < 1024px) and (height <= 420px) {
+  .kova-assistant [data-chat-notice-scroller] {
+    max-block-size: max(44px, 16dvh);
+  }
+}
+
 /* A small split window can be shorter than the combined draft and action rows.
    Let attachments and draft text scroll together while the buttons stay visible. */
 @media (width <= 360px) and (height <= 420px),
   (width < 1024px) and (height <= 420px) and (pointer: coarse) {
-  .kova-assistant [data-chat-notice-scroller] {
-    max-block-size: max(44px, 16dvh);
-  }
-
   .kova-assistant [data-chat-history-migration] {
     min-block-size: 44px;
     max-block-size: max(44px, 16dvh);
@@ -814,6 +819,14 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
 /* Landscape keyboards leave room for two control rows. Keep the project next
    to the editor so its full target stays outside the content's clipped edge. */
 @media (640px <= width < 1024px) and (height <= 500px) and (pointer: coarse) {
+  /* Keep the editor first when the keyboard leaves just one line. Scroll
+     attachments with the draft instead of compressing their targets to zero. */
+  .kova-assistant[data-keyboard-open="true"] .spec400-composer-content > .spec400-composer-media {
+    order: 1;
+    flex: none;
+    margin-block-start: 8px;
+  }
+
   .kova-assistant[data-keyboard-open="true"]
     .spec400-composer-content:has(> .spec400-inline-project-context) {
     display: grid;
@@ -1080,44 +1093,93 @@ dialog[data-kova-entry-pending][open] .kova-home-startup-surface {
 }
 
 .kova-transcript-frame {
-  display: contents;
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
 }
 .kova-mobile-jump-latest {
+  position: absolute;
+  inset: auto auto 4px 50%;
+  z-index: 2;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  translate: -50%;
+  border-radius: 50%;
+}
+.kova-mobile-jump-latest::before {
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  border: 1px solid var(--border);
+  border-radius: inherit;
+  background: var(--popover);
+  box-shadow: var(--shadow-floating);
+  content: "";
+}
+.kova-mobile-jump-latest svg {
+  width: 18px;
+  height: 18px;
+}
+
+.kova-jump-dots {
   display: none;
 }
-@media (width < 1024px), (pointer: coarse) and (hover: none) {
-  .kova-transcript-frame {
-    position: relative;
-    display: flex;
-    flex: 1 1 0;
-    min-height: 0;
-    min-width: 0;
-  }
+@media (width >= 1024px) and (hover: hover) and (pointer: fine) {
   .kova-mobile-jump-latest {
-    position: absolute;
-    inset: auto auto 4px 50%;
-    z-index: 2;
-    display: grid;
-    width: 44px;
-    height: 44px;
-    place-items: center;
-    translate: -50%;
-    border-radius: 50%;
+    width: 48px;
+    border-radius: 999px;
   }
   .kova-mobile-jump-latest::before {
-    position: absolute;
-    inset: 3px;
-    z-index: -1;
-    border: 1px solid var(--border);
-    border-radius: inherit;
-    background: var(--popover);
-    box-shadow: var(--shadow-floating);
-    content: "";
+    inset: 6px 3px;
+    background: var(--background);
+    box-shadow: none;
   }
-  .kova-mobile-jump-latest svg {
-    width: 18px;
-    height: 18px;
+  .kova-mobile-jump-latest:is(:hover, :focus-visible)::before {
+    inset-inline: 8px;
   }
+  .kova-mobile-jump-latest:not(:hover):not(:focus-visible) svg {
+    display: none;
+  }
+  .kova-mobile-jump-latest:not(:hover):not(:focus-visible) .kova-jump-dots {
+    display: flex;
+    gap: 4px;
+  }
+  .kova-jump-dots > span {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.7;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kova-jump-dots > span {
+    animation: kova-jump-wave 1.2s ease-in-out infinite;
+  }
+  .kova-jump-dots > span:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+  .kova-jump-dots > span:nth-child(3) {
+    animation-delay: 0.28s;
+  }
+}
+@keyframes kova-jump-wave {
+  0%,
+  45%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.55;
+  }
+  22% {
+    transform: translateY(-2px);
+    opacity: 1;
+  }
+}
+@media (width < 1024px), (pointer: coarse) and (hover: none) {
   .kova-assistant .kova-transcript-frame .kova-conversation-scroll {
     padding-block-end: 52px;
   }

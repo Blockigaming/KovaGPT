@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'"
+  /><title>KovaGPT Quick command</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font: 14px system-ui;
+    }
+    body {
+      margin: 16px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      -webkit-app-region: drag;
+    }
+    button {
+      font: inherit;
+      padding: 9px 12px;
+      border-radius: 999px;
+      border: 0;
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+    }
+    #dismiss {
+      box-sizing: border-box;
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      border-radius: 50%;
+      padding: 0;
+      color: inherit;
+      background: transparent;
+    }
+    #dismiss:hover,
+    #dismiss:focus-visible {
+      background: color-mix(in srgb, currentColor 10%, transparent);
+    }
+    form button:hover {
+      background: Highlight;
+      color: HighlightText;
+    }
+    form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    form button {
+      padding: 9px 15px;
+      background: color-mix(in srgb, currentColor 8%, transparent);
+      color: inherit;
+    }
+    textarea {
+      box-sizing: border-box;
+      display: block;
+      width: 100%;
+      height: 190px;
+      resize: none;
+      padding: 12px;
+      font: inherit;
+      border: 1px solid #8887;
+      border-radius: 14px;
+      margin: 12px 0 6px;
+    }
+    output {
+      display: block;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+  </style>
+  <header>
+    <strong>KovaGPT</strong
+    ><button id="dismiss" aria-label="Close">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+        <path
+          d="M3 3 13 13M3 13 13 3"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+        />
+      </svg>
+    </button>
+  </header>
+  <form>
+    <textarea
+      aria-label="Selected text"
+      maxlength="8000"
+      placeholder="Select text before opening, or enter a draft here"
+    ></textarea
+    ><button>Rewrite</button> <button>Summarize</button> <button>Check syntax</button>
+  </form>
+  <output>Choose an action to copy the prompt and open chat.</output>
+</html>

@@ -6,6 +6,26 @@
   margin-inline: auto;
   padding: 0 0 max(12px, env(safe-area-inset-bottom));
 }
+.spec400-conversation-limit {
+  box-sizing: border-box;
+  width: 100%;
+  flex: none;
+  margin: 0 0 8px;
+  padding: 22px 24px;
+  border-radius: var(--kova-radius-composer, 26px);
+  background: var(--composer-background, var(--surface-secondary));
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+@container chat-composer (width < 34rem) {
+  .spec400-conversation-limit {
+    padding: 12px 16px;
+    border-radius: 20px;
+  }
+}
 .spec400-composer {
   --composer-action-inset: 12px;
   --composer-action-size: 36px;
@@ -319,19 +339,31 @@
 .spec400-composer :is(.spec400-toolbar-button, .spec400-send-button)[hidden] {
   display: none;
 }
-.spec400-connection-status,
 .spec400-composer-hint {
   font-size: 0.8125rem;
   line-height: 1.125rem;
   color: var(--muted-foreground);
   margin-block: 8px;
 }
-.spec400-connection-status {
-  color: var(--destructive);
-}
 .spec400-context-count {
   min-width: 16px;
   font-variant-numeric: tabular-nums;
+}
+.spec400-chat-input
+  .spec400-composer:has(.spec400-selected-tool, .spec400-attachment-chip[data-kind="image"]) {
+  min-height: 0;
+  row-gap: 8px;
+  .spec400-composer-media {
+    margin-bottom: 0;
+  }
+  .spec400-composer-content {
+    row-gap: 8px;
+  }
+
+  .spec400-input-region {
+    min-height: 26px;
+    flex-grow: 0;
+  }
 }
 .spec400-selected-tool {
   display: inline-flex;
@@ -2370,7 +2402,172 @@ body .spec400-context-drawer[data-kova-dialog-surface] {
   }
 }
 
+/* Markdown heading/paragraph rhythm must not add padding inside native controls. */
+.prose-chat [data-interactive-type] > h3,
+.prose-chat [data-interactive-type] > header > h3,
+.prose-chat [data-interactive-type] p[aria-live="polite"] {
+  margin-block: 0;
+}
+/* Cards already space their rows. Avoid stacking Markdown margins on grid gaps. */
+.prose-chat [data-interactive-type] :is(header, [role="status"]) > p,
+.prose-chat [data-interactive-type] > div.grid > p {
+  margin-block: 0;
+}
+.prose-chat [data-interactive-type] > header > p + h3 {
+  margin-block-start: 4px;
+}
+.prose-chat [data-interactive-type] :is(legend, [role="status"]) {
+  line-height: 1.5;
+}
+.prose-chat [data-interactive-type] legend {
+  padding-inline: 0;
+}
+/* The desktop card token matches the page. Keep every quiz state on a distinct surface. */
+.prose-chat [data-interactive-type="quiz"] {
+  background-color: var(--muted);
+  border-radius: 24px;
+  box-shadow: none;
+}
+.prose-chat [data-interactive-type="quiz"] label[data-study-choice] {
+  background-color: transparent;
+  border-radius: 999px;
+}
+@media (hover: hover) {
+  .prose-chat [data-interactive-type="quiz"] label[data-study-choice]:has(:enabled):hover {
+    background-color: color-mix(in srgb, var(--foreground) 5%, var(--muted));
+  }
+}
+.prose-chat [data-interactive-type="quiz"] label[data-study-choice]:has(:checked) {
+  background-color: color-mix(in srgb, var(--foreground) 10%, var(--muted));
+}
+.prose-chat [data-interactive-type="quiz"] input[type="radio"]:not(:checked) {
+  border-color: var(--muted-foreground);
+}
+.prose-chat [data-interactive-type="quiz"] button {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Keep the first line aligned even under the coarse-pointer label rule. */
+.prose-chat [data-interactive-type] label[data-study-choice] {
+  align-items: flex-start;
+  line-height: 1.5rem;
+  padding-block: 0.5rem;
+  margin-inline-start: -10px;
+  padding-inline: 10px;
+  border-radius: 999px;
+}
+/* Keep the outside ten pixels tappable while centering two compact choices. */
+@media (max-width: 639px) {
+  .prose-chat
+    [data-interactive-type="quiz"]
+    fieldset:has(> label[data-study-choice]:nth-of-type(2):last-child)
+    > label[data-study-choice] {
+    min-height: 44px;
+    padding-block: 5px;
+    background-clip: padding-box;
+    border-block: solid transparent;
+    border-block-width: 10px 0;
+    border-radius: 17px;
+  }
+  .prose-chat
+    [data-interactive-type="quiz"]
+    fieldset:has(> label[data-study-choice]:nth-of-type(2):last-child)
+    > label:last-of-type {
+    border-block-width: 0 10px;
+  }
+}
+.prose-chat [data-interactive-type] select:not([multiple]) {
+  appearance: none;
+  padding-inline-end: 42px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%23454545' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 18px 18px;
+  background-position: right 14px center;
+  border-radius: 16px;
+}
+.dark .prose-chat [data-interactive-type] select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 8l5 5 5-5' fill='none' stroke='%23ebebeb' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.prose-chat [data-interactive-type] select:not([multiple]):dir(rtl) {
+  background-position: left 14px center;
+}
+@media (forced-colors: active) {
+  .prose-chat [data-interactive-type] select:not([multiple]) {
+    appearance: auto;
+    background-image: none !important;
+    padding-inline-end: 12px;
+  }
+}
+.prose-chat [data-interactive-type] button[role="combobox"] {
+  padding-inline-end: 14px;
+}
+.prose-chat [data-interactive-type] button[role="combobox"] > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.prose-chat
+  :is([data-interactive-type], .kova-chart-workbench)
+  :is(button, summary, label:has(input[type="radio"]), label:has(input[type="checkbox"])) {
+  border-radius: 999px;
+}
+.prose-chat svg rect.recharts-tooltip-cursor {
+  rx: 8px;
+  ry: 8px;
+}
+/* Outrank the shared input reset. Center on the first line, even when the answer wraps. */
+.prose-chat label[data-study-choice] > input:is([type="radio"], [type="checkbox"]) {
+  --choice-size: max(1rem, 16px);
+  inline-size: var(--choice-size);
+  block-size: var(--choice-size);
+  margin: calc((1.5rem - var(--choice-size)) / 2) 0 0;
+}
+.prose-chat label[data-study-choice] > input[type="checkbox"] {
+  --choice-size: max(1rem, 18px);
+}
+@media not (forced-colors: active) {
+  .prose-chat label[data-study-choice] > input[type="radio"]:checked {
+    background-image: none;
+    background-color: currentColor;
+    border-color: currentColor;
+    color: inherit;
+    opacity: 1;
+  }
+}
+@media (min-width: 640px) {
+  .prose-chat [data-interactive-type] label[data-study-choice] {
+    padding-block: 0.375rem;
+  }
+}
+
 /* Keep the optional device import in existing chats, without hiding sync errors. */
 .kova-assistant:has(.kova-empty-chat) [data-chat-notice-region] [data-chat-history-migration] {
   display: none;
+}
+
+/* Standalone widgets own one surface, including their generated introduction. */
+.prose-chat[data-widget-reply] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: clamp(16px, 2vw, 20px);
+  border-radius: 24px;
+  background-color: var(--muted);
+}
+.prose-chat[data-widget-reply] > p[data-widget-intro] {
+  margin-block: 0 12px;
+}
+.prose-chat[data-widget-reply] :is([data-interactive-type], .kova-chart) {
+  background: transparent;
+  padding: 0;
+  margin-block: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.prose-chat:not([data-widget-reply]) [data-interactive-type] {
+  background-color: var(--muted);
+  border-radius: 24px;
 }

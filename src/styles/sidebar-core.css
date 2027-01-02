@@ -186,11 +186,13 @@
   background: var(--sidebar-active);
 }
 .kova-sidebar .kova-nav-row:is([aria-current="page"], .is-active),
-.kova-sidebar .kova-chat-row.is-active {
+.kova-sidebar:not(:has(.kova-chat-options[data-state="open"])) .kova-chat-row.is-active {
   background: var(--sidebar-active);
 }
+/* Pause row fills under the popup. The active conversation stays selected
+   and recovers its background as soon as the menu closes. */
 @media (hover: hover) {
-  .kova-sidebar .kova-chat-row:hover {
+  .kova-sidebar:not(:has(.kova-chat-options[data-state="open"])) .kova-chat-row:hover {
     background: var(--sidebar-active);
   }
 }
@@ -350,9 +352,14 @@
 .kova-sidebar .kova-chat-quick-pin:focus-visible {
   opacity: 1;
 }
-.kova-sidebar .kova-chat-quick-pin:hover,
-.kova-sidebar .kova-chat-options:hover {
-  background: var(--sidebar-hover);
+@media (hover: hover) {
+  .kova-sidebar .kova-chat-quick-pin:hover,
+  .kova-sidebar .kova-chat-options:hover:not([data-state="open"]) {
+    background: var(--sidebar-hover);
+    color: var(--foreground);
+  }
+}
+.kova-sidebar .kova-chat-options[data-state="open"] {
   color: var(--foreground);
 }
 .kova-sidebar .kova-chat-options {
@@ -370,6 +377,18 @@
   color: var(--muted-foreground);
   background: transparent;
   opacity: 0;
+}
+/* Extend the button through the desktop gutter without moving the dots. */
+@media (width >= 1024px) {
+  .kova-sidebar .kova-chat-options {
+    box-sizing: border-box;
+    width: 40px;
+    min-width: 40px;
+    flex-basis: 40px;
+    margin-right: -8px;
+    border-right: 12px solid transparent;
+    background-clip: padding-box;
+  }
 }
 .kova-sidebar .kova-chat-row:hover .kova-chat-options,
 .kova-sidebar .kova-chat-options:is(:focus-visible, [data-state="open"]) {
@@ -543,6 +562,12 @@
   padding: 8px;
   border-radius: 18px;
   box-shadow: var(--shadow-floating);
+}
+/* Pointer focus clears control rings globally. Keep the popup's own
+   elevation so its edge is visible over a chat in the same theme. */
+:root[data-kova-input-modality="pointer"]
+  .kova-sidebar-chat-menu[data-state="open"]:not([data-held-chat]):focus {
+  box-shadow: var(--kova-overlay-shadow) !important;
 }
 .kova-sidebar :is(button, input, summary, a):focus-visible,
 .kova-sidebar-rail :is(button, a):focus-visible {

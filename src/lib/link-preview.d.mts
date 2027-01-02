@@ -36,3 +36,5 @@ export function readPageLinkMetadata(
   siteName: string;
   iconUrl: string | null;
 };
+export function productPageUrl(raw: unknown): string | null;
+export function productImageUrl(html: string, pageUrl: string): string | null;

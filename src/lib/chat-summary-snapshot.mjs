@@ -365,6 +365,10 @@ export function startMemoryWrites(active, principal, automaticMemory = false) {
       const outcome = await enqueueMemoryWrite({
         principal,
         run: async () => {
+          if (typeof window !== "undefined") {
+            const { readDesk } = await import("../components/workspace/store.ts");
+            if (readDesk(principal).excluded[active.id]?.length) return;
+          }
           const result = await writeMemoryForPrincipal(active, principal, {
             signal: controller.signal,
             automaticMemory,
@@ -437,6 +441,12 @@ export async function fetchForPrincipal(principal, input, init = {}, dependencie
     throw new Error("Invalid application request destination.");
   const signal = init.signal ?? request?.signal ?? dependencies.signal;
   signal?.throwIfAborted();
+  if (
+    target.pathname === "/api/chat" &&
+    typeof navigator !== "undefined" &&
+    navigator.onLine === false
+  )
+    throw new Error("No internet connection");
   const headers = new Headers(init.headers ?? request?.headers);
   headers.delete("Authorization");
   headers.delete("X-Kova-Owner");
@@ -461,8 +471,25 @@ export async function fetchForPrincipal(principal, input, init = {}, dependencie
 
 /** Preserve the archive; only the bounded transport window is shortened. */
 export async function createChatHistoryPayload(messages, memoryStartIndex = 0, options = {}) {
+  let workspace;
+  if (options.previous && options.principal) {
+    const { readDesk } = await import("../components/workspace/store.ts");
+    const { prune } = await import("../components/workspace/model.ts");
+    const desk = readDesk(options.principal);
+    const hidden = desk.excluded[options.chatId] ?? [];
+    const { kept, offset, pruned } = prune(options.previous, hidden, memoryStartIndex);
+    if (pruned) {
+      messages = [...kept.map(({ role, content }) => ({ role, content })), messages.at(-1)];
+      memoryStartIndex = offset;
+    }
+    if (pruned) workspace = { pruned };
+  }
   const historyOffset = Math.max(0, messages.length - 100);
   const payload = { messages: messages.slice(historyOffset), historyOffset, memoryStartIndex };
+  if (workspace) {
+    payload.workspace = workspace;
+    if (workspace.pruned) return payload;
+  }
   // A proof needs at least four messages before the twelve-message recent window.
   if (
     messages.length - memoryStartIndex < 16 ||

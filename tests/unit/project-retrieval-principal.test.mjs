@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
+import { normalizeChatPayload } from "../../src/lib/chat-ingress.server.mjs";
 
 const route = readFileSync("src/routes/api/chat.ts", "utf8");
 const start = route.indexOf('let projectBlock = "";');
@@ -104,7 +105,13 @@ function fixture({ member = true, rpcError = null } = {}) {
     auth = true,
     context = true,
     id = PROJECT,
+    preset = undefined,
   } = {}) {
+    if (preset !== undefined)
+      normalizeChatPayload({
+        messages: [{ role: "user", content: "Read this project" }],
+        workspace: { agent: preset },
+      });
     return runContext(
       auth ? { authProvider, userId: OWNER, supabaseUser: user, supabaseAdmin: admin } : null,
       context,
@@ -156,4 +163,12 @@ test("guests, disabled existing context and malformed project IDs perform no pro
     assert.equal(await run(options), "");
     assert.deepEqual(calls, []);
   }
+});
+
+test("an agent denied file access never starts project retrieval", async () => {
+  const { run, calls } = fixture();
+  // Removed presets fail at ingress before the project context stage.
+  for (const files of [false, true])
+    await assert.rejects(run({ preset: { files } }), { code: "invalid_workspace" });
+  assert.deepEqual(calls, []);
 });

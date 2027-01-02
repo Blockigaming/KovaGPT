@@ -1,6 +1,6 @@
 /* The worker caches only the public offline page. Auth/API/document responses
  * always use the network and are never copied into a service-worker cache. */
-const OFFLINE_CACHE = "kova-public-offline-v2",
+const OFFLINE_CACHE = "kova-public-offline-v3",
   DB_NAME = "kova-pwa-v1";
 let serial = Promise.resolve();
 const queued = (fn) => {
@@ -222,7 +222,7 @@ async function navigate(request, url) {
   }
   // A synthetic response keeps the cache entry's URL out of Safari's navigation
   // history. Alternate the retry URL so even repeated taps initiate a new load.
-  let html = '<h1>Connect to open KovaGPT</h1><a href="/?kova-retry=1">Try again</a>';
+  let html = '<h1>No internet connection</h1><a href="/?kova-retry=1">Try again</a>';
   try {
     const cached = await caches.match("/offline.html", { cacheName: OFFLINE_CACHE });
     if (cached) html = await cached.text();
@@ -235,7 +235,8 @@ async function navigate(request, url) {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
       "Referrer-Policy": "no-referrer",
-      "Content-Security-Policy": "default-src 'none'; base-uri 'none'; form-action 'none'",
+      "Content-Security-Policy":
+        "default-src 'none'; style-src 'sha256-wv5gnZROcaUf7jjaKpqdFHA9BURWqPJtKqdx9rscS7Q='; base-uri 'none'; form-action 'none'",
     },
   });
 }

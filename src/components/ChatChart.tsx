@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useLayoutEffect, useRef, useState } from "react";
 import { useLayout } from "@/hooks/use-mobile";
 import {
   Sankey,
@@ -195,6 +195,25 @@ function ChartPlot({ spec }: { spec: ChartSpec }) {
           ),
     [spec, xKey, sizeKey],
   );
+  const chartRef = useRef<HTMLElement>(null);
+  const [axisWidth, setAxisWidth] = useState(60);
+  useLayoutEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const measure = () => {
+      const ticks = chart.querySelectorAll<SVGTextElement>(".recharts-yAxis:first-of-type text");
+      const labels = ticks.length
+        ? ticks
+        : chart.querySelector(".recharts-yAxis")?.querySelectorAll<SVGTextElement>("text");
+      if (!labels?.length) return;
+      const width = Math.max(...Array.from(labels, (label) => label.getComputedTextLength()));
+      if (width > 0) setAxisWidth(Math.min(112, Math.ceil(width) + 10));
+    };
+    const observer = new MutationObserver(measure);
+    observer.observe(chart, { childList: true, subtree: true, characterData: true });
+    measure();
+    return () => observer.disconnect();
+  }, [spec]);
   const numericX = spec.data.every((row) => typeof row[xKey] === "number");
   const type = spec.type;
   const colors = spec.colors?.length ? spec.colors : DEFAULT_COLORS;
@@ -294,6 +313,7 @@ function ChartPlot({ spec }: { spec: ChartSpec }) {
     />,
     <YAxis
       key="y-axis"
+      width={axisWidth}
       yAxisId={secondaryAxis ? "primary" : 0}
       dataKey={horizontal ? xKey : type === "bubble" ? bubbleY : scatter ? keys[0] : undefined}
       type={horizontal ? "category" : "number"}
@@ -317,13 +337,20 @@ function ChartPlot({ spec }: { spec: ChartSpec }) {
       />
     ) : null,
     <Tooltip
+      contentStyle={{ borderRadius: "var(--kova-radius-menu)" }}
       key="tooltip"
       trigger={tooltipTrigger}
       isAnimationActive={false}
       formatter={percent ? (value: number) => String(value) : undefined}
     />,
   ];
-  const tooltip = <Tooltip trigger={tooltipTrigger} isAnimationActive={false} />;
+  const tooltip = (
+    <Tooltip
+      contentStyle={{ borderRadius: "var(--kova-radius-menu)" }}
+      trigger={tooltipTrigger}
+      isAnimationActive={false}
+    />
+  );
 
   const columns = [...new Set(spec.data.flatMap((row) => Object.keys(row)))];
   const tableOnly =
@@ -331,6 +358,7 @@ function ChartPlot({ spec }: { spec: ChartSpec }) {
 
   return (
     <figure
+      ref={chartRef}
       className="kova-chart my-2 min-w-0"
       aria-label={spec.title ? `Interactive chart: ${spec.title}` : "Interactive chart"}
     >
@@ -390,8 +418,9 @@ function ChartPlot({ spec }: { spec: ChartSpec }) {
                 <BarChart data={intervals}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="label" fontSize={12} />
-                  <YAxis domain={["auto", "auto"]} fontSize={12} />
+                  <YAxis domain={["auto", "auto"]} fontSize={12} width={axisWidth} />
                   <Tooltip
+                    contentStyle={{ borderRadius: "var(--kova-radius-menu)" }}
                     trigger={tooltipTrigger}
                     isAnimationActive={false}
                     formatter={(value: number | number[], name, item) => {
@@ -428,8 +457,9 @@ function ChartPlot({ spec }: { spec: ChartSpec }) {
                 <BarChart data={histogram} barCategoryGap={2}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="range" fontSize={11} />
-                  <YAxis allowDecimals={false} fontSize={12} />
+                  <YAxis allowDecimals={false} fontSize={12} width={axisWidth} />
                   <Tooltip
+                    contentStyle={{ borderRadius: "var(--kova-radius-menu)" }}
                     trigger={tooltipTrigger}
                     isAnimationActive={false}
                     labelFormatter={(label, payload) => {

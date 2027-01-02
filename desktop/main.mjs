@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, session, shell } from "electron";
+import { app, BrowserWindow, dialog, Menu, session, shell, globalShortcut } from "electron";
 import { join } from "node:path";
 import { KOVA_URL, isKovaUrl, isOpenAppLink, externalUrl, WEB_PREFERENCES } from "./policy.mjs";
 
@@ -98,7 +98,7 @@ else {
   app.on("second-instance", (_event, argv) => {
     if (argv.some(isOpenAppLink) || !argv.some((arg) => arg.startsWith("kovagpt:"))) openApp();
   });
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     ready = true;
     app.setAppUserModelId("com.kovagpt.desktop");
     if (app.isPackaged) app.setAsDefaultProtocolClient("kovagpt");
@@ -138,9 +138,14 @@ else {
           isKovaUrl(contents.getURL()),
       );
     });
+    const shortcut =
+      typeof globalShortcut === "undefined"
+        ? null
+        : (await import("./edge.mjs")).startPalette(openApp);
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
         ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
+        ...(shortcut ? [{ label: "Workspace", submenu: [shortcut] }] : []),
         { role: "editMenu" },
         { role: "viewMenu" },
         { role: "windowMenu" },

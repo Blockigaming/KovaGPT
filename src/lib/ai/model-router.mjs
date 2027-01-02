@@ -209,7 +209,18 @@ export function routeModel(input) {
     throw new Error("mode_not_entitled");
   }
 
-  const modeCap = MODE_MAX_OUTPUT_TOKENS[mode] ?? DEFAULT_MAX_OUTPUT_TOKENS;
+  // A five-card quiz with labels, hints and explanations can exceed 700
+  // tokens. Reserve the standard output allowance before quota checks.
+  const multiCardQuiz =
+    input.task === "chat" &&
+    mode === "instant" &&
+    /\bquiz(?:zes)?\b/i.test(input.text ?? "") &&
+    /\b(?:[2-9]|[12]\d|30|two|three|four|five|six|seven|eight|nine|ten)[ -]+(?:questions?|cards?|items?)\b/i.test(
+      input.text ?? "",
+    );
+  const modeCap = multiCardQuiz
+    ? DEFAULT_MAX_OUTPUT_TOKENS
+    : (MODE_MAX_OUTPUT_TOKENS[mode] ?? DEFAULT_MAX_OUTPUT_TOKENS);
   const { score, reasons } = scoreComplexity(input.text ?? "", {
     contextChars: input.contextChars,
     attachmentCount: input.attachmentCount,

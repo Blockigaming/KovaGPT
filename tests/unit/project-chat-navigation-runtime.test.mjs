@@ -123,7 +123,10 @@ function baseHarness() {
     },
   };
 }
+const FIXTURE_SENT_AT = Date.UTC(2026, 10, 17, 15, 5);
+
 function chatFixture(storage = new Map()) {
+  let clock = FIXTURE_SENT_AT;
   const b = baseHarness();
   const params = { projectId: "project-a", chatId: "chat-a" };
   const blocker = { status: "idle", proceed() {}, reset() {} };
@@ -137,6 +140,12 @@ function chatFixture(storage = new Map()) {
     {
       ...b.dependencies,
       Route: { useParams: () => params },
+      Date: class extends Date {
+        static now() {
+          return clock++;
+        }
+      },
+      installChatTimestampGesture: () => () => {},
       useBlocker: (options) => {
         blockOptions = options;
         return blocker;
@@ -338,6 +347,22 @@ for (const outcome of ["success", "generation failure", "save failure", "new typ
     assert.equal(payload.attachments, undefined);
     if (outcome === "new typing") f.type("Next draft");
     await f.streamResponse({ fail: outcome === "generation failure" });
+    const savedMessages = f.requests.save[0].args.data.messages;
+    assert.deepEqual(savedMessages.slice(0, 2), [
+      { role: "system", content: "hidden system" },
+      { role: "user", content: "Earlier question" },
+    ]);
+    assert.deepEqual(savedMessages[2], {
+      role: "user",
+      content: "Original draft",
+      createdAt: FIXTURE_SENT_AT,
+    });
+    if (outcome !== "generation failure")
+      assert.deepEqual(savedMessages[3], {
+        role: "assistant",
+        content: "Answer",
+        createdAt: FIXTURE_SENT_AT + 1,
+      });
     if (outcome === "save failure") f.requests.save[0].reject(new Error("save rejected"));
     else f.requests.save[0].resolve({ ok: true });
     await sending;
@@ -368,8 +393,8 @@ test("project chat shows the Cloud Browser limit and saves the matching assistan
   assert.equal(f.errors.length, 0);
   assert.equal(f.requests.stream.length, 0);
   assert.deepEqual(f.requests.save[0].args.data.messages, [
-    { role: "user", content: prompt },
-    { role: "assistant", content: message },
+    { role: "user", content: prompt, createdAt: FIXTURE_SENT_AT },
+    { role: "assistant", content: message, createdAt: FIXTURE_SENT_AT + 1 },
   ]);
   f.requests.save[0].resolve({ ok: true });
   await sending;
@@ -416,7 +441,14 @@ for (const fail of [false, true]) {
     assert.deepEqual(save.args.data.messages.at(fail ? -1 : -2), {
       role: "user",
       content: followUp,
+      createdAt: FIXTURE_SENT_AT,
     });
+    if (!fail)
+      assert.deepEqual(save.args.data.messages.at(-1), {
+        role: "assistant",
+        content: "Answer",
+        createdAt: FIXTURE_SENT_AT + 1,
+      });
     save.resolve({ ok: true });
     await settle();
     f.render();

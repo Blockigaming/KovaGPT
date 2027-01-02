@@ -67,7 +67,7 @@ test("Temporary Chat enforces clean or personalized context without new memory",
   assert.match(chatApi, /usesExistingContext && personality/);
   assert.match(
     chatApi,
-    /if \(auth && personalContext\?\.rememberAcross === true && usesExistingContext\) \{[\s\S]*?readAccountMemorySummary\(auth, signal\)/,
+    /if \(\s*!ingress\.workspace\?\.pruned &&\s*auth &&\s*personalContext\?\.rememberAcross === true &&\s*usesExistingContext\s*\) \{[\s\S]*?readAccountMemorySummary\(auth, signal\)/,
   );
   assert.match(chatApi, /formatAccountMemoryBlock\(summary\.text, true, usesExistingContext\)/);
   assert.match(toolGate, /auth &&\s*usesExistingContext/);

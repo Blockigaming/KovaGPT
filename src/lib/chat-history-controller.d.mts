@@ -28,6 +28,7 @@ export type ChatHistoryState = {
 export function createChatHistoryController(options: {
   ownerId: string;
   now?: () => number;
+  isOnline?: () => boolean;
   retireArchives?: boolean;
   signal: AbortSignal;
   loadDevice(ownerId: string): Promise<ChatHistoryState | null>;

@@ -1,0 +1,204 @@
+.kw-studio .kw-studio-info,
+.kw-studio .kw-studio-actions {
+  display: flex;
+  gap: 6px 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.kw-studio .kw-studio-info {
+  margin-top: -10px;
+  color: var(--muted-foreground);
+}
+.kw-studio-info small {
+  flex: 1 1 135px;
+  text-wrap: pretty;
+}
+.kw-studio .kw-studio-library {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.kw-studio-search {
+  position: relative;
+}
+.kw-studio .kw-studio-search > svg {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.kw-studio .kw-studio-search input[type="search"] {
+  padding-left: 39px;
+  background: var(--muted);
+  border-color: transparent;
+  border-radius: 24px;
+}
+.kw-studio .kw-list {
+  display: grid;
+  gap: 4px;
+  overscroll-behavior: contain;
+}
+.kw-studio .kw-list > div {
+  border: 0;
+}
+.kw-studio .kw-list > div > button:first-child {
+  min-width: 0;
+  align-items: start;
+  gap: 1px;
+  flex-direction: column;
+  font-weight: 500;
+}
+.kw-studio .kw-list > div > button:first-child small {
+  font-weight: 400;
+}
+.kw-studio .kw-list > div > button:last-child {
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+.kw-studio .kw-list > small {
+  padding: 8px 12px;
+}
+.kw-studio .kw-studio-search > svg,
+.kw-studio .kw-list button > svg,
+.kw-studio .kw-studio-upload > svg {
+  width: 16px;
+  height: 16px;
+}
+.kw-studio .kw-studio-names {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.kw-studio form label {
+  min-width: 0;
+}
+.kw-studio form :is(input:not([type="checkbox"]), textarea) {
+  font-weight: 400;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.kw-studio .kw-studio-access {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.kw-studio-access legend {
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+.kw-studio-access > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kw-studio .kw-studio-access label {
+  display: flex;
+  flex-flow: row nowrap;
+  justify-content: center;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  min-height: 40px;
+  border-radius: 12px;
+  font-weight: 400;
+  background: var(--muted);
+  cursor: pointer;
+}
+.kw-studio .kw-studio-access input {
+  cursor: pointer;
+}
+.kw-studio-access + small {
+  margin-top: -6px;
+  text-wrap: pretty;
+}
+.kw-studio label.kw-studio-upload {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  flex-direction: row;
+  align-items: center;
+  min-height: 36px;
+  gap: 7px;
+  border-radius: 18px;
+  padding: 6px 10px;
+  cursor: pointer;
+  color: var(--foreground);
+  overflow: hidden;
+}
+.kw-studio .kw-studio-upload:hover {
+  background: var(--accent);
+}
+.kw-studio .kw-studio-upload:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.kw-studio .kw-studio-upload input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.kw-studio-upload input::file-selector-button {
+  cursor: pointer;
+}
+.kw-studio .kw-studio-reference {
+  display: grid;
+  gap: 4px;
+  margin-top: -8px;
+}
+.kw-studio .kw-studio-reference textarea {
+  min-height: 72px;
+}
+.kw-studio .kw-studio-actions {
+  justify-content: flex-end;
+  font-size: 13px;
+}
+.kw-studio .kw-studio-delete {
+  margin-right: auto;
+  color: var(--destructive);
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .kw-studio .kw-list > div > button:last-child {
+    width: 44px;
+    height: 44px;
+  }
+  .kw-studio label.kw-studio-upload,
+  .kw-studio .kw-studio-access label {
+    min-height: 44px;
+  }
+  .kw-studio .kw-studio-access > div {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .kw-studio .kw-studio-access label {
+    flex-direction: column;
+    padding: 10px 4px;
+    text-align: center;
+    font-size: 12px;
+    text-wrap: balance;
+  }
+}
+@media (max-width: 355px) {
+  .kw-studio .kw-studio-names {
+    grid-template-columns: 1fr;
+  }
+}
+@media (forced-colors: active) {
+  .kw-studio .kw-studio-search input[type="search"],
+  .kw-studio .kw-studio-access label {
+    border: 1px solid ButtonText;
+  }
+}

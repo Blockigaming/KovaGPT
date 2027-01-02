@@ -6,6 +6,7 @@ export function focusReopenedSidebar(
 ) {
   const deadline = performance.now() + 500;
   let attempts = 0;
+  let verifyAfterPaint = true;
   let frame: number | null = null;
   let cancelled = false;
   const neutral = (element: Element | null) =>
@@ -22,7 +23,13 @@ export function focusReopenedSidebar(
 
   function focusMoved(event: FocusEvent) {
     const target = event.target;
-    if (target instanceof Element && !neutral(target) && target !== trigger) cancel();
+    if (
+      target instanceof Element &&
+      !neutral(target) &&
+      target !== trigger &&
+      target !== getTarget()
+    )
+      cancel();
   }
 
   function focus() {
@@ -44,7 +51,12 @@ export function focusReopenedSidebar(
     ) {
       target.focus({ preventScroll: true });
       if (document.activeElement === target) {
-        cancel();
+        // WebKit can drop focus when it finishes making the former rail inert.
+        // Verify the handoff once, while still respecting new user input.
+        if (!cancelled && verifyAfterPaint && trigger?.closest("[inert]")) {
+          verifyAfterPaint = false;
+          frame = requestAnimationFrame(focus);
+        } else cancel();
         return;
       }
     }

@@ -392,12 +392,13 @@ test("durable reload rejects foreign owner, altered body hashes and Temporary sn
   temporary.records.chat.local.temporary = true;
   await assert.rejects(restoreChatHistoryState(temporary, OWNER), /invalid/);
 });
-function controllerHarness(transport, commitDevice = async () => {}) {
+function controllerHarness(transport, commitDevice = async () => {}, isOnline) {
   let clock = Date.now();
   const abort = new AbortController(),
     changes = [],
     statuses = [];
   const controller = createChatHistoryController({
+    isOnline,
     ownerId: OWNER,
     now: () => clock,
     signal: abort.signal,
@@ -675,4 +676,80 @@ test("chats saved with three follow-ups before the two-suggestion limit still re
   assert.equal(restored.records.chat.localHash, localHash);
   // Screens and newly completed replies still offer only two.
   assert.deepEqual(normalizeResponseFollowups(followups), followups.slice(0, 2));
+});
+
+test("offline ticks keep durable writes ready for the first reconnect", async () => {
+  let online = true;
+  const calls = [];
+  const { controller } = controllerHarness(
+    async ({ method, body }) => {
+      calls.push(method);
+      return method === "GET"
+        ? page()
+        : {
+            id: body.id,
+            mutationId: body.mutationId,
+            revision: 1,
+            syncVersion: 1,
+          };
+    },
+    undefined,
+    () => online,
+  );
+  await controller.initialize();
+  await controller.pump();
+  online = false;
+  controller.markDirty();
+  await controller.write([chat()], false);
+  for (let i = 0; i < 6; i++) await controller.pump();
+  assert.deepEqual(calls, ["GET"]);
+  assert.equal(controller.retryDelay, 0);
+  assert.equal(controller.getState().records.chat.dirty, true);
+  online = true;
+  await controller.pump();
+  assert.deepEqual(calls, ["GET", "GET", "POST"]);
+  assert.equal(controller.getState().records.chat.dirty, false);
+});
+
+test("a previously saved large generated image does not block unrelated chats or get replayed as text", async () => {
+  const { chatRequestMessages } = await import("../../src/lib/chat-store.ts");
+  for (const label of ["generated image", "Animation sprite sheet", "Sticker pack sprite sheet"]) {
+    const item = chat("image-chat");
+    const content = "![" + label + "](data:image/png;base64," + "AAAA".repeat(95000) + ")\nCaption";
+    const image = { id: "img", role: "assistant", content, requestedTool: "image" };
+    item.messages.push(image);
+    const state = await seedChatHistory(createChatHistoryState(OWNER), [chat(), item], []);
+    const restored = await restoreChatHistoryState(structuredClone(state), OWNER);
+    assert.deepEqual(restored.records.chat.local, chat());
+    const messages = restored.records[item.id].local.messages;
+    assert.equal(messages[1].content, content);
+    assert.equal(restored.records[item.id].localHash, state.records[item.id].localHash);
+    const request = chatRequestMessages(messages, {
+      id: "next",
+      role: "user",
+      content: "continue",
+    });
+    assert.equal(request[1].content, "[" + label + "]\nCaption");
+    assert.equal(request[2].content, "continue");
+    const fromCloud = await applyChatHistoryPage(await loaded(), page([row(item)]));
+    assert.equal(fromCloud.records[item.id].local.messages[1].content, content);
+    const changed = structuredClone(state);
+    changed.records[item.id].local.messages[1].content += "changed";
+    await assert.rejects(
+      restoreChatHistoryState(changed, OWNER),
+      /chat_history_device_unavailable/,
+    );
+    for (const invalid of [
+      { ...image, role: "user" },
+      { ...image, content: content.replace(")", "") },
+      { ...image, content: content.replace(label, "ordinary attachment") },
+      { ...image, content: content + "x".repeat(300001) },
+      { ...image, content: content.replace("AAAA", "AAAA".repeat(1050000)) },
+    ]) {
+      assert.throws(
+        () => normalizeChatHistory({ ...item, messages: [invalid] }, OWNER),
+        /chat_history_invalid|chat_history_too_large/,
+      );
+    }
+  }
 });

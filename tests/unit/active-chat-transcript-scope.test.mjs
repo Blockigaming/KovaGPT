@@ -17,6 +17,7 @@ function fixture({
   ownerId = "owner-a",
   chatId = "chat-a",
   layoutEvents = [],
+  gestureEvents = [],
   noticeRegion = {},
 } = {}) {
   const transcriptHooks = createHookHarness();
@@ -133,6 +134,14 @@ function fixture({
         };
       },
     },
+    "@/lib/chat-timestamp-gesture": {
+      installChatTimestampGesture(element) {
+        assert.equal(element, scrollRef.current);
+        const attachedScope = transcriptScopeRef.current;
+        gestureEvents.push(["attach", attachedScope]);
+        return () => gestureEvents.push(["dispose", attachedScope]);
+      },
+    },
     "@/lib/chat-notice-layout": {
       createChatNoticeLayoutController(region) {
         assert.equal(region, noticeRegion, "the transcript guards its owning notice region");
@@ -222,6 +231,7 @@ function fixture({
     navigations,
     notices,
     layoutEvents,
+    gestureEvents,
     noticeRegion,
     scope,
     pending,
@@ -358,3 +368,18 @@ for (const reason of ["owner", "chat", "unmount"]) {
     });
   }
 }
+
+test("timestamp gesture listeners are disposed when the owning conversation changes", () => {
+  const gestureEvents = [];
+  const first = fixture({ gestureEvents });
+  assert.deepEqual(gestureEvents, [["attach", first.scope]]);
+  first.leave("chat");
+  const next = fixture({ chatId: "chat-c", gestureEvents });
+  next.leave("unmount");
+  assert.deepEqual(gestureEvents, [
+    ["attach", first.scope],
+    ["dispose", first.scope],
+    ["attach", next.scope],
+    ["dispose", next.scope],
+  ]);
+});

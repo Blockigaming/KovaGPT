@@ -83,6 +83,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useChatReplyActivity } from "@/hooks/useChatReplyActivity";
 import { useTier } from "@/hooks/useTier";
 import { archiveConversation, type Conversation } from "@/lib/chat-store";
+import { Organizer } from "./workspace/Organizer";
 import { chatHistoryView } from "@/lib/chat-history-bridge";
 import { useOnline } from "@/hooks/use-online";
 import { MobileBottomSheet } from "@/components/MobileBottomSheet";
@@ -460,6 +461,10 @@ export function Sidebar({
       if (context !== chatActionContextRef.current) return;
       const next = chatPinRefs.current.get(conversation.id);
       if (next?.isConnected) next.focus({ preventScroll: true });
+      else if (conversation.pinned && document.activeElement === document.body)
+        drawerRef.current
+          ?.querySelector<HTMLElement>("#sidebar-chats-heading")
+          ?.focus({ preventScroll: true });
     });
   };
 
@@ -1140,7 +1145,7 @@ export function Sidebar({
   const chatRow = (conversation: Conversation) => (
     <div
       key={conversation.id}
-      className={`kova-chat-row group ${activeId === conversation.id ? "is-active" : ""} ${mobileChatMenuId === conversation.id ? "is-mobile-menu-open" : ""}`}
+      className={`kova-chat-row group ${activeId === conversation.id ? "is-active" : ""} ${heldMenu && mobileChatMenuId === conversation.id ? "is-mobile-menu-open" : ""}`}
     >
       <button
         type="button"
@@ -1290,9 +1295,9 @@ export function Sidebar({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          side={mobileViewport ? "bottom" : "right"}
+          side={mobileViewport ? (heldMenu ? "bottom" : "top") : "right"}
           align={mobileViewport ? "end" : "center"}
-          sideOffset={mobileViewport ? 10 : 14}
+          sideOffset={heldMenu ? 10 : 3}
           collisionPadding={12}
           className="kova-sidebar-chat-menu"
           data-held-chat={(heldMenu && mobileChatMenuId === conversation.id) || undefined}
@@ -2088,7 +2093,7 @@ export function Sidebar({
         <div className="kova-sidebar-inner">
           <header className="kova-sidebar-header">
             <span className="kova-sidebar-brand flex items-center gap-2">
-              <NovaLogo decorative className="h-6 w-6" />
+              <NovaLogo decorative sidebar className="h-6 w-6" />
               KovaGPT
             </span>
             <div className="kova-sidebar-header-actions">
@@ -2209,7 +2214,7 @@ export function Sidebar({
               hidden={!layout.recentChats}
             >
               {pinned.length > 0 ? (
-                <div role="group" aria-labelledby="sidebar-pinned-heading">
+                <div className="kw-sticky" role="group" aria-labelledby="sidebar-pinned-heading">
                   <h2 id="sidebar-pinned-heading" tabIndex={-1}>
                     Pinned
                   </h2>
@@ -2217,7 +2222,11 @@ export function Sidebar({
                 </div>
               ) : null}
               {recents.length > 0 || pinned.length === 0 ? (
-                <div role="group" aria-labelledby="sidebar-chats-heading">
+                <div
+                  className={historyOwner && !historyDeferred ? "kw-recents" : undefined}
+                  role="group"
+                  aria-labelledby="sidebar-chats-heading"
+                >
                   <h2
                     id="sidebar-chats-heading"
                     tabIndex={-1}
@@ -2225,7 +2234,16 @@ export function Sidebar({
                   >
                     {t("Recent chats")}
                   </h2>
-                  {recents.map(chatRow)}
+                  {historyOwner && !historyDeferred ? (
+                    <Organizer
+                      key={historyOwner}
+                      owner={historyOwner}
+                      chats={recents}
+                      row={chatRow}
+                    />
+                  ) : (
+                    recents.map(chatRow)
+                  )}
                 </div>
               ) : null}
               {historyDeferred || savedConversations.length === 0 ? (

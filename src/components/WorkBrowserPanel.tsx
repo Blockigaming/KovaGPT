@@ -197,6 +197,18 @@ export function WorkBrowserPanel({ ownerId, run }: { ownerId: string; run: WorkR
               ? "Agent control · run paused"
               : "Agent control"
             : "No open session";
+  const codeNode =
+    session?.mode === "takeover" &&
+    view?.nodes?.find(
+      (node) =>
+        node.editable &&
+        !node.disabled &&
+        /^(?:text|number|tel|password|)$/i.test(node.inputType) &&
+        /\b(?:verification code|security code|one[- ]time (?:code|password)|authenticator code|email code|backup code|recovery code|otp)\b/i.test(
+          node.label,
+        ) &&
+        !/card|cvv|cvc/i.test(node.label),
+    );
   const passwordNode =
     session?.mode === "takeover" &&
     view?.nodes?.find((node) => node.editable && !node.disabled && node.inputType === "password");
@@ -207,6 +219,21 @@ export function WorkBrowserPanel({ ownerId, run }: { ownerId: string; run: WorkR
     ["sign_in", "popup", "dialog"].includes(String(run.effect?.result?.handoff))
       ? String(run.effect?.result?.handoff)
       : null;
+  // Only surface enabled sign-in controls in this private page snapshot.
+  // The site still handles verification, device prompts and account eligibility.
+  const methods =
+    session?.mode === "takeover" &&
+    !view?.interaction &&
+    view?.nodes?.filter(
+      (node) =>
+        !node.disabled &&
+        !node.editable &&
+        /^(?:a|button|input)$/i.test(node.kind) &&
+        /^(?:(?:sign in|log in|continue|verify) (?:using|with) |use (?:a |an )?)?(?:passkey|security key|authenticator app|google|apple|microsoft|sso|single sign[- ]on|email code|sms code|backup code|recovery code|text message|qr code|another method|another way)$|^(?:send|email|text) (?:me )?(?:a )?code$/i.test(
+          node.label.trim(),
+        ),
+    );
+  const entry = codeNode || passwordNode;
   const allowInteraction = view?.nodes?.find((node) => node.kind === "interaction_allow");
   const denyInteraction = view?.nodes?.find((node) => node.kind === "interaction_deny");
   function toggleControls() {
@@ -369,16 +396,62 @@ export function WorkBrowserPanel({ ownerId, run }: { ownerId: string; run: WorkR
                 }
               />
             )}
-          {passwordNode && view?.view && view.url && dismissedSignIn !== view.view && (
+          {methods &&
+            methods.length > 0 &&
+            (entry ||
+              handoff === "sign_in" ||
+              view?.handoff === "sign_in" ||
+              /sign[ -]?in|log[ -]?in|verification/i.test(view?.title ?? "")) &&
+            view?.view &&
+            view.url &&
+            dismissedSignIn !== view.view && (
+              <section
+                aria-label="Sign-in methods"
+                className="rounded-3xl border bg-muted/40 p-5 sm:p-6"
+              >
+                <p className="break-all text-sm text-muted-foreground">{domain}</p>
+                <h4 className="mt-4 text-xl font-semibold">Sign in to {domain}</h4>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Choose a method offered by the website.
+                </p>
+                <div className="mt-3 grid gap-2">
+                  {methods.map((method) => (
+                    <button
+                      key={method.id}
+                      type="button"
+                      disabled={disabled}
+                      className="flex min-h-12 w-full items-center justify-between gap-3 rounded-full px-4 py-2 text-start hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => void command("click", { view: view.view, target: method.id })}
+                    >
+                      {method.label}
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="size-4 shrink-0 -rotate-90 rtl:rotate-90"
+                      />
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-5 flex justify-end border-t pt-4">
+                  <Button
+                    type="button"
+                    className="rounded-full"
+                    variant="secondary"
+                    onClick={() => setDismissedSignIn(view.view!)}
+                  >
+                    Not now
+                  </Button>
+                </div>
+              </section>
+            )}
+          {entry && view?.view && view.url && dismissedSignIn !== view.view && (
             <BrowserPrivateEntryCard
               key={view.view}
               origin={domain}
-              label={passwordNode.label}
+              label={entry.label}
+              code={Boolean(codeNode)}
               disabled={disabled}
               onCancel={() => setDismissedSignIn(view.view!)}
-              onFill={(text) =>
-                void command("fill", { view: view.view, target: passwordNode.id, text })
-              }
+              onFill={(text) => void command("fill", { view: view.view, target: entry.id, text })}
             />
           )}
           <p className="text-sm text-muted-foreground">

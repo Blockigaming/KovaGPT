@@ -92,6 +92,7 @@ export type ProjectChatSummary = {
 };
 
 export type ProjectChatMessage = {
+  createdAt?: number;
   role: "user" | "assistant" | "system";
   content: string;
   sources?: ResponseSource[];
@@ -134,6 +135,7 @@ const ResponseSourceSchema = z
 const MessageSchema = z
   .object({
     role: z.enum(["user", "assistant", "system"]),
+    createdAt: z.number().int().min(0).max(8_640_000_000_000_000).optional(),
     content: z.string().max(100_000),
     sources: z.array(ResponseSourceSchema).max(12).optional(),
     followups: z.array(z.string().trim().min(1).max(240)).max(3).optional(),

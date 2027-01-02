@@ -9,7 +9,7 @@ import {
   type FreshChatContext,
 } from "@/lib/fresh-chat-handoff.mjs";
 import type { ComponentType, CSSProperties } from "react";
-import { ActiveChatTranscript } from "@/lib/preload-conversation-view";
+import { ActiveChatTranscript, ContextTurn } from "@/lib/preload-conversation-view";
 import { announceBackgroundChatReply } from "@/lib/chat-reply-activity";
 import {
   resolveConsumerModelChoice,
@@ -105,6 +105,7 @@ function named<K extends string, M extends Record<K, ComponentType<any>>>(
   return lazy(() => load().then((m) => ({ default: m[key] })));
 }
 
+const Canvas = named(() => import("@/components/workspace/ConversationTools"), "Canvas");
 const FreeOfferButton = named(() => import("@/components/FreeOfferButton"), "FreeOfferButton");
 const ConversationHeaderActions = named(
   () => import("@/components/ConversationHeaderActions"),
@@ -1965,6 +1966,8 @@ function KovaGPT() {
             : []
           : pluginContexts;
       if (voiceRequest?.signal.aborted) return;
+      // Retry, suggested prompts and shortcuts also enter here, outside the composer.
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       if (!isSignedIn) {
         if (isLoaded) openSignIn();
         return;
@@ -2289,6 +2292,7 @@ function KovaGPT() {
           Math.min(existingConversation?.memoryStartIndex ?? 0, priorMessages.length),
           {
             principal: userKey,
+            previous: priorMessages,
             chatId: nextConvId,
             temporary: tempChat,
             memoryEnabled: settings.rememberAcross,
@@ -2382,6 +2386,16 @@ function KovaGPT() {
           throw Object.assign(new Error("KovaGPT returned an empty response. Try again."), {
             retryable: true,
           });
+        if (!waitingForConfirmation && assembledReply.includes('"quiz"')) {
+          const { quizPresentation } = await import("@/lib/interactive-ui.mjs");
+          controller.signal.throwIfAborted();
+          if (quizPresentation(assembledReply) !== assembledReply) {
+            throw Object.assign(new Error("The quiz didn’t finish. Please retry."), {
+              retryable: true,
+              category: "incomplete_quiz",
+            });
+          }
+        }
         requestSucceeded = !controller.signal.aborted && !waitingForConfirmation;
         if (requestSucceeded) {
           const reply = completedChatReply(assembledReply, Boolean(voiceRequest));
@@ -2401,9 +2415,9 @@ function KovaGPT() {
         }
 
         // Always re-summarize so the chat name in the sidebar reflects the conversation
-        if (assembledReply) {
+        if (assembledReply && resp.headers?.get?.("X-Kova-Local") !== "true") {
           const fullMsgs = [
-            ...priorMessages,
+            ...(historyPayload.workspace?.pruned ? [] : priorMessages),
             userMsg,
             { ...assistantMsg, content: assembledReply },
           ];
@@ -3209,6 +3223,16 @@ function KovaGPT() {
   const conversationActions = (compact = false) =>
     active && chatStarted ? (
       <Suspense fallback={null}>
+        {userKey && (
+          <Canvas
+            key={userKey + ":" + active.id}
+            owner={userKey}
+            active={active}
+            chats={conversations}
+            navigate={setActiveId}
+            merge={(prompt) => setInput((prev) => (prev ? prev + "\n\n" + prompt : prompt))}
+          />
+        )}
         <ConversationHeaderActions
           key={`${storagePrincipal}:${active.id}:${compact}`}
           conversation={active}
@@ -3673,7 +3697,20 @@ function KovaGPT() {
                   readingAnchorControllerRef={readingAnchorControllerRef}
                   transcriptScope={transcriptScope}
                   transcriptScopeRef={transcriptScopeRef}
-                  renderMessage={renderTranscriptMessage}
+                  renderMessage={(m, i, Component, branch) =>
+                    userKey ? (
+                      <ContextTurn
+                        key={active.id + ":" + m.id}
+                        owner={userKey}
+                        active={active}
+                        message={m}
+                      >
+                        {renderTranscriptMessage(m, i, Component, branch)}
+                      </ContextTurn>
+                    ) : (
+                      renderTranscriptMessage(m, i, Component, branch)
+                    )
+                  }
                 />
               </Suspense>
             )}

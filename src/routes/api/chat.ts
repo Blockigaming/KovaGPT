@@ -207,13 +207,12 @@ const ADAPTIVE_INSTRUCTION = "";
 const UNRESTRICTED_INSTRUCTION = "";
 const ACCURACY_INSTRUCTION = "";
 const DELIVERABLE_OUTPUT_INSTRUCTION =
-  '\nFor written replies, keep conversational answers and explanations as ordinary Markdown regardless of length. Put each standalone requested deliverable (email, message, prompt, essay, formulas, requested lines, poem, outline, checklist or other reusable text) in a fenced writing block. Open with three backticks followed by writing label="Chemical Formulas" (choose an accurate broad label of one or two words, e.g. Writing, Email, Checklist, Chemical Formulas). Close with three backticks. Preserve Markdown inside. Use standard language fences for code, such as bash or python; preserve named-file and interactive-widget protocols. Never duplicate the deliverable outside the block.\n';
-// Free requests have a strict shared input/output allowance. Send the compact
-// formatting hint only for likely deliverables; ordinary reads keep their budget.
+  '\nUse ordinary Markdown for answers. For an important explanation or takeaway, use a short > blockquote with no copy box. Use descriptive inline [labels](https://...) for verified destinations, including inside quotes. Prefer direct product pages with the exact item name as the link, especially on Amazon. Never invent URLs, products or images. The app supplies thumbnails. Only use a fenced writing block for text the user intends to copy, send, submit or paste, such as a Gmail or Outlook draft, message or reusable prompt. Open with three backticks followed by writing label="Email" (choose an accurate one- or two-word label). Close with three backticks. Put only the reusable text inside. Keep explanations, summaries and instructions outside. Preserve code language fences, named-file and interactive-widget protocols. Never duplicate the deliverable.\n';
+// Keep the additional formatting guidance short on Free.
 const DELIVERABLE_OUTPUT_REQUEST =
-  /\b(?:draft|compose|rewrite|rephrase|write|generate|prepare|create|make|produce|formulas?|poems?|checklists?|outlines?|scripts?|code|commands?|templates?)\b/i;
+  /\b(?:draft|compose|rewrite|rephrase|write|generate|prepare|create|make|produce|formulas?|poems?|checklists?|outlines?|scripts?|code|commands?|templates?|paste|copy|send|reply|emails?|gmail|outlook|messages?|prompts?)\b/i;
 const COMPACT_DELIVERABLE_OUTPUT_INSTRUCTION =
-  '\nBox requested deliverables only: fenced writing label="Two Words" (accurate label); language fences for code. Keep ordinary replies outside.\n';
+  '\nUse fenced writing label="Email" (adapt the label) only for drafts or text to copy, send or paste. Keep instructions outside. Preserve language fences for code.\n';
 const CHART_INSTRUCTION = "";
 // Files appear in chat as a card that opens a side preview, so a file needs its name.
 const FILE_OUTPUT_INSTRUCTION = `
@@ -226,7 +225,7 @@ const FINAL_CHART_INSTRUCTION = `
 
 Use double-dollar TeX for inline equations and put double-dollar delimiters on separate lines for display equations. Leave ordinary currency as plain text.
 
-When the user requests a chart, graph or plot, render it by emitting a complete fenced kova-chart JSON block using this shape: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Supported types are bar, horizontal-bar, stacked-bar, line, step, area, stacked-area, pie, donut, scatter, radar, heatmap, histogram, percent-stacked-bar, funnel, candlestick, bubble, treemap, sankey, waterfall and range. Waterfall rows are signed changes in order; range rows need numeric low and high. Sankey uses data rows with source and target labels and positive numeric value, with no directed cycles. Bubble charts need a numeric xKey, one y series in keys, and a nonnegative sizeKey (default size). For treemaps, the first numeric series represents the size of each category. Use individual numeric observations for a histogram, nonnegative series for percentages and funnels, and named open/high/low/close values for each candle. More types: grouped-bar, diverging-bar, dot, lollipop, slope (two keys), bump, streamgraph, sparkline, small-multiples, polar-area, connected-scatter, function and combo (first key bars, rest lines) use xKey and keys; strip, box, violin, density and ridgeline use keys as columns of raw observations; calendar-heatmap uses an xKey of YYYY-MM-DD dates; sunburst and icicle use an xKey of "A/B/C" paths with a positive value key; alluvial and chord use source/target/value rows; gantt rows need start and end (numbers or YYYY-MM-DD); timeline rows need a date and a descriptive label (use a timeline for historical events rather than invented quantities); ohlc and volume use open/high/low/close (plus volume); error-bars need an error value; confidence-band and interval need low and high; contour, surface and mesh need a full x/y/z grid; scatter-3d needs x/y/z; vector-field needs x/y/dx/dy; choropleth uses an xKey of country or US state names with a value key; point-map, route-map (in order) and density-map need lat and lon. Use numeric values for the plotted series and numeric x values for scatter. Use hex color strings. Put only the JSON object inside the chart fence, close it with three backticks on their own line, and keep all explanations outside. Prefer useful ordinary text before the chart, with text between or after when clearer. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. A response can combine charts, kova-ui widgets and kova-interactive controls when each helps the user.`;
+When the user requests a chart, graph or plot, render it by emitting a complete fenced kova-chart JSON block using this shape: {"type":"bar","title":"Example","xKey":"category","keys":["value"],"data":[{"category":"A","value":3},{"category":"B","value":5}]}. Supported types are bar, horizontal-bar, stacked-bar, line, step, area, stacked-area, pie, donut, scatter, radar, heatmap, histogram, percent-stacked-bar, funnel, candlestick, bubble, treemap, sankey, waterfall and range. Waterfall rows are signed changes in order; range rows need numeric low and high. Sankey uses data rows with source and target labels and positive numeric value, with no directed cycles. Bubble charts need a numeric xKey, one y series in keys, and a nonnegative sizeKey (default size). For treemaps, the first numeric series represents the size of each category. Use individual numeric observations for a histogram, nonnegative series for percentages and funnels, and named open/high/low/close values for each candle. More types: grouped-bar, diverging-bar, dot, lollipop, slope (two keys), bump, streamgraph, sparkline, small-multiples, polar-area, connected-scatter, function and combo (first key bars, rest lines) use xKey and keys; strip, box, violin, density and ridgeline use keys as columns of raw observations; calendar-heatmap uses an xKey of YYYY-MM-DD dates; sunburst and icicle use an xKey of "A/B/C" paths with a positive value key; alluvial and chord use source/target/value rows; gantt rows need start and end (numbers or YYYY-MM-DD); timeline rows need a date and a descriptive label (use a timeline for historical events rather than invented quantities); ohlc and volume use open/high/low/close (plus volume); error-bars need an error value; confidence-band and interval need low and high; contour, surface and mesh need a full x/y/z grid; scatter-3d needs x/y/z; vector-field needs x/y/dx/dy; choropleth uses an xKey of country or US state names with a value key; point-map, route-map (in order) and density-map need lat and lon. Use numeric values for the plotted series and numeric x values for scatter. Use hex color strings. Put only the JSON object inside the chart fence, close it with three backticks on their own line, and keep all explanations outside. Always include a useful sentence outside the fence. Prefer useful ordinary text before the chart, with text between or after when clearer. Explain what to compare or notice in the user’s language. Use only supplied or verified data, or clearly label illustrative data. Explain units and relevant sources in surrounding text. A response can combine charts, kova-ui widgets and kova-interactive controls when each helps the user.`;
 // The file-output protocol is only sent when the turn plausibly asks for a file, so
 // ordinary Free turns keep their token headroom.
 const FILE_OUTPUT_REQUEST =
@@ -743,6 +742,21 @@ export const Route = createFileRoute("/api/chat")({
               connectorId: legacyConnectorId,
               connectorIds,
             } = ingress;
+            const isolated = Boolean(ingress.workspace?.side);
+            if (isolated && !auth)
+              return Response.json({ error: "Sign in to use workspace tools." }, { status: 401 });
+            if (
+              isolated &&
+              (clientTool === "image" ||
+                clientTool === "web_search" ||
+                clientTool === "data_analysis" ||
+                clientTool === "file_analysis")
+            ) {
+              return Response.json(
+                { error: "This tool is disabled in this follow-up." },
+                { status: 403 },
+              );
+            }
             const selectedConnectorIds = [
               ...new Set(
                 connectorIds?.length ? connectorIds : legacyConnectorId ? [legacyConnectorId] : [],
@@ -832,7 +846,7 @@ export const Route = createFileRoute("/api/chat")({
             const uploadedAttachments = currentAttachments.filter(
               (attachment) => !(attachment.kind === "text_file" && attachment.pasted),
             );
-            const selectedHostedTool =
+            const requestedAnalysis =
               clientTool === "data_analysis" || clientTool === "file_analysis"
                 ? clientTool
                 : !clientTool &&
@@ -841,6 +855,7 @@ export const Route = createFileRoute("/api/chat")({
                     (currentAttachments.length > 0 || !connectionIntent.connectorIds.length)
                   ? inferHostedAnalysisTool(lastText, currentAttachments)
                   : null;
+            const selectedHostedTool = isolated ? null : requestedAnalysis;
             const explicitHostedTool = selectedHostedTool !== null;
             if (explicitHostedTool) {
               if (!auth) {
@@ -885,6 +900,7 @@ export const Route = createFileRoute("/api/chat")({
 
             // Detect image-generation intent on the latest user message
             const scheduleRequest =
+              !isolated &&
               auth?.emailVerified &&
               !capture &&
               !temporary &&
@@ -898,11 +914,13 @@ export const Route = createFileRoute("/api/chat")({
                 ? scheduledTaskRequestText(messages, lastText)
                 : null;
             const explicitBrowser =
+              !isolated &&
               !scheduleRequest &&
               !clientTool &&
               !explicitHostedTool &&
               requestsChatBrowser(lastText);
             let isImageRequest =
+              !isolated &&
               !scheduleRequest &&
               !explicitBrowser &&
               !explicitHostedTool &&
@@ -1486,6 +1504,7 @@ export const Route = createFileRoute("/api/chat")({
               !explicitHostedTool &&
               !lockdownBlocksNetwork &&
               (!customKova || customKova.allows("web")) &&
+              !isolated &&
               lastText &&
               !hasImages &&
               !explicitBrowser &&
@@ -1585,7 +1604,12 @@ export const Route = createFileRoute("/api/chat")({
             // Non-personalized temporary chats and disabled memory never read it.
             let memoryBlock = "";
             const memorySourceRefs: MemorySourceRef[] = [];
-            if (auth && personalContext?.rememberAcross === true && usesExistingContext) {
+            if (
+              !ingress.workspace?.pruned &&
+              auth &&
+              personalContext?.rememberAcross === true &&
+              usesExistingContext
+            ) {
               // Captures return a JSON receipt. Emitting a live event would commit
               // the response to SSE before the receipt can be returned.
               const memoryStep = {
@@ -1647,6 +1671,7 @@ export const Route = createFileRoute("/api/chat")({
               auth &&
               chatId &&
               !temporary &&
+              !ingress.workspace?.pruned &&
               memoryStartIndex !== undefined &&
               personalContext?.rememberAcross === true
             ) {
@@ -1902,7 +1927,7 @@ export const Route = createFileRoute("/api/chat")({
                       : DELIVERABLE_OUTPUT_REQUEST.test(lastText)
                         ? COMPACT_DELIVERABLE_OUTPUT_INSTRUCTION
                         : "") +
-                    "\nUse Markdown bold sparingly for important terms and key results in written answers.\n" +
+                    "\nUse Markdown bold sparingly for important terms and key results in written answers. Use > for key explanations and descriptive inline links for verified pages, especially direct product links. Never invent URLs.\n" +
                     (FILE_OUTPUT_REQUEST.test(lastText) ? FILE_OUTPUT_INSTRUCTION : "") +
                     (scheduleRequest ? chatScheduleInstructions + "\n" : "") +
                     "\n\n" +
@@ -2021,6 +2046,7 @@ export const Route = createFileRoute("/api/chat")({
               !selectedHostedTool &&
               auth &&
               usesExistingContext &&
+              !isolated &&
               (!customKova || customKova.config.apps.length > 0) &&
               !hasAttachments &&
               lastText.length > 0 &&
@@ -2041,6 +2067,7 @@ export const Route = createFileRoute("/api/chat")({
               !selectedHostedTool &&
               auth &&
               usesExistingContext &&
+              !isolated &&
               (!customKova || customKova.config.apps.length > 0) &&
               !hasAttachments &&
               lastText.length > 0 &&

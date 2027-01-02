@@ -19,7 +19,7 @@ test("chat blocks explicit and implicit web searches before provider work", asyn
   before(chat, "readLockdownMode(", "searchWeb(", "web search");
   assert.match(
     chat,
-    /!lockdownBlocksNetwork\s*&&\s*\(!customKova \|\| customKova\.allows\("web"\)\)\s*&&\s*lastText/u,
+    /!lockdownBlocksNetwork\s*&&\s*\(!customKova \|\| customKova\.allows\("web"\)\)\s*&&\s*!isolated\s*&&\s*lastText/u,
   );
   assert.match(
     chat,

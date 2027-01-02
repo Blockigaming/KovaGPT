@@ -3,7 +3,13 @@ export type AttachmentSaveScope = { principal: string | null; enabled: boolean }
 export function createLibraryAttachmentAutoSaver(options: {
   getScope: () => AttachmentSaveScope;
   saveImage: (args: {
-    data: { imageUrl: string; title: string; source: "upload"; idempotencyKey: string };
+    data: {
+      expectedOwnerId: string;
+      imageUrl: string;
+      title: string;
+      source: "upload";
+      idempotencyKey: string;
+    };
   }) => Promise<unknown>;
   saveText: (args: {
     data: {

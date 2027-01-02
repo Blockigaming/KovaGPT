@@ -28,7 +28,10 @@
     "files": [
       "main.mjs",
       "policy.mjs",
-      "package.json"
+      "package.json",
+      "edge.mjs",
+      "palette.cjs",
+      "palette.html"
     ],
     "directories": {
       "output": "release"
@@ -55,7 +58,8 @@
       ],
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Use your microphone when you start voice or dictation in KovaGPT.",
-        "NSCameraUsageDescription": "Use your camera when you choose to attach a photo in KovaGPT."
+        "NSCameraUsageDescription": "Use your camera when you choose to attach a photo in KovaGPT.",
+        "NSAppleEventsUsageDescription": "Read selected text only when you enable and press the Quick command shortcut."
       }
     },
     "win": {

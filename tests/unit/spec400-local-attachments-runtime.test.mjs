@@ -131,6 +131,9 @@ function fixture(
   };
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
+    // This harness mounts a standalone composer without a home workspace.
+    "./workspace/store": { useDesk: () => [{ templates: [] }] },
+    "./workspace/Dock": { Dock: () => null },
     "./ChatOutputTemplates": { ChatOutputTemplates: "ChatOutputTemplates" },
     "@/lib/chat-output-templates": { chatOutputTypes },
     "@/lib/plugin-review-catalog": { PLUGIN_BRAND_ASSET_URLS: {} },

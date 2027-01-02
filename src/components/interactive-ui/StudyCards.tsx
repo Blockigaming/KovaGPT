@@ -117,7 +117,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
         <p className="mt-1 text-sm text-muted-foreground">{block.description}</p>
       )}
       {flashcards && block.cards.length > 1 && (
-        <Button type="button" variant="ghost" className="mt-2 min-h-11" onClick={shuffle}>
+        <Button type="button" variant="ghost" className="mt-1 min-h-11 px-0" onClick={shuffle}>
           Shuffle and restart
         </Button>
       )}
@@ -165,7 +165,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
           </div>
         </div>
       ) : (
-        <div className="mt-3 grid gap-2">
+        <div className="mt-1 grid gap-3">
           <p aria-live="polite" className="text-sm text-muted-foreground">
             {flashcards ? "Card" : "Question"} {index + 1} of {order.length}
           </p>
@@ -175,7 +175,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
             </p>
           )}
           {question ? (
-            <fieldset disabled={showAnswer} className="grid min-w-0 gap-1">
+            <fieldset disabled={showAnswer} className="grid min-w-0 gap-0">
               <legend className="mb-1 font-medium">{question.front}</legend>
               {question.kind === "ordering" ? (
                 <div className="grid gap-2">
@@ -242,11 +242,12 @@ export function StudyCards({ block }: { block: StudyBlock }) {
                 question.options.map((option) => (
                   <label
                     key={option.value}
-                    className="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-accent sm:min-h-9"
+                    data-study-choice=""
+                    className="flex min-h-11 gap-2 rounded-lg px-2 hover:bg-accent sm:min-h-9"
                   >
                     <input
                       type={question.kind === "multiple" ? "checkbox" : "radio"}
-                      className="shrink-0 accent-primary"
+                      className="m-0 shrink-0 accent-primary"
                       name={id}
                       value={option.value}
                       checked={
@@ -266,7 +267,7 @@ export function StudyCards({ block }: { block: StudyBlock }) {
                         }
                       }}
                     />
-                    {option.label}
+                    <span className="min-w-0">{option.label}</span>
                   </label>
                 ))
               ) : (
@@ -282,11 +283,11 @@ export function StudyCards({ block }: { block: StudyBlock }) {
               )}
             </fieldset>
           ) : (
-            <p className="py-3 text-lg font-medium">{card.front}</p>
+            <p className="text-lg font-medium">{card.front}</p>
           )}
           {showHint && question?.hint && <p role="status">{question.hint}</p>}
           {showAnswer && (
-            <div role="status" className="py-2">
+            <div role="status" className="grid gap-1">
               {question && (
                 <p
                   className={

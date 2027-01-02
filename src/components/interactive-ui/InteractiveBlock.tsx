@@ -261,12 +261,12 @@ function FormBody({
   const [other, setOther] = useState(submittedOther ?? initialOther ?? "");
   const choiceOnly = !hasFields && block.actions.length > 0;
   const choiceClass =
-    "h-auto min-h-11 min-w-0 w-full justify-start gap-3 rounded-xl border-0 bg-muted/40 px-3 py-1.5 text-left font-normal whitespace-normal [overflow-wrap:anywhere] aria-pressed:bg-accent aria-pressed:opacity-100 sm:min-h-10";
+    "h-auto min-h-11 min-w-0 w-full justify-start gap-3 rounded-xl border-0 bg-muted/40 ps-0 pe-3 py-1.5 text-left font-normal whitespace-normal [overflow-wrap:anywhere] aria-pressed:bg-accent aria-pressed:opacity-100 sm:min-h-10";
   const letterClass =
     "flex size-7 shrink-0 items-center justify-center rounded-full border border-muted-foreground/60 text-xs font-semibold leading-none";
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-2">
+    <form noValidate onSubmit={handleSubmit} className="space-y-3">
       {block.fields.map((field) => (
         <FieldControl
           key={field.id}
@@ -491,7 +491,7 @@ function FieldControl({
     case "radio":
       return (
         <fieldset aria-describedby={describedBy} aria-invalid={error ? true : undefined}>
-          <legend id={`${id}-label`} className="mb-2 text-sm font-medium">
+          <legend id={`${id}-label`} className="mb-1 text-sm font-medium">
             {label}
           </legend>
           <RadioGroup
@@ -505,7 +505,7 @@ function FieldControl({
             {field.options!.map((o) => (
               <div
                 key={o.value}
-                className="flex min-h-11 items-center gap-3 rounded-lg px-2 hover:bg-accent sm:min-h-9"
+                className="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-accent sm:min-h-9"
               >
                 <RadioGroupItem
                   value={o.value}
@@ -548,14 +548,14 @@ function FieldControl({
       };
       return (
         <fieldset aria-describedby={describedBy} aria-invalid={error ? true : undefined}>
-          <legend id={`${id}-label`} className="mb-2 text-sm font-medium">
+          <legend id={`${id}-label`} className="mb-1 text-sm font-medium">
             {label}
           </legend>
           <div className="grid gap-1">
             {field.options!.map((o, i) => (
               <div
                 key={o.value}
-                className="flex min-h-11 items-center gap-3 rounded-lg px-2 hover:bg-accent sm:min-h-9"
+                className="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-accent sm:min-h-9"
               >
                 <Checkbox
                   id={i === 0 ? id : undefined}

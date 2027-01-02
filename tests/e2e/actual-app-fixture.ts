@@ -38,6 +38,7 @@ export async function fixture(
     preserveStorageOnReload?: boolean;
     savedMessages?: Message[];
     accountHistory?: boolean;
+    branched?: boolean;
   } = {},
 ) {
   await page.context().route("**/*", async (route) => {
@@ -71,8 +72,27 @@ export async function fixture(
     mode: "instant",
     createdAt: timestamp,
     updatedAt: timestamp,
+    ...(index && options.branched
+      ? {
+          branchRootId: chatA,
+          branchOrigin: {
+            conversationId: chatA,
+            messageId: "prompt-a",
+            title: "Composer review chat",
+          },
+        }
+      : {}),
     messages: index
-      ? []
+      ? options.branched
+        ? [
+            { id: "prompt-b", role: "user", content: "Draft a release checklist." },
+            {
+              id: "answer-b",
+              role: "assistant",
+              content: "Test on a phone, then verify rollback and publish the update.",
+            },
+          ]
+        : []
       : (options.savedMessages ?? [
           { id: "prompt-a", role: "user", content: "Draft a release checklist." },
           {
@@ -157,7 +177,14 @@ export async function fixture(
         : name.startsWith("getMyPlanUsage_")
           ? planUsageFixture(tier)
           : name.startsWith("getMyDailyUsage_")
-            ? { chats: 0, images: 0, uploads: 0, resetsAt: "2026-10-17T00:00:00Z" }
+            ? {
+                chats: 0,
+                images: 0,
+                uploads: 0,
+                resetsAt: new Date(
+                  (Math.floor(Date.now() / 86_400_000) + 1) * 86_400_000,
+                ).toISOString(),
+              }
             : name.startsWith("getSubscriptionSummary_")
               ? { effectiveTier: tier, tier }
               : name.startsWith("getChatCustomRules_")

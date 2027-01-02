@@ -3,6 +3,7 @@ import { ActivityGroup } from "./ActivityGroup";
 import { segmentReply } from "@/lib/activity-groups.mjs";
 import { LiveThinking } from "./LiveThinking";
 import "./response-action-refinement.css";
+import "./chat-message-timestamps.css";
 import { normalizeResponseFollowups } from "@/lib/response-followups.mjs";
 import { libraryTitleFromResponse } from "@/lib/library-title";
 import { ResponseSourceIcon } from "./ResponseSourceIcon";
@@ -24,7 +25,7 @@ import { prepareChatImageAttachment } from "@/lib/chat-image-actions";
 import type { ResultDescriptor } from "./ArtifactEditor";
 import { splitGenerativeContent, type GenerativeWidget } from "@/lib/generative-ui.mjs";
 import { GenerativeCanvas } from "./generative-ui/GenerativeCanvas";
-import { splitInteractiveContent } from "@/lib/interactive-ui.mjs";
+import { quizPresentation, splitInteractiveContent } from "@/lib/interactive-ui.mjs";
 import { InteractiveBlock } from "./interactive-ui/InteractiveBlock";
 import {
   Bookmark,
@@ -71,6 +72,7 @@ import { useTimeFormatPreference } from "@/hooks/use-time-format-preference";
 import { formatDisplayDateTime } from "@/lib/time-format";
 import { normalizeSourceRetrievedAt } from "@/lib/response-source-time.mjs";
 import type { Message } from "@/lib/chat-store";
+import { widgetIntro } from "./widget-intro";
 import { extractCharts } from "./chat-chart-utils";
 import { extractEmailFromMessage, openEmailCompose } from "./message-action-utils";
 import {
@@ -223,18 +225,35 @@ function ChatMessageInner({
   const voiceRevealing = Boolean(reveal);
   const streaming = generating || voiceRevealing;
   const words = reveal ? (originalMessage.content.match(/\S+\s*/gu) ?? []) : [];
-  const message = reveal
+  const revealedMessage = reveal
     ? {
         ...originalMessage,
         content: words.slice(0, Math.ceil(words.length * reveal.fraction)).join(""),
       }
     : originalMessage;
+  const visibleContent = useMemo(
+    () =>
+      revealedMessage.role === "assistant"
+        ? quizPresentation(revealedMessage.content, Boolean(streaming))
+        : revealedMessage.content,
+    [revealedMessage.role, revealedMessage.content, streaming],
+  );
+  const message =
+    visibleContent === revealedMessage.content
+      ? revealedMessage
+      : { ...revealedMessage, content: visibleContent };
   const principal = principalResolved ? browserStoragePrincipal(userKey) : null;
   const principalRef = useRef(principal);
   principalRef.current = principal;
   const lifecycleGenerationRef = useRef(0);
   const { isSignedIn } = useUser();
   const timeFormat = useTimeFormatPreference(userKey, principalResolved);
+  const messageTime =
+    typeof message.createdAt === "number" &&
+    Number.isFinite(message.createdAt) &&
+    !Number.isNaN(new Date(message.createdAt).getTime())
+      ? new Date(message.createdAt)
+      : null;
   useEffect(() => {
     lifecycleGenerationRef.current += 1;
     return () => {
@@ -569,6 +588,7 @@ function ChatMessageInner({
     () => (isUser || streaming ? [] : splitGenerativeContent(cleanedResponse)),
     [cleanedResponse, isUser, streaming],
   );
+  const intro = useMemo(() => widgetIntro(canvasParts), [canvasParts]);
   const hasWidget = canvasParts.some((part) => part.kind === "widget");
   // Steps recorded with their position show between the paragraphs they happened around.
   const replySegments = useMemo(
@@ -949,6 +969,18 @@ function ChatMessageInner({
       className="kova-message group w-full px-4 py-3 text-base leading-[26px] sm:px-6 lg:px-8"
       aria-label={isUser ? "Your message" : "KovaGPT response"}
     >
+      {messageTime && (
+        <time
+          className="kova-message-timestamp"
+          dateTime={messageTime.toISOString()}
+          aria-label={formatDisplayDateTime(messageTime, timeFormat, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}
+        >
+          {formatDisplayDateTime(messageTime, timeFormat, { hour: "numeric", minute: "2-digit" })}
+        </time>
+      )}
       {isUser ? (
         <div className="mx-auto flex w-full kova-message-reading-column justify-end">
           <div className="kova-user-message-group flex min-w-0 flex-col items-end">
@@ -1063,12 +1095,14 @@ function ChatMessageInner({
             <div
               ref={bodyRef}
               className="prose-chat"
+              data-widget-reply={intro ? "" : undefined}
               data-waiting-for-response={waitingForFirstToken || undefined}
               data-voice-reveal={voiceRevealing && !waitingForFirstToken ? true : undefined}
             >
               {!isUser && message.voiceAcknowledgment && (
                 <p data-voice-acknowledgment>{message.voiceAcknowledgment}</p>
               )}
+              {intro && <p data-widget-intro>{intro}</p>}
               {message.pendingImage && !message.content ? (
                 <ChatLoadingIndicator label="Generating image" />
               ) : waitingForFirstToken && !replySegments ? (

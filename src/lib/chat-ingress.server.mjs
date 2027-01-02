@@ -339,6 +339,14 @@ export function normalizeChatPayload(value) {
   }
 
   const payload = { messages };
+  if (value.workspace !== undefined) {
+    const w = value.workspace;
+    if (!isRecord(w)) invalid("invalid_workspace");
+    const side = optionalBoolean(w.side, "side");
+    const pruned = optionalBoolean(w.pruned, "pruned");
+    payload.workspace = { side, pruned };
+    if (w.agent !== undefined) invalid("invalid_workspace");
+  }
   if (value.hostedModel !== undefined) {
     const selected = consumerModel(value.hostedModel);
     if (!selected || value.kovaModel !== undefined || value.kova !== undefined)

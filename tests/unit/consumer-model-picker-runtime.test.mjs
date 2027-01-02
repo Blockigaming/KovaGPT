@@ -153,3 +153,115 @@ for (const model of selection.CONSUMER_MODELS) {
     assert.deepEqual(f.changes, []);
   });
 }
+
+for (const tier of ["plus", "pro"]) {
+  test(`${tier} ignores retired Compare props and preserves primary model, effort and reset controls`, () => {
+    const trigger = { type: "button", props: { "aria-label": "Compare" } };
+    const opened = [];
+    const primary = fixture({ tier });
+    const other = fixture({
+      tier,
+      comparison: { trigger, onOpenChange: (open) => opened.push(open) },
+    });
+    const slider = (picker) => picker.find("input", (node) => node.props.type === "range").props;
+    const toggle = (picker) => {
+      picker.find("button", (node) => node.props["aria-expanded"] === false).props.onClick();
+      picker.render();
+    };
+    const models = (picker) =>
+      picker.nodes().filter((node) => node.props?.["data-testid"]?.startsWith("consumer-model-"));
+
+    assert.notEqual(other.find("popover-trigger").props.children, trigger);
+    assert.equal(
+      other.nodes().some((node) => node.type === "intelligence"),
+      true,
+    );
+    assert.equal(
+      other.nodes().some((node) => node.props?.["data-testid"] === "model-selector-trigger"),
+      true,
+    );
+    const panel = other.find("popover-content").props;
+    assert.equal(panel["data-picker"], "primary");
+    assert.equal(text(other.find("h2")), "Select model");
+    for (const prop of ["className", "side", "align", "sideOffset", "collisionPadding"])
+      assert.equal(panel[prop], primary.find("popover-content").props[prop]);
+    other.find("popover").props.onOpenChange(true);
+    other.render();
+    assert.deepEqual(opened, []);
+    assert.deepEqual(other.changes, []);
+    for (const prop of ["min", "max", "step", "value", "aria-valuetext"])
+      assert.equal(slider(other)[prop], slider(primary)[prop]);
+
+    slider(other).onChange({ currentTarget: { valueAsNumber: 1 } });
+    other.render();
+    assert.equal(other.config.value, "kova-neon-4.6");
+    assert.equal(other.config.recommendedSelection, true);
+    assert.equal(slider(other)["aria-valuetext"], "Medium");
+    toggle(primary);
+    toggle(other);
+    assert.deepEqual(models(other).map(text), models(primary).map(text));
+    assert.deepEqual(
+      models(other).map(text),
+      selection.CONSUMER_MODELS.filter((model) => model.tiers.includes(tier)).map(
+        (model) => model.label,
+      ),
+    );
+    other
+      .find("button", (node) => node.props["data-testid"] === "consumer-model-kova-argon-4.5")
+      .props.onClick();
+    other.render();
+    assert.equal(other.config.recommendedSelection, false);
+    assert.equal(slider(other)["aria-valuetext"], "Medium");
+    slider(other).onChange({ currentTarget: { valueAsNumber: slider(other).max } });
+    other.render();
+    assert.equal(slider(other)["aria-valuetext"], tier === "plus" ? "Max" : "Ultra");
+    toggle(other);
+    assert.deepEqual(
+      models(other)
+        .filter((node) => node.props["aria-pressed"])
+        .map(text),
+      ["Kova Argon 4.5"],
+    );
+    other
+      .find(
+        "button",
+        (node) => node.props["aria-label"] === "Reset to recommended model and Lite effort",
+      )
+      .props.onClick();
+    other.render();
+    assert.equal(slider(other).value, 0);
+    assert.equal(other.config.recommendedSelection, true);
+    assert.deepEqual(other.changes, [
+      ["model", "kova-neon-4.6"],
+      ["effort", "thinking"],
+      ["model", "kova-argon-4.5"],
+      ["effort", tier === "plus" ? "max" : "ultra"],
+      ["model", selection.DEFAULT_CONSUMER_MODEL],
+      ["effort", "instant"],
+    ]);
+    other.find("popover").props.onOpenChange(false);
+    other.render();
+    assert.deepEqual(opened, []);
+    assert.equal(other.find("popover").props.open, false);
+    assert.deepEqual(primary.changes, []);
+    assert.equal(primary.config.value, selection.DEFAULT_CONSUMER_MODEL);
+    assert.equal(primary.config.mode, "instant");
+  });
+}
+
+test("Free cannot expose a paid model picker by supplying a Compare trigger", async () => {
+  const opened = [];
+  const f = fixture({
+    tier: "free",
+    value: "kova-xenon-6.1",
+    mode: "ultra",
+    comparison: {
+      trigger: { type: "button", props: { "aria-label": "Compare" } },
+      onOpenChange: (open) => opened.push(open),
+    },
+  });
+  await f.flush();
+  assert.equal(f.nodes().length, 0);
+  assert.deepEqual(f.changes, []);
+  assert.deepEqual(opened, []);
+});

@@ -9,7 +9,7 @@ const compiled = ts.transpileModule(
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
 ).outputText;
 
-function fixture({ initiallyReady = false } = {}) {
+function fixture({ initiallyReady = false, railInert = false } = {}) {
   let next = 0;
   let now = 0;
   let visible = initiallyReady;
@@ -20,6 +20,7 @@ function fixture({ initiallyReady = false } = {}) {
   class Element {
     isConnected = true;
     closest() {
+      if (this === trigger && railInert) return {};
       return this === target && inert ? {} : null;
     }
     getClientRects() {
@@ -154,4 +155,18 @@ test("cleanup prevents stale callbacks and focus attempts remain bounded", () =>
   const bounded = fixture();
   for (let index = 0; index < 80; index++) bounded.tick(0);
   assert.equal(bounded.frames.size, 0);
+});
+
+test("the inert rail can lose focus during WebKit layout without losing the keyboard handoff", () => {
+  const f = fixture({ initiallyReady: true, railInert: true });
+  assert.equal(f.document.activeElement, f.target);
+  f.document.activeElement = f.document.body;
+  f.tick();
+  assert.equal(f.document.activeElement, f.target);
+  assert.equal(f.frames.size, 0);
+  const moved = fixture({ initiallyReady: true, railInert: true });
+  moved.other.focus();
+  moved.tick();
+  assert.equal(moved.document.activeElement, moved.other);
+  assert.equal(moved.frames.size, 0);
 });

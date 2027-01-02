@@ -45,11 +45,13 @@ export function ComposerDrawingDialog({
   open,
   onOpenChange,
   onAttach,
+  onGenerate,
   onReturnFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAttach?: (files: File[]) => Promise<boolean>;
+  onGenerate?: () => void;
   onReturnFocus: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -392,14 +394,27 @@ export function ComposerDrawingDialog({
             >
               Cancel
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={downloadExcalidraw}
-              disabled={busy || strokes.current.length === 0}
-            >
-              Download Excalidraw file
-            </Button>
+            {onGenerate && strokes.current.length === 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  if (!active.current && !strokes.current.length) onGenerate();
+                }}
+              >
+                Generate from text
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={downloadExcalidraw}
+                disabled={busy || strokes.current.length === 0}
+              >
+                Download Excalidraw file
+              </Button>
+            )}
             {onAttach && (
               <Button
                 type="button"

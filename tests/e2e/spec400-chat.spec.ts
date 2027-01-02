@@ -210,11 +210,25 @@ test("signed-in homepage initially scrolls to the latest content", async ({ page
   await expect
     .poll(() => home.evaluate((node) => node.scrollHeight - node.clientHeight))
     .toBeGreaterThan(8);
-  await expect
-    .poll(() =>
-      home.evaluate((node) => Math.abs(node.scrollTop - (node.scrollHeight - node.clientHeight))),
-    )
-    .toBeLessThanOrEqual(2);
+  const bottomGap = () =>
+    home.evaluate((node) => Math.abs(node.scrollTop - (node.scrollHeight - node.clientHeight)));
+  await expect.poll(bottomGap).toBeLessThanOrEqual(2);
+  // A resize smaller than the bottom padding leaves the last row visible.
+  await page.setViewportSize({ width: 1280, height: 384 });
+  await expect.poll(bottomGap).toBeLessThanOrEqual(2);
+  // Respect a reader who has scrolled away before another layout change.
+  await home.evaluate((node) => {
+    node.dispatchEvent(new WheelEvent("wheel", { deltaY: -100 }));
+    node.scrollTop = 0;
+  });
+  await page.setViewportSize({ width: 1280, height: 368 });
+  await home.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  expect(await home.evaluate((node) => node.scrollTop)).toBe(0);
 });
 
 test("conversation composer keeps drafts and mobile Enter inserts a newline", async ({
@@ -621,7 +635,12 @@ for (const surface of ["empty", "conversation"] as const) {
           cardsPerFullRow,
           gapBelowPhotos:
             (links.find((link) => link.top >= first.bottom)?.top ?? first.bottom) - first.bottom,
-          promptGap: field.getBoundingClientRect().top - stripBox.bottom,
+          // On short touch screens the keyboard layout puts the editor first.
+          promptGap: matchMedia(
+            "(640px <= width < 1024px) and (height <= 500px) and (pointer: coarse)",
+          ).matches
+            ? stripBox.top - field.getBoundingClientRect().bottom
+            : field.getBoundingClientRect().top - stripBox.bottom,
           promptStart: field.getBoundingClientRect().left - shell.left,
           rows: rows.length,
           rowsStartAtLeft: rows

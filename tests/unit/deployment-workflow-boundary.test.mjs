@@ -8,6 +8,18 @@ import test from "node:test";
 
 const read = (path) => readFileSync(path, "utf8");
 
+test("private staging image builds only supersede builds for the same pull request", () => {
+  const workflow = read(".github/workflows/build-ghcr-staging-candidate.yml");
+  assert.doesNotMatch(workflow, /^concurrency:/mu);
+  assert.match(workflow, /^    concurrency:$/mu);
+  assert.ok(
+    workflow.includes(
+      "      group: ghcr-staging-candidate-${{ github.event.pull_request.number }}\n      cancel-in-progress: true\n",
+    ),
+  );
+  assert.ok(workflow.includes("staging-$SOURCE_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"));
+});
+
 test("staging candidate builds can publish only to the existing private package without Azure access", () => {
   const workflow = read(".github/workflows/build-ghcr-staging-candidate.yml");
   assert.match(workflow, /pull_request:\n    types: \[labeled\]/u);

@@ -535,6 +535,23 @@ export function ChatInput({
 
   const [longDraft, setLongDraft] = useState(false);
   const composerAnchorRef = useRef<HTMLDivElement>(null);
+  // Keep the resource row out of the way until the OS finishes file selection.
+  // Older browsers may dismiss a picker without firing cancel, so also restore
+  // the row on the next interaction with the page.
+  const [filePickerOpen, setFilePickerOpen] = useState(false);
+  useEffect(() => {
+    if (!filePickerOpen) return;
+    const input = fileRef.current;
+    const restore = () => setFilePickerOpen(false);
+    input?.addEventListener("cancel", restore);
+    window.addEventListener("pointerdown", restore, true);
+    window.addEventListener("keydown", restore, true);
+    return () => {
+      input?.removeEventListener("cancel", restore);
+      window.removeEventListener("pointerdown", restore, true);
+      window.removeEventListener("keydown", restore, true);
+    };
+  }, [filePickerOpen]);
   const mobileMenuAnchor = useRef({
     getBoundingClientRect() {
       const anchor = composerAnchorRef.current?.getBoundingClientRect();
@@ -550,7 +567,7 @@ export function ChatInput({
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const slashListRef = useRef<HTMLDivElement>(null);
   const dictationTriggerRef = useRef<HTMLButtonElement>(null);
-  const slashQuery = /^\/([a-z-]*)$/iu.exec(value)?.[1]?.toLowerCase();
+  const slashQuery = /^\/([\w -]*)$/iu.exec(value)?.[1]?.toLowerCase();
   const slashMatches =
     slashQuery === undefined
       ? []
@@ -611,6 +628,7 @@ export function ChatInput({
   );
   const [localVoiceMode, setLocalVoiceMode] = useState<"dictate" | "voice" | null>(null);
   const activeVoiceMode = voiceMode === undefined ? localVoiceMode : voiceMode;
+  const offlineMessage = "No internet connection";
   const voiceMountedRef = useRef(true);
   const voiceModeRef = useRef(activeVoiceMode);
   voiceModeRef.current = activeVoiceMode;
@@ -868,6 +886,30 @@ export function ChatInput({
     if (shell) return observeElementWidth(shell, resize);
   }, [value, isLoaded, user?.id, isMobileLayout, surface]);
 
+  // When the landscape keyboard reorders media below the editor, reset the
+  // scroll position once. Leave subsequent manual attachment scrolling alone.
+  useEffect(() => {
+    const content = composerAnchorRef.current?.querySelector?.<HTMLElement>(
+      ".spec400-composer-content",
+    );
+    const shell = content?.closest(".kova-assistant");
+    if (!content || !shell || activeVoiceMode) return;
+    const reveal = () => {
+      if (
+        shell.getAttribute("data-keyboard-open") === "true" &&
+        document.activeElement === ref.current &&
+        window.matchMedia("(640px <= width < 1024px) and (height <= 500px) and (pointer: coarse)")
+          .matches
+      ) {
+        content.scrollTop = 0;
+      }
+    };
+    const observer = new MutationObserver(reveal);
+    observer.observe(shell, { attributes: true, attributeFilter: ["data-keyboard-open"] });
+    reveal();
+    return () => observer.disconnect();
+  }, [activeVoiceMode]);
+
   // Track on-screen keyboard on mobile so the composer floats above it.
   useEffect(() => {
     if (viewportManaged || !isMobileLayout || typeof window === "undefined") return;
@@ -969,16 +1011,13 @@ export function ChatInput({
     return true;
   };
 
+  const conversationFull =
+    messageCount !== undefined && conversationLimitReached(userTier, messageCount);
   const triggerSubmit = () => {
     if (disabled || submittingRef.current || isStreaming || pasteOffer) return;
     if (!online) return;
     if (!value.trim() && !validAttachmentInstruction) return;
-    if (messageCount !== undefined && conversationLimitReached(userTier, messageCount)) {
-      const limitMessage = conversationLimitMessage(userTier);
-      setUploadAnnouncement(limitMessage);
-      toast.error(limitMessage);
-      return;
-    }
+    if (conversationFull) return;
     if (
       (fileSlotsUsed(attachments) > 0 || selectedToolRef.current === "image") &&
       !requireFileAccount()
@@ -1073,7 +1112,7 @@ export function ChatInput({
     setProjectPickerOpen(true);
   };
 
-  const selectSlashCommand = (command: SlashCommand, trigger: HTMLElement | null) => {
+  const selectSlashCommand = (command: string, trigger: HTMLElement | null) => {
     if (command === "model") {
       setSlashModels(true);
       requestAnimationFrame(() => slashListRef.current?.querySelector("button")?.focus());
@@ -1456,6 +1495,7 @@ export function ChatInput({
   };
 
   const onFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFilePickerOpen(false);
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     await addFiles(files);
@@ -1912,7 +1952,7 @@ export function ChatInput({
         <button
           type="button"
           aria-label="Add photos & files"
-          className="kova-composer-action"
+          className="kova-composer-action kova-composer-upload"
           onClick={() => pickFile(fileRef)}
         >
           <Paperclip aria-hidden="true" />
@@ -1941,19 +1981,19 @@ export function ChatInput({
           type="button"
           aria-label="Create an image"
           className="kova-composer-action"
-          disabled={!isLoaded || (Boolean(user) && !onToolSelect) || disabled || isStreaming}
-          aria-pressed={selectedTool === "image"}
+          disabled={!isLoaded || disabled || isStreaming}
+          aria-haspopup="dialog"
           onClick={() => {
             closeActions();
             if (!requireFileAccount(trigger)) return;
-            chooseTool(COMPOSER_TOOLS.find((tool) => tool.id === "image")!);
+            setDrawingOpen(true);
           }}
         >
           <span className="kova-composer-image-glyph" aria-hidden="true">
             <ImageIcon />
           </span>
           <span>Create an image</span>
-          <small>Visualize anything</small>
+          <small>Draw or generate from text</small>
         </button>
         {(["docx", "pptx", "xlsx"] as const).map((format) => {
           const Icon = { docx: FileText, pptx: PanelsTopLeft, xlsx: Table2 }[format];
@@ -2058,6 +2098,7 @@ export function ChatInput({
     mode &&
     onModeChange;
   const canSubmit =
+    !conversationFull &&
     !pasteOffer &&
     !disabled &&
     online &&
@@ -2466,11 +2507,6 @@ export function ChatInput({
       {typeof requestStatusPanel === "function"
         ? requestStatusPanel(Boolean(value.length || attachments.length || pasteOffer))
         : requestStatusPanel}
-      {!online && (
-        <p role="status" className="spec400-connection-status">
-          Offline. Your draft is preserved. Reconnect to send.
-        </p>
-      )}
       {templateFormat && !isStreaming && !disabled && !activeVoiceMode && (
         <ChatOutputTemplates
           key={templateFormat}
@@ -2536,6 +2572,11 @@ export function ChatInput({
         personalize={homeSuggestions}
         onPick={onChange}
       />
+      {conversationFull && !isStreaming && !activeVoiceMode && (
+        <div className="spec400-conversation-limit" role="status">
+          {conversationLimitMessage(userTier)}
+        </div>
+      )}
       <div
         ref={composerAnchorRef}
         className="spec400-composer"
@@ -2562,6 +2603,19 @@ export function ChatInput({
                 <Fragment key={key}>{mediaTiles.get(key)}</Fragment>
               ))}
             </ul>
+          )}
+          {showAddMenu && selectedToolOption && ActiveToolIcon && onToolSelect && (
+            <button
+              type="button"
+              className="spec400-selected-tool"
+              disabled={disabled || isStreaming}
+              onClick={() => chooseTool(selectedToolOption)}
+              aria-label={`Remove ${selectedToolOption.label}`}
+            >
+              <ActiveToolIcon aria-hidden="true" />
+              {selectedToolOption.label}
+              <X aria-hidden="true" />
+            </button>
           )}
           <div className="spec400-input-region">
             <textarea
@@ -2649,25 +2703,14 @@ export function ChatInput({
               </button>
             </div>
           )}
-          {showAddMenu && selectedToolOption && ActiveToolIcon && onToolSelect && (
-            <button
-              type="button"
-              className="spec400-selected-tool"
-              disabled={disabled || isStreaming}
-              onClick={() => chooseTool(selectedToolOption)}
-              aria-label={`Remove ${selectedToolOption.label}`}
-            >
-              <ActiveToolIcon aria-hidden="true" />
-              {selectedToolOption.label}
-              <X aria-hidden="true" />
-            </button>
-          )}
           <div aria-live="polite" className="sr-only">
             {uploadAnnouncement}
           </div>
         </div>
         <div className="spec400-composer-toolbar" role="group" aria-label="Message tools">
           <div className="spec400-composer-tools">
+            {/* Keep WebKit’s file-input anchor at the foot of the plus button.
+                Only the visible actions can receive pointer or keyboard input. */}
             <input
               ref={fileRef}
               aria-label="Choose files"
@@ -2675,7 +2718,10 @@ export function ChatInput({
               type="file"
               accept="image/*,text/*,.pdf,.docx,.xlsx,.pptx,.excalidraw,.md,.markdown,.csv,.tsv,.json,.jsonl,.yml,.yaml,.toml,.xml,.html,.htm,.css,.scss,.less,.js,.jsx,.ts,.tsx,.mjs,.cjs,.py,.rb,.go,.rs,.java,.kt,.swift,.c,.h,.cc,.cpp,.hpp,.cs,.php,.sql,.sh,.bash,.env,.log,.srt,.vtt"
               multiple
-              hidden
+              className="kova-file-picker-anchor"
+              aria-hidden="true"
+              tabIndex={-1}
+              onClick={() => setFilePickerOpen(true)}
               onChange={onFileChange}
             />
             {showAddMenu && (
@@ -2893,7 +2939,11 @@ export function ChatInput({
                     disabled
                       ? "Messaging is unavailable"
                       : (blockedAttachmentMessage ??
-                        (!online ? "Reconnect to send" : "Send message"))
+                        (conversationFull
+                          ? conversationLimitMessage(userTier)
+                          : !online
+                            ? offlineMessage
+                            : "Send message"))
                   }
                 >
                   <ArrowUp aria-hidden="true" />
@@ -2988,6 +3038,7 @@ export function ChatInput({
       </Popover>
       <div
         className="kova-composer-tray"
+        inert={plusOpen || filePickerOpen}
         hidden={!showResources || activeVoiceMode === "dictate"}
         data-has-add-menu={showAddMenu || undefined}
         role="group"
@@ -3601,6 +3652,15 @@ export function ChatInput({
         open={drawingOpen}
         onOpenChange={setDrawingOpen}
         onAttach={addFiles}
+        onGenerate={
+          onToolSelect
+            ? () => {
+                setDrawingOpen(false);
+                if (selectedTool !== "image")
+                  chooseTool(COMPOSER_TOOLS.find((tool) => tool.id === "image")!);
+              }
+            : undefined
+        }
         onReturnFocus={() => ref.current?.focus()}
       />
       {signInRequest ? (

@@ -74,7 +74,9 @@ export function ConsumerModelSelector({
   const validEffort = isModeAllowedForTier(tier, mode);
 
   useEffect(() => {
-    if (locked || !validEffort) setOpen(false);
+    if (locked || !validEffort) {
+      setOpen(false);
+    }
     if (!locked && !validEffort) onModeChange("instant");
   }, [locked, onModeChange, validEffort]);
 
@@ -184,7 +186,13 @@ export function ConsumerModelSelector({
           </button>
         </PopoverTrigger>
         <PopoverContent
+          onCloseAutoFocus={(event) => {
+            // The exit animation can finish after focus has moved into a different menu.
+            if (document.activeElement && document.activeElement !== document.body)
+              event.preventDefault();
+          }}
           aria-labelledby={titleId}
+          data-picker="primary"
           side="bottom"
           align="end"
           sideOffset={6}
@@ -229,12 +237,7 @@ export function ConsumerModelSelector({
                   resetToDefault();
                 }}
               >
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">Default</span>
-                  <span className="block text-xs text-muted-foreground">
-                    Recommended · {recommended} to Kova Xenon 6.1
-                  </span>
-                </span>
+                <span className="min-w-0 flex-1">Default: Recommended</span>
                 {isDefault && <Check className="size-4 shrink-0" aria-hidden="true" />}
               </button>
               {availableModels.map((model) => {
@@ -282,7 +285,11 @@ export function ConsumerModelSelector({
                 }
               >
                 <div className="kova-effort-track" data-slot="effort-track" aria-hidden="true">
-                  <div className="kova-effort-fill" data-slot="effort-fill" />
+                  <div
+                    className="kova-effort-fill"
+                    data-slot="effort-fill"
+                    data-effort={effort.id}
+                  />
                 </div>
                 <div ref={thumbRail} className="kova-effort-stops" aria-hidden="true">
                   {efforts.map((level, index) => (

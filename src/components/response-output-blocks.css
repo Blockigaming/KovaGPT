@@ -46,6 +46,10 @@
   user-select: text;
   font-family: inherit;
 }
+/* The title row already reserves a 44px copy target. */
+.kova-response-output[data-output-kind="text"] .kova-response-output-content {
+  padding-block-start: 0;
+}
 .kova-response-output-inner > :first-child {
   margin-top: 0;
 }
@@ -620,6 +624,85 @@ body .prose-chat .kova-table-scroll:focus-visible {
   }
 }
 
+.prose-chat blockquote.kova-response-note {
+  position: relative;
+  margin: 0.85em 0;
+  border: 0;
+  padding-block: 0.1em;
+  padding-inline: 1.35em 0;
+  color: inherit;
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+.prose-chat blockquote.kova-response-note::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 26%, transparent);
+}
+.prose-chat a:not(:has(.kova-product-link)) {
+  color: var(--link);
+  text-decoration: none;
+}
+.prose-chat a:hover,
+.prose-chat a:focus-visible {
+  text-decoration: underline;
+}
+.prose-chat :is(a, button):has(> .kova-product-link) {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  text-align: start;
+  border-radius: 16px;
+  text-decoration: none;
+  padding: 0;
+}
+.prose-chat .kova-product-link {
+  display: inline-flex;
+  gap: 12px;
+  padding: 8px 14px 8px 8px;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  vertical-align: middle;
+  font-size: 0.95em;
+  line-height: 1.35;
+  color: var(--link);
+  background: var(--background);
+}
+.prose-chat .kova-product-link img {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  border-radius: 10px;
+  background: white;
+  object-fit: contain;
+}
+.kova-product-link > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kova-product-link small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted-foreground);
+  font-size: 0.83em;
+}
+:is(a, button):is(:hover, :focus-visible) .kova-product-label {
+  text-decoration: underline;
+}
+@media (forced-colors: active) {
+  .prose-chat blockquote.kova-response-note::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
 body .prose-chat .kova-inline-reference {
   display: inline-flex;
   align-items: center;
@@ -643,7 +726,7 @@ body .prose-chat .kova-inline-reference :is(a, button.kova-citation-link) {
   text-decoration: none;
   border-radius: 999px;
 }
-body .prose-chat .kova-inline-reference a span:last-child {
+body .prose-chat .kova-inline-reference a > span:last-child:not(.kova-product-link) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -133,7 +133,17 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
     page.locator(".kova-composer-tray").getByRole("button", { name: /^(Context|Options)$/ }),
   ).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("requested-home.png"), animations: "disabled" });
+  const tray = page.locator(".kova-composer-tray");
+  const trayColor = await tray.evaluate((row) => getComputedStyle(row).backgroundColor);
+  const plus = page.getByRole("button", { name: "Attach", exact: true });
+  const initial = await plus.boundingBox();
   const menu = await openComposerAddMenu(page);
+  await expect(tray).toBeHidden();
+  await expect(tray).toHaveJSProperty("inert", true);
+  await expect(page.getByRole("group", { name: "Chat resources" })).toHaveCount(0);
+  const opened = await plus.boundingBox();
+  expect(Math.abs(opened!.y - initial!.y)).toBeLessThanOrEqual(1);
+  await expect(tray).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const mobile = page.viewportSize()!.width < 1024;
   const buttons = menu.locator(".kova-composer-quick-menu > button");
   await expect(buttons).toHaveCount(9);
@@ -171,6 +181,11 @@ test("requested: topbar, prompt insets and exact attachment actions", async ({ p
   }
   await expect(menu.getByRole("button", { name: /set a goal/i })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("requested-menu.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(tray).toBeVisible();
+  await expect(tray).toHaveJSProperty("inert", false);
+  await expect(tray).toHaveCSS("background-color", trayColor);
 });
 
 test("requested: project and file pickers contain no sample records or plugin picker", async ({
@@ -486,7 +501,16 @@ test("slash commands are selectable by keyboard and show the account model menu"
   const input = page.getByRole("textbox", { name: "Message KovaGPT" });
   await input.fill("/");
   const commands = page.getByRole("group", { name: "Chat commands", exact: true });
-  await expect(commands.getByRole("button")).toHaveCount(5);
+  const options = commands.getByRole("button");
+  await expect(options).toHaveCount(5);
+  await expect(commands.getByText(/Review code|Write a brief/)).toHaveCount(0);
+  await expect(options.locator("span")).toHaveText([
+    "Dictate",
+    "Feedback",
+    "Model",
+    "Study",
+    "Work in a project",
+  ]);
   await input.fill("/model");
   await input.press("Enter");
   const models = page.getByRole("group", { name: "Choose Kova model", exact: true });
@@ -531,4 +555,137 @@ test("empty chat starts Voice inline and keeps the composer visible", async ({ p
   } finally {
     release();
   }
+});
+
+test("Add photos & files opens the real file input beyond the resource controls", async ({
+  page,
+}) => {
+  await fixture(page, "light", true, false, "free");
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  const tray = page.locator(".kova-composer-tray");
+  const plus = page.getByRole("button", { name: "Attach", exact: true });
+  await expect(tray).toBeVisible();
+  const attach = await openComposerAddMenu(page);
+  const button = attach.getByRole("button", { name: "Add photos & files", exact: true });
+  await expect(button).toBeVisible();
+  await expect(tray).toBeHidden();
+  await expect
+    .poll(async () => {
+      const [item, bar, menu] = await Promise.all(
+        [button, page.locator(".spec400-composer"), attach].map((x) => x.boundingBox()),
+      );
+      if (!item || !bar || !menu) return false;
+      const bottom = bar.y + bar.height;
+      const clear = item.y + item.height <= bar.y || item.y >= bottom;
+      const gap = Math.max(bar.y - menu.y - menu.height, menu.y - bottom);
+      return clear && Math.abs(gap - 5) <= 1;
+    })
+    .toBe(true);
+  const [picker] = await Promise.all([page.waitForEvent("filechooser"), button.click()]);
+  expect(picker.isMultiple()).toBe(true);
+  const input = picker.element();
+  expect(await input.getAttribute("accept")).toContain("image/*");
+  expect(await input.getAttribute("capture")).toBeNull();
+  await expect(attach).toBeHidden();
+  await expect(tray).toBeHidden();
+  const trigger = await plus.boundingBox();
+  expect(
+    await input.evaluate((el, t) => {
+      const r = el.getBoundingClientRect();
+      return (
+        r.width > 0 &&
+        r.height > 0 &&
+        Math.abs(r.left + r.width / 2 - t.x - t.width / 2) <= 1 &&
+        Math.abs(r.top - t.y - t.height) <= 1 &&
+        getComputedStyle(el).pointerEvents === "none" &&
+        el.tabIndex === -1
+      );
+    }, trigger!),
+  ).toBe(true);
+  await picker.setFiles([]);
+  await expect(tray).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message KovaGPT" })).toBeEnabled();
+
+  // A cancellation must restore shortcuts even without a change event.
+  const reopened = await openComposerAddMenu(page);
+  const [second] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    reopened.getByRole("button", { name: "Add photos & files", exact: true }).click(),
+  ]);
+  await expect(reopened).toBeHidden();
+  await expect(tray).toBeHidden();
+  await second.element().dispatchEvent("cancel", { bubbles: false });
+  await expect(tray).toBeVisible();
+  await expect(tray).toHaveJSProperty("inert", false);
+
+  // Touch tablets should target the visible action, not the center of the
+  // entire composer. A tap at the far edge of that row still opens Files.
+  if (
+    await page.evaluate(() => matchMedia("(min-width: 768px) and (any-pointer: coarse)").matches)
+  ) {
+    const thirdMenu = await openComposerAddMenu(page);
+    const action = thirdMenu.getByRole("button", { name: "Add photos & files", exact: true });
+    await expect(action).toBeVisible();
+    await thirdMenu.evaluate((node) =>
+      Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => {}))),
+    );
+    const edge = await action.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const copy = node.querySelector("small")!.getBoundingClientRect();
+      const grid = node.parentElement!.getBoundingClientRect();
+      const x = grid.right - 6;
+      const y = box.top + box.height / 2;
+      return {
+        x,
+        y,
+        trailingSpace: box.right - copy.right,
+        hit: node.contains(document.elementFromPoint(x, y)),
+      };
+    });
+    expect(edge.trailingSpace).toBeLessThanOrEqual(16);
+    expect(edge.hit).toBe(true);
+    const [edgePicker] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.touchscreen.tap(edge.x, edge.y),
+    ]);
+    expect(edgePicker.isMultiple()).toBe(true);
+    await edgePicker.setFiles([]);
+    await expect(tray).toBeVisible();
+  }
+});
+
+test("Apple standalone display signal keeps Library and native file selection without an install prompt", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "standalone", { configurable: true, value: true }),
+  );
+  await fixture(page, "dark", true, false, "free");
+  await page.goto("/");
+  await waitForKovaHydration(page);
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+    "href",
+    "/manifest.webmanifest",
+  );
+  await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute(
+    "content",
+    "yes",
+  );
+  await expect(page.getByRole("button", { name: "Open desktop app", exact: true })).toHaveCount(0);
+  const menu = await openComposerAddMenu(page);
+  await expect(page.locator(".kova-composer-tray")).toBeHidden();
+  await menu.getByRole("button", { name: "Add from Library", exact: true }).click();
+  const library = page.getByRole("dialog", { name: "Add from Library", exact: true });
+  await expect(library.getByText("No saved files yet.", { exact: true })).toBeVisible();
+  await library.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(library).toBeHidden();
+  const actions = await openComposerAddMenu(page);
+  const [picker] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    actions.getByRole("button", { name: "Add photos & files", exact: true }).click(),
+  ]);
+  expect(await picker.element().getAttribute("accept")).toContain("image/*");
+  expect(picker.isMultiple()).toBe(true);
+  await picker.setFiles([]);
 });

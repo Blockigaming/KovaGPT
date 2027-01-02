@@ -346,6 +346,20 @@ export function ChatHistorySyncRuntime() {
           view.dirty = controller?.dirty ?? false;
           if (!writerSignal.aborted) {
             publish(value);
+            // A reconnect can finish its empty pull just before the next save.
+            // Replace the idle timer with the usual pending-write delay. An
+            // active pump schedules its own next turn when it settles.
+            if (
+              value.phase === "pending" &&
+              value.deviceSaved &&
+              value.pending > 0 &&
+              view.writable &&
+              controller &&
+              !pumpingWriter
+            ) {
+              clearTimeout(timer);
+              timer = setTimeout(() => void tick(), Math.max(controller.retryDelay, 1200));
+            }
             syncConversationSummaries();
           }
         },

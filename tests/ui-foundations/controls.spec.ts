@@ -139,8 +139,21 @@ for (const viewport of viewports) {
           await page.getByTestId("trigger").focus();
           await page.keyboard.press("ArrowDown");
           await bounded(page.getByTestId("surface"), page);
+          const initial = page.getByRole("option", {
+            name: "Choose an example project",
+            exact: true,
+          });
+          await expect(initial).toBeFocused();
+          // Opening the menu can itself scroll the selected item past a stationary mouse.
+          await initial.dispatchEvent("pointerout", { pointerType: "mouse", bubbles: true });
+          await expect(initial).toBeFocused();
           await page.keyboard.press("End");
           // Radix schedules keyboard focus; await the actual target, not a timer.
+          await expect(
+            page.getByRole("option", { name: "Final project", exact: true }),
+          ).toBeFocused();
+          // Reproduce a stationary mouse leaving the previous option during keyboard scroll.
+          await initial.dispatchEvent("pointerout", { pointerType: "mouse", bubbles: true });
           await expect(
             page.getByRole("option", { name: "Final project", exact: true }),
           ).toBeFocused();

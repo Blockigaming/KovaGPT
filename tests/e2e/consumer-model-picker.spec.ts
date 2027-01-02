@@ -127,7 +127,11 @@ for (const [tier, selected, label, permitted] of [
     // The homepage deliberately starts a fresh chat after reload. Reopen the
     // saved conversation before checking its restored model choice.
     const recommendations = await revealContinueWorking(page);
-    await recommendations.getByRole("button").first().click();
+    // The sidebar also contains organizer controls. Open the only saved chat,
+    // whether it appears in the home list or the compact sidebar.
+    const savedChat = recommendations.locator("li > button:has(strong), button.kova-chat-row-main");
+    await expect(savedChat).toHaveCount(1);
+    await savedChat.click();
     await expect(page.getByText("Verified selected model request.", { exact: true })).toBeVisible();
     if (tier === "free") {
       await expect(page.getByTestId("model-selector-trigger")).toHaveCount(0);

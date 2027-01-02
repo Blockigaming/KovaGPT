@@ -1,7 +1,13 @@
 """Exercise the built candidate in desktop Safari on a GitHub-hosted Mac."""
 
+from time import sleep
+
 from selenium import webdriver
-from selenium.common.exceptions import StaleElementReferenceException, TimeoutException
+from selenium.common.exceptions import (
+    SessionNotCreatedException,
+    StaleElementReferenceException,
+    TimeoutException,
+)
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.actions.action_builder import ActionBuilder
 from selenium.webdriver.support.ui import WebDriverWait
@@ -9,7 +15,20 @@ from selenium.webdriver.support.ui import WebDriverWait
 ORIGIN = "http://127.0.0.1:4197"
 CLEAR = "rgba(0, 0, 0, 0)"
 
-with webdriver.Safari() as browser:
+
+def start_safari():
+    # Retry only the hosted Mac's launch timeout, before any page or test runs.
+    try:
+        return webdriver.Safari()
+    except SessionNotCreatedException as error:
+        if "timed out while connecting to a Safari instance" not in str(error):
+            raise
+        print("Safari launch timed out; retrying session creation once", flush=True)
+        sleep(5)
+        return webdriver.Safari()
+
+
+with start_safari() as browser:
     print("Safari", browser.capabilities["browserVersion"], flush=True)
     browser.maximize_window()
     wait = WebDriverWait(browser, 30, ignored_exceptions=(StaleElementReferenceException,))
@@ -114,6 +133,13 @@ with webdriver.Safari() as browser:
               document.body.replaceChildren(frame);
               return frame;
             """, path)
+            # Stay in the parent until Safari replaces the initial about:blank
+            # document. Switching earlier can leave WebDriver in a discarded frame.
+            wait.until(lambda _: js("""
+              const doc = arguments[0].contentDocument;
+              return doc && doc.URL !== 'about:blank' &&
+                doc.documentElement.dataset.kovaHydration === 'ready';
+            """, frame))
             browser.switch_to.frame(frame)
             wait.until(lambda _: js("""
               return document.documentElement.dataset.kovaHydration === 'ready' &&

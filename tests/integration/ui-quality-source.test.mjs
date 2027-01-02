@@ -126,7 +126,7 @@ test("shared interaction styles cover composer, menus, motion, and narrow phones
   assert.match(composer, /const blockedAttachmentMessage = blockedAttachment/);
   assert.match(
     composer,
-    /const canSubmit =\s*!pasteOffer &&\s*!disabled &&\s*online &&\s*Boolean\(value\.trim\(\) \|\| validAttachmentInstruction\) &&\s*!blockedAttachmentMessage;/,
+    /const canSubmit =\s*!conversationFull &&\s*!pasteOffer &&\s*!disabled &&\s*online &&\s*Boolean\(value\.trim\(\) \|\| validAttachmentInstruction\) &&\s*!blockedAttachmentMessage;/,
   );
   const sendButton = openingTag(composer, "button", /aria-label="Send message"/);
   assert.match(sendButton, /disabled=\{!canSubmit\}/);
@@ -142,7 +142,12 @@ test("shared interaction styles cover composer, menus, motion, and narrow phones
   );
   assert.match(submit, /if \(blockedAttachmentMessage\) \{[\s\S]*?return;\s*\}/);
   assert.ok(submit.indexOf("if (blockedAttachmentMessage)") < submit.indexOf("onSubmit("));
-  assert.match(composer, /blockedAttachmentMessage\s*\?\?\s*\(!online \? "Reconnect to send"/);
+  assert.doesNotMatch(composer, /localEligible|workspace\/local|Use on-device model/);
+  assert.match(submit, /if \(!online\) return;/);
+  assert.match(
+    composer,
+    /blockedAttachmentMessage\s*\?\?\s*\(conversationFull\s*\? conversationLimitMessage\(userTier\)\s*:\s*!online\s*\? offlineMessage/,
+  );
   assert.match(
     composer,
     /\{blockedAttachmentMessage && \(\s*<p className="spec400-composer-hint" role="status">\s*\{blockedAttachmentMessage\}/,
@@ -175,7 +180,7 @@ test("core chat surfaces use shared workspace primitives", () => {
     /<span\b[^>]*className="kova-sidebar-brand[^"]*"[^>]*>([\s\S]*?)<\/span>/,
   )?.[1];
   assert.ok(sidebarBrand, "expanded navigation keeps one brand label");
-  assert.match(sidebarBrand, /<NovaLogo decorative className="h-6 w-6" \/>/);
+  assert.match(sidebarBrand, /<NovaLogo decorative sidebar className="h-6 w-6" \/>/);
   assert.equal(sidebarBrand.replace(/<NovaLogo[^>]*\/>/, "").trim(), "KovaGPT");
   const railSource = sidebar.slice(
     sidebar.indexOf('aria-label="Collapsed navigation"'),

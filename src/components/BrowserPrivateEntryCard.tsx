@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 export function BrowserPrivateEntryCard({
   origin,
   label,
+  code = false,
   disabled,
   onFill,
   onCancel,
 }: {
   origin: string;
   label: string;
+  code?: boolean;
   disabled: boolean;
   onFill: (value: string) => void;
   onCancel: () => void;
@@ -36,11 +38,11 @@ export function BrowserPrivateEntryCard({
         </p>
         <h4 className="text-lg font-medium">Sign in privately</h4>
         <p className="text-sm text-muted-foreground">
-          You have control. Enter your password for this website. It is sent to the private browser,
-          outside the conversation.
+          You have control. Enter your {code ? "verification code" : "password"} for this website.
+          It is sent to the private browser, outside the conversation.
         </p>
         <label htmlFor={inputId} className="block text-sm">
-          {label || "Password"}
+          {label || (code ? "Verification code" : "Password")}
         </label>
         <Input
           id={inputId}
@@ -65,7 +67,7 @@ export function BrowserPrivateEntryCard({
           Not now
         </Button>
         <Button type="submit" className="rounded-full" disabled={disabled || !value}>
-          Fill password
+          {code ? "Fill code" : "Fill password"}
         </Button>
       </div>
     </form>
