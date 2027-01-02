@@ -24,6 +24,7 @@ import {
 import {
   encodeMimeTextBody,
   foldEmailAddressHeader,
+  validateCalendarReceipt,
   validateSupportedGoogleWrite,
 } from "@/lib/google-write-validation.server.mjs";
 import { hasGoogleCapability, googleToolCapability } from "@/lib/google-account-policy.mjs";
@@ -295,6 +296,10 @@ export const WRITE_TOOLS: ToolDef[] = [
         type: "object",
         properties: {
           summary: { type: "string", description: "Event title." },
+          private_event: {
+            type: "boolean",
+            description: "Set true when the user explicitly asks for private visibility.",
+          },
           description: {
             type: "string",
             description: "Optional event description.",
@@ -974,7 +979,7 @@ export function summarizeWriteTool(
     const title = truncate(args.summary, 100);
     const when = truncate(args.start, 40);
     return {
-      summary: `Create calendar event "${title || "(untitled)"}" starting ${when || "(no time)"}`,
+      summary: `Create ${args.private_event === true ? "private " : ""}calendar event "${title || "(untitled)"}" starting ${when || "(no time)"}`,
       preview: {
         summary: title,
         start: args.start,
@@ -1410,6 +1415,7 @@ export async function executePendingAction(
       const timezone = a.timezone ? String(a.timezone) : undefined;
       const eventBody: Record<string, unknown> = {
         summary: String(a.summary),
+        ...(a.private_event === true ? { visibility: "private" } : {}),
         description: a.description ? String(a.description) : undefined,
         location: a.location ? String(a.location) : undefined,
         start: { dateTime: String(a.start), timeZone: timezone },
@@ -1425,10 +1431,7 @@ export async function executePendingAction(
         signal: AbortSignal.timeout(GOOGLE_WRITE_TIMEOUT_MS),
       });
       if (!response.ok) throw new Error("calendar_create_failed");
-      const created = (await response.json().catch(() => ({}))) as {
-        id?: string;
-        htmlLink?: string;
-      };
+      const created = validateCalendarReceipt(await response.json(), a.private_event === true);
       resultText = `Event created${created.htmlLink ? ` - [open in Google Calendar](${created.htmlLink})` : "."}`;
       await logAudit({
         userId,
