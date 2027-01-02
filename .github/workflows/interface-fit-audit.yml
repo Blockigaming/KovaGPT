@@ -40,7 +40,7 @@ defaults:
 
 jobs:
   browser:
-    name: Application fit (${{ matrix.browser }})
+    name: Application fit (${{ matrix.browser }})${{ matrix.suffix }}
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     container:
@@ -49,7 +49,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        include:
+          - { browser: chromium }
+          - { browser: firefox, shard: "1/2" }
+          - { browser: firefox, shard: "2/2", suffix: "-shard-2" }
+          - { browser: webkit }
     env:
       HOME: /root
       KOVA_INTERFACE_ENGINE: ${{ matrix.browser }}
@@ -151,6 +155,10 @@ jobs:
           for size in 320 390 short-phone landscape 768 1024 1440 2560 short-desktop; do
             projects+=(--project="${{ matrix.browser }}-${size}")
           done
+          # Split only the long audit. Each shard still runs the setup and repeat checks.
+          if [[ -n "${{ matrix.shard }}" ]]; then
+            projects+=("--shard=${{ matrix.shard }}")
+          fi
           npx --no-install playwright test --config=playwright.interface-fit.config.ts "${projects[@]}"
       - name: Record source provenance
         if: always()
@@ -167,7 +175,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: application-fit-${{ matrix.browser }}-${{ github.event.pull_request.head.sha || github.sha }}
+          name: application-fit-${{ matrix.browser }}${{ matrix.suffix }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: test-results/interface-fit/
           if-no-files-found: error
           retention-days: 7

@@ -151,26 +151,47 @@ test("every information route and footer destination resolves with meaningful co
     ...PUBLIC_WEBSITE_FOOTER.flatMap((group) => group.links.map((link) => link.to)),
     ...extras,
   ]);
-  for (const path of paths) {
-    // The shared preview can reset an idle socket under concurrent browser load.
-    // Retry only the read-only transport reset; keep all HTTP/content checks strict.
-    const response = await request.get(path, { maxRetries: 1 });
-    const body = await response.text();
-    results.push({ path, status: response.status() });
-    expect(response.ok(), path).toBe(true);
-    expect(body, path).not.toContain("This page isn’t available");
-    expect(body, path).toContain("main-content");
-  }
-  await writeFile(`${evidence}/route-results.json`, JSON.stringify(results, null, 2));
-  for (const [name, path, heading] of [
+  // Bound each group separately so route checks cannot consume the screenshot budget.
+  const routes = [...paths];
+  const batchSize = 40;
+  const batches = Math.ceil(routes.length / batchSize);
+  const captures = [
     ["product", "/features/projects", "Projects"],
     ["developer", "/developers/responses", "Responses API"],
     ["help", "/help/files", "File help"],
     ["legal", "/legal/billing", "Billing terms"],
-  ]) {
-    await page.goto(path);
-    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
-    await page.screenshot({ path: `${evidence}/${name}-page.png`, fullPage: true });
+  ] as const;
+  const timeout = 30_000;
+  test.setTimeout(testInfo.timeout + (batches + captures.length) * timeout);
+  for (let start = 0; start < routes.length; start += batchSize) {
+    await test.step(
+      `Check routes starting at ${start + 1}`,
+      async () => {
+        for (const path of routes.slice(start, start + batchSize)) {
+          // The shared preview can reset an idle socket under concurrent browser load.
+          // Retry only the read-only transport reset; keep all HTTP/content checks strict.
+          const response = await request.get(path, { maxRetries: 1 });
+          const body = await response.text();
+          results.push({ path, status: response.status() });
+          expect(response.ok(), path).toBe(true);
+          expect(body, path).not.toContain("This page isn’t available");
+          expect(body, path).toContain("main-content");
+        }
+      },
+      { timeout },
+    );
+  }
+  await writeFile(`${evidence}/route-results.json`, JSON.stringify(results, null, 2));
+  for (const [name, path, heading] of captures) {
+    await test.step(
+      `Verify and capture ${path}`,
+      async () => {
+        await page.goto(path);
+        await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+        await page.screenshot({ path: `${evidence}/${name}-page.png`, fullPage: true });
+      },
+      { timeout },
+    );
   }
 });
 

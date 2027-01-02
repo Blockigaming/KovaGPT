@@ -51,7 +51,7 @@ function fromDto(row: ChatBranchDto): BranchView {
  * branch row (including the original) maps to a real conversation id, so the
  * caller can switch what is actually displayed rather than only flip a flag.
  */
-export function useChatBranches(rootChatId: string | null, temporary = false) {
+export function useChatBranches(rootChatId: string | null, temporary = false, freshRoot = false) {
   const { isSignedIn } = useUser();
   const listFn = useServerFn(listChatBranches);
   const createFn = useServerFn(createChatBranch);
@@ -95,8 +95,15 @@ export function useChatBranches(rootChatId: string | null, temporary = false) {
   }, [isSignedIn, listFn, rootChatId, temporary]);
 
   useEffect(() => {
+    // A newly allocated chat ID has no branch inventory. Creating a branch
+    // still persists normally and a known child enables the regular read.
+    if (freshRoot) {
+      setError(null);
+      setBranches([]);
+      return;
+    }
     void refresh();
-  }, [refresh]);
+  }, [refresh, freshRoot]);
 
   const persistBranch = useCallback(
     async (input: {

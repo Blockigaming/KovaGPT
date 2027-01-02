@@ -217,7 +217,8 @@ function DownloadPage() {
             </span>
           </p>
           <p className="download-native">
-            Already have the desktop app? <a href="kovagpt://open">Open installed native app</a>.
+            Already have the desktop app? <a href="kovagpt://open">Open installed native app</a>.{" "}
+            <Link to="/computer-control">Learn about Computer Control</Link>.
           </p>
         </section>
         <section className="download-faq" aria-labelledby="download-faq-title">

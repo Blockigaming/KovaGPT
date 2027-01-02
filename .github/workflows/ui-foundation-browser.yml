@@ -73,6 +73,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # A timed-out mirror can leave apt finishing on this ephemeral runner.
+          # Bound network stalls and wait for its lock without interrupting dpkg.
+          apt_config=/etc/apt/apt.conf.d/99-kova-playwright
+          trap 'sudo rm -f "$apt_config"' EXIT
+          printf '%s\n' 'DPkg::Lock::Timeout "120";' 'Acquire::http::Timeout "25";' 'Acquire::https::Timeout "25";' | sudo tee "$apt_config" >/dev/null
           bash scripts/ci/install-playwright-browsers.sh "${{ matrix.browser }}"
           node scripts/ci/assert-playwright-native-runtime.mjs "${{ matrix.browser }}"
       - name: Exercise responsive layouts and real keyboard interactions

@@ -2766,68 +2766,76 @@ for (const theme of ["light", "dark"] as const) {
           await expect(image).toHaveCSS("animation-name", "none");
         }
         const statementArt = art.nth(1);
-        const statementLayout = await statementArt.evaluate((node) => ({
-          top: node.getBoundingClientRect().top + window.scrollY,
-          height: (node as HTMLElement).offsetHeight,
-        }));
+        const measureStatement = () =>
+          statementArt.evaluate((node) => {
+            const box = node.getBoundingClientRect();
+            const style = getComputedStyle(node);
+            return {
+              left: box.left + window.scrollX,
+              top: box.top + window.scrollY,
+              width: box.width,
+              height: box.height,
+              src: new URL((node as HTMLImageElement).currentSrc).pathname,
+              position: style.objectPosition,
+              fit: style.objectFit,
+              opacity: style.opacity,
+              clip: style.clipPath,
+              transform: style.transform,
+              animations: node.getAnimations().length,
+            };
+          });
+        const statementLayout = await measureStatement();
+        const expectStaticArt = async () => {
+          const { left, top, width, height, ...paint } = await measureStatement();
+          expect(paint).toEqual({
+            src: "/images/features/ideas-in-motion.avif",
+            position: "50% 50%",
+            fit: "cover",
+            opacity: "1",
+            clip: "none",
+            transform: "none",
+            animations: 0,
+          });
+          const box = { left, top, width, height };
+          for (const key of ["left", "top", "width", "height"] as const) {
+            expect(Math.abs(box[key] - statementLayout[key]), key).toBeLessThan(1);
+          }
+        };
+        await expectStaticArt();
         await page.emulateMedia({ reducedMotion: "no-preference" });
         await expect(introTitle).toHaveCSS("animation-name", "kova-features-editorial-enter");
         await expect(entries.first()).toHaveCSS("transition-property", "background-color");
         const scrollEffects = await page.evaluate(() => CSS.supports("animation-timeline: view()"));
         for (const [index, name] of [
           [0, "kova-features-art-reveal"],
-          [1, "kova-features-statement-reveal"],
+          [1, "none"],
           [2, "kova-features-art-reverse"],
         ] as const) {
           await expect(art.nth(index)).toHaveCSS("animation-name", scrollEffects ? name : "none");
         }
-        if (scrollEffects) {
-          const scrollStatement = async (fraction: number) => {
-            const target = await page.evaluate(
-              ({ top, height, fraction }) => {
-                const target = Math.round(top - window.innerHeight + height * fraction);
-                window.scrollTo({ top: target, behavior: "instant" });
-                return target;
-              },
-              { ...statementLayout, fraction },
-            );
-            // Scroll-linked styles can still reflect the previous frame after scrollTo.
-            // Confirm the document position and the actual animation sample before measuring.
-            await expect
-              .poll(() => page.evaluate((target) => Math.abs(window.scrollY - target), target))
-              .toBeLessThanOrEqual(1);
-            await expect
-              .poll(() =>
-                statementArt.evaluate((node, fraction) => {
-                  const animation = node
-                    .getAnimations()
-                    .find(
-                      (candidate) =>
-                        candidate instanceof CSSAnimation &&
-                        candidate.animationName === "kova-features-statement-reveal",
-                    );
-                  const progress = animation?.effect?.getComputedTiming().progress;
-                  return progress == null ? 1 : Math.abs(progress - fraction);
-                }, fraction),
-              )
-              .toBeLessThan(0.02);
-          };
-          const opacity = () =>
-            statementArt.evaluate((node) => Number(getComputedStyle(node).opacity));
-          await scrollStatement(0.2);
-          await expect.poll(opacity).toBeLessThan(0.85);
-          const earlyOpacity = await opacity();
-          const earlyClip = await statementArt.evaluate((node) => getComputedStyle(node).clipPath);
-          await page.screenshot({ path: folder + "/scroll-reveal-early.png" });
-          await scrollStatement(0.98);
-          await expect.poll(opacity).toBeGreaterThan(0.97);
-          await expect(statementArt).not.toHaveCSS("clip-path", earlyClip);
-          await page.screenshot({ path: folder + "/scroll-reveal-late.png" });
-          await scrollStatement(0.2);
+        // Sample the same entrance, full view and return in every engine.
+        // Only the other illustrations animate. Scrolling the page should
+        // change the viewport coordinates but never the artwork's document box.
+        const scrollStatement = async (fraction: number) => {
+          const target = await page.evaluate(
+            ({ top, height, fraction }) => {
+              const target = Math.round(top - window.innerHeight + height * fraction);
+              window.scrollTo({ top: target, behavior: "instant" });
+              return target;
+            },
+            { top: statementLayout.top, height: statementLayout.height, fraction },
+          );
           await expect
-            .poll(async () => Math.abs((await opacity()) - earlyOpacity))
-            .toBeLessThan(0.03);
-          await expect(statementArt).toHaveCSS("clip-path", earlyClip);
+            .poll(() => page.evaluate((target) => Math.abs(window.scrollY - target), target))
+            .toBeLessThanOrEqual(1);
+          await expectStaticArt();
+        };
+        await scrollStatement(0.2);
+        await page.screenshot({ path: folder + "/scroll-reveal-early.png" });
+        await scrollStatement(0.98);
+        await page.screenshot({ path: folder + "/scroll-reveal-late.png" });
+        await scrollStatement(0.2);
+        if (scrollEffects) {
           await expect(entries.first()).toHaveCSS("animation-name", "kova-features-card-reveal");
           await expect(main.locator(".about-editorial-copy").first()).toHaveCSS(
             "animation-name",
@@ -2863,15 +2871,32 @@ for (const theme of ["light", "dark"] as const) {
         const previous = story.getByRole("button", { name: "Previous chapter", exact: true });
         const next = story.getByRole("button", { name: "Next chapter", exact: true });
         const counter = story.locator("[data-chapter-count]");
+        const chapters = story.locator(".feature-story-tabs");
+        await expect(chapters.getByRole("button")).toHaveCount(4);
+        expect(
+          await chapters.evaluate((rail) =>
+            Array.from(rail.querySelectorAll("button")).every((button) => {
+              const box = button.getBoundingClientRect();
+              const bounds = rail.getBoundingClientRect();
+              return (
+                box.left >= bounds.left - 1 &&
+                box.right <= bounds.right + 1 &&
+                button.scrollWidth <= button.clientWidth + 1
+              );
+            }),
+          ),
+        ).toBe(true);
         await expect(previous).toBeDisabled();
         await expect(counter).toHaveText("1 / 4");
         await activate(next);
         await expect(counter).toHaveText("2 / 4");
         await expect(story.getByRole("heading")).toHaveText("Make the unfamiliar feel clearer.");
+        await expectStaticArt();
         await expect(story.locator(".feature-story-content")).toHaveCSS("animation-name", "none");
         await page.emulateMedia({ reducedMotion: "no-preference" });
         await activate(next);
         await expect(story.getByRole("heading")).toHaveText("Give your ideas somewhere to grow.");
+        await expectStaticArt();
         await expect(story.locator(".feature-story-content")).toHaveCSS(
           "animation-name",
           "kova-feature-chapter-next",
@@ -2912,12 +2937,14 @@ for (const theme of ["light", "dark"] as const) {
           await session.detach();
         }
         await expect(counter).toHaveText("4 / 4");
+        await expectStaticArt();
         await expect(next).toBeDisabled();
         await page.emulateMedia({ reducedMotion: "no-preference" });
         await expect(previous).toBeEnabled();
         await previous.scrollIntoViewIfNeeded();
         await activate(previous);
         await expect(counter).toHaveText("3 / 4");
+        await expectStaticArt();
         await expect(story.locator(".feature-story-content")).toHaveCSS(
           "animation-name",
           "kova-feature-chapter-prev",
@@ -2952,6 +2979,16 @@ for (const theme of ["light", "dark"] as const) {
         await expect(story.getByRole("heading")).toHaveText(
           "Intelligence that moves ideas forward.",
         );
+        await expectStaticArt();
+        for (const chapter of ["Understand", "Create", "Keep going", "Explore"]) {
+          const tab = story
+            .locator(".feature-story-tabs")
+            .getByRole("button", { name: chapter, exact: true });
+          await activate(tab);
+          await expect(tab).toHaveAttribute("aria-pressed", "true");
+          await expect(story.getByRole("heading")).toHaveCount(1);
+          await expectStaticArt();
+        }
         await expect(story.locator(".feature-story-content")).toHaveCSS("animation-name", "none");
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width + 1,

@@ -14,7 +14,8 @@ const panel = source.slice(
 test("Security and login cards share the same card style as the panels below them", () => {
   assert.ok(panel.length > 0);
   assert.doesNotMatch(panel, /rounded-lg border/);
-  assert.equal((panel.match(/rounded-2xl border border-border bg-card\/60 p-5/g) ?? []).length, 2);
+  assert.equal((panel.match(/rounded-2xl border border-border bg-card\/60 p-5/g) ?? []).length, 3);
+  assert.match(panel, /to="\/computer-control"[^>]*>\s*Computer Control\s*<\/Link>/);
 });
 
 test("Security and login names the trusted contacts page the way that page names itself", () => {

@@ -9,6 +9,7 @@ import {
   homeChatFailureMessage,
 } from "../../src/lib/chat-summary-snapshot.mjs";
 import { completedChatReply, extractResponseFollowups } from "../../src/lib/response-followups.mjs";
+import { plan } from "../../desktop/computer-policy.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
@@ -117,6 +118,8 @@ function fixture({
   hostedServiceEnabled = true,
   attachments = null,
   finalizeGate = null,
+  finalizeFails = false,
+  desktopTier = null,
   connectedToolGate = null,
   connectedCancellation = null,
 } = {}) {
@@ -192,7 +195,7 @@ function fixture({
         return denied ? Response.json({ error: "Authentication required" }, { status: 401 }) : auth;
       },
       assertNotBanned: noop,
-      getCallerTier: async () => (connectedModel ? "pro" : "free"),
+      getCallerTier: async () => desktopTier ?? (connectedModel ? "pro" : "free"),
       assertFeatureEnabled: noop,
       enforceQuota: noop,
     },
@@ -246,6 +249,7 @@ function fixture({
       finalizeGeneration: async (input) => {
         if (finalizeGate) await finalizeGate;
         finalizations.push(input);
+        if (finalizeFails) throw new Error("fixture settlement failure");
       },
       hashGuestIp: () => {
         throw Error("Unexpected guest");
@@ -429,6 +433,25 @@ function fixture({
       );
       assert.equal(body.messages, undefined);
       providerSignal = init.signal;
+      if (desktopTier) {
+        const delta = JSON.stringify([{ open: "calculator" }]);
+        const frames = [
+          { type: "response.output_text.delta", delta },
+          {
+            type: "response.completed",
+            response: {
+              status: "completed",
+              usage: { input_tokens: 4, output_tokens: 2 },
+            },
+          },
+        ];
+        return new Response(
+          frames.map((frame) => "data: " + JSON.stringify(frame) + "\n\n").join(""),
+          {
+            headers: { "Content-Type": "text/event-stream" },
+          },
+        );
+      }
       if (mode === "provider-error")
         return Response.json({ error: "private upstream detail" }, { status: 429 });
       if (mode === "headers-timeout") return new Promise(() => {});
@@ -796,6 +819,32 @@ test("application route → actual repaired adapter → incremental client compl
   assert.doesNotMatch(JSON.stringify(f.logs), /fixture-key-only/);
 });
 
+for (const desktopTier of ["free", "plus", "pro"]) {
+  for (const finalizeFails of desktopTier === "free" ? [false] : [false, true]) {
+    test(`desktop ${desktopTier} requires a paid plan and confirmed usage (settlement fails: ${finalizeFails})`, async () => {
+      const f = fixture({ desktopTier, finalizeFails });
+      const result = plan(
+        (url, init) => f.post(new Request(url, init)),
+        "Open Calculator",
+        "win32",
+        null,
+        new AbortController().signal,
+      );
+      if (desktopTier === "free") {
+        await assert.rejects(result, /403/);
+        assert.deepEqual(f.calls, ["session"]);
+        return;
+      }
+      if (finalizeFails) await assert.rejects(result, /Failed/);
+      else assert.deepEqual(await result, [{ kind: "open", arg: "calculator" }]);
+      assert.equal(f.acquisitions.length, 1);
+      assert.equal(f.acquisitions[0].plan, desktopTier);
+      assert.equal(f.finalizations.length, 1);
+      assert.equal(f.calls.filter((call) => call === "provider").length, 1);
+    });
+  }
+}
+
 test("chat completion waits for the previous generation reservation to settle", async () => {
   let release;
   const finalizeGate = new Promise((resolve) => {
@@ -995,6 +1044,9 @@ function composer(f) {
     setConversations: (updater) => {
       items = typeof updater === "function" ? updater(items) : updater;
     },
+    setFreshRoot: (id) => {
+      context.freshRoot = id;
+    },
     setActiveId: (id) => {
       context.activeIdRef.current = id;
     },
@@ -1100,6 +1152,8 @@ test("actual composer callback → route → adapter → visible completion clea
     ui = composer(f);
   const sending = ui.send();
   await waitForPartialOutput(ui);
+  assert.ok(ui.context.freshRoot);
+  assert.equal(ui.context.freshRoot, ui.context.activeIdRef.current);
   assert.equal(ui.streaming, true);
   assert.equal(ui.items[0].messages[1].content, "Visible ");
   f.finish();

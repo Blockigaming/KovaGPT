@@ -24,6 +24,7 @@ import { Route as BrainRouteImport } from './routes/brain'
 import { Route as ChangelogRouteImport } from './routes/changelog'
 import { Route as ChatgptAlternativeRouteImport } from './routes/chatgpt-alternative'
 import { Route as CodeHelperRouteImport } from './routes/code-helper'
+import { Route as ComputerControlRouteImport } from './routes/computer-control'
 import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as ContactSupportRouteImport } from './routes/contact-support'
 import { Route as ContextPacksRouteImport } from './routes/context-packs'
@@ -318,6 +319,11 @@ const ChatgptAlternativeRoute = ChatgptAlternativeRouteImport.update({
 const CodeHelperRoute = CodeHelperRouteImport.update({
   id: '/code-helper',
   path: '/code-helper',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComputerControlRoute = ComputerControlRouteImport.update({
+  id: '/computer-control',
+  path: '/computer-control',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConnectRoute = ConnectRouteImport.update({
@@ -1476,6 +1482,7 @@ export interface FileRoutesByFullPath {
   '/changelog': typeof ChangelogRoute
   '/chatgpt-alternative': typeof ChatgptAlternativeRoute
   '/code-helper': typeof CodeHelperRoute
+  '/computer-control': typeof ComputerControlRoute
   '/connect': typeof ConnectRoute
   '/contact-support': typeof ContactSupportRoute
   '/context-packs': typeof ContextPacksRoute
@@ -1713,6 +1720,7 @@ export interface FileRoutesByTo {
   '/changelog': typeof ChangelogRoute
   '/chatgpt-alternative': typeof ChatgptAlternativeRoute
   '/code-helper': typeof CodeHelperRoute
+  '/computer-control': typeof ComputerControlRoute
   '/connect': typeof ConnectRoute
   '/contact-support': typeof ContactSupportRoute
   '/context-packs': typeof ContextPacksRoute
@@ -1951,6 +1959,7 @@ export interface FileRoutesById {
   '/changelog': typeof ChangelogRoute
   '/chatgpt-alternative': typeof ChatgptAlternativeRoute
   '/code-helper': typeof CodeHelperRoute
+  '/computer-control': typeof ComputerControlRoute
   '/connect': typeof ConnectRoute
   '/contact-support': typeof ContactSupportRoute
   '/context-packs': typeof ContextPacksRoute
@@ -2190,6 +2199,7 @@ export interface FileRouteTypes {
     | '/changelog'
     | '/chatgpt-alternative'
     | '/code-helper'
+    | '/computer-control'
     | '/connect'
     | '/contact-support'
     | '/context-packs'
@@ -2427,6 +2437,7 @@ export interface FileRouteTypes {
     | '/changelog'
     | '/chatgpt-alternative'
     | '/code-helper'
+    | '/computer-control'
     | '/connect'
     | '/contact-support'
     | '/context-packs'
@@ -2664,6 +2675,7 @@ export interface FileRouteTypes {
     | '/changelog'
     | '/chatgpt-alternative'
     | '/code-helper'
+    | '/computer-control'
     | '/connect'
     | '/contact-support'
     | '/context-packs'
@@ -2902,6 +2914,7 @@ export interface RootRouteChildren {
   ChangelogRoute: typeof ChangelogRoute
   ChatgptAlternativeRoute: typeof ChatgptAlternativeRoute
   CodeHelperRoute: typeof CodeHelperRoute
+  ComputerControlRoute: typeof ComputerControlRoute
   ConnectRoute: typeof ConnectRoute
   ContactSupportRoute: typeof ContactSupportRoute
   ContextPacksRoute: typeof ContextPacksRoute
@@ -3217,6 +3230,13 @@ declare module '@tanstack/react-router' {
       path: '/code-helper'
       fullPath: '/code-helper'
       preLoaderRoute: typeof CodeHelperRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/computer-control': {
+      id: '/computer-control'
+      path: '/computer-control'
+      fullPath: '/computer-control'
+      preLoaderRoute: typeof ComputerControlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/connect': {
@@ -4898,6 +4918,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChangelogRoute: ChangelogRoute,
   ChatgptAlternativeRoute: ChatgptAlternativeRoute,
   CodeHelperRoute: CodeHelperRoute,
+  ComputerControlRoute: ComputerControlRoute,
   ConnectRoute: ConnectRoute,
   ContactSupportRoute: ContactSupportRoute,
   ContextPacksRoute: ContextPacksRoute,
