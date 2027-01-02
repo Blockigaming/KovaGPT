@@ -198,7 +198,17 @@ async function runCase(driver, state, profile, tier, resume, { theme, percent })
       location.pathname !== "/login" &&
       document.body?.innerText.includes(answer),
     { answer, origin: fixtureOrigin },
-  );
+  ).catch(async (error) => {
+    if (driver.fatalSession) throw error;
+    const audit = await driver.evaluate(currentAudit).catch(() => null);
+    const phase = resume ? "resume" : "direct";
+    const detail = JSON.stringify({
+      events: audit?.events,
+      requests: audit?.requests.length,
+      documents: audit?.documents.length,
+    });
+    throw new Error(`${tier} ${phase} ${detail}: ${error.message}`, { cause: error });
+  });
   const before = await driver.evaluate(currentAudit);
   assert.equal(before.requests.length, 1);
   assert.ok(before.tiers.length && before.tiers.every((t) => t === tier));

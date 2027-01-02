@@ -270,13 +270,12 @@ export async function createSafariDriver(requested, request) {
         tap.map((step) => step.type),
         ["pointerDown", "pause", "pointerUp"],
       );
-      const sendFinger = (actions) => call("/actions", { actions: [{ ...finger, actions }] });
-      await sendFinger([move]);
-      // Keep WebDriver in the native input loop through the delayed iOS
-      // compatibility click before issuing any script commands.
-      // A held touch can become a long press on a loaded simulator. For
-      // checked controls send consecutive down/up ticks, then wait after release.
-      await sendFinger(deferRelease ? [tap[0], tap[2], { type: "pause", duration: 350 }] : tap);
+      // Keep the measured move and the complete 90 ms press in one command.
+      // Adjacent down/up ticks can lose the click on iOS. Give WebKit a
+      // separate settling interval after release before reading receipts.
+      const actions = [move, ...tap];
+      if (deferRelease) actions.push({ type: "pause", duration: 350 });
+      await call("/actions", { actions: [{ ...finger, actions }] });
     } finally {
       if (simulator && !deferRelease && !fatalSession) await call("/actions", null);
     }
