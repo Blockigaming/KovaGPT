@@ -3,8 +3,8 @@
 // OAuth token (see google-oauth.server.ts).
 //
 // Read tools execute immediately. Supported writes (save a Gmail draft, send a Gmail
-// message, and create a calendar event) are gated behind an explicit user confirmation card;
-// the chat loop persists the args to `pending_tool_actions` and streams
+// message, create a calendar event, create or append to a Doc) require a confirmation card.
+// The chat loop persists the args to `pending_tool_actions` and streams
 // a `tool_confirm` SSE event to the browser, and the actual execution
 // happens later via /api/chat/confirm.
 
@@ -14,7 +14,6 @@ import { connectorWriteAllowed, type WritableConnector } from "@/lib/connector-w
 import {
   getValidGoogleAccessToken,
   canUsePaidGoogleConnector,
-  GOOGLE_DOCS_MIME_TYPE,
   getGoogleConnection,
   getGoogleConnectionHealth,
   getGoogleAccountsHealth,
@@ -25,9 +24,17 @@ import {
 import {
   encodeMimeTextBody,
   foldEmailAddressHeader,
+  validateCalendarReceipt,
   validateSupportedGoogleWrite,
 } from "@/lib/google-write-validation.server.mjs";
 import { hasGoogleCapability, googleToolCapability } from "@/lib/google-account-policy.mjs";
+import {
+  searchDriveFiles,
+  readDriveFile,
+  prepareDocsAppend,
+  appendDocsText,
+  createBlankDoc,
+} from "@/lib/google-drive.server";
 import { safeConnectorError } from "@/lib/connectors.server";
 import { countLabel, searchSummary } from "@/lib/activity-summary.mjs";
 import { LockdownPolicyError, assertLockdownAllows } from "@/lib/lockdown-policy.mjs";
@@ -57,6 +64,13 @@ export const TOOL_ACTIVITY: Record<string, ActivityLabel> = {
     running: "Checking your calendar…",
     done: "Checked calendar",
   },
+  drive_docs_search: { running: "Searching Google Docs…", done: "Searched Google Docs" },
+  drive_docs_read: { running: "Reading Google Doc…", done: "Read Google Doc" },
+  drive_docs_create: {
+    running: "Preparing a blank Google Doc for review…",
+    done: "Document ready for review",
+  },
+  drive_docs_append: { running: "Preparing text for review…", done: "Text ready for review" },
   drive_search: { running: "Searching Google Drive…", done: "Searched Drive" },
   drive_read_file: { running: "Reading file…", done: "Read file" },
   gmail_create_draft: { running: "Drafting email…", done: "Drafted email" },
@@ -74,6 +88,8 @@ export const WRITE_TOOL_NAMES = new Set<string>([
   "gmail_create_draft",
   "gmail_send",
   "calendar_create_event",
+  "drive_docs_append",
+  "drive_docs_create",
 ]);
 
 export const READ_ONLY_TOOLS: ToolDef[] = [
@@ -139,6 +155,35 @@ export const READ_ONLY_TOOLS: ToolDef[] = [
             description: "Max events to return (1-25). Default 10.",
           },
         },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "drive_docs_search",
+      description:
+        "Find Google Docs by title in the selected Google Drive. Use an empty query to list recent documents.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: { type: "string", description: "Document title or prefix." },
+          max_results: { type: "integer", minimum: 1, maximum: 25 },
+        },
+        required: ["query"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "drive_docs_read",
+      description:
+        "Read a Google Doc as plain text by its document link or ID from drive_docs_search. Disclose any truncation.",
+      parameters: {
+        type: "object",
+        properties: { id: { type: "string", description: "Document ID or Google Docs link." } },
+        required: ["id"],
       },
     },
   },
@@ -251,6 +296,10 @@ export const WRITE_TOOLS: ToolDef[] = [
         type: "object",
         properties: {
           summary: { type: "string", description: "Event title." },
+          private_event: {
+            type: "boolean",
+            description: "Set true when the user explicitly asks for private visibility.",
+          },
           description: {
             type: "string",
             description: "Optional event description.",
@@ -283,15 +332,60 @@ export const WRITE_TOOLS: ToolDef[] = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "drive_docs_append",
+      description:
+        "Only when the user explicitly asks to append text to one Google Doc. Requires an editable single-tab Doc already authorized for this app. The user must review and confirm. Never replace existing text.",
+      parameters: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "Google Doc ID or link." },
+          text: {
+            type: "string",
+            maxLength: 8000,
+            description: "Exact text to append, including any leading newline.",
+          },
+        },
+        required: ["id", "text"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "drive_docs_create",
+      description:
+        "Only when the user explicitly asks to create a blank Google Doc and gives its title. Requires confirmation. Saves it in My Drive. No content, sharing or other changes.",
+      parameters: {
+        type: "object",
+        properties: {
+          title: {
+            type: "string",
+            minLength: 1,
+            maxLength: 200,
+            description: "Exact title provided by the user.",
+          },
+        },
+        required: ["title"],
+        additionalProperties: false,
+      },
+    },
+  },
 ];
 
 const SUPPORTED_WRITE_TOOLS = new Set([
   "gmail_create_draft",
   "gmail_send",
   "calendar_create_event",
+  "drive_docs_append",
+  "drive_docs_create",
 ]);
+const isDocsWrite = (tool: string) => tool === "drive_docs_create" || tool === "drive_docs_append";
 const googleWriteConnector = (name: string): WritableConnector =>
-  name.startsWith("gmail_") ? "gmail" : "google-calendar";
+  name.startsWith("gmail_") ? "gmail" : isDocsWrite(name) ? "google-drive" : "google-calendar";
 export const ALL_TOOLS: ToolDef[] = [
   ...READ_ONLY_TOOLS,
   ...WRITE_TOOLS.filter((tool) => SUPPORTED_WRITE_TOOLS.has(tool.function.name)),
@@ -302,7 +396,7 @@ export async function getAvailableGoogleTools(
   binding?: GoogleAccountBinding,
 ): Promise<ToolDef[]> {
   await assertLockdownAllows(admin(), userId, "connector_read");
-  // Fail closed for Gmail when billing is unreachable, but avoid disabling
+  // Fail closed for Gmail and Docs when billing is unreachable, but avoid disabling
   // the separately entitled free Calendar/Drive tools.
   let paid = false;
   try {
@@ -316,7 +410,8 @@ export async function getAvailableGoogleTools(
   if (health.id) {
     const accountId = health.id;
     await Promise.all(
-      (["gmail", "google-calendar"] as const).map(async (connector) => {
+      (["gmail", "google-calendar", "google-drive"] as const).map(async (connector) => {
+        if (connector === "google-drive" && (!paid || !health.has.driveWrite)) return;
         // Write policy availability must not hide independently authorized read tools.
         const allowed = await connectorWriteAllowed(userId, connector, accountId).catch(
           () => false,
@@ -328,6 +423,7 @@ export async function getAvailableGoogleTools(
   return ALL_TOOLS.filter(
     (tool) =>
       (paid || !tool.function.name.startsWith("gmail_")) &&
+      (paid || !tool.function.name.startsWith("drive_docs_")) &&
       (!WRITE_TOOL_NAMES.has(tool.function.name) ||
         writeAccess.has(googleWriteConnector(tool.function.name))) &&
       hasGoogleCapability(health.scopes, googleToolCapability(tool.function.name)),
@@ -348,7 +444,9 @@ export async function getGoogleToolContext(
       } catch {
         paid = false;
       }
-      const requested = options.connectorIds.filter((id) => paid || id !== "gmail");
+      const requested = options.connectorIds.filter(
+        (id) => paid || (id !== "gmail" && id !== "google-docs"),
+      );
       if (!requested.length) return { binding: null, tools: [] as ToolDef[] };
       const health = await getGoogleAccountsHealth(userId);
       const accounts = health.accounts.filter(
@@ -360,7 +458,7 @@ export async function getGoogleToolContext(
               ? account.has.gmail || account.has.gmailWrite
               : id === "google-calendar"
                 ? account.has.calendar || account.has.calendarWrite
-                : id === "google-drive" && account.has.drive,
+                : (id === "google-drive" || id === "google-docs") && account.has.drive,
           ),
       );
       const eligible = accounts.map((account) => ({ ...account, id: account.id! }));
@@ -396,7 +494,6 @@ export async function getGoogleToolContext(
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1";
 const CAL = "https://www.googleapis.com/calendar/v3";
-const DRIVE = "https://www.googleapis.com/drive/v3";
 const GOOGLE_WRITE_TIMEOUT_MS = 25_000;
 const STALE_PROCESSING_MS = GOOGLE_WRITE_TIMEOUT_MS + 10_000;
 
@@ -462,12 +559,31 @@ function fenceUntrusted(kind: string, text: string): string {
   return `<<<UNTRUSTED_${tag}>>>\n${safe}\n<<<END_UNTRUSTED_${tag}>>>`;
 }
 
+// /api/chat caps each serialized tool result at 24,000 UTF-16 code units.
+// Reserve space for escaped metadata, the warning and both untrusted-data fences.
+const CHAT_RESULT_LIMIT = 24_000;
+function fitDrivePreview(text: string, emptyPreview: object) {
+  let remaining = CHAT_RESULT_LIMIT - JSON.stringify(emptyPreview).length;
+  if (remaining < 0) throw new Error("google_file_metadata_too_large");
+  if (JSON.stringify(text).length - 2 <= remaining) return text;
+  let end = 0;
+  for (const point of text) {
+    // Count JSON escapes without the surrounding quotes. Iterating code points
+    // keeps both halves of a surrogate pair together at the cutoff.
+    remaining -= JSON.stringify(point).length - 2;
+    if (remaining < 0) break;
+    end += point.length;
+  }
+  return text.slice(0, end);
+}
+
 /** Run one READ-ONLY Google tool. Write tools are intercepted by the caller. */
 export async function runGoogleTool(
   userId: string,
   name: string,
   args: Record<string, unknown>,
   binding?: GoogleAccountBinding,
+  options?: { excludeDocs?: boolean },
 ): Promise<unknown> {
   try {
     await assertLockdownAllows(admin(), userId, "connector_read");
@@ -496,6 +612,25 @@ export async function runGoogleTool(
         "Write tools require the confirmation card flow; runGoogleTool should not have been called.",
     };
   }
+  const docsOnly = name === "drive_docs_search" || name === "drive_docs_read";
+  // An explicit exclusion applies even through generic Drive tools. A bare
+  // Drive ID requires a metadata lookup before we know whether it is a Doc.
+  const excluded = {
+    error: "docs_excluded",
+    message: "Google Docs was excluded from this request.",
+  };
+  if (
+    options?.excludeDocs &&
+    (docsOnly ||
+      (name === "drive_read_file" &&
+        typeof args.id === "string" &&
+        /^https:\/\/docs\.google\.com\/document\//iu.test(args.id.trim())))
+  )
+    return excluded;
+  const docsAllowed =
+    name.startsWith("drive_") && !options?.excludeDocs && (await canUsePaidGoogleConnector(userId));
+  if (docsOnly && !docsAllowed)
+    return { error: "docs_plan_required", message: "Google Docs requires Kova Plus or Pro." };
   let token: string;
   try {
     token = await getValidGoogleAccessToken(userId, {
@@ -546,19 +681,24 @@ export async function runGoogleTool(
         });
         return { messages: [], note: "No matching messages." };
       }
-      const details = await Promise.all(
+      const messages = await Promise.all(
         list.messages.slice(0, max).map(async (m) => {
+          if (typeof m.id !== "string" || !m.id) throw new Error("Invalid Gmail message ID");
           const r = await fetch(
-            `${GMAIL}/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`,
+            `${GMAIL}/users/me/messages/${encodeURIComponent(m.id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`,
             { headers: H },
           );
-          if (!r.ok) return null;
+          if (!r.ok) {
+            await r.body?.cancel().catch(() => {});
+            throw new Error(`Gmail message metadata unavailable (${r.status})`);
+          }
           const j = (await r.json()) as {
             id: string;
             threadId: string;
             snippet?: string;
             payload?: { headers?: Array<{ name: string; value: string }> };
           };
+          if (j.id !== m.id) throw new Error("Gmail message metadata mismatch");
           return {
             id: j.id,
             threadId: j.threadId,
@@ -572,7 +712,6 @@ export async function runGoogleTool(
           };
         }),
       );
-      const messages = details.filter(Boolean);
       void logAudit({
         userId,
         provider: "gmail",
@@ -661,98 +800,75 @@ export async function runGoogleTool(
       return { _warning: UNTRUSTED_WARNING, events };
     }
 
-    if (name === "drive_search") {
+    if (name === "drive_search" || name === "drive_docs_search") {
       const q = String(args.query ?? "").slice(0, 200);
-      const max = Math.min(25, Math.max(1, Number(args.max_results ?? 10)));
-      const docsAllowed = await canUsePaidGoogleConnector(userId);
-      const driveQ = q
-        ? `name contains '${q.replace(/'/g, "\\'")}' and trashed=false`
-        : "trashed=false";
-      const visibleDriveQuery = docsAllowed
-        ? driveQ
-        : `${driveQ} and mimeType != '${GOOGLE_DOCS_MIME_TYPE}'`;
-      const url = `${DRIVE}/files?pageSize=${max}&fields=files(id,name,mimeType,modifiedTime,webViewLink,size,owners(displayName))&q=${encodeURIComponent(visibleDriveQuery)}&orderBy=modifiedTime desc`;
-      const r = await fetch(url, { headers: H });
-      if (!r.ok) throw new Error(`drive list ${r.status}`);
-      const j = (await r.json()) as {
-        files?: Array<{
-          id: string;
-          name: string;
-          mimeType: string;
-          modifiedTime: string;
-          webViewLink: string;
-          size?: string;
-          owners?: Array<{ displayName?: string }>;
-        }>;
-      };
-      const files = (j.files ?? []).map((f) => ({
-        id: f.id,
-        name: fenceUntrusted("file_name", f.name),
-        mime_type: f.mimeType,
-        modified: f.modifiedTime,
-        link: f.webViewLink,
-        size: f.size,
-        owner: f.owners?.[0]?.displayName,
-      }));
+      const results = await searchDriveFiles(token, q, Number(args.max_results ?? 10), {
+        docsAllowed,
+        docsOnly,
+        includeOwner: true,
+      });
+      const files = [];
+      let remaining =
+        CHAT_RESULT_LIMIT -
+        JSON.stringify({
+          _warning: UNTRUSTED_WARNING,
+          files: [],
+          truncated: false,
+        }).length;
+      for (const f of results) {
+        const item = {
+          id: f.id,
+          name: fenceUntrusted("file_name", f.name),
+          mime_type: f.mimeType,
+          modified: f.modifiedTime,
+          link: f.webViewLink,
+          size: f.size,
+          owner: f.owners?.[0]?.displayName,
+        };
+        remaining -= JSON.stringify(item).length + (files.length ? 1 : 0);
+        if (remaining < 0) break;
+        files.push(item);
+      }
       void logAudit({
         userId,
         provider: "drive",
         action: "search",
-        summary: searchSummary("Drive", q, files.length, "file"),
+        summary: searchSummary(docsOnly ? "Google Docs" : "Drive", q, files.length, "file"),
       });
-      return { _warning: UNTRUSTED_WARNING, files };
+      return { _warning: UNTRUSTED_WARNING, files, truncated: files.length < results.length };
     }
 
-    if (name === "drive_read_file") {
-      const id = String(args.id ?? "");
-      if (!id) return { error: "missing_id" };
-      const metaRes = await fetch(`${DRIVE}/files/${id}?fields=id,name,mimeType,webViewLink`, {
-        headers: H,
+    if (name === "drive_read_file" || name === "drive_docs_read") {
+      const file = await readDriveFile(token, args.id, CHAT_RESULT_LIMIT, {
+        docsAllowed,
+        docsOnly,
       });
-      if (!metaRes.ok) throw new Error(`drive meta ${metaRes.status}`);
-      const meta = (await metaRes.json()) as {
-        id: string;
-        name: string;
-        mimeType: string;
-        webViewLink: string;
+      if ("error" in file) {
+        if (file.error !== "docs_plan_required") return file;
+        return options?.excludeDocs
+          ? excluded
+          : { error: "Google Docs requires Kova Plus or Pro." };
+      }
+      const preview = {
+        _warning: UNTRUSTED_WARNING,
+        id: file.id,
+        name: fenceUntrusted("file_name", file.name),
+        mime_type: file.mimeType,
+        link: file.link,
+        truncated: file.truncated,
+        content: fenceUntrusted("file_content", ""),
       };
-      let content = "";
-      const mt = meta.mimeType ?? "";
-      if (mt === GOOGLE_DOCS_MIME_TYPE && !(await canUsePaidGoogleConnector(userId))) {
-        return { error: "Google Docs requires Kova Plus or Pro." };
-      }
-      if (mt.startsWith("application/vnd.google-apps.")) {
-        const exportMime = mt.includes("spreadsheet")
-          ? "text/csv"
-          : mt.includes("presentation")
-            ? "text/plain"
-            : "text/plain";
-        const r = await fetch(
-          `${DRIVE}/files/${id}/export?mimeType=${encodeURIComponent(exportMime)}`,
-          { headers: H },
-        );
-        if (r.ok) content = (await r.text()).slice(0, 40000);
-      } else if (mt.startsWith("text/") || mt === "application/json") {
-        const r = await fetch(`${DRIVE}/files/${id}?alt=media`, { headers: H });
-        if (r.ok) content = (await r.text()).slice(0, 40000);
-      } else {
-        content = `(Binary file: ${mt}. Cannot preview inline; open ${meta.webViewLink} to view.)`;
-      }
+      const excerpt = fitDrivePreview(file.content, preview);
+      preview.content = fenceUntrusted("file_content", excerpt);
+      preview.truncated ||= excerpt.length < file.content.length;
       void logAudit({
         userId,
         provider: "drive",
         action: "read",
-        resourceId: id,
-        summary: `Read Drive file: ${meta.name}`,
+        resourceId: file.id,
+        summary: `Read Drive file: ${file.name}`,
       });
-      return {
-        _warning: UNTRUSTED_WARNING,
-        id: meta.id,
-        name: fenceUntrusted("file_name", meta.name),
-        mime_type: meta.mimeType,
-        link: meta.webViewLink,
-        content: fenceUntrusted("file_content", content),
-      };
+      return preview;
     }
 
     return { error: "unknown_tool", name };
@@ -843,11 +959,27 @@ export function summarizeWriteTool(
       },
     };
   }
+  if (tool === "drive_docs_create") {
+    return {
+      summary: "Create a blank Google Doc in My Drive.",
+      preview: { document_title: args.title },
+    };
+  }
+  if (tool === "drive_docs_append") {
+    return {
+      summary: "Append the following text to the end of this Google Doc.",
+      preview: {
+        document_id: args.id,
+        document_title: args.title,
+        body_preview: args.text,
+      },
+    };
+  }
   if (tool === "calendar_create_event") {
     const title = truncate(args.summary, 100);
     const when = truncate(args.start, 40);
     return {
-      summary: `Create calendar event "${title || "(untitled)"}" starting ${when || "(no time)"}`,
+      summary: `Create ${args.private_event === true ? "private " : ""}calendar event "${title || "(untitled)"}" starting ${when || "(no time)"}`,
       preview: {
         summary: title,
         start: args.start,
@@ -873,6 +1005,8 @@ export async function stagePendingAction(
   await assertLockdownAllows(admin(), userId, "connector_write");
   if (tool.startsWith("gmail_") && (await resolveEffectiveBillingTier(admin(), userId)) === "free")
     throw new Error("Gmail requires Kova Plus or Pro.");
+  if (isDocsWrite(tool) && !(await canUsePaidGoogleConnector(userId)))
+    throw new Error("Google Docs requires Kova Plus or Pro.");
   const validated = validateSupportedWrite(tool, args);
   const connection = await getGoogleConnection(userId, binding?.connectionId);
   const stagedGoogleSub =
@@ -887,7 +1021,29 @@ export async function stagePendingAction(
   }
   if (!(await connectorWriteAllowed(userId, googleWriteConnector(tool), connection.id)))
     throw new Error("Enable write access for this Google account in Connections.");
-  const summarized = summarizeWriteTool(tool, validated);
+  if (
+    isDocsWrite(tool) &&
+    (!connection.grant_id ||
+      !connection.email ||
+      connection.email.length > 320 ||
+      connection.reauthorization_required)
+  )
+    throw new Error("Reconnect Google before preparing this action.");
+  let document;
+  if (tool === "drive_docs_append") {
+    await assertLockdownAllows(admin(), userId, "connector_read");
+    const token = await getValidGoogleAccessToken(userId, {
+      connectionId: connection.id,
+      grantId: connection.grant_id,
+      expectedGoogleSub: stagedGoogleSub,
+      capability: "drive.write",
+    });
+    document = await prepareDocsAppend(token, String(validated.id), connection.scopes);
+  }
+  const summarized = summarizeWriteTool(
+    tool,
+    document ? { ...validated, title: document.title } : validated,
+  );
   const summary = `${summarized.summary} · Google account: ${connection.email ?? "Selected account"}`;
   const preview = {
     ...summarized.preview,
@@ -898,6 +1054,7 @@ export async function stagePendingAction(
     staged_google_sub: stagedGoogleSub,
     staged_connection_id: connection.id,
     staged_grant_id: connection.grant_id,
+    ...(document && { staged_document_revision: document.revisionId }),
   };
   const { data, error } = await admin()
     .from("pending_tool_actions" as never)
@@ -994,6 +1151,8 @@ export async function executePendingAction(
     };
   }
   if (pendingRow.status === "cancelled") return { ok: false, error: "Action was cancelled." };
+  if (isDocsWrite(pendingRow.tool) && !(await canUsePaidGoogleConnector(userId)))
+    return { ok: false, error: "Google Docs requires Kova Plus or Pro." };
   if (pendingRow.tool.startsWith("gmail_")) {
     try {
       if ((await resolveEffectiveBillingTier(db, userId)) === "free")
@@ -1073,6 +1232,7 @@ export async function executePendingAction(
   const claimedTool = typeof claimedAction.tool === "string" ? claimedAction.tool : "";
   let a: WriteArgs;
   try {
+    if (claimedTool !== pendingRow.tool) throw new Error("action_changed");
     a = validateSupportedWrite(claimedTool, claimedAction.args as WriteArgs);
   } catch {
     const { data: invalidated, error: invalidationError } = await (
@@ -1101,6 +1261,7 @@ export async function executePendingAction(
     staged_google_sub?: unknown;
     staged_connection_id?: unknown;
     staged_grant_id?: unknown;
+    staged_document_revision?: unknown;
   } | null;
   const stagedGoogleSub =
     claimResult && typeof claimResult.staged_google_sub === "string"
@@ -1110,12 +1271,22 @@ export async function executePendingAction(
     typeof claimResult?.staged_connection_id === "string" ? claimResult.staged_connection_id : "";
   const stagedGrantId =
     typeof claimResult?.staged_grant_id === "string" ? claimResult.staged_grant_id : "";
+  const documentRevision =
+    typeof claimResult?.staged_document_revision === "string"
+      ? claimResult.staged_document_revision
+      : "";
   const stagedBinding = {
     staged_google_sub: stagedGoogleSub,
     staged_connection_id: stagedConnectionId,
+    ...(documentRevision && { staged_document_revision: documentRevision }),
     staged_grant_id: stagedGrantId,
   };
-  if (!stagedGoogleSub || !stagedConnectionId || !stagedGrantId) {
+  if (
+    !stagedGoogleSub ||
+    !stagedConnectionId ||
+    !stagedGrantId ||
+    (claimedTool === "drive_docs_append" && !documentRevision)
+  ) {
     await (db as unknown as SupabaseQueryLike)
       .from("pending_tool_actions")
       .update({ status: "cancelled", result: { error: "missing_staged_google_identity" } })
@@ -1219,10 +1390,32 @@ export async function executePendingAction(
         action: sending ? "send" : "draft",
         summary: sending ? `Sent email to ${to}: ${subject}` : `Drafted email to ${to}: ${subject}`,
       });
+    } else if (claimedTool === "drive_docs_create") {
+      const id = await createBlankDoc(token, String(a.title));
+      resultText = `Created a blank Google Doc. https://docs.google.com/document/d/${id}/edit`;
+      await logAudit({
+        userId,
+        provider: "drive",
+        action: "create",
+        resourceId: id,
+        summary: "Created a blank Google Doc.",
+      });
+    } else if (claimedTool === "drive_docs_append") {
+      const id = String(a.id);
+      await appendDocsText(token, id, String(a.text), documentRevision);
+      resultText = "Text appended to the Google Doc.";
+      await logAudit({
+        userId,
+        provider: "drive",
+        action: "append",
+        resourceId: id,
+        summary: "Appended text to a Google Doc.",
+      });
     } else if (claimedTool === "calendar_create_event") {
       const timezone = a.timezone ? String(a.timezone) : undefined;
       const eventBody: Record<string, unknown> = {
         summary: String(a.summary),
+        ...(a.private_event === true ? { visibility: "private" } : {}),
         description: a.description ? String(a.description) : undefined,
         location: a.location ? String(a.location) : undefined,
         start: { dateTime: String(a.start), timeZone: timezone },
@@ -1238,10 +1431,7 @@ export async function executePendingAction(
         signal: AbortSignal.timeout(GOOGLE_WRITE_TIMEOUT_MS),
       });
       if (!response.ok) throw new Error("calendar_create_failed");
-      const created = (await response.json().catch(() => ({}))) as {
-        id?: string;
-        htmlLink?: string;
-      };
+      const created = validateCalendarReceipt(await response.json(), a.private_event === true);
       resultText = `Event created${created.htmlLink ? ` - [open in Google Calendar](${created.htmlLink})` : "."}`;
       await logAudit({
         userId,

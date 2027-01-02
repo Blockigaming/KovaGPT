@@ -1,7 +1,11 @@
+import { googleDriveFileId } from "./google-account-policy.mjs";
+
 const SUPPORTED_WRITE_TOOLS = new Set([
   "gmail_create_draft",
   "gmail_send",
   "calendar_create_event",
+  "drive_docs_append",
+  "drive_docs_create",
 ]);
 const HEADER_BREAK = /[\r\n]/;
 const EMAIL =
@@ -194,6 +198,7 @@ function validateCalendarEvent(args) {
     ...(location === undefined ? {} : { location }),
     start: start.toISOString(),
     end: end.toISOString(),
+    ...(args.private_event === true ? { private_event: true } : {}),
     ...(attendees.length ? { attendees } : {}),
     ...(eventTimezone ? { timezone: eventTimezone } : {}),
   };
@@ -245,7 +250,47 @@ export function validateSupportedGoogleWrite(tool, input) {
     throw new GoogleWriteValidationError("This Google action is not supported.");
   }
   const args = requireRecord(input);
+  if (tool === "drive_docs_create") {
+    const title = requiredString(args, "title", "Document title", 200, {
+      trim: true,
+      header: true,
+    });
+    if (
+      Object.keys(args).some((key) => key !== "title") ||
+      /[\p{Cc}\p{Cs}\u2028-\u202E\u2066-\u2069]/u.test(title)
+    )
+      throw new GoogleWriteValidationError(
+        "Provide only a single-line title for a blank Google Doc.",
+      );
+    return { title };
+  }
+  if (tool === "drive_docs_append") {
+    const id = googleDriveFileId(args.id);
+    if (!id) throw new GoogleWriteValidationError("A valid Google Doc ID or link is required.");
+    const text = requiredString(args, "text", "Document text", 8000).replace(/\r\n?/gu, "\n");
+    // Docs strips unsupported control and private-use characters. Never approve
+    // different text than the provider will receive or hide content with bidi controls.
+    if (
+      /[\p{Cs}\uE000-\uF8FF\u202A-\u202E\u2066-\u2069]/u.test(text) ||
+      [...text].some((c) => c < " " && c !== "\t" && c !== "\n")
+    )
+      throw new GoogleWriteValidationError("The document text contains unsupported characters.");
+    return { id, text };
+  }
   return tool === "calendar_create_event"
     ? validateCalendarEvent(args)
     : validateEmailEnvelope(args);
+}
+
+export function validateCalendarReceipt(data, requirePrivate) {
+  if (
+    typeof data?.id !== "string" ||
+    !data.id.trim() ||
+    data.error ||
+    data.status === "cancelled" ||
+    (requirePrivate && data.visibility !== "private")
+  ) {
+    throw new Error("calendar_receipt_unconfirmed");
+  }
+  return data;
 }

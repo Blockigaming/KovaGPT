@@ -457,3 +457,96 @@ for (const status of [401, 403, 404, 429, 500])
       (error) => !/private|fixture-secret/.test(error.message),
     );
   });
+
+function checkFixture() {
+  const f = fixture();
+  const target = {
+    repositoryId: f.repository.id,
+    accountId: f.account.id,
+    revision: f.repository.updated_at,
+    repository: "owner/repo",
+  };
+  const payload = {
+    id: f.repository.id,
+    full_name: "Owner/Repo",
+    permissions: { pull: true },
+    description: "Private metadata",
+  };
+  f.state.response = Response.json(payload);
+  return { ...f, target, payload, verify: () => f.verifyRepository(f.owner, target) };
+}
+
+test("repository read check discards metadata and uses a single fixed authenticated GET", async () => {
+  const f = checkFixture();
+  assert.equal(await f.verify(), undefined);
+  assert.equal(f.state.fetched.length, 1);
+  const [{ url, init }] = f.state.fetched;
+  assert.equal(url, "https://api.github.com/repos/owner/repo");
+  assert.equal(init.method, "GET");
+  assert.equal(init.cache, "no-store");
+  assert.equal(init.redirect, "error");
+  assert.equal(init.headers.Authorization, "Bearer fixture-token");
+  assert.ok(init.signal instanceof AbortSignal);
+});
+test("repository read check never calls GitHub for a stale, blocked or unrelated grant", async () => {
+  for (const mutate of [
+    (f) => (f.target.accountId = "different"),
+    (f) => (f.target.repositoryId = 8),
+    (f) => (f.target.revision = "old"),
+    (f) => (f.target.repository = "other/repo"),
+    (f) => (f.target.repository = "owner/.."),
+    (f) => (f.repository.explicitly_granted = false),
+    (f) => (f.repository.permissions.pull = false),
+    (f) => (f.installation.suspended_at = "now"),
+    (f) => (f.account.owner_id = "different"),
+    (f) => (f.account.status = "revoked"),
+    (f) => (f.state.lockdown = true),
+    (f) => (f.state.limited = true),
+    (f) => (f.state.configured = false),
+    (f) => (f.state.dbError = true),
+  ]) {
+    const f = checkFixture();
+    mutate(f);
+    await assert.rejects(f.verify());
+    assert.equal(f.state.fetched.length, 0);
+    assert.equal(f.state.decrypts, 0);
+  }
+});
+test("repository check requires matching metadata, successful status and actual read access", async () => {
+  for (const change of [
+    { id: 12 },
+    { full_name: "other/repo" },
+    { permissions: {} },
+    { permissions: { pull: false } },
+    { errors: [] },
+    { error: "denied" },
+    { description: "x".repeat(131073) },
+  ]) {
+    const f = checkFixture();
+    f.state.response = Response.json({ ...f.payload, ...change });
+    await assert.rejects(f.verify());
+  }
+  for (const status of [202, 301, 401, 403, 404, 429, 503]) {
+    const f = checkFixture();
+    f.state.response = Response.json(f.payload, { status });
+    await assert.rejects(
+      f.verify(),
+      status === 429 ? /check_limited/ : /grant_changed|check_failed/,
+    );
+  }
+});
+test("repository check discards the result when access changes during the request", async () => {
+  for (const change of [
+    (f) => (f.repository.revoked_at = "now"),
+    (f) => (f.installation.suspended_at = "now"),
+    (f) => (f.account.token_ciphertext = "rotated"),
+    (f) => (f.account.status = "revoked"),
+    (f) => (f.repository.updated_at = "new"),
+    (f) => (f.state.lockdown = true),
+  ]) {
+    const f = checkFixture();
+    f.state.onFetch = () => change(f);
+    await assert.rejects(f.verify());
+    assert.equal(f.state.fetched.length, 1);
+  }
+});

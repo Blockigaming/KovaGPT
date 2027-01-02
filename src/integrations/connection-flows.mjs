@@ -200,7 +200,8 @@ export const CONNECTION_FLOWS = {
     scopes: ["Mail.Read"],
     tool: "outlook_search",
     label: "Outlook",
-    description: "Search your Outlook mail.",
+    description:
+      "Search Outlook mail by keyword, or use 'inbox:recent' for the latest inbox messages or 'inbox:unread' for unread inbox messages.",
   },
   "outlook-calendar": {
     provider: "microsoft",
@@ -208,14 +209,15 @@ export const CONNECTION_FLOWS = {
     tool: "outlook_calendar_search",
     label: "Outlook Calendar",
     description:
-      "Find events whose subject starts with your search in your default Outlook calendar. Returns event titles and times, including series masters; recurring instances are not expanded. Read-only.",
+      "Find events whose subject starts with your search in your default Outlook calendar. For an agenda with recurring events, use 'upcoming' for the next 7 days or 'range:START/END' with ISO 8601 timestamps including time zone offsets, up to 32 days. Returns event titles and times.",
   },
   onedrive: {
     provider: "microsoft",
     scopes: ["Files.Read"],
     tool: "onedrive_search",
     label: "OneDrive",
-    description: "Search files in your OneDrive.",
+    description:
+      "Search OneDrive files, or use 'root:recent' for recently modified files and folders at the top level.",
   },
   sharepoint: {
     provider: "microsoft",
@@ -229,7 +231,8 @@ export const CONNECTION_FLOWS = {
     scopes: ["Team.ReadBasic.All"],
     tool: "teams_search",
     label: "Microsoft Teams",
-    description: "Find teams you have joined. Requires a work or school account.",
+    description:
+      "Find teams you have joined by name, or enter 'teams:joined' to list them. Requires a work or school account.",
   },
   "ms-teams-messages": {
     provider: "microsoft",
@@ -270,10 +273,36 @@ export const CONNECTION_FLOWS = {
   },
 };
 
+// Graph can return a permission as a short name, resource URI, or URL-encoded
+// resource URI. Only normalize known Graph permissions, never another API's scopes.
+const microsoftScopes = new Map(
+  [
+    "Mail.Read",
+    "Mail.ReadWrite",
+    "Mail.Send",
+    "Calendars.Read",
+    "Calendars.ReadWrite",
+    "Files.Read",
+    "Files.Read.All",
+    "Files.ReadWrite",
+    "Files.ReadWrite.All",
+    "Sites.Read.All",
+    "Sites.ReadWrite.All",
+    "Team.ReadBasic.All",
+    "Chat.Read",
+    "Chat.ReadWrite",
+    "ChatMessage.Send",
+  ].map((scope) => [scope.toLowerCase(), scope]),
+);
+
+export function normalizeMicrosoftScope(scope) {
+  if (typeof scope !== "string") return "";
+  const name = scope.replace(/^https(?::\/\/|%3a%2f%2f)graph\.microsoft\.com(?:\/|%2f)/i, "");
+  return microsoftScopes.get(name.toLowerCase()) ?? scope;
+}
+
 export function hasConnectionScopes(scopes, required) {
-  const granted = new Set(
-    (scopes ?? []).map((scope) => scope.replace(/^https:\/\/graph\.microsoft\.com\//u, "")),
-  );
+  const granted = new Set((scopes ?? []).map(normalizeMicrosoftScope));
   return required.every(
     (scope) =>
       granted.has(scope) ||
@@ -292,6 +321,21 @@ export function hasConnectionScopes(scopes, required) {
       (scope === "Mail.Read" && granted.has("Mail.ReadWrite")) ||
       (scope === "Calendars.Read" && granted.has("Calendars.ReadWrite")),
   );
+}
+
+// Keep the legacy adapter for bound grant revocation, never for new use.
+export function isRetiredConnector(id) {
+  return id === "salesforce";
+}
+
+// One directory entry may expose several independently authorized operations.
+// Never use one operation's scope to authorize another.
+export function readablePluginOperations(id) {
+  if (isRetiredConnector(id)) return [];
+  if (id === "notion") return [id, "notion-private"];
+  if (id === "ms-teams") return [id, "ms-teams-messages"];
+  if (id === "hubspot") return [id, "hubspot-contacts"];
+  return [id];
 }
 
 export function connectionAccounts(accounts, id) {
@@ -337,7 +381,6 @@ export function connectionAuthorizationUrl(provider, value) {
     slack: "https://slack.com/oauth/v2/authorize",
     oura: "https://cloud.ouraring.com/oauth/authorize",
     whoop: "https://api.prod.whoop.com/oauth/oauth2/auth",
-    salesforce: "https://login.salesforce.com/services/oauth2/authorize",
   };
   try {
     const url = new URL(value),

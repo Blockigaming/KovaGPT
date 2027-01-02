@@ -4,14 +4,13 @@ import { requireUser } from "@/lib/api-auth.server";
 import { parseGoogleBinding } from "@/lib/google-account-policy.mjs";
 import {
   canUsePaidGoogleConnector,
-  GOOGLE_DOCS_MIME_TYPE,
   getValidGoogleAccessToken,
   logAudit,
 } from "@/lib/google-oauth.server";
 import { enforceGoogleRateLimit } from "@/lib/google-rate-limit.server";
 import { enforceLockdownCapability } from "@/lib/lockdown-policy.mjs";
-
-const DRIVE = "https://www.googleapis.com/drive/v3";
+import { BoundedJsonError, readBoundedJsonObject } from "@/lib/bounded-json.server.mjs";
+import { searchDriveFiles, readDriveFile } from "@/lib/google-drive.server";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -29,16 +28,17 @@ export const Route = createFileRoute("/api/google/drive")({
         if (lockdown) return lockdown;
         const limited = await enforceGoogleRateLimit(auth.userId, "drive", 60);
         if (limited) return limited;
-        if (Number(request.headers.get("content-length") ?? 0) > 64 * 1024) {
-          return Response.json({ error: "request_too_large" }, { status: 413 });
-        }
         let body: JsonRecord;
         try {
-          body = await request.json();
-        } catch {
-          return Response.json({ error: "invalid_json" }, { status: 400 });
+          body = await readBoundedJsonObject(request, 64 * 1024);
+        } catch (error) {
+          if (error instanceof BoundedJsonError)
+            return Response.json({ error: error.code }, { status: error.status });
+          return Response.json({ error: "invalid_request_body" }, { status: 400 });
         }
-        const action = body?.action as string;
+        const action = body.action;
+        if (action !== "search" && action !== "read")
+          return Response.json({ error: "unknown_action" }, { status: 400 });
         let token: string;
         try {
           token = await getValidGoogleAccessToken(
@@ -48,95 +48,41 @@ export const Route = createFileRoute("/api/google/drive")({
         } catch {
           return Response.json({ error: "google_not_connected" }, { status: 400 });
         }
-        const H = { Authorization: `Bearer ${token}` };
-
         try {
+          const docsAllowed = await canUsePaidGoogleConnector(auth.userId);
           if (action === "search") {
             const q = String(body.query ?? "").slice(0, 300);
-            const max = Math.min(25, Number(body.maxResults ?? 15));
-            const docsAllowed = await canUsePaidGoogleConnector(auth.userId);
-            const driveQ = q
-              ? `name contains '${q.replace(/'/g, "\\'")}' and trashed=false`
-              : "trashed=false";
-            const visibleDriveQuery = docsAllowed
-              ? driveQ
-              : `${driveQ} and mimeType != '${GOOGLE_DOCS_MIME_TYPE}'`;
-            const url = `${DRIVE}/files?pageSize=${max}&fields=files(id,name,mimeType,modifiedTime,webViewLink,size)&q=${encodeURIComponent(visibleDriveQuery)}&orderBy=modifiedTime desc`;
-            const r = await fetch(url, { headers: H });
-            if (!r.ok) throw new Error(`drive list ${r.status}`);
-            const j = await r.json();
+            const files = await searchDriveFiles(token, q, Number(body.maxResults ?? 15), {
+              docsAllowed,
+            });
             await logAudit({
               userId: auth.userId,
               provider: "drive",
-              action: "search",
+              action,
               summary: `Searched Drive for "${q}"`,
             });
-            return Response.json({ files: j.files ?? [] });
+            return Response.json({ files });
           }
-
-          if (action === "read") {
-            const id = String(body.id ?? "");
-            if (!id) return Response.json({ error: "missing_id" }, { status: 400 });
-            const metaRes = await fetch(
-              `${DRIVE}/files/${id}?fields=id,name,mimeType,webViewLink`,
-              { headers: H },
-            );
-            if (!metaRes.ok) throw new Error(`drive meta ${metaRes.status}`);
-            const meta = await metaRes.json();
-            if (
-              meta.mimeType === GOOGLE_DOCS_MIME_TYPE &&
-              !(await canUsePaidGoogleConnector(auth.userId))
-            ) {
-              return Response.json(
-                { error: "Google Docs requires Kova Plus or Pro." },
-                { status: 403 },
-              );
-            }
-            let content = "";
-            const mt: string = meta.mimeType ?? "";
-            if (mt.startsWith("application/vnd.google-apps.")) {
-              // Native Google Docs/Sheets/Slides - export to text/csv.
-              const exportMime = mt.includes("spreadsheet")
-                ? "text/csv"
-                : mt.includes("presentation")
-                  ? "text/plain"
-                  : "text/plain";
-              const r = await fetch(
-                `${DRIVE}/files/${id}/export?mimeType=${encodeURIComponent(exportMime)}`,
-                { headers: H },
-              );
-              if (r.ok) content = (await r.text()).slice(0, 60000);
-            } else if (mt.startsWith("text/") || mt === "application/json") {
-              const r = await fetch(`${DRIVE}/files/${id}?alt=media`, { headers: H });
-              if (r.ok) content = (await r.text()).slice(0, 60000);
-            } else {
-              content = `(Binary file: ${mt}. Cannot preview inline.)`;
-            }
-            await logAudit({
-              userId: auth.userId,
-              provider: "drive",
-              action: "read",
-              resourceId: id,
-              summary: `Read Drive file: ${meta.name}`,
-            });
-            return Response.json({
-              id: meta.id,
-              name: meta.name,
-              mimeType: meta.mimeType,
-              link: meta.webViewLink,
-              content,
-            });
-          }
-
-          return Response.json({ error: "unknown_action" }, { status: 400 });
-        } catch (e) {
-          console.error("[drive]", e);
+          const file = await readDriveFile(token, body.id, 60_000, { docsAllowed });
+          if ("error" in file)
+            return file.error === "docs_plan_required"
+              ? Response.json({ error: "Google Docs requires Kova Plus or Pro." }, { status: 403 })
+              : Response.json({ error: file.error }, { status: 400 });
+          await logAudit({
+            userId: auth.userId,
+            provider: "drive",
+            action,
+            resourceId: file.id,
+            summary: `Read Drive file: ${file.name}`,
+          });
+          return Response.json(file);
+        } catch {
           await logAudit({
             userId: auth.userId,
             provider: "drive",
             action,
             status: "failure",
-            summary: (e as Error).message,
+            summary: "Google Drive could not complete the read.",
           });
           return Response.json({ error: "drive_failed" }, { status: 502 });
         }

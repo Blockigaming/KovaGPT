@@ -130,7 +130,7 @@ const github = createGitHubChatTools({
 const githubContext = await github.getContext(owner);
 const tool = githubContext.tools[0];
 assert.ok(tool);
-// Exercise all five actual Google read schemas alongside the granted GitHub schema.
+// Exercise all seven actual Google read schemas alongside the granted GitHub schema.
 const googleAst = ts.createSourceFile(
   "google-tools.server.ts",
   readFileSync("src/lib/google-tools.server.ts", "utf8"),
@@ -149,15 +149,21 @@ function findGoogleTools(node) {
 findGoogleTools(googleAst);
 assert.ok(googleDefinitions);
 const googleTools = JSON.parse(JSON.stringify(vm.runInNewContext("(" + googleDefinitions + ")")));
-assert.equal(googleTools.length, 5);
+assert.equal(googleTools.length, 7);
 assert.ok(googleWriteDefinitions);
 const googleWriteTools = JSON.parse(
   JSON.stringify(vm.runInNewContext("(" + googleWriteDefinitions + ")")),
 ).filter((entry) =>
-  ["gmail_create_draft", "gmail_send", "calendar_create_event"].includes(entry.function.name),
+  [
+    "gmail_create_draft",
+    "gmail_send",
+    "calendar_create_event",
+    "drive_docs_append",
+    "drive_docs_create",
+  ].includes(entry.function.name),
 );
 const allGoogleTools = [...googleTools, ...googleWriteTools];
-assert.equal(allGoogleTools.length, 8);
+assert.equal(allGoogleTools.length, 12);
 
 // Generate the actual Linear schema with the production context builder.
 const connectedAst = ts.createSourceFile(
@@ -170,6 +176,10 @@ const contextBuilder = connectedAst.statements.find(
   (node) => ts.isFunctionDeclaration(node) && node.name?.text === "getConnectedToolContext",
 );
 assert.ok(contextBuilder);
+const modeCheck = connectedAst.statements.find(
+  (node) => ts.isFunctionDeclaration(node) && node.name?.text === "accountModeMatches",
+);
+assert.ok(modeCheck);
 const connectedExports = {};
 const linkedAccount = {
   id: "linear-fixture",
@@ -187,9 +197,12 @@ const accountQuery = {
   limit: async () => ({ data: [linkedAccount], error: null }),
 };
 vm.runInNewContext(
-  ts.transpileModule(contextBuilder.getText(connectedAst), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText,
+  ts.transpileModule(
+    [modeCheck, contextBuilder].map((node) => node.getText(connectedAst)).join("\n"),
+    {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    },
+  ).outputText,
   {
     exports: connectedExports,
     supabaseAdmin: {},
@@ -317,14 +330,14 @@ function fixture(options = {}) {
             : null;
       },
       TOOL_ACTIVITY: {},
-      WRITE_TOOL_NAMES: new Set(),
+      WRITE_TOOL_NAMES: new Set(options.reviewTools ?? []),
       runGoogleTool: options.planningCalls
         ? async (...args) => {
             reads.push(args);
             return { results: [], count: 0 };
           }
         : denied,
-      stagePendingAction: denied,
+      stagePendingAction: options.stagePendingAction ?? denied,
     },
     "@/integrations/connected-tools.server": {
       getConnectedToolContext: async (_owner, request) => {
@@ -1312,3 +1325,63 @@ for (const outcome of ["success", "network_failure", "http_rejection"]) {
     }
   });
 }
+
+test("an explicit Google Docs link scopes the paid chat route to Docs and keeps the selected account", async () => {
+  const f = fixture({
+    tier: "plus",
+    googleTools: "all",
+    prompt: "Read https://docs.google.com/document/d/example-id/edit and summarize the results.",
+    planningCalls: [
+      {
+        id: "read_doc",
+        type: "function",
+        function: { name: "drive_docs_read", arguments: JSON.stringify({ id: "example-id" }) },
+      },
+    ],
+  });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 200, text);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.discoveries[0].request.connectorIds)), [
+    "google-docs",
+  ]);
+  assert.deepEqual(
+    f.providers[0].tools.map(({ function: fn }) => fn.name),
+    ["drive_docs_search", "drive_docs_read", "drive_docs_append", "drive_docs_create"],
+  );
+  assert.equal(f.reads.length, 1);
+  assert.equal(f.reads[0][1], "drive_docs_read");
+  assert.equal(f.reads[0][3].connectionId, "google-fixture");
+});
+
+test("concurrent identical Docs writes create only one approval for the selected account", async () => {
+  const staged = [];
+  const tool = "drive_docs_create";
+  const f = fixture({
+    tier: "plus",
+    googleTools: "all",
+    prompt: "Create a blank Google Doc titled Meeting",
+    reviewTools: [tool],
+    planningCalls: ["first", "second"].map((id) => ({
+      id,
+      type: "function",
+      function: { name: tool, arguments: JSON.stringify({ title: "Meeting" }) },
+    })),
+    stagePendingAction: async (...args) => {
+      staged.push(args);
+      await Promise.resolve();
+      return {
+        id: "approval-1",
+        tool,
+        summary: "Create Meeting",
+        args_preview: { title: "Meeting" },
+      };
+    },
+  });
+  const { response, text } = await f.post();
+  assert.equal(response.status, 200, text);
+  assert.equal(staged.length, 1);
+  assert.equal(staged[0][1], tool);
+  assert.equal(staged[0][3].connectionId, "google-fixture");
+  assert.equal(f.reads.length, 0);
+  assert.match(text, /approval-1/);
+});

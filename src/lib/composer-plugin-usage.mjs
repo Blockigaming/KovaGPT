@@ -8,6 +8,8 @@ export const READ_ONLY_PLUGIN_TOOLS = Object.freeze({
   "gmail.read": "gmail",
   calendar_list_events: "google-calendar",
   "calendar.list": "google-calendar",
+  drive_docs_search: "google-docs",
+  drive_docs_read: "google-docs",
   drive_search: "google-drive",
   drive_read_file: "google-drive",
   "drive.search": "google-drive",
@@ -78,6 +80,7 @@ const GOOGLE_CAPABILITIES = Object.freeze({
   gmail: "gmail",
   "google-calendar": "calendar",
   "google-drive": "drive",
+  "google-docs": "drive",
 });
 const state = (label, connected = false, action = "Review") => ({ label, connected, action });
 
@@ -130,6 +133,6 @@ export function composerPluginConnection(id, { userId, authLoaded, snapshot }) {
       ? google.has.gmailWrite === true && google.writeAccess?.gmail === true
       : capability === "calendar"
         ? google.has.calendarWrite === true && google.writeAccess?.calendar === true
-        : false;
+        : google.has.driveWrite === true && google.writeAccess?.drive === true;
   return state(canWrite ? "View + write · approval required" : "View only", true);
 }

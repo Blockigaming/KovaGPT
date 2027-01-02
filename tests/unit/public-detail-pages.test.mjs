@@ -73,7 +73,7 @@ test("Kova ecosystem references cover every plugin and partner path without fals
   const twoSegmentRoute = read("src/routes/$section.$articleSlug.tsx");
   const threeSegmentRoute = read("src/routes/$section.$category.$articleSlug.tsx");
 
-  assert.equal(PUBLIC_ECOSYSTEM_PATHS.length, 177);
+  assert.equal(PUBLIC_ECOSYSTEM_PATHS.length, 176);
   assert.match(source, /KovaGPT does not currently represent/u);
   assert.match(source, /does not activate/u);
   assert.match(source, /No implied endorsement/u);

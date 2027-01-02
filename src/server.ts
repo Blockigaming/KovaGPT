@@ -162,12 +162,20 @@ function normalizeStagingIntegrationRequest(request: Request): Request {
 
   const publicOrigin = new URL(configuredOrigin);
   const target = new URL(request.url);
+  // GitHub redirects and connector diagnostics need the public HTTPS origin.
+  const connectorGet =
+    request.method === "GET" &&
+    (target.pathname === "/api/github/auth" ||
+      target.pathname === "/api/github/callback" ||
+      target.pathname === "/api/admin/diagnostics");
   if (
     publicOrigin.protocol !== "https:" ||
     publicOrigin.origin !== configuredOrigin ||
     target.protocol !== "http:" ||
     target.host !== publicOrigin.host ||
-    !target.pathname.startsWith("/api/integrations/") ||
+    (!target.pathname.startsWith("/api/integrations/") &&
+      target.pathname !== "/api/google/callback" &&
+      !connectorGet) ||
     request.headers.get("x-forwarded-proto") !== "https" ||
     (request.headers.has("host") && request.headers.get("host") !== publicOrigin.host) ||
     (request.headers.has("x-forwarded-host") &&

@@ -33,8 +33,20 @@ async function request(fetchImpl, url, signal, init = {}) {
   throw new Error(statusCodes[response.status] ?? "connection_read_failed");
 }
 
+// An HTTP 200 can contain a rejected credential alongside an empty result
+// or token fields. Do not use such a response as a successful connection probe.
+export function keyResponseFailed(data) {
+  return Boolean(
+    data.error ||
+    (Array.isArray(data.errors) ? data.errors.length : data.errors) ||
+    data.success === false ||
+    data.ok === false,
+  );
+}
+
 function bearerToken(data) {
   if (
+    keyResponseFailed(data) ||
     typeof data.access_token !== "string" ||
     !/^[!-~]{8,8192}$/u.test(data.access_token) ||
     String(data.token_type).toLowerCase() !== "bearer"
@@ -162,7 +174,11 @@ async function matchCapitalIqCompany(query, { apiKey, username }, fetchImpl, sig
     }),
     256_000,
   );
-  if (!Array.isArray(data.GDSSDKResponse) || data.GDSSDKResponse.length !== 1)
+  if (
+    keyResponseFailed(data) ||
+    !Array.isArray(data.GDSSDKResponse) ||
+    data.GDSSDKResponse.length !== 1
+  )
     throw invalidResponse();
   const result = data.GDSSDKResponse[0];
   if (result?.ErrMsg) throw new Error("connection_read_failed");
@@ -282,6 +298,7 @@ async function readWixSite(query, credential, fetchImpl, signal) {
   );
   const properties = data.properties;
   if (
+    keyResponseFailed(data) ||
     !properties ||
     typeof properties !== "object" ||
     Array.isArray(properties) ||

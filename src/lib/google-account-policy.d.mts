@@ -57,3 +57,4 @@ export function googleConnectionHealth(
   now?: number,
 ): GoogleAccountHealth;
 export function googleToolCapability(name: string): GoogleCapability;
+export function googleDriveFileId(value: unknown): string | null;

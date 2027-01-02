@@ -1,10 +1,10 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-20",
+  "generatedAt": "2026-12-30",
   "sourceOfTruth": "src/routes plus src/lib/seo-policy.mjs",
   "routeFileCount": 236,
   "sitemapCount": 164,
-  "reviewedPublicRouteCount": 607,
+  "reviewedPublicRouteCount": 606,
   "classificationCounts": {
     "dynamic": 8,
     "dynamic_public": 5,

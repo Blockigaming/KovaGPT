@@ -100,7 +100,7 @@ export type GoogleAccountStatus = {
 export type GoogleConnection = GoogleAccountStatus & { id: string; connectionRevision: number };
 export type GoogleStatus = GoogleAccountStatus & {
   accounts?: GoogleConnection[];
-  writeAccess?: { gmail: boolean; calendar: boolean };
+  writeAccess?: { gmail: boolean; calendar: boolean; drive?: boolean };
   selectedConnectionId?: string | null;
   selectionRevision?: number;
 };

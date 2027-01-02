@@ -308,7 +308,6 @@ const PUBLIC_PLUGIN_SLUGS = Object.freeze([
   "redis",
   "replit",
   "sales",
-  "salesforce",
   "semrush",
   "shopify",
   "sigma",

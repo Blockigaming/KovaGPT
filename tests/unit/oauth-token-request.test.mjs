@@ -122,3 +122,43 @@ test("Notion refreshes reject missing credentials before creating a request", ()
       /refresh_not_configured/,
     );
 });
+
+for (const grant of ["authorization_code", "refresh_token"]) {
+  test(`Calendly sends its client ID in the ${grant} form and authenticates only in the header`, async () => {
+    const clientId = "client+test&value=";
+    const clientSecret = input.clientSecret;
+    const verifier = "calendar-pkce-verifier";
+    const redirectUri = "https://example.com/api/integrations/oauth/callback/calendly";
+    const refreshToken = "single-use+token&=";
+    for (const providerId of ["calendly", "canva", "figma"]) {
+      const client = { providerId, clientId, clientSecret };
+      const init =
+        grant === "authorization_code"
+          ? oauthTokenRequest({ ...client, code: input.code, redirectUri, verifier })
+          : oauthRefreshRequest({ ...client, refreshToken });
+      const request = new Request("https://example.com/token", init);
+      assert.equal(request.method, "POST");
+      assert.equal(
+        request.headers.get("Authorization"),
+        "Basic " + Buffer.from(clientId + ":" + clientSecret).toString("base64"),
+      );
+      assert.match(request.headers.get("Content-Type"), /^application\/x-www-form-urlencoded/);
+      const fields = new URLSearchParams(await request.text());
+      assert.deepEqual(fields.getAll("client_id"), providerId === "calendly" ? [clientId] : []);
+      assert.equal(fields.has("client_secret"), false);
+      assert.equal([...fields.values()].includes(clientSecret), false);
+      assert.equal(
+        fields.get("grant_type"),
+        grant === "refresh_token" && providerId === "figma" ? null : grant,
+      );
+      if (grant === "authorization_code") {
+        assert.equal(fields.get("code"), input.code);
+        assert.equal(fields.get("code_verifier"), verifier);
+        assert.equal(fields.get("redirect_uri"), redirectUri);
+      } else {
+        assert.equal(fields.get("refresh_token"), refreshToken);
+        assert.equal(fields.has("code_verifier"), false);
+      }
+    }
+  });
+}

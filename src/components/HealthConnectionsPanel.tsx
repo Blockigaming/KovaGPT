@@ -188,7 +188,10 @@ function OuraConnections({
   const [message, setMessage] = useState("");
   const configured = data?.configuredProviders.some(({ id }) => id === "oura") === true;
   const accounts = data?.accounts.filter(({ provider_id }) => provider_id === "oura") ?? [];
-  const account = accounts.find(({ id }) => id === selected) ?? accounts[0];
+  const account =
+    accounts.find(({ id }) => id === selected) ??
+    accounts.find(({ status }) => status === "connected") ??
+    accounts[0];
   const connected = account?.status === "connected";
   const needsPermissions =
     connected && OURA_SCOPES.some((scope) => !account.granted_scopes.includes(scope));
@@ -256,7 +259,7 @@ function OuraConnections({
             className="h-auto min-h-12 w-full justify-between rounded-xl px-3 py-2 text-left"
             disabled={pending || loading || error || !ownerId || !configured}
             onClick={() => {
-              if (connected) {
+              if (account) {
                 setShowManagement(true);
                 setChooserOpen(false);
               } else void update("connect");
@@ -266,7 +269,7 @@ function OuraConnections({
               <Activity className="size-4" aria-hidden="true" />
               Oura
             </span>
-            {configured ? (connected ? "Connected" : "Connect") : "Unavailable"}
+            {!configured ? "Unavailable" : connected ? "Connected" : account ? "Manage" : "Connect"}
           </Button>
           {[
             { platform: "apple", label: "Apple Health" },

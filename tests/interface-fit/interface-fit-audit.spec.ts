@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 import { PUBLIC_REVIEW_PATHS } from "../../src/lib/seo-policy.mjs";
 import { coreFixture } from "../e2e/core-app-fixture";
 import { fixture } from "../e2e/actual-app-fixture";
@@ -312,7 +312,101 @@ if (scope === "public") {
     expect(Math.abs(loadingBottom - loadedBottom)).toBeLessThanOrEqual(1);
   });
 
+  // Supplement the unchanged workspace sizes with named touch devices and
+  // desktop reflow (viewport divided by zoom, with the matching pixel ratio).
+  const touchDevices: Record<string, string> = {
+    "webkit-320": "iPhone SE",
+    "webkit-short-phone": "iPhone SE (3rd gen)",
+    "webkit-390": "iPhone 13",
+    "webkit-landscape": "iPhone 15 Pro Max landscape",
+    "webkit-768": "iPad Mini",
+    "webkit-1024": "iPad Pro 11 landscape",
+    "chromium-390": "Pixel 7",
+    "chromium-768": "Galaxy Tab S9",
+  };
+  const reflow: Record<string, number> = { "2560": 1.25, "1440": 2, "short-desktop": 4 };
+
   for (const theme of ["dark", "light"] as const) {
+    test(`${theme} Connections search and permissions fit with increased contrast`, async ({
+      browser,
+      browserName,
+      baseURL,
+      viewport,
+    }, info) => {
+      const project = info.project.name;
+      const device = touchDevices[project];
+      const zoom = reflow[project.slice(browserName.length + 1)];
+      const screen = device
+        ? devices[device]
+        : zoom
+          ? {
+              viewport: { width: Math.round(1440 / zoom), height: Math.round(900 / zoom) },
+              deviceScaleFactor: zoom,
+            }
+          : {
+              viewport,
+              hasTouch: true,
+              isMobile: browserName === "chromium" && (viewport?.width ?? 0) < 768,
+            };
+      const context = await browser.newContext({
+        ...screen,
+        baseURL,
+        serviceWorkers: "block",
+        reducedMotion: "reduce",
+        colorScheme: theme,
+        contrast: "more",
+        forcedColors: browserName === "chromium" ? "active" : "none",
+      });
+      try {
+        const page = await context.newPage();
+        const errors = watchErrors(page);
+        await coreFixture(page, theme, "plus");
+        await page.route("**/api/google/status", (route) =>
+          route.fulfill({
+            json: {
+              configured: true,
+              connected: false,
+              state: "disconnected",
+              accounts: [],
+              selectedConnectionId: null,
+              selectionRevision: 0,
+            },
+          }),
+        );
+        await page.goto("/apps", { waitUntil: "domcontentloaded" });
+        await waitForKovaHydration(page);
+        // Reapply the media preference in the final Firefox document after navigation.
+        if (browserName === "firefox") await page.emulateMedia({ contrast: "more" });
+        expect(
+          await page.evaluate(() => ({
+            contrast: matchMedia("(prefers-contrast: more)").matches,
+            forced: matchMedia("(forced-colors: active)").matches,
+          })),
+        ).toEqual({ contrast: true, forced: browserName === "chromium" });
+        const directory = page.locator('main[data-ui-reference="kova.connections.directory"]');
+        const gmail = directory.locator('[data-plugin-id="gmail"]');
+        await expect(gmail).toBeVisible();
+        const search = directory.getByRole("textbox", { name: "Search connections" });
+        await search.fill("Google Docs");
+        await expect(gmail).toHaveCount(0);
+        const link = directory.getByRole("link", { name: "Google Docs", exact: true });
+        await expect(link).toBeVisible();
+        await expectContained(page, "/apps");
+        if (zoom) await link.click();
+        else await link.tap();
+        await expect(page).toHaveURL(/\/apps\?plugin=google-docs$/u);
+        const detail = page.getByRole("article", { name: "Google Docs" });
+        await expect(detail.getByRole("heading", { name: "Read access" })).toBeVisible();
+        await expect(detail.getByRole("heading", { name: "Optional write access" })).toBeVisible();
+        await expectContained(page, "/apps?plugin=google-docs");
+        await detail.getByRole("button", { name: "Back to Connections" }).click();
+        await expect(search).toHaveValue("Google Docs");
+        expect(errors).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    });
+
     for (const route of workspaceRoutes) {
       test(`${theme} workspace fits: ${route}`, async ({ page }, info) => {
         const errors = watchErrors(page);

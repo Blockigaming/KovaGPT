@@ -39,6 +39,16 @@ function declaredLength(source, maxBytes) {
   if (length > maxBytes) {
     throw new ProviderResponseError("provider_response_too_large");
   }
+  // Fetch decodes compressed responses but may retain the wire Content-Length.
+  // Bound that declaration above and the decoded stream below independently.
+  const encoding = source.headers.get("content-encoding");
+  if (
+    length &&
+    source.body &&
+    encoding &&
+    /^(?:gzip|x-gzip|deflate|br|zstd)$/iu.test(encoding.trim())
+  )
+    return null;
   return length;
 }
 

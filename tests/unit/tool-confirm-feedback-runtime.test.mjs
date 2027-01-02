@@ -435,3 +435,83 @@ test("the chat update path targets the exact action and does not modify the sepa
   assert.match(update, /pc\.actionId === next\.actionId \? next : pc/);
   assert.doesNotMatch(update, /setInput|setAttachments|\bsend\(/);
 });
+
+test("a Google Docs append needs a complete account, target and unabridged preview", async () => {
+  const f = fixture();
+  const edit = {
+    ...reviewChatActionConfirmations()[1],
+    tool: "drive_docs_append",
+    summary: "Append this text to the Google Doc.",
+    argsPreview: {
+      document_id: "doc-fixture",
+      document_title: "Shared notes",
+      google_account: "work@example.test",
+      body_preview: "x".repeat(1200) + " end of proposed edit",
+    },
+  };
+  const card = f.mount(edit);
+  for (const value of Object.values(edit.argsPreview)) assert.ok(label(card.tree).includes(value));
+  const link = elements(card.tree, (item) => item.type === "a")[0];
+  assert.equal(link.props.href, "https://docs.google.com/document/d/doc-fixture/edit");
+  assert.equal(card.buttons()[0].node.disabled, false);
+  for (const key of Object.keys(edit.argsPreview)) {
+    card.replace({ ...edit, argsPreview: { ...edit.argsPreview, [key]: undefined } });
+    assert.equal(card.buttons()[0].node.disabled, true);
+    card.click("Confirm");
+    await f.flush();
+    assert.equal(f.requests.length, 0);
+  }
+});
+
+test("an ambiguous Google Docs confirmation checks the saved status without retrying the write", async () => {
+  const f = fixture(async (_url, init) => {
+    if (init?.method === "POST") throw new Error("network");
+    return response({ ok: true, status: "processing" });
+  });
+  const card = f.mount({
+    ...reviewChatActionConfirmations()[1],
+    tool: "drive_docs_append",
+    summary: "Append text",
+    argsPreview: {
+      document_id: "doc",
+      document_title: "Title",
+      body_preview: "new",
+      google_account: "owner@example.test",
+    },
+  });
+  card.click("Confirm");
+  await f.flush();
+  assert.equal(f.requests.length, 2);
+  assert.equal(card.confirm.status, "uncertain");
+  assert.match(label(card.feedback()), /Check the Google Doc/);
+  assert.equal(card.buttons().length, 0);
+});
+
+test("blank Doc review displays the exact title and selected account, then links only the confirmed Google result", async () => {
+  const url = "https://docs.google.com/document/d/doc-fixture/edit";
+  const f = fixture(async () =>
+    response({ ok: true, result_text: "Created a blank Google Doc. " + url }),
+  );
+  const pending = {
+    ...reviewChatActionConfirmations()[1],
+    tool: "drive_docs_create",
+    summary: "Create a blank Google Doc in My Drive.",
+    argsPreview: { document_title: "Shared notes", google_account: "team@example.test" },
+  };
+  const card = f.mount(pending);
+  assert.match(label(card.tree), /Shared notes/);
+  assert.match(label(card.tree), /team@example.test/);
+  assert.equal(elements(card.tree, (item) => item.type === "a").length, 0);
+  card.click("Confirm");
+  await f.flush();
+  assert.equal(card.confirm.status, "confirmed");
+  assert.equal(elements(card.tree, (item) => item.type === "a")[0].props.href, url);
+  assert.equal(card.buttons().length, 0);
+  const missing = f.mount({ ...pending, argsPreview: { google_account: "team@example.test" } });
+  assert.equal(missing.buttons()[0].node.disabled, true);
+  const forged = f.mount({
+    ...card.confirm,
+    resultText: "Created a blank Google Doc. https://example.test/doc",
+  });
+  assert.equal(elements(forged.tree, (item) => item.type === "a").length, 0);
+});

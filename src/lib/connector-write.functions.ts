@@ -21,6 +21,7 @@ import {
   configuredKeyProviders,
   configuredOAuthProviders,
 } from "@/integrations/oauth-providers.server";
+import { stripeOAuthAccountMatches } from "@/integrations/oauth-token-request.server.mjs";
 import { unpackKeyCredential } from "@/integrations/key-connection-credential.server.mjs";
 import {
   getWixAccessToken,
@@ -31,7 +32,6 @@ import {
   runTanaProposal,
   tanaProposalSchema,
 } from "@/integrations/mcp-provider-read.server.mjs";
-import { unpackSalesforceCredential } from "@/integrations/salesforce-credential.server.mjs";
 import type { ConnectionDomainDatabase } from "@/integrations/connection-domain.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -111,7 +111,7 @@ const linkedWriteAccount = async (owner: string, id: string, connector: LinkedWr
   const { data, error } = await connectorDb()
     .from("integration_linked_accounts")
     .select(
-      "id,provider_id,status,granted_scopes,token_expires_at,deleted_at,access_token_ciphertext,updated_at",
+      "id,provider_id,provider_account_id,status,granted_scopes,token_expires_at,deleted_at,access_token_ciphertext,updated_at",
     )
     .eq("id", id)
     .eq("owner_id", owner)
@@ -121,6 +121,8 @@ const linkedWriteAccount = async (owner: string, id: string, connector: LinkedWr
     .maybeSingle();
   return !error &&
     data &&
+    (provider !== "stripe" ||
+      stripeOAuthAccountMatches(process.env.STRIPE_APPS_OAUTH_API_KEY, data.provider_account_id)) &&
     canReadConnection({ ...data, account_label: null }, readConnection) &&
     (!scope || hasConnectionScopes(data.granted_scopes, [scope]))
     ? data
@@ -212,6 +214,7 @@ async function linkedWriteToken(userId: string, target: string, connector: Linke
     return Boolean(
       current &&
       current.updated_at === account.updated_at &&
+      current.provider_account_id === account.provider_account_id &&
       current.access_token_ciphertext === account.access_token_ciphertext &&
       (await connectorWriteAllowed(userId, preference, target)),
     );
@@ -283,21 +286,18 @@ export const runConnectorWriteAction = createServerFn({ method: "POST" })
       }
       const notion =
         connector === "notion-private" ? unpackKeyCredential(connector, access.token) : null;
-      const salesforce =
-        connector === "salesforce" ? unpackSalesforceCredential(access.token) : null;
       const vercel = connector === "vercel" ? unpackKeyCredential(connector, access.token) : null;
       const mixpanel =
         connector === "mixpanel" ? unpackKeyCredential(connector, access.token) : null;
       const webull = connector === "webull" ? unpackKeyCredential(connector, access.token) : null;
       const request = connectorWriteRequest(connector, fields, {
         notionPageId: notion?.pageId,
-        salesforceQuery: salesforce?.query_url,
         vercelTeamId: vercel?.teamId,
         mixpanel: mixpanel ?? undefined,
         webullEnvironment: webull?.environment,
       });
       if (!request) return { error: "Review the action fields and try again." };
-      const apiKey = notion?.apiKey ?? salesforce?.access_token ?? vercel?.apiKey ?? access.token;
+      const apiKey = notion?.apiKey ?? vercel?.apiKey ?? access.token;
       const payload = request.body;
       const formEncoded = payload instanceof URLSearchParams;
       const body = formEncoded ? payload.toString() : JSON.stringify(payload);

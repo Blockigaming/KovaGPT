@@ -29,6 +29,7 @@ declare module "@/lib/github-connector.mjs" {
     paginate(
       path: string,
       options?: { method?: string; body?: GitHubJson; confirm?: boolean; repo?: string },
+      collectionKey?: "workflows" | "workflow_runs" | "check_runs",
     ): Promise<GitHubJson[]>;
     file(repo: string, path: string, ref?: string): Promise<GitHubJson>;
     tree(repo: string, ref?: string, recursive?: boolean): Promise<GitHubJson>;

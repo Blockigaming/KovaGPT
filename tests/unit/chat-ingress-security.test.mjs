@@ -13,6 +13,15 @@ import {
 
 const VALID_ID = "123e4567-e89b-42d3-a456-426614174000";
 
+test("chat rejects stale Salesforce selections without dropping valid connector requests", () => {
+  const messages = [{ role: "user", content: "Search connected accounts" }];
+  assert.throws(
+    () => normalizeChatPayload({ messages, connectorIds: ["box", "salesforce"] }),
+    (error) => error.code === "invalid_connector",
+  );
+  assert.deepEqual(normalizeChatPayload({ messages, connectorIds: ["box"] }).connectorIds, ["box"]);
+});
+
 test("Library generation references survive ingress and invalid generations are rejected", () => {
   const attachment = {
     kind: "library_file",

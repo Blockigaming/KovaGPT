@@ -38,6 +38,8 @@ type Props = {
   target: string;
   label: string;
   providerCanWrite: boolean;
+  googleDocs?: boolean;
+  readOnlyByPlan?: boolean;
   authorizeWrite?: () => void;
   canSendOutlook?: boolean;
   authorizeOutlookSend?: () => void;
@@ -71,6 +73,8 @@ function PermissionEditor({
   connector,
   target,
   providerCanWrite,
+  googleDocs,
+  readOnlyByPlan = false,
   authorizeWrite,
   canSendOutlook,
   authorizeOutlookSend,
@@ -97,7 +101,7 @@ function PermissionEditor({
   const outlookDraft = useServerFn(createOutlookDraft);
   const outlookSend = useServerFn(sendOutlookMessage);
   const linearIssue = useServerFn(createLinearIssue);
-  const canWrite = providerCanWrite && enabled === true;
+  const canWrite = !readOnlyByPlan && providerCanWrite && enabled === true;
   const extraWrite = isExtraWriteConnector(connector) ? connector : null;
   const kind =
     connector === "onedrive" || connector === "google-drive"
@@ -125,7 +129,7 @@ function PermissionEditor({
   }, [connector, target, owner, load]);
 
   const switchAccess = async (next: boolean) => {
-    if (!owner) return;
+    if (!owner || (next && readOnlyByPlan)) return;
     setBusy(true);
     setNotice("");
     setDraft(null);
@@ -271,7 +275,9 @@ function PermissionEditor({
           type="button"
           variant={canWrite ? "default" : "outline"}
           aria-pressed={canWrite}
-          disabled={busy || enabled === null || (!providerCanWrite && !authorizeWrite)}
+          disabled={
+            busy || enabled === null || readOnlyByPlan || (!providerCanWrite && !authorizeWrite)
+          }
           onClick={() => (providerCanWrite ? void switchAccess(true) : authorizeWrite?.())}
         >
           Read and write
@@ -281,7 +287,19 @@ function PermissionEditor({
         Write access in KovaGPT applies to this account or repository. Each supported write requires
         your approval.
       </p>
-      {!providerCanWrite && (
+      {connector === "google-drive" && (
+        <p>
+          This setting covers Drive folder creation, blank Google Docs and text appends.
+          {googleDocs &&
+            " Ask in chat to create a blank document or append text. Review the title and any text before confirming."}
+        </p>
+      )}
+      {readOnlyByPlan && (
+        <p>
+          Gmail write access requires Kova Plus or Pro. You can still turn off saved write access.
+        </p>
+      )}
+      {!readOnlyByPlan && !providerCanWrite && (
         <p>
           {authorizeWrite
             ? "Authorize write access at the provider, then return here to enable it in KovaGPT."
@@ -298,6 +316,7 @@ function PermissionEditor({
       )}
       {canWrite &&
         !extraWrite &&
+        !googleDocs &&
         connector !== "gmail" &&
         connector !== "google-calendar" &&
         (draft ? (
